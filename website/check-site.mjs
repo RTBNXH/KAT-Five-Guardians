@@ -148,6 +148,21 @@ const checks=[
    &&idx.includes('.lion-card::before')],
  ['lions collectible grid neat',idx.includes('.lion-tags{display:grid;grid-template-columns:1fr 1fr')
    &&idx.includes('.lion-collect .lion-card:last-child{grid-column:span 2}')],
+ ['home guardians main representation',(()=>{const p=idx.slice(idx.indexOf('id="panel-overview"'),idx.indexOf('id="panel-guardians"'));
+   return p.includes('class="home-guardians"')&&p.includes('THE MAIN REPRESENTATION')
+   &&p.includes('Five Guardians <span>· Katordi</span>')
+   &&p.indexOf('class="lion-strip"')<p.indexOf('class="home-guardians"')
+   &&p.indexOf('class="home-guardians"')<p.indexOf('class="hm-stats"');})()],
+ ['home guardians viewer lazy compact',(()=>{const p=idx.slice(idx.indexOf('id="panel-overview"'),idx.indexOf('id="panel-guardians"'));
+   return p.includes('<iframe class="home-guardian-frame" src="prototype-v2.1.html"')
+   &&p.includes('title="KAT Five Guardians interactive prototype preview" loading="lazy"')
+   &&idx.includes('.home-guardian-frame{display:block;width:100%;height:min(46vh,430px)')
+   &&existsSync(new URL('./prototype-v2.1.html',import.meta.url));})()],
+ ['home guardians open button hint honest label',(()=>{const p=idx.slice(idx.indexOf('id="panel-overview"'),idx.indexOf('id="panel-guardians"'));
+   return p.includes('data-goto="guardians">Open Guardians</button>')
+   &&p.includes('drag to rotate')&&p.includes('pinch or scroll to zoom')
+   &&p.includes('placeholder lions until DeWayn')&&p.includes('model: pending')
+   &&p.includes('PLACEHOLDER · MODEL PENDING');})()],
  ['no doom scroll layout',idx.includes('overflow:hidden')&&idx.includes('.panel[hidden]')],
 ];
 let fail=0;for(const[n,ok]of checks){console.log((ok?'ok ':'FAIL ')+n);if(!ok)fail++}

@@ -363,6 +363,18 @@ th{color:var(--gold);font-size:12px;letter-spacing:.1em}
 .lion-tags span{border:1px solid #2b3347;background:rgba(255,255,255,.03);border-radius:999px;padding:3px 2px;font-size:clamp(7px,2.1cqw,8.5px);font-weight:700;letter-spacing:.02em;color:#c8d0df;white-space:nowrap;text-align:center}
 .lion-tags span:last-child:nth-child(odd){grid-column:span 2}
 .lion-frame{width:100%;height:min(72vh,640px);border:1px solid #2b3347;border-radius:16px;background:#0b0e14}
+.home-guardians{margin:16px 0 4px;border:1px solid #2b3347;border-radius:18px;background:linear-gradient(165deg,#151b29,#0b0e15 72%);padding:16px;box-shadow:0 10px 26px rgba(0,0,0,.38)}
+.home-guardians-head{display:flex;align-items:flex-start;justify-content:space-between;gap:14px;margin-bottom:12px}
+.home-guardians h2{font-size:clamp(21px,5.4vw,30px);line-height:1.12;margin:0;letter-spacing:.02em}
+.home-guardians h2 span{color:var(--gold)}
+.home-guardians .hg-kicker{color:var(--cyan);font-size:11px;font-weight:800;letter-spacing:.18em;margin-bottom:5px}
+.home-guardians .hg-note{color:#98a2b8;font-size:12.5px;line-height:1.55;margin:6px 0 0;max-width:620px}
+.home-guardians .hg-open{flex:0 0 auto}
+.home-guardian-frame{display:block;width:100%;height:min(46vh,430px);min-height:320px;border:1px solid #2b3347;border-radius:14px;background:#0b0e14}
+.home-guardians .hg-foot{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-top:11px;color:#aeb8cb;font-size:12.5px;line-height:1.5}
+.home-guardians .hg-foot b{color:#fff}
+.home-guardians .hg-tag{border:1px solid rgba(232,184,74,.55);color:var(--gold);border-radius:999px;padding:3px 9px;font-size:10.5px;font-weight:800;letter-spacing:.08em;white-space:nowrap}
+@media(max-width:560px){.home-guardians{padding:13px;border-radius:16px}.home-guardians-head{display:block}.home-guardians .hg-open{margin-top:12px;width:100%}.home-guardian-frame{height:min(52vh,390px);min-height:310px}.home-guardians .hg-foot{align-items:flex-start}}
 
 .lion-card[aria-pressed="true"]{border-color:var(--glow);box-shadow:0 0 0 1px var(--glow),0 0 20px -4px var(--glow),inset 0 1px 0 rgba(255,255,255,.06)}
 .g-detail{border:1px solid #2b3347;border-left:4px solid var(--glow);background:linear-gradient(160deg,#151b29,#0b0e15 72%);border-radius:16px;padding:16px;margin:10px 0 4px;box-shadow:0 8px 22px rgba(0,0,0,.35)}
@@ -423,6 +435,11 @@ th{color:var(--gold);font-size:12px;letter-spacing:.1em}
 </div>
 
 <div class="lion-strip" role="group" aria-label="The Five Lions — open Guardians"><button class="lion-card" type="button" data-goto="guardians" data-lion="forge" style="--glow:#FF801A" aria-label="FORGE, Creator, right arm — open Guardians"><span class="lion-face" style="--lion:#9E6633;--glow:#FF801A" aria-hidden="true"><span class="lion-mane"></span><span class="lion-head">F</span></span><b>FORGE</b><small>RIGHT ARM</small><small>CREATOR</small></button><button class="lion-card" type="button" data-goto="guardians" data-lion="sentinel" style="--glow:#33D9FF" aria-label="SENTINEL, Protector, left arm — open Guardians"><span class="lion-face" style="--lion:#566675;--glow:#33D9FF" aria-hidden="true"><span class="lion-mane"></span><span class="lion-head">S</span></span><b>SENTINEL</b><small>LEFT ARM</small><small>PROTECTOR</small></button><button class="lion-card" type="button" data-goto="guardians" data-lion="pulse" style="--glow:#F24DE6" aria-label="PULSE, Life Force, torso — open Guardians"><span class="lion-face" style="--lion:#663880;--glow:#F24DE6" aria-hidden="true"><span class="lion-mane"></span><span class="lion-head">P</span></span><b>PULSE</b><small>TORSO</small><small>LIFE FORCE</small></button><button class="lion-card" type="button" data-goto="guardians" data-lion="nexus" style="--glow:#80FF80" aria-label="NEXUS, Connector, hips legs — open Guardians"><span class="lion-face" style="--lion:#338073;--glow:#80FF80" aria-hidden="true"><span class="lion-mane"></span><span class="lion-head">N</span></span><b>NEXUS</b><small>HIPS LEGS</small><small>CONNECTOR</small></button><button class="lion-card" type="button" data-goto="guardians" data-lion="sovereign" style="--glow:#FFCC40" aria-label="SOVEREIGN, Leader, head — open Guardians"><span class="lion-face" style="--lion:#212129;--glow:#FFCC40" aria-hidden="true"><span class="lion-mane"></span><span class="lion-head">S</span></span><b>SOVEREIGN</b><small>HEAD</small><small>LEADER</small></button></div><p class="lion-note">The Five Lions — placeholder art in metadata colors; final 3D models by DeWayn (model: pending). Tap a lion to meet the Guardians.</p>
+<section class="home-guardians" aria-labelledby="home-guardians-title">
+<div class="home-guardians-head"><div><div class="hg-kicker">THE MAIN REPRESENTATION</div><h2 id="home-guardians-title">Five Guardians <span>· Katordi</span></h2><p class="hg-note">The five lions watch the KAT chain and fuse into Katordi. This is the live interactive prototype preview — placeholder lions until DeWayn's final 3D models land (model: pending).</p></div><button class="btn hot hg-open" type="button" data-goto="guardians">Open Guardians</button></div>
+<iframe class="home-guardian-frame" src="prototype-v2.1.html" title="KAT Five Guardians interactive prototype preview" loading="lazy"></iframe>
+<div class="hg-foot"><span><b>Touch:</b> drag to rotate · pinch or scroll to zoom · use Fuse / Reverse in the viewer.</span><span class="hg-tag">PLACEHOLDER · MODEL PENDING</span></div>
+</section>
 <button class="g-presence" type="button" data-goto="guardians" data-lion="pulse" style="--glow:#F24DE6" aria-label="PULSE watches Overview — open Guardians"><span class="lion-face" style="--lion:#663880;--glow:#F24DE6" aria-hidden="true"><span class="lion-mane"></span><span class="lion-head">P</span></span><span><b>PULSE · LIFE FORCE</b><small>PULSE is the block heartbeat behind this overview — if the chain stalls, the pulse shows it. Placeholder lion — model pending.</small></span><span class="go">Guardians &rsaquo;</span></button>
 <div class="hm-stats">
 <div><div class="n">121</div><div class="l">Block Height</div></div>
