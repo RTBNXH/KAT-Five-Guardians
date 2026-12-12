@@ -92,6 +92,36 @@ th{color:var(--gold);font-size:12px;letter-spacing:.1em}
 .rbf{background:#16a34a;color:#fff;border-radius:5px;padding:2px 8px;font-size:12px;font-weight:800}
 .sentinel-strip{display:flex;gap:10px;align-items:center;background:linear-gradient(90deg,rgba(37,214,232,.16),rgba(124,58,237,.16));border:1px solid var(--cyan);border-radius:12px;padding:12px 14px;margin-top:18px;font-size:14px}
 .sentinel-strip b{color:var(--cyan);letter-spacing:.08em}
+
+/* Explorer tab — stat-card layout, KAT/RTBNXH branding */
+.ex{background:#08080f;border:1px solid #1c1c2b;border-radius:20px;padding:18px 16px 16px;margin-top:6px}
+.ex-searchrow{display:flex;gap:10px;align-items:center}
+.ex-mark{flex:0 0 34px;width:34px;height:34px;border-radius:10px;background:linear-gradient(135deg,var(--cyan) 0 33%,var(--red) 33% 66%,var(--gold) 66%);display:grid;place-items:center;font-weight:900;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.6)}
+.ex-search{flex:1;display:flex;align-items:center;gap:8px;background:#17171f;border:1px solid #262633;border-radius:999px;padding:4px 8px 4px 18px}
+.ex-search input{flex:1;background:transparent;border:0;padding:10px 0;font-size:16px}
+.ex-search input:focus{outline:none}
+.ex-search button{flex:0 0 40px;width:40px;height:40px;border-radius:50%;border:0;background:#262633;color:#fff;font-size:18px;cursor:pointer}
+.ex-round{flex:0 0 48px;width:48px;height:48px;border-radius:50%;border:1px solid #262633;background:#17171f;color:var(--fg);font-size:18px;cursor:pointer}
+.ex-title{display:flex;align-items:center;gap:14px;font-size:clamp(34px,8vw,52px);font-weight:900;letter-spacing:-.01em;margin:26px 0 18px}
+.ex-title .coin{flex:0 0 54px;width:54px;height:54px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#ffb03a,#f07818 60%,#c2410c);display:grid;place-items:center;color:#fff;font-size:28px;box-shadow:0 8px 22px rgba(240,120,24,.35)}
+.ex-title .gray{color:#6b7280;font-weight:700}
+.ex-card{background:#0e0e16;border:1px solid #1e1e2c;border-radius:22px;padding:22px 20px;margin-top:14px}
+.ex-row{display:flex;justify-content:space-between;align-items:baseline;gap:14px;flex-wrap:wrap}
+.ex-lab{letter-spacing:.18em;font-size:13px;color:#8b93a7;font-weight:700}
+.ex-val{font-size:clamp(22px,5vw,32px);font-weight:800;font-variant-numeric:tabular-nums}
+.ex-val .unit{color:#8b93a7;font-size:.62em;font-weight:700;letter-spacing:.08em}
+.ex canvas{width:100%;display:block;margin-top:16px;border-radius:14px;background:#0a0a12}
+.ex-note{font-size:12px;color:var(--gold);font-weight:700;margin-top:10px}
+.ex-big{display:flex;align-items:center;gap:16px;flex-wrap:wrap;margin-top:10px}
+.ex-big b{font-size:clamp(34px,8vw,48px);font-variant-numeric:tabular-nums}
+.ex-big .ago{color:#8b93a7;font-size:clamp(17px,4vw,24px)}
+.ex-arrow{margin-left:auto;flex:0 0 56px;width:56px;height:56px;border-radius:50%;border:0;background:#12233f;color:#3b82f6;font-size:26px;cursor:pointer}
+.ex-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px}
+.ex-stat{background:#0e0e16;border:1px solid #1e1e2c;border-radius:22px;padding:20px}
+.ex-stat .v{font-size:28px;font-weight:800;margin-top:8px;font-variant-numeric:tabular-nums}
+.ex-stat .d{color:var(--mut);font-size:13px;margin-top:4px}
+.sovereign-strip{display:flex;gap:10px;align-items:center;background:linear-gradient(90deg,rgba(232,184,74,.16),rgba(232,50,58,.14));border:1px solid var(--gold);border-radius:12px;padding:12px 14px;margin-top:18px;font-size:14px}
+.sovereign-strip b{color:var(--gold);letter-spacing:.08em}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style></head><body>
 <header><div class="bar"><div class="logo">8<b>IE</b>8<b>IE</b> ENGINE</div><div class="hstat">REGTEST PROOF · MAINNET NOT LIVE</div></div></header>
@@ -142,18 +172,47 @@ Visual assembly: try it in the Inscriptions tab viewer.</div>
 <section class="panel" role="tabpanel" id="panel-explorer" aria-labelledby="tab-explorer" hidden>
 <h2>Block <span>Explorer</span></h2>
 <p class="sub">SOVEREIGN command search: blocks, transactions, addresses. Public gateway not deployed yet — lookups return honest UNKNOWN, never invented data.</p>
-<form class="lookup" data-lookup="Explorer">
-<label>Block height, block hash, txid, or address<input name="q" autocomplete="off" placeholder="e.g. 121 or a txid"></label>
-<button class="btn hot" type="submit">Search</button>
-<div class="out" aria-live="polite"></div>
+<div class="ex">
+<div class="ex-searchrow">
+<div class="ex-mark" aria-hidden="true">K</div>
+<form class="ex-search" data-lookup="Explorer">
+<input name="q" autocomplete="off" placeholder="Search" aria-label="Search block height, block hash, txid, or address">
+<button type="submit" aria-label="Search">&#128269;</button>
 </form>
-<h2 style="margin-top:26px">Regtest proof <span>2026-12-12</span></h2>
-<table><tr><th>Fact</th><th>Verified value</th></tr>
-<tr><td>Environment</td><td>Regtest — genesis hash matched node exactly (NETWORK_VERIFIED)</td></tr>
-<tr><td>Block height</td><td>121 (markets chain)</td></tr>
-<tr><td>Runes indexed</td><td>1 — RTBNXH•GENESIS</td></tr>
-<tr><td>Inscriptions indexed</td><td>0 on rebuilt chain — re-inscribe still owed</td></tr>
-<tr><td>Mainnet</td><td>Not live. Outside audit still gates mainnet.</td></tr></table>
+<button class="ex-round" type="button" data-goto="inscriptions" aria-label="Open inscription viewer">&#9638;</button>
+<button class="ex-round" type="button" data-goto="command" aria-label="Open Royal Command Center">&#8801;</button>
+</div>
+<div class="out" id="ex-search-out" aria-live="polite" style="margin-top:12px"></div>
+
+<div class="ex-title"><span class="coin" aria-hidden="true">K</span><span>KAT <span class="gray">explorer</span></span></div>
+
+<div class="ex-card">
+<div class="ex-row"><span class="ex-lab">KAT PRICE</span><span class="ex-val">NOT LISTED <span class="unit">NO MARKET</span></span></div>
+<canvas id="ex-chart" width="900" height="360" aria-label="KAT price chart area: no market data, not listed"></canvas>
+<p class="ex-note">No price line is drawn: KAT is not listed and has no market price. Regtest proof activity 2026-12-12: height 121 · 11 mempool txs · 1 rune · 0 inscriptions.</p>
+</div>
+
+<div class="ex-card">
+<div class="ex-lab">LATEST BLOCK</div>
+<div class="ex-big"><b>121</b><span class="ago">(regtest proof 2026-12-12 · live UNKNOWN)</span>
+<button class="ex-arrow" type="button" data-goto="mempool" aria-label="Open Mempool tab">&#8599;</button></div>
+<div class="ex-lab" style="margin-top:26px">AVERAGE TIME BETWEEN BLOCKS</div>
+<div class="ex-big"><b style="font-size:clamp(24px,6vw,36px)">UNKNOWN</b><span class="ago">(not in proof record · no live gateway)</span></div>
+</div>
+
+<div class="ex-stats" style="margin-top:14px">
+<div class="ex-stat"><div class="ex-lab">DIFFICULTY</div><div class="v">UNKNOWN</div><div class="d">DigiShield per-block retarget · value not in proof record</div></div>
+<div class="ex-stat"><div class="ex-lab">MEMPOOL TRANSACTIONS</div><div class="v">11</div><div class="d">Regtest proof 2026-12-12 · 130,321 sats fees</div></div>
+<div class="ex-stat"><div class="ex-lab">INSCRIPTIONS INDEXED</div><div class="v">0</div><div class="d">Rebuilt regtest chain · re-inscribe still owed</div></div>
+<div class="ex-stat"><div class="ex-lab">RUNES INDEXED</div><div class="v">1</div><div class="d">RTBNXH•GENESIS · regtest proof 2026-12-12</div></div>
+<div class="ex-stat"><div class="ex-lab">MAX SUPPLY</div><div class="v">21,000,000 KAT</div><div class="d">Design value · not a market claim</div></div>
+<div class="ex-stat"><div class="ex-lab">BLOCK SUBSIDY</div><div class="v">12.375 KAT</div><div class="d">Design starting subsidy</div></div>
+<div class="ex-stat"><div class="ex-lab">HALVING INTERVAL</div><div class="v">840,000 blocks</div><div class="d">Design value</div></div>
+<div class="ex-stat"><div class="ex-lab">ENVIRONMENT</div><div class="v">REGTEST</div><div class="d">Genesis verified 2026-12-12 · Mainnet not live · outside audit gates mainnet</div></div>
+</div>
+
+<div class="sovereign-strip"><b>SOVEREIGN</b><span>Explorer command and Guardian coordination. Leads the five — reports to the King. Live state UNKNOWN here until a verified gateway is deployed.</span></div>
+</div>
 </section>
 
 <section class="panel" role="tabpanel" id="panel-mempool" aria-labelledby="tab-mempool" hidden>
@@ -380,6 +439,34 @@ document.getElementById("forge-form").addEventListener("submit",function(e){
     "\nFee estimate: UNAVAILABLE (no verified gateway)"+
     "\nSigning: NOT_AUTHORIZED — a signing workflow must be authorized by the King before anything is created on-chain.";
 });
+
+
+// Explorer chart area: honest no-market state, never a fake price line.
+(function(){
+  var cv=document.getElementById("ex-chart");if(!cv)return;
+  var c=cv.getContext("2d"),W=cv.width,H=cv.height;
+  c.fillStyle="#0a0a12";c.fillRect(0,0,W,H);
+  c.strokeStyle="#1e1e2c";c.lineWidth=1;
+  for(var i=1;i<5;i++){c.beginPath();c.moveTo(W*i/5,16);c.lineTo(W*i/5,H-16);c.stroke();}
+  for(var j=1;j<4;j++){c.beginPath();c.moveTo(16,H*j/4);c.lineTo(W-16,H*j/4);c.stroke();}
+  // Orange dashed baseline at zero: no trades, no price.
+  c.strokeStyle="#f07818";c.lineWidth=3;c.setLineDash([10,8]);
+  c.beginPath();c.moveTo(24,H-52);c.lineTo(W-24,H-52);c.stroke();c.setLineDash([]);
+  c.fillStyle="#f07818";c.beginPath();c.arc(W-24,H-52,6,0,7);c.fill();
+  c.textAlign="center";c.fillStyle="#eef1f8";c.font="800 34px system-ui";
+  c.fillText("NO MARKET DATA",W/2,H/2-14);
+  c.fillStyle="#8b93a7";c.font="600 20px system-ui";
+  c.fillText("KAT is not listed — no price exists to chart.",W/2,H/2+22);
+  c.fillStyle="#f07818";c.font="700 16px system-ui";c.textAlign="left";
+  c.fillText("0 · no trades",28,H-64);
+  var form=document.querySelector('#panel-explorer form[data-lookup]');
+  if(form)form.addEventListener("submit",function(){
+    var q=form.querySelector("input[name=q]").value.trim();
+    document.getElementById("ex-search-out").textContent=q?
+      "Explorer lookup: UNAVAILABLE\nQuery: "+q+"\nReason: public read-only gateway not deployed yet. No result is invented.":
+      "Enter a block height, block hash, txid, or address.";
+  });
+})();
 
 // Mempool visuals: proof-labeled, procedural, no invented live data.
 (function(){

@@ -31,6 +31,15 @@ const checks=[
  ['mempool tables honest',idx.includes('RECENT REPLACEMENTS')&&idx.includes('RECENT TRANSACTIONS')&&idx.includes('No txids presented as current')],
  ['mempool sentinel strip',idx.includes('sentinel-strip')&&idx.includes('SENTINEL')],
  ['mempool no fake live',!idx.includes('mempool.space')],
+ ['explorer search pill',idx.includes('ex-search')&&idx.includes('ex-round')],
+ ['explorer title',idx.includes('KAT <span class="gray">explorer</span>')],
+ ['explorer price not listed',idx.includes('KAT PRICE')&&idx.includes('NOT LISTED')&&idx.includes('NO MARKET DATA')],
+ ['explorer no fake price line',idx.includes('No price line is drawn')&&idx.includes('ex-chart')],
+ ['explorer latest block proof',idx.includes('LATEST BLOCK')&&idx.includes('<b>121</b>')&&idx.includes('live UNKNOWN')&&idx.includes('ex-arrow')],
+ ['explorer avg block time honest',idx.includes('AVERAGE TIME BETWEEN BLOCKS')&&idx.includes('not in proof record')],
+ ['explorer stat cards design labeled',idx.includes('21,000,000 KAT')&&idx.includes('12.375 KAT')&&idx.includes('840,000 blocks')&&idx.includes('Design value')],
+ ['explorer sovereign strip',idx.includes('sovereign-strip')&&idx.includes('reports to the King')],
+ ['explorer no copied brand refs',!idx.toLowerCase().includes('blockchair')],
  ['no doom scroll layout',idx.includes('overflow:hidden')&&idx.includes('.panel[hidden]')],
 ];
 let fail=0;for(const[n,ok]of checks){console.log((ok?'ok ':'FAIL ')+n);if(!ok)fail++}
