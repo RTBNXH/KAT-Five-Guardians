@@ -120,6 +120,12 @@ const checks=[
  ['inscriptions per-lion slots',(()=>{const p=idx.slice(idx.indexOf('id="panel-inscriptions"'),idx.indexOf('id="panel-forge"'));
    return p.includes('Five Lions — inscription')&&['slot: forge','slot: sentinel','slot: pulse','slot: nexus','slot: sovereign'].every(s=>p.includes(s))
    &&p.includes('inscription_id is null');})()],
+ ['lions strip mobile neat',idx.includes('container-type:inline-size')
+   &&idx.includes('grid-template-columns:repeat(5,minmax(0,1fr))')
+   &&idx.includes('white-space:nowrap;font-size:clamp(7.5px,2.6cqw,12px)')
+   &&idx.includes('.lion-card::before')],
+ ['lions collectible grid neat',idx.includes('.lion-tags{display:grid;grid-template-columns:1fr 1fr')
+   &&idx.includes('.lion-collect .lion-card:last-child{grid-column:span 2}')],
  ['no doom scroll layout',idx.includes('overflow:hidden')&&idx.includes('.panel[hidden]')],
 ];
 let fail=0;for(const[n,ok]of checks){console.log((ok?'ok ':'FAIL ')+n);if(!ok)fail++}

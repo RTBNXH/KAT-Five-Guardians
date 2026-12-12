@@ -332,30 +332,49 @@ th{color:var(--gold);font-size:12px;letter-spacing:.1em}
 .ix-strip b{color:#2fbf8f;letter-spacing:.08em}
 @media(max-width:560px){.ix{padding:12px}.ix-grid{gap:6px}.ix-cap{font-size:9px;padding:16px 5px 5px}.ix-tag{font-size:7px}.ix-logo{font-size:23px}.ix-icon{width:34px;height:34px}}
 
-/* Five Lions presence — placeholder art from metadata palette; final models by DeWayn */
-.lion-strip{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin:18px 0 6px}
-.lion-card{background:linear-gradient(165deg,#171b26,#0c0f16);border:1px solid #2c3446;border-top:3px solid var(--glow);border-radius:14px;padding:12px 4px 10px;color:#e8ecf3;cursor:pointer;text-align:center;font:inherit}
-.lion-card:hover,.lion-card:focus-visible{border-color:var(--glow);outline:none}
-.lion-face{position:relative;display:block;width:54px;height:54px;margin:0 auto 8px}
-.lion-mane{position:absolute;inset:0;border-radius:50%;background:conic-gradient(from 0deg,var(--lion),var(--glow),var(--lion),var(--glow),var(--lion));opacity:.9}
-.lion-head{position:absolute;inset:9px;border-radius:50%;background:radial-gradient(circle at 50% 35%,#2a3040,#11141c);color:var(--glow);display:flex;align-items:center;justify-content:center;font-weight:900;font-size:19px;border:1px solid var(--glow)}
-.lion-card b{display:block;font-size:12px;letter-spacing:.06em}
-.lion-card small{display:block;color:#9aa4b8;font-size:9px;letter-spacing:.08em;margin-top:2px}
-.lion-note{color:#9aa4b8;font-size:11px;margin:4px 0 0}
-.g-presence{display:flex;align-items:center;gap:12px;border:1px solid #2c3446;border-left:4px solid var(--glow);background:linear-gradient(90deg,#141926,#0c0f16);border-radius:14px;padding:10px 14px;margin:0 0 16px;cursor:pointer;width:100%;text-align:left;color:#e8ecf3;font:inherit}
+/* Five Lions presence — placeholder art from metadata palette; final models by DeWayn.
+   Card system: container-relative type (cqw) so names fit one line at 360px. */
+.lion-strip{container-type:inline-size;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin:18px 0 8px;align-items:stretch}
+.lion-card{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;height:100%;min-width:0;overflow:hidden;background:linear-gradient(170deg,#181d29,#0b0e15 70%);border:1px solid #2b3347;border-radius:14px;padding:14px 3px 11px;color:#e8ecf3;cursor:pointer;text-align:center;font:inherit;box-shadow:inset 0 1px 0 rgba(255,255,255,.05),0 6px 16px rgba(0,0,0,.35);transition:border-color .15s,transform .15s}
+.lion-card::before{content:"";position:absolute;top:0;left:0;right:0;height:3px;background:linear-gradient(90deg,transparent,var(--glow),transparent)}
+.lion-card:hover,.lion-card:focus-visible{border-color:var(--glow);outline:none;transform:translateY(-1px)}
+.lion-face{position:relative;display:block;flex:0 0 auto;width:clamp(38px,15cqw,54px);height:clamp(38px,15cqw,54px);margin:0 auto 9px;border-radius:50%;box-shadow:0 0 14px -2px var(--glow),0 4px 10px rgba(0,0,0,.5)}
+.lion-mane{position:absolute;inset:0;border-radius:50%;background:conic-gradient(from 210deg,var(--lion),var(--glow),var(--lion),var(--glow),var(--lion));opacity:.95}
+.lion-mane::after{content:"";position:absolute;inset:3px;border-radius:50%;background:radial-gradient(circle at 50% 32%,rgba(255,255,255,.22),transparent 55%)}
+.lion-head{position:absolute;inset:16%;border-radius:50%;background:radial-gradient(circle at 50% 30%,#2c3345,#10131b 75%);color:var(--glow);display:flex;align-items:center;justify-content:center;font-weight:900;font-size:clamp(14px,5.6cqw,19px);line-height:1;border:1px solid var(--glow);text-shadow:0 0 8px var(--glow)}
+.lion-card b{display:block;max-width:100%;white-space:nowrap;font-size:clamp(7.5px,2.6cqw,12px);font-weight:800;letter-spacing:.015em;line-height:1.25}
+.lion-card small{display:block;max-width:100%;white-space:nowrap;color:#98a2b8;font-size:clamp(6.5px,2.18cqw,9px);font-weight:600;letter-spacing:.05em;line-height:1.55}
+.lion-card small:first-of-type{margin-top:3px;color:#c3cbdb}
+.lion-note{color:#8b95ab;font-size:11px;line-height:1.5;margin:2px 2px 0;text-align:center}
+.g-presence{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:12px;border:1px solid #2b3347;border-left:4px solid var(--glow);background:linear-gradient(90deg,#141926,#0b0e15);border-radius:14px;padding:12px 14px;margin:0 0 16px;cursor:pointer;width:100%;text-align:left;color:#e8ecf3;font:inherit;box-shadow:0 6px 16px rgba(0,0,0,.3)}
 .g-presence:hover,.g-presence:focus-visible{border-color:var(--glow);outline:none}
-.g-presence .lion-face{width:44px;height:44px;margin:0;flex:0 0 auto}
-.g-presence .lion-head{inset:7px;font-size:15px}
-.g-presence b{letter-spacing:.06em}.g-presence small{display:block;color:#9aa4b8;margin-top:2px;line-height:1.45}
-.g-presence .go{margin-left:auto;color:var(--glow);font-weight:700;white-space:nowrap}
-.lion-collect{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:14px 0}
-.lion-collect .lion-card{padding:16px 8px 12px}
-.lion-collect .lion-face{width:72px;height:72px}
-.lion-collect .lion-head{inset:12px;font-size:24px}
-.lion-tags{display:flex;flex-wrap:wrap;gap:4px;justify-content:center;margin-top:8px}
-.lion-tags span{border:1px solid #2c3446;border-radius:999px;padding:2px 7px;font-size:9px;letter-spacing:.06em;color:#c8d0df}
-.lion-frame{width:100%;height:min(72vh,640px);border:1px solid #2c3446;border-radius:16px;background:#0b0e14}
-@media(max-width:560px){.lion-strip{gap:5px}.lion-face{width:42px;height:42px}.lion-head{inset:7px;font-size:15px}.lion-card b{font-size:10px}}
+.g-presence .lion-face{width:46px;height:46px;margin:0}
+.g-presence .lion-head{font-size:16px}
+.g-presence b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:13px;letter-spacing:.07em}
+.g-presence small{display:block;color:#98a2b8;font-size:12.5px;margin-top:3px;line-height:1.5}
+.g-presence .go{color:var(--glow);font-weight:700;font-size:13px;white-space:nowrap}
+.lion-collect{container-type:inline-size;display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;margin:14px 0;align-items:stretch}
+.lion-collect .lion-card{padding:18px 10px 14px}
+.lion-collect .lion-face{width:72px;height:72px;margin-bottom:11px}
+.lion-collect .lion-head{font-size:24px}
+.lion-collect .lion-card b{font-size:clamp(12px,4.2cqw,15px);letter-spacing:.06em}
+.lion-collect .lion-card small{font-size:clamp(8px,2.7cqw,10px);letter-spacing:.07em}
+.lion-tags{display:grid;grid-template-columns:1fr 1fr;gap:5px;width:100%;margin-top:auto;padding-top:12px}
+.lion-tags span{border:1px solid #2b3347;background:rgba(255,255,255,.03);border-radius:999px;padding:3px 2px;font-size:clamp(7px,2.1cqw,8.5px);font-weight:700;letter-spacing:.02em;color:#c8d0df;white-space:nowrap;text-align:center}
+.lion-tags span:last-child:nth-child(odd){grid-column:span 2}
+.lion-frame{width:100%;height:min(72vh,640px);border:1px solid #2b3347;border-radius:16px;background:#0b0e14}
+@media(max-width:560px){
+ .lion-strip{gap:5px;margin-inline:-4px}
+ .lion-card{border-radius:12px;padding:12px 2px 10px}
+ .g-presence{gap:10px;padding:11px 12px}
+ .g-presence .lion-face{width:42px;height:42px}
+ .g-presence .go{font-size:0}
+ .g-presence .go::after{content:"\203A";font-size:22px;line-height:1}
+ .lion-collect{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+ .lion-collect .lion-card:last-child{grid-column:span 2}
+ .lion-collect .lion-face{width:60px;height:60px}
+ .lion-collect .lion-head{font-size:20px}
+}
 </style></head><body>
 <header><div class="bar"><div class="logo">8<b>IE</b>8<b>IE</b> ENGINE</div><div class="hstat">REGTEST PROOF · MAINNET NOT LIVE</div></div></header>
 <nav class="tabs" aria-label="Portal sections"><div class="tablist" role="tablist" id="tablist"></div></nav>
