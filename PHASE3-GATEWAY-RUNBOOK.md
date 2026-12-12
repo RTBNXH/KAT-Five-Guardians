@@ -1,0 +1,34 @@
+# Phase 3 — Read-Only Gateway Deployment Runbook
+Goal: one-step deployment when hosting is authorized. Nothing here is
+deployed; no domain purchased/configured.
+
+## Topology
+KAT node (RPC localhost only) + ord (localhost) -> explorer bridge
+(GET-only) -> TLS reverse proxy = public read-only gateway -> portal.
+Node RPC and ord are never exposed directly.
+
+## Requirements
+- HTTPS only; portal production mode enforces HTTPS + host allowlist +
+  chain allowlist and rejects private/local destinations
+  (validateGatewayConfig, tested).
+- Trusted genesis hash configured in portal/adapter; environment label
+  shown only after verifyIdentity() NETWORK_VERIFIED.
+- CSP: default-src 'self'; connect-src gateway origin only; no inline
+  eval; inscription content sandboxed (bridge already sends
+  `default-src 'none'; sandbox` + nosniff on /api/content).
+- CORS: allow portal origin only, GET only.
+- Rate limit per IP (bridge: 600/min) + proxy limit; cache status/ord
+  briefly, never cache mempool.
+- No admin RPC, no wallet methods, no signing/broadcast path at all.
+- Secrets: node cookie/rpcpassword stay server-side in node files,
+  never in frontend or repo.
+- Logging: request path/status/latency only; no credentials.
+- Health: /health + genesis check on deploy; fail closed to UNKNOWN.
+
+## Deploy steps (when authorized)
+1. Start node + ord + bridge with existing scripts on the host.
+2. Put bridge behind TLS proxy on the approved host; set CORS origin.
+3. Configure portal production gateway: host, chain allowlist,
+   trusted genesis hash from node CLI `getblockhash 0`.
+4. Run tools/phase3-proof.mjs against the gateway; expect
+   NETWORK_VERIFIED + five HEALTHY guardians before announcing.

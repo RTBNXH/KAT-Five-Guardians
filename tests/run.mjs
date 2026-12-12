@@ -161,4 +161,32 @@ t('empty decision queue',()=>{const agg=aggregateForKing([],[]);
   assert.deepEqual(agg.pendingDecisions,[]);assert.deepEqual(agg.alerts,[]);
   assert.equal(agg.fusionReadiness,'NOT_READY');});
 
+// Phase 3: genesis identity verification + Katordi operational validation
+await ta('verifyIdentity genesis match upgrades to NETWORK_VERIFIED',async()=>{
+  const a=new ExplorerBridgeAdapter({baseUrl:'http://127.0.0.1:18791',chain:'markets',retries:0,
+    trustedGenesisHash:'abc123',environmentLabel:'regtest',
+    fetchImpl:async url=>({ok:true,json:async()=>url.includes('/api/block/0')?{hash:'abc123',height:0}:{height:7}})});
+  const v=await a.verifyIdentity();assert.equal(v.ok,true);assert.equal(v.environment,'regtest');
+  const r=await a.getNodeStatus();assert.equal(r.verificationStatus,'NETWORK_VERIFIED');assert.equal(r.environment,'regtest');});
+await ta('verifyIdentity genesis mismatch is CONFLICTING, never verified',async()=>{
+  const a=new ExplorerBridgeAdapter({baseUrl:'http://127.0.0.1:18791',retries:0,trustedGenesisHash:'abc123',
+    fetchImpl:async()=>({ok:true,json:async()=>({hash:'different',height:0})})});
+  const v=await a.verifyIdentity();assert.equal(v.ok,false);assert.equal(v.verificationStatus,'CONFLICTING');
+  assert.equal(a.identityVerified,false);});
+await ta('verifyIdentity without trusted genesis never verifies',async()=>{
+  const a=new ExplorerBridgeAdapter({baseUrl:'http://127.0.0.1:18791',retries:0,
+    fetchImpl:async()=>({ok:true,json:async()=>({hash:'abc123',height:0})})});
+  const v=await a.verifyIdentity();assert.equal(v.ok,false);assert.equal(a.identityVerified,false);});
+t('katordi visual assembly is not operational fusion',()=>{
+  const f=new FusionEngine(ownershipPolicies.representedByAnyone);f.advance(99);
+  const e=new GuardianStateEngine(); // all UNKNOWN
+  assert.notEqual(f.evaluate(e.all(),ownAll).state,'FUSED');});
+t('katordi verified fusion needs health + ownership + progress',()=>{
+  const f=new FusionEngine(ownershipPolicies.representedByAnyone);
+  assert.equal(f.evaluate(allHealthy(),ownAll).state,'READY');
+  f.advance(99);assert.equal(f.evaluate(allHealthy(),ownAll).state,'FUSED');
+  const g=new FusionEngine(ownershipPolicies.representedByAnyone);g.advance(99);
+  assert.equal(g.evaluate(allHealthy(),{}).state,'LOCKED');});
+
+t('sentinel reads bridge total shape',()=>assert.equal(sentinelAnomaly({total:11}).level,'NOMINAL'));
 console.log(n+' tests passed');

@@ -1,5 +1,5 @@
 # Test and QA Report
-node tests/run.mjs — 41 tests passed (2026-12-12, after senior-review corrections): state normalization (unknown/healthy/stale/down/degraded/no-source), engine independence, fusion ready/locked/defensive-honesty/advance-interrupt-reverse, ownership policies, renderer selection + quality, asset contract, snapshot validation, sentinel thresholds, unavailable/invalid/unreachable adapters, guardian refresh with mock-labeled data. Not tested: live regtest integration (nothing running), real mobile Safari/Android, Babylon Tier C load, DeWayn lion models. Mocks never presented as live.
+node tests/run.mjs — 47 tests passed (2026-12-12, after senior-review corrections): state normalization (unknown/healthy/stale/down/degraded/no-source), engine independence, fusion ready/locked/defensive-honesty/advance-interrupt-reverse, ownership policies, renderer selection + quality, asset contract, snapshot validation, sentinel thresholds, unavailable/invalid/unreachable adapters, guardian refresh with mock-labeled data. Not tested: live regtest integration (nothing running), real mobile Safari/Android, Babylon Tier C load, DeWayn lion models. Mocks never presented as live.
 
 
 Senior-review correction coverage: source-present-but-unverified not VERIFIED, wrong genesis CONFLICTING, matching genesis NETWORK_VERIFIED, corroboration conflict, CRITICAL SENTINEL severity preserved to King view, stale verification, mock never verified, untrusted gateway/invalid chain rejected in production, rejected config never fetches, FORGE health/capability/authorization dimensions, empty decision queue.
@@ -48,5 +48,5 @@ ok invalid chain selection rejected
 ok rejected gateway config never fetches
 ok FORGE dimensions separate in report
 ok empty decision queue
-41 tests passed
+47 tests passed
 ```

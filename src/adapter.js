@@ -59,7 +59,8 @@ export function corroborate(a,b){
 
 export class ExplorerBridgeAdapter{
   constructor({baseUrl,chain='markets',fetchImpl=globalThis.fetch,timeoutMs=5000,retries=2,
-    mode='local-dev',allowedHosts=[],allowedChains=[],trustedGenesisHash=null,trustedChainId=null}={}){
+    mode='local-dev',allowedHosts=[],allowedChains=[],trustedGenesisHash=null,trustedChainId=null,environmentLabel=null}={}){
+    this.environmentLabel=environmentLabel;this.identityVerified=false;this.verifiedGenesisHash=null;
     this.baseUrl=baseUrl?baseUrl.replace(/\/$/,''):null;this.chain=chain;
     this.fetchImpl=fetchImpl;this.timeoutMs=timeoutMs;this.retries=retries;
     this.networkId=null;this.environment='UNVERIFIED'; // never hardcoded; verified per-response
@@ -95,16 +96,29 @@ export class ExplorerBridgeAdapter{
         if(id.status==='CONFLICTING')return{ok:false,reachable:true,observation:'network identity conflict',
           source:this.baseUrl,verificationStatus:'CONFLICTING',environment:'UNVERIFIED',networkId:null,
           errors:[id.error],latency:Date.now()-t0};
-        const verified=id.status==='NETWORK_VERIFIED';
+        const verified=id.status==='NETWORK_VERIFIED'||this.identityVerified;
         return{ok:true,reachable:true,data,source:this.baseUrl,observedAt:Date.now(),
           lastSuccessfulUpdate:Date.now(),latency:Date.now()-t0,
-          verificationStatus:id.status,environment:verified?this.chain:'UNVERIFIED',
+          verificationStatus:verified?'NETWORK_VERIFIED':id.status,environment:verified?(this.environmentLabel||this.chain):'UNVERIFIED',
           networkId:verified?this.chain:null};
       }catch(e){lastErr=e;if(attempt<this.retries)await new Promise(r=>setTimeout(r,250*(attempt+1)**2));}
     }
     return{ok:false,reachable:false,observation:'explorer bridge unreachable',source:this.baseUrl,
       verificationStatus:'SOURCE_IDENTIFIED',environment:'UNVERIFIED',networkId:null,
       errors:[String(lastErr&&lastErr.message||lastErr)]};}
+  // Phase 3: prove network identity from genesis block (height 0) via bridge,
+  // compared to operator-configured trusted genesis hash. No trusted value = never verified.
+  async verifyIdentity(){
+    const trusted=this.gateway.trustedGenesisHash;
+    if(!trusted)return{ok:false,verificationStatus:'RESPONSE_VALIDATED',error:'no trusted genesis hash configured'};
+    const r=await this.get('/api/block/0?chain='+encodeURIComponent(this.chain));
+    if(!r.ok)return{ok:false,verificationStatus:r.verificationStatus,error:(r.errors||[]).join('; ')||'genesis fetch failed'};
+    const hash=r.data&&(r.data.hash||r.data.blockHash||(r.data.block&&r.data.block.hash));
+    if(!hash)return{ok:false,verificationStatus:'RESPONSE_VALIDATED',error:'genesis hash not reported by bridge'};
+    if(hash!==trusted)return{ok:false,verificationStatus:'CONFLICTING',error:'genesis hash mismatch',genesisHash:hash};
+    this.identityVerified=true;this.verifiedGenesisHash=hash;
+    this.environment=this.environmentLabel||this.chain;this.networkId=this.chain;
+    return{ok:true,verificationStatus:'NETWORK_VERIFIED',genesisHash:hash,environment:this.environment};}
   getNetworkInfo(){return this.get('/api/chains');}
   getNodeStatus(){return this.get('/api/status?chain='+encodeURIComponent(this.chain));}
   getChainTip(){return this.get('/api/status?chain='+encodeURIComponent(this.chain));}
