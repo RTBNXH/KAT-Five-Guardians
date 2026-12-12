@@ -284,4 +284,14 @@ t('katordi loader rejects corruptions',()=>{
   bad(d=>{d.combined_form.emblem.anchor_xy=[0.5,0.5,0.5];});
   bad(d=>{d.metadata[0].part='head';});
   bad(d=>{d.schema_version='1.0.0';});});
+t('prototype v2 present, embedded JSON equals data/guardians.json',()=>{
+  const v2=readFileSync(new URL('../prototype-v2.html',import.meta.url),'utf8');
+  const m=v2.match(/<script type="application\/json" id="meta">([\s\S]*?)<\/script>/);
+  assert.ok(m,'embedded meta script');
+  assert.deepEqual(JSON.parse(m[1]),gData);
+  assert.ok(v2.includes("'Metadata invalid: '"),'invalid-metadata stop present');
+  assert.ok(!/https?:\/\/|<link|src\s*=|@import/.test(v2),'zero external dependencies');});
+t('prototype v2 has no old combined-form name',()=>{
+  const v2=readFileSync(new URL('../prototype-v2.html',import.meta.url),'utf8');
+  assert.ok(!new RegExp('Ultimate'+' Guardian','i').test(v2));});
 console.log(n+' tests passed');

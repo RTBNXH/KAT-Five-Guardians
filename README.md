@@ -16,5 +16,7 @@ Status: 8-phase build delivered 2026-12-12 — state/fusion engines, read-only a
 
 Guardian metadata: `data/guardians.json` + strict `data/guardians.schema.json` (DeWayn, 2026-12-12). Validate with `node tools/validate-guardians.mjs`; consume via `src/guardian-metadata.js`; render projection via `src/katordi-loader.js` (schema_version 1.1.0, full Katordi block; eligibility thresholds null = owner decisions pending). Model injection flips `attributes.model.status` from `pending` to `injected` — see ASSET-CONTRACT.md. Fused pose values are first-pass prototype numbers.
 
+Prototype v2: `prototype-v2.html` (26,179 B raw / 9,953 B gzip, DeWayn 2026-12-12) embeds the schema 1.1.0 metadata JSON verbatim-minified plus the loader; invalid metadata shows "Metadata invalid" and stops rendering. `prototype-original.html` (15,894 B) preserved untouched. Size is inside both the recorded 65 KB inscription cap and the mentioned 365 KB figure; cap unchanged pending owner decision.
+
 Pioneer & Creator: DeWayn Blaze, Next Hustle since 1997.
 Build functional technology that lasts.

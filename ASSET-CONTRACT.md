@@ -52,6 +52,19 @@ Budget note: a 365 KB budget figure was mentioned alongside this
 update vs the recorded 65 KB inscription cap. Unreconciled — the
 65 KB cap stands until DeWayn decides otherwise.
 
+Prototype v2 (`prototype-v2.html`, 26,179 B raw / 9,953 B gzip,
+sha256 `4db3102c…aab8`) embeds the 1.1.0 metadata as minified JSON
+(deep-equal to `data/guardians.json`; float formatting like `1.0`
+preserved) and the loader; names/roles/parts/colors/proportions/
+ring/windows/fused poses and the 12s duration come from that
+metadata. Invalid metadata displays "Metadata invalid: <first
+error>" and throws before rendering. The embedded loader is the
+pre-hardening original: it accepts unknown keys, wrong id↔part
+bindings, missing Katordi sockets, and bad emblem anchors that
+`src/katordi-loader.js` (hardened) rejects; G/W/F projection is
+identical. Zero external dependencies. 26,179 B is inside both
+the 65 KB cap and the 365 KB mention.
+
 ## Notes
 
 - Fused pose values (`pose.fused`) come from the prototype and are
