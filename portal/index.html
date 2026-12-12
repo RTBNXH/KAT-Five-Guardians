@@ -1,4 +1,5 @@
 <!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; connect-src 'self' https: http://127.0.0.1:* http://localhost:*; style-src 'unsafe-inline'; img-src 'self' data:">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>KAT Unified Portal — Five Guardians / Katordi</title>
 <style>:root{--bg:#0b0e14;--fg:#e8ecf3;--pn:#141a28;--ln:#2c3446;--ac:#e8b84a}
@@ -38,8 +39,8 @@ import{GOVERNANCE}from'../src/governance.js';
 import{reportFromState,aggregateForKing}from'../src/reporting.js';
 const SECTIONS=['Overview','Block Explorer','Mempool','Ordinals','Runes','Inscriptions','FORGE','SENTINEL','PULSE','NEXUS','SOVEREIGN','Marketplace','Guardians','Katordi','Royal Command'];
 const params=new URLSearchParams(location.search);
-const bridge=params.get('bridge'); // operator-configured read-only gateway; never privileged RPC
-const adapter=bridge?new ExplorerBridgeAdapter({baseUrl:bridge,chain:params.get('chain')||'markets'}):new UnavailableAdapter('no bridge configured (?bridge=URL)');
+const bridge=params.get('bridge'); // user-supplied = LOCAL DEV only, unverified; production uses trusted gateway config (HTTPS + allowlists), never privileged RPC
+const adapter=bridge?new ExplorerBridgeAdapter({baseUrl:bridge,chain:params.get('chain')||'markets',mode:'local-dev'}):new UnavailableAdapter('no bridge configured (?bridge=URL)');
 const engine=new GuardianStateEngine(),fusion=new FusionEngine();
 const caps=detectCaps(),sel=selectRenderer(caps);
 const el=id=>document.getElementById(id);
@@ -60,11 +61,12 @@ function render(){
   for(const st of engine.all()){const d=document.createElement('div');d.className='card';
     const h=document.createElement('div');h.textContent=st.guardianName;
     const he=document.createElement('div');he.className='health '+st.healthStatus;he.textContent=st.healthStatus;
-    const o=document.createElement('small');o.textContent=(st.observation||'no observation')+' · source: '+(st.source||'none')+' · network: '+(st.networkId||'unknown');
+    const o=document.createElement('small');o.textContent=(st.observation||'no observation')+' · source: '+(st.source||'none')+' · environment: '+st.environment+' · verification: '+st.verificationStatus+' · severity: '+st.severity+(st.guardianId==='forge'?' · capability: '+st.capabilityReadiness+' · authorization: '+st.authorization:'');
     d.append(h,he,o);cards.appendChild(d);}
   const snap=fusion.evaluate(engine.all(),null);
   el('fusion').textContent='Katordi: '+snap.state+' — '+snap.reason;
-  el('diag').textContent=['environment: '+(bridge?'regtest via configured bridge':'not connected'),
+  el('diag').textContent=['environment: UNVERIFIED (no trusted genesis/chain-id config in this build)',
+    'gateway mode: '+(bridge?'LOCAL DEV — user-supplied bridge, not a production trust boundary':'not connected'),
     'bridge: '+(bridge||'none'),'renderer tier: '+sel.tier+' ('+sel.reason+')','quality: '+qualityFor(caps),
     'reduced motion: '+caps.reducedMotion,'mock data: none presented as live',
     ...engine.all().map(s=>s.guardianId+': '+s.healthStatus+' lastSuccess='+(s.lastSuccessfulUpdate?new Date(s.lastSuccessfulUpdate).toISOString():'never'))].join('\n');
@@ -79,7 +81,7 @@ function renderRoyal(snap){
       'Active alerts: '+agg.alerts.length,'Pending decisions: '+agg.pendingDecisions.length]),
     card('Ecosystem Overview',['KAT chain · explorer/KAT-Ord · Runes/inscriptions',
       'Wallet/marketplace: read-only, gateway not verified in this build',
-      'Environment: '+(bridge?'regtest via bridge':'not connected — UNKNOWN')]),
+      'Environment: UNVERIFIED'+(bridge?' (local-dev bridge; identity not checked)':' — not connected')]),
     card('Royal Governance',['King: '+GOVERNANCE.king.person+' — ultimate authority',
       'Princess: RESERVED — unassigned, inactive, no tokens/rights/account',
       'SOVEREIGN coordinates Guardians; does not replace the King',

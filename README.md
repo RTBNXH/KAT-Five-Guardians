@@ -12,7 +12,7 @@ The Guardians are the face of the KAT Unified Portal — indexer, mempool, block
 
 Fusion unlocks when all five subsystems are represented and healthy.
 
-Status: 8-phase build delivered 2026-12-12 — state/fusion engines, read-only adapters, portal shell, Tier A inscription (4,529 B), 21/21 tests. Regtest only; no live gateway deployed; see PRODUCTION-READINESS-REPORT.md. Placeholder lions; final 3D lions by DeWayn Blaze replace them later. Portal home: 8ie8ieengine.xyz (A.I.E.) until the traditional KAT website.
+Status: 8-phase build delivered 2026-12-12 — state/fusion engines, read-only adapters, portal shell, Tier A inscription (4,529 B), 41/41 tests. Regtest only; no live gateway deployed; see PRODUCTION-READINESS-REPORT.md. Placeholder lions; final 3D lions by DeWayn Blaze replace them later. Portal home: 8ie8ieengine.xyz (A.I.E.) until the traditional KAT website.
 
 Pioneer & Creator: DeWayn Blaze, Next Hustle since 1997.
 Build functional technology that lasts.

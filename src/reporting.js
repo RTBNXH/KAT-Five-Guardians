@@ -1,8 +1,9 @@
 // Guardian reporting engine. Observations separated from recommendations.
-// A report never grants or executes privileged authority.
-import {GUARDIANS} from './state.js';
+// A report never grants or executes privileged authority. Source presence is
+// NOT verification: VERIFIED requires network identity actually verified.
+import {GUARDIANS,VERIFICATION_LEVELS} from './state.js';
 export const SEVERITIES=['NOMINAL','NOTICE','WARNING','CRITICAL','UNKNOWN'];
-export const VERIFICATION=['VERIFIED','UNVERIFIED','UNAVAILABLE','STALE','CONFLICTING','SIMULATED'];
+export const VERIFICATION=[...VERIFICATION_LEVELS,'VERIFIED','UNVERIFIED','SIMULATED'];
 export const RESOLUTION=['OPEN','ACKNOWLEDGED','IN_PROGRESS','RESOLVED','REJECTED'];
 const IDS=new Set(GUARDIANS.map(g=>g.id));
 let seq=0;
@@ -10,24 +11,35 @@ export function makeReport(input={}){
   if(!IDS.has(input.guardian))throw new Error('unknown guardian '+(input.guardian??''));
   if(!input.event||typeof input.event!=='string')throw new Error('report event required');
   const severity=SEVERITIES.includes(input.severity)?input.severity:'UNKNOWN';
-  const verificationStatus=VERIFICATION.includes(input.verificationStatus)?input.verificationStatus:'UNVERIFIED';
-  // Privileged/irreversible recommendations always require King authorization.
+  let verificationStatus=VERIFICATION.includes(input.verificationStatus)?input.verificationStatus:'UNVERIFIED';
+  if(input.simulated===true&&verificationStatus==='VERIFIED')verificationStatus='SIMULATED';
   const privileged=input.privileged===true||/sign|broadcast|transfer|allocat|mainnet|deploy|override/i.test(input.recommendedAction||'');
   return Object.freeze({reportId:'rpt-'+(++seq),guardian:input.guardian,event:input.event,severity,
+    confidence:typeof input.confidence==='number'?input.confidence:null,
+    healthStatus:input.healthStatus??null,subsystemHealth:input.subsystemHealth??input.healthStatus??null,
+    capabilityReadiness:input.capabilityReadiness??null,authorization:input.authorization??null,
     timestamp:typeof input.timestamp==='number'?input.timestamp:Date.now(),
-    source:input.source??null,verificationStatus,
-    observation:input.observation??null,               // what was seen
-    recommendedAction:input.recommendedAction??null,   // what is suggested (separate)
+    source:input.source??null,verificationStatus,simulated:input.simulated===true,
+    environment:input.environment??'UNVERIFIED',
+    observation:input.observation??null,
+    recommendedAction:input.recommendedAction??null,
     authorizationRequired:privileged||input.authorizationRequired===true,
-    authorizedBy:null,executed:false,                  // engine never executes
+    authorizedBy:null,executed:false,
     resolutionStatus:RESOLUTION.includes(input.resolutionStatus)?input.resolutionStatus:'OPEN'});}
 export function reportFromState(state){
-  const sev={HEALTHY:'NOMINAL',DEGRADED:'WARNING',DOWN:'CRITICAL',STALE:'WARNING',UNKNOWN:'UNKNOWN'}[state.healthStatus]||'UNKNOWN';
+  const healthSev={HEALTHY:'NOMINAL',DEGRADED:'WARNING',DOWN:'CRITICAL',STALE:'WARNING',UNKNOWN:'UNKNOWN'}[state.healthStatus]||'UNKNOWN';
+  // Anomaly severity survives intact; health never demotes a CRITICAL anomaly.
+  const sev=state.anomalySeverity||state.severity||healthSev;
+  const level=state.verificationStatus||'UNAVAILABLE';
+  const verificationStatus=state.simulated?'SIMULATED'
+    :(['NETWORK_VERIFIED','CORROBORATED'].includes(level)?'VERIFIED':level);
   return makeReport({guardian:state.guardianId,event:'health:'+state.healthStatus,severity:sev,
-    source:state.source,verificationStatus:state.source?'VERIFIED':'UNAVAILABLE',
+    confidence:state.anomalyConfidence??state.confidence,healthStatus:state.healthStatus,
+    subsystemHealth:state.subsystemHealth,capabilityReadiness:state.capabilityReadiness,
+    authorization:state.authorization,environment:state.environment,simulated:state.simulated,
+    source:state.source,verificationStatus,
     observation:state.observation,timestamp:state.observedAt||Date.now(),
-    recommendedAction:state.healthStatus==='HEALTHY'?null:'investigate '+state.subsystem+' data source'});}
-// Aggregation: Guardians -> SOVEREIGN coordination -> King's command view. Display/decision support only.
+    recommendedAction:state.healthStatus==='HEALTHY'&&sev==='NOMINAL'?null:'investigate '+state.subsystem+' data source'});}
 export function aggregateForKing(reports,states=[]){
   const byGuardian={};for(const g of GUARDIANS)byGuardian[g.id]=[];
   for(const r of reports)if(byGuardian[r.guardian])byGuardian[r.guardian].push(r);

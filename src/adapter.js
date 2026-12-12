@@ -1,12 +1,17 @@
 // Read-only ChainAdapter contracts. Verified local interface: kat-explorer bridge
 // (GET-only, 127.0.0.1:18791 in kat-explorer/config.json) over regtest chains.
 // No keys, no signing, no broadcast, no admin RPC. Responses are untrusted: validated.
+// A supplied bridge URL is user-controlled input, NOT a production trust boundary:
+// production requires trusted config (HTTPS + host/chain allowlists). Local dev is labeled.
 export const CHAIN_ADAPTER_METHODS=['getNetworkInfo','getChainTip','getBlock','getTransaction',
  'getMempoolInfo','getMempoolTransactions','getInscription','getInscriptionHistory','getRune',
  'getRuneEtching','getOwnership','getIndexerStatus','getNodeStatus'];
-const unavailable=(what)=>({ok:false,reachable:false,observation:what+' unavailable',source:null,errors:[what+' not connected']});
+const unavailable=(what,extra={})=>({ok:false,reachable:false,observation:what+' unavailable',
+  source:null,verificationStatus:'UNAVAILABLE',environment:'UNVERIFIED',networkId:null,
+  errors:[what+' not connected'],...extra});
 export class UnavailableAdapter{
-  constructor(reason='no verified data source configured'){this.reason=reason;this.networkId=null;}
+  constructor(reason='no verified data source configured'){this.reason=reason;this.networkId=null;
+    this.environment='UNVERIFIED';}
   async call(){return unavailable(this.reason);}
 }
 for(const m of CHAIN_ADAPTER_METHODS)UnavailableAdapter.prototype[m]=function(){return this.call();};
@@ -17,14 +22,62 @@ export function validateSnapshot(d){
   if(d.height!==undefined&&typeof d.height!=='number')errors.push('height not number');
   return{valid:errors.length===0,errors};}
 
+const isPrivateHost=h=>h==='localhost'||h.endsWith('.local')||h==='::1'||h==='[::1]'||
+  /^127\./.test(h)||/^10\./.test(h)||/^192\.168\./.test(h)||/^172\.(1[6-9]|2\d|3[01])\./.test(h)||
+  /^169\.254\./.test(h)||h==='0.0.0.0';
+// Gateway trust config. mode 'production': HTTPS + allowlists mandatory, private hosts rejected.
+// mode 'local-dev': explicitly labeled; http/local allowed, environment stays UNVERIFIED.
+// trustedGenesisHash / trustedChainId are operator config slots; empty = never NETWORK_VERIFIED.
+// No genesis values are invented here.
+export function validateGatewayConfig({baseUrl,chain='markets',mode='local-dev',
+  allowedHosts=[],allowedChains=[],trustedGenesisHash=null,trustedChainId=null}={}){
+  const errors=[];let url=null;
+  if(!baseUrl)errors.push('gateway baseUrl not configured');
+  else{try{url=new URL(baseUrl);}catch{errors.push('gateway baseUrl not a valid URL');}}
+  if(url&&!['http:','https:'].includes(url.protocol))errors.push('gateway protocol must be http(s)');
+  if(allowedChains.length&&!allowedChains.includes(chain))errors.push('chain not in allowlist: '+chain);
+  if(mode==='production'){
+    if(url&&url.protocol!=='https:')errors.push('production gateway requires HTTPS');
+    if(!allowedHosts.length)errors.push('production gateway requires host allowlist');
+    else if(url&&!allowedHosts.includes(url.hostname))errors.push('gateway host not in allowlist: '+url.hostname);
+    if(url&&isPrivateHost(url.hostname))errors.push('production gateway rejects private/local destination');
+    if(!allowedChains.length)errors.push('production gateway requires chain allowlist');
+  }
+  return{valid:errors.length===0,errors,mode,chain,host:url?url.hostname:null,
+    label:mode==='production'?'PRODUCTION GATEWAY':'LOCAL DEV (user-supplied bridge, unverified)',
+    trustedGenesisHash:trustedGenesisHash||null,trustedChainId:trustedChainId||null};}
+// Two sources disagreeing on identity/height => CONFLICTING, never averaged into trust.
+export function corroborate(a,b){
+  if(!a||!b||!a.ok||!b.ok)return{verificationStatus:'RESPONSE_VALIDATED',conflicts:[]};
+  const id=x=>x.data&&(x.data.genesisHash||x.data.chainId),h=x=>x.data&&(x.data.height??x.data.blocks);
+  const conflicts=[];
+  if(id(a)&&id(b)&&id(a)!==id(b))conflicts.push('chain identity conflict');
+  if(typeof h(a)==='number'&&typeof h(b)==='number'&&Math.abs(h(a)-h(b))>1)conflicts.push('height conflict');
+  return{verificationStatus:conflicts.length?'CONFLICTING':
+    (a.verificationStatus==='NETWORK_VERIFIED'&&b.verificationStatus==='NETWORK_VERIFIED'?'CORROBORATED':'RESPONSE_VALIDATED'),
+    conflicts};}
+
 export class ExplorerBridgeAdapter{
-  // baseUrl must be operator-configured (server-side gateway in production).
-  // Never point a public browser at privileged node RPC.
-  constructor({baseUrl,chain='markets',fetchImpl=globalThis.fetch,timeoutMs=5000,retries=2}={}){
+  constructor({baseUrl,chain='markets',fetchImpl=globalThis.fetch,timeoutMs=5000,retries=2,
+    mode='local-dev',allowedHosts=[],allowedChains=[],trustedGenesisHash=null,trustedChainId=null}={}){
     this.baseUrl=baseUrl?baseUrl.replace(/\/$/,''):null;this.chain=chain;
-    this.fetchImpl=fetchImpl;this.timeoutMs=timeoutMs;this.retries=retries;this.networkId='regtest';}
+    this.fetchImpl=fetchImpl;this.timeoutMs=timeoutMs;this.retries=retries;
+    this.networkId=null;this.environment='UNVERIFIED'; // never hardcoded; verified per-response
+    this.gateway=validateGatewayConfig({baseUrl,chain,mode,allowedHosts,allowedChains,
+      trustedGenesisHash,trustedChainId});}
+  // Identity check: authoritative genesis hash / chain id vs configured trusted value.
+  checkIdentity(data){
+    const g=this.gateway,genesis=data&&(data.genesisHash||data.genesis_hash),
+      chainId=data&&(data.chainId||data.chain_id||data.network);
+    if(g.trustedGenesisHash&&genesis)
+      return genesis===g.trustedGenesisHash?{status:'NETWORK_VERIFIED'}:{status:'CONFLICTING',error:'genesis hash mismatch'};
+    if(g.trustedChainId&&chainId)
+      return String(chainId)===String(g.trustedChainId)?{status:'NETWORK_VERIFIED'}:{status:'CONFLICTING',error:'chain id mismatch'};
+    return{status:'RESPONSE_VALIDATED'};} // no trusted value or no identity reported: unverified
   async get(path){
     if(!this.baseUrl)return unavailable('explorer bridge not configured');
+    if(!this.gateway.valid)return unavailable('gateway config rejected',
+      {source:this.baseUrl,errors:this.gateway.errors});
     let lastErr;
     for(let attempt=0;attempt<=this.retries;attempt++){
       const t0=Date.now();
@@ -35,12 +88,23 @@ export class ExplorerBridgeAdapter{
         if(!res.ok)throw new Error('bridge HTTP '+res.status);
         const data=await res.json();
         const v=validateSnapshot(data);
-        if(!v.valid)return{ok:false,reachable:true,observation:'invalid bridge response',source:this.baseUrl,errors:v.errors,latency:Date.now()-t0};
-        return{ok:true,reachable:true,data,source:this.baseUrl,observedAt:Date.now(),lastSuccessfulUpdate:Date.now(),latency:Date.now()-t0,networkId:this.networkId};
+        if(!v.valid)return{ok:false,reachable:true,observation:'invalid bridge response',source:this.baseUrl,
+          verificationStatus:'SOURCE_IDENTIFIED',environment:'UNVERIFIED',networkId:null,
+          errors:v.errors,latency:Date.now()-t0};
+        const id=this.checkIdentity(data);
+        if(id.status==='CONFLICTING')return{ok:false,reachable:true,observation:'network identity conflict',
+          source:this.baseUrl,verificationStatus:'CONFLICTING',environment:'UNVERIFIED',networkId:null,
+          errors:[id.error],latency:Date.now()-t0};
+        const verified=id.status==='NETWORK_VERIFIED';
+        return{ok:true,reachable:true,data,source:this.baseUrl,observedAt:Date.now(),
+          lastSuccessfulUpdate:Date.now(),latency:Date.now()-t0,
+          verificationStatus:id.status,environment:verified?this.chain:'UNVERIFIED',
+          networkId:verified?this.chain:null};
       }catch(e){lastErr=e;if(attempt<this.retries)await new Promise(r=>setTimeout(r,250*(attempt+1)**2));}
     }
     return{ok:false,reachable:false,observation:'explorer bridge unreachable',source:this.baseUrl,
-      errors:[String(lastErr&&lastErr.message||lastErr)],networkId:this.networkId};}
+      verificationStatus:'SOURCE_IDENTIFIED',environment:'UNVERIFIED',networkId:null,
+      errors:[String(lastErr&&lastErr.message||lastErr)]};}
   getNetworkInfo(){return this.get('/api/chains');}
   getNodeStatus(){return this.get('/api/status?chain='+encodeURIComponent(this.chain));}
   getChainTip(){return this.get('/api/status?chain='+encodeURIComponent(this.chain));}
@@ -53,6 +117,7 @@ export class ExplorerBridgeAdapter{
   getRune(name){return this.get('/api/rune/'+encodeURIComponent(name)+'?chain='+encodeURIComponent(this.chain));}
   getRuneEtching(){return Promise.resolve(unavailable('rune etching status endpoint not verified'));}
   getOwnership(){return Promise.resolve({ok:false,reachable:false,status:'UNAVAILABLE',
+    verificationStatus:'UNAVAILABLE',environment:'UNVERIFIED',networkId:null,
     observation:'ownership lookup not verified; inscription existence is not ownership',source:null,errors:['no verified ownership source']});}
   getIndexerStatus(){return this.get('/api/chains');}
 }

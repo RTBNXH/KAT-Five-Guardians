@@ -3,7 +3,7 @@ import{GuardianStateEngine,normalizeState,GUARDIANS}from'../src/state.js';
 import{FusionEngine,ownershipPolicies}from'../src/fusion.js';
 import{selectRenderer,qualityFor}from'../src/render-select.js';
 import{validateAsset,placeholderAssets}from'../src/asset-contract.js';
-import{ExplorerBridgeAdapter,UnavailableAdapter,validateSnapshot}from'../src/adapter.js';
+import{ExplorerBridgeAdapter,UnavailableAdapter,validateSnapshot,validateGatewayConfig,corroborate}from'../src/adapter.js';
 import{refreshGuardians,sentinelAnomaly}from'../src/guardians.js';
 import{GOVERNANCE,governanceInvariants,allInvariantsHold,princessConfigProposal}from'../src/governance.js';
 import{makeReport,reportFromState,aggregateForKing}from'../src/reporting.js';
@@ -60,7 +60,9 @@ await ta('refresh guardians mock-labeled',async()=>{const e=new GuardianStateEng
     getNetworkInfo:async()=>({ok:true,data:{chains:[]},source:'mock',observedAt:1,lastSuccessfulUpdate:Date.now(),networkId:'mock'})};
   await refreshGuardians(e,mock);
   assert.equal(e.get('pulse').healthStatus,'HEALTHY');
-  assert.equal(e.get('forge').healthStatus,'DEGRADED'); // signing not authorized, never fake creation
+  assert.equal(e.get('forge').subsystemHealth,'HEALTHY'); // infra reachable...
+  assert.equal(e.get('forge').capabilityReadiness,'UNAVAILABLE'); // ...but signing capability unavailable
+  assert.equal(e.get('forge').authorization,'NOT_AUTHORIZED');
   assert.equal(e.get('sentinel').healthStatus,'HEALTHY');});
 
 t('governance invariants hold',()=>{assert.equal(allInvariantsHold(),true);
@@ -88,4 +90,75 @@ t('aggregation to king view',()=>{const e=new GuardianStateEngine();
   const agg=aggregateForKing(e.all().map(reportFromState),e.all());
   assert.equal(agg.coordinatedBy,'sovereign');assert.equal(agg.reportsTo,'king');
   assert.equal(agg.princess.active,false);assert.equal(agg.fusionReadiness,'NOT_READY');assert.equal(agg.executedActions,0);});
+
+// --- Senior review corrections ---
+t('source present but network unverified is not VERIFIED',()=>{const e=new GuardianStateEngine();
+  e.update('pulse',{ok:true,source:'https://gw.example',observedAt:1000,lastSuccessfulUpdate:1000,
+    verificationStatus:'RESPONSE_VALIDATED'},1000);
+  const r=reportFromState(e.get('pulse'));
+  assert.equal(r.verificationStatus,'RESPONSE_VALIDATED');assert.equal(r.environment,'UNVERIFIED');
+  assert.equal(e.get('pulse').networkId,null);});
+await ta('wrong chain identity rejected as CONFLICTING',async()=>{
+  const a=new ExplorerBridgeAdapter({baseUrl:'https://gw.example',retries:0,mode:'production',
+    allowedHosts:['gw.example'],allowedChains:['markets'],trustedGenesisHash:'trusted-hash',
+    fetchImpl:async()=>({ok:true,json:async()=>({height:5,genesisHash:'other-hash'})})});
+  const r=await a.getNodeStatus();assert.equal(r.ok,false);assert.equal(r.verificationStatus,'CONFLICTING');
+  assert.equal(r.environment,'UNVERIFIED');assert.equal(a.networkId,null);});
+await ta('matching genesis verifies network',async()=>{
+  const a=new ExplorerBridgeAdapter({baseUrl:'https://gw.example',retries:0,mode:'production',
+    allowedHosts:['gw.example'],allowedChains:['markets'],trustedGenesisHash:'trusted-hash',
+    fetchImpl:async()=>({ok:true,json:async()=>({height:5,genesisHash:'trusted-hash'})})});
+  const r=await a.getNodeStatus();assert.equal(r.verificationStatus,'NETWORK_VERIFIED');
+  assert.equal(r.networkId,'markets');});
+t('conflicting responses corroborate to CONFLICTING',()=>{
+  const a={ok:true,verificationStatus:'NETWORK_VERIFIED',data:{genesisHash:'h1',height:10}};
+  const b={ok:true,verificationStatus:'NETWORK_VERIFIED',data:{genesisHash:'h2',height:10}};
+  assert.equal(corroborate(a,b).verificationStatus,'CONFLICTING');
+  assert.equal(corroborate(a,{...a,data:{genesisHash:'h1',height:10}}).verificationStatus,'CORROBORATED');});
+await ta('critical SENTINEL anomaly stays CRITICAL in King view',async()=>{const e=new GuardianStateEngine();
+  const mock={getNodeStatus:async()=>({ok:true,data:{height:1},source:'mock',lastSuccessfulUpdate:Date.now()}),
+    getMempoolInfo:async()=>({ok:true,data:{size:99999},source:'mock',lastSuccessfulUpdate:Date.now()}),
+    getNetworkInfo:async()=>({ok:true,data:{chains:[]},source:'mock',lastSuccessfulUpdate:Date.now()})};
+  await refreshGuardians(e,mock);
+  assert.equal(e.get('sentinel').healthStatus,'HEALTHY'); // monitoring healthy...
+  assert.equal(e.get('sentinel').severity,'CRITICAL');    // ...anomaly still critical
+  const agg=aggregateForKing(e.all().map(reportFromState),e.all());
+  assert.equal(agg.alerts.find(r=>r.guardian==='sentinel').severity,'CRITICAL');});
+t('stale data verification becomes STALE',()=>{const st=normalizeState(GUARDIANS[2],
+  {ok:true,source:'https://gw.example',observedAt:1000,lastSuccessfulUpdate:1000,
+   verificationStatus:'NETWORK_VERIFIED',networkId:'markets'},1000+999999);
+  assert.equal(st.healthStatus,'STALE');assert.equal(st.verificationStatus,'STALE');
+  assert.equal(reportFromState(st).verificationStatus,'STALE');});
+t('mock source never verified',()=>{const st=normalizeState(GUARDIANS[2],
+  {ok:true,source:'mock',networkId:'mock',observedAt:1000,lastSuccessfulUpdate:1000,
+   verificationStatus:'NETWORK_VERIFIED'},1000);
+  assert.notEqual(st.verificationStatus,'NETWORK_VERIFIED');
+  assert.equal(reportFromState(st).verificationStatus,'SIMULATED');});
+t('untrusted gateway URL rejected in production',()=>{
+  assert.equal(validateGatewayConfig({baseUrl:'http://evil.example',mode:'production',
+    allowedHosts:['gw.example'],allowedChains:['markets']}).valid,false); // http + host not allowlisted
+  assert.equal(validateGatewayConfig({baseUrl:'https://127.0.0.1:18791',mode:'production',
+    allowedHosts:['127.0.0.1'],allowedChains:['markets']}).valid,false); // private destination
+  assert.equal(validateGatewayConfig({baseUrl:'https://gw.example',mode:'production',
+    allowedHosts:['gw.example'],allowedChains:['markets']}).valid,true);
+  const dev=validateGatewayConfig({baseUrl:'http://127.0.0.1:18791'});
+  assert.equal(dev.valid,true);assert.match(dev.label,/LOCAL DEV/);});
+t('invalid chain selection rejected',()=>{
+  assert.equal(validateGatewayConfig({baseUrl:'https://gw.example',chain:'bitcoin-mainnet',mode:'production',
+    allowedHosts:['gw.example'],allowedChains:['markets','wallet']}).valid,false);});
+await ta('rejected gateway config never fetches',async()=>{let fetched=false;
+  const a=new ExplorerBridgeAdapter({baseUrl:'http://evil.example',mode:'production',retries:0,
+    allowedHosts:['gw.example'],allowedChains:['markets'],
+    fetchImpl:async()=>{fetched=true;return{ok:true,json:async()=>({height:1})};}});
+  const r=await a.getNodeStatus();assert.equal(fetched,false);assert.equal(r.ok,false);});
+t('FORGE dimensions separate in report',()=>{const e=new GuardianStateEngine();
+  e.update('forge',{ok:true,source:'https://gw.example',observedAt:1000,lastSuccessfulUpdate:1000,
+    capabilityReadiness:'UNAVAILABLE',authorization:'NOT_AUTHORIZED'},1000);
+  const r=reportFromState(e.get('forge'));
+  assert.equal(r.subsystemHealth,'HEALTHY');assert.equal(r.capabilityReadiness,'UNAVAILABLE');
+  assert.equal(r.authorization,'NOT_AUTHORIZED');});
+t('empty decision queue',()=>{const agg=aggregateForKing([],[]);
+  assert.deepEqual(agg.pendingDecisions,[]);assert.deepEqual(agg.alerts,[]);
+  assert.equal(agg.fusionReadiness,'NOT_READY');});
+
 console.log(n+' tests passed');
