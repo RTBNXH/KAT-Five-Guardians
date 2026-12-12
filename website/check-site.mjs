@@ -124,9 +124,25 @@ const checks=[
    &&idx.includes('NOT inscribed (inscription_id null)')
    &&idx.includes('Pending — final 3D model by DeWayn')],
  ['guardians detail protocol buttons',idx.includes('Open Forge — etch / inscribe')
-   &&idx.includes('Open Mempool')&&idx.includes('Open Explorer — heartbeat')
-   &&idx.includes('Open Indexer — Ordinals')&&idx.includes('Open Explorer — command')
+   &&idx.includes('Open Mempool')&&idx.includes('Open Overview — heartbeat')
+   &&idx.includes('Open Command Center')&&idx.includes('Open Indexer — Ordinals')
+   &&idx.includes('Open Indexer — Runes')&&idx.includes('Open Explorer — command')
    &&idx.includes('Focus in viewer')],
+ ['guardians chosen-lion action row',idx.includes('g-actions')&&idx.includes('data-lion-action')
+   &&idx.includes('"Marketplace collectible"')&&idx.includes('"Inscription slot"')
+   &&idx.includes('protocol:[["forge"')&&idx.includes('protocol:[["mempool"')
+   &&idx.includes('protocol:[["overview"')&&idx.includes('["command","Open Command Center"]')
+   &&idx.includes('protocol:[["ordinals"')&&idx.includes('["runes","Open Indexer — Runes"]')
+   &&idx.includes('protocol:[["explorer"')],
+ ['guardians function line prominent',idx.includes('g-function')&&idx.includes('WHAT "+L.name+" IS')
+   &&['FORGE creates','SENTINEL protects','PULSE is the heartbeat','NEXUS connects','SOVEREIGN leads'].every(t=>idx.includes(t))],
+ ['lion collectible slot deep-link attrs',(()=>{const m=idx.slice(idx.indexOf('id="panel-marketplace"'),idx.indexOf('id="panel-command"'));
+   const i=idx.slice(idx.indexOf('id="panel-inscriptions"'),idx.indexOf('id="panel-forge"'));
+   return ['forge','sentinel','pulse','nexus','sovereign'].every(id=>
+     m.includes('data-collectible="'+id+'"')&&i.includes('data-inscription-slot="'+id+'"'));})()],
+ ['lion highlight hash routing',idx.includes('lion-highlight')&&idx.includes('__highlightLion')
+   &&idx.includes('"#"+panel+"/"+id')&&idx.includes('#(marketplace|inscriptions)')
+   &&idx.includes('scrollIntoView({block:"center"')&&idx.includes('aria-current')],
  ['lions deep-link preselect',(()=>{const home=idx.slice(idx.indexOf('id="panel-overview"'),idx.indexOf('id="panel-guardians"'));
    return ['forge','sentinel','pulse','nexus','sovereign'].every(id=>home.includes('data-lion="'+id+'"'))
    &&(idx.match(/data-lion="/g)||[]).length>=19

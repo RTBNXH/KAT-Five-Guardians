@@ -393,6 +393,14 @@ th{color:var(--gold);font-size:12px;letter-spacing:.1em}
 .g-swatch{display:inline-flex;align-items:center;gap:6px}
 .g-swatch i{width:14px;height:14px;border-radius:4px;border:1px solid rgba(255,255,255,.35);display:inline-block}
 .g-detail .cta{justify-content:flex-start;margin-top:6px}
+.g-function{margin:14px 0 2px;border:1px solid #2b3347;border-left:4px solid var(--glow);background:rgba(255,255,255,.03);border-radius:12px;padding:12px 14px}
+.g-function b{display:block;color:var(--glow);font-size:10.5px;font-weight:800;letter-spacing:.14em;margin-bottom:5px}
+.g-function span{display:block;color:#fff;font-size:16px;font-weight:750;line-height:1.45}
+.g-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:14px}
+.g-actions .btn{width:100%;min-height:48px;padding:10px 12px;text-align:center;line-height:1.3}
+.g-actions .g-action-primary{grid-column:span 2}
+.lion-card.lion-highlight{outline:3px solid var(--glow);outline-offset:3px;border-color:var(--glow);box-shadow:0 0 0 1px var(--glow),0 0 28px -2px var(--glow),inset 0 1px 0 rgba(255,255,255,.08)}
+@media(max-width:560px){.g-function span{font-size:15px}.g-actions{gap:7px}.g-actions .btn{min-height:46px;font-size:13.5px}}
 .viewer-guide{border:1px solid #2b3347;background:#0d1119;border-radius:12px;padding:11px 14px;color:#c3cbdb;font-size:13px;line-height:1.6;margin:0 0 12px}
 .viewer-guide b{color:#fff}
 .lion-frame.focused{border-color:var(--glow,#2b3347);box-shadow:0 0 22px -6px var(--glow,transparent)}
@@ -793,7 +801,7 @@ Visual assembly: try it in the Inscriptions tab viewer.</div>
 <p class="sub">Tier A standalone viewer — 4,529 bytes, zero external dependencies, placeholder lions. Fuse, reverse, drag, rotate. Operational state shown honestly as UNKNOWN without a verified gateway.</p>
 <iframe src="inscription.html" title="KAT Five Guardians inscription viewer" loading="lazy"></iframe>
 <p><a href="inscription.html">Open viewer full-screen</a></p>
-<h2 style="margin-top:22px">Five Lions — inscription <span>slots</span></h2><p class="sub">One inscription-ready slot per lion (metadata slot names below). NOT yet inscribed — inscription_id is null for every lion, model pending, placeholder art.</p><div class="lion-collect"><button class="lion-card" type="button" data-goto="forge" style="--glow:#FF801A" aria-label="FORGE inscription slot forge — not yet inscribed — open Forge"><span class="lion-face" style="--lion:#9E6633;--glow:#FF801A" aria-hidden="true"><span class="lion-mane"></span><span class="lion-head">F</span></span><b>FORGE</b><small>RIGHT ARM · slot: forge</small><span class="lion-tags"><span>INSCRIPTION-READY</span><span>NOT INSCRIBED</span><span>MODEL: PENDING</span></span></button><button class="lion-card" type="button" data-goto="forge" style="--glow:#33D9FF" aria-label="SENTINEL inscription slot sentinel — not yet inscribed — open Forge"><span class="lion-face" style="--lion:#566675;--glow:#33D9FF" aria-hidden="true"><span class="lion-mane"></span><span class="lion-head">S</span></span><b>SENTINEL</b><small>LEFT ARM · slot: sentinel</small><span class="lion-tags"><span>INSCRIPTION-READY</span><span>NOT INSCRIBED</span><span>MODEL: PENDING</span></span></button><button class="lion-card" type="button" data-goto="forge" style="--glow:#F24DE6" aria-label="PULSE inscription slot pulse — not yet inscribed — open Forge"><span class="lion-face" style="--lion:#663880;--glow:#F24DE6" aria-hidden="true"><span class="lion-mane"></span><span class="lion-head">P</span></span><b>PULSE</b><small>TORSO · slot: pulse</small><span class="lion-tags"><span>INSCRIPTION-READY</span><span>NOT INSCRIBED</span><span>MODEL: PENDING</span></span></button><button class="lion-card" type="button" data-goto="forge" style="--glow:#80FF80" aria-label="NEXUS inscription slot nexus — not yet inscribed — open Forge"><span class="lion-face" style="--lion:#338073;--glow:#80FF80" aria-hidden="true"><span class="lion-mane"></span><span class="lion-head">N</span></span><b>NEXUS</b><small>HIPS LEGS · slot: nexus</small><span class="lion-tags"><span>INSCRIPTION-READY</span><span>NOT INSCRIBED</span><span>MODEL: PENDING</span></span></button><button class="lion-card" type="button" data-goto="forge" style="--glow:#FFCC40" aria-label="SOVEREIGN inscription slot sovereign — not yet inscribed — open Forge"><span class="lion-face" style="--lion:#212129;--glow:#FFCC40" aria-hidden="true"><span class="lion-mane"></span><span class="lion-head">S</span></span><b>SOVEREIGN</b><small>HEAD · slot: sovereign</small><span class="lion-tags"><span>INSCRIPTION-READY</span><span>NOT INSCRIBED</span><span>MODEL: PENDING</span></span></button></div>
+<h2 style="margin-top:22px">Five Lions — inscription <span>slots</span></h2><p class="sub">One inscription-ready slot per lion (metadata slot names below). NOT yet inscribed — inscription_id is null for every lion, model pending, placeholder art.</p><div class="lion-collect"><button class="lion-card" type="button" data-goto="forge" data-inscription-slot="forge" style="--glow:#FF801A" aria-label="FORGE inscription slot forge — not yet inscribed — open Forge"><span class="lion-face" style="--lion:#9E6633;--glow:#FF801A" aria-hidden="true"><span class="lion-mane"></span><span class="lion-head">F</span></span><b>FORGE</b><small>RIGHT ARM · slot: forge</small><span class="lion-tags"><span>INSCRIPTION-READY</span><span>NOT INSCRIBED</span><span>MODEL: PENDING</span></span></button><button class="lion-card" type="button" data-goto="forge" data-inscription-slot="sentinel" style="--glow:#33D9FF" aria-label="SENTINEL inscription slot sentinel — not yet inscribed — open Forge"><span class="lion-face" style="--lion:#566675;--glow:#33D9FF" aria-hidden="true"><span class="lion-mane"></span><span class="lion-head">S</span></span><b>SENTINEL</b><small>LEFT ARM · slot: sentinel</small><span class="lion-tags"><span>INSCRIPTION-READY</span><span>NOT INSCRIBED</span><span>MODEL: PENDING</span></span></button><button class="lion-card" type="button" data-goto="forge" data-inscription-slot="pulse" style="--glow:#F24DE6" aria-label="PULSE inscription slot pulse — not yet inscribed — open Forge"><span class="lion-face" style="--lion:#663880;--glow:#F24DE6" aria-hidden="true"><span class="lion-mane"></span><span class="lion-head">P</span></span><b>PULSE</b><small>TORSO · slot: pulse</small><span class="lion-tags"><span>INSCRIPTION-READY</span><span>NOT INSCRIBED</span><span>MODEL: PENDING</span></span></button><button class="lion-card" type="button" data-goto="forge" data-inscription-slot="nexus" style="--glow:#80FF80" aria-label="NEXUS inscription slot nexus — not yet inscribed — open Forge"><span class="lion-face" style="--lion:#338073;--glow:#80FF80" aria-hidden="true"><span class="lion-mane"></span><span class="lion-head">N</span></span><b>NEXUS</b><small>HIPS LEGS · slot: nexus</small><span class="lion-tags"><span>INSCRIPTION-READY</span><span>NOT INSCRIBED</span><span>MODEL: PENDING</span></span></button><button class="lion-card" type="button" data-goto="forge" data-inscription-slot="sovereign" style="--glow:#FFCC40" aria-label="SOVEREIGN inscription slot sovereign — not yet inscribed — open Forge"><span class="lion-face" style="--lion:#212129;--glow:#FFCC40" aria-hidden="true"><span class="lion-mane"></span><span class="lion-head">S</span></span><b>SOVEREIGN</b><small>HEAD · slot: sovereign</small><span class="lion-tags"><span>INSCRIPTION-READY</span><span>NOT INSCRIBED</span><span>MODEL: PENDING</span></span></button></div>
 <h2 style="margin-top:22px">Inscription <span>lookup</span></h2>
 <form class="lookup" data-lookup="Inscriptions">
 <label>Inscription ID<input name="q" autocomplete="off" placeholder="inscription id"></label>
@@ -986,7 +994,7 @@ Visual assembly: try it in the Inscriptions tab viewer.</div>
 </button>
 </div>
 
-<h3 style="margin:22px 0 4px">Five Lions — collectibles</h3><p class="sub">Each lion is its own collectible, inscription-ready. NOT yet inscribed, NOT listed — floor NOT LISTED, model pending, placeholder art. No price or return claims.</p><div class="lion-collect"><button class="lion-card" type="button" data-goto="inscriptions" style="--glow:#FF801A" aria-label="FORGE collectible — not inscribed, not listed — open Inscriptions"><span class="lion-face" style="--lion:#9E6633;--glow:#FF801A" aria-hidden="true"><span class="lion-mane"></span><span class="lion-head">F</span></span><b>FORGE</b><small>RIGHT ARM · CREATOR</small><span class="lion-tags"><span>INSCRIPTION-READY</span><span>NOT INSCRIBED</span><span>FLOOR: NOT LISTED</span><span>MODEL: PENDING</span></span></button><button class="lion-card" type="button" data-goto="inscriptions" style="--glow:#33D9FF" aria-label="SENTINEL collectible — not inscribed, not listed — open Inscriptions"><span class="lion-face" style="--lion:#566675;--glow:#33D9FF" aria-hidden="true"><span class="lion-mane"></span><span class="lion-head">S</span></span><b>SENTINEL</b><small>LEFT ARM · PROTECTOR</small><span class="lion-tags"><span>INSCRIPTION-READY</span><span>NOT INSCRIBED</span><span>FLOOR: NOT LISTED</span><span>MODEL: PENDING</span></span></button><button class="lion-card" type="button" data-goto="inscriptions" style="--glow:#F24DE6" aria-label="PULSE collectible — not inscribed, not listed — open Inscriptions"><span class="lion-face" style="--lion:#663880;--glow:#F24DE6" aria-hidden="true"><span class="lion-mane"></span><span class="lion-head">P</span></span><b>PULSE</b><small>TORSO · LIFE FORCE</small><span class="lion-tags"><span>INSCRIPTION-READY</span><span>NOT INSCRIBED</span><span>FLOOR: NOT LISTED</span><span>MODEL: PENDING</span></span></button><button class="lion-card" type="button" data-goto="inscriptions" style="--glow:#80FF80" aria-label="NEXUS collectible — not inscribed, not listed — open Inscriptions"><span class="lion-face" style="--lion:#338073;--glow:#80FF80" aria-hidden="true"><span class="lion-mane"></span><span class="lion-head">N</span></span><b>NEXUS</b><small>HIPS LEGS · CONNECTOR</small><span class="lion-tags"><span>INSCRIPTION-READY</span><span>NOT INSCRIBED</span><span>FLOOR: NOT LISTED</span><span>MODEL: PENDING</span></span></button><button class="lion-card" type="button" data-goto="inscriptions" style="--glow:#FFCC40" aria-label="SOVEREIGN collectible — not inscribed, not listed — open Inscriptions"><span class="lion-face" style="--lion:#212129;--glow:#FFCC40" aria-hidden="true"><span class="lion-mane"></span><span class="lion-head">S</span></span><b>SOVEREIGN</b><small>HEAD · LEADER</small><span class="lion-tags"><span>INSCRIPTION-READY</span><span>NOT INSCRIBED</span><span>FLOOR: NOT LISTED</span><span>MODEL: PENDING</span></span></button></div>
+<h3 style="margin:22px 0 4px">Five Lions — collectibles</h3><p class="sub">Each lion is its own collectible, inscription-ready. NOT yet inscribed, NOT listed — floor NOT LISTED, model pending, placeholder art. No price or return claims.</p><div class="lion-collect"><button class="lion-card" type="button" data-goto="inscriptions" data-collectible="sovereign" data-collectible="nexus" data-collectible="pulse" data-collectible="sentinel" data-collectible="forge" style="--glow:#FF801A" aria-label="FORGE collectible — not inscribed, not listed — open Inscriptions"><span class="lion-face" style="--lion:#9E6633;--glow:#FF801A" aria-hidden="true"><span class="lion-mane"></span><span class="lion-head">F</span></span><b>FORGE</b><small>RIGHT ARM · CREATOR</small><span class="lion-tags"><span>INSCRIPTION-READY</span><span>NOT INSCRIBED</span><span>FLOOR: NOT LISTED</span><span>MODEL: PENDING</span></span></button><button class="lion-card" type="button" data-goto="inscriptions" style="--glow:#33D9FF" aria-label="SENTINEL collectible — not inscribed, not listed — open Inscriptions"><span class="lion-face" style="--lion:#566675;--glow:#33D9FF" aria-hidden="true"><span class="lion-mane"></span><span class="lion-head">S</span></span><b>SENTINEL</b><small>LEFT ARM · PROTECTOR</small><span class="lion-tags"><span>INSCRIPTION-READY</span><span>NOT INSCRIBED</span><span>FLOOR: NOT LISTED</span><span>MODEL: PENDING</span></span></button><button class="lion-card" type="button" data-goto="inscriptions" style="--glow:#F24DE6" aria-label="PULSE collectible — not inscribed, not listed — open Inscriptions"><span class="lion-face" style="--lion:#663880;--glow:#F24DE6" aria-hidden="true"><span class="lion-mane"></span><span class="lion-head">P</span></span><b>PULSE</b><small>TORSO · LIFE FORCE</small><span class="lion-tags"><span>INSCRIPTION-READY</span><span>NOT INSCRIBED</span><span>FLOOR: NOT LISTED</span><span>MODEL: PENDING</span></span></button><button class="lion-card" type="button" data-goto="inscriptions" style="--glow:#80FF80" aria-label="NEXUS collectible — not inscribed, not listed — open Inscriptions"><span class="lion-face" style="--lion:#338073;--glow:#80FF80" aria-hidden="true"><span class="lion-mane"></span><span class="lion-head">N</span></span><b>NEXUS</b><small>HIPS LEGS · CONNECTOR</small><span class="lion-tags"><span>INSCRIPTION-READY</span><span>NOT INSCRIBED</span><span>FLOOR: NOT LISTED</span><span>MODEL: PENDING</span></span></button><button class="lion-card" type="button" data-goto="inscriptions" style="--glow:#FFCC40" aria-label="SOVEREIGN collectible — not inscribed, not listed — open Inscriptions"><span class="lion-face" style="--lion:#212129;--glow:#FFCC40" aria-hidden="true"><span class="lion-mane"></span><span class="lion-head">S</span></span><b>SOVEREIGN</b><small>HEAD · LEADER</small><span class="lion-tags"><span>INSCRIPTION-READY</span><span>NOT INSCRIBED</span><span>FLOOR: NOT LISTED</span><span>MODEL: PENDING</span></span></button></div>
 <div class="mk-subtabs" role="tablist" aria-label="Marketplace views">
 <button type="button" role="tab" data-mksub="rankings" aria-selected="true">Rankings</button>
 <button type="button" role="tab" data-mksub="new" aria-selected="false">New</button>
@@ -1108,6 +1116,7 @@ function select(id,focusHash){
   if(focusHash&&location.hash!=="#"+id)history.replaceState(null,"","#"+id);
   tabEls[id].scrollIntoView({block:"nearest",inline:"nearest"});
   if(id==="guardians"&&lionPart&&window.__selectLion)window.__selectLion(lionPart,true);
+  if((id==="marketplace"||id==="inscriptions")&&lionPart&&window.__highlightLion)window.__highlightLion(id,lionPart);
 }
 tablist.addEventListener("keydown",function(e){
   var ids=TABS.map(function(t){return t[0];});
@@ -1131,23 +1140,33 @@ select(location.hash.replace("#","")||"overview",false);
 var LIONS={
  forge:{name:"FORGE",role:"Creator",part:"Right arm",initial:"F",body:"#9E6633",emissive:"#FF801A",
   ability:"Structure Build",abilityDesc:"Builds temporary energy structures and repairs allies.",
+  does:"FORGE creates — it etches Runes and inscribes Ordinals, audio, and tools onto the KAT chain.",
   subsystem:"Forge — rune etching & inscription creation",tab:"forge",tabLabel:"Open Forge — etch / inscribe",
+  protocol:[["forge","Open Forge — etch / inscribe"]],
   socket:"SHL_R",docks:"Pulse · SHL_R",window:"0.50 – 0.62",order:"3 of 5",slot:"forge"},
  sentinel:{name:"SENTINEL",role:"Protector",part:"Left arm",initial:"S",body:"#566675",emissive:"#33D9FF",
   ability:"Aegis Barrier",abilityDesc:"Deploys a barrier and scans for threats.",
+  does:"SENTINEL protects — it watches the mempool for fees, congestion, and anomalies before blocks confirm.",
   subsystem:"Mempool watch — fees, congestion, anomaly alerts",tab:"mempool",tabLabel:"Open Mempool",
+  protocol:[["mempool","Open Mempool"]],
   socket:"SHL_L",docks:"Pulse · SHL_L",window:"0.57 – 0.71",order:"4 of 5",slot:"sentinel"},
  pulse:{name:"PULSE",role:"Life Force",part:"Torso",initial:"P",body:"#663880",emissive:"#F24DE6",
   ability:"Pulse Wave",abilityDesc:"Emits an energy pulse that charges allies.",
-  subsystem:"Block heartbeat — height, interval, synchronization",tab:"explorer",tabLabel:"Open Explorer — heartbeat",
+  does:"PULSE is the heartbeat — it tracks block height, interval, and chain synchronization so a stall shows immediately.",
+  subsystem:"Block heartbeat — height, interval, synchronization",tab:"overview",tabLabel:"Open Overview — heartbeat",
+  protocol:[["overview","Open Overview — heartbeat"],["command","Open Command Center"]],
   socket:"HIP",docks:"Nexus · HIP",window:"0.38 – 0.52",order:"2 of 5",slot:"pulse"},
  nexus:{name:"NEXUS",role:"Connector",part:"Hips & legs",initial:"N",body:"#338073",emissive:"#80FF80",
   ability:"Link Tether",abilityDesc:"Tethers guardians together and redirects energy.",
+  does:"NEXUS connects — it indexes Ordinals, Runes, and inscriptions and verifies provenance and ownership.",
   subsystem:"Indexer & relay — Ordinals, Runes, inscriptions, provenance",tab:"ordinals",tabLabel:"Open Indexer — Ordinals",
+  protocol:[["ordinals","Open Indexer — Ordinals"],["runes","Open Indexer — Runes"]],
   socket:"GROUND",docks:"Ground — forms the base",window:"0.27 – 0.40",order:"1 of 5",slot:"nexus"},
  sovereign:{name:"SOVEREIGN",role:"Leader",part:"Head",initial:"S",body:"#212129",emissive:"#FFCC40",
   ability:"Command Aura",abilityDesc:"Radiates an aura that boosts all guardians.",
+  does:"SOVEREIGN leads — it commands the Explorer view, coordinates the five Guardians, and reports to the King.",
   subsystem:"Explorer command & Guardian coordination — reports to the King",tab:"explorer",tabLabel:"Open Explorer — command",
+  protocol:[["explorer","Open Explorer — command"]],
   socket:"NECK",docks:"Pulse · NECK",window:"0.71 – 0.83",order:"5 of 5",slot:"sovereign"}
 };
 (function(){
@@ -1180,6 +1199,10 @@ var LIONS={
     titles.appendChild(el("div","g-role",L.role.toUpperCase()+" · "+L.part.toUpperCase()));
     head.appendChild(titles);
     detail.appendChild(head);
+    var fn=el("div","g-function");
+    fn.appendChild(el("b",null,"WHAT "+L.name+" IS · WHAT IT DOES"));
+    fn.appendChild(el("span",null,L.does));
+    detail.appendChild(fn);
     var ab=el("p","g-ability");
     ab.appendChild(el("b",null,"Ability — "+L.ability+". "));
     ab.appendChild(document.createTextNode(L.abilityDesc));
@@ -1201,17 +1224,54 @@ var LIONS={
     facts.appendChild(fact("MODEL","Pending — final 3D model by DeWayn"));
     facts.appendChild(fact("INSCRIPTION","Inscription-ready · slot: "+L.slot+" · NOT inscribed (inscription_id null)"));
     detail.appendChild(facts);
-    var cta=el("div","cta");
-    var go=el("button","btn hot",L.tabLabel);go.type="button";
-    go.addEventListener("click",function(){select(L.tab,true);});
-    cta.appendChild(go);
+    var cta=el("div","g-actions");
+    cta.setAttribute("aria-label",L.name+" actions");
+    (L.protocol||[[L.tab,L.tabLabel]]).forEach(function(pair,i){
+      var go=el("button","btn"+(i===0?" hot g-action-primary":""),pair[1]);go.type="button";
+      go.setAttribute("data-lion-action","protocol-"+pair[0]);
+      go.addEventListener("click",function(){select(pair[0],true);});
+      cta.appendChild(go);
+    });
+    var market=el("button","btn","Marketplace collectible");market.type="button";
+    market.setAttribute("data-lion-action","marketplace");
+    market.setAttribute("aria-label","Open "+L.name+" Marketplace collectible");
+    market.addEventListener("click",function(){openLionTarget("marketplace",id);});
+    cta.appendChild(market);
+    var slotBtn=el("button","btn","Inscription slot");slotBtn.type="button";
+    slotBtn.setAttribute("data-lion-action","inscriptions");
+    slotBtn.setAttribute("aria-label","Open "+L.name+" inscription slot");
+    slotBtn.addEventListener("click",function(){openLionTarget("inscriptions",id);});
+    cta.appendChild(slotBtn);
     var view=el("button","btn","Focus in viewer");view.type="button";
+    view.setAttribute("data-lion-action","focus");
     view.addEventListener("click",function(){
       if(viewer)viewer.scrollIntoView({block:"nearest",behavior:"smooth"});
     });
     cta.appendChild(view);
     detail.appendChild(cta);
   }
+  function highlightLion(panel,id){
+    if(!LIONS[id])return;
+    var attr=panel==="marketplace"?"data-collectible":"data-inscription-slot";
+    document.querySelectorAll("["+attr+"]").forEach(function(card){
+      var on=card.getAttribute(attr)===id;
+      card.classList.toggle("lion-highlight",on);
+      if(!on)card.removeAttribute("aria-current");
+    });
+    var target=document.querySelector("["+attr+'="'+id+'"]');
+    if(target){
+      target.setAttribute("aria-current","true");
+      requestAnimationFrame(function(){
+        target.scrollIntoView({block:"center",behavior:"smooth"});
+      });
+    }
+  }
+  function openLionTarget(panel,id){
+    select(panel,false);
+    history.replaceState(null,"","#"+panel+"/"+id);
+    highlightLion(panel,id);
+  }
+  window.__highlightLion=highlightLion;
   function selectLion(id,scroll){
     if(!LIONS[id])return;
     current=id;
@@ -1254,6 +1314,8 @@ var LIONS={
   });
   var start=(location.hash.match(/^#guardians\/([a-z]+)$/)||[])[1];
   selectLion(LIONS[start]?start:"forge",false);
+  var deep=(location.hash.match(/^#(marketplace|inscriptions)\/([a-z]+)$/)||[]);
+  if(deep[1]&&LIONS[deep[2]])highlightLion(deep[1],deep[2]);
 })();
 // Honest lookup handlers: no gateway = UNAVAILABLE, never invented results.
 document.querySelectorAll("form[data-lookup]").forEach(function(f){
