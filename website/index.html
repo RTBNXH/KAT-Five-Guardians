@@ -51,6 +51,47 @@ table{border-collapse:collapse;width:100%;font-size:14px}
 th,td{border-bottom:1px solid var(--ln);padding:9px 8px;text-align:left;vertical-align:top}
 th{color:var(--gold);font-size:12px;letter-spacing:.1em}
 .foot{color:var(--mut);font-size:13px;text-align:center;padding:18px 0 4px}
+
+/* Mempool tab — block-cube layout, KAT/RTBNXH branding */
+.mp{background:#0d1220;border:1px solid #1d2742;border-radius:16px;padding:14px;margin-top:6px}
+.mp-brand{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px}
+.mp-logo{font-weight:900;font-size:22px;letter-spacing:.02em}.mp-logo span{color:#a855f7}
+.mp-net{background:#1b2440;border:1px solid var(--ln);border-radius:10px;padding:7px 12px;font-weight:800;color:var(--gold);font-size:13px;white-space:nowrap}
+.mp-search{display:flex;gap:8px}.mp-search input{flex:1;background:#1b2440;border-color:#2a3760;border-radius:8px}
+.mp-search button{flex:0 0 64px;background:#7c3aed;border:0;border-radius:8px;color:#fff;font-size:20px;cursor:pointer}
+.mp-src{font-size:12px;color:var(--gold);font-weight:700;margin:10px 2px 0}
+.mp-cubes{display:flex;gap:34px;overflow-x:auto;padding:34px 6px 14px;scrollbar-width:none}
+.mp-cubes::-webkit-scrollbar{display:none}
+.cube{position:relative;flex:0 0 190px;min-height:190px;background:linear-gradient(160deg,#16a34a,#15803d 55%,#65a30d);border-radius:3px;padding:16px 12px;text-align:center;color:#fff;box-shadow:0 14px 30px rgba(0,0,0,.45)}
+.cube.dim{background:linear-gradient(160deg,#14532d,#166534 55%,#3f6212)}
+.cube::before{content:"";position:absolute;left:14px;right:-14px;top:-28px;height:28px;background:#3f3a33;transform:skewX(-45deg);transform-origin:bottom left;border-radius:3px 3px 0 0}
+.cube::after{content:"";position:absolute;top:-14px;bottom:14px;right:-28px;width:28px;background:#2b2721;transform:skewY(-45deg);transform-origin:top left}
+.cube .fee{font-size:17px;font-weight:700}.cube .range{color:#fde047;font-weight:700;font-size:14px;margin-top:2px}
+.cube .total{font-size:27px;font-weight:900;margin:14px 0 4px}.cube .txs{font-size:15px}.cube .eta{font-size:16px;margin-top:10px}
+.mp-h{text-align:center;letter-spacing:.14em;font-size:13px;color:var(--mut);font-weight:800;margin:22px 0 10px}
+.mp-card{background:#121a2e;border:1px solid #1d2742;border-radius:12px;padding:16px}
+.mp-prio{display:grid;grid-template-columns:1fr 1fr 1fr;background:linear-gradient(90deg,#16a34a,#65a30d);border-radius:6px;overflow:hidden;text-align:center;font-weight:700;font-size:14px}
+.mp-prio div{padding:8px 2px}
+.mp-fees{display:grid;grid-template-columns:1fr 1fr 1fr;text-align:center;margin-top:14px}
+.mp-fees b{font-size:30px}.mp-fees small{color:var(--mut)}.mp-fees .u{display:block;color:#84cc16;font-weight:700;font-size:14px;margin-top:4px}
+.mp-bar{height:22px;background:#26304a;border-radius:4px;overflow:hidden}
+.mp-bar i{display:block;height:100%;background:linear-gradient(90deg,#2563eb,#22d3ee)}
+.mp-diff{display:flex;justify-content:space-between;gap:12px;margin-top:12px;flex-wrap:wrap}
+.mp-diff b{font-size:22px}.mp-diff .prev{color:var(--mut);font-size:13px}
+.mp-chips{display:flex;gap:6px;justify-content:center;flex-wrap:wrap;margin-bottom:10px}
+.mp-chips button{background:#1d4ed8;color:#fff;border:0;border-radius:6px;padding:6px 12px;font:inherit;font-size:13px;font-weight:700;cursor:pointer}
+.mp-chips button[aria-pressed=false]{background:#26304a;color:var(--mut)}
+.mp canvas{width:100%;display:block;background:#0a0f1c;border-radius:8px}
+.mp-stats{display:grid;grid-template-columns:1fr 1fr;gap:12px;text-align:center}
+.mp-stats .lab{color:#3b82f6;font-weight:800}.mp-stats b{font-size:24px}
+.mp-mem{margin-top:16px;text-align:center}.mp-mem .lab{color:#3b82f6;font-weight:800;margin-bottom:8px}
+.mp-mem .mp-bar i{background:linear-gradient(90deg,#eab308,#f59e0b)}
+.mp-note{font-size:12px;color:var(--mut);margin-top:8px;text-align:center}
+.mp table th{color:#fff;letter-spacing:0;font-size:14px}
+.mp td.tx{color:#22d3ee;font-family:ui-monospace,monospace;font-size:13px;word-break:break-all}
+.rbf{background:#16a34a;color:#fff;border-radius:5px;padding:2px 8px;font-size:12px;font-weight:800}
+.sentinel-strip{display:flex;gap:10px;align-items:center;background:linear-gradient(90deg,rgba(37,214,232,.16),rgba(124,58,237,.16));border:1px solid var(--cyan);border-radius:12px;padding:12px 14px;margin-top:18px;font-size:14px}
+.sentinel-strip b{color:var(--cyan);letter-spacing:.08em}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style></head><body>
 <header><div class="bar"><div class="logo">8<b>IE</b>8<b>IE</b> ENGINE</div><div class="hstat">REGTEST PROOF · MAINNET NOT LIVE</div></div></header>
@@ -117,18 +158,75 @@ Visual assembly: try it in the Inscriptions tab viewer.</div>
 
 <section class="panel" role="tabpanel" id="panel-mempool" aria-labelledby="tab-mempool" hidden>
 <h2><span>Mempool</span> — SENTINEL's watch</h2>
-<p class="sub">Pending transactions, fee distribution, depth, anomaly alerts with source, severity, and confidence. A healthy monitor can report a critical anomaly — severity is never demoted.</p>
-<form class="lookup" data-lookup="Mempool">
-<label>Transaction ID<input name="q" autocomplete="off" placeholder="txid"></label>
-<button class="btn hot" type="submit">Look up</button>
-<div class="out" aria-live="polite"></div>
+<p class="sub">Pending transactions, fee distribution, depth, and anomaly alerts with source, severity, and confidence. A healthy monitor can report a critical anomaly — severity is never demoted.</p>
+<div class="mp">
+<div class="mp-brand"><div class="mp-logo">KAT mempool<span>.portal</span></div><div class="mp-net">KAT · REGTEST PROOF</div></div>
+<form class="mp-search" data-lookup="Mempool">
+<input name="q" autocomplete="off" placeholder="Explore the KAT ecosystem" aria-label="Explore the KAT ecosystem">
+<button type="submit" aria-label="Search">&#128269;</button>
 </form>
-<h2 style="margin-top:26px">Regtest proof <span>2026-12-12</span></h2>
-<table><tr><th>Fact</th><th>Verified value</th></tr>
-<tr><td>Pending transactions</td><td>11</td></tr>
-<tr><td>Total fees waiting</td><td>130,321 sats</td></tr>
-<tr><td>SENTINEL state</td><td>NOMINAL on real data</td></tr>
-<tr><td>Live feed here</td><td>UNKNOWN — public gateway not deployed yet</td></tr></table>
+<div class="out" id="mp-search-out" aria-live="polite" style="margin-top:10px"></div>
+<p class="mp-src" id="mp-source">Data source: dated regtest proof 2026-12-12 — not a live feed. Public gateway not deployed yet.</p>
+
+<div class="mp-cubes" aria-label="Projected blocks">
+<div class="cube"><div class="fee" id="mp-cube-fee">~1.3 sat/vB avg</div><div class="range">fee range UNKNOWN</div><div class="total">0.00130321 KAT</div><div class="txs">11 transactions</div><div class="eta">Next block · ETA UNKNOWN</div></div>
+<div class="cube dim"><div class="fee">UNKNOWN sat/vB</div><div class="range">no projection data</div><div class="total">— KAT</div><div class="txs">transactions UNKNOWN</div><div class="eta">Block +1 · ETA UNKNOWN</div></div>
+<div class="cube dim"><div class="fee">UNKNOWN sat/vB</div><div class="range">no projection data</div><div class="total">— KAT</div><div class="txs">transactions UNKNOWN</div><div class="eta">Block +2 · ETA UNKNOWN</div></div>
+</div>
+<p class="mp-note">Cube 1 aggregates the full proof mempool (11 txs · 130,321 sats · 100,957 bytes, 2026-12-12). Per-block projection needs a live gateway.</p>
+
+<div class="mp-h">TRANSACTION FEES</div>
+<div class="mp-card">
+<div class="mp-prio"><div>Low Priority</div><div>Medium Priority</div><div>High Priority</div></div>
+<div class="mp-fees">
+<div><b>?</b> <small>sat/vB</small><span class="u">UNKNOWN</span></div>
+<div><b>~1.3</b> <small>sat/vB</small><span class="u">proof average</span></div>
+<div><b>?</b> <small>sat/vB</small><span class="u">UNKNOWN</span></div>
+</div>
+<p class="mp-note">Average derived from proof totals (130,321 sats / 100,957 bytes). Priority tiers need live fee estimation — not invented.</p>
+</div>
+
+<div class="mp-h">DIFFICULTY ADJUSTMENT</div>
+<div class="mp-card">
+<div class="mp-bar" aria-hidden="true"><i style="width:4%"></i></div>
+<div class="mp-diff"><div><b>UNKNOWN %</b><div class="prev">Previous: UNKNOWN</div></div><div><b>ETA UNKNOWN</b><div class="prev">KAT uses DigiShield per-block retarget — no 2016-block adjustment epoch.</div></div></div>
+</div>
+
+<div class="mp-h">MEMPOOL GOGGLES — KAT VIEW</div>
+<div class="mp-card">
+<div class="mp-chips" id="mp-goggle-chips">
+<button type="button" data-g="all" aria-pressed="true">All</button>
+<button type="button" data-g="consolidation" aria-pressed="false">Consolidation</button>
+<button type="button" data-g="coinjoin" aria-pressed="false">Coinjoin</button>
+<button type="button" data-g="data" aria-pressed="false">Data</button>
+</div>
+<canvas id="mp-treemap" width="640" height="420" aria-label="Mempool treemap visualization"></canvas>
+<p class="mp-note" id="mp-goggle-note">Visualization of the 11 proof transactions as equal-area squares. Per-transaction size, fee, and category were not in the proof record — categories are unclassified, colors are illustrative only.</p>
+</div>
+
+<div class="mp-card" style="margin-top:18px">
+<div class="mp-stats">
+<div><div class="lab">Minimum fee</div><b>UNKNOWN</b> <small>sat/vB</small></div>
+<div><div class="lab">Unconfirmed</div><b id="mp-unconfirmed">11</b> <small>TXs (proof)</small></div>
+</div>
+<div class="mp-mem"><div class="lab">Memory Usage</div>
+<div class="mp-bar"><i style="width:33%"></i></div>
+<p class="mp-note">100,957 bytes in proof mempool · node limit UNKNOWN — bar is illustrative, not a measured ratio.</p></div>
+<div class="mp-h">INCOMING TRANSACTIONS</div>
+<canvas id="mp-incoming" width="640" height="260" aria-label="Incoming transactions chart"></canvas>
+<p class="mp-note">Single proof snapshot (11 txs, 2026-12-12). No time series is invented; the line appears when a gateway feeds real observations.</p>
+</div>
+
+<div class="mp-h">RECENT REPLACEMENTS</div>
+<div class="mp-card"><table><tr><th>TXID</th><th>New fee</th><th>Status</th></tr>
+<tr><td class="tx" colspan="3">UNAVAILABLE — no replacement data in proof record; live feed needs gateway.</td></tr></table></div>
+
+<div class="mp-h">RECENT TRANSACTIONS</div>
+<div class="mp-card"><table><tr><th>TXID</th><th>Fee</th></tr>
+<tr><td class="tx" colspan="2">UNAVAILABLE — proof record holds totals only (11 txs · 130,321 sats, 2026-12-12). No txids presented as current.</td></tr></table></div>
+
+<div class="sentinel-strip"><b>SENTINEL</b><span id="mp-sentinel">NOMINAL on regtest proof 2026-12-12 · depth 11 within thresholds · live state UNKNOWN here — monitoring, not consensus security.</span></div>
+</div>
 </section>
 
 <section class="panel" role="tabpanel" id="panel-ordinals" aria-labelledby="tab-ordinals" hidden>
@@ -264,6 +362,7 @@ document.querySelectorAll("form[data-lookup]").forEach(function(f){
     e.preventDefault();
     var q=f.querySelector("input[name=q]").value.trim();
     var out=f.querySelector(".out");
+    if(!out)return;
     if(!q){out.textContent="Enter a value to look up.";return;}
     out.textContent=f.getAttribute("data-lookup")+" lookup: UNAVAILABLE\nQuery: "+q+"\nReason: public read-only gateway not deployed yet. No result is invented. Local regtest proof 2026-12-12 is in the repo.";
   });
@@ -281,6 +380,76 @@ document.getElementById("forge-form").addEventListener("submit",function(e){
     "\nFee estimate: UNAVAILABLE (no verified gateway)"+
     "\nSigning: NOT_AUTHORIZED — a signing workflow must be authorized by the King before anything is created on-chain.";
 });
+
+// Mempool visuals: proof-labeled, procedural, no invented live data.
+(function(){
+  var tm=document.getElementById("mp-treemap"),inc=document.getElementById("mp-incoming");
+  if(!tm||!inc)return;
+  // Deterministic pseudo-random so the visualization is stable per load.
+  function rng(seed){return function(){seed=(seed*1103515245+12345)%2147483648;return seed/2147483648;};}
+  function drawTreemap(mode){
+    var ctx=tm.getContext("2d"),W=tm.width,H=tm.height,r=rng(1211);
+    ctx.fillStyle="#0a0f1c";ctx.fillRect(0,0,W,H);
+    if(mode!=="all"){
+      ctx.fillStyle="#9aa5bb";ctx.font="700 22px system-ui";ctx.textAlign="center";
+      ctx.fillText(mode.toUpperCase()+" — UNCLASSIFIED",W/2,H/2-8);
+      ctx.font="15px system-ui";
+      ctx.fillText("Category data unavailable in proof record.",W/2,H/2+22);
+      return;
+    }
+    // 11 equal-area squares (proof tx count), fee-gradient colors illustrative.
+    var cols=4,rows=3,cw=W/cols,ch=H/rows,n=0;
+    for(var y=0;y<rows;y++)for(var x=0;x<cols&&n<11;x++,n++){
+      var t=r(),g=Math.round(90+t*140),red=Math.round(20+t*180);
+      ctx.fillStyle="rgb("+red+","+g+",40)";
+      ctx.fillRect(x*cw+2,y*ch+2,cw-4,ch-4);
+      // inner subdivision texture
+      ctx.fillStyle="rgba(0,0,0,.25)";
+      for(var i=0;i<14;i++)ctx.fillRect(x*cw+4+r()*(cw-14),y*ch+4+r()*(ch-14),5,5);
+    }
+  }
+  drawTreemap("all");
+  document.getElementById("mp-goggle-chips").addEventListener("click",function(e){
+    var b=e.target.closest("button[data-g]");if(!b)return;
+    this.querySelectorAll("button").forEach(function(x){x.setAttribute("aria-pressed",x===b?"true":"false");});
+    drawTreemap(b.getAttribute("data-g"));
+  });
+  // Incoming chart: axes + single proof point, no invented series.
+  var c=inc.getContext("2d"),W=inc.width,H=inc.height;
+  c.strokeStyle="#26304a";c.fillStyle="#9aa5bb";c.font="13px system-ui";
+  for(var i=0;i<4;i++){var y=30+i*(H-70)/3;c.beginPath();c.moveTo(50,y);c.lineTo(W-16,y);c.stroke();}
+  c.fillText("TXs",8,34);c.fillText("time →",W-70,H-10);
+  var px=W-90,py=H-70-(11/20)*(H-110);
+  c.strokeStyle="#84cc16";c.setLineDash([5,5]);c.beginPath();c.moveTo(50,py);c.lineTo(px,py);c.stroke();c.setLineDash([]);
+  c.fillStyle="#e8323a";c.beginPath();c.arc(px,py,6,0,7);c.fill();
+  c.fillStyle="#eef1f8";c.font="700 15px system-ui";c.fillText("11 TXs · proof 2026-12-12",px-190,py-14);
+  // Search output lives inside the mempool card.
+  var form=document.querySelector('#panel-mempool form[data-lookup]');
+  if(form)form.addEventListener("submit",function(){
+    var q=form.querySelector("input[name=q]").value.trim();
+    document.getElementById("mp-search-out").textContent=q?
+      "Mempool lookup: UNAVAILABLE\nQuery: "+q+"\nReason: public read-only gateway not deployed yet. No result is invented.":
+      "Enter a txid, block, or address to explore.";
+  });
+  // Gateway upgrade path: only operator-configured HTTPS, still unverified
+  // until genesis identity is checked — values labeled accordingly.
+  if(typeof KAT_GATEWAY!=="undefined"&&KAT_GATEWAY){
+    try{
+      var u=new URL(KAT_GATEWAY);
+      if(u.protocol==="https:"){
+        fetch(KAT_GATEWAY.replace(/\/$/,"")+"/api/mempool",{signal:AbortSignal.timeout(8000)})
+          .then(function(r){if(!r.ok)throw new Error("http");return r.json();})
+          .then(function(d){
+            var total=(typeof d.total==="number")?d.total:null;
+            if(total===null)return;
+            document.getElementById("mp-unconfirmed").textContent=String(total);
+            document.getElementById("mp-source").textContent=
+              "Data source: operator-configured gateway — UNVERIFIED until genesis identity check passes.";
+          }).catch(function(){});
+      }
+    }catch(err){}
+  }
+})();
 (function(){
   if(!KAT_GATEWAY)return;
   var el=document.getElementById("status");
