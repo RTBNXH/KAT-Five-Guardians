@@ -122,6 +122,55 @@ th{color:var(--gold);font-size:12px;letter-spacing:.1em}
 .ex-stat .d{color:var(--mut);font-size:13px;margin-top:4px}
 .sovereign-strip{display:flex;gap:10px;align-items:center;background:linear-gradient(90deg,rgba(232,184,74,.16),rgba(232,50,58,.14));border:1px solid var(--gold);border-radius:12px;padding:12px 14px;margin-top:18px;font-size:14px}
 .sovereign-strip b{color:var(--gold);letter-spacing:.08em}
+
+/* Overview/Home — gold hero + ecosystem cards, KAT/RTBNXH/A.I.E. branding */
+.home{background:radial-gradient(700px 420px at 15% 0,rgba(240,160,32,.20),transparent),#050505;border:1px solid #241a08;border-radius:20px;padding:16px 16px 20px;margin-top:6px}
+.hm-top{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.hm-mark{flex:0 0 44px;width:44px;height:44px;border-radius:12px;background:linear-gradient(135deg,#f5c04a,#e8323a);display:grid;place-items:center;font-weight:900;font-size:22px;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.55)}
+.hm-chain{display:flex;align-items:center;gap:8px;background:#241a08;border:1px solid #4a3408;border-radius:12px;padding:6px 12px 6px 6px;color:var(--fg);font:inherit;font-weight:800;cursor:pointer}
+.hm-chain .coin{width:34px;height:34px;border-radius:9px;background:radial-gradient(circle at 35% 30%,#ffb03a,#f07818 60%,#c2410c);display:grid;place-items:center;color:#fff;font-weight:900}
+.hm-chain small{color:var(--gold);font-weight:700}
+.hm-icon{flex:0 0 48px;width:48px;height:48px;border-radius:12px;border:1px solid #333;background:#141414;color:#3b82f6;font-size:20px;cursor:pointer}
+.hm-icon.grid{color:var(--fg)}
+.hm-connect{margin-left:auto;background:#1c1c1c;border:1px solid #333;color:#fff;border-radius:12px;padding:13px 20px;font:inherit;font-weight:800;cursor:pointer}
+.hm-hero{padding:30px 2px 4px}
+.hm-hero h1{font-size:clamp(36px,9vw,58px);margin:0;background:linear-gradient(90deg,#f5c04a,#ffe9b0);-webkit-background-clip:text;background-clip:text;color:transparent}
+.hm-hero .tag{font-size:clamp(24px,6vw,38px);font-weight:800;line-height:1.2;margin-top:6px}
+.hm-checks{margin:20px 0 0;display:grid;gap:10px;color:#c9cfdd;font-size:17px}
+.hm-checks div{display:flex;gap:10px;align-items:center}
+.hm-checks .ck{flex:0 0 24px;width:24px;height:24px;border-radius:50%;background:#16a34a;color:#fff;display:grid;place-items:center;font-size:14px;font-weight:900}
+.hm-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:16px;margin:28px 0 6px}
+.hm-stats .n{color:#f59e0b;font-size:clamp(28px,7vw,40px);font-weight:900;font-variant-numeric:tabular-nums}
+.hm-stats .l{color:#9aa5bb;font-size:15px}
+.hm-src{font-size:12px;color:var(--gold);font-weight:700;margin-top:8px}
+.hm-big{display:block;width:100%;text-align:center;background:linear-gradient(180deg,#1a1408,#0d0b06);border:1px solid #4a3408;border-radius:16px;color:#fff;font:inherit;font-size:19px;font-weight:700;padding:20px 14px;margin-top:14px;cursor:pointer}
+.hm-big small{display:block;color:var(--gold);font-size:13px;letter-spacing:.14em;margin-bottom:6px}
+.hm-explore{font-size:clamp(26px,6vw,36px);font-weight:800;margin:34px 0 14px;background:linear-gradient(90deg,#fff,#9aa5bb);-webkit-background-clip:text;background-clip:text;color:transparent}
+.eco{border-radius:18px;padding:18px;margin-top:14px;border:1px solid #26304a}
+.eco.blue{background:linear-gradient(160deg,#0b1a33,#081020)}
+.eco.purple{background:linear-gradient(160deg,#2a0f33,#160818)}
+.eco.brown{background:linear-gradient(160deg,#2e1c08,#170e04)}
+.eco.dark{background:#101010;border-color:#2a2a2a}
+.eco-head{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.eco-head h3{margin:0;font-size:21px}
+.eco-btn{background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.25);color:#fff;border-radius:10px;padding:9px 22px;font:inherit;font-weight:700;cursor:pointer;white-space:nowrap}
+.eco p{color:#c9cfdd;margin:12px 0}
+.eco-stats{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:10px}
+.eco-stats b{font-size:24px;font-variant-numeric:tabular-nums}
+.eco-stats .l{color:#9aa5bb;font-size:13px}
+.eco canvas{width:100%;display:block;margin-top:14px;border-radius:12px;background:rgba(0,0,0,.35)}
+.chips-row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.chips-row .badge{font-size:13px;padding:5px 12px}
+.hm-runes-h{color:#f59e0b;font-size:clamp(28px,7vw,40px);font-weight:900;margin:36px 0 12px}
+.hm-search{display:flex;gap:8px}
+.hm-search input{flex:1;background:#101010;border-color:#333;border-radius:10px}
+.hm-search button{flex:0 0 52px;background:#1c1c1c;border:1px solid #333;border-radius:10px;color:#fff;font-size:18px;cursor:pointer}
+.hm-viewall{display:block;width:100%;background:linear-gradient(90deg,#f59e0b,#f5c04a);border:0;border-radius:10px;color:#1a1200;font:inherit;font-weight:900;font-size:17px;padding:15px;margin-top:14px;cursor:pointer}
+.bottomnav{flex:0 0 auto;background:#0a0a12;border-top:1px solid var(--ln);padding-bottom:env(safe-area-inset-bottom)}
+.bottomnav .row{max-width:1100px;margin:auto;display:grid;grid-template-columns:repeat(5,1fr)}
+.bottomnav button{background:transparent;border:0;color:var(--mut);font:inherit;font-size:12px;font-weight:700;padding:8px 2px 10px;cursor:pointer;display:grid;gap:2px;justify-items:center}
+.bottomnav button .ic{font-size:20px;line-height:1}
+.bottomnav button[aria-current=true]{color:var(--gold)}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style></head><body>
 <header><div class="bar"><div class="logo">8<b>IE</b>8<b>IE</b> ENGINE</div><div class="hstat">REGTEST PROOF · MAINNET NOT LIVE</div></div></header>
@@ -129,15 +178,96 @@ th{color:var(--gold);font-size:12px;letter-spacing:.1em}
 <main id="main">
 
 <section class="panel" role="tabpanel" id="panel-overview" aria-labelledby="tab-overview">
-<div class="hero">
-<div class="kicker">A.I.E. · RTBNXH · K.A.T. BLOCKCHAIN</div>
-<h1>FIVE GUARDIANS.<br><span class="r">ONE</span> <span class="c">KATORDI.</span></h1>
-<p>Five mechanical lions watch and defend the KAT blockchain — each one a real subsystem, each one reporting to the King. These are not pictures. They are working machines.</p>
-<div class="cta"><button class="btn hot" data-goto="inscriptions">Open the inscription viewer</button><button class="btn" data-goto="guardians">Meet the Guardians</button><a class="btn" href="https://github.com/RTBNXH/KAT-Five-Guardians">GitHub repo</a></div>
-<p><span class="badge warn">Regtest proof verified 2026-12-12</span><span class="badge">Mainnet not live</span><span class="badge">Placeholder lions — final models by DeWayn</span></p>
+<div class="home">
+<div class="hm-top">
+<div class="hm-mark" aria-hidden="true">K</div>
+<button class="hm-chain" type="button" data-goto="explorer" aria-label="Chain: KAT regtest, open Explorer"><span class="coin" aria-hidden="true">K</span><span>KAT <small>regtest</small></span><span aria-hidden="true">&#9662;</span></button>
+<button class="hm-icon" type="button" data-goto="explorer" aria-label="Search the KAT ecosystem">&#128269;</button>
+<button class="hm-icon grid" type="button" id="hm-grid" aria-label="All portal sections">&#9783;</button>
+<button class="hm-connect" type="button" id="hm-connect">Connect</button>
 </div>
-<div class="mono" id="status" aria-live="polite">Guardian status: UNKNOWN / UNVERIFIED — public gateway not deployed yet. Local regtest proof verified 2026-12-12 (see repo). No live data is claimed here.</div>
-<h2 style="margin-top:26px">Protocol <span>Architecture</span></h2>
+<div class="out" id="hm-connect-out" aria-live="polite" style="margin-top:12px"></div>
+
+<div class="hm-hero">
+<h1>A.I.E. Engine</h1>
+<div class="tag">Home for your KAT assets</div>
+<div class="hm-checks">
+<div><span class="ck" aria-hidden="true">&#10003;</span><span>Ordinals, Runes &amp; Inscriptions support.</span></div>
+<div><span class="ck" aria-hidden="true">&#10003;</span><span>Five Guardians watching the chain — reporting to the King.</span></div>
+</div>
+</div>
+
+<div class="hm-stats">
+<div><div class="n">121</div><div class="l">Block Height</div></div>
+<div><div class="n">11</div><div class="l">Mempool TXs</div></div>
+<div><div class="n">1</div><div class="l">Runes Indexed</div></div>
+<div><div class="n">5</div><div class="l">Guardians</div></div>
+</div>
+<p class="hm-src">Regtest proof verified 2026-12-12 · not a live feed · Mainnet not live · Placeholder lions — final models by DeWayn</p>
+
+<button class="hm-big" type="button" data-goto="inscriptions"><small>INSCRIPTION VIEWER</small>Open Inscription Viewer</button>
+<button class="hm-big" type="button" data-goto="forge"><small>FORGE</small>Open Forge — Etch / Inscribe</button>
+
+<div class="mono" id="status" aria-live="polite" style="margin-top:16px">Guardian status: UNKNOWN / UNVERIFIED — public gateway not deployed yet. Local regtest proof verified 2026-12-12 (see repo). No live data is claimed here.</div>
+
+<h2 class="hm-explore">Explore the KAT Ecosystem</h2>
+
+<div class="eco blue">
+<div class="eco-head"><h3>KAT Explorer</h3><button class="eco-btn" type="button" data-goto="explorer">Search</button></div>
+<p>All-in-one explorer for the KAT chain — blocks, transactions, mempool, and Guardian-verified network state.</p>
+<div class="eco-stats">
+<div><b>121</b><div class="l">Blocks (regtest proof)</div></div>
+<div><b>UNKNOWN</b><div class="l">Hashrate (not in proof record)</div></div>
+<div><b>~1.3 sat/vB</b><div class="l">Avg fee rate (proof-derived)</div></div>
+<div><b>11 TXs</b><div class="l">Mempool (regtest proof)</div></div>
+</div>
+<canvas id="hm-chart" width="900" height="300" aria-label="Chain activity chart area: single regtest proof point, no live series"></canvas>
+<p class="hm-src">Single proof point 2026-12-12 — no invented time series.</p>
+</div>
+
+<div class="eco purple">
+<div class="eco-head"><h3>KAT Markets</h3><button class="eco-btn" type="button" data-goto="marketplace">Trade</button></div>
+<p>Marketplace for functional KAT pieces. Fees approved on regtest: 1.5% buyer side, listing free, creator royalties 0–10% (default 5%).</p>
+<div class="eco-stats">
+<div><b>UNKNOWN</b><div class="l">Volume (no public market)</div></div>
+<div><b>NOT LISTED</b><div class="l">KAT price — no market</div></div>
+</div>
+</div>
+
+<div class="eco brown">
+<div class="eco-head"><h3>Inscriptions &amp; Ordinals</h3><button class="eco-btn" type="button" data-goto="inscriptions">Explore</button></div>
+<p>Interactive inscriptions under the 65 KB moat — working machines, inscribed forever. Ordinals provenance tracked parent to child.</p>
+<div class="eco-stats">
+<div><b>0</b><div class="l">Inscriptions (rebuilt regtest)</div></div>
+<div><b>65 KB</b><div class="l">Inscription size moat (design)</div></div>
+</div>
+</div>
+
+<div class="eco dark">
+<div class="eco-head"><h3>Inscribe</h3><button class="eco-btn" type="button" data-goto="forge">Open</button></div>
+<p>FORGE prepares rune etchings, inscriptions, and audio SVG sessions. Signing: NOT_AUTHORIZED until the King authorizes a workflow.</p>
+</div>
+
+<div class="eco dark">
+<div class="eco-head"><h3>UTXO Management</h3><button class="eco-btn" type="button" data-goto="ordinals">Open</button></div>
+<p>Ownership and provenance with honest states — verified, unverified, unavailable, stale, conflicting.</p>
+<div class="chips-row"><span class="badge">KAT</span><span class="badge">Ordinals</span><span class="badge">Runes</span><span class="badge">Inscriptions</span></div>
+</div>
+
+<h2 class="hm-runes-h">Runes Markets</h2>
+<form class="hm-search" id="hm-runes-search">
+<input name="q" autocomplete="off" placeholder="Search by name" aria-label="Search runes by name">
+<button type="submit" aria-label="Search runes">&#128269;</button>
+</form>
+<table style="margin-top:12px">
+<thead><tr><th>#</th><th>Name</th><th>Volume</th></tr></thead>
+<tbody><tr><td>1</td><td>RTBNXH•GENESIS <span class="badge">1:0</span></td><td>UNKNOWN</td></tr></tbody>
+</table>
+<p class="hm-src">Regtest proof 2026-12-12 · no market volume exists to report.</p>
+<div class="out" id="hm-runes-out" aria-live="polite" style="margin-top:10px"></div>
+<button class="hm-viewall" type="button" data-goto="runes">View All &gt;</button>
+
+<h2 style="margin-top:30px">Protocol <span>Architecture</span></h2>
 <p class="sub">Technical constraints as a moat. Verified on-chain utility over hype.</p>
 <div class="grid">
 <div class="card"><h3>65 KB Moat</h3><p>Strict size limits force creators to build lean — storage becomes an engineered asset.</p></div>
@@ -145,8 +275,9 @@ th{color:var(--gold);font-size:12px;letter-spacing:.1em}
 <div class="card"><h3>Protocol Liquidity</h3><p>Pre-mined allocation funding validator security and creator grants.</p></div>
 <div class="card"><h3>Sovereign Minting</h3><p>Fair distribution or controlled pre-mine, tracked transparently on the UTXO base layer.</p></div>
 </div>
-<p class="sub" style="margin-top:14px">No return promises. No listing claims. Build functional technology that lasts.</p>
+<p class="sub" style="margin-top:14px">No return promises. No listing claims. Build functional technology that lasts. <a href="https://github.com/RTBNXH/KAT-Five-Guardians">GitHub repo</a></p>
 <div class="foot">Pioneer &amp; Creator: DeWayn Blaze · Next Hustle since 1997<br>8IE8IE Engine is the A.I.E. portal home until the traditional KAT website. Monitoring and visualization layer — not a consensus security guarantee.</div>
+</div>
 </section>
 
 <section class="panel" role="tabpanel" id="panel-guardians" aria-labelledby="tab-guardians" hidden>
@@ -373,6 +504,13 @@ Live view here: UNKNOWN — public gateway not deployed yet.</div>
 </section>
 
 </main>
+<nav class="bottomnav" aria-label="Main sections"><div class="row">
+<button type="button" data-nav="overview"><span class="ic" aria-hidden="true">&#8962;</span>Home</button>
+<button type="button" data-nav="forge"><span class="ic" aria-hidden="true">&#9998;</span>Inscribe</button>
+<button type="button" data-nav="ordinals"><span class="ic" aria-hidden="true">&#9673;</span>Ordinals</button>
+<button type="button" data-nav="runes"><span class="ic" aria-hidden="true">&#9638;</span>Runes</button>
+<button type="button" id="nav-more"><span class="ic" aria-hidden="true">&#9783;</span>More</button>
+</div></nav>
 <script>
 "use strict";
 // Operator config: set to an approved HTTPS read-only gateway URL to enable
@@ -396,6 +534,10 @@ function select(id,focusHash){
     document.getElementById("panel-"+t[0]).hidden=!on;
   });
   main.scrollTop=0;
+  document.querySelectorAll("[data-nav]").forEach(function(b){
+    if(b.getAttribute("data-nav")===id)b.setAttribute("aria-current","true");
+    else b.removeAttribute("aria-current");
+  });
   if(focusHash&&location.hash!=="#"+id)history.replaceState(null,"","#"+id);
   tabEls[id].scrollIntoView({block:"nearest",inline:"nearest"});
 }
@@ -535,6 +677,43 @@ document.getElementById("forge-form").addEventListener("submit",function(e){
           }).catch(function(){});
       }
     }catch(err){}
+  }
+})();
+
+// Home interactions: honest connect, grid/more scroll to tab bar, runes search.
+(function(){
+  var connect=document.getElementById("hm-connect");
+  if(connect)connect.addEventListener("click",function(){
+    document.getElementById("hm-connect-out").textContent=
+      "Wallet connection: UNAVAILABLE / NOT_AUTHORIZED\nNo wallet is connected and none is requested here. A signing workflow must be authorized by the King before any connect flow exists. Never enter a seed phrase on this site.";
+  });
+  function toTabs(){document.querySelector("nav.tabs").scrollIntoView({block:"nearest"});tablist.scrollLeft=0;}
+  var grid=document.getElementById("hm-grid");if(grid)grid.addEventListener("click",toTabs);
+  var more=document.getElementById("nav-more");if(more)more.addEventListener("click",toTabs);
+  document.querySelectorAll("[data-nav]").forEach(function(b){
+    b.addEventListener("click",function(){select(b.getAttribute("data-nav"),true);});
+  });
+  var rs=document.getElementById("hm-runes-search");
+  if(rs)rs.addEventListener("submit",function(e){
+    e.preventDefault();
+    var q=rs.querySelector("input[name=q]").value.trim();
+    document.getElementById("hm-runes-out").textContent=q?
+      "Runes search: UNAVAILABLE\nQuery: "+q+"\nReason: public read-only gateway not deployed yet. Only RTBNXH\u2022GENESIS is in the regtest proof record.":
+      "Enter a rune name to search.";
+  });
+  // Ecosystem mini chart: axes + single proof point, no invented series.
+  var cv=document.getElementById("hm-chart");
+  if(cv){
+    var c=cv.getContext("2d"),W=cv.width,H=cv.height;
+    c.fillStyle="rgba(0,0,0,.35)";c.fillRect(0,0,W,H);
+    c.strokeStyle="#26304a";c.fillStyle="#9aa5bb";c.font="14px system-ui";
+    for(var i=0;i<4;i++){var y=34+i*(H-80)/3;c.beginPath();c.moveTo(56,y);c.lineTo(W-20,y);c.stroke();}
+    c.fillText("height",8,38);c.fillText("time \u2192",W-84,H-12);
+    var px=W-110,py=H-76;
+    c.strokeStyle="#a855f7";c.setLineDash([5,5]);c.beginPath();c.moveTo(56,py);c.lineTo(px,py);c.stroke();c.setLineDash([]);
+    c.fillStyle="#2fbf8f";c.beginPath();c.arc(px,py,7,0,7);c.fill();
+    c.fillStyle="#eef1f8";c.font="700 16px system-ui";
+    c.fillText("121 blocks \u00b7 proof 2026-12-12",px-250,py-16);
   }
 })();
 (function(){

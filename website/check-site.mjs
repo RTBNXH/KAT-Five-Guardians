@@ -40,6 +40,16 @@ const checks=[
  ['explorer stat cards design labeled',idx.includes('21,000,000 KAT')&&idx.includes('12.375 KAT')&&idx.includes('840,000 blocks')&&idx.includes('Design value')],
  ['explorer sovereign strip',idx.includes('sovereign-strip')&&idx.includes('reports to the King')],
  ['explorer no copied brand refs',!idx.toLowerCase().includes('blockchair')],
+ ['home top bar connect honest',idx.includes('hm-connect')&&idx.includes('NOT_AUTHORIZED')&&idx.includes('Never enter a seed phrase')],
+ ['home gold hero',idx.includes('A.I.E. Engine')&&idx.includes('Home for your KAT assets')],
+ ['home checkmarks',idx.includes('Ordinals, Runes &amp; Inscriptions support')&&idx.includes('Five Guardians watching the chain')],
+ ['home proof stats only',idx.includes('Block Height')&&idx.includes('Mempool TXs')&&idx.includes('not a live feed')],
+ ['home big buttons route tabs',idx.includes('Open Inscription Viewer')&&idx.includes('Open Forge')],
+ ['home ecosystem cards',idx.includes('Explore the KAT Ecosystem')&&idx.includes('KAT Explorer')&&idx.includes('KAT Markets')&&idx.includes('UTXO Management')],
+ ['home markets no fake volume',idx.includes('UNKNOWN</b><div class="l">Volume')&&idx.includes('NOT LISTED')],
+ ['home runes markets honest',idx.includes('Runes Markets')&&idx.includes('Search by name')&&idx.includes('View All')],
+ ['home bottom nav',idx.includes('bottomnav')&&idx.includes('data-nav="forge"')&&idx.includes('nav-more')],
+ ['home no copied brand refs',!idx.toLowerCase().includes('unisat')],
  ['no doom scroll layout',idx.includes('overflow:hidden')&&idx.includes('.panel[hidden]')],
 ];
 let fail=0;for(const[n,ok]of checks){console.log((ok?'ok ':'FAIL ')+n);if(!ok)fail++}
