@@ -1,0 +1,1875 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data:; frame-src 'none'; connect-src 'self' https:; base-uri 'none'">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="description" content="8IE8IE Engine — 8IE8IE portal home for KAT Five Guardians and Katordi. Explorer, mempool, ordinals, runes, inscriptions, Forge etcher, marketplace, Royal Command Center. RTBNXH.">
+<title>8IE8IE Engine — KAT Five Guardians · Katordi · RTBNXH</title>
+<style>
+:root{--bg:#07090f;--fg:#eef1f8;--mut:#9aa5bb;--pn:#101625;--ln:#26304a;--red:#e8323a;--cyan:#25d6e8;--gold:#e8b84a}
+*{box-sizing:border-box}html,body{height:100%}body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.5 system-ui,-apple-system,sans-serif;display:flex;flex-direction:column;overflow:hidden}
+a{color:var(--cyan)}
+header{flex:0 0 auto;background:rgba(7,9,15,.95);border-bottom:1px solid var(--ln);padding:calc(8px + env(safe-area-inset-top)) 16px 8px}
+.bar{max-width:1100px;margin:auto;display:flex;justify-content:space-between;align-items:center;gap:12px}
+.logo{font-weight:900;letter-spacing:.06em}.logo b{color:var(--red)}
+.hstat{font-size:12px;color:var(--gold);font-weight:700;white-space:nowrap}
+nav.tabs{flex:0 0 auto;background:#0b101d;border-bottom:1px solid var(--ln)}
+.tablist{max-width:1100px;margin:auto;display:flex;gap:2px;overflow-x:auto;padding:6px 8px;scrollbar-width:none}
+.tablist::-webkit-scrollbar{display:none}
+[role=tab]{flex:0 0 auto;background:transparent;border:1px solid transparent;color:var(--mut);font:inherit;font-size:14px;font-weight:700;padding:8px 13px;border-radius:999px;cursor:pointer;white-space:nowrap}
+[role=tab]:hover{color:var(--fg)}
+[role=tab][aria-selected=true]{background:var(--red);border-color:var(--red);color:#fff}
+[role=tab]:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
+main{flex:1 1 auto;overflow-y:auto;-webkit-overflow-scrolling:touch}
+.panel{max-width:1100px;margin:auto;padding:20px 16px calc(28px + env(safe-area-inset-bottom))}
+.panel[hidden]{display:none}
+.hero{text-align:center;padding:26px 0 10px;background:radial-gradient(600px 300px at 50% 0,rgba(232,50,58,.22),transparent),radial-gradient(500px 260px at 80% 20%,rgba(37,214,232,.14),transparent)}
+.kicker{color:var(--gold);letter-spacing:.28em;font-size:12px;font-weight:800}
+h1{font-size:clamp(34px,8vw,64px);line-height:1.02;margin:10px 0}h1 .r{color:var(--red)}h1 .c{color:var(--cyan)}
+.hero p{max-width:680px;margin:12px auto;color:var(--mut);font-size:17px}
+h2{font-size:clamp(24px,5vw,34px);margin:0 0 6px}h2 span{color:var(--gold)}
+.sub{color:var(--mut);max-width:760px;margin:0 0 16px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}
+.card{background:var(--pn);border:1px solid var(--ln);border-top:4px solid var(--ac,var(--cyan));border-radius:14px;padding:16px}
+.card h3{margin:0 0 2px;font-size:19px;letter-spacing:.04em}.role{color:var(--gold);font-weight:700;font-size:13px;letter-spacing:.12em}
+.card p{color:var(--mut);margin:8px 0 0;font-size:14px}.part{font-size:12px;color:var(--cyan);font-weight:700}
+.badge{display:inline-block;border:1px solid var(--ln);border-radius:999px;padding:2px 10px;font-size:12px;color:var(--mut);margin:2px}
+.badge.warn{color:var(--gold);border-color:var(--gold)}
+.btn{display:inline-block;padding:11px 18px;border-radius:10px;border:1px solid var(--ln);background:transparent;color:var(--fg);text-decoration:none;font-weight:700;font:inherit;cursor:pointer}
+.btn.hot{background:var(--red);border-color:var(--red);color:#fff}
+.cta{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:18px}
+iframe{width:100%;height:min(560px,62vh);border:1px solid var(--ln);border-radius:14px;background:#0b0e14}
+.mono{font:13px ui-monospace,monospace;white-space:pre-wrap;background:#0b101d;border:1px solid var(--ln);border-radius:12px;padding:14px}
+form.lookup,form.forge{display:grid;gap:10px;max-width:640px}
+label{font-size:13px;font-weight:700;color:var(--mut);display:grid;gap:4px}
+input,select,textarea{background:#0b101d;border:1px solid var(--ln);border-radius:10px;color:var(--fg);font:inherit;padding:11px 12px;width:100%}
+fieldset{border:1px solid var(--ln);border-radius:12px;padding:12px}
+legend{font-size:13px;font-weight:700;color:var(--mut);padding:0 6px}
+.radio{display:flex;gap:8px;align-items:flex-start;font-size:14px;color:var(--fg);font-weight:400;margin:6px 0}
+.radio input{width:auto;margin-top:3px}
+.out{font:13px ui-monospace,monospace;white-space:pre-wrap;background:#0b101d;border:1px solid var(--ln);border-radius:12px;padding:14px;min-height:52px}
+.out:empty{display:none}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{border-bottom:1px solid var(--ln);padding:9px 8px;text-align:left;vertical-align:top}
+th{color:var(--gold);font-size:12px;letter-spacing:.1em}
+.foot{color:var(--mut);font-size:13px;text-align:center;padding:18px 0 4px}
+
+/* Mempool tab — block-cube layout, KAT/RTBNXH branding */
+.mp{background:#0d1220;border:1px solid #1d2742;border-radius:16px;padding:14px;margin-top:6px}
+.mp-brand{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px}
+.mp-logo{font-weight:900;font-size:22px;letter-spacing:.02em}.mp-logo span{color:#a855f7}
+.mp-net{background:#1b2440;border:1px solid var(--ln);border-radius:10px;padding:7px 12px;font-weight:800;color:var(--gold);font-size:13px;white-space:nowrap}
+.mp-search{display:flex;gap:8px}.mp-search input{flex:1;background:#1b2440;border-color:#2a3760;border-radius:8px}
+.mp-search button{flex:0 0 64px;background:#7c3aed;border:0;border-radius:8px;color:#fff;font-size:20px;cursor:pointer}
+.mp-src{font-size:12px;color:var(--gold);font-weight:700;margin:10px 2px 0}
+.mp-cubes{display:flex;gap:34px;overflow-x:auto;padding:34px 6px 14px;scrollbar-width:none}
+.mp-cubes::-webkit-scrollbar{display:none}
+.cube{position:relative;flex:0 0 190px;min-height:190px;background:linear-gradient(160deg,#16a34a,#15803d 55%,#65a30d);border-radius:3px;padding:16px 12px;text-align:center;color:#fff;box-shadow:0 14px 30px rgba(0,0,0,.45)}
+.cube.dim{background:linear-gradient(160deg,#14532d,#166534 55%,#3f6212)}
+.cube::before{content:"";position:absolute;left:14px;right:-14px;top:-28px;height:28px;background:#3f3a33;transform:skewX(-45deg);transform-origin:bottom left;border-radius:3px 3px 0 0}
+.cube::after{content:"";position:absolute;top:-14px;bottom:14px;right:-28px;width:28px;background:#2b2721;transform:skewY(-45deg);transform-origin:top left}
+.cube .fee{font-size:17px;font-weight:700}.cube .range{color:#fde047;font-weight:700;font-size:14px;margin-top:2px}
+.cube .total{font-size:27px;font-weight:900;margin:14px 0 4px}.cube .txs{font-size:15px}.cube .eta{font-size:16px;margin-top:10px}
+.mp-h{text-align:center;letter-spacing:.14em;font-size:13px;color:var(--mut);font-weight:800;margin:22px 0 10px}
+.mp-card{background:#121a2e;border:1px solid #1d2742;border-radius:12px;padding:16px}
+.mp-prio{display:grid;grid-template-columns:1fr 1fr 1fr;background:linear-gradient(90deg,#16a34a,#65a30d);border-radius:6px;overflow:hidden;text-align:center;font-weight:700;font-size:14px}
+.mp-prio div{padding:8px 2px}
+.mp-fees{display:grid;grid-template-columns:1fr 1fr 1fr;text-align:center;margin-top:14px}
+.mp-fees b{font-size:30px}.mp-fees small{color:var(--mut)}.mp-fees .u{display:block;color:#84cc16;font-weight:700;font-size:14px;margin-top:4px}
+.mp-bar{height:22px;background:#26304a;border-radius:4px;overflow:hidden}
+.mp-bar i{display:block;height:100%;background:linear-gradient(90deg,#2563eb,#22d3ee)}
+.mp-diff{display:flex;justify-content:space-between;gap:12px;margin-top:12px;flex-wrap:wrap}
+.mp-diff b{font-size:22px}.mp-diff .prev{color:var(--mut);font-size:13px}
+.mp-chips{display:flex;gap:6px;justify-content:center;flex-wrap:wrap;margin-bottom:10px}
+.mp-chips button{background:#1d4ed8;color:#fff;border:0;border-radius:6px;padding:6px 12px;font:inherit;font-size:13px;font-weight:700;cursor:pointer}
+.mp-chips button[aria-pressed=false]{background:#26304a;color:var(--mut)}
+.mp canvas{width:100%;display:block;background:#0a0f1c;border-radius:8px}
+.mp-stats{display:grid;grid-template-columns:1fr 1fr;gap:12px;text-align:center}
+.mp-stats .lab{color:#3b82f6;font-weight:800}.mp-stats b{font-size:24px}
+.mp-mem{margin-top:16px;text-align:center}.mp-mem .lab{color:#3b82f6;font-weight:800;margin-bottom:8px}
+.mp-mem .mp-bar i{background:linear-gradient(90deg,#eab308,#f59e0b)}
+.mp-note{font-size:12px;color:var(--mut);margin-top:8px;text-align:center}
+.mp table th{color:#fff;letter-spacing:0;font-size:14px}
+.mp td.tx{color:#22d3ee;font-family:ui-monospace,monospace;font-size:13px;word-break:break-all}
+.rbf{background:#16a34a;color:#fff;border-radius:5px;padding:2px 8px;font-size:12px;font-weight:800}
+.sentinel-strip{display:flex;gap:10px;align-items:center;background:linear-gradient(90deg,rgba(37,214,232,.16),rgba(124,58,237,.16));border:1px solid var(--cyan);border-radius:12px;padding:12px 14px;margin-top:18px;font-size:14px}
+.sentinel-strip b{color:var(--cyan);letter-spacing:.08em}
+
+/* Explorer tab — stat-card layout, KAT/RTBNXH branding */
+.ex{background:#08080f;border:1px solid #1c1c2b;border-radius:20px;padding:18px 16px 16px;margin-top:6px}
+.ex-searchrow{display:flex;gap:10px;align-items:center}
+.ex-mark{flex:0 0 34px;width:34px;height:34px;border-radius:10px;background:linear-gradient(135deg,var(--cyan) 0 33%,var(--red) 33% 66%,var(--gold) 66%);display:grid;place-items:center;font-weight:900;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.6)}
+.ex-search{flex:1;display:flex;align-items:center;gap:8px;background:#17171f;border:1px solid #262633;border-radius:999px;padding:4px 8px 4px 18px}
+.ex-search input{flex:1;background:transparent;border:0;padding:10px 0;font-size:16px}
+.ex-search input:focus{outline:none}
+.ex-search button{flex:0 0 40px;width:40px;height:40px;border-radius:50%;border:0;background:#262633;color:#fff;font-size:18px;cursor:pointer}
+.ex-round{flex:0 0 48px;width:48px;height:48px;border-radius:50%;border:1px solid #262633;background:#17171f;color:var(--fg);font-size:18px;cursor:pointer}
+.ex-title{display:flex;align-items:center;gap:14px;font-size:clamp(34px,8vw,52px);font-weight:900;letter-spacing:-.01em;margin:26px 0 18px}
+.ex-title .coin{flex:0 0 54px;width:54px;height:54px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#ffb03a,#f07818 60%,#c2410c);display:grid;place-items:center;color:#fff;font-size:28px;box-shadow:0 8px 22px rgba(240,120,24,.35)}
+.ex-title .gray{color:#6b7280;font-weight:700}
+.ex-card{background:#0e0e16;border:1px solid #1e1e2c;border-radius:22px;padding:22px 20px;margin-top:14px}
+.ex-row{display:flex;justify-content:space-between;align-items:baseline;gap:14px;flex-wrap:wrap}
+.ex-lab{letter-spacing:.18em;font-size:13px;color:#8b93a7;font-weight:700}
+.ex-val{font-size:clamp(22px,5vw,32px);font-weight:800;font-variant-numeric:tabular-nums}
+.ex-val .unit{color:#8b93a7;font-size:.62em;font-weight:700;letter-spacing:.08em}
+.ex canvas{width:100%;display:block;margin-top:16px;border-radius:14px;background:#0a0a12}
+.ex-note{font-size:12px;color:var(--gold);font-weight:700;margin-top:10px}
+.ex-big{display:flex;align-items:center;gap:16px;flex-wrap:wrap;margin-top:10px}
+.ex-big b{font-size:clamp(34px,8vw,48px);font-variant-numeric:tabular-nums}
+.ex-big .ago{color:#8b93a7;font-size:clamp(17px,4vw,24px)}
+.ex-arrow{margin-left:auto;flex:0 0 56px;width:56px;height:56px;border-radius:50%;border:0;background:#12233f;color:#3b82f6;font-size:26px;cursor:pointer}
+.ex-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px}
+.ex-stat{background:#0e0e16;border:1px solid #1e1e2c;border-radius:22px;padding:20px}
+.ex-stat .v{font-size:28px;font-weight:800;margin-top:8px;font-variant-numeric:tabular-nums}
+.ex-stat .d{color:var(--mut);font-size:13px;margin-top:4px}
+.sovereign-strip{display:flex;gap:10px;align-items:center;background:linear-gradient(90deg,rgba(232,184,74,.16),rgba(232,50,58,.14));border:1px solid var(--gold);border-radius:12px;padding:12px 14px;margin-top:18px;font-size:14px}
+.sovereign-strip b{color:var(--gold);letter-spacing:.08em}
+
+/* Overview/Home — gold hero + ecosystem cards, KAT/RTBNXH/8IE8IE branding */
+.home{background:radial-gradient(700px 420px at 15% 0,rgba(240,160,32,.20),transparent),#050505;border:1px solid #241a08;border-radius:20px;padding:16px 16px 20px;margin-top:6px}
+.hm-top{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.hm-mark{flex:0 0 44px;width:44px;height:44px;border-radius:12px;background:linear-gradient(135deg,#f5c04a,#e8323a);display:grid;place-items:center;font-weight:900;font-size:22px;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.55)}
+.hm-chain{display:flex;align-items:center;gap:8px;background:#241a08;border:1px solid #4a3408;border-radius:12px;padding:6px 12px 6px 6px;color:var(--fg);font:inherit;font-weight:800;cursor:pointer}
+.hm-chain .coin{width:34px;height:34px;border-radius:9px;background:radial-gradient(circle at 35% 30%,#ffb03a,#f07818 60%,#c2410c);display:grid;place-items:center;color:#fff;font-weight:900}
+.hm-chain small{color:var(--gold);font-weight:700}
+.hm-icon{flex:0 0 48px;width:48px;height:48px;border-radius:12px;border:1px solid #333;background:#141414;color:#3b82f6;font-size:20px;cursor:pointer}
+.hm-icon.grid{color:var(--fg)}
+.hm-connect{margin-left:auto;background:#1c1c1c;border:1px solid #333;color:#fff;border-radius:12px;padding:13px 20px;font:inherit;font-weight:800;cursor:pointer}
+.hm-hero{padding:30px 2px 4px}
+.hm-hero h1{font-size:clamp(36px,9vw,58px);margin:0;background:linear-gradient(90deg,#f5c04a,#ffe9b0);-webkit-background-clip:text;background-clip:text;color:transparent}
+.hm-hero .tag{font-size:clamp(24px,6vw,38px);font-weight:800;line-height:1.2;margin-top:6px}
+.hm-checks{margin:20px 0 0;display:grid;gap:10px;color:#c9cfdd;font-size:17px}
+.hm-checks div{display:flex;gap:10px;align-items:center}
+.hm-checks .ck{flex:0 0 24px;width:24px;height:24px;border-radius:50%;background:#16a34a;color:#fff;display:grid;place-items:center;font-size:14px;font-weight:900}
+.hm-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:16px;margin:28px 0 6px}
+.hm-stats .n{color:#f59e0b;font-size:clamp(28px,7vw,40px);font-weight:900;font-variant-numeric:tabular-nums}
+.hm-stats .l{color:#9aa5bb;font-size:15px}
+.hm-src{font-size:12px;color:var(--gold);font-weight:700;margin-top:8px}
+.hm-big{display:block;width:100%;text-align:center;background:linear-gradient(180deg,#1a1408,#0d0b06);border:1px solid #4a3408;border-radius:16px;color:#fff;font:inherit;font-size:19px;font-weight:700;padding:20px 14px;margin-top:14px;cursor:pointer}
+.hm-big small{display:block;color:var(--gold);font-size:13px;letter-spacing:.14em;margin-bottom:6px}
+.hm-explore{font-size:clamp(26px,6vw,36px);font-weight:800;margin:34px 0 14px;background:linear-gradient(90deg,#fff,#9aa5bb);-webkit-background-clip:text;background-clip:text;color:transparent}
+.eco{border-radius:18px;padding:18px;margin-top:14px;border:1px solid #26304a}
+.eco.blue{background:linear-gradient(160deg,#0b1a33,#081020)}
+.eco.purple{background:linear-gradient(160deg,#2a0f33,#160818)}
+.eco.brown{background:linear-gradient(160deg,#2e1c08,#170e04)}
+.eco.dark{background:#101010;border-color:#2a2a2a}
+.eco-head{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.eco-head h3{margin:0;font-size:21px}
+.eco-btn{background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.25);color:#fff;border-radius:10px;padding:9px 22px;font:inherit;font-weight:700;cursor:pointer;white-space:nowrap}
+.eco p{color:#c9cfdd;margin:12px 0}
+.eco-stats{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:10px}
+.eco-stats b{font-size:24px;font-variant-numeric:tabular-nums}
+.eco-stats .l{color:#9aa5bb;font-size:13px}
+.eco canvas{width:100%;display:block;margin-top:14px;border-radius:12px;background:rgba(0,0,0,.35)}
+.chips-row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.chips-row .badge{font-size:13px;padding:5px 12px}
+.hm-runes-h{color:#f59e0b;font-size:clamp(28px,7vw,40px);font-weight:900;margin:36px 0 12px}
+.hm-search{display:flex;gap:8px}
+.hm-search input{flex:1;background:#101010;border-color:#333;border-radius:10px}
+.hm-search button{flex:0 0 52px;background:#1c1c1c;border:1px solid #333;border-radius:10px;color:#fff;font-size:18px;cursor:pointer}
+.hm-viewall{display:block;width:100%;background:linear-gradient(90deg,#f59e0b,#f5c04a);border:0;border-radius:10px;color:#1a1200;font:inherit;font-weight:900;font-size:17px;padding:15px;margin-top:14px;cursor:pointer}
+.bottomnav{flex:0 0 auto;background:#0a0a12;border-top:1px solid var(--ln);padding-bottom:env(safe-area-inset-bottom)}
+.bottomnav .row{max-width:1100px;margin:auto;display:grid;grid-template-columns:repeat(5,1fr)}
+.bottomnav button{background:transparent;border:0;color:var(--mut);font:inherit;font-size:12px;font-weight:700;padding:8px 2px 10px;cursor:pointer;display:grid;gap:2px;justify-items:center}
+.bottomnav button .ic{font-size:20px;line-height:1}
+.bottomnav button[aria-current=true]{color:var(--gold)}
+
+/* Forge tab — inscribe/etch layout, KAT/RTBNXH branding */
+.fg{background:#050505;border:1px solid #241a08;border-radius:20px;padding:16px;margin-top:6px}
+.fg-banner{font-size:17px;line-height:1.45}.fg-banner .bat{color:var(--gold)}
+.fg-activate{display:block;background:none;border:0;color:#f5a623;font:inherit;font-weight:800;font-size:19px;padding:10px 0 2px;cursor:pointer;text-align:left}
+.fg-subtabs{display:flex;gap:26px;overflow-x:auto;border-bottom:1px solid #2a2a2a;margin-top:14px;scrollbar-width:none}
+.fg-subtabs::-webkit-scrollbar{display:none}
+.fg-subtabs button{flex:0 0 auto;background:none;border:0;border-bottom:3px solid transparent;color:#d7dce8;font:inherit;font-size:20px;font-weight:700;padding:12px 2px;cursor:pointer;white-space:nowrap}
+.fg-subtabs button[aria-selected=true]{color:#f5a623;border-bottom-color:#f5a623}
+.fg-panel{padding-top:18px}.fg-panel[hidden],.fg-mode[hidden]{display:none}
+.fg-chips{display:flex;gap:10px;overflow-x:auto;padding-bottom:4px;scrollbar-width:none}
+.fg-chips::-webkit-scrollbar{display:none}
+.fg-chips button{flex:0 0 auto;background:#171717;border:1px solid #3a3a3a;color:#c9cfdd;border-radius:10px;font:inherit;font-size:18px;padding:12px 20px;cursor:pointer}
+.fg-chips button[aria-pressed=true]{color:#f5a623;border-color:#f5a623;background:#241a08}
+.fg-card{background:#161616;border:1px solid #2c2c2c;border-radius:20px;padding:20px 16px;margin-top:16px}
+.fg-radios{display:flex;justify-content:center;gap:34px;font-size:22px;font-weight:800;flex-wrap:wrap}
+.fg-radios label,.fg-inline-radio{display:flex;align-items:center;gap:10px;color:var(--fg);font-size:18px;font-weight:700}
+.fg-radios input,.fg-inline-radio input{width:24px;height:24px;accent-color:#f5a623}
+.fg-help{color:#9aa5bb;text-align:center;font-size:17px;margin:16px 0}
+.fg textarea.big{min-height:300px;border:1px solid #b97d10;border-radius:18px;background:#0a0a0a;font-size:18px;padding:20px;resize:vertical}
+.fg-next{display:block;width:100%;border:0;border-radius:12px;background:linear-gradient(90deg,#c99a3f,#e07b24);color:#1a1200;font:inherit;font-size:20px;font-weight:900;padding:18px;margin-top:18px;cursor:pointer}
+.fg-warn{color:#e8b84a;font-size:16px;margin-top:16px;line-height:1.45}
+.fg-drop{border:2px dashed #b97d10;border-radius:18px;padding:44px 18px;text-align:center;font-size:22px;line-height:1.5;cursor:pointer;background:#101010}
+.fg-drop small{display:block;color:#9aa5bb;font-size:16px;margin-top:18px}
+.fg-drop input{position:absolute;opacity:0;pointer-events:none}
+.fg-names{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:16px}
+.fg-name{background:#2b2f3a;border:1px solid #3a4052;border-radius:14px;padding:18px;text-align:left;color:#fff;font:inherit;cursor:pointer}
+.fg-name b{font-size:26px;display:block}.fg-name span{display:inline-block;background:rgba(255,255,255,.14);border-radius:8px;padding:5px 10px;margin-top:26px;color:#d7dce8}
+.fg-name.sel{border-color:#f5a623;background:#2e2410}.fg-name.sel b{color:#f5a623}
+.fg-field{margin-top:16px}.fg-field>span{display:block;font-size:17px;font-weight:700;color:#d7dce8;margin-bottom:8px}
+.fg input[type=text],.fg input[type=number],.fg select{background:#0a0a0a;border:1px solid #3a3a3a;border-radius:12px;padding:15px;font-size:17px}
+.fg-slider{display:flex;align-items:center;gap:0;border:1px solid #3a3a3a;border-radius:12px;overflow:hidden}
+.fg-slider .track{flex:1;padding:12px 16px 6px}.fg-slider input[type=range]{width:100%;accent-color:#f5a623;padding:0}
+.fg-slider .ticks{display:flex;justify-content:space-between;color:#9aa5bb;font-size:14px}
+.fg-slider .val{flex:0 0 72px;text-align:center;font-size:20px;font-weight:800;border-left:1px solid #3a3a3a;padding:22px 0}
+.fg-order{display:flex;justify-content:space-between;align-items:center;gap:14px;background:#141414;border:1px solid #2c2c2c;border-radius:18px;padding:20px 16px;margin-top:18px;width:100%;color:var(--fg);font:inherit;text-align:left;cursor:pointer}
+.fg-order b{font-size:21px}.fg-order small{display:block;color:#9aa5bb;font-size:16px;margin-top:4px}
+.fg-rec{background:linear-gradient(160deg,#2e2410,#171106);border:1px solid #6b4d0d;border-radius:14px;padding:16px;margin-top:16px}
+.fg-rec b{color:#f5a623;font-size:19px}.fg-rec .tag{background:#0f766e;color:#fff;border-radius:6px;padding:2px 8px;font-size:13px;margin-left:8px}
+.fg-toggle{display:grid;grid-template-columns:1fr 1fr;background:#101010;border:1px solid #2c2c2c;border-radius:14px;overflow:hidden;margin-top:16px}
+.fg-toggle button{background:transparent;border:0;color:#c9cfdd;font:inherit;font-size:18px;font-weight:800;padding:16px;cursor:pointer}
+.fg-toggle button[aria-pressed=true]{background:#1f1a10;color:#f5a623}
+.fg-grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+@media(max-width:560px){.fg-grid2{grid-template-columns:1fr}.fg-names{grid-template-columns:1fr 1fr}}
+.fg-switch{position:relative;width:58px;height:32px;flex:0 0 58px}.fg-switch input{opacity:0;width:100%;height:100%;position:absolute;margin:0;cursor:pointer}
+.fg-switch i{position:absolute;inset:0;background:#3a3a3a;border-radius:999px;pointer-events:none}
+.fg-switch i::after{content:"";position:absolute;left:4px;top:4px;width:24px;height:24px;border-radius:50%;background:#fff;transition:.15s}
+.fg-switch input:checked+i{background:#f5a623}.fg-switch input:checked+i::after{transform:translateX(26px)}
+.fg-row{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-top:18px;font-size:17px;font-weight:700}
+.fg-filters{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
+.fg-filters .grp{display:flex;border:1px solid #3a3a3a;border-radius:10px;overflow:hidden}
+.fg-filters button{background:#141414;border:0;color:#c9cfdd;font:inherit;font-weight:700;padding:11px 16px;cursor:pointer}
+.fg-filters button[aria-pressed=true]{background:#f5c04a;color:#1a1200}
+.fg-rune-row{display:flex;align-items:center;gap:14px;padding:16px 4px;border-bottom:1px solid #262626}
+.fg-rune-ic{flex:0 0 52px;width:52px;height:52px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#ffb03a,#c2410c);display:grid;place-items:center;font-weight:900;color:#fff}
+.fg-mint{margin-left:auto;background:#f5c04a;border:0;border-radius:9px;color:#1a1200;font:inherit;font-weight:900;padding:11px 20px;cursor:pointer}
+.fg-steps{display:grid;grid-template-columns:1fr 1fr;text-align:center;gap:12px;margin-bottom:8px}
+.fg-steps .num{width:44px;height:44px;border:2px solid #555;border-radius:50%;display:grid;place-items:center;margin:0 auto 8px;font-weight:800;color:#9aa5bb}
+.fg-steps .on .num{border-color:#f5a623;color:#f5a623}.fg-steps .on{color:#fff}.fg-steps div{color:#9aa5bb;font-weight:700}
+.fg-opt{display:flex;gap:16px;align-items:flex-start;background:#1b1b22;border:1px solid #333;border-radius:16px;padding:18px;margin-top:14px;width:100%;color:var(--fg);font:inherit;text-align:left;cursor:pointer}
+.fg-opt[aria-pressed=true]{border-color:#b97d10;background:#241a08}
+.fg-opt b{font-size:19px}.fg-opt p{color:#9aa5bb;margin:6px 0 0}
+.fg-combo{background:#141414;border:1px solid #2c2c2c;border-radius:18px;padding:18px;margin-top:16px}
+.fg-combo h3{margin:0 0 12px;font-size:20px}
+/* Market tabs — Runes/Marketplace/Ordinals rankings layout, KAT/8IE8IE branding */
+.mk{background:#050505;border:1px solid #241a08;border-radius:20px;padding:16px;margin-top:6px}
+.mk-title{font-size:clamp(30px,7vw,40px);font-weight:900;margin:4px 0 16px}
+.mk-search{display:flex;flex-wrap:wrap;gap:0}
+.mk-search input{flex:1;background:#101010;border:1px solid #3a3a3a;border-radius:10px 0 0 10px;padding:15px;font-size:17px}
+.mk-search>button{flex:0 0 58px;background:#1c1c1c;border:1px solid #3a3a3a;border-left:0;border-radius:0 10px 10px 0;color:#fff;font-size:19px;cursor:pointer}
+.mk-search .out{flex:1 1 100%;margin-top:10px}
+.mk-actions{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:14px}
+.mk-actions.three{grid-template-columns:1fr 1fr 1fr}
+.mk-btn{background:#171717;border:1px solid #3a3a3a;color:#eef1f8;border-radius:10px;font:inherit;font-size:17px;font-weight:700;padding:15px 8px;cursor:pointer}
+.mk-btn.gold{background:linear-gradient(90deg,#f5c04a,#e07b24);border-color:#e07b24;color:#1a1200;font-weight:900}
+.mk-out{margin-top:14px}
+.mk-table{margin-top:16px;border:1px solid #262626;border-radius:14px;overflow:hidden}
+.mk-head,.mk-row{display:grid;grid-template-columns:38px 1fr auto;align-items:center;gap:10px;padding:12px 14px}
+.mk-head{background:#161616;color:#9aa5bb;font-size:15px}
+.mk-head .vol{display:flex;align-items:center;gap:8px}
+.mk-head select{width:auto;background:#0a0a0a;border:1px solid #3a3a3a;border-radius:8px;padding:6px 8px;font-size:15px;color:#eef1f8}
+.mk-row{border-top:1px solid #222;background:#0a0a0a}
+.mk-rank{width:30px;height:30px;display:grid;place-items:center;font-weight:900;font-size:14px;color:#1a1200;background:#3a3a3a;clip-path:polygon(50% 0,90% 25%,90% 75%,50% 100%,10% 75%,10% 25%)}
+.mk-rank.gold{background:linear-gradient(160deg,#ffe9b0,#e8a81c)}
+.mk-rank.silver{background:linear-gradient(160deg,#f2f4f8,#9aa5bb)}
+.mk-rank.bronze{background:linear-gradient(160deg,#f0b27a,#b4652a)}
+.mk-rank.plain{background:#262626;color:#c9cfdd}
+.mk-item{display:flex;align-items:center;gap:12px;min-width:0}
+.mk-ava{flex:0 0 48px;width:48px;height:48px;border-radius:50%;display:grid;place-items:center;font-weight:900;color:#fff;background:radial-gradient(circle at 35% 30%,#ffb03a,#c2410c)}
+.mk-ava.cyan{background:radial-gradient(circle at 35% 30%,#25d6e8,#155e75)}
+.mk-ava.red{background:radial-gradient(circle at 35% 30%,#ff6b72,#991b1b)}
+.mk-name{font-weight:800;font-size:17px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mk-check{display:inline-grid;place-items:center;width:18px;height:18px;border-radius:50%;background:#2563eb;color:#fff;font-size:11px;font-weight:900;vertical-align:2px;margin-left:4px}
+.mk-sub{color:#9aa5bb;font-size:14px}
+.mk-vol{text-align:right;font-variant-numeric:tabular-nums}
+.mk-vol b{font-size:16px}.mk-vol small{display:block;color:#9aa5bb;font-size:13px}
+.mk-empty{border-top:1px solid #222;background:#0a0a0a;padding:26px 16px;text-align:center;color:#9aa5bb}
+.mk-empty b{color:#e8b84a}
+.mk-page{display:flex;justify-content:center;align-items:center;gap:22px;margin-top:18px;font-size:17px;color:#c9cfdd}
+.mk-page button{background:none;border:0;color:#9aa5bb;font:inherit;font-size:22px;cursor:pointer;padding:6px 10px}
+.mk-page strong{color:#f5a623}
+.mk-newrow{display:flex;gap:12px;overflow-x:auto;padding-bottom:6px;scrollbar-width:none}
+.mk-newrow::-webkit-scrollbar{display:none}
+.mk-newcard{position:relative;flex:0 0 240px;height:190px;border-radius:16px;overflow:hidden;border:1px solid #333;text-align:left;color:#fff;font:inherit;cursor:pointer;padding:0}
+.mk-newcard .art{position:absolute;inset:0;display:grid;place-items:center;font-size:54px;font-weight:900;text-shadow:0 2px 10px rgba(0,0,0,.6)}
+.mk-newcard .new{position:absolute;top:0;left:0;background:rgba(0,0,0,.65);border-radius:0 0 10px 0;padding:5px 12px;font-size:14px;font-weight:700}
+.mk-newcard .meta{position:absolute;left:0;right:0;bottom:0;padding:26px 14px 12px;background:linear-gradient(transparent,rgba(0,0,0,.88))}
+.mk-newcard .meta b{font-size:18px;display:block}
+.mk-newcard .meta small{color:#c9cfdd;font-size:14px}
+.mk-subtabs{display:flex;gap:26px;overflow-x:auto;border-bottom:1px solid #2a2a2a;margin-top:10px;scrollbar-width:none}
+.mk-subtabs::-webkit-scrollbar{display:none}
+.mk-subtabs button{flex:0 0 auto;background:none;border:0;border-bottom:3px solid transparent;color:#d7dce8;font:inherit;font-size:20px;font-weight:700;padding:12px 2px;cursor:pointer;white-space:nowrap}
+.mk-subtabs button[aria-selected=true]{color:#f5a623;border-bottom-color:#f5a623}
+.mk-panel[hidden]{display:none}
+.mk-note{color:#9aa5bb;font-size:14px;margin-top:14px}
+@media(max-width:560px){.mk-actions.three{grid-template-columns:1fr 1fr}.mk-actions.three .gold{grid-column:1/-1}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+
+/* indexer (ordinals-style layout, original KAT branding) */
+.ix{background:#111;border:1px solid #222;border-radius:16px;padding:16px;margin-top:18px}
+.ix-head{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.ix-logo{font-size:26px;font-weight:900;letter-spacing:-.5px;color:#fff}
+.ix-logo sup{font-size:12px;color:#9aa3ad;font-weight:700;margin-left:2px}
+.ix-icons{display:flex;gap:6px;flex-wrap:wrap;margin-left:auto}
+.ix-icon{width:38px;height:38px;border-radius:9px;border:1px solid #2a2a2a;background:#1b1e22;color:#aeb6bf;display:grid;place-items:center;cursor:pointer;padding:0}
+.ix-icon:hover,.ix-icon:focus-visible{color:#f5b83d;border-color:#f5b83d;outline:none}
+.ix-icon svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.ix-social{display:flex;gap:14px;align-items:center;margin-top:12px;color:#9aa3ad;font-size:13px;flex-wrap:wrap}
+.ix-social a{color:#cfd6de;text-decoration:none;display:inline-flex;gap:6px;align-items:center}
+.ix-social svg{width:20px;height:20px;fill:currentColor}
+.ix-search{display:flex;gap:10px;align-items:center;margin-top:16px}
+.ix-search input{flex:1;min-width:0;height:52px;border:0;border-radius:6px;background:#c9c9c9;color:#111;font-size:17px;padding:0 14px}
+.ix-search button{width:48px;height:52px;border:0;background:transparent;color:#cfd6de;font-size:30px;cursor:pointer;padding:0}
+.ix-search .out{flex-basis:100%}
+.ix-title{font-size:clamp(34px,8vw,54px);line-height:1.05;font-weight:900;color:#98a2ad;letter-spacing:-1.5px;margin:26px 0 16px}
+.ix-note{color:#aeb6bf;font-size:14px;line-height:1.55;margin:0 0 14px}
+.ix-note b{color:#f5b83d}
+.ix-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+.ix-tile{position:relative;aspect-ratio:1;border:1px solid #2b2b2b;background:#050505;overflow:hidden;border-radius:3px;color:#fff;text-align:left;padding:0;cursor:pointer;font:inherit}
+.ix-tile.empty{cursor:default;background:#080808}
+.ix-art{position:absolute;inset:0}
+.ix-art.guardians{background:radial-gradient(circle at 50% 38%,#25d6e8 0 12%,transparent 13%),radial-gradient(circle at 22% 70%,#f07818 0 10%,transparent 11%),radial-gradient(circle at 78% 70%,#e84ad6 0 10%,transparent 11%),linear-gradient(150deg,#171717,#3a0d0d 55%,#08151a)}
+.ix-art.katordi{background:conic-gradient(from 20deg,#f5b83d,#e84ad6,#25d6e8,#2fbf8f,#f07818,#f5b83d);filter:saturate(1.2)}
+.ix-art.emblem{background:radial-gradient(circle at 50% 45%,transparent 0 34%,#d92323 35% 43%,transparent 44%),#050505}
+.ix-art.pixel{background:repeating-conic-gradient(#f00 0 12.5%,#ff0 0 25%,#0f0 0 37.5%,#00f 0 50%);background-size:22px 22px;image-rendering:pixelated}
+.ix-art.wave{background:repeating-linear-gradient(90deg,#25d6e8 0 5px,#101820 5px 11px),linear-gradient(#111,#111);clip-path:polygon(0 58%,8% 58%,12% 30%,18% 78%,24% 42%,30% 66%,38% 18%,46% 84%,54% 36%,62% 70%,70% 26%,78% 62%,86% 46%,100% 56%,100% 100%,0 100%)}
+.ix-art.spiral{background:repeating-radial-gradient(circle at 50% 50%,#f5b83d 0 5px,#7a1d1d 5px 10px,#111 10px 15px,#25d6e8 15px 18px)}
+.ix-art.stripes{background:repeating-linear-gradient(165deg,#d94f30 0 16px,#e8dcc3 16px 30px,#1597a5 30px 48px)}
+.ix-art.checker{background:conic-gradient(#1597a5 25%,#e8e2d2 0 50%,#1597a5 0 75%,#e8e2d2 0);background-size:44px 44px}
+.ix-art.audio{background:radial-gradient(circle at 50% 42%,#f5b83d 0 18%,transparent 19%),repeating-radial-gradient(circle at 50% 42%,transparent 0 14px,rgba(37,214,232,.55) 14px 17px),#0b1020}
+.ix-glyph{position:absolute;inset:0;display:grid;place-items:center;font-size:clamp(30px,7vw,58px);font-weight:900;text-shadow:0 3px 14px #000;color:#fff}
+.ix-tag{position:absolute;top:6px;left:6px;background:rgba(0,0,0,.78);color:#f5b83d;border:1px solid rgba(245,184,61,.65);border-radius:4px;padding:2px 5px;font-size:9px;font-weight:800;letter-spacing:.06em;z-index:2}
+.ix-cap{position:absolute;left:0;right:0;bottom:0;background:linear-gradient(transparent,rgba(0,0,0,.92) 38%);padding:20px 7px 7px;font-size:11px;line-height:1.3;font-weight:700;z-index:2}
+.ix-cap small{display:block;color:#c8cfd7;font-weight:500}
+.ix-gold{background:linear-gradient(145deg,#b97a1e,#d99a2b);display:grid;place-items:center}
+.ix-bar{width:42%;height:78%;background:linear-gradient(100deg,#f7d774,#e9b84a 55%,#c98f24);border-radius:5px 5px 8px 8px;box-shadow:inset 0 0 0 2px rgba(120,72,0,.25),0 8px 18px rgba(0,0,0,.35);display:grid;place-items:center;color:#8a5a08;font-weight:800;font-size:clamp(12px,3vw,18px)}
+.ix-rune-tile{background:linear-gradient(150deg,#241a08,#111);border-color:#6b4d12}
+.ix-strip{margin-top:16px;border:1px solid #274b43;background:#0d1b18;border-radius:12px;padding:13px 15px;color:#cfe8df;line-height:1.5}
+.ix-strip b{color:#2fbf8f;letter-spacing:.08em}
+@media(max-width:560px){.ix{padding:12px}.ix-grid{gap:6px}.ix-cap{font-size:9px;padding:16px 5px 5px}.ix-tag{font-size:7px}.ix-logo{font-size:23px}.ix-icon{width:34px;height:34px}}
+
+/* Five Lions presence — placeholder art from metadata palette; final models by DeWayn.
+   Card system: container-relative type (cqw) so names fit one line at 360px. */
+.lion-strip{container-type:inline-size;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin:18px 0 8px;align-items:stretch}
+.lion-card{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;height:100%;min-width:0;overflow:hidden;background:linear-gradient(170deg,#181d29,#0b0e15 70%);border:1px solid #2b3347;border-radius:14px;padding:14px 3px 11px;color:#e8ecf3;cursor:pointer;text-align:center;font:inherit;box-shadow:inset 0 1px 0 rgba(255,255,255,.05),0 6px 16px rgba(0,0,0,.35);transition:border-color .15s,transform .15s}
+.lion-card::before{content:"";position:absolute;top:0;left:0;right:0;height:3px;background:linear-gradient(90deg,transparent,var(--glow),transparent)}
+.lion-card:hover,.lion-card:focus-visible{border-color:var(--glow);outline:none;transform:translateY(-1px)}
+.lion-face{position:relative;display:block;flex:0 0 auto;width:clamp(38px,15cqw,54px);height:clamp(38px,15cqw,54px);margin:0 auto 9px;border-radius:50%;box-shadow:0 0 14px -2px var(--glow),0 4px 10px rgba(0,0,0,.5)}
+.lion-mane{position:absolute;inset:0;border-radius:50%;background:conic-gradient(from 210deg,var(--lion),var(--glow),var(--lion),var(--glow),var(--lion));opacity:.95}
+.lion-mane::after{content:"";position:absolute;inset:3px;border-radius:50%;background:radial-gradient(circle at 50% 32%,rgba(255,255,255,.22),transparent 55%)}
+.lion-head{position:absolute;inset:16%;border-radius:50%;background:radial-gradient(circle at 50% 30%,#2c3345,#10131b 75%);color:var(--glow);display:flex;align-items:center;justify-content:center;font-weight:900;font-size:clamp(14px,5.6cqw,19px);line-height:1;border:1px solid var(--glow);text-shadow:0 0 8px var(--glow)}
+.lion-card b{display:block;max-width:100%;white-space:nowrap;font-size:clamp(7.5px,2.6cqw,12px);font-weight:800;letter-spacing:.015em;line-height:1.25}
+.lion-card small{display:block;max-width:100%;white-space:nowrap;color:#98a2b8;font-size:clamp(6.5px,2.18cqw,9px);font-weight:600;letter-spacing:.05em;line-height:1.55}
+.lion-card small:first-of-type{margin-top:3px;color:#c3cbdb}
+.lion-note{color:#8b95ab;font-size:11px;line-height:1.5;margin:2px 2px 0;text-align:center}
+.g-presence{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:12px;border:1px solid #2b3347;border-left:4px solid var(--glow);background:linear-gradient(90deg,#141926,#0b0e15);border-radius:14px;padding:12px 14px;margin:0 0 16px;cursor:pointer;width:100%;text-align:left;color:#e8ecf3;font:inherit;box-shadow:0 6px 16px rgba(0,0,0,.3)}
+.g-presence:hover,.g-presence:focus-visible{border-color:var(--glow);outline:none}
+.g-presence .lion-face{width:46px;height:46px;margin:0}
+.g-presence .lion-head{font-size:16px}
+.g-presence b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:13px;letter-spacing:.07em}
+.g-presence small{display:block;color:#98a2b8;font-size:12.5px;margin-top:3px;line-height:1.5}
+.g-presence .go{color:var(--glow);font-weight:700;font-size:13px;white-space:nowrap}
+.lion-collect{container-type:inline-size;display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;margin:14px 0;align-items:stretch}
+.lion-collect .lion-card{padding:18px 10px 14px}
+.lion-collect .lion-face{width:72px;height:72px;margin-bottom:11px}
+.lion-collect .lion-head{font-size:24px}
+.lion-collect .lion-card b{font-size:clamp(12px,4.2cqw,15px);letter-spacing:.06em}
+.lion-collect .lion-card small{font-size:clamp(8px,2.7cqw,10px);letter-spacing:.07em}
+.lion-tags{display:grid;grid-template-columns:1fr 1fr;gap:5px;width:100%;margin-top:auto;padding-top:12px}
+.lion-tags span{border:1px solid #2b3347;background:rgba(255,255,255,.03);border-radius:999px;padding:3px 2px;font-size:clamp(7px,2.1cqw,8.5px);font-weight:700;letter-spacing:.02em;color:#c8d0df;white-space:nowrap;text-align:center}
+.lion-tags span:last-child:nth-child(odd){grid-column:span 2}
+.lion-frame{width:100%;height:min(72vh,640px);border:1px solid #2b3347;border-radius:16px;background:#0b0e14}
+.home-guardians{margin:16px 0 4px;border:1px solid #2b3347;border-radius:18px;background:linear-gradient(165deg,#151b29,#0b0e15 72%);padding:16px;box-shadow:0 10px 26px rgba(0,0,0,.38)}
+.home-guardians-head{display:flex;align-items:flex-start;justify-content:space-between;gap:14px;margin-bottom:12px}
+.home-guardians h2{font-size:clamp(21px,5.4vw,30px);line-height:1.12;margin:0;letter-spacing:.02em}
+.home-guardians h2 span{color:var(--gold)}
+.home-guardians .hg-kicker{color:var(--cyan);font-size:11px;font-weight:800;letter-spacing:.18em;margin-bottom:5px}
+.home-guardians .hg-note{color:#98a2b8;font-size:12.5px;line-height:1.55;margin:6px 0 0;max-width:620px}
+.home-guardians .hg-open{flex:0 0 auto}
+.home-guardian-frame{display:block;width:100%;height:min(46vh,430px);min-height:320px;border:1px solid #2b3347;border-radius:14px;background:#0b0e14}
+.home-guardians .hg-foot{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-top:11px;color:#aeb8cb;font-size:12.5px;line-height:1.5}
+.home-guardians .hg-foot b{color:#fff}
+.home-guardians .hg-tag{border:1px solid rgba(232,184,74,.55);color:var(--gold);border-radius:999px;padding:3px 9px;font-size:10.5px;font-weight:800;letter-spacing:.08em;white-space:nowrap}
+@media(max-width:560px){.home-guardians{padding:13px;border-radius:16px}.home-guardians-head{display:block}.home-guardians .hg-open{margin-top:12px;width:100%}.home-guardian-frame{height:min(52vh,390px);min-height:310px}.home-guardians .hg-foot{align-items:flex-start}}
+
+.lion-card[aria-pressed="true"]{border-color:var(--glow);box-shadow:0 0 0 1px var(--glow),0 0 20px -4px var(--glow),inset 0 1px 0 rgba(255,255,255,.06)}
+.g-detail{border:1px solid #2b3347;border-left:4px solid var(--glow);background:linear-gradient(160deg,#151b29,#0b0e15 72%);border-radius:16px;padding:16px;margin:10px 0 4px;box-shadow:0 8px 22px rgba(0,0,0,.35)}
+.g-detail-head{display:flex;align-items:center;gap:14px}
+.g-detail-head .lion-face{width:64px;height:64px;margin:0;flex:0 0 auto}
+.g-detail-head .lion-head{font-size:26px}
+.g-detail h3{margin:0;font-size:22px;letter-spacing:.06em;line-height:1.15}
+.g-detail .g-role{color:var(--glow);font-weight:800;font-size:12px;letter-spacing:.14em;margin-top:3px}
+.g-detail .g-ability{color:#d7deeb;line-height:1.55;margin:12px 0 4px}
+.g-detail .g-ability b{color:#fff}
+.g-facts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:12px 0}
+.g-fact{border:1px solid #242c40;background:rgba(255,255,255,.025);border-radius:12px;padding:9px 11px;min-width:0}
+.g-fact b{display:block;color:#8b95ab;font-size:10px;font-weight:800;letter-spacing:.12em;margin-bottom:3px}
+.g-fact span{display:block;color:#e8ecf3;font-size:13px;font-weight:650;line-height:1.45;overflow-wrap:anywhere}
+.g-swatches{display:flex;gap:14px;flex-wrap:wrap}
+.g-swatch{display:inline-flex;align-items:center;gap:6px}
+.g-swatch i{width:14px;height:14px;border-radius:4px;border:1px solid rgba(255,255,255,.35);display:inline-block}
+.g-detail .cta{justify-content:flex-start;margin-top:6px}
+.g-function{margin:14px 0 2px;border:1px solid #2b3347;border-left:4px solid var(--glow);background:rgba(255,255,255,.03);border-radius:12px;padding:12px 14px}
+.g-function b{display:block;color:var(--glow);font-size:10.5px;font-weight:800;letter-spacing:.14em;margin-bottom:5px}
+.g-function span{display:block;color:#fff;font-size:16px;font-weight:750;line-height:1.45}
+.g-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:14px}
+.g-actions .btn{width:100%;min-height:48px;padding:10px 12px;text-align:center;line-height:1.3}
+.g-actions .g-action-primary{grid-column:span 2}
+.lion-card.lion-highlight{outline:3px solid var(--glow);outline-offset:3px;border-color:var(--glow);box-shadow:0 0 0 1px var(--glow),0 0 28px -2px var(--glow),inset 0 1px 0 rgba(255,255,255,.08)}
+@media(max-width:560px){.g-function span{font-size:15px}.g-actions{gap:7px}.g-actions .btn{min-height:46px;font-size:13.5px}}
+.viewer-guide{border:1px solid #2b3347;background:#0d1119;border-radius:12px;padding:11px 14px;color:#c3cbdb;font-size:13px;line-height:1.6;margin:0 0 12px}
+.viewer-guide b{color:#fff}
+.lion-frame.focused{border-color:var(--glow,#2b3347);box-shadow:0 0 22px -6px var(--glow,transparent)}
+@media(max-width:560px){.g-detail{padding:14px}.g-detail-head{gap:11px}.g-detail-head .lion-face{width:54px;height:54px}.g-detail h3{font-size:19px}.g-facts{gap:6px}.g-fact{padding:8px 9px}.g-fact span{font-size:12.5px}}
+@media(max-width:560px){
+ .lion-strip{gap:5px;margin-inline:-4px}
+ .lion-card{border-radius:12px;padding:12px 2px 10px}
+ .g-presence{gap:10px;padding:11px 12px}
+ .g-presence .lion-face{width:42px;height:42px}
+ .g-presence .go{font-size:0}
+ .g-presence .go::after{content:"\203A";font-size:22px;line-height:1}
+ .lion-collect{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+ .lion-collect .lion-card:last-child{grid-column:span 2}
+ .lion-collect .lion-face{width:60px;height:60px}
+ .lion-collect .lion-head{font-size:20px}
+}
+/* BEGIN GENERATED NATIVE LION VIEWER CSS — via tools/build-website.mjs; do not hand-edit */
+/* Native lion viewer (generated): no iframe/srcdoc/sibling file. */
+.lion-viewer{border:1px solid #2b3347;border-radius:16px;background:#0b0e14;overflow:hidden}
+.lion-viewer.focused{border-color:var(--glow,#e8b84a);box-shadow:0 0 0 1px var(--glow,#e8b84a),0 0 24px -6px var(--glow,#e8b84a)}
+.lv-canvas{display:block;width:100%;height:min(62vh,560px);min-height:380px;touch-action:pan-y;cursor:pointer}
+.lion-viewer.lv-home .lv-canvas{height:min(46vh,430px);min-height:320px}
+.lv-bar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:10px 12px;border-top:1px solid #232b3f;background:rgba(255,255,255,.02)}
+.lv-bar .btn{flex:0 0 auto}
+.lv-bar input[type=range]{flex:1 1 120px;min-width:100px;accent-color:var(--gold)}
+.lv-status{flex:1 1 100%;color:#aeb8cb;font-size:12.5px;font-weight:700;letter-spacing:.04em}
+.lv-chips{display:flex;gap:6px;flex-wrap:wrap;padding:0 12px 12px}
+.lv-chips button{flex:1 1 0;min-width:0;background:#101625;color:#c8d0df;border:1px solid #2b3347;border-radius:999px;padding:7px 4px;font:inherit;font-size:11px;font-weight:800;letter-spacing:.05em;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lv-chips button[aria-pressed="true"]{border-color:var(--glow);color:#fff;box-shadow:0 0 0 1px var(--glow),0 0 14px -4px var(--glow)}
+.insc-native{border:1px solid #2b3347;border-radius:16px;background:linear-gradient(160deg,#151b29,#0b0e15 72%);padding:16px}
+.insc-native-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.insc-native p{color:#aeb8cb;line-height:1.6;margin:10px 0 12px}
+.insc-native .lv-chips{padding:0}
+@media(max-width:560px){.lv-canvas{height:min(58vh,500px);min-height:340px}.lion-viewer.lv-home .lv-canvas{height:min(52vh,390px);min-height:310px}.lv-bar .btn{flex:1 1 40%}}
+/* END GENERATED NATIVE LION VIEWER CSS */
+
+</style></head><body>
+<header><div class="bar"><div class="logo">8<b>IE</b>8<b>IE</b> ENGINE</div><div class="hstat">REGTEST PROOF · MAINNET NOT LIVE</div></div></header>
+<nav class="tabs" aria-label="Portal sections"><div class="tablist" role="tablist" id="tablist"></div></nav>
+<main id="main">
+
+<section class="panel" role="tabpanel" id="panel-overview" aria-labelledby="tab-overview">
+<div class="home">
+<div class="hm-top">
+<div class="hm-mark" aria-hidden="true">K</div>
+<button class="hm-chain" type="button" data-goto="explorer" aria-label="Chain: KAT regtest, open Explorer"><span class="coin" aria-hidden="true">K</span><span>KAT <small>regtest</small></span><span aria-hidden="true">&#9662;</span></button>
+<button class="hm-icon" type="button" data-goto="explorer" aria-label="Search the KAT ecosystem">&#128269;</button>
+<button class="hm-icon grid" type="button" id="hm-grid" aria-label="All portal sections">&#9783;</button>
+<button class="hm-connect" type="button" id="hm-connect">Connect</button>
+</div>
+<div class="out" id="hm-connect-out" aria-live="polite" style="margin-top:12px"></div>
+
+<div class="hm-hero">
+<h1>8IE8IE Engine</h1>
+<div class="tag">Home for your KAT assets</div>
+<div class="hm-checks">
+<div><span class="ck" aria-hidden="true">&#10003;</span><span>Ordinals, Runes &amp; Inscriptions support.</span></div>
+<div><span class="ck" aria-hidden="true">&#10003;</span><span>Five Guardians watching the chain — reporting to the King.</span></div>
+</div>
+</div>
+
+<div class="lion-strip" role="group" aria-label="The Five Lions — open Guardians"><button class="lion-card" type="button" data-goto="guardians" data-lion="forge" style="--glow:#FF801A" aria-label="FORGE, Creator, right arm — open Guardians"><span class="lion-face" style="--lion:#9E6633;--glow:#FF801A" aria-hidden="true"><span class="lion-mane"></span><span class="lion-head">F</span></span><b>FORGE</b><small>RIGHT ARM</small><small>CREATOR</small></button><button class="lion-card" type="button" data-goto="guardians" data-lion="sentinel" style="--glow:#33D9FF" aria-label="SENTINEL, Protector, left arm — open Guardians"><span class="lion-face" style="--lion:#566675;--glow:#33D9FF" aria-hidden="true"><span class="lion-mane"></span><span class="lion-head">S</span></span><b>SENTINEL</b><small>LEFT ARM</small><small>PROTECTOR</small></button><button class="lion-card" type="button" data-goto="guardians" data-lion="pulse" style="--glow:#F24DE6" aria-label="PULSE, Life Force, torso — open Guardians"><span class="lion-face" style="--lion:#663880;--glow:#F24DE6" aria-hidden="true"><span class="lion-mane"></span><span class="lion-head">P</span></span><b>PULSE</b><small>TORSO</small><small>LIFE FORCE</small></button><button class="lion-card" type="button" data-goto="guardians" data-lion="nexus" style="--glow:#80FF80" aria-label="NEXUS, Connector, hips legs — open Guardians"><span class="lion-face" style="--lion:#338073;--glow:#80FF80" aria-hidden="true"><span class="lion-mane"></span><span class="lion-head">N</span></span><b>NEXUS</b><small>HIPS LEGS</small><small>CONNECTOR</small></button><button class="lion-card" type="button" data-goto="guardians" data-lion="sovereign" style="--glow:#FFCC40" aria-label="SOVEREIGN, Leader, head — open Guardians"><span class="lion-face" style="--lion:#212129;--glow:#FFCC40" aria-hidden="true"><span class="lion-mane"></span><span class="lion-head">S</span></span><b>SOVEREIGN</b><small>HEAD</small><small>LEADER</small></button></div><p class="lion-note">The Five Lions — placeholder art in metadata colors; final 3D models by DeWayn (model: pending). Tap a lion to meet the Guardians.</p>
+<section class="home-guardians" aria-labelledby="home-guardians-title">
+<div class="home-guardians-head"><div><div class="hg-kicker">THE MAIN REPRESENTATION</div><h2 id="home-guardians-title">Five Guardians <span>· Katordi</span></h2><p class="hg-note">The five lions watch the KAT chain and fuse into Katordi. This is the native lion viewer, built into this page — placeholder lions until DeWayn's final 3D models land (model: pending).</p></div><button class="btn hot hg-open" type="button" data-goto="guardians">Open Guardians</button></div>
+<!-- BEGIN GENERATED HOME NATIVE LION VIEWER — via tools/build-website.mjs; do not hand-edit -->
+<div class="lion-viewer lv-home" data-lion-viewer="home" role="group" aria-label="KAT Five Guardians native lion viewer — tap a lion, Fuse into Katordi"><canvas class="lv-canvas" width="720" height="520" aria-label="Native 2D view of the five guardian lions. Tap a lion to select it; drag to rotate the ring."></canvas><div class="lv-bar"><button type="button" class="btn hot" data-lv="fuse">Fuse into Katordi</button><button type="button" class="btn" data-lv="reverse">Reverse</button><input type="range" data-lv="slider" min="0" max="1000" value="0" aria-label="Fusion progress"><span class="lv-status" data-lv="status" aria-live="polite">SEPARATE · p=0.00 · FORGE</span></div><div class="lv-chips" role="group" aria-label="Focus a lion"><button type="button" data-lv-lion="forge" aria-pressed="true" style="--glow:#FF801A" aria-label="Focus FORGE, Right arm">FORGE</button><button type="button" data-lv-lion="sentinel" aria-pressed="false" style="--glow:#33D9FF" aria-label="Focus SENTINEL, Left arm">SENTINEL</button><button type="button" data-lv-lion="pulse" aria-pressed="false" style="--glow:#F24DE6" aria-label="Focus PULSE, Torso">PULSE</button><button type="button" data-lv-lion="nexus" aria-pressed="false" style="--glow:#80FF80" aria-label="Focus NEXUS, Hips & legs">NEXUS</button><button type="button" data-lv-lion="sovereign" aria-pressed="false" style="--glow:#FFCC40" aria-label="Focus SOVEREIGN, Head">SOVEREIGN</button></div></div>
+<!-- END GENERATED HOME NATIVE LION VIEWER -->
+<div class="hg-foot"><span><b>Touch:</b> tap a lion to select it · drag to rotate the ring · Fuse / Reverse / slider forms Katordi.</span><span class="hg-tag">PLACEHOLDER · MODEL PENDING</span></div>
+</section>
+<button class="g-presence" type="button" data-goto="guardians" data-lion="pulse" style="--glow:#F24DE6" aria-label="PULSE watches Overview — open Guardians"><span class="lion-face" style="--lion:#663880;--glow:#F24DE6" aria-hidden="true"><span class="lion-mane"></span><span class="lion-head">P</span></span><span><b>PULSE · LIFE FORCE</b><small>PULSE is the block heartbeat behind this overview — if the chain stalls, the pulse shows it. Placeholder lion — model pending.</small></span><span class="go">Guardians &rsaquo;</span></button>
+<div class="hm-stats">
+<div><div class="n">121</div><div class="l">Block Height</div></div>
+<div><div class="n">11</div><div class="l">Mempool TXs</div></div>
+<div><div class="n">1</div><div class="l">Runes Indexed</div></div>
+<div><div class="n">5</div><div class="l">Guardians</div></div>
+</div>
+<p class="hm-src">Regtest proof verified 2026-12-12 · not a live feed · Mainnet not live · Placeholder lions — final models by DeWayn</p>
+
+<button class="hm-big" type="button" data-goto="inscriptions"><small>INSCRIPTION VIEWER</small>Open Inscription Viewer</button>
+<button class="hm-big" type="button" data-goto="forge"><small>FORGE</small>Open Forge — Etch / Inscribe</button>
+
+<div class="mono" id="status" aria-live="polite" style="margin-top:16px">Guardian status: UNKNOWN / UNVERIFIED — public gateway not deployed yet. Local regtest proof verified 2026-12-12 (see repo). No live data is claimed here.</div>
+
+<h2 class="hm-explore">Explore the KAT Ecosystem</h2>
+
+<div class="eco blue">
+<div class="eco-head"><h3>KAT Explorer</h3><button class="eco-btn" type="button" data-goto="explorer">Search</button></div>
+<p>All-in-one explorer for the KAT chain — blocks, transactions, mempool, and Guardian-verified network state.</p>
+<div class="eco-stats">
+<div><b>121</b><div class="l">Blocks (regtest proof)</div></div>
+<div><b>UNKNOWN</b><div class="l">Hashrate (not in proof record)</div></div>
+<div><b>~1.3 sat/vB</b><div class="l">Avg fee rate (proof-derived)</div></div>
+<div><b>11 TXs</b><div class="l">Mempool (regtest proof)</div></div>
+</div>
+<canvas id="hm-chart" width="900" height="300" aria-label="Chain activity chart area: single regtest proof point, no live series"></canvas>
+<p class="hm-src">Single proof point 2026-12-12 — no invented time series.</p>
+</div>
+
+<div class="eco purple">
+<div class="eco-head"><h3>KAT Markets</h3><button class="eco-btn" type="button" data-goto="marketplace">Trade</button></div>
+<p>Marketplace for functional KAT pieces. Fees approved on regtest: 1.5% buyer side, listing free, creator royalties 0–10% (default 5%).</p>
+<div class="eco-stats">
+<div><b>UNKNOWN</b><div class="l">Volume (no public market)</div></div>
+<div><b>NOT LISTED</b><div class="l">KAT price — no market</div></div>
+</div>
+</div>
+
+<div class="eco brown">
+<div class="eco-head"><h3>Inscriptions &amp; Ordinals</h3><button class="eco-btn" type="button" data-goto="inscriptions">Explore</button></div>
+<p>Interactive inscriptions under the 65 KB moat — working machines, inscribed forever. Ordinals provenance tracked parent to child.</p>
+<div class="eco-stats">
+<div><b>0</b><div class="l">Inscriptions (rebuilt regtest)</div></div>
+<div><b>65 KB</b><div class="l">Inscription size moat (design)</div></div>
+</div>
+</div>
+
+<div class="eco dark">
+<div class="eco-head"><h3>Inscribe</h3><button class="eco-btn" type="button" data-goto="forge">Open</button></div>
+<p>FORGE prepares rune etchings, inscriptions, and audio SVG sessions. Signing: NOT_AUTHORIZED until the King authorizes a workflow.</p>
+</div>
+
+<div class="eco dark">
+<div class="eco-head"><h3>UTXO Management</h3><button class="eco-btn" type="button" data-goto="ordinals">Open</button></div>
+<p>Ownership and provenance with honest states — verified, unverified, unavailable, stale, conflicting.</p>
+<div class="chips-row"><span class="badge">KAT</span><span class="badge">Ordinals</span><span class="badge">Runes</span><span class="badge">Inscriptions</span></div>
+</div>
+
+<h2 class="hm-runes-h">Runes Markets</h2>
+<form class="hm-search" id="hm-runes-search">
+<input name="q" autocomplete="off" placeholder="Search by name" aria-label="Search runes by name">
+<button type="submit" aria-label="Search runes">&#128269;</button>
+</form>
+<table style="margin-top:12px">
+<thead><tr><th>#</th><th>Name</th><th>Volume</th></tr></thead>
+<tbody><tr><td>1</td><td>RTBNXH•GENESIS <span class="badge">1:0</span></td><td>UNKNOWN</td></tr></tbody>
+</table>
+<p class="hm-src">Regtest proof 2026-12-12 · no market volume exists to report.</p>
+<div class="out" id="hm-runes-out" aria-live="polite" style="margin-top:10px"></div>
+<button class="hm-viewall" type="button" data-goto="runes">View All &gt;</button>
+
+<h2 style="margin-top:30px">Protocol <span>Architecture</span></h2>
+<p class="sub">Technical constraints as a moat. Verified on-chain utility over hype.</p>
+<div class="grid">
+<div class="card"><h3>65 KB Moat</h3><p>Strict size limits force creators to build lean — storage becomes an engineered asset.</p></div>
+<div class="card"><h3>Smart Staking</h3><p>Dynamic token locks penalize static spam, reward utility, code, and interactive audio.</p></div>
+<div class="card"><h3>Protocol Liquidity</h3><p>Pre-mined allocation funding validator security and creator grants.</p></div>
+<div class="card"><h3>Sovereign Minting</h3><p>Fair distribution or controlled pre-mine, tracked transparently on the UTXO base layer.</p></div>
+</div>
+<p class="sub" style="margin-top:14px">No return promises. No listing claims. Build functional technology that lasts. <a href="https://github.com/RTBNXH/KAT-Five-Guardians">GitHub repo</a></p>
+<div class="foot">Pioneer &amp; Creator: DeWayn Blaze · Next Hustle since 1997<br>8IE8IE Engine is the 8IE8IE portal home until the traditional KAT website. Monitoring and visualization layer — not a consensus security guarantee.</div>
+</div>
+</section>
+
+<section class="panel" role="tabpanel" id="panel-guardians" aria-labelledby="tab-guardians" hidden>
+<h2>The Five <span>Guardians</span></h2>
+<p class="sub">Tap a lion for its full breakdown — role, part, ability, the protocol it runs, docking, palette, and inscription status. The native viewer below highlights the selected lion; all five stay visible. Placeholder lions — final 3D models by DeWayn replace them later.</p>
+<div class="lion-strip" role="group" aria-label="Select a Guardian lion">
+<button class="lion-card" type="button" data-lion-select="forge" aria-pressed="true" style="--glow:#FF801A" aria-label="Select FORGE, Creator, right arm"><span class="lion-face" style="--lion:#9E6633;--glow:#FF801A" aria-hidden="true"><span class="lion-mane"></span><span class="lion-head">F</span></span><b>FORGE</b><small>RIGHT ARM</small><small>CREATOR</small></button>
+<button class="lion-card" type="button" data-lion-select="sentinel" aria-pressed="false" style="--glow:#33D9FF" aria-label="Select SENTINEL, Protector, left arm"><span class="lion-face" style="--lion:#566675;--glow:#33D9FF" aria-hidden="true"><span class="lion-mane"></span><span class="lion-head">S</span></span><b>SENTINEL</b><small>LEFT ARM</small><small>PROTECTOR</small></button>
+<button class="lion-card" type="button" data-lion-select="pulse" aria-pressed="false" style="--glow:#F24DE6" aria-label="Select PULSE, Life Force, torso"><span class="lion-face" style="--lion:#663880;--glow:#F24DE6" aria-hidden="true"><span class="lion-mane"></span><span class="lion-head">P</span></span><b>PULSE</b><small>TORSO</small><small>LIFE FORCE</small></button>
+<button class="lion-card" type="button" data-lion-select="nexus" aria-pressed="false" style="--glow:#80FF80" aria-label="Select NEXUS, Connector, hips and legs"><span class="lion-face" style="--lion:#338073;--glow:#80FF80" aria-hidden="true"><span class="lion-mane"></span><span class="lion-head">N</span></span><b>NEXUS</b><small>HIPS LEGS</small><small>CONNECTOR</small></button>
+<button class="lion-card" type="button" data-lion-select="sovereign" aria-pressed="false" style="--glow:#FFCC40" aria-label="Select SOVEREIGN, Leader, head"><span class="lion-face" style="--lion:#212129;--glow:#FFCC40" aria-hidden="true"><span class="lion-mane"></span><span class="lion-head">S</span></span><b>SOVEREIGN</b><small>HEAD</small><small>LEADER</small></button>
+</div>
+<p class="lion-note">Placeholder art in metadata colors — model: pending for every lion.</p>
+<article class="g-detail" id="g-detail" aria-live="polite" aria-label="Selected Guardian breakdown"></article>
+<h2 style="margin-top:26px">Fusion prototype <span>v2.1</span></h2>
+<p class="sub">Native metadata-driven Five Lions viewer, built into this page (no frame, no separate file — it renders in the single-file mobile preview). Selecting a lion above highlights it in the viewer — all five lions remain in frame for fusion. The full 3D prototype v2.1 opens full-screen below on the deployed site.</p>
+<p class="viewer-guide"><b>Touch:</b> tap a lion (or its chip) to select it &middot; drag to rotate the ring &middot; <b>Fuse into Katordi</b> / Reverse / slider scrubs the 12-second assembly.</p>
+<!-- BEGIN GENERATED GUARDIANS NATIVE LION VIEWER — via tools/build-website.mjs; do not hand-edit -->
+<div class="lion-viewer " id="g-viewer" data-lion-viewer="guardians" role="group" aria-label="KAT Five Guardians native lion viewer — tap a lion, Fuse into Katordi"><canvas class="lv-canvas" width="720" height="520" aria-label="Native 2D view of the five guardian lions. Tap a lion to select it; drag to rotate the ring."></canvas><div class="lv-bar"><button type="button" class="btn hot" data-lv="fuse">Fuse into Katordi</button><button type="button" class="btn" data-lv="reverse">Reverse</button><input type="range" data-lv="slider" min="0" max="1000" value="0" aria-label="Fusion progress"><span class="lv-status" data-lv="status" aria-live="polite">SEPARATE · p=0.00 · FORGE</span></div><div class="lv-chips" role="group" aria-label="Focus a lion"><button type="button" data-lv-lion="forge" aria-pressed="true" style="--glow:#FF801A" aria-label="Focus FORGE, Right arm">FORGE</button><button type="button" data-lv-lion="sentinel" aria-pressed="false" style="--glow:#33D9FF" aria-label="Focus SENTINEL, Left arm">SENTINEL</button><button type="button" data-lv-lion="pulse" aria-pressed="false" style="--glow:#F24DE6" aria-label="Focus PULSE, Torso">PULSE</button><button type="button" data-lv-lion="nexus" aria-pressed="false" style="--glow:#80FF80" aria-label="Focus NEXUS, Hips & legs">NEXUS</button><button type="button" data-lv-lion="sovereign" aria-pressed="false" style="--glow:#FFCC40" aria-label="Focus SOVEREIGN, Head">SOVEREIGN</button></div></div>
+<!-- END GENERATED GUARDIANS NATIVE LION VIEWER -->
+<p><a id="g-viewer-link" href="prototype-v2.1.html?focus=forge">Open prototype v2.1 full-screen</a></p>
+</section>
+
+<section class="panel" role="tabpanel" id="panel-katordi" aria-labelledby="tab-katordi" hidden>
+<h2><span>KATORDI</span> — the unified form</h2>
+<p class="sub">KAT is the blockchain. The Five Guardians are the operational layer. Katordi is their fused, coordinated state. Full fusion requires all five subsystems healthy and verified, plus the configured ownership policy — defensive mode never fakes a healthy network. The King is not part of Katordi; the King commands above it.</p>
+<div class="mono">Fusion state: LOCKED (live claim)
+Reason: subsystems proven healthy on local regtest 2026-12-12, but ownership verification source is not deployed. Health alone never reads as fusion.
+Visual assembly: try it in the Inscriptions tab viewer.</div>
+<div class="lion-strip" role="group" aria-label="Five Lions forming Katordi"><button class="lion-card" type="button" data-goto="guardians" data-lion="forge" style="--glow:#FF801A" aria-label="FORGE — open Guardians"><span class="lion-face" style="--lion:#9E6633;--glow:#FF801A" aria-hidden="true"><span class="lion-mane"></span><span class="lion-head">F</span></span><b>FORGE</b><small>RIGHT ARM</small></button><button class="lion-card" type="button" data-goto="guardians" data-lion="sentinel" style="--glow:#33D9FF" aria-label="SENTINEL — open Guardians"><span class="lion-face" style="--lion:#566675;--glow:#33D9FF" aria-hidden="true"><span class="lion-mane"></span><span class="lion-head">S</span></span><b>SENTINEL</b><small>LEFT ARM</small></button><button class="lion-card" type="button" data-goto="guardians" data-lion="pulse" style="--glow:#F24DE6" aria-label="PULSE — open Guardians"><span class="lion-face" style="--lion:#663880;--glow:#F24DE6" aria-hidden="true"><span class="lion-mane"></span><span class="lion-head">P</span></span><b>PULSE</b><small>TORSO</small></button><button class="lion-card" type="button" data-goto="guardians" data-lion="nexus" style="--glow:#80FF80" aria-label="NEXUS — open Guardians"><span class="lion-face" style="--lion:#338073;--glow:#80FF80" aria-hidden="true"><span class="lion-mane"></span><span class="lion-head">N</span></span><b>NEXUS</b><small>HIPS LEGS</small></button><button class="lion-card" type="button" data-goto="guardians" data-lion="sovereign" style="--glow:#FFCC40" aria-label="SOVEREIGN — open Guardians"><span class="lion-face" style="--lion:#212129;--glow:#FFCC40" aria-hidden="true"><span class="lion-mane"></span><span class="lion-head">S</span></span><b>SOVEREIGN</b><small>HEAD</small></button></div><p class="lion-note">Five separate lions, one fused form. Placeholder art — models pending.</p>
+<div class="cta" style="justify-content:flex-start"><button class="btn hot" data-goto="inscriptions">Fuse in the viewer</button><button class="btn" data-goto="command">Royal Command Center</button></div>
+</section>
+
+<section class="panel" role="tabpanel" id="panel-explorer" aria-labelledby="tab-explorer" hidden>
+<button class="g-presence" type="button" data-goto="guardians" data-lion="sovereign" style="--glow:#FFCC40" aria-label="SOVEREIGN watches Explorer — open Guardians"><span class="lion-face" style="--lion:#212129;--glow:#FFCC40" aria-hidden="true"><span class="lion-mane"></span><span class="lion-head">S</span></span><span><b>SOVEREIGN · LEADER</b><small>SOVEREIGN commands the explorer — blocks, transactions, addresses, Guardian coordination. Placeholder lion — model pending.</small></span><span class="go">Guardians &rsaquo;</span></button>
+
+<h2>Block <span>Explorer</span></h2>
+<p class="sub">SOVEREIGN command search: blocks, transactions, addresses. Public gateway not deployed yet — lookups return honest UNKNOWN, never invented data.</p>
+<div class="ex">
+<div class="ex-searchrow">
+<div class="ex-mark" aria-hidden="true">K</div>
+<form class="ex-search" data-lookup="Explorer">
+<input name="q" autocomplete="off" placeholder="Search" aria-label="Search block height, block hash, txid, or address">
+<button type="submit" aria-label="Search">&#128269;</button>
+</form>
+<button class="ex-round" type="button" data-goto="inscriptions" aria-label="Open inscription viewer">&#9638;</button>
+<button class="ex-round" type="button" data-goto="command" aria-label="Open Royal Command Center">&#8801;</button>
+</div>
+<div class="out" id="ex-search-out" aria-live="polite" style="margin-top:12px"></div>
+
+<div class="ex-title"><span class="coin" aria-hidden="true">K</span><span>KAT <span class="gray">explorer</span></span></div>
+
+<div class="ex-card">
+<div class="ex-row"><span class="ex-lab">KAT PRICE</span><span class="ex-val">NOT LISTED <span class="unit">NO MARKET</span></span></div>
+<canvas id="ex-chart" width="900" height="360" aria-label="KAT price chart area: no market data, not listed"></canvas>
+<p class="ex-note">No price line is drawn: KAT is not listed and has no market price. Regtest proof activity 2026-12-12: height 121 · 11 mempool txs · 1 rune · 0 inscriptions.</p>
+</div>
+
+<div class="ex-card">
+<div class="ex-lab">LATEST BLOCK</div>
+<div class="ex-big"><b>121</b><span class="ago">(regtest proof 2026-12-12 · live UNKNOWN)</span>
+<button class="ex-arrow" type="button" data-goto="mempool" aria-label="Open Mempool tab">&#8599;</button></div>
+<div class="ex-lab" style="margin-top:26px">AVERAGE TIME BETWEEN BLOCKS</div>
+<div class="ex-big"><b style="font-size:clamp(24px,6vw,36px)">UNKNOWN</b><span class="ago">(not in proof record · no live gateway)</span></div>
+</div>
+
+<div class="ex-stats" style="margin-top:14px">
+<div class="ex-stat"><div class="ex-lab">DIFFICULTY</div><div class="v">UNKNOWN</div><div class="d">DigiShield per-block retarget · value not in proof record</div></div>
+<div class="ex-stat"><div class="ex-lab">MEMPOOL TRANSACTIONS</div><div class="v">11</div><div class="d">Regtest proof 2026-12-12 · 130,321 sats fees</div></div>
+<div class="ex-stat"><div class="ex-lab">INSCRIPTIONS INDEXED</div><div class="v">0</div><div class="d">Rebuilt regtest chain · re-inscribe still owed</div></div>
+<div class="ex-stat"><div class="ex-lab">RUNES INDEXED</div><div class="v">1</div><div class="d">RTBNXH•GENESIS · regtest proof 2026-12-12</div></div>
+<div class="ex-stat"><div class="ex-lab">MAX SUPPLY</div><div class="v">21,000,000 KAT</div><div class="d">Design value · not a market claim</div></div>
+<div class="ex-stat"><div class="ex-lab">BLOCK SUBSIDY</div><div class="v">12.375 KAT</div><div class="d">Design starting subsidy</div></div>
+<div class="ex-stat"><div class="ex-lab">HALVING INTERVAL</div><div class="v">840,000 blocks</div><div class="d">Design value</div></div>
+<div class="ex-stat"><div class="ex-lab">ENVIRONMENT</div><div class="v">REGTEST</div><div class="d">Genesis verified 2026-12-12 · Mainnet not live · outside audit gates mainnet</div></div>
+</div>
+
+<div class="sovereign-strip"><b>SOVEREIGN</b><span>Explorer command and Guardian coordination. Leads the five — reports to the King. Live state UNKNOWN here until a verified gateway is deployed.</span></div>
+</div>
+</section>
+
+<section class="panel" role="tabpanel" id="panel-mempool" aria-labelledby="tab-mempool" hidden>
+<button class="g-presence" type="button" data-goto="guardians" data-lion="sentinel" style="--glow:#33D9FF" aria-label="SENTINEL watches Mempool — open Guardians"><span class="lion-face" style="--lion:#566675;--glow:#33D9FF" aria-hidden="true"><span class="lion-mane"></span><span class="lion-head">S</span></span><span><b>SENTINEL · PROTECTOR</b><small>SENTINEL watches the mempool — fees, congestion, anomaly alerts with severity and confidence. Placeholder lion — model pending.</small></span><span class="go">Guardians &rsaquo;</span></button>
+
+<h2><span>Mempool</span> — SENTINEL's watch</h2>
+<p class="sub">Pending transactions, fee distribution, depth, and anomaly alerts with source, severity, and confidence. A healthy monitor can report a critical anomaly — severity is never demoted.</p>
+<div class="mp">
+<div class="mp-brand"><div class="mp-logo">KAT mempool<span>.portal</span></div><div class="mp-net">KAT · REGTEST PROOF</div></div>
+<form class="mp-search" data-lookup="Mempool">
+<input name="q" autocomplete="off" placeholder="Explore the KAT ecosystem" aria-label="Explore the KAT ecosystem">
+<button type="submit" aria-label="Search">&#128269;</button>
+</form>
+<div class="out" id="mp-search-out" aria-live="polite" style="margin-top:10px"></div>
+<p class="mp-src" id="mp-source">Data source: dated regtest proof 2026-12-12 — not a live feed. Public gateway not deployed yet.</p>
+
+<div class="mp-cubes" aria-label="Projected blocks">
+<div class="cube"><div class="fee" id="mp-cube-fee">~1.3 sat/vB avg</div><div class="range">fee range UNKNOWN</div><div class="total">0.00130321 KAT</div><div class="txs">11 transactions</div><div class="eta">Next block · ETA UNKNOWN</div></div>
+<div class="cube dim"><div class="fee">UNKNOWN sat/vB</div><div class="range">no projection data</div><div class="total">— KAT</div><div class="txs">transactions UNKNOWN</div><div class="eta">Block +1 · ETA UNKNOWN</div></div>
+<div class="cube dim"><div class="fee">UNKNOWN sat/vB</div><div class="range">no projection data</div><div class="total">— KAT</div><div class="txs">transactions UNKNOWN</div><div class="eta">Block +2 · ETA UNKNOWN</div></div>
+</div>
+<p class="mp-note">Cube 1 aggregates the full proof mempool (11 txs · 130,321 sats · 100,957 bytes, 2026-12-12). Per-block projection needs a live gateway.</p>
+
+<div class="mp-h">TRANSACTION FEES</div>
+<div class="mp-card">
+<div class="mp-prio"><div>Low Priority</div><div>Medium Priority</div><div>High Priority</div></div>
+<div class="mp-fees">
+<div><b>?</b> <small>sat/vB</small><span class="u">UNKNOWN</span></div>
+<div><b>~1.3</b> <small>sat/vB</small><span class="u">proof average</span></div>
+<div><b>?</b> <small>sat/vB</small><span class="u">UNKNOWN</span></div>
+</div>
+<p class="mp-note">Average derived from proof totals (130,321 sats / 100,957 bytes). Priority tiers need live fee estimation — not invented.</p>
+</div>
+
+<div class="mp-h">DIFFICULTY ADJUSTMENT</div>
+<div class="mp-card">
+<div class="mp-bar" aria-hidden="true"><i style="width:4%"></i></div>
+<div class="mp-diff"><div><b>UNKNOWN %</b><div class="prev">Previous: UNKNOWN</div></div><div><b>ETA UNKNOWN</b><div class="prev">KAT uses DigiShield per-block retarget — no 2016-block adjustment epoch.</div></div></div>
+</div>
+
+<div class="mp-h">MEMPOOL GOGGLES — KAT VIEW</div>
+<div class="mp-card">
+<div class="mp-chips" id="mp-goggle-chips">
+<button type="button" data-g="all" aria-pressed="true">All</button>
+<button type="button" data-g="consolidation" aria-pressed="false">Consolidation</button>
+<button type="button" data-g="coinjoin" aria-pressed="false">Coinjoin</button>
+<button type="button" data-g="data" aria-pressed="false">Data</button>
+</div>
+<canvas id="mp-treemap" width="640" height="420" aria-label="Mempool treemap visualization"></canvas>
+<p class="mp-note" id="mp-goggle-note">Visualization of the 11 proof transactions as equal-area squares. Per-transaction size, fee, and category were not in the proof record — categories are unclassified, colors are illustrative only.</p>
+</div>
+
+<div class="mp-card" style="margin-top:18px">
+<div class="mp-stats">
+<div><div class="lab">Minimum fee</div><b>UNKNOWN</b> <small>sat/vB</small></div>
+<div><div class="lab">Unconfirmed</div><b id="mp-unconfirmed">11</b> <small>TXs (proof)</small></div>
+</div>
+<div class="mp-mem"><div class="lab">Memory Usage</div>
+<div class="mp-bar"><i style="width:33%"></i></div>
+<p class="mp-note">100,957 bytes in proof mempool · node limit UNKNOWN — bar is illustrative, not a measured ratio.</p></div>
+<div class="mp-h">INCOMING TRANSACTIONS</div>
+<canvas id="mp-incoming" width="640" height="260" aria-label="Incoming transactions chart"></canvas>
+<p class="mp-note">Single proof snapshot (11 txs, 2026-12-12). No time series is invented; the line appears when a gateway feeds real observations.</p>
+</div>
+
+<div class="mp-h">RECENT REPLACEMENTS</div>
+<div class="mp-card"><table><tr><th>TXID</th><th>New fee</th><th>Status</th></tr>
+<tr><td class="tx" colspan="3">UNAVAILABLE — no replacement data in proof record; live feed needs gateway.</td></tr></table></div>
+
+<div class="mp-h">RECENT TRANSACTIONS</div>
+<div class="mp-card"><table><tr><th>TXID</th><th>Fee</th></tr>
+<tr><td class="tx" colspan="2">UNAVAILABLE — proof record holds totals only (11 txs · 130,321 sats, 2026-12-12). No txids presented as current.</td></tr></table></div>
+
+<div class="sentinel-strip"><b>SENTINEL</b><span id="mp-sentinel">NOMINAL on regtest proof 2026-12-12 · depth 11 within thresholds · live state UNKNOWN here — monitoring, not consensus security.</span></div>
+</div>
+</section>
+
+<section class="panel" role="tabpanel" id="panel-ordinals" aria-labelledby="tab-ordinals" hidden>
+<button class="g-presence" type="button" data-goto="guardians" data-lion="nexus" style="--glow:#80FF80" aria-label="NEXUS watches Ordinals indexer — open Guardians"><span class="lion-face" style="--lion:#338073;--glow:#80FF80" aria-hidden="true"><span class="lion-mane"></span><span class="lion-head">N</span></span><span><b>NEXUS · CONNECTOR</b><small>NEXUS indexes Ordinals — provenance and ownership with honest states. Placeholder lion — model pending.</small></span><span class="go">Guardians &rsaquo;</span></button>
+
+<div class="mk">
+<h2 class="mk-title">Ordinals Markets</h2>
+<div class="mk-subtabs" role="tablist" aria-label="Ordinals market views">
+<button type="button" role="tab" data-mksub="rankings" aria-selected="true">Rankings</button>
+<button type="button" role="tab" data-mksub="new" aria-selected="false">New</button>
+<button type="button" role="tab" data-mksub="names" aria-selected="false">Names</button>
+</div>
+
+<div class="mk-panel" data-mkpanel="rankings">
+<form class="mk-search" data-lookup="Ordinals" style="margin-top:16px">
+<input name="q" autocomplete="off" placeholder="Search by name, inscription ID, or sat" aria-label="Search ordinals by name, inscription ID, or sat">
+<button type="submit" aria-label="Search">&#128269;</button>
+<div class="out" aria-live="polite"></div>
+</form>
+<div class="mk-actions three">
+<button class="mk-btn" type="button" data-mk-note="Apply filters: UNAVAILABLE — no public gateway, so no live collection data exists to filter. Nothing was applied.">Apply</button>
+<button class="mk-btn" type="button" data-mk-note="Activity: UNAVAILABLE — no marketplace API is deployed publicly. No trades, floors, or volumes are invented.">Activity &rsaquo;</button>
+<button class="mk-btn gold" type="button" data-mk-note="List: NOT_AUTHORIZED — listing requires a signing workflow the King has not authorized yet. No listing was created.">List &#8964;</button>
+</div>
+<div class="out mk-out" aria-live="polite"></div>
+<div class="mk-table">
+<div class="mk-head"><span>#</span><span>Collection</span><span class="vol">Volume <select data-mk-range aria-label="Volume range"><option>30d</option><option>7d</option><option>24h</option></select></span></div>
+<div class="mk-empty"><b>0 inscriptions</b> in the regtest proof 2026-12-12 (ord synced at height 121).<br>No collections exist to rank yet — floor and volume are <b>UNKNOWN</b>, never invented.<br>Live indexer status: UNKNOWN here — public gateway not deployed yet.</div>
+</div>
+<div class="mk-page"><button type="button" data-mk-note="Pagination: only one page — 0 proof collections." aria-label="Previous page">&lsaquo;</button><span><strong>1</strong> / 1</span><button type="button" data-mk-note="Pagination: only one page — 0 proof collections." aria-label="Next page">&rsaquo;</button></div>
+</div>
+
+<div class="mk-panel" data-mkpanel="new" hidden>
+<div class="mk-empty" style="border:1px solid #262626;border-radius:14px;margin-top:16px"><b>No new collections.</b><br>The Five Guardians Tier A viewer (4,529 B) is a local build in the Inscriptions tab — it is not inscribed on the KAT regtest proof chain, so it is not listed here as a collection.</div>
+<div class="mk-actions"><button class="mk-btn" type="button" data-goto="inscriptions">Open Inscription Viewer</button><button class="mk-btn gold" type="button" data-goto="forge">Inscribe in Forge</button></div>
+<div class="out mk-out" aria-live="polite"></div>
+</div>
+
+<div class="mk-panel" data-mkpanel="names" hidden>
+<div class="fg-names">
+<button class="fg-name" type="button" data-mk-note="Name: kat — availability UNKNOWN, no public gateway. No claim was made. Signing: NOT_AUTHORIZED."><b>kat</b><span>View details</span></button>
+<button class="fg-name" type="button" data-mk-note="Name: rtbnxh — availability UNKNOWN, no public gateway. No claim was made. Signing: NOT_AUTHORIZED."><b>rtbnxh</b><span>View details</span></button>
+<button class="fg-name" type="button" data-mk-note="Name: katordi — availability UNKNOWN, no public gateway. No claim was made. Signing: NOT_AUTHORIZED."><b>katordi</b><span>View details</span></button>
+<button class="fg-name" type="button" data-mk-note="Name: 8ie8ie — availability UNKNOWN, no public gateway. No claim was made. Signing: NOT_AUTHORIZED."><b>8ie8ie</b><span>View details</span></button>
+</div>
+<div class="out mk-out" aria-live="polite"></div>
+</div>
+
+<p class="mk-note">NEXUS indexes Ordinals on KAT: inscription discovery, parent-child provenance, ownership verification. An inscription ID existing does not prove current ownership — states are VERIFIED, UNVERIFIED, UNAVAILABLE, STALE, or CONFLICTING, always with source and time. 8IE8IE Engine · regtest proof 2026-12-12 · Mainnet not live.</p>
+<div class="ix">
+<div class="ix-head"><div class="ix-logo">KAT Ordinals<sup>beta</sup></div><div class="ix-icons"><button class="ix-icon" type="button" data-goto="inscriptions" aria-label="Inscriptions" title="Inscriptions"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M4 18l5-5 4 4 3-3 4 4"/></svg></button><button class="ix-icon" type="button" data-goto="explorer" aria-label="Blocks — Explorer" title="Blocks — Explorer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l9 5-9 5-9-5 9-5z"/><path d="M3 13l9 5 9-5"/></svg></button><button class="ix-icon" type="button" data-goto="ordinals" aria-label="Sats — Ordinals" title="Sats — Ordinals"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="2.5"/></svg></button><button class="ix-icon" type="button" data-goto="runes" aria-label="Runes" title="Runes"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4h12M6 20h12M9 4v16M15 4v16M9 12h6"/></svg></button><button class="ix-icon" type="button" data-goto="mempool" aria-label="Recent — Mempool" title="Recent — Mempool"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></button><button class="ix-icon" type="button" data-goto="marketplace" aria-label="Rare — Marketplace" title="Rare — Marketplace"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4h10l4 6-9 10L3 10l4-6z"/><path d="M3 10h18M12 20L8 10l3-6M12 20l4-10-3-6"/></svg></button><button class="ix-icon" type="button" data-goto="overview" aria-label="Docs — Overview" title="Docs — Overview"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h13v18H6z"/><path d="M9 8h7M9 12h7M9 16h5"/></svg></button></div></div>
+<div class="ix-social"><a href="https://github.com/RTBNXH/KAT-Five-Guardians" aria-label="KAT Five Guardians on GitHub"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a10 10 0 0 0-3.2 19.5c.5.1.7-.2.7-.5v-1.7c-2.8.6-3.4-1.3-3.4-1.3-.5-1.2-1.1-1.5-1.1-1.5-.9-.6.1-.6.1-.6 1 .1 1.5 1 1.5 1 .9 1.6 2.4 1.1 3 .9.1-.7.4-1.1.6-1.4-2.2-.2-4.6-1.1-4.6-4.9 0-1.1.4-2 1-2.7-.1-.2-.4-1.2.1-2.6 0 0 .8-.3 2.7 1a9.4 9.4 0 0 1 5 0c1.9-1.3 2.7-1 2.7-1 .5 1.4.2 2.4.1 2.6.6.7 1 1.6 1 2.7 0 3.8-2.4 4.7-4.6 4.9.4.3.7.9.7 1.9V21c0 .3.2.6.7.5A10 10 0 0 0 12 2z"/></svg>GitHub</a><span aria-label="Discord handle DeWaynBlaze"><svg viewBox="0 0 24 24" aria-hidden="true" style="vertical-align:-4px"><path d="M20 5.3A16 16 0 0 0 16 4l-.2.4a13 13 0 0 1 3.4 1.7 12.6 12.6 0 0 0-11.4 0A13 13 0 0 1 11.2 4.4L11 4a16 16 0 0 0-4 1.3C4.4 9.2 3.7 13 4 16.7A16 16 0 0 0 8.9 19l.4-.6a10 10 0 0 1-1.6-.8l.4-.3a11.4 11.4 0 0 0 9.8 0l.4.3c-.5.3-1 .6-1.6.8l.4.6a16 16 0 0 0 4.9-2.3c.4-4.3-.7-8-2-11.4zM8.7 14.6c-.7 0-1.3-.7-1.3-1.5s.6-1.5 1.3-1.5 1.3.7 1.3 1.5-.6 1.5-1.3 1.5zm6.6 0c-.7 0-1.3-.7-1.3-1.5s.6-1.5 1.3-1.5 1.3.7 1.3 1.5-.6 1.5-1.3 1.5z"/></svg> Discord: DeWaynBlaze</span></div>
+<form class="ix-search" data-lookup="Ordinals indexer"><input name="q" autocomplete="off" placeholder="Search inscription ID, sat, rune, or address" aria-label="Search the KAT indexer"><button type="submit" aria-label="Search">&#128269;</button><div class="out" aria-live="polite"></div></form>
+<h3 class="ix-title">Latest Inscriptions</h3>
+<p class="ix-note"><b>Honest indexer state:</b> 0 inscriptions on the regtest proof chain 2026-12-12 (height 121). Tiles below are local builds and procedural PLACEHOLDER art — not on-chain latest inscriptions, and no ownership or listing is claimed. Live index: UNAVAILABLE until a public gateway is deployed. 8IE8IE Engine.</p>
+<div class="ix-grid"><button class="ix-tile" type="button" data-mk-note="Five Guardians viewer: PLACEHOLDER tile — local build / procedural art, not an on-chain latest inscription. Regtest proof 2026-12-12 holds 0 inscriptions. No ownership or listing is claimed."><span class="ix-art guardians"></span><span class="ix-glyph" aria-hidden="true">5</span><span class="ix-tag">PLACEHOLDER</span><span class="ix-cap">Five Guardians viewer<small>Tier A local build · 4,529 B</small></span></button><button class="ix-tile ix-gold" type="button" data-mk-note="Guardians viewer: PLACEHOLDER size tile (4.5kB) — local build reference, not an on-chain latest inscription. Regtest proof 2026-12-12 holds 0 inscriptions."><span class="ix-bar">4.5kB</span><span class="ix-tag">PLACEHOLDER</span><span class="ix-cap">Guardians viewer<small>local build size</small></span></button><button class="ix-tile" type="button" data-mk-note="Katordi fusion: PLACEHOLDER tile — local build / procedural art, not an on-chain latest inscription. Regtest proof 2026-12-12 holds 0 inscriptions. No ownership or listing is claimed."><span class="ix-art katordi"></span><span class="ix-glyph" aria-hidden="true">K</span><span class="ix-tag">PLACEHOLDER</span><span class="ix-cap">Katordi fusion<small>placeholder art</small></span></button><button class="ix-tile" type="button" data-mk-note="KAT emblem: PLACEHOLDER tile — local build / procedural art, not an on-chain latest inscription. Regtest proof 2026-12-12 holds 0 inscriptions. No ownership or listing is claimed."><span class="ix-art emblem"></span><span class="ix-glyph" aria-hidden="true">K</span><span class="ix-tag">PLACEHOLDER</span><span class="ix-cap">KAT emblem<small>placeholder art</small></span></button><button class="ix-tile" type="button" data-mk-note="Procedural pixel tile: PLACEHOLDER tile — local build / procedural art, not an on-chain latest inscription. Regtest proof 2026-12-12 holds 0 inscriptions. No ownership or listing is claimed."><span class="ix-art pixel"></span><span class="ix-tag">PLACEHOLDER</span><span class="ix-cap">Procedural pixel tile<small>placeholder art</small></span></button><button class="ix-tile ix-gold" type="button" data-mk-note="Lean inscription: PLACEHOLDER size tile (16kB) — local build reference, not an on-chain latest inscription. Regtest proof 2026-12-12 holds 0 inscriptions."><span class="ix-bar">16kB</span><span class="ix-tag">PLACEHOLDER</span><span class="ix-cap">Lean inscription<small>size reference</small></span></button><button class="ix-tile" type="button" data-mk-note="Audio waveform: PLACEHOLDER tile — local build / procedural art, not an on-chain latest inscription. Regtest proof 2026-12-12 holds 0 inscriptions. No ownership or listing is claimed."><span class="ix-art wave"></span><span class="ix-tag">PLACEHOLDER</span><span class="ix-cap">Audio waveform<small>placeholder art</small></span></button><button class="ix-tile ix-gold" type="button" data-mk-note="65 KB cap: PLACEHOLDER size tile (65KB) — local build reference, not an on-chain latest inscription. Regtest proof 2026-12-12 holds 0 inscriptions."><span class="ix-bar">65KB</span><span class="ix-tag">PLACEHOLDER</span><span class="ix-cap">65 KB cap<small>protocol constraint</small></span></button><button class="ix-tile" type="button" data-mk-note="Procedural spiral: PLACEHOLDER tile — local build / procedural art, not an on-chain latest inscription. Regtest proof 2026-12-12 holds 0 inscriptions. No ownership or listing is claimed."><span class="ix-art spiral"></span><span class="ix-tag">PLACEHOLDER</span><span class="ix-cap">Procedural spiral<small>placeholder art</small></span></button><button class="ix-tile" type="button" data-mk-note="Procedural stripes: PLACEHOLDER tile — local build / procedural art, not an on-chain latest inscription. Regtest proof 2026-12-12 holds 0 inscriptions. No ownership or listing is claimed."><span class="ix-art stripes"></span><span class="ix-tag">PLACEHOLDER</span><span class="ix-cap">Procedural stripes<small>placeholder art</small></span></button><button class="ix-tile" type="button" data-mk-note="Procedural checker: PLACEHOLDER tile — local build / procedural art, not an on-chain latest inscription. Regtest proof 2026-12-12 holds 0 inscriptions. No ownership or listing is claimed."><span class="ix-art checker"></span><span class="ix-tag">PLACEHOLDER</span><span class="ix-cap">Procedural checker<small>placeholder art</small></span></button><button class="ix-tile" type="button" data-mk-note="Audio SVG session: PLACEHOLDER tile — local build / procedural art, not an on-chain latest inscription. Regtest proof 2026-12-12 holds 0 inscriptions. No ownership or listing is claimed."><span class="ix-art audio"></span><span class="ix-glyph" aria-hidden="true">♪</span><span class="ix-tag">PLACEHOLDER</span><span class="ix-cap">Audio SVG session<small>template placeholder</small></span></button><div class="ix-tile empty" aria-hidden="true"></div><div class="ix-tile empty" aria-hidden="true"></div><div class="ix-tile empty" aria-hidden="true"></div><div class="ix-tile empty" aria-hidden="true"></div><div class="ix-tile empty" aria-hidden="true"></div><div class="ix-tile empty" aria-hidden="true"></div><div class="ix-tile empty" aria-hidden="true"></div><div class="ix-tile empty" aria-hidden="true"></div><div class="ix-tile empty" aria-hidden="true"></div><div class="ix-tile empty" aria-hidden="true"></div><div class="ix-tile empty" aria-hidden="true"></div><div class="ix-tile empty" aria-hidden="true"></div></div>
+<div class="out mk-out" aria-live="polite"></div>
+<div class="ix-strip"><b>NEXUS INDEXER</b> — Ordinals, Runes, inscriptions, parent-child provenance, ownership verification with honest states. Monitoring and indexing, not consensus security.</div>
+</div>
+</div>
+</section>
+
+<section class="panel" role="tabpanel" id="panel-runes" aria-labelledby="tab-runes" hidden>
+<button class="g-presence" type="button" data-goto="guardians" data-lion="nexus" style="--glow:#80FF80" aria-label="NEXUS watches Runes indexer — open Guardians"><span class="lion-face" style="--lion:#338073;--glow:#80FF80" aria-hidden="true"><span class="lion-mane"></span><span class="lion-head">N</span></span><span><b>NEXUS · CONNECTOR</b><small>NEXUS indexes Runes — etching records, mint state, provenance. Placeholder lion — model pending.</small></span><span class="go">Guardians &rsaquo;</span></button>
+
+<div class="mk">
+<h2 class="mk-title">Runes Markets</h2>
+<form class="mk-search" data-lookup="Runes">
+<input name="q" autocomplete="off" placeholder="Search by name" aria-label="Search runes by name">
+<button type="submit" aria-label="Search">&#128269;</button>
+<div class="out" aria-live="polite"></div>
+</form>
+<div class="mk-actions">
+<button class="mk-btn" type="button" data-mk-note="Activity: UNAVAILABLE — no marketplace API is deployed publicly. No trades or volumes are invented.">Activity &rsaquo;</button>
+<button class="mk-btn gold" type="button" data-mk-note="List Assets: NOT_AUTHORIZED — listing requires a signing workflow the King has not authorized yet. No listing was created.">List Assets &#8964;</button>
+</div>
+<div class="out mk-out" aria-live="polite"></div>
+<div class="mk-table">
+<div class="mk-head"><span>#</span><span>Name</span><span class="vol">Volume <select data-mk-range aria-label="Volume range"><option>30d</option><option>7d</option><option>24h</option></select></span></div>
+<div class="mk-row">
+<span class="mk-rank gold" aria-label="Rank 1">1</span>
+<span class="mk-item"><span class="mk-ava" aria-hidden="true">RG</span><span><span class="mk-name">RTBNXH•GENESIS</span><span class="mk-check" title="Verified in regtest proof record" aria-label="Verified in regtest proof record">&#10003;</span><span class="mk-sub" style="display:block">1:0 · regtest proof 2026-12-12</span></span></span>
+<span class="mk-vol"><b>UNKNOWN</b><small>NOT LISTED · no market</small></span>
+</div>
+<div class="mk-empty">Only verified proof runes are listed. Live rune index: <b>UNAVAILABLE</b> — public gateway not deployed yet.<br>Empty state is honest: no other runes, volumes, or prices are invented.</div>
+</div>
+<div class="mk-page"><button type="button" data-mk-note="Pagination: only one page — 1 proof rune." aria-label="Previous page">&lsaquo;</button><span><strong>1</strong> / 1</span><button type="button" data-mk-note="Pagination: only one page — 1 proof rune." aria-label="Next page">&rsaquo;</button></div>
+<p class="mk-note">Rune etchings, balances, and provenance are indexed by NEXUS. Etching happens in the Forge tab — preparation only until a signing workflow is authorized. The row above is the dated proof record, not a live feed. 8IE8IE Engine · Mainnet not live.</p>
+<div class="mk-actions"><button class="mk-btn" type="button" data-goto="forge">Etch in Forge</button><button class="mk-btn" type="button" data-goto="explorer">Open Explorer</button></div>
+<div class="ix">
+<div class="ix-head"><div class="ix-logo">KAT Runes<sup>beta</sup></div><div class="ix-icons"><button class="ix-icon" type="button" data-goto="inscriptions" aria-label="Inscriptions" title="Inscriptions"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M4 18l5-5 4 4 3-3 4 4"/></svg></button><button class="ix-icon" type="button" data-goto="explorer" aria-label="Blocks — Explorer" title="Blocks — Explorer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l9 5-9 5-9-5 9-5z"/><path d="M3 13l9 5 9-5"/></svg></button><button class="ix-icon" type="button" data-goto="ordinals" aria-label="Sats — Ordinals" title="Sats — Ordinals"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="2.5"/></svg></button><button class="ix-icon" type="button" data-goto="runes" aria-label="Runes" title="Runes"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4h12M6 20h12M9 4v16M15 4v16M9 12h6"/></svg></button><button class="ix-icon" type="button" data-goto="mempool" aria-label="Recent — Mempool" title="Recent — Mempool"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></button><button class="ix-icon" type="button" data-goto="marketplace" aria-label="Rare — Marketplace" title="Rare — Marketplace"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4h10l4 6-9 10L3 10l4-6z"/><path d="M3 10h18M12 20L8 10l3-6M12 20l4-10-3-6"/></svg></button><button class="ix-icon" type="button" data-goto="overview" aria-label="Docs — Overview" title="Docs — Overview"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h13v18H6z"/><path d="M9 8h7M9 12h7M9 16h5"/></svg></button></div></div>
+<form class="ix-search" data-lookup="Runes indexer"><input name="q" autocomplete="off" placeholder="Search rune name or ID" aria-label="Search the KAT runes indexer"><button type="submit" aria-label="Search">&#128269;</button><div class="out" aria-live="polite"></div></form>
+<h3 class="ix-title">Latest Runes</h3>
+<p class="ix-note"><b>Honest indexer state:</b> 1 rune in the regtest proof record 2026-12-12 — RTBNXH•GENESIS 1:0. Empty tiles are placeholders for future etchings, not invented runes. Live index: UNAVAILABLE until a public gateway is deployed. 8IE8IE Engine · Mainnet not live.</p>
+<div class="ix-grid"><button class="ix-tile ix-rune-tile" type="button" data-mk-note="RTBNXH•GENESIS 1:0 — verified in the regtest proof record 2026-12-12. Volume UNKNOWN, NOT LISTED, no market. This is the dated proof record, not a live feed."><span class="ix-glyph" aria-hidden="true">RG</span><span class="ix-tag" style="color:#2fbf8f;border-color:#2fbf8f">PROOF</span><span class="ix-cap">RTBNXH•GENESIS<small>1:0 · regtest proof 2026-12-12</small></span></button><div class="ix-tile empty" aria-hidden="true"></div><div class="ix-tile empty" aria-hidden="true"></div><div class="ix-tile empty" aria-hidden="true"></div><div class="ix-tile empty" aria-hidden="true"></div><div class="ix-tile empty" aria-hidden="true"></div><div class="ix-tile empty" aria-hidden="true"></div><div class="ix-tile empty" aria-hidden="true"></div><div class="ix-tile empty" aria-hidden="true"></div><div class="ix-tile empty" aria-hidden="true"></div><div class="ix-tile empty" aria-hidden="true"></div><div class="ix-tile empty" aria-hidden="true"></div></div>
+<div class="out mk-out" aria-live="polite"></div>
+<div class="ix-strip"><b>NEXUS INDEXER</b> — rune etchings, balances, mint progress, and provenance, indexed with source and time. Etching preparation lives in Forge; signing stays NOT_AUTHORIZED until the King authorizes a workflow.</div>
+</div>
+</div>
+</section>
+
+<section class="panel" role="tabpanel" id="panel-inscriptions" aria-labelledby="tab-inscriptions" hidden>
+<button class="g-presence" type="button" data-goto="guardians" data-lion="nexus" style="--glow:#80FF80" aria-label="NEXUS watches Inscriptions indexer — open Guardians"><span class="lion-face" style="--lion:#338073;--glow:#80FF80" aria-hidden="true"><span class="lion-mane"></span><span class="lion-head">N</span></span><span><b>NEXUS · CONNECTOR</b><small>NEXUS indexes inscriptions — parent-child provenance, ownership verification. Placeholder lion — model pending.</small></span><span class="go">Guardians &rsaquo;</span></button>
+<button class="g-presence" type="button" data-goto="guardians" data-lion="forge" style="--glow:#FF801A" aria-label="FORGE watches Inscriptions — open Guardians"><span class="lion-face" style="--lion:#9E6633;--glow:#FF801A" aria-hidden="true"><span class="lion-mane"></span><span class="lion-head">F</span></span><span><b>FORGE · CREATOR</b><small>FORGE inscribes — each lion gets its own inscription-ready slot below. Placeholder lion — model pending.</small></span><span class="go">Guardians &rsaquo;</span></button>
+
+<div class="ix">
+<div class="ix-head"><div class="ix-logo">KAT Ordinals<sup>beta</sup></div><div class="ix-icons"><button class="ix-icon" type="button" data-goto="inscriptions" aria-label="Inscriptions" title="Inscriptions"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M4 18l5-5 4 4 3-3 4 4"/></svg></button><button class="ix-icon" type="button" data-goto="explorer" aria-label="Blocks — Explorer" title="Blocks — Explorer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l9 5-9 5-9-5 9-5z"/><path d="M3 13l9 5 9-5"/></svg></button><button class="ix-icon" type="button" data-goto="ordinals" aria-label="Sats — Ordinals" title="Sats — Ordinals"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="2.5"/></svg></button><button class="ix-icon" type="button" data-goto="runes" aria-label="Runes" title="Runes"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4h12M6 20h12M9 4v16M15 4v16M9 12h6"/></svg></button><button class="ix-icon" type="button" data-goto="mempool" aria-label="Recent — Mempool" title="Recent — Mempool"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></button><button class="ix-icon" type="button" data-goto="marketplace" aria-label="Rare — Marketplace" title="Rare — Marketplace"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4h10l4 6-9 10L3 10l4-6z"/><path d="M3 10h18M12 20L8 10l3-6M12 20l4-10-3-6"/></svg></button><button class="ix-icon" type="button" data-goto="overview" aria-label="Docs — Overview" title="Docs — Overview"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h13v18H6z"/><path d="M9 8h7M9 12h7M9 16h5"/></svg></button></div></div>
+<div class="ix-social"><a href="https://github.com/RTBNXH/KAT-Five-Guardians" aria-label="KAT Five Guardians on GitHub"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a10 10 0 0 0-3.2 19.5c.5.1.7-.2.7-.5v-1.7c-2.8.6-3.4-1.3-3.4-1.3-.5-1.2-1.1-1.5-1.1-1.5-.9-.6.1-.6.1-.6 1 .1 1.5 1 1.5 1 .9 1.6 2.4 1.1 3 .9.1-.7.4-1.1.6-1.4-2.2-.2-4.6-1.1-4.6-4.9 0-1.1.4-2 1-2.7-.1-.2-.4-1.2.1-2.6 0 0 .8-.3 2.7 1a9.4 9.4 0 0 1 5 0c1.9-1.3 2.7-1 2.7-1 .5 1.4.2 2.4.1 2.6.6.7 1 1.6 1 2.7 0 3.8-2.4 4.7-4.6 4.9.4.3.7.9.7 1.9V21c0 .3.2.6.7.5A10 10 0 0 0 12 2z"/></svg>GitHub</a><span aria-label="Discord handle DeWaynBlaze"><svg viewBox="0 0 24 24" aria-hidden="true" style="vertical-align:-4px"><path d="M20 5.3A16 16 0 0 0 16 4l-.2.4a13 13 0 0 1 3.4 1.7 12.6 12.6 0 0 0-11.4 0A13 13 0 0 1 11.2 4.4L11 4a16 16 0 0 0-4 1.3C4.4 9.2 3.7 13 4 16.7A16 16 0 0 0 8.9 19l.4-.6a10 10 0 0 1-1.6-.8l.4-.3a11.4 11.4 0 0 0 9.8 0l.4.3c-.5.3-1 .6-1.6.8l.4.6a16 16 0 0 0 4.9-2.3c.4-4.3-.7-8-2-11.4zM8.7 14.6c-.7 0-1.3-.7-1.3-1.5s.6-1.5 1.3-1.5 1.3.7 1.3 1.5-.6 1.5-1.3 1.5zm6.6 0c-.7 0-1.3-.7-1.3-1.5s.6-1.5 1.3-1.5 1.3.7 1.3 1.5-.6 1.5-1.3 1.5z"/></svg> Discord: DeWaynBlaze</span></div>
+<form class="ix-search" data-lookup="Inscriptions indexer"><input name="q" autocomplete="off" placeholder="Search inscription ID, sat, rune, or address" aria-label="Search the KAT indexer"><button type="submit" aria-label="Search">&#128269;</button><div class="out" aria-live="polite"></div></form>
+<h3 class="ix-title">Latest Inscriptions</h3>
+<p class="ix-note"><b>Honest indexer state:</b> 0 inscriptions on the regtest proof chain 2026-12-12 (height 121). Tiles below are local builds and procedural PLACEHOLDER art — not on-chain latest inscriptions, and no ownership or listing is claimed. Live index: UNAVAILABLE until a public gateway is deployed. 8IE8IE Engine.</p>
+<div class="ix-grid"><button class="ix-tile" type="button" data-mk-note="Five Guardians viewer: PLACEHOLDER tile — local build / procedural art, not an on-chain latest inscription. Regtest proof 2026-12-12 holds 0 inscriptions. No ownership or listing is claimed."><span class="ix-art guardians"></span><span class="ix-glyph" aria-hidden="true">5</span><span class="ix-tag">PLACEHOLDER</span><span class="ix-cap">Five Guardians viewer<small>Tier A local build · 4,529 B</small></span></button><button class="ix-tile ix-gold" type="button" data-mk-note="Guardians viewer: PLACEHOLDER size tile (4.5kB) — local build reference, not an on-chain latest inscription. Regtest proof 2026-12-12 holds 0 inscriptions."><span class="ix-bar">4.5kB</span><span class="ix-tag">PLACEHOLDER</span><span class="ix-cap">Guardians viewer<small>local build size</small></span></button><button class="ix-tile" type="button" data-mk-note="Katordi fusion: PLACEHOLDER tile — local build / procedural art, not an on-chain latest inscription. Regtest proof 2026-12-12 holds 0 inscriptions. No ownership or listing is claimed."><span class="ix-art katordi"></span><span class="ix-glyph" aria-hidden="true">K</span><span class="ix-tag">PLACEHOLDER</span><span class="ix-cap">Katordi fusion<small>placeholder art</small></span></button><button class="ix-tile" type="button" data-mk-note="KAT emblem: PLACEHOLDER tile — local build / procedural art, not an on-chain latest inscription. Regtest proof 2026-12-12 holds 0 inscriptions. No ownership or listing is claimed."><span class="ix-art emblem"></span><span class="ix-glyph" aria-hidden="true">K</span><span class="ix-tag">PLACEHOLDER</span><span class="ix-cap">KAT emblem<small>placeholder art</small></span></button><button class="ix-tile" type="button" data-mk-note="Procedural pixel tile: PLACEHOLDER tile — local build / procedural art, not an on-chain latest inscription. Regtest proof 2026-12-12 holds 0 inscriptions. No ownership or listing is claimed."><span class="ix-art pixel"></span><span class="ix-tag">PLACEHOLDER</span><span class="ix-cap">Procedural pixel tile<small>placeholder art</small></span></button><button class="ix-tile ix-gold" type="button" data-mk-note="Lean inscription: PLACEHOLDER size tile (16kB) — local build reference, not an on-chain latest inscription. Regtest proof 2026-12-12 holds 0 inscriptions."><span class="ix-bar">16kB</span><span class="ix-tag">PLACEHOLDER</span><span class="ix-cap">Lean inscription<small>size reference</small></span></button><button class="ix-tile" type="button" data-mk-note="Audio waveform: PLACEHOLDER tile — local build / procedural art, not an on-chain latest inscription. Regtest proof 2026-12-12 holds 0 inscriptions. No ownership or listing is claimed."><span class="ix-art wave"></span><span class="ix-tag">PLACEHOLDER</span><span class="ix-cap">Audio waveform<small>placeholder art</small></span></button><button class="ix-tile ix-gold" type="button" data-mk-note="65 KB cap: PLACEHOLDER size tile (65KB) — local build reference, not an on-chain latest inscription. Regtest proof 2026-12-12 holds 0 inscriptions."><span class="ix-bar">65KB</span><span class="ix-tag">PLACEHOLDER</span><span class="ix-cap">65 KB cap<small>protocol constraint</small></span></button><button class="ix-tile" type="button" data-mk-note="Procedural spiral: PLACEHOLDER tile — local build / procedural art, not an on-chain latest inscription. Regtest proof 2026-12-12 holds 0 inscriptions. No ownership or listing is claimed."><span class="ix-art spiral"></span><span class="ix-tag">PLACEHOLDER</span><span class="ix-cap">Procedural spiral<small>placeholder art</small></span></button><button class="ix-tile" type="button" data-mk-note="Procedural stripes: PLACEHOLDER tile — local build / procedural art, not an on-chain latest inscription. Regtest proof 2026-12-12 holds 0 inscriptions. No ownership or listing is claimed."><span class="ix-art stripes"></span><span class="ix-tag">PLACEHOLDER</span><span class="ix-cap">Procedural stripes<small>placeholder art</small></span></button><button class="ix-tile" type="button" data-mk-note="Procedural checker: PLACEHOLDER tile — local build / procedural art, not an on-chain latest inscription. Regtest proof 2026-12-12 holds 0 inscriptions. No ownership or listing is claimed."><span class="ix-art checker"></span><span class="ix-tag">PLACEHOLDER</span><span class="ix-cap">Procedural checker<small>placeholder art</small></span></button><button class="ix-tile" type="button" data-mk-note="Audio SVG session: PLACEHOLDER tile — local build / procedural art, not an on-chain latest inscription. Regtest proof 2026-12-12 holds 0 inscriptions. No ownership or listing is claimed."><span class="ix-art audio"></span><span class="ix-glyph" aria-hidden="true">♪</span><span class="ix-tag">PLACEHOLDER</span><span class="ix-cap">Audio SVG session<small>template placeholder</small></span></button><div class="ix-tile empty" aria-hidden="true"></div><div class="ix-tile empty" aria-hidden="true"></div><div class="ix-tile empty" aria-hidden="true"></div><div class="ix-tile empty" aria-hidden="true"></div><div class="ix-tile empty" aria-hidden="true"></div><div class="ix-tile empty" aria-hidden="true"></div><div class="ix-tile empty" aria-hidden="true"></div><div class="ix-tile empty" aria-hidden="true"></div><div class="ix-tile empty" aria-hidden="true"></div><div class="ix-tile empty" aria-hidden="true"></div><div class="ix-tile empty" aria-hidden="true"></div><div class="ix-tile empty" aria-hidden="true"></div></div>
+<div class="out mk-out" aria-live="polite"></div>
+<div class="ix-strip"><b>NEXUS INDEXER</b> — Ordinals, Runes, inscriptions, parent-child provenance, ownership verification with honest states. Monitoring and indexing, not consensus security.</div>
+</div>
+<h2><span>Inscriptions</span></h2>
+<p class="sub">Tier A standalone viewer build — 4,529 bytes, zero external dependencies, placeholder lions. Status panel below; operational state shown honestly as UNKNOWN without a verified gateway.</p>
+<!-- BEGIN GENERATED INSCRIPTION NATIVE STATUS PANEL — via tools/build-website.mjs; do not hand-edit -->
+<div class="insc-native" role="group" aria-label="Inscription viewer status"><div class="insc-native-head"><b>Five Guardians — Tier A inscription viewer</b><span class="hg-tag">PLACEHOLDER · MODEL PENDING</span></div><p>Native status panel (single-file portal — no embedded frame). The Tier A standalone viewer build is 4,529 bytes with zero external dependencies; placeholder lions, final 3D models by DeWayn. It is a local build, <b>not inscribed</b> on the regtest proof chain (0 inscriptions, 2026-12-12). Operational state: <b>UNKNOWN</b> without a verified gateway — no ownership, listing, or live claim is made.</p><div class="lv-chips" role="group" aria-label="Lion inscription slots"><button type="button" data-goto="guardians" data-lion="forge" style="--glow:#FF801A" aria-label="Open FORGE in Guardians">FORGE</button><button type="button" data-goto="guardians" data-lion="sentinel" style="--glow:#33D9FF" aria-label="Open SENTINEL in Guardians">SENTINEL</button><button type="button" data-goto="guardians" data-lion="pulse" style="--glow:#F24DE6" aria-label="Open PULSE in Guardians">PULSE</button><button type="button" data-goto="guardians" data-lion="nexus" style="--glow:#80FF80" aria-label="Open NEXUS in Guardians">NEXUS</button><button type="button" data-goto="guardians" data-lion="sovereign" style="--glow:#FFCC40" aria-label="Open SOVEREIGN in Guardians">SOVEREIGN</button></div></div>
+<!-- END GENERATED INSCRIPTION NATIVE STATUS PANEL -->
+<p><a href="inscription.html">Open viewer full-screen</a></p>
+<h2 style="margin-top:22px">Five Lions — inscription <span>slots</span></h2><p class="sub">One inscription-ready slot per lion (metadata slot names below). NOT yet inscribed — inscription_id is null for every lion, model pending, placeholder art.</p><div class="lion-collect"><button class="lion-card" type="button" data-goto="forge" data-inscription-slot="forge" style="--glow:#FF801A" aria-label="FORGE inscription slot forge — not yet inscribed — open Forge"><span class="lion-face" style="--lion:#9E6633;--glow:#FF801A" aria-hidden="true"><span class="lion-mane"></span><span class="lion-head">F</span></span><b>FORGE</b><small>RIGHT ARM · slot: forge</small><span class="lion-tags"><span>INSCRIPTION-READY</span><span>NOT INSCRIBED</span><span>MODEL: PENDING</span></span></button><button class="lion-card" type="button" data-goto="forge" data-inscription-slot="sentinel" style="--glow:#33D9FF" aria-label="SENTINEL inscription slot sentinel — not yet inscribed — open Forge"><span class="lion-face" style="--lion:#566675;--glow:#33D9FF" aria-hidden="true"><span class="lion-mane"></span><span class="lion-head">S</span></span><b>SENTINEL</b><small>LEFT ARM · slot: sentinel</small><span class="lion-tags"><span>INSCRIPTION-READY</span><span>NOT INSCRIBED</span><span>MODEL: PENDING</span></span></button><button class="lion-card" type="button" data-goto="forge" data-inscription-slot="pulse" style="--glow:#F24DE6" aria-label="PULSE inscription slot pulse — not yet inscribed — open Forge"><span class="lion-face" style="--lion:#663880;--glow:#F24DE6" aria-hidden="true"><span class="lion-mane"></span><span class="lion-head">P</span></span><b>PULSE</b><small>TORSO · slot: pulse</small><span class="lion-tags"><span>INSCRIPTION-READY</span><span>NOT INSCRIBED</span><span>MODEL: PENDING</span></span></button><button class="lion-card" type="button" data-goto="forge" data-inscription-slot="nexus" style="--glow:#80FF80" aria-label="NEXUS inscription slot nexus — not yet inscribed — open Forge"><span class="lion-face" style="--lion:#338073;--glow:#80FF80" aria-hidden="true"><span class="lion-mane"></span><span class="lion-head">N</span></span><b>NEXUS</b><small>HIPS LEGS · slot: nexus</small><span class="lion-tags"><span>INSCRIPTION-READY</span><span>NOT INSCRIBED</span><span>MODEL: PENDING</span></span></button><button class="lion-card" type="button" data-goto="forge" data-inscription-slot="sovereign" style="--glow:#FFCC40" aria-label="SOVEREIGN inscription slot sovereign — not yet inscribed — open Forge"><span class="lion-face" style="--lion:#212129;--glow:#FFCC40" aria-hidden="true"><span class="lion-mane"></span><span class="lion-head">S</span></span><b>SOVEREIGN</b><small>HEAD · slot: sovereign</small><span class="lion-tags"><span>INSCRIPTION-READY</span><span>NOT INSCRIBED</span><span>MODEL: PENDING</span></span></button></div>
+<h2 style="margin-top:22px">Inscription <span>lookup</span></h2>
+<form class="lookup" data-lookup="Inscriptions">
+<label>Inscription ID<input name="q" autocomplete="off" placeholder="inscription id"></label>
+<button class="btn hot" type="submit">Look up</button>
+<div class="out" aria-live="polite"></div>
+</form>
+<p class="sub" style="margin-top:16px">Provenance: the indexer tracks the parent inscription plus subsequent mints, so history is complete and checkable. Ownership is verified through an authoritative source or labeled UNVERIFIED / UNAVAILABLE — never assumed. Create your own in the Forge tab.</p>
+</section>
+
+<section class="panel" role="tabpanel" id="panel-forge" aria-labelledby="tab-forge" hidden>
+<button class="g-presence" type="button" data-goto="guardians" data-lion="forge" style="--glow:#FF801A" aria-label="FORGE watches Forge — open Guardians"><span class="lion-face" style="--lion:#9E6633;--glow:#FF801A" aria-hidden="true"><span class="lion-mane"></span><span class="lion-head">F</span></span><span><b>FORGE · CREATOR</b><small>FORGE creates — rune etching, inscriptions, audio SVG. Signing NOT_AUTHORIZED until the King authorizes. Placeholder lion — model pending.</small></span><span class="go">Guardians &rsaquo;</span></button>
+
+<h2><span>FORGE</span> — etch &amp; inscribe</h2>
+<div class="fg">
+<div class="fg-banner"><span class="bat" aria-hidden="true">&#9889;</span> Activate FORGE tracking to follow your mint activity. Confirmed orders will charge it — when a signing workflow is authorized.</div>
+<button class="fg-activate" type="button" data-fg-note="FORGE tracking: UNAVAILABLE — no public gateway or signing workflow is authorized yet. Nothing was activated.">Activate Now</button>
+
+<div class="fg-subtabs" role="tablist" aria-label="Forge modes">
+<button type="button" role="tab" data-fgmode="ordinals" aria-selected="true">Ordinals</button>
+<button type="button" role="tab" data-fgmode="runes" aria-selected="false">Runes</button>
+<button type="button" role="tab" data-fgmode="audio" aria-selected="false">Audio SVG</button>
+<button type="button" role="tab" data-fgmode="multi" aria-selected="false">Multi-Mint</button>
+</div>
+
+<div class="fg-panel" data-fgpanel="ordinals">
+<div class="fg-chips" role="group" aria-label="Ordinal inscription type">
+<button type="button" data-ordmode="text" aria-pressed="true">Text</button>
+<button type="button" data-ordmode="files" aria-pressed="false">Files</button>
+<button type="button" data-ordmode="names" aria-pressed="false">Names</button>
+<button type="button" data-ordmode="delegate" aria-pressed="false">Delegate</button>
+<button type="button" data-ordmode="gallery" aria-pressed="false">Gallery</button>
+</div>
+
+<form class="fg-mode fg-card" data-ordpanel="text" data-kind="Ordinal text inscription">
+<div class="fg-radios">
+<label><input type="radio" name="bulk" value="single" checked> Single</label>
+<label><input type="radio" name="bulk" value="bulk"> Bulk</label>
+</div>
+<p class="fg-help">If single, we will inscribe exactly what is there.</p>
+<textarea class="big" name="text" data-req="Text" placeholder="any text here" aria-label="Inscription text"></textarea>
+<button class="fg-next" type="submit">Next</button>
+<p class="fg-warn">&#9888; Don&rsquo;t mint rune or token JSON in the <strong>text tab</strong> to avoid invalid inscriptions. Etch runes in the <strong>Runes tab</strong>. KAT inscription cap: 65 KB — lean is the moat.</p>
+</form>
+
+<form class="fg-mode fg-card" data-ordpanel="files" data-kind="Ordinal file inscription" hidden>
+<label class="fg-drop"><input type="file" id="fg-file" name="file">Drag and drop your files here, or click to select files
+<small>.jpg, .webp, .png, .gif, .txt, .svg, .mp3, .wav, .mp4 (h264), .html + more!</small></label>
+<p class="fg-help" id="fg-file-info">File is read locally for name/size only — nothing is uploaded. 65 KB cap warning: files over 65,536 bytes exceed the KAT inscription limit.</p>
+<button class="fg-next" type="submit">Next</button>
+</form>
+
+<div class="fg-mode" data-ordpanel="names" hidden>
+<div class="fg-names" id="fg-names"></div>
+<p class="fg-help">Name availability: UNKNOWN — no public gateway. Cards are preparation shortcuts, not ownership claims.</p>
+</div>
+
+<form class="fg-mode fg-card" data-ordpanel="delegate" data-kind="Delegate inscription" hidden>
+<label class="fg-field"><span>Set Inscription ID</span><input type="text" name="inscriptionId" data-req="Inscription ID" placeholder="Enter inscription id" autocomplete="off"></label>
+<div class="fg-field"><span>Repeat Mint</span>
+<div class="fg-slider"><div class="track"><input type="range" name="repeat" min="1" max="1000" value="1" data-slider aria-label="Repeat mint count"><div class="ticks"><span>0</span><span>250</span><span>500</span><span>750</span><span>1,000</span></div></div><div class="val" data-sliderval>1</div></div></div>
+<button class="fg-next" type="submit">Next</button>
+</form>
+
+<form class="fg-mode fg-card" data-ordpanel="gallery" data-kind="Gallery inscription" hidden>
+<div class="fg-steps"><div class="on"><div class="num">1</div>Add Gallery Data</div><div><div class="num">2</div>Review &amp; Inscribe</div></div>
+<h3>Add Gallery Data</h3>
+<p class="sub">Choose how you want to add inscription IDs and traits to your gallery.</p>
+<button class="fg-opt" type="button" data-gallery="Upload JSON Files" aria-pressed="true"><span aria-hidden="true">&#128196;</span><span><b>Upload JSON Files</b><p>Import gallery data using JSON files. Max size: 10 MB. Supports [&quot;txid&hellip;i0&quot;] or [{&quot;inscriptionId&quot;:&quot;txid&hellip;i0&quot;,&quot;traits&quot;:{&hellip;}}]. Upload Single File / Upload Two Files.</p></span></button>
+<button class="fg-opt" type="button" data-gallery="Paste Inscription IDs" aria-pressed="false"><span aria-hidden="true">&#128221;</span><span><b>Paste Inscription IDs</b><p>Manually paste inscription IDs, one per line or separated by commas.</p></span></button>
+<button class="fg-opt" type="button" data-gallery="KAT Market Collection" aria-pressed="false"><span aria-hidden="true">K</span><span><b>KAT Market Collection</b><p>Import your collection directly from KAT Marketplace — UNAVAILABLE until the marketplace API is deployed.</p></span></button>
+<label class="fg-field"><span>Gallery data / inscription IDs</span><textarea name="galleryData" rows="4" placeholder="Paste IDs or JSON here (prepared locally only)"></textarea></label>
+<button class="fg-next" type="submit">Continue to Review</button>
+</form>
+</div>
+
+<div class="fg-panel" data-fgpanel="runes" hidden>
+<div class="fg-rec"><b>&#9776; Multi-Mint</b><span class="tag">Recommend</span><p>Mint Runes with inscriptions together — lower fees, fewer steps. <button class="fg-activate" type="button" data-fg-goto="multi" style="display:inline;padding:0;font-size:16px">Mint Now &rarr;</button></p></div>
+<div class="fg-toggle" role="group" aria-label="Runes mint or etch">
+<button type="button" data-runesmode="mint" aria-pressed="true">Mint</button>
+<button type="button" data-runesmode="etch" aria-pressed="false">Etch</button>
+</div>
+
+<form class="fg-mode fg-card" data-runespanel="mint" data-kind="Rune mint">
+<p>Phase: <strong style="color:#f5a623">UNKNOWN on KAT</strong> — name-length phases are a Bitcoin Runes rule; KAT phase rules are not verified here, so no countdown is invented.</p>
+<p class="sub">Progress will be shown here once a Rune (Ticker) name is entered below and a gateway is connected.</p>
+<label class="fg-field"><span>Rune / Rune Id</span><input type="text" name="rune" data-req="Rune" placeholder="RTBNXH•GENESIS or 1:0" autocomplete="off"></label>
+<div class="fg-field"><span>Repeat Mint</span>
+<div class="fg-slider"><div class="track"><input type="range" name="repeat" min="1" max="1000" value="1" data-slider aria-label="Repeat mint count"><div class="ticks"><span>0</span><span>250</span><span>500</span><span>750</span><span>1,000</span></div></div><div class="val" data-sliderval>1</div></div></div>
+<button class="fg-next" type="submit">Next</button>
+</form>
+
+<form class="fg-mode fg-card" data-runespanel="etch" data-kind="Rune etching" hidden>
+<p>Phase: <strong style="color:#f5a623">UNKNOWN on KAT</strong> — no invented charset countdown.</p>
+<label class="fg-field"><span>Rune</span><input type="text" name="name" data-req="Rune name" placeholder="Enter 'AAAAA•AAAAA•AAAAA' or 'BBBBB BB…'" autocomplete="off"></label>
+<div class="fg-grid2">
+<label class="fg-field"><span>Symbol (optional)</span><input type="text" name="symbol" maxlength="4" placeholder="the symbol of the rune" autocomplete="off"></label>
+<label class="fg-field"><span>Premine (optional)</span><input type="number" name="premine" min="0" value="0" placeholder="the premine amount" data-supply></label>
+</div>
+<div class="fg-row"><span>Mintable</span><span class="fg-switch"><input type="checkbox" name="mintable" checked aria-label="Mintable"><i></i></span><span style="margin-left:auto;color:#9aa5bb">&#9660; Advanced</span></div>
+<div class="fg-grid2">
+<label class="fg-field"><span>Amount</span><input type="number" name="amount" min="0" value="0" data-supply></label>
+<label class="fg-field"><span>Cap</span><input type="number" name="cap" min="0" value="0" data-supply></label>
+</div>
+<p style="font-size:18px">Max supply: <strong id="fg-maxsupply" style="color:#f5a623">0</strong></p>
+<fieldset><legend>Allocation — deployer chooses</legend>
+<label class="radio"><input type="radio" name="alloc" value="fair" checked><span><strong>Fair mint</strong> — deployer controls the parent, remaining supply first-come, first-served.</span></label>
+<label class="radio"><input type="radio" name="alloc" value="premine"><span><strong>Pre-mine / reserve</strong> — controlled allocation, tracked transparently on-chain.</span></label>
+</fieldset>
+<div class="fg-row"><span>With Logo</span>
+<label class="fg-inline-radio"><input type="radio" name="logo" value="none" checked> None</label>
+<label class="fg-inline-radio"><input type="radio" name="logo" value="text"> Text</label>
+<label class="fg-inline-radio"><input type="radio" name="logo" value="file"> File</label></div>
+<button class="fg-next" type="submit">Next</button>
+</form>
+
+<div class="fg-card">
+<label class="fg-field" style="margin-top:0"><span class="sr" hidden>Search runes</span><input type="text" id="fg-rune-search" placeholder="&#128269; Search runes" aria-label="Search runes"></label>
+<div class="fg-filters">
+<div class="grp" role="group" aria-label="Rune status filter">
+<button type="button" data-rfilter aria-pressed="false">All</button>
+<button type="button" data-rfilter aria-pressed="true">Mintable</button>
+<button type="button" data-rfilter aria-pressed="false">Finished</button></div>
+<div class="grp" role="group" aria-label="Rune time filter">
+<button type="button" data-rtime aria-pressed="false">1h</button>
+<button type="button" data-rtime aria-pressed="true">6h</button>
+<button type="button" data-rtime aria-pressed="false">24h</button></div>
+</div>
+<div class="fg-rune-row"><div class="fg-rune-ic" aria-hidden="true">R</div><div><strong>RTBNXH•GENESIS</strong><div style="color:#9aa5bb">1:0 · regtest proof 2026-12-12</div></div>
+<button class="fg-mint" type="button" data-fg-note="Mint RTBNXH•GENESIS: UNAVAILABLE — signing NOT_AUTHORIZED and no public gateway. No order was created.">Mint</button></div>
+<p class="fg-help" style="margin:12px 0 0">&lsaquo; <strong style="color:#f5a623">1</strong> / 1 &rsaquo; · Only verified proof runes are listed — no invented market.</p>
+</div>
+</div>
+
+<div class="fg-panel" data-fgpanel="audio" hidden>
+<form class="fg-card" data-kind="Audio SVG session inscription" style="margin-top:0">
+<h3 style="margin-top:0">Audio SVG session file</h3>
+<p class="sub">Standardized template: session audio + embedded metadata, prepared for the ledger. Signing NOT_AUTHORIZED.</p>
+<label class="fg-field"><span>Session title</span><input type="text" name="title" data-req="Session title" placeholder="e.g. Killah session 01" autocomplete="off"></label>
+<label class="fg-field"><span>Artist</span><input type="text" name="artist" placeholder="DeWayn Blaze" autocomplete="off"></label>
+<label class="fg-field"><span>Audio file</span><input type="file" name="audioFile" accept=".mp3,.wav,.svg"></label>
+<p class="fg-help">Read locally for name/size only. 65 KB cap warning applies to the final inscription payload.</p>
+<button class="fg-next" type="submit">Next</button>
+</form>
+</div>
+
+<div class="fg-panel" data-fgpanel="multi" hidden>
+<div class="fg-chips"><button type="button" aria-pressed="true">Runes + Inscriptions</button><button type="button" aria-pressed="false" data-fg-note="Audio SVG multi-mint: preparation only, signing NOT_AUTHORIZED.">Runes + Audio SVG</button></div>
+<form data-kind="Multi-mint">
+<div class="fg-combo"><h3>&#9638; Runes</h3>
+<label class="fg-field" style="margin-top:0"><span>Rune</span><select name="multiRune"><option>RTBNXH•GENESIS</option></select></label>
+<p>Rune ID: <strong style="float:right">1:0</strong></p>
+<p>Mint Progress: <strong style="float:right">UNKNOWN</strong></p>
+<button class="fg-activate" type="button" data-goto="runes" style="font-size:16px">View in Runes tab &gt;</button></div>
+<div class="fg-combo"><h3>&#11042; Inscriptions</h3>
+<label class="fg-field" style="margin-top:0"><span>Inscription</span><select name="multiInscription"><option>Five Guardians viewer (4,529 B)</option></select></label>
+<p>Inscription ID: <strong style="float:right">UNAVAILABLE</strong></p>
+<p>Mint Progress: <strong style="float:right">UNKNOWN</strong></p>
+<button class="fg-activate" type="button" data-goto="inscriptions" style="font-size:16px">View in Inscriptions tab &gt;</button></div>
+<div class="fg-card"><div class="fg-field" style="margin-top:0"><span>Repeat Mint</span>
+<div class="fg-slider"><div class="track"><input type="range" name="repeat" min="1" max="1000" value="1" data-slider aria-label="Repeat mint count"><div class="ticks"><span>0</span><span>250</span><span>500</span><span>750</span><span>1,000</span></div></div><div class="val" data-sliderval>1</div></div></div>
+<button class="fg-next" type="submit">Next</button></div>
+</form>
+</div>
+
+<div class="out" id="fg-out" aria-live="polite" style="margin-top:18px"></div>
+<button class="fg-order" type="button" data-fg-note="Order History: UNAVAILABLE — no orders exist here and no signing workflow is authorized. Local preparations are summarized above only.">
+<span><b>&#128339; Order History</b><small>Local &amp; My Orders · Past 2 months</small></span><span aria-hidden="true" style="font-size:26px">&rsaquo;</span></button>
+<p class="sub" style="margin-top:16px">Preparation only: <strong>signing is NOT_AUTHORIZED</strong>, nothing is broadcast, no orders are created, and no fake success is shown. FORGE capability: UNAVAILABLE until the King authorizes a signing workflow. Fee estimate: UNAVAILABLE — no verified gateway connected.</p>
+</div>
+</section>
+
+<section class="panel" role="tabpanel" id="panel-marketplace" aria-labelledby="tab-marketplace" hidden>
+<div class="mk">
+<h2 class="mk-title">KAT Marketplace</h2>
+<div class="mk-newrow" aria-label="New placeholder collections">
+<button class="mk-newcard" type="button" data-goto="inscriptions">
+<span class="art" style="background:radial-gradient(300px 200px at 50% 20%,rgba(232,50,58,.55),transparent),linear-gradient(160deg,#1a0b2e,#0b1020)" aria-hidden="true">FG</span>
+<span class="new">New</span>
+<span class="meta"><b>Five Guardians Viewer</b><small>Floor: NOT LISTED · placeholder art</small></span>
+</button>
+<button class="mk-newcard" type="button" data-goto="katordi">
+<span class="art" style="background:radial-gradient(300px 200px at 50% 20%,rgba(37,214,232,.5),transparent),linear-gradient(160deg,#08202b,#0b1020)" aria-hidden="true">K</span>
+<span class="new">New</span>
+<span class="meta"><b>Katordi</b><small>Floor: NOT LISTED · placeholder art</small></span>
+</button>
+<button class="mk-newcard" type="button" data-goto="guardians">
+<span class="art" style="background:radial-gradient(300px 200px at 50% 20%,rgba(232,184,74,.5),transparent),linear-gradient(160deg,#2e1c08,#0b1020)" aria-hidden="true">KAT</span>
+<span class="new">New</span>
+<span class="meta"><b>KAT Emblem</b><small>Floor: NOT LISTED · placeholder art</small></span>
+</button>
+</div>
+
+<h3 style="margin:22px 0 4px">Five Lions — collectibles</h3><p class="sub">Each lion is its own collectible, inscription-ready. NOT yet inscribed, NOT listed — floor NOT LISTED, model pending, placeholder art. No price or return claims.</p><div class="lion-collect"><button class="lion-card" type="button" data-goto="inscriptions" data-collectible="sovereign" data-collectible="nexus" data-collectible="pulse" data-collectible="sentinel" data-collectible="forge" style="--glow:#FF801A" aria-label="FORGE collectible — not inscribed, not listed — open Inscriptions"><span class="lion-face" style="--lion:#9E6633;--glow:#FF801A" aria-hidden="true"><span class="lion-mane"></span><span class="lion-head">F</span></span><b>FORGE</b><small>RIGHT ARM · CREATOR</small><span class="lion-tags"><span>INSCRIPTION-READY</span><span>NOT INSCRIBED</span><span>FLOOR: NOT LISTED</span><span>MODEL: PENDING</span></span></button><button class="lion-card" type="button" data-goto="inscriptions" style="--glow:#33D9FF" aria-label="SENTINEL collectible — not inscribed, not listed — open Inscriptions"><span class="lion-face" style="--lion:#566675;--glow:#33D9FF" aria-hidden="true"><span class="lion-mane"></span><span class="lion-head">S</span></span><b>SENTINEL</b><small>LEFT ARM · PROTECTOR</small><span class="lion-tags"><span>INSCRIPTION-READY</span><span>NOT INSCRIBED</span><span>FLOOR: NOT LISTED</span><span>MODEL: PENDING</span></span></button><button class="lion-card" type="button" data-goto="inscriptions" style="--glow:#F24DE6" aria-label="PULSE collectible — not inscribed, not listed — open Inscriptions"><span class="lion-face" style="--lion:#663880;--glow:#F24DE6" aria-hidden="true"><span class="lion-mane"></span><span class="lion-head">P</span></span><b>PULSE</b><small>TORSO · LIFE FORCE</small><span class="lion-tags"><span>INSCRIPTION-READY</span><span>NOT INSCRIBED</span><span>FLOOR: NOT LISTED</span><span>MODEL: PENDING</span></span></button><button class="lion-card" type="button" data-goto="inscriptions" style="--glow:#80FF80" aria-label="NEXUS collectible — not inscribed, not listed — open Inscriptions"><span class="lion-face" style="--lion:#338073;--glow:#80FF80" aria-hidden="true"><span class="lion-mane"></span><span class="lion-head">N</span></span><b>NEXUS</b><small>HIPS LEGS · CONNECTOR</small><span class="lion-tags"><span>INSCRIPTION-READY</span><span>NOT INSCRIBED</span><span>FLOOR: NOT LISTED</span><span>MODEL: PENDING</span></span></button><button class="lion-card" type="button" data-goto="inscriptions" style="--glow:#FFCC40" aria-label="SOVEREIGN collectible — not inscribed, not listed — open Inscriptions"><span class="lion-face" style="--lion:#212129;--glow:#FFCC40" aria-hidden="true"><span class="lion-mane"></span><span class="lion-head">S</span></span><b>SOVEREIGN</b><small>HEAD · LEADER</small><span class="lion-tags"><span>INSCRIPTION-READY</span><span>NOT INSCRIBED</span><span>FLOOR: NOT LISTED</span><span>MODEL: PENDING</span></span></button></div>
+<div class="mk-subtabs" role="tablist" aria-label="Marketplace views">
+<button type="button" role="tab" data-mksub="rankings" aria-selected="true">Rankings</button>
+<button type="button" role="tab" data-mksub="new" aria-selected="false">New</button>
+<button type="button" role="tab" data-mksub="names" aria-selected="false">Names</button>
+</div>
+
+<div class="mk-panel" data-mkpanel="rankings">
+<form class="mk-search" data-lookup="Marketplace" style="margin-top:16px">
+<input name="q" autocomplete="off" placeholder="Search by name" aria-label="Search marketplace by name">
+<button type="submit" aria-label="Search">&#128269;</button>
+<div class="out" aria-live="polite"></div>
+</form>
+<div class="mk-actions three">
+<button class="mk-btn" type="button" data-mk-note="Apply filters: UNAVAILABLE — no public gateway, so no live listing data exists to filter. Nothing was applied.">Apply</button>
+<button class="mk-btn" type="button" data-mk-note="Activity: UNAVAILABLE — marketplace API not deployed publicly. No sales or volumes are invented.">Activity &rsaquo;</button>
+<button class="mk-btn gold" type="button" data-mk-note="List: NOT_AUTHORIZED — listing requires a signing workflow the King has not authorized yet. No listing was created.">List &#8964;</button>
+</div>
+<div class="out mk-out" aria-live="polite"></div>
+<div class="mk-table">
+<div class="mk-head"><span>#</span><span>Collection</span><span class="vol">Volume <select data-mk-range aria-label="Volume range"><option>30d</option><option>7d</option><option>24h</option></select></span></div>
+<div class="mk-row">
+<span class="mk-rank gold" aria-label="Rank 1">1</span>
+<span class="mk-item"><span class="mk-ava red" aria-hidden="true">FG</span><span><span class="mk-name">Five Guardians Viewer</span><span class="mk-check" title="Verified local build, not a market listing" aria-label="Verified local build, not a market listing">&#10003;</span><span class="mk-sub" style="display:block">Floor: UNKNOWN · placeholder, not listed</span></span></span>
+<span class="mk-vol"><b>UNKNOWN</b><small>NOT LISTED</small></span>
+</div>
+<div class="mk-row">
+<span class="mk-rank silver" aria-label="Rank 2">2</span>
+<span class="mk-item"><span class="mk-ava cyan" aria-hidden="true">K</span><span><span class="mk-name">Katordi</span><span class="mk-sub" style="display:block">Floor: UNKNOWN · placeholder, not listed</span></span></span>
+<span class="mk-vol"><b>UNKNOWN</b><small>NOT LISTED</small></span>
+</div>
+<div class="mk-row">
+<span class="mk-rank bronze" aria-label="Rank 3">3</span>
+<span class="mk-item"><span class="mk-ava" aria-hidden="true">KAT</span><span><span class="mk-name">KAT Emblem</span><span class="mk-sub" style="display:block">Floor: UNKNOWN · placeholder, not listed</span></span></span>
+<span class="mk-vol"><b>UNKNOWN</b><small>NOT LISTED</small></span>
+</div>
+<div class="mk-empty">Placeholder rows show the layout only. <b>No fake collections, floors, prices, or volumes</b> — marketplace data source is not publicly deployed yet.</div>
+</div>
+<div class="mk-page"><button type="button" data-mk-note="Pagination: only one page — placeholder rows only." aria-label="Previous page">&lsaquo;</button><span><strong>1</strong> / 1</span><button type="button" data-mk-note="Pagination: only one page — placeholder rows only." aria-label="Next page">&rsaquo;</button></div>
+</div>
+
+<div class="mk-panel" data-mkpanel="new" hidden>
+<div class="mk-empty" style="border:1px solid #262626;border-radius:14px;margin-top:16px"><b>Nothing newly listed.</b><br>New cards above are labeled placeholders. Live listings: UNKNOWN — marketplace API unverified / not deployed publicly.</div>
+<div class="out mk-out" aria-live="polite"></div>
+</div>
+
+<div class="mk-panel" data-mkpanel="names" hidden>
+<div class="fg-names">
+<button class="fg-name" type="button" data-mk-note="Name: kat — availability UNKNOWN, no public gateway. No claim was made. Signing: NOT_AUTHORIZED."><b>kat</b><span>View details</span></button>
+<button class="fg-name" type="button" data-mk-note="Name: rtbnxh — availability UNKNOWN, no public gateway. No claim was made. Signing: NOT_AUTHORIZED."><b>rtbnxh</b><span>View details</span></button>
+<button class="fg-name" type="button" data-mk-note="Name: katordi — availability UNKNOWN, no public gateway. No claim was made. Signing: NOT_AUTHORIZED."><b>katordi</b><span>View details</span></button>
+<button class="fg-name" type="button" data-mk-note="Name: 8ie8ie — availability UNKNOWN, no public gateway. No claim was made. Signing: NOT_AUTHORIZED."><b>8ie8ie</b><span>View details</span></button>
+</div>
+<div class="out mk-out" aria-live="polite"></div>
+</div>
+
+<h2 style="margin-top:26px">Fees <span>regtest approved</span></h2>
+<div class="grid">
+<div class="card"><h3>Marketplace fee</h3><p>1.5% buyer side. Listing and delisting free.</p></div>
+<div class="card"><h3>Creator royalties</h3><p>0–10%, default 5% (regtest-approved fee schedule).</p></div>
+<div class="card"><h3>Etch / inscribe</h3><p>Etch 25 KAT · inscribe 5 KAT · launchpad collection 50 KAT (regtest schedule).</p></div>
+<div class="card"><h3>AMM swap</h3><p>0.3% — 0.25% to LPs, 0.05% treasury (regtest schedule, mechanism not live).</p></div>
+</div>
+<p class="mk-note">Functional pieces, creator royalties, honest listings. No price, listing, or return claims. Pieces are minted/bought — never claimed free. 8IE8IE Engine · Mainnet not live.</p>
+</div>
+</section>
+
+<section class="panel" role="tabpanel" id="panel-command" aria-labelledby="tab-command" hidden>
+<button class="g-presence" type="button" data-goto="guardians" data-lion="pulse" style="--glow:#F24DE6" aria-label="PULSE watches Command — open Guardians"><span class="lion-face" style="--lion:#663880;--glow:#F24DE6" aria-hidden="true"><span class="lion-mane"></span><span class="lion-head">P</span></span><span><b>PULSE · LIFE FORCE</b><small>PULSE is the block heartbeat reporting into Command — height, interval, sync. Placeholder lion — model pending.</small></span><span class="go">Guardians &rsaquo;</span></button>
+
+<h2>Royal <span>Command Center</span></h2>
+<p class="sub">The Five Lions report to the King. DeWayn Blaze, Pioneer &amp; Creator, is the ultimate authority — no Guardian, agent, or investor overrides the King. Read-only view; privileged command execution is not implemented.</p>
+<div class="grid">
+<div class="card" style="--ac:#e8b84a"><h3>THE KING</h3><div class="role">SUPREME AUTHORITY</div><p>Final decisions, governance authorization, mainnet authorization.</p></div>
+<div class="card" style="--ac:#8a93a6"><h3>THE PRINCESS</h3><div class="role">RESERVED</div><p>Reserved royal governance position. Unassigned and inactive until the King appoints. Not a sixth Guardian.</p></div>
+<div class="card"><h3>REPORTS</h3><div class="role">GUARDIANS → SOVEREIGN → KING</div><p>Every report carries source, severity, timestamp, and verification status. Observations separated from recommendations.</p></div>
+<div class="card"><h3>PENDING DECISIONS</h3><div class="role">DISPLAY ONLY</div><p>0 pending in regtest proof 2026-12-12. No approval workflow is live here.</p></div>
+</div>
+<div class="mono" style="margin-top:16px">King view (regtest proof 2026-12-12): 5/5 Guardians HEALTHY + NETWORK_VERIFIED · 0 alerts · 0 pending decisions · Katordi LOCKED pending ownership source.
+Live view here: UNKNOWN — public gateway not deployed yet.</div>
+</section>
+
+</main>
+<nav class="bottomnav" aria-label="Main sections"><div class="row">
+<button type="button" data-nav="overview"><span class="ic" aria-hidden="true">&#8962;</span>Home</button>
+<button type="button" data-nav="forge"><span class="ic" aria-hidden="true">&#9998;</span>Inscribe</button>
+<button type="button" data-nav="ordinals"><span class="ic" aria-hidden="true">&#9673;</span>Ordinals</button>
+<button type="button" data-nav="runes"><span class="ic" aria-hidden="true">&#9638;</span>Runes</button>
+<button type="button" id="nav-more"><span class="ic" aria-hidden="true">&#9783;</span>More</button>
+</div></nav>
+<script>
+"use strict";
+// Operator config: set to an approved HTTPS read-only gateway URL to enable
+// live status. Null = no gateway; status stays honest UNKNOWN/UNVERIFIED.
+var KAT_GATEWAY=null;
+var TABS=[["overview","Overview"],["guardians","Guardians"],["katordi","Katordi"],["explorer","Explorer"],["mempool","Mempool"],["ordinals","Ordinals"],["runes","Runes"],["inscriptions","Inscriptions"],["forge","Forge"],["marketplace","Marketplace"],["command","Command"]];
+var tablist=document.getElementById("tablist"),main=document.getElementById("main"),tabEls={};
+TABS.forEach(function(t){
+  var b=document.createElement("button");
+  b.type="button";b.role="tab";b.id="tab-"+t[0];b.textContent=t[1];
+  b.setAttribute("aria-controls","panel-"+t[0]);b.setAttribute("aria-selected","false");b.tabIndex=-1;
+  b.addEventListener("click",function(){select(t[0],true);});
+  tablist.appendChild(b);tabEls[t[0]]=b;
+});
+function select(id,focusHash){
+  var lionPart=null;
+  if(id&&id.indexOf("/")>0){var pp=id.split("/");id=pp[0];lionPart=pp[1];}
+  if(!tabEls[id])id="overview";
+  TABS.forEach(function(t){
+    var on=t[0]===id;
+    tabEls[t[0]].setAttribute("aria-selected",on?"true":"false");
+    tabEls[t[0]].tabIndex=on?0:-1;
+    document.getElementById("panel-"+t[0]).hidden=!on;
+  });
+  main.scrollTop=0;
+  document.querySelectorAll("[data-nav]").forEach(function(b){
+    if(b.getAttribute("data-nav")===id)b.setAttribute("aria-current","true");
+    else b.removeAttribute("aria-current");
+  });
+  if(focusHash&&location.hash!=="#"+id)history.replaceState(null,"","#"+id);
+  tabEls[id].scrollIntoView({block:"nearest",inline:"nearest"});
+  if(id==="guardians"&&lionPart&&window.__selectLion)window.__selectLion(lionPart,true);
+  if((id==="marketplace"||id==="inscriptions")&&lionPart&&window.__highlightLion)window.__highlightLion(id,lionPart);
+}
+tablist.addEventListener("keydown",function(e){
+  var ids=TABS.map(function(t){return t[0];});
+  var cur=ids.indexOf(document.activeElement.id.replace("tab-",""));
+  if(cur<0)return;
+  var n=null;
+  if(e.key==="ArrowRight")n=ids[(cur+1)%ids.length];
+  else if(e.key==="ArrowLeft")n=ids[(cur-1+ids.length)%ids.length];
+  else if(e.key==="Home")n=ids[0];
+  else if(e.key==="End")n=ids[ids.length-1];
+  if(n){e.preventDefault();select(n,true);tabEls[n].focus();}
+});
+document.querySelectorAll("[data-goto]").forEach(function(el){
+  el.addEventListener("click",function(){select(el.getAttribute("data-goto"),true);});
+});
+window.addEventListener("hashchange",function(){select(location.hash.replace("#",""),false);});
+select(location.hash.replace("#","")||"overview",false);
+
+// Five Lions selectable breakdown. Values mirror data/guardians.json
+// (schema 1.1.0); subsystem mapping is the portal protocol assignment.
+var LIONS={
+ forge:{name:"FORGE",role:"Creator",part:"Right arm",initial:"F",body:"#9E6633",emissive:"#FF801A",
+  ability:"Structure Build",abilityDesc:"Builds temporary energy structures and repairs allies.",
+  does:"FORGE creates — it etches Runes and inscribes Ordinals, audio, and tools onto the KAT chain.",
+  subsystem:"Forge — rune etching & inscription creation",tab:"forge",tabLabel:"Open Forge — etch / inscribe",
+  protocol:[["forge","Open Forge — etch / inscribe"]],
+  socket:"SHL_R",docks:"Pulse · SHL_R",window:"0.50 – 0.62",order:"3 of 5",slot:"forge"},
+ sentinel:{name:"SENTINEL",role:"Protector",part:"Left arm",initial:"S",body:"#566675",emissive:"#33D9FF",
+  ability:"Aegis Barrier",abilityDesc:"Deploys a barrier and scans for threats.",
+  does:"SENTINEL protects — it watches the mempool for fees, congestion, and anomalies before blocks confirm.",
+  subsystem:"Mempool watch — fees, congestion, anomaly alerts",tab:"mempool",tabLabel:"Open Mempool",
+  protocol:[["mempool","Open Mempool"]],
+  socket:"SHL_L",docks:"Pulse · SHL_L",window:"0.57 – 0.71",order:"4 of 5",slot:"sentinel"},
+ pulse:{name:"PULSE",role:"Life Force",part:"Torso",initial:"P",body:"#663880",emissive:"#F24DE6",
+  ability:"Pulse Wave",abilityDesc:"Emits an energy pulse that charges allies.",
+  does:"PULSE is the heartbeat — it tracks block height, interval, and chain synchronization so a stall shows immediately.",
+  subsystem:"Block heartbeat — height, interval, synchronization",tab:"overview",tabLabel:"Open Overview — heartbeat",
+  protocol:[["overview","Open Overview — heartbeat"],["command","Open Command Center"]],
+  socket:"HIP",docks:"Nexus · HIP",window:"0.38 – 0.52",order:"2 of 5",slot:"pulse"},
+ nexus:{name:"NEXUS",role:"Connector",part:"Hips & legs",initial:"N",body:"#338073",emissive:"#80FF80",
+  ability:"Link Tether",abilityDesc:"Tethers guardians together and redirects energy.",
+  does:"NEXUS connects — it indexes Ordinals, Runes, and inscriptions and verifies provenance and ownership.",
+  subsystem:"Indexer & relay — Ordinals, Runes, inscriptions, provenance",tab:"ordinals",tabLabel:"Open Indexer — Ordinals",
+  protocol:[["ordinals","Open Indexer — Ordinals"],["runes","Open Indexer — Runes"]],
+  socket:"GROUND",docks:"Ground — forms the base",window:"0.27 – 0.40",order:"1 of 5",slot:"nexus"},
+ sovereign:{name:"SOVEREIGN",role:"Leader",part:"Head",initial:"S",body:"#212129",emissive:"#FFCC40",
+  ability:"Command Aura",abilityDesc:"Radiates an aura that boosts all guardians.",
+  does:"SOVEREIGN leads — it commands the Explorer view, coordinates the five Guardians, and reports to the King.",
+  subsystem:"Explorer command & Guardian coordination — reports to the King",tab:"explorer",tabLabel:"Open Explorer — command",
+  protocol:[["explorer","Open Explorer — command"]],
+  socket:"NECK",docks:"Pulse · NECK",window:"0.71 – 0.83",order:"5 of 5",slot:"sovereign"}
+};
+(function(){
+  var detail=document.getElementById("g-detail");
+  var viewer=document.getElementById("g-viewer");
+  var link=document.getElementById("g-viewer-link");
+  if(!detail)return;
+  var current="forge";
+  function el(tag,cls,text){var n=document.createElement(tag);if(cls)n.className=cls;
+    if(text!=null)n.textContent=text;return n;}
+  function fact(label,value){
+    var f=el("div","g-fact");f.appendChild(el("b",null,label));
+    if(typeof value==="string")f.appendChild(el("span",null,value));
+    else f.appendChild(value);
+    return f;
+  }
+  function render(id){
+    var L=LIONS[id];if(!L)return;
+    detail.textContent="";
+    detail.style.setProperty("--glow",L.emissive);
+    var head=el("div","g-detail-head");
+    var face=el("span","lion-face");face.setAttribute("aria-hidden","true");
+    face.style.setProperty("--lion",L.body);face.style.setProperty("--glow",L.emissive);
+    face.appendChild(el("span","lion-mane"));
+    face.appendChild(el("span","lion-head",L.initial));
+    head.appendChild(face);
+    var titles=el("div");
+    var h=el("h3",null,L.name);h.tabIndex=-1;h.id="g-detail-title";
+    titles.appendChild(h);
+    titles.appendChild(el("div","g-role",L.role.toUpperCase()+" · "+L.part.toUpperCase()));
+    head.appendChild(titles);
+    detail.appendChild(head);
+    var fn=el("div","g-function");
+    fn.appendChild(el("b",null,"WHAT "+L.name+" IS · WHAT IT DOES"));
+    fn.appendChild(el("span",null,L.does));
+    detail.appendChild(fn);
+    var ab=el("p","g-ability");
+    ab.appendChild(el("b",null,"Ability — "+L.ability+". "));
+    ab.appendChild(document.createTextNode(L.abilityDesc));
+    detail.appendChild(ab);
+    var facts=el("div","g-facts");
+    facts.appendChild(fact("PROTOCOL IT RUNS",L.subsystem));
+    facts.appendChild(fact("PART / ROLE",L.part+" · "+L.role));
+    facts.appendChild(fact("SOCKET",L.socket));
+    facts.appendChild(fact("DOCKS TO",L.docks));
+    facts.appendChild(fact("DOCK WINDOW (FUSION 0–1)",L.window+" · order "+L.order));
+    var sw=el("span","g-swatches");
+    [["Body",L.body],["Emissive",L.emissive]].forEach(function(pair){
+      var w=el("span","g-swatch");var chip=el("i");
+      chip.style.background=pair[1];
+      w.appendChild(chip);w.appendChild(document.createTextNode(pair[0]+" "+pair[1]));
+      sw.appendChild(w);
+    });
+    facts.appendChild(fact("PALETTE (METADATA)",sw));
+    facts.appendChild(fact("MODEL","Pending — final 3D model by DeWayn"));
+    facts.appendChild(fact("INSCRIPTION","Inscription-ready · slot: "+L.slot+" · NOT inscribed (inscription_id null)"));
+    detail.appendChild(facts);
+    var cta=el("div","g-actions");
+    cta.setAttribute("aria-label",L.name+" actions");
+    (L.protocol||[[L.tab,L.tabLabel]]).forEach(function(pair,i){
+      var go=el("button","btn"+(i===0?" hot g-action-primary":""),pair[1]);go.type="button";
+      go.setAttribute("data-lion-action","protocol-"+pair[0]);
+      go.addEventListener("click",function(){select(pair[0],true);});
+      cta.appendChild(go);
+    });
+    var market=el("button","btn","Marketplace collectible");market.type="button";
+    market.setAttribute("data-lion-action","marketplace");
+    market.setAttribute("aria-label","Open "+L.name+" Marketplace collectible");
+    market.addEventListener("click",function(){openLionTarget("marketplace",id);});
+    cta.appendChild(market);
+    var slotBtn=el("button","btn","Inscription slot");slotBtn.type="button";
+    slotBtn.setAttribute("data-lion-action","inscriptions");
+    slotBtn.setAttribute("aria-label","Open "+L.name+" inscription slot");
+    slotBtn.addEventListener("click",function(){openLionTarget("inscriptions",id);});
+    cta.appendChild(slotBtn);
+    var view=el("button","btn","Focus in viewer");view.type="button";
+    view.setAttribute("data-lion-action","focus");
+    view.addEventListener("click",function(){
+      if(viewer)viewer.scrollIntoView({block:"nearest",behavior:"smooth"});
+    });
+    cta.appendChild(view);
+    detail.appendChild(cta);
+  }
+  function highlightLion(panel,id){
+    if(!LIONS[id])return;
+    var attr=panel==="marketplace"?"data-collectible":"data-inscription-slot";
+    document.querySelectorAll("["+attr+"]").forEach(function(card){
+      var on=card.getAttribute(attr)===id;
+      card.classList.toggle("lion-highlight",on);
+      if(!on)card.removeAttribute("aria-current");
+    });
+    var target=document.querySelector("["+attr+'="'+id+'"]');
+    if(target){
+      target.setAttribute("aria-current","true");
+      requestAnimationFrame(function(){
+        target.scrollIntoView({block:"center",behavior:"smooth"});
+      });
+    }
+  }
+  function openLionTarget(panel,id){
+    select(panel,false);
+    history.replaceState(null,"","#"+panel+"/"+id);
+    highlightLion(panel,id);
+  }
+  window.__highlightLion=highlightLion;
+  function selectLion(id,scroll){
+    if(!LIONS[id])return;
+    current=id;
+    document.querySelectorAll("[data-lion-select]").forEach(function(b){
+      b.setAttribute("aria-pressed",b.getAttribute("data-lion-select")===id?"true":"false");
+    });
+    render(id);
+    if(link)link.href="prototype-v2.1.html?focus="+id;
+    if(viewer){
+      viewer.classList.add("focused");
+      viewer.style.setProperty("--glow",LIONS[id].emissive);
+    }
+    /* Native inline viewer (no iframe/srcdoc/sibling file): focus is
+       a direct call into the generated viewer component. */
+    if(window.__lionViewerFocus)window.__lionViewerFocus(id);
+    if(scroll)detail.scrollIntoView({block:"nearest",behavior:"smooth"});
+  }
+  window.__selectLion=selectLion;
+  document.querySelectorAll("[data-lion-select]").forEach(function(b){
+    b.addEventListener("click",function(){
+      var id=b.getAttribute("data-lion-select");
+      selectLion(id,false);
+      history.replaceState(null,"","#guardians/"+id);
+    });
+  });
+  // Home strip + presence cards: deep-link to Guardians with lion preselected.
+  document.querySelectorAll("[data-lion]").forEach(function(b){
+    b.addEventListener("click",function(){
+      var id=b.getAttribute("data-lion");
+      select("guardians",false);
+      selectLion(id,true);
+      history.replaceState(null,"","#guardians/"+id);
+    });
+  });
+  var start=(location.hash.match(/^#guardians\/([a-z]+)$/)||[])[1];
+  selectLion(LIONS[start]?start:"forge",false);
+  var deep=(location.hash.match(/^#(marketplace|inscriptions)\/([a-z]+)$/)||[]);
+  if(deep[1]&&LIONS[deep[2]])highlightLion(deep[1],deep[2]);
+})();
+// Honest lookup handlers: no gateway = UNAVAILABLE, never invented results.
+document.querySelectorAll("form[data-lookup]").forEach(function(f){
+  f.addEventListener("submit",function(e){
+    e.preventDefault();
+    var q=f.querySelector("input[name=q]").value.trim();
+    var out=f.querySelector(".out");
+    if(!out)return;
+    if(!q){out.textContent="Enter a value to look up.";return;}
+    out.textContent=f.getAttribute("data-lookup")+" lookup: UNAVAILABLE\nQuery: "+q+"\nReason: public read-only gateway not deployed yet. No result is invented. Local regtest proof 2026-12-12 is in the repo.";
+  });
+});
+
+// Forge inscribe/etch: mode switching + prepare-only validation. No signing.
+(function(){
+  var out=document.getElementById("fg-out");if(!out)return;
+  function note(t){out.textContent=t;}
+  function wire(attr,panelAttr){
+    document.querySelectorAll("["+attr+"]").forEach(function(b){
+      b.addEventListener("click",function(){
+        var v=b.getAttribute(attr);
+        document.querySelectorAll("["+attr+"]").forEach(function(x){
+          if(attr==="data-fgmode")x.setAttribute("aria-selected",x===b?"true":"false");
+          else x.setAttribute("aria-pressed",x===b?"true":"false");
+        });
+        document.querySelectorAll("["+panelAttr+"]").forEach(function(pn){
+          pn.hidden=pn.getAttribute(panelAttr)!==v;
+        });
+      });
+    });
+  }
+  wire("data-fgmode","data-fgpanel");
+  wire("data-ordmode","data-ordpanel");
+  wire("data-runesmode","data-runespanel");
+  document.querySelectorAll("[data-fg-goto]").forEach(function(b){
+    b.addEventListener("click",function(){
+      document.querySelector('[data-fgmode="'+b.getAttribute("data-fg-goto")+'"]').click();
+    });
+  });
+  document.querySelectorAll("[data-fg-note]").forEach(function(b){
+    b.addEventListener("click",function(){note(b.getAttribute("data-fg-note"));});
+  });
+  // Name cards
+  var names=["kat","rtbnxh","forge","sentinel","pulse","nexus","sovereign","katordi"];
+  var grid=document.getElementById("fg-names");
+  names.forEach(function(n,i){
+    var b=document.createElement("button");b.type="button";b.className="fg-name"+(i===0?" sel":"");
+    var t=document.createElement("b");t.textContent=n;
+    var d=document.createElement("span");d.textContent="\u{1F310} View details";
+    b.appendChild(t);b.appendChild(d);
+    b.addEventListener("click",function(){
+      grid.querySelectorAll(".fg-name").forEach(function(x){x.classList.toggle("sel",x===b);});
+      note("Name: "+n+"\nAvailability: UNKNOWN — no public gateway.\nPreparation only. Signing: NOT_AUTHORIZED. No claim was made.");
+    });
+    grid.appendChild(b);
+  });
+  // Sliders
+  document.querySelectorAll("[data-slider]").forEach(function(r){
+    var val=r.closest(".fg-slider").querySelector("[data-sliderval]");
+    r.addEventListener("input",function(){val.textContent=r.value;});
+  });
+  // File local read: name/size only, 65KB cap warning
+  var file=document.getElementById("fg-file"),info=document.getElementById("fg-file-info");
+  if(file)file.addEventListener("change",function(){
+    var f=file.files&&file.files[0];if(!f)return;
+    info.textContent=f.name+" · "+f.size.toLocaleString()+" bytes · read locally only, nothing uploaded."+
+      (f.size>65536?" WARNING: over the 65 KB (65,536 byte) KAT inscription cap.":" Within the 65 KB cap.");
+  });
+  // Gallery option select
+  var galleryChoice="Upload JSON Files";
+  document.querySelectorAll("[data-gallery]").forEach(function(b){
+    b.addEventListener("click",function(){
+      galleryChoice=b.getAttribute("data-gallery");
+      document.querySelectorAll("[data-gallery]").forEach(function(x){
+        x.setAttribute("aria-pressed",x===b?"true":"false");});
+    });
+  });
+  // Filter chips toggle
+  ["data-rfilter","data-rtime"].forEach(function(a){
+    document.querySelectorAll("["+a+"]").forEach(function(b){
+      b.addEventListener("click",function(){
+        document.querySelectorAll("["+a+"]").forEach(function(x){
+          x.setAttribute("aria-pressed",x===b?"true":"false");});
+        note("Filter: "+b.textContent+" — list shows verified proof runes only; live filtering UNAVAILABLE without a gateway.");
+      });
+    });
+  });
+  var search=document.getElementById("fg-rune-search");
+  if(search)search.addEventListener("change",function(){
+    note("Rune search: UNAVAILABLE\nQuery: "+search.value.trim()+"\nNo result is invented. Verified proof: RTBNXH\u2022GENESIS 1:0 (regtest 2026-12-12).");
+  });
+  // Max supply = premine + amount * cap
+  function supply(){
+    var f=document.querySelector('[data-runespanel="etch"]');if(!f)return;
+    var n=function(k){return Math.max(0,parseInt(f[k].value,10)||0);};
+    document.getElementById("fg-maxsupply").textContent=(n("premine")+n("amount")*n("cap")).toLocaleString();
+  }
+  document.querySelectorAll("[data-supply]").forEach(function(i){i.addEventListener("input",supply);});
+  supply();
+  // All Forge forms: validate + summarize only
+  document.querySelectorAll("#panel-forge form").forEach(function(f){
+    f.addEventListener("submit",function(e){
+      e.preventDefault();
+      var missing=[];
+      f.querySelectorAll("[data-req]").forEach(function(i){
+        if(!i.value.trim())missing.push(i.getAttribute("data-req"));});
+      if(f.getAttribute("data-ordpanel")==="files"&&!(file&&file.files&&file.files[0]))
+        missing.push("File");
+      if(missing.length){note("Preparation incomplete: "+missing.join(", ")+" required.");return;}
+      var lines=["PREPARED (not etched, not inscribed, not broadcast, no order created)",
+        "Kind: "+f.getAttribute("data-kind")];
+      new FormData(f).forEach(function(v,k){
+        if(v instanceof File){if(v.name)lines.push(k+": "+v.name+" ("+v.size.toLocaleString()+" bytes, local only)");}
+        else if(String(v).trim())lines.push(k+": "+String(v).trim().slice(0,200));
+      });
+      if(f.getAttribute("data-ordpanel")==="gallery")lines.push("Gallery method: "+galleryChoice);
+      lines.push("Fee estimate: UNAVAILABLE (no verified gateway)");
+      lines.push("Signing: NOT_AUTHORIZED — the King must authorize a signing workflow before anything is created on-chain.");
+      note(lines.join("\n"));
+    });
+  });
+})();
+
+
+
+// Explorer chart area: honest no-market state, never a fake price line.
+(function(){
+  var cv=document.getElementById("ex-chart");if(!cv)return;
+  var c=cv.getContext("2d"),W=cv.width,H=cv.height;
+  c.fillStyle="#0a0a12";c.fillRect(0,0,W,H);
+  c.strokeStyle="#1e1e2c";c.lineWidth=1;
+  for(var i=1;i<5;i++){c.beginPath();c.moveTo(W*i/5,16);c.lineTo(W*i/5,H-16);c.stroke();}
+  for(var j=1;j<4;j++){c.beginPath();c.moveTo(16,H*j/4);c.lineTo(W-16,H*j/4);c.stroke();}
+  // Orange dashed baseline at zero: no trades, no price.
+  c.strokeStyle="#f07818";c.lineWidth=3;c.setLineDash([10,8]);
+  c.beginPath();c.moveTo(24,H-52);c.lineTo(W-24,H-52);c.stroke();c.setLineDash([]);
+  c.fillStyle="#f07818";c.beginPath();c.arc(W-24,H-52,6,0,7);c.fill();
+  c.textAlign="center";c.fillStyle="#eef1f8";c.font="800 34px system-ui";
+  c.fillText("NO MARKET DATA",W/2,H/2-14);
+  c.fillStyle="#8b93a7";c.font="600 20px system-ui";
+  c.fillText("KAT is not listed — no price exists to chart.",W/2,H/2+22);
+  c.fillStyle="#f07818";c.font="700 16px system-ui";c.textAlign="left";
+  c.fillText("0 · no trades",28,H-64);
+  var form=document.querySelector('#panel-explorer form[data-lookup]');
+  if(form)form.addEventListener("submit",function(){
+    var q=form.querySelector("input[name=q]").value.trim();
+    document.getElementById("ex-search-out").textContent=q?
+      "Explorer lookup: UNAVAILABLE\nQuery: "+q+"\nReason: public read-only gateway not deployed yet. No result is invented.":
+      "Enter a block height, block hash, txid, or address.";
+  });
+})();
+
+// Mempool visuals: proof-labeled, procedural, no invented live data.
+(function(){
+  var tm=document.getElementById("mp-treemap"),inc=document.getElementById("mp-incoming");
+  if(!tm||!inc)return;
+  // Deterministic pseudo-random so the visualization is stable per load.
+  function rng(seed){return function(){seed=(seed*1103515245+12345)%2147483648;return seed/2147483648;};}
+  function drawTreemap(mode){
+    var ctx=tm.getContext("2d"),W=tm.width,H=tm.height,r=rng(1211);
+    ctx.fillStyle="#0a0f1c";ctx.fillRect(0,0,W,H);
+    if(mode!=="all"){
+      ctx.fillStyle="#9aa5bb";ctx.font="700 22px system-ui";ctx.textAlign="center";
+      ctx.fillText(mode.toUpperCase()+" — UNCLASSIFIED",W/2,H/2-8);
+      ctx.font="15px system-ui";
+      ctx.fillText("Category data unavailable in proof record.",W/2,H/2+22);
+      return;
+    }
+    // 11 equal-area squares (proof tx count), fee-gradient colors illustrative.
+    var cols=4,rows=3,cw=W/cols,ch=H/rows,n=0;
+    for(var y=0;y<rows;y++)for(var x=0;x<cols&&n<11;x++,n++){
+      var t=r(),g=Math.round(90+t*140),red=Math.round(20+t*180);
+      ctx.fillStyle="rgb("+red+","+g+",40)";
+      ctx.fillRect(x*cw+2,y*ch+2,cw-4,ch-4);
+      // inner subdivision texture
+      ctx.fillStyle="rgba(0,0,0,.25)";
+      for(var i=0;i<14;i++)ctx.fillRect(x*cw+4+r()*(cw-14),y*ch+4+r()*(ch-14),5,5);
+    }
+  }
+  drawTreemap("all");
+  document.getElementById("mp-goggle-chips").addEventListener("click",function(e){
+    var b=e.target.closest("button[data-g]");if(!b)return;
+    this.querySelectorAll("button").forEach(function(x){x.setAttribute("aria-pressed",x===b?"true":"false");});
+    drawTreemap(b.getAttribute("data-g"));
+  });
+  // Incoming chart: axes + single proof point, no invented series.
+  var c=inc.getContext("2d"),W=inc.width,H=inc.height;
+  c.strokeStyle="#26304a";c.fillStyle="#9aa5bb";c.font="13px system-ui";
+  for(var i=0;i<4;i++){var y=30+i*(H-70)/3;c.beginPath();c.moveTo(50,y);c.lineTo(W-16,y);c.stroke();}
+  c.fillText("TXs",8,34);c.fillText("time →",W-70,H-10);
+  var px=W-90,py=H-70-(11/20)*(H-110);
+  c.strokeStyle="#84cc16";c.setLineDash([5,5]);c.beginPath();c.moveTo(50,py);c.lineTo(px,py);c.stroke();c.setLineDash([]);
+  c.fillStyle="#e8323a";c.beginPath();c.arc(px,py,6,0,7);c.fill();
+  c.fillStyle="#eef1f8";c.font="700 15px system-ui";c.fillText("11 TXs · proof 2026-12-12",px-190,py-14);
+  // Search output lives inside the mempool card.
+  var form=document.querySelector('#panel-mempool form[data-lookup]');
+  if(form)form.addEventListener("submit",function(){
+    var q=form.querySelector("input[name=q]").value.trim();
+    document.getElementById("mp-search-out").textContent=q?
+      "Mempool lookup: UNAVAILABLE\nQuery: "+q+"\nReason: public read-only gateway not deployed yet. No result is invented.":
+      "Enter a txid, block, or address to explore.";
+  });
+  // Gateway upgrade path: only operator-configured HTTPS, still unverified
+  // until genesis identity is checked — values labeled accordingly.
+  if(typeof KAT_GATEWAY!=="undefined"&&KAT_GATEWAY){
+    try{
+      var u=new URL(KAT_GATEWAY);
+      if(u.protocol==="https:"){
+        fetch(KAT_GATEWAY.replace(/\/$/,"")+"/api/mempool",{signal:AbortSignal.timeout(8000)})
+          .then(function(r){if(!r.ok)throw new Error("http");return r.json();})
+          .then(function(d){
+            var total=(typeof d.total==="number")?d.total:null;
+            if(total===null)return;
+            document.getElementById("mp-unconfirmed").textContent=String(total);
+            document.getElementById("mp-source").textContent=
+              "Data source: operator-configured gateway — UNVERIFIED until genesis identity check passes.";
+          }).catch(function(){});
+      }
+    }catch(err){}
+  }
+})();
+
+// Home interactions: honest connect, grid/more scroll to tab bar, runes search.
+(function(){
+  var connect=document.getElementById("hm-connect");
+  if(connect)connect.addEventListener("click",function(){
+    document.getElementById("hm-connect-out").textContent=
+      "Wallet connection: UNAVAILABLE / NOT_AUTHORIZED\nNo wallet is connected and none is requested here. A signing workflow must be authorized by the King before any connect flow exists. Never enter a seed phrase on this site.";
+  });
+  function toTabs(){document.querySelector("nav.tabs").scrollIntoView({block:"nearest"});tablist.scrollLeft=0;}
+  var grid=document.getElementById("hm-grid");if(grid)grid.addEventListener("click",toTabs);
+  var more=document.getElementById("nav-more");if(more)more.addEventListener("click",toTabs);
+  document.querySelectorAll("[data-nav]").forEach(function(b){
+    b.addEventListener("click",function(){select(b.getAttribute("data-nav"),true);});
+  });
+  var rs=document.getElementById("hm-runes-search");
+  if(rs)rs.addEventListener("submit",function(e){
+    e.preventDefault();
+    var q=rs.querySelector("input[name=q]").value.trim();
+    document.getElementById("hm-runes-out").textContent=q?
+      "Runes search: UNAVAILABLE\nQuery: "+q+"\nReason: public read-only gateway not deployed yet. Only RTBNXH\u2022GENESIS is in the regtest proof record.":
+      "Enter a rune name to search.";
+  });
+  // Ecosystem mini chart: axes + single proof point, no invented series.
+  var cv=document.getElementById("hm-chart");
+  if(cv){
+    var c=cv.getContext("2d"),W=cv.width,H=cv.height;
+    c.fillStyle="rgba(0,0,0,.35)";c.fillRect(0,0,W,H);
+    c.strokeStyle="#26304a";c.fillStyle="#9aa5bb";c.font="14px system-ui";
+    for(var i=0;i<4;i++){var y=34+i*(H-80)/3;c.beginPath();c.moveTo(56,y);c.lineTo(W-20,y);c.stroke();}
+    c.fillText("height",8,38);c.fillText("time \u2192",W-84,H-12);
+    var px=W-110,py=H-76;
+    c.strokeStyle="#a855f7";c.setLineDash([5,5]);c.beginPath();c.moveTo(56,py);c.lineTo(px,py);c.stroke();c.setLineDash([]);
+    c.fillStyle="#2fbf8f";c.beginPath();c.arc(px,py,7,0,7);c.fill();
+    c.fillStyle="#eef1f8";c.font="700 16px system-ui";
+    c.fillText("121 blocks \u00b7 proof 2026-12-12",px-250,py-16);
+  }
+})();
+// Market tabs: sub-tab switching + honest UNAVAILABLE/NOT_AUTHORIZED actions.
+(function(){
+  function outFor(el){
+    var scope=el.closest(".mk-panel")||el.closest(".mk");
+    return scope?scope.querySelector(".mk-out"):null;
+  }
+  document.querySelectorAll("[data-mk-note]").forEach(function(b){
+    b.addEventListener("click",function(){
+      var out=outFor(b);if(out)out.textContent=b.getAttribute("data-mk-note");
+    });
+  });
+  document.querySelectorAll("[data-mk-range]").forEach(function(s){
+    s.addEventListener("change",function(){
+      var out=outFor(s);
+      if(out)out.textContent="Volume range "+s.value+": UNKNOWN — no market data exists to aggregate. No volume is invented.";
+    });
+  });
+  document.querySelectorAll("section.panel").forEach(function(panel){
+    var subs=panel.querySelectorAll("[data-mksub]");
+    if(!subs.length)return;
+    subs.forEach(function(b){
+      b.addEventListener("click",function(){
+        subs.forEach(function(x){x.setAttribute("aria-selected",x===b?"true":"false");});
+        panel.querySelectorAll("[data-mkpanel]").forEach(function(pn){
+          pn.hidden=pn.getAttribute("data-mkpanel")!==b.getAttribute("data-mksub");
+        });
+      });
+    });
+  });
+})();
+(function(){
+  if(!KAT_GATEWAY)return;
+  var el=document.getElementById("status");
+  try{
+    var u=new URL(KAT_GATEWAY);
+    if(u.protocol!=="https:"){el.textContent="Guardian status: UNKNOWN — gateway config rejected (HTTPS required).";return;}
+  }catch(err){el.textContent="Guardian status: UNKNOWN — gateway config invalid.";return;}
+  fetch(KAT_GATEWAY.replace(/\/$/,"")+"/health",{signal:AbortSignal.timeout(8000)})
+    .then(function(r){if(!r.ok)throw new Error("http "+r.status);return r.json();})
+    .then(function(d){
+      el.textContent="Gateway reachable. Network identity still requires genesis verification before any VERIFIED claim. Chains reported: "+
+        (Array.isArray(d.chains)?d.chains.map(String).join(", "):"unknown");
+    })
+    .catch(function(){el.textContent="Guardian status: UNKNOWN — configured gateway unreachable.";});
+})();
+</script>
+<!-- BEGIN GENERATED NATIVE LION VIEWER JS — via tools/build-website.mjs; do not hand-edit -->
+<script>
+/* Native inline lion viewer — generated by tools/build-website.mjs
+   from data/guardians.json (schema 1.1.0). No iframe, no srcdoc,
+   no sibling file, no WebGL: dimensional 2D canvas lions that
+   render in the single-file mobile preview. Home + Guardians
+   instances share one state; detail panel focus syncs via
+   window.__lionViewerFocus; tap/chip select syncs back through
+   window.__selectLion. Placeholder lions — model pending. */
+(function(){
+"use strict";
+var LIONS=[{"id":"forge","name":"FORGE","part":"Right arm","body":"#9E6633","glow":"#FF801A","angle":0,"rs":5,"re":3.6,"fx":-1.9,"fy":5.6,"fs":0.9,"w0":0.5,"w1":0.62},{"id":"sentinel","name":"SENTINEL","part":"Left arm","body":"#566675","glow":"#33D9FF","angle":72,"rs":5,"re":3.6,"fx":1.9,"fy":5.6,"fs":0.9,"w0":0.57,"w1":0.71},{"id":"pulse","name":"PULSE","part":"Torso","body":"#663880","glow":"#F24DE6","angle":144,"rs":5,"re":3.6,"fx":0,"fy":5.2,"fs":1,"w0":0.38,"w1":0.52},{"id":"nexus","name":"NEXUS","part":"Hips & legs","body":"#338073","glow":"#80FF80","angle":216,"rs":5,"re":3.6,"fx":0,"fy":1.9,"fs":1,"w0":0.27,"w1":0.4},{"id":"sovereign","name":"SOVEREIGN","part":"Head","body":"#212129","glow":"#FFCC40","angle":288,"rs":5,"re":3.6,"fx":0,"fy":8,"fs":0.75,"w0":0.71,"w1":0.83}];
+var DUR=12;
+var state={p:0,target:0,sel:"forge",rot:0,last:0};
+var instances=[];
+function clamp(v,a,b){return v<a?a:v>b?b:v;}
+function ss(a,b,x){var t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t);}
+function lerp(a,b,t){return a+(b-a)*t;}
+function shade(hex,f){var n=parseInt(hex.slice(1),16);
+  var r=clamp(Math.round(((n>>16)&255)*f),0,255),
+      g=clamp(Math.round(((n>>8)&255)*f),0,255),
+      b=clamp(Math.round((n&255)*f),0,255);
+  return "rgb("+r+","+g+","+b+")";}
+function alpha(hex,a){var n=parseInt(hex.slice(1),16);
+  return "rgba("+((n>>16)&255)+","+((n>>8)&255)+","+(n&255)+","+a+")";}
+function statusText(){
+  var s=state.p<=0?"SEPARATE":state.p>=1?"KATORDI ACTIVE":
+    state.target>state.p?"ASSEMBLING":"DISASSEMBLING";
+  var sel=LIONS.filter(function(l){return l.id===state.sel;})[0];
+  return "Native 2D viewer · "+s+" · p="+state.p.toFixed(2)+
+    " · "+(sel?sel.name:"")+" · placeholder lions, model pending";
+}
+function sync(){
+  instances.forEach(function(inst){
+    if(inst.status)inst.status.textContent=statusText();
+    if(inst.slider&&document.activeElement!==inst.slider)
+      inst.slider.value=String(Math.round(state.p*1000));
+    inst.chips.forEach(function(c){
+      c.setAttribute("aria-pressed",
+        c.getAttribute("data-lv-lion")===state.sel?"true":"false");});
+  });
+}
+function select(id,fromViewer){
+  if(!LIONS.some(function(l){return l.id===id;}))return;
+  state.sel=id;sync();
+  if(fromViewer&&window.__selectLion)window.__selectLion(id,false);
+}
+window.__lionViewerFocus=function(id){select(id,false);};
+function lionPos(l){
+  var a=(l.angle-90)*Math.PI/180+state.rot;
+  var shrink=lerp(1,l.re/l.rs,ss(0,.27,state.p));
+  var rx=Math.cos(a)*4.3*shrink, ry=2.7+Math.sin(a)*1.45*shrink;
+  var m=ss(l.w0,l.w1,state.p);
+  return {x:lerp(rx,l.fx,m),y:lerp(ry,l.fy,m),
+    s:lerp(1,l.fs,m),m:m,depth:Math.sin(a)};
+}
+function drawLion(x,sx,sy,s,l,t,m){
+  var dir=sx<x.canvas._cx?1:-1;
+  x.save();
+  x.fillStyle="rgba(0,0,0,.45)";
+  x.beginPath();x.ellipse(sx,sy+s*.95,s*1.05,s*.2,0,0,7);x.fill();
+  x.translate(sx,sy);
+  x.rotate(m*(l.id==="forge"?.45:l.id==="sentinel"?.45:0));
+  x.strokeStyle=shade(l.body,1);x.lineWidth=s*.14;x.lineCap="round";
+  x.beginPath();x.moveTo(-dir*s*.85,-s*.1);
+  x.quadraticCurveTo(-dir*s*1.35,-s*.55,-dir*s*1.15,-s*1.05+Math.sin(t*2)*s*.06);
+  x.stroke();
+  x.fillStyle=l.glow;x.beginPath();
+  x.arc(-dir*s*1.15,-s*1.08+Math.sin(t*2)*s*.06,s*.15,0,7);x.fill();
+  x.fillStyle=shade(l.body,.92);
+  [-.62,-.25,.3,.68].forEach(function(lx){
+    x.fillRect(dir*lx*s-s*.11,s*.32,s*.22,s*.62);
+    x.fillRect(dir*lx*s-s*.13,s*.86,s*.3,s*.13);});
+  var bg=x.createLinearGradient(0,-s*.75,0,s*.55);
+  bg.addColorStop(0,shade(l.body,1.45));bg.addColorStop(.55,l.body);
+  bg.addColorStop(1,shade(l.body,.55));
+  x.fillStyle=bg;x.strokeStyle=alpha(l.glow,.85);x.lineWidth=s*.045;
+  x.beginPath();x.ellipse(0,-s*.08,s*1.02,s*.58,0,0,7);x.fill();x.stroke();
+  x.fillStyle=alpha(l.glow,.9);
+  x.beginPath();x.ellipse(dir*s*.18,-s*.05,s*.3,s*.34,0,0,7);x.fill();
+  x.fillStyle="rgba(255,255,255,.9)";
+  x.beginPath();x.arc(dir*s*.18,-s*.05,s*.12,0,7);x.fill();
+  var hx=dir*s*1.02,hy=-s*.52,hr=s*.52;
+  x.fillStyle=shade(l.body,.95);
+  for(var k=0;k<12;k++){var a=k*Math.PI/6+Math.sin(t*1.4)*.03;
+    x.beginPath();
+    x.moveTo(hx+Math.cos(a)*hr*.82,hy+Math.sin(a)*hr*.82);
+    x.lineTo(hx+Math.cos(a+.26)*hr*1.28,hy+Math.sin(a+.26)*hr*1.28);
+    x.lineTo(hx+Math.cos(a+.52)*hr*.82,hy+Math.sin(a+.52)*hr*.82);
+    x.closePath();x.fill();}
+  x.strokeStyle=l.glow;x.lineWidth=s*.06;
+  x.beginPath();x.arc(hx,hy,hr*.92,0,7);x.stroke();
+  var fg=x.createRadialGradient(hx-hr*.3,hy-hr*.35,hr*.1,hx,hy,hr);
+  fg.addColorStop(0,shade(l.body,1.5));fg.addColorStop(1,l.body);
+  x.fillStyle=fg;x.beginPath();x.arc(hx,hy,hr*.78,0,7);x.fill();
+  x.fillStyle=shade(l.body,.95);
+  [-1,1].forEach(function(e){
+    x.beginPath();
+    x.moveTo(hx+e*hr*.55,hy-hr*.62);x.lineTo(hx+e*hr*.82,hy-hr*1.08);
+    x.lineTo(hx+e*hr*.18,hy-hr*.82);x.closePath();x.fill();});
+  x.fillStyle=l.glow;x.shadowColor=l.glow;x.shadowBlur=s*.22;
+  [-1,1].forEach(function(e){
+    x.beginPath();x.arc(hx+e*hr*.3,hy-hr*.12,hr*.1,0,7);x.fill();});
+  x.shadowBlur=0;
+  x.fillStyle=shade(l.body,1.35);
+  x.beginPath();x.ellipse(hx,hy+hr*.34,hr*.4,hr*.27,0,0,7);x.fill();
+  x.fillStyle="#14100c";
+  x.beginPath();x.ellipse(hx,hy+hr*.22,hr*.13,hr*.09,0,0,7);x.fill();
+  x.strokeStyle="rgba(10,8,6,.8)";x.lineWidth=s*.035;
+  x.beginPath();x.moveTo(hx,hy+hr*.3);x.lineTo(hx,hy+hr*.46);
+  x.moveTo(hx,hy+hr*.46);
+  x.quadraticCurveTo(hx-hr*.16,hy+hr*.58,hx-hr*.3,hy+hr*.5);
+  x.moveTo(hx,hy+hr*.46);
+  x.quadraticCurveTo(hx+hr*.16,hy+hr*.58,hx+hr*.3,hy+hr*.5);
+  x.stroke();
+  x.restore();
+  x.save();x.textAlign="center";
+  if(state.sel===l.id){x.strokeStyle=l.glow;x.lineWidth=2.5;
+    x.beginPath();x.arc(sx,sy-s*.25,s*1.55,0,7);x.stroke();}
+  x.font="700 "+Math.max(10,s*.34)+"px system-ui,sans-serif";
+  x.fillStyle="#e8ecf3";x.fillText(l.name,sx,sy+s*1.42);
+  x.font="500 "+Math.max(8,s*.25)+"px system-ui,sans-serif";
+  x.fillStyle=l.glow;x.fillText(l.part.toUpperCase(),sx,sy+s*1.72);
+  x.restore();
+}
+function draw(inst,t){
+  var c=inst.canvas,x=inst.ctx;
+  if(!x)return;
+  var w=c.clientWidth,h=c.clientHeight;
+  if(!w||!h)return;
+  var dpr=Math.min(window.devicePixelRatio||1,2);
+  if(c.width!==Math.round(w*dpr)||c.height!==Math.round(h*dpr)){
+    c.width=Math.round(w*dpr);c.height=Math.round(h*dpr);}
+  x.setTransform(dpr,0,0,dpr,0,0);
+  var bg=x.createLinearGradient(0,0,0,h);
+  bg.addColorStop(0,"#11182a");bg.addColorStop(.6,"#0b0e14");
+  bg.addColorStop(1,"#070a10");
+  x.fillStyle=bg;x.fillRect(0,0,w,h);
+  var scale=Math.min(w/11.4,h/10.8),cx=w/2,ground=h*.96;
+  x.canvas._cx=cx;
+  x.strokeStyle="rgba(120,150,200,.16)";x.lineWidth=1;
+  for(var gy=0;gy<=5;gy++){var yy=ground-gy*scale*1.7;
+    x.beginPath();x.moveTo(0,yy);x.lineTo(w,yy);x.stroke();}
+  x.strokeStyle="rgba(232,184,74,"+(.3*(1-ss(0,.5,state.p)))+")";
+  x.lineWidth=1.6;x.beginPath();
+  x.ellipse(cx,ground-2.7*scale,4.3*scale,1.45*scale,0,0,7);x.stroke();
+  var qs=LIONS.map(function(l){
+    var pp=lionPos(l);
+    return {l:l,sx:cx+pp.x*scale,sy:ground-pp.y*scale,
+      s:scale*.92*pp.s,m:pp.m,z:pp.depth*(1-pp.m)};});
+  inst.scr=qs.map(function(q){return [q.sx,q.sy,q.s*1.5,q.l.id];});
+  var lk=ss(.83,.96,state.p);
+  if(lk>.01){
+    x.save();x.globalAlpha=lk;
+    x.strokeStyle="rgba(255,204,64,.85)";x.lineWidth=2.5;x.beginPath();
+    ["sovereign","forge","pulse","sentinel","nexus"].forEach(function(id,j){
+      var q=qs.filter(function(v){return v.l.id===id;})[0];
+      if(j===0)x.moveTo(q.sx,q.sy);else x.lineTo(q.sx,q.sy);});
+    x.stroke();
+    x.font="800 "+Math.max(13,scale*.5)+"px system-ui,sans-serif";
+    x.textAlign="center";x.fillStyle="#ffcc40";
+    var sov=qs.filter(function(v){return v.l.id==="sovereign";})[0];
+    x.fillText("KATORDI",cx,Math.max(24,sov.sy-scale*2.1));
+    x.restore();
+  }
+  qs.slice().sort(function(a,b){return a.z-b.z;}).forEach(function(q){
+    drawLion(x,q.sx,q.sy,q.s,q.l,t,q.m);});
+}
+function frame(ts){
+  requestAnimationFrame(frame);
+  var t=ts/1000,dt=state.last?Math.min(.05,t-state.last):0;
+  state.last=t;
+  if(state.p!==state.target){
+    var step=dt/DUR;
+    state.p+=Math.sign(state.target-state.p)*
+      Math.min(Math.abs(state.target-state.p),step);
+    sync();
+  }
+  instances.forEach(function(inst){
+    try{draw(inst,t);}catch(e){}});
+}
+document.querySelectorAll("[data-lion-viewer]").forEach(function(rootEl){
+  var canvas=rootEl.querySelector(".lv-canvas");
+  var inst={root:rootEl,canvas:canvas,ctx:null,scr:[],
+    status:rootEl.querySelector('[data-lv="status"]'),
+    slider:rootEl.querySelector('[data-lv="slider"]'),
+    chips:Array.prototype.slice.call(
+      rootEl.querySelectorAll("[data-lv-lion]"))};
+  try{inst.ctx=canvas.getContext("2d");}catch(e){inst.ctx=null;}
+  if(!inst.ctx&&inst.status)
+    inst.status.textContent="Native 2D viewer unavailable in this browser — lion cards above still select each Guardian.";
+  var fuse=rootEl.querySelector('[data-lv="fuse"]');
+  var rev=rootEl.querySelector('[data-lv="reverse"]');
+  if(fuse)fuse.addEventListener("click",function(){state.target=1;sync();});
+  if(rev)rev.addEventListener("click",function(){state.target=0;sync();});
+  if(inst.slider)inst.slider.addEventListener("input",function(e){
+    state.p=state.target=clamp(Number(e.target.value)/1000,0,1);sync();});
+  inst.chips.forEach(function(chip){
+    chip.addEventListener("click",function(){
+      select(chip.getAttribute("data-lv-lion"),true);});});
+  var drag=null;
+  canvas.addEventListener("pointerdown",function(e){
+    drag={x:e.clientX,y:e.clientY,moved:0};});
+  canvas.addEventListener("pointermove",function(e){
+    if(!drag)return;
+    var dx=e.clientX-drag.x;
+    drag.moved+=Math.abs(dx);drag.x=e.clientX;
+    if(drag.moved>6)state.rot+=dx*.005;});
+  canvas.addEventListener("pointerup",function(e){
+    if(!drag)return;
+    var wasDrag=drag.moved>10;drag=null;
+    if(wasDrag)return;
+    var r=canvas.getBoundingClientRect();
+    var px=e.clientX-r.left,py=e.clientY-r.top,best=null,bd=1e18;
+    inst.scr.forEach(function(q){
+      var dx=px-q[0],dy=py-q[1],d=dx*dx+dy*dy;
+      if(d<bd&&d<q[2]*q[2]*2.6){bd=d;best=q[3];}});
+    if(best)select(best,true);
+  });
+  canvas.addEventListener("pointercancel",function(){drag=null;});
+  instances.push(inst);
+});
+var start=(location.hash.match(/^#guardians\/([a-z]+)$/)||[])[1];
+if(start&&LIONS.some(function(l){return l.id===start;}))state.sel=start;
+window.__lionViewer={state:state,instances:instances,
+  focus:window.__lionViewerFocus};
+sync();
+requestAnimationFrame(frame);
+})();
+</script>
+<!-- END GENERATED NATIVE LION VIEWER JS -->
+
+</body></html>
