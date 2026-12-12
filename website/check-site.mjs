@@ -65,6 +65,18 @@ const checks=[
  ['forge multi mint',idx.includes('Runes + Inscriptions')&&idx.includes('Multi-Mint')],
  ['forge order history honest',idx.includes('Order History')&&idx.includes('no orders are created')],
  ['forge no copied brand refs',!idx.toLowerCase().includes('unisat')],
+ ['runes markets layout',idx.includes('Runes Markets')&&idx.includes('List Assets')&&idx.includes('data-mk-range')],
+ ['runes rank badge avatar verified',idx.includes('mk-rank gold')&&idx.includes('mk-ava')&&idx.includes('mk-check')&&idx.includes('RTBNXH•GENESIS')],
+ ['runes volume honest',idx.includes('NOT LISTED · no market')&&idx.includes('Empty state is honest')],
+ ['marketplace new cards placeholders',idx.includes('mk-newrow')&&idx.includes('Floor: NOT LISTED')&&idx.includes('placeholder art')],
+ ['marketplace rankings subtabs',idx.includes('data-mksub="rankings"')&&idx.includes('data-mksub="new"')&&idx.includes('data-mksub="names"')],
+ ['marketplace rank badges',idx.includes('mk-rank silver')&&idx.includes('mk-rank bronze')&&idx.includes('Floor: UNKNOWN')],
+ ['marketplace fees retained',idx.includes('1.5% buyer side')&&idx.includes('Etch 25 KAT')&&idx.includes('regtest approved')],
+ ['marketplace no fake data',idx.includes('No fake collections, floors, prices, or volumes')],
+ ['ordinals rankings honest empty',idx.includes('Ordinals Markets')&&idx.includes('0 inscriptions')&&idx.includes('No collections exist to rank')],
+ ['market actions honest',idx.includes('data-mk-note')&&idx.includes('List Assets: NOT_AUTHORIZED')&&idx.includes('No volume is invented')],
+ ['market 8ie8ie naming',idx.includes('8IE8IE Engine')&&!idx.includes('A.I.E.')],
+ ['market no copied brand refs',!idx.toLowerCase().includes('unisat')],
  ['no doom scroll layout',idx.includes('overflow:hidden')&&idx.includes('.panel[hidden]')],
 ];
 let fail=0;for(const[n,ok]of checks){console.log((ok?'ok ':'FAIL ')+n);if(!ok)fail++}

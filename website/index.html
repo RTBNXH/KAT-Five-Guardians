@@ -235,6 +235,58 @@ th{color:var(--gold);font-size:12px;letter-spacing:.1em}
 .fg-opt b{font-size:19px}.fg-opt p{color:#9aa5bb;margin:6px 0 0}
 .fg-combo{background:#141414;border:1px solid #2c2c2c;border-radius:18px;padding:18px;margin-top:16px}
 .fg-combo h3{margin:0 0 12px;font-size:20px}
+/* Market tabs — Runes/Marketplace/Ordinals rankings layout, KAT/8IE8IE branding */
+.mk{background:#050505;border:1px solid #241a08;border-radius:20px;padding:16px;margin-top:6px}
+.mk-title{font-size:clamp(30px,7vw,40px);font-weight:900;margin:4px 0 16px}
+.mk-search{display:flex;flex-wrap:wrap;gap:0}
+.mk-search input{flex:1;background:#101010;border:1px solid #3a3a3a;border-radius:10px 0 0 10px;padding:15px;font-size:17px}
+.mk-search>button{flex:0 0 58px;background:#1c1c1c;border:1px solid #3a3a3a;border-left:0;border-radius:0 10px 10px 0;color:#fff;font-size:19px;cursor:pointer}
+.mk-search .out{flex:1 1 100%;margin-top:10px}
+.mk-actions{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:14px}
+.mk-actions.three{grid-template-columns:1fr 1fr 1fr}
+.mk-btn{background:#171717;border:1px solid #3a3a3a;color:#eef1f8;border-radius:10px;font:inherit;font-size:17px;font-weight:700;padding:15px 8px;cursor:pointer}
+.mk-btn.gold{background:linear-gradient(90deg,#f5c04a,#e07b24);border-color:#e07b24;color:#1a1200;font-weight:900}
+.mk-out{margin-top:14px}
+.mk-table{margin-top:16px;border:1px solid #262626;border-radius:14px;overflow:hidden}
+.mk-head,.mk-row{display:grid;grid-template-columns:38px 1fr auto;align-items:center;gap:10px;padding:12px 14px}
+.mk-head{background:#161616;color:#9aa5bb;font-size:15px}
+.mk-head .vol{display:flex;align-items:center;gap:8px}
+.mk-head select{width:auto;background:#0a0a0a;border:1px solid #3a3a3a;border-radius:8px;padding:6px 8px;font-size:15px;color:#eef1f8}
+.mk-row{border-top:1px solid #222;background:#0a0a0a}
+.mk-rank{width:30px;height:30px;display:grid;place-items:center;font-weight:900;font-size:14px;color:#1a1200;background:#3a3a3a;clip-path:polygon(50% 0,90% 25%,90% 75%,50% 100%,10% 75%,10% 25%)}
+.mk-rank.gold{background:linear-gradient(160deg,#ffe9b0,#e8a81c)}
+.mk-rank.silver{background:linear-gradient(160deg,#f2f4f8,#9aa5bb)}
+.mk-rank.bronze{background:linear-gradient(160deg,#f0b27a,#b4652a)}
+.mk-rank.plain{background:#262626;color:#c9cfdd}
+.mk-item{display:flex;align-items:center;gap:12px;min-width:0}
+.mk-ava{flex:0 0 48px;width:48px;height:48px;border-radius:50%;display:grid;place-items:center;font-weight:900;color:#fff;background:radial-gradient(circle at 35% 30%,#ffb03a,#c2410c)}
+.mk-ava.cyan{background:radial-gradient(circle at 35% 30%,#25d6e8,#155e75)}
+.mk-ava.red{background:radial-gradient(circle at 35% 30%,#ff6b72,#991b1b)}
+.mk-name{font-weight:800;font-size:17px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mk-check{display:inline-grid;place-items:center;width:18px;height:18px;border-radius:50%;background:#2563eb;color:#fff;font-size:11px;font-weight:900;vertical-align:2px;margin-left:4px}
+.mk-sub{color:#9aa5bb;font-size:14px}
+.mk-vol{text-align:right;font-variant-numeric:tabular-nums}
+.mk-vol b{font-size:16px}.mk-vol small{display:block;color:#9aa5bb;font-size:13px}
+.mk-empty{border-top:1px solid #222;background:#0a0a0a;padding:26px 16px;text-align:center;color:#9aa5bb}
+.mk-empty b{color:#e8b84a}
+.mk-page{display:flex;justify-content:center;align-items:center;gap:22px;margin-top:18px;font-size:17px;color:#c9cfdd}
+.mk-page button{background:none;border:0;color:#9aa5bb;font:inherit;font-size:22px;cursor:pointer;padding:6px 10px}
+.mk-page strong{color:#f5a623}
+.mk-newrow{display:flex;gap:12px;overflow-x:auto;padding-bottom:6px;scrollbar-width:none}
+.mk-newrow::-webkit-scrollbar{display:none}
+.mk-newcard{position:relative;flex:0 0 240px;height:190px;border-radius:16px;overflow:hidden;border:1px solid #333;text-align:left;color:#fff;font:inherit;cursor:pointer;padding:0}
+.mk-newcard .art{position:absolute;inset:0;display:grid;place-items:center;font-size:54px;font-weight:900;text-shadow:0 2px 10px rgba(0,0,0,.6)}
+.mk-newcard .new{position:absolute;top:0;left:0;background:rgba(0,0,0,.65);border-radius:0 0 10px 0;padding:5px 12px;font-size:14px;font-weight:700}
+.mk-newcard .meta{position:absolute;left:0;right:0;bottom:0;padding:26px 14px 12px;background:linear-gradient(transparent,rgba(0,0,0,.88))}
+.mk-newcard .meta b{font-size:18px;display:block}
+.mk-newcard .meta small{color:#c9cfdd;font-size:14px}
+.mk-subtabs{display:flex;gap:26px;overflow-x:auto;border-bottom:1px solid #2a2a2a;margin-top:10px;scrollbar-width:none}
+.mk-subtabs::-webkit-scrollbar{display:none}
+.mk-subtabs button{flex:0 0 auto;background:none;border:0;border-bottom:3px solid transparent;color:#d7dce8;font:inherit;font-size:20px;font-weight:700;padding:12px 2px;cursor:pointer;white-space:nowrap}
+.mk-subtabs button[aria-selected=true]{color:#f5a623;border-bottom-color:#f5a623}
+.mk-panel[hidden]{display:none}
+.mk-note{color:#9aa5bb;font-size:14px;margin-top:14px}
+@media(max-width:560px){.mk-actions.three{grid-template-columns:1fr 1fr}.mk-actions.three .gold{grid-column:1/-1}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style></head><body>
 <header><div class="bar"><div class="logo">8<b>IE</b>8<b>IE</b> ENGINE</div><div class="hstat">REGTEST PROOF · MAINNET NOT LIVE</div></div></header>
@@ -484,28 +536,79 @@ Visual assembly: try it in the Inscriptions tab viewer.</div>
 </section>
 
 <section class="panel" role="tabpanel" id="panel-ordinals" aria-labelledby="tab-ordinals" hidden>
-<h2><span>Ordinals</span> on KAT</h2>
-<p class="sub">NEXUS indexes Ordinals on the KAT chain: inscription discovery, parent-child provenance, ownership verification. An inscription ID existing does not prove current ownership — ownership states are VERIFIED, UNVERIFIED, UNAVAILABLE, STALE, or CONFLICTING, always with source and time.</p>
-<form class="lookup" data-lookup="Ordinals">
-<label>Inscription ID or sat number<input name="q" autocomplete="off" placeholder="inscription id"></label>
-<button class="btn hot" type="submit">Look up</button>
+<div class="mk">
+<h2 class="mk-title">Ordinals Markets</h2>
+<div class="mk-subtabs" role="tablist" aria-label="Ordinals market views">
+<button type="button" role="tab" data-mksub="rankings" aria-selected="true">Rankings</button>
+<button type="button" role="tab" data-mksub="new" aria-selected="false">New</button>
+<button type="button" role="tab" data-mksub="names" aria-selected="false">Names</button>
+</div>
+
+<div class="mk-panel" data-mkpanel="rankings">
+<form class="mk-search" data-lookup="Ordinals" style="margin-top:16px">
+<input name="q" autocomplete="off" placeholder="Search by name, inscription ID, or sat" aria-label="Search ordinals by name, inscription ID, or sat">
+<button type="submit" aria-label="Search">&#128269;</button>
 <div class="out" aria-live="polite"></div>
 </form>
-<p class="sub" style="margin-top:16px">Indexer status: UNKNOWN here — public gateway not deployed yet. Local regtest ord synced at height 121 on 2026-12-12.</p>
+<div class="mk-actions three">
+<button class="mk-btn" type="button" data-mk-note="Apply filters: UNAVAILABLE — no public gateway, so no live collection data exists to filter. Nothing was applied.">Apply</button>
+<button class="mk-btn" type="button" data-mk-note="Activity: UNAVAILABLE — no marketplace API is deployed publicly. No trades, floors, or volumes are invented.">Activity &rsaquo;</button>
+<button class="mk-btn gold" type="button" data-mk-note="List: NOT_AUTHORIZED — listing requires a signing workflow the King has not authorized yet. No listing was created.">List &#8964;</button>
+</div>
+<div class="out mk-out" aria-live="polite"></div>
+<div class="mk-table">
+<div class="mk-head"><span>#</span><span>Collection</span><span class="vol">Volume <select data-mk-range aria-label="Volume range"><option>30d</option><option>7d</option><option>24h</option></select></span></div>
+<div class="mk-empty"><b>0 inscriptions</b> in the regtest proof 2026-12-12 (ord synced at height 121).<br>No collections exist to rank yet — floor and volume are <b>UNKNOWN</b>, never invented.<br>Live indexer status: UNKNOWN here — public gateway not deployed yet.</div>
+</div>
+<div class="mk-page"><button type="button" data-mk-note="Pagination: only one page — 0 proof collections." aria-label="Previous page">&lsaquo;</button><span><strong>1</strong> / 1</span><button type="button" data-mk-note="Pagination: only one page — 0 proof collections." aria-label="Next page">&rsaquo;</button></div>
+</div>
+
+<div class="mk-panel" data-mkpanel="new" hidden>
+<div class="mk-empty" style="border:1px solid #262626;border-radius:14px;margin-top:16px"><b>No new collections.</b><br>The Five Guardians Tier A viewer (4,529 B) is a local build in the Inscriptions tab — it is not inscribed on the KAT regtest proof chain, so it is not listed here as a collection.</div>
+<div class="mk-actions"><button class="mk-btn" type="button" data-goto="inscriptions">Open Inscription Viewer</button><button class="mk-btn gold" type="button" data-goto="forge">Inscribe in Forge</button></div>
+<div class="out mk-out" aria-live="polite"></div>
+</div>
+
+<div class="mk-panel" data-mkpanel="names" hidden>
+<div class="fg-names">
+<button class="fg-name" type="button" data-mk-note="Name: kat — availability UNKNOWN, no public gateway. No claim was made. Signing: NOT_AUTHORIZED."><b>kat</b><span>View details</span></button>
+<button class="fg-name" type="button" data-mk-note="Name: rtbnxh — availability UNKNOWN, no public gateway. No claim was made. Signing: NOT_AUTHORIZED."><b>rtbnxh</b><span>View details</span></button>
+<button class="fg-name" type="button" data-mk-note="Name: katordi — availability UNKNOWN, no public gateway. No claim was made. Signing: NOT_AUTHORIZED."><b>katordi</b><span>View details</span></button>
+<button class="fg-name" type="button" data-mk-note="Name: 8ie8ie — availability UNKNOWN, no public gateway. No claim was made. Signing: NOT_AUTHORIZED."><b>8ie8ie</b><span>View details</span></button>
+</div>
+<div class="out mk-out" aria-live="polite"></div>
+</div>
+
+<p class="mk-note">NEXUS indexes Ordinals on KAT: inscription discovery, parent-child provenance, ownership verification. An inscription ID existing does not prove current ownership — states are VERIFIED, UNVERIFIED, UNAVAILABLE, STALE, or CONFLICTING, always with source and time. 8IE8IE Engine · regtest proof 2026-12-12 · Mainnet not live.</p>
+</div>
 </section>
 
 <section class="panel" role="tabpanel" id="panel-runes" aria-labelledby="tab-runes" hidden>
-<h2><span>Runes</span> on KAT</h2>
-<p class="sub">Rune etchings, balances, and provenance, indexed by NEXUS. Etching happens in the Forge tab — preparation only until a signing workflow is authorized.</p>
-<form class="lookup" data-lookup="Runes">
-<label>Rune name or ID<input name="q" autocomplete="off" placeholder="e.g. RTBNXH•GENESIS"></label>
-<button class="btn hot" type="submit">Look up</button>
+<div class="mk">
+<h2 class="mk-title">Runes Markets</h2>
+<form class="mk-search" data-lookup="Runes">
+<input name="q" autocomplete="off" placeholder="Search by name" aria-label="Search runes by name">
+<button type="submit" aria-label="Search">&#128269;</button>
 <div class="out" aria-live="polite"></div>
 </form>
-<h2 style="margin-top:26px">Indexed runes <span>regtest proof 2026-12-12</span></h2>
-<table><tr><th>Rune</th><th>ID</th><th>Environment</th></tr>
-<tr><td>RTBNXH•GENESIS</td><td>1:0</td><td>Regtest — rebuilt chain, not mainnet</td></tr></table>
-<p class="sub" style="margin-top:12px">Live rune list: UNKNOWN here — public gateway not deployed yet. The table above is the dated proof record, not a live feed.</p>
+<div class="mk-actions">
+<button class="mk-btn" type="button" data-mk-note="Activity: UNAVAILABLE — no marketplace API is deployed publicly. No trades or volumes are invented.">Activity &rsaquo;</button>
+<button class="mk-btn gold" type="button" data-mk-note="List Assets: NOT_AUTHORIZED — listing requires a signing workflow the King has not authorized yet. No listing was created.">List Assets &#8964;</button>
+</div>
+<div class="out mk-out" aria-live="polite"></div>
+<div class="mk-table">
+<div class="mk-head"><span>#</span><span>Name</span><span class="vol">Volume <select data-mk-range aria-label="Volume range"><option>30d</option><option>7d</option><option>24h</option></select></span></div>
+<div class="mk-row">
+<span class="mk-rank gold" aria-label="Rank 1">1</span>
+<span class="mk-item"><span class="mk-ava" aria-hidden="true">RG</span><span><span class="mk-name">RTBNXH•GENESIS</span><span class="mk-check" title="Verified in regtest proof record" aria-label="Verified in regtest proof record">&#10003;</span><span class="mk-sub" style="display:block">1:0 · regtest proof 2026-12-12</span></span></span>
+<span class="mk-vol"><b>UNKNOWN</b><small>NOT LISTED · no market</small></span>
+</div>
+<div class="mk-empty">Only verified proof runes are listed. Live rune index: <b>UNAVAILABLE</b> — public gateway not deployed yet.<br>Empty state is honest: no other runes, volumes, or prices are invented.</div>
+</div>
+<div class="mk-page"><button type="button" data-mk-note="Pagination: only one page — 1 proof rune." aria-label="Previous page">&lsaquo;</button><span><strong>1</strong> / 1</span><button type="button" data-mk-note="Pagination: only one page — 1 proof rune." aria-label="Next page">&rsaquo;</button></div>
+<p class="mk-note">Rune etchings, balances, and provenance are indexed by NEXUS. Etching happens in the Forge tab — preparation only until a signing workflow is authorized. The row above is the dated proof record, not a live feed. 8IE8IE Engine · Mainnet not live.</p>
+<div class="mk-actions"><button class="mk-btn" type="button" data-goto="forge">Etch in Forge</button><button class="mk-btn" type="button" data-goto="explorer">Open Explorer</button></div>
+</div>
 </section>
 
 <section class="panel" role="tabpanel" id="panel-inscriptions" aria-labelledby="tab-inscriptions" hidden>
@@ -683,15 +786,90 @@ Visual assembly: try it in the Inscriptions tab viewer.</div>
 </section>
 
 <section class="panel" role="tabpanel" id="panel-marketplace" aria-labelledby="tab-marketplace" hidden>
-<h2>KAT <span>Marketplace</span></h2>
-<p class="sub">Functional pieces, creator royalties, honest listings. Marketplace data source is not publicly deployed yet — no listings are shown rather than fake ones.</p>
-<div class="grid">
-<div class="card"><h3>Listings</h3><p>UNKNOWN — marketplace API unverified / not deployed publicly.</p></div>
-<div class="card"><h3>Creator royalties</h3><p>0–10%, default 5% (regtest-approved fee schedule).</p></div>
-<div class="card"><h3>Marketplace fee</h3><p>1.5% buyer side. Listing and delisting free.</p></div>
-<div class="card"><h3>Etch / inscribe</h3><p>Etch 25 KAT · inscribe 5 KAT · launchpad collection 50 KAT (regtest schedule).</p></div>
+<div class="mk">
+<h2 class="mk-title">KAT Marketplace</h2>
+<div class="mk-newrow" aria-label="New placeholder collections">
+<button class="mk-newcard" type="button" data-goto="inscriptions">
+<span class="art" style="background:radial-gradient(300px 200px at 50% 20%,rgba(232,50,58,.55),transparent),linear-gradient(160deg,#1a0b2e,#0b1020)" aria-hidden="true">FG</span>
+<span class="new">New</span>
+<span class="meta"><b>Five Guardians Viewer</b><small>Floor: NOT LISTED · placeholder art</small></span>
+</button>
+<button class="mk-newcard" type="button" data-goto="katordi">
+<span class="art" style="background:radial-gradient(300px 200px at 50% 20%,rgba(37,214,232,.5),transparent),linear-gradient(160deg,#08202b,#0b1020)" aria-hidden="true">K</span>
+<span class="new">New</span>
+<span class="meta"><b>Katordi</b><small>Floor: NOT LISTED · placeholder art</small></span>
+</button>
+<button class="mk-newcard" type="button" data-goto="guardians">
+<span class="art" style="background:radial-gradient(300px 200px at 50% 20%,rgba(232,184,74,.5),transparent),linear-gradient(160deg,#2e1c08,#0b1020)" aria-hidden="true">KAT</span>
+<span class="new">New</span>
+<span class="meta"><b>KAT Emblem</b><small>Floor: NOT LISTED · placeholder art</small></span>
+</button>
 </div>
-<p class="sub" style="margin-top:14px">No price, listing, or return claims. Pieces are minted/bought — never claimed free.</p>
+
+<div class="mk-subtabs" role="tablist" aria-label="Marketplace views">
+<button type="button" role="tab" data-mksub="rankings" aria-selected="true">Rankings</button>
+<button type="button" role="tab" data-mksub="new" aria-selected="false">New</button>
+<button type="button" role="tab" data-mksub="names" aria-selected="false">Names</button>
+</div>
+
+<div class="mk-panel" data-mkpanel="rankings">
+<form class="mk-search" data-lookup="Marketplace" style="margin-top:16px">
+<input name="q" autocomplete="off" placeholder="Search by name" aria-label="Search marketplace by name">
+<button type="submit" aria-label="Search">&#128269;</button>
+<div class="out" aria-live="polite"></div>
+</form>
+<div class="mk-actions three">
+<button class="mk-btn" type="button" data-mk-note="Apply filters: UNAVAILABLE — no public gateway, so no live listing data exists to filter. Nothing was applied.">Apply</button>
+<button class="mk-btn" type="button" data-mk-note="Activity: UNAVAILABLE — marketplace API not deployed publicly. No sales or volumes are invented.">Activity &rsaquo;</button>
+<button class="mk-btn gold" type="button" data-mk-note="List: NOT_AUTHORIZED — listing requires a signing workflow the King has not authorized yet. No listing was created.">List &#8964;</button>
+</div>
+<div class="out mk-out" aria-live="polite"></div>
+<div class="mk-table">
+<div class="mk-head"><span>#</span><span>Collection</span><span class="vol">Volume <select data-mk-range aria-label="Volume range"><option>30d</option><option>7d</option><option>24h</option></select></span></div>
+<div class="mk-row">
+<span class="mk-rank gold" aria-label="Rank 1">1</span>
+<span class="mk-item"><span class="mk-ava red" aria-hidden="true">FG</span><span><span class="mk-name">Five Guardians Viewer</span><span class="mk-check" title="Verified local build, not a market listing" aria-label="Verified local build, not a market listing">&#10003;</span><span class="mk-sub" style="display:block">Floor: UNKNOWN · placeholder, not listed</span></span></span>
+<span class="mk-vol"><b>UNKNOWN</b><small>NOT LISTED</small></span>
+</div>
+<div class="mk-row">
+<span class="mk-rank silver" aria-label="Rank 2">2</span>
+<span class="mk-item"><span class="mk-ava cyan" aria-hidden="true">K</span><span><span class="mk-name">Katordi</span><span class="mk-sub" style="display:block">Floor: UNKNOWN · placeholder, not listed</span></span></span>
+<span class="mk-vol"><b>UNKNOWN</b><small>NOT LISTED</small></span>
+</div>
+<div class="mk-row">
+<span class="mk-rank bronze" aria-label="Rank 3">3</span>
+<span class="mk-item"><span class="mk-ava" aria-hidden="true">KAT</span><span><span class="mk-name">KAT Emblem</span><span class="mk-sub" style="display:block">Floor: UNKNOWN · placeholder, not listed</span></span></span>
+<span class="mk-vol"><b>UNKNOWN</b><small>NOT LISTED</small></span>
+</div>
+<div class="mk-empty">Placeholder rows show the layout only. <b>No fake collections, floors, prices, or volumes</b> — marketplace data source is not publicly deployed yet.</div>
+</div>
+<div class="mk-page"><button type="button" data-mk-note="Pagination: only one page — placeholder rows only." aria-label="Previous page">&lsaquo;</button><span><strong>1</strong> / 1</span><button type="button" data-mk-note="Pagination: only one page — placeholder rows only." aria-label="Next page">&rsaquo;</button></div>
+</div>
+
+<div class="mk-panel" data-mkpanel="new" hidden>
+<div class="mk-empty" style="border:1px solid #262626;border-radius:14px;margin-top:16px"><b>Nothing newly listed.</b><br>New cards above are labeled placeholders. Live listings: UNKNOWN — marketplace API unverified / not deployed publicly.</div>
+<div class="out mk-out" aria-live="polite"></div>
+</div>
+
+<div class="mk-panel" data-mkpanel="names" hidden>
+<div class="fg-names">
+<button class="fg-name" type="button" data-mk-note="Name: kat — availability UNKNOWN, no public gateway. No claim was made. Signing: NOT_AUTHORIZED."><b>kat</b><span>View details</span></button>
+<button class="fg-name" type="button" data-mk-note="Name: rtbnxh — availability UNKNOWN, no public gateway. No claim was made. Signing: NOT_AUTHORIZED."><b>rtbnxh</b><span>View details</span></button>
+<button class="fg-name" type="button" data-mk-note="Name: katordi — availability UNKNOWN, no public gateway. No claim was made. Signing: NOT_AUTHORIZED."><b>katordi</b><span>View details</span></button>
+<button class="fg-name" type="button" data-mk-note="Name: 8ie8ie — availability UNKNOWN, no public gateway. No claim was made. Signing: NOT_AUTHORIZED."><b>8ie8ie</b><span>View details</span></button>
+</div>
+<div class="out mk-out" aria-live="polite"></div>
+</div>
+
+<h2 style="margin-top:26px">Fees <span>regtest approved</span></h2>
+<div class="grid">
+<div class="card"><h3>Marketplace fee</h3><p>1.5% buyer side. Listing and delisting free.</p></div>
+<div class="card"><h3>Creator royalties</h3><p>0–10%, default 5% (regtest-approved fee schedule).</p></div>
+<div class="card"><h3>Etch / inscribe</h3><p>Etch 25 KAT · inscribe 5 KAT · launchpad collection 50 KAT (regtest schedule).</p></div>
+<div class="card"><h3>AMM swap</h3><p>0.3% — 0.25% to LPs, 0.05% treasury (regtest schedule, mechanism not live).</p></div>
+</div>
+<p class="mk-note">Functional pieces, creator royalties, honest listings. No price, listing, or return claims. Pieces are minted/bought — never claimed free. 8IE8IE Engine · Mainnet not live.</p>
+</div>
 </section>
 
 <section class="panel" role="tabpanel" id="panel-command" aria-labelledby="tab-command" hidden>
@@ -1017,6 +1195,36 @@ document.querySelectorAll("form[data-lookup]").forEach(function(f){
     c.fillStyle="#eef1f8";c.font="700 16px system-ui";
     c.fillText("121 blocks \u00b7 proof 2026-12-12",px-250,py-16);
   }
+})();
+// Market tabs: sub-tab switching + honest UNAVAILABLE/NOT_AUTHORIZED actions.
+(function(){
+  function outFor(el){
+    var scope=el.closest(".mk-panel")||el.closest(".mk");
+    return scope?scope.querySelector(".mk-out"):null;
+  }
+  document.querySelectorAll("[data-mk-note]").forEach(function(b){
+    b.addEventListener("click",function(){
+      var out=outFor(b);if(out)out.textContent=b.getAttribute("data-mk-note");
+    });
+  });
+  document.querySelectorAll("[data-mk-range]").forEach(function(s){
+    s.addEventListener("change",function(){
+      var out=outFor(s);
+      if(out)out.textContent="Volume range "+s.value+": UNKNOWN — no market data exists to aggregate. No volume is invented.";
+    });
+  });
+  document.querySelectorAll("section.panel").forEach(function(panel){
+    var subs=panel.querySelectorAll("[data-mksub]");
+    if(!subs.length)return;
+    subs.forEach(function(b){
+      b.addEventListener("click",function(){
+        subs.forEach(function(x){x.setAttribute("aria-selected",x===b?"true":"false");});
+        panel.querySelectorAll("[data-mkpanel]").forEach(function(pn){
+          pn.hidden=pn.getAttribute("data-mkpanel")!==b.getAttribute("data-mksub");
+        });
+      });
+    });
+  });
 })();
 (function(){
   if(!KAT_GATEWAY)return;
