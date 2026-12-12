@@ -1,15 +1,31 @@
 import {readFileSync,existsSync} from 'node:fs';
+import {createHash} from 'node:crypto';
 const idx=readFileSync(new URL('./index.html',import.meta.url),'utf8');
+/* Generated srcdoc viewer blocks (tools/build-website.mjs): decode and
+   compare against the prototype source so inlined lions can never drift
+   or silently blank in the single-file phone preview. */
+const viewer=readFileSync(new URL('../prototype-v2.1.html',import.meta.url),'utf8');
+const unesc=s=>s.replace(/&quot;/g,'"').replace(/&amp;/g,'&');
+const srcdocs=[...idx.matchAll(/srcdoc="([\s\S]*?)"><\/iframe>/g)].map(m=>unesc(m[1]));
+const idxOwn=idx.replace(/<!-- BEGIN GENERATED (?:HOME|GUARDIANS|INSCRIPTION) VIEWER SRCDOC[\s\S]*?<!-- END GENERATED (?:HOME|GUARDIANS|INSCRIPTION) VIEWER SRCDOC -->/g,'');
 const tabs=['overview','guardians','katordi','explorer','mempool','ordinals','runes','inscriptions','forge','marketplace','command'];
 const checks=[
  ['index exists',true],
  ['inscription exists',existsSync(new URL('./inscription.html',import.meta.url))],
- ['no innerHTML',!idx.includes('innerHTML')],
+ ['no innerHTML in portal code',!idxOwn.includes('innerHTML')],
+ ['lions inlined srcdoc x2 identical to prototype',srcdocs.filter(d=>d===viewer).length===2],
+ ['inscription viewer inlined srcdoc identical',srcdocs.some(d=>d===readFileSync(new URL('./inscription.html',import.meta.url),'utf8'))],
+ ['no sibling-file viewer src',!idx.includes('src="prototype-v2.1.html"')&&!idx.includes('setAttribute("src","prototype-v2.1.html')],
+ ['srcdoc embedded metadata bytes unchanged',srcdocs.filter(d=>d===viewer).every(d=>{
+   const meta=h=>h.match(/<script type="application\/json" id="meta">([\s\S]*?)<\/script>/)[1];
+   return meta(d)===meta(viewer)
+     &&createHash('sha256').update(meta(d)).digest('hex')
+       ===createHash('sha256').update(meta(viewer)).digest('hex');})],
  ['CSP meta',idx.includes('Content-Security-Policy')],
  ['gateway null default',idx.includes('KAT_GATEWAY=null')],
  ['princess reserved',idx.includes('RESERVED')],
  ['no mainnet claim',idx.includes('Mainnet not live')],
- ['local iframe',idx.includes('src="inscription.html"')],
+ ['local iframe',idx.includes('BEGIN GENERATED INSCRIPTION VIEWER SRCDOC')&&idx.includes('href="inscription.html"')],
  ['external refs only github',[...idx.matchAll(/https?:\/\/[^" ]+/g)].every(m=>m[0].startsWith('https://github.com/RTBNXH'))],
  ['tablist role',idx.includes('role="tablist"')],
  ['all tabs defined',tabs.every(t=>idx.includes('"'+t+'"'))],
@@ -111,7 +127,8 @@ const checks=[
  ['lions presence pulse overview command',(()=>{const o=idx.slice(idx.indexOf('id="panel-overview"'),idx.indexOf('id="panel-guardians"'));
    const c=idx.slice(idx.indexOf('id="panel-command"'));
    return o.includes('PULSE')&&c.includes('g-presence')&&c.includes('PULSE');})()],
- ['guardians embeds prototype v2.1',idx.includes('src="prototype-v2.1.html?focus=forge"')
+ ['guardians embeds prototype v2.1 srcdoc',idx.includes('BEGIN GENERATED GUARDIANS VIEWER SRCDOC')
+   &&idx.includes('id="g-viewer"')&&idx.includes('href="prototype-v2.1.html?focus=forge"')
    &&existsSync(new URL('./prototype-v2.1.html',import.meta.url))],
  ['guardians selectable lion breakdown',(()=>{const p=idx.slice(idx.indexOf('id="panel-guardians"'),idx.indexOf('id="panel-katordi"'));
    return ['forge','sentinel','pulse','nexus','sovereign'].every(id=>p.includes('data-lion-select="'+id+'"'))
@@ -170,8 +187,8 @@ const checks=[
    &&p.indexOf('class="lion-strip"')<p.indexOf('class="home-guardians"')
    &&p.indexOf('class="home-guardians"')<p.indexOf('class="hm-stats"');})()],
  ['home guardians viewer lazy compact',(()=>{const p=idx.slice(idx.indexOf('id="panel-overview"'),idx.indexOf('id="panel-guardians"'));
-   return p.includes('<iframe class="home-guardian-frame" src="prototype-v2.1.html"')
-   &&p.includes('title="KAT Five Guardians interactive prototype preview" loading="lazy"')
+   return p.includes('<iframe class="home-guardian-frame" title="KAT Five Guardians interactive prototype preview" loading="lazy" srcdoc="')
+   &&p.includes('BEGIN GENERATED HOME VIEWER SRCDOC')
    &&idx.includes('.home-guardian-frame{display:block;width:100%;height:min(46vh,430px)')
    &&existsSync(new URL('./prototype-v2.1.html',import.meta.url));})()],
  ['home guardians open button hint honest label',(()=>{const p=idx.slice(idx.indexOf('id="panel-overview"'),idx.indexOf('id="panel-guardians"'));
