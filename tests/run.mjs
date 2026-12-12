@@ -385,15 +385,19 @@ t('website lions native inline viewer (single-file mobile preview)',()=>{
   assert.ok(idx.includes('BEGIN GENERATED NATIVE LION VIEWER JS'),'viewer JS generated');
   assert.ok(idx.includes('BEGIN GENERATED INSCRIPTION NATIVE STATUS PANEL'),'inscription native panel generated');
   assert.ok(idx.includes("frame-src 'none'"),'CSP forbids frames outright');
-  assert.ok(Buffer.byteLength(idx)<200000,'index under 200 KB single-file target: '+Buffer.byteLength(idx));
+  assert.ok(Buffer.byteLength(idx)<260000,'index under 260 KB single-file target: '+Buffer.byteLength(idx));
+  assert.ok(idx.includes('BEGIN GENERATED KAT EMBLEM BOOT'),'emblem boot generated');
+  assert.ok(idx.includes('TAP THE EMBLEM TO ENTER')&&idx.includes('kat-boot-enter'),'tap-to-enter plus fallback');
+  assert.equal((idx.match(/data:image\/webp;base64,/g)||[]).length,1,'emblem embedded once');
+  assert.ok(idx.includes('--bg:#030203')&&idx.includes('--red:#e10618'),'red/black theme variables');
   assert.ok(idx.includes('href="prototype-v2.1.html?focus=forge"'),'full-screen prototype link retained for deployed site');
   const build=readFileSync(new URL('../tools/build-website.mjs',import.meta.url),'utf8');
   assert.ok(build.includes('GENERATED')&&build.includes('data/guardians.json'),
     'native viewer generated from metadata by build script');
   /* GitHub Pages serves docs/ — it must never drift from website/. */
-  for(const f of['index.html','inscription.html','prototype-v2.1.html'])
-    assert.equal(readFileSync(new URL('../docs/'+f,import.meta.url),'utf8'),
-      readFileSync(new URL('../website/'+f,import.meta.url),'utf8'),
+  for(const f of['index.html','inscription.html','prototype-v2.1.html','kat-emblem.webp'])
+    assert.ok(readFileSync(new URL('../docs/'+f,import.meta.url)).equals(
+      readFileSync(new URL('../website/'+f,import.meta.url))),
       'docs/'+f+' byte-identical to website/'+f+' (Pages copy, generated)');
   assert.ok(build.includes("join(root, 'docs')")&&build.includes('docs/CNAME'),
     'build syncs docs/ and preserves the GitHub-written CNAME');});

@@ -1,5 +1,6 @@
 #!/usr/bin/env node
-/* Generate the NATIVE inline lion viewer into website/index.html.
+/* Generate the KAT emblem boot sequence, red/black theme, and
+ * NATIVE inline lion viewer into website/index.html.
  *
  * WHY: DeWayn opens the portal as a single file on his phone.
  * 1) iframe src="prototype-v2.1.html" needs a sibling file that a
@@ -345,6 +346,136 @@ requestAnimationFrame(frame);
   .replace('__LION_DATA__', JSON.stringify(lions))
   .replace('__DURATION__', JSON.stringify(duration));
 
+/* KAT emblem boot + red/black theme. The optimized emblem asset is
+ * the single source; it is embedded once as a data URI so the
+ * single-file mobile preview needs no sibling image. */
+const emblemPath = join(root, 'website', 'kat-emblem.webp');
+const emblemData = 'data:image/webp;base64,' +
+  readFileSync(emblemPath).toString('base64');
+const bootHtml = `<div id="kat-boot" role="dialog" aria-modal="true" aria-labelledby="kat-boot-title" aria-describedby="kat-boot-status">
+<div class="kat-boot-scan" aria-hidden="true"></div>
+<div class="kat-boot-core">
+<div class="kat-boot-kicker">RTBNXH · KAT FIVE GUARDIANS</div>
+<button id="kat-boot-emblem" type="button" aria-label="Tap the KAT emblem to enter 8IE8IE Engine"><span aria-hidden="true"></span></button>
+<h1 id="kat-boot-title">8IE8IE <b>ENGINE</b></h1>
+<div class="kat-boot-prompt">TAP THE EMBLEM TO ENTER</div>
+<div class="kat-boot-progress" aria-hidden="true"><i id="kat-boot-bar"></i></div>
+<div id="kat-boot-status" aria-live="polite">BOOTING KAT EMBLEM…</div>
+<button id="kat-boot-enter" type="button">Enter</button>
+<div class="kat-boot-note">REGTEST PROOF · MAINNET NOT LIVE · PLACEHOLDER LIONS · MODEL PENDING</div>
+</div></div>`;
+const bootCss = `
+/* KAT emblem boot + red/black theme (generated). Lion metadata
+   colors stay untouched; gold is now a secondary accent only. */
+:root{--bg:#030203;--fg:#fff5f5;--mut:#c2a7aa;--pn:#120607;--ln:#45131a;--red:#e10618;--red2:#ff2a35;--cyan:#ff5964;--gold:#c99a3f;--kat-emblem:url("${emblemData}")}
+body{background:radial-gradient(900px 520px at 50% -10%,rgba(225,6,24,.20),transparent 62%),#030203}
+a{color:#ff7a82}header{background:rgba(5,2,3,.96);border-bottom-color:#5c1119;box-shadow:0 8px 30px rgba(225,6,24,.12)}
+.logo{color:#fff}.logo b{color:var(--red2);text-shadow:0 0 14px rgba(225,6,24,.75)}
+.hstat,.kicker,.role,th,.mp-src,.ex-note,.hm-src{color:#ff5964}
+nav.tabs{background:#080304;border-bottom-color:#45131a}
+[role=tab]{color:#c2a7aa}[role=tab][aria-selected=true]{background:linear-gradient(135deg,#ff2a35,#8f0010);border-color:#ff5964;box-shadow:0 0 18px rgba(225,6,24,.45)}
+[role=tab]:focus-visible,.btn:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid #ff5964;outline-offset:2px}
+.hero{background:radial-gradient(650px 330px at 50% 0,rgba(225,6,24,.30),transparent),radial-gradient(500px 260px at 82% 18%,rgba(120,0,12,.24),transparent)}
+h1 .c,h2 span,.part{color:#ff5964}.card{background:linear-gradient(160deg,#170708,#090304);border-color:#45131a}
+.btn{border-color:#5c1a21;background:rgba(24,5,7,.72)}.btn:hover{border-color:#e10618}
+.btn.hot,.hm-viewall,.fg-next{background:linear-gradient(90deg,#8f0010,#e10618 55%,#ff2a35);border-color:#ff5964;color:#fff;box-shadow:0 8px 24px rgba(225,6,24,.28)}
+input,select,textarea,.mono,.out{background:#0b0304;border-color:#45131a}
+.home,.fg{background:radial-gradient(720px 430px at 16% 0,rgba(225,6,24,.24),transparent),#050203;border-color:#45131a}
+.hm-mark{background:var(--kat-emblem) center/cover;border:1px solid #6d1420;color:transparent;text-shadow:none}
+.hm-chain,.hm-big{background:#160507;border-color:#5c1a21}.hm-chain .coin{background:radial-gradient(circle at 35% 30%,#ff5964,#a80012 62%,#4d0008)}
+.hm-hero h1{background:linear-gradient(90deg,#fff,#ffb3b8 42%,#e10618);-webkit-background-clip:text;background-clip:text}
+.hm-stats .n,.hm-runes-h{color:#ff2a35}.hm-checks .ck{background:#b80014}
+.eco,.mp,.ex,.mp-card,.ex-card,.ex-stat{background:linear-gradient(160deg,#170708,#080304);border-color:#45131a}
+.bottomnav{background:rgba(5,2,3,.97);border-top-color:#5c1119}.bottomnav button[aria-current=true]{color:#ff2a35;text-shadow:0 0 12px rgba(225,6,24,.7)}
+.fg-subtabs button[aria-selected=true],.fg-chips button[aria-pressed=true],.fg-toggle button[aria-pressed=true]{color:#ff5964;border-color:#e10618}
+.fg-chips button[aria-pressed=true],.fg-toggle button[aria-pressed=true]{background:#2a0509}
+.fg textarea.big,.fg-drop{border-color:#8f0010}.fg-radios input,.fg-inline-radio input,.fg-slider input[type=range],.lv-bar input[type=range]{accent-color:#e10618}
+.lion-viewer,.insc-native{border-color:#45131a;background:#080304}.lv-bar{border-top-color:#351016}.lv-chips button{background:#160507;border-color:#45131a}
+#kat-boot{position:fixed;inset:0;z-index:9999;display:grid;place-items:center;overflow:hidden;background:radial-gradient(circle at 50% 42%,rgba(225,6,24,.34),transparent 34%),radial-gradient(circle at 50% 115%,rgba(120,0,12,.5),transparent 55%),#000;color:#fff;text-align:center;padding:24px 18px calc(24px + env(safe-area-inset-bottom));transition:opacity .55s ease,transform .55s ease,filter .55s ease}
+#kat-boot::before,#kat-boot::after{content:"";position:absolute;inset:-20%;pointer-events:none;background:repeating-linear-gradient(0deg,transparent 0 3px,rgba(255,42,53,.055) 3px 4px);mix-blend-mode:screen;animation:kat-scan 5s linear infinite}
+#kat-boot::after{background:linear-gradient(90deg,transparent,rgba(225,6,24,.16),transparent);transform:translateX(-70%);animation:kat-sweep 2.8s ease-in-out infinite}
+.kat-boot-scan{position:absolute;left:0;right:0;height:18vh;top:-20vh;background:linear-gradient(180deg,transparent,rgba(255,42,53,.18),transparent);animation:kat-scanline 2.6s linear infinite;pointer-events:none}
+.kat-boot-core{position:relative;z-index:1;display:grid;justify-items:center;gap:12px;width:min(94vw,560px)}
+.kat-boot-kicker{font-size:11px;font-weight:900;letter-spacing:.34em;color:#ff8b93;text-shadow:0 0 14px rgba(225,6,24,.8)}
+#kat-boot-emblem{position:relative;width:min(72vw,340px);aspect-ratio:1;border:0;border-radius:50%;padding:0;background:transparent;cursor:pointer;-webkit-tap-highlight-color:transparent;animation:kat-shake 2.9s steps(1,end) infinite,kat-pulse 1.8s ease-in-out infinite}
+#kat-boot-emblem::before,#kat-boot-emblem::after,#kat-boot-emblem span{content:"";position:absolute;inset:0;border-radius:50%;background:var(--kat-emblem) center/cover no-repeat}
+#kat-boot-emblem span{filter:drop-shadow(0 0 24px rgba(225,6,24,.72)) contrast(1.08);animation:kat-glitch-main 2.9s steps(1,end) infinite}
+#kat-boot-emblem::before{transform:translate(-5px,0);opacity:.62;filter:hue-rotate(-18deg) saturate(2.4);clip-path:inset(12% 0 58% 0);animation:kat-rgb-a 1.45s steps(1,end) infinite}
+#kat-boot-emblem::after{transform:translate(5px,0);opacity:.5;filter:hue-rotate(28deg) saturate(2);clip-path:inset(58% 0 10% 0);animation:kat-rgb-b 1.7s steps(1,end) infinite}
+#kat-boot-title{margin:2px 0 0;font-size:clamp(34px,10vw,62px);letter-spacing:.08em;line-height:1;text-shadow:3px 0 rgba(225,6,24,.8),-3px 0 rgba(255,255,255,.28),0 0 28px rgba(225,6,24,.55);animation:kat-flicker 3.4s steps(1,end) infinite}
+#kat-boot-title b{color:#ff2a35}.kat-boot-prompt{font-weight:900;letter-spacing:.22em;font-size:clamp(12px,3.6vw,16px);color:#fff;animation:kat-prompt 1.15s ease-in-out infinite}
+.kat-boot-progress{width:min(82vw,380px);height:5px;background:#2a0509;border:1px solid #5c1119;overflow:hidden;transform:skewX(-14deg)}
+#kat-boot-bar{display:block;height:100%;width:4%;background:linear-gradient(90deg,#5c000a,#e10618,#fff);box-shadow:0 0 16px #e10618;transition:width .32s ease}
+#kat-boot-status{min-height:20px;font:700 12px/1.5 ui-monospace,monospace;letter-spacing:.12em;color:#ffb3b8}
+#kat-boot-enter{background:transparent;border:1px solid #6d1420;color:#ffd7da;border-radius:999px;padding:8px 22px;font:inherit;font-size:13px;font-weight:800;letter-spacing:.14em;cursor:pointer}
+#kat-boot-enter:hover{border-color:#ff2a35;color:#fff;box-shadow:0 0 18px rgba(225,6,24,.45)}
+.kat-boot-note{font-size:10px;font-weight:800;letter-spacing:.16em;color:#9c777c}
+#kat-boot.exiting{opacity:0;transform:scale(1.14);filter:brightness(2.4) contrast(1.5);pointer-events:none}
+#kat-boot.exiting #kat-boot-emblem{animation:kat-explode .62s ease-in forwards}
+#kat-boot[hidden]{display:none}
+@keyframes kat-pulse{0%,100%{filter:drop-shadow(0 0 8px rgba(225,6,24,.45))}50%{filter:drop-shadow(0 0 34px rgba(225,6,24,.95))}}
+@keyframes kat-shake{0%,86%,100%{translate:0 0}87%{translate:-4px 2px}89%{translate:5px -3px}91%{translate:-3px -2px}93%{translate:2px 3px}95%{translate:0 0}}
+@keyframes kat-glitch-main{0%,88%,100%{clip-path:inset(0);transform:translate(0)}89%{clip-path:inset(18% 0 46% 0);transform:translate(6px,-2px)}91%{clip-path:inset(54% 0 12% 0);transform:translate(-7px,2px)}93%{clip-path:inset(0);transform:translate(2px,0)}}
+@keyframes kat-rgb-a{0%,78%,100%{opacity:.18;transform:translate(-2px,0)}80%{opacity:.85;transform:translate(-10px,3px)}84%{opacity:.45;transform:translate(-5px,-2px)}}
+@keyframes kat-rgb-b{0%,70%,100%{opacity:.14;transform:translate(2px,0)}72%{opacity:.8;transform:translate(11px,-3px)}77%{opacity:.4;transform:translate(5px,2px)}}
+@keyframes kat-scan{to{transform:translateY(28px)}}@keyframes kat-sweep{0%,55%{transform:translateX(-75%)}90%,100%{transform:translateX(75%)}}
+@keyframes kat-scanline{to{transform:translateY(140vh)}}@keyframes kat-prompt{50%{opacity:.42;text-shadow:0 0 18px #e10618}}
+@keyframes kat-flicker{0%,91%,94%,100%{opacity:1}92%{opacity:.45}93%{opacity:.8}}
+@keyframes kat-explode{0%{transform:scale(1);filter:brightness(1)}35%{transform:scale(.92) rotate(-2deg);filter:brightness(2.8)}100%{transform:scale(2.6) rotate(4deg);filter:brightness(4);opacity:0}}
+@media(max-width:560px){#kat-boot-emblem{width:min(78vw,320px)}.kat-boot-core{gap:10px}}
+@media(prefers-reduced-motion:reduce){#kat-boot,#kat-boot::before,#kat-boot::after,.kat-boot-scan,#kat-boot-emblem,#kat-boot-emblem::before,#kat-boot-emblem::after,#kat-boot-emblem span,#kat-boot-title,.kat-boot-prompt{animation:none!important;transition:none!important}}
+`;
+const bootJs = `
+/* KAT emblem boot sequence — generated by tools/build-website.mjs.
+   Tap-to-enter only: no auto-enter. Keyboard and fallback Enter
+   button included; reduced-motion gets an instant reveal. */
+(function(){
+"use strict";
+var boot=document.getElementById("kat-boot");
+if(!boot)return;
+var emblem=document.getElementById("kat-boot-emblem");
+var enter=document.getElementById("kat-boot-enter");
+var status=document.getElementById("kat-boot-status");
+var bar=document.getElementById("kat-boot-bar");
+var reduced=window.matchMedia&&window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+var lines=["BOOTING KAT EMBLEM…","FORGE · SENTINEL · PULSE","NEXUS · SOVEREIGN","KATORDINALS INDEX READY","REGTEST PROOF · MAINNET NOT LIVE","GUARDIANS READY — TAP TO ENTER"];
+var step=0,entered=false;
+var behind=Array.prototype.slice.call(document.querySelectorAll("header,nav.tabs,main,.bottomnav"));
+behind.forEach(function(el){try{el.inert=true;}catch(e){}el.setAttribute("aria-hidden","true");});
+function tick(){
+  if(entered)return;
+  if(status)status.textContent=lines[Math.min(step,lines.length-1)];
+  if(bar)bar.style.width=Math.min(100,12+step*18)+"%";
+  step++;
+  if(step<lines.length)setTimeout(tick,reduced?60:430);
+  else if(bar)bar.style.width="100%";
+}
+function reveal(){
+  if(entered)return;entered=true;
+  if(status)status.textContent="ENTERING 8IE8IE ENGINE…";
+  if(bar)bar.style.width="100%";
+  boot.classList.add("exiting");
+  behind.forEach(function(el){try{el.inert=false;}catch(e){}el.removeAttribute("aria-hidden");});
+  setTimeout(function(){
+    boot.hidden=true;
+    var first=document.querySelector("[role=tab][aria-selected=true]")||document.querySelector("main");
+    if(first&&first.focus)first.focus({preventScroll:true});
+  },reduced?0:640);
+}
+if(emblem)emblem.addEventListener("click",reveal);
+if(enter)enter.addEventListener("click",reveal);
+document.addEventListener("keydown",function(e){
+  if(entered||boot.hidden)return;
+  if(e.key==="Enter"||e.key===" "||e.key==="Spacebar"){
+    e.preventDefault();reveal();
+  }
+});
+tick();
+if(emblem&&emblem.focus)emblem.focus({preventScroll:true});
+window.__katBoot={reveal:reveal,get entered(){return entered;}};
+})();
+`;
+
 let html = readFileSync(indexPath, 'utf8');
 
 function splice(name, block, legacyPatterns) {
@@ -379,10 +510,28 @@ splice('GUARDIANS NATIVE LION VIEWER',
 splice('INSCRIPTION NATIVE STATUS PANEL', inscriptionPanel,
   [srcdocBlock('INSCRIPTION')]);
 
+function spliceGenerated(name, block, insertBefore) {
+  const begin = `<!-- BEGIN GENERATED ${name} — via tools/build-website.mjs; do not hand-edit -->`;
+  const end = `<!-- END GENERATED ${name} -->`;
+  const wrapped = `${begin}\n${block}\n${end}`;
+  const b = html.indexOf(begin), e = html.indexOf(end);
+  if (b >= 0 && e > b) {
+    html = html.slice(0, b) + wrapped + html.slice(e + end.length);
+  } else if (insertBefore === '<body>') {
+    html = html.replace(/<body[^>]*>/, (m) => `${m}\n${wrapped}`);
+  } else if (html.includes(insertBefore)) {
+    html = html.replace(insertBefore, () => `${wrapped}\n${insertBefore}`);
+  } else {
+    throw new Error(`${name}: no insertion point ${insertBefore}`);
+  }
+}
+spliceGenerated('KAT EMBLEM BOOT', bootHtml, '<body>');
+
+
 {
   const begin = '/* BEGIN GENERATED NATIVE LION VIEWER CSS — via tools/build-website.mjs; do not hand-edit */';
   const end = '/* END GENERATED NATIVE LION VIEWER CSS */';
-  const wrapped = `${begin}${viewerCss}${end}\n`;
+  const wrapped = `${begin}${viewerCss}${bootCss}${end}\n`;
   const b = html.indexOf(begin), e = html.indexOf(end);
   if (b >= 0 && e > b) {
     html = html.slice(0, b) + wrapped + html.slice(e + end.length).replace(/^\n/, '');
@@ -407,6 +556,8 @@ splice('INSCRIPTION NATIVE STATUS PANEL', inscriptionPanel,
   }
 }
 
+spliceGenerated('KAT EMBLEM BOOT JS', `<script>${bootJs}</script>`, '</body>');
+
 /* No frames at all now: CSP forbids them outright. */
 html = html.replace("frame-src 'self' about:;", "frame-src 'none';")
            .replace("frame-src 'self';", "frame-src 'none';");
@@ -415,8 +566,8 @@ if (/<iframe[\s>]/.test(html) || html.includes('srcdoc=')) {
   throw new Error('iframe/srcdoc still present after native viewer splice; refusing to write');
 }
 const bytes = Buffer.byteLength(html);
-if (bytes >= 200000) {
-  throw new Error(`index.html ${bytes} B exceeds 200 KB single-file target; refusing to write`);
+if (bytes >= 260000) {
+  throw new Error(`index.html ${bytes} B exceeds 260 KB single-file target; refusing to write`);
 }
 writeFileSync(indexPath, html);
 /* Lite copy is byte-identical: the single file IS the portal. */
@@ -431,8 +582,8 @@ writeFileSync(litePath, html);
 const docsDir = join(root, 'docs');
 mkdirSync(docsDir, { recursive: true });
 writeFileSync(join(docsDir, 'index.html'), html);
-for (const sibling of ['inscription.html', 'prototype-v2.1.html']) {
+for (const sibling of ['inscription.html', 'prototype-v2.1.html', 'kat-emblem.webp']) {
   const from = join(root, 'website', sibling);
   if (existsSync(from)) copyFileSync(from, join(docsDir, sibling));
 }
-console.log(`built ${indexPath}: ${bytes} B native lion viewer x2 + inscription status panel, no iframe/srcdoc; lite copy identical ${litePath}: ${bytes} B; docs/ (GitHub Pages) synced byte-identical, docs/CNAME untouched`);
+console.log(`built ${indexPath}: ${bytes} B KAT emblem boot + red/black theme + native lion viewer x2 + inscription status panel, no iframe/srcdoc; lite copy identical ${litePath}: ${bytes} B; docs/ (GitHub Pages) synced byte-identical, docs/CNAME untouched`);
