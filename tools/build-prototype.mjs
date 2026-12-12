@@ -55,6 +55,33 @@ else {
 }
 
 let out = html.slice(0, start) + BEGIN + '\n' + loader + END + html.slice(end);
+
+/* Focus handling, generated here (never hand-edited in the output):
+   ?focus=<lion-id> / #focus=<lion-id> preselects a lion, and the portal
+   can retarget live via postMessage {type:'kat-focus',id}. Selection
+   uses the viewer's own sel/pick machinery, so the camera genuinely
+   focuses the chosen lion while all five remain visible. */
+const FOCUS_BEGIN = '/* BEGIN GENERATED FOCUS — from tools/build-prototype.mjs; do not hand-edit */';
+const FOCUS_END = '/* END GENERATED FOCUS */';
+const FOCUS_BLOCK = FOCUS_BEGIN + `
+(function(){var IDS=['forge','sentinel','pulse','nexus','sovereign'];
+function focus(id){var i=IDS.indexOf(id);if(i<0)return;sel=i;ui();}
+try{var q=new URLSearchParams(location.search).get('focus')||(location.hash.match(/focus=([a-z]+)/)||[])[1];
+var i=IDS.indexOf(q);if(i>=0)sel=i;}catch(e){}
+addEventListener('message',function(e){if(e.data&&e.data.type==='kat-focus')focus(e.data.id);});
+})();
+` + FOCUS_END;
+{
+  const fb = out.indexOf(FOCUS_BEGIN), fe = out.indexOf(FOCUS_END);
+  if (fb >= 0 && fe > fb) {
+    out = out.slice(0, fb) + FOCUS_BLOCK + out.slice(fe + FOCUS_END.length);
+  } else {
+    const boot = 'if(init()){ui();requestAnimationFrame(frame)}';
+    const at = out.indexOf(boot);
+    if (at < 0) throw new Error('viewer boot line not found; cannot inject focus block');
+    out = out.slice(0, at) + FOCUS_BLOCK + '\n' + out.slice(at);
+  }
+}
 /* v2.1: behavior changed (hardened loader), data did not. */
 out = out.replace('Fusion Prototype</title>', 'Fusion Prototype v2.1</title>');
 out = out.replace('&middot; prototype</b>', '&middot; prototype v2.1</b>');

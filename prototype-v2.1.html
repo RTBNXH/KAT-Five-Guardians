@@ -297,5 +297,13 @@ for(const q of SH){const m=M.mul(M.T(q.o[0],q.o[1],q.o[2]),M.mul(M.mul(M.RY(q.r[
 draw(prim[q.p],m,q.k==2?eg.map(v=>v*.7):SC[q.k],q.k==2?gE:0,eg)}}
 const st=!elig()?(p>0?'DEGRADED':'LOCKED: all 5 guardians must be owned to form Katordi'):p<=0?'SEPARATE':p>=1?'KATORDI ACTIVE':pT>p?'ASSEMBLING':'DISASSEMBLING';
 $('st').textContent=st+' | p='+p.toFixed(2)+' | WATCH: '+LBL[level]+(p>.9?'':' (shown when fused)')}
+/* BEGIN GENERATED FOCUS — from tools/build-prototype.mjs; do not hand-edit */
+(function(){var IDS=['forge','sentinel','pulse','nexus','sovereign'];
+function focus(id){var i=IDS.indexOf(id);if(i<0)return;sel=i;ui();}
+try{var q=new URLSearchParams(location.search).get('focus')||(location.hash.match(/focus=([a-z]+)/)||[])[1];
+var i=IDS.indexOf(q);if(i>=0)sel=i;}catch(e){}
+addEventListener('message',function(e){if(e.data&&e.data.type==='kat-focus')focus(e.data.id);});
+})();
+/* END GENERATED FOCUS */
 if(init()){ui();requestAnimationFrame(frame)}
 </script></body></html>

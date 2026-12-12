@@ -111,8 +111,30 @@ const checks=[
  ['lions presence pulse overview command',(()=>{const o=idx.slice(idx.indexOf('id="panel-overview"'),idx.indexOf('id="panel-guardians"'));
    const c=idx.slice(idx.indexOf('id="panel-command"'));
    return o.includes('PULSE')&&c.includes('g-presence')&&c.includes('PULSE');})()],
- ['guardians embeds prototype v2.1',idx.includes('src="prototype-v2.1.html"')
+ ['guardians embeds prototype v2.1',idx.includes('src="prototype-v2.1.html?focus=forge"')
    &&existsSync(new URL('./prototype-v2.1.html',import.meta.url))],
+ ['guardians selectable lion breakdown',(()=>{const p=idx.slice(idx.indexOf('id="panel-guardians"'),idx.indexOf('id="panel-katordi"'));
+   return ['forge','sentinel','pulse','nexus','sovereign'].every(id=>p.includes('data-lion-select="'+id+'"'))
+   &&p.includes('id="g-detail"')&&p.includes('aria-live="polite"')
+   &&p.includes('Tap a lion for its full breakdown');})()],
+ ['guardians detail metadata fields',idx.includes('Structure Build')&&idx.includes('Aegis Barrier')
+   &&idx.includes('Pulse Wave')&&idx.includes('Link Tether')&&idx.includes('Command Aura')
+   &&idx.includes('SHL_R')&&idx.includes('SHL_L')&&idx.includes('DOCK WINDOW')
+   &&idx.includes('PROTOCOL IT RUNS')&&idx.includes('Inscription-ready')
+   &&idx.includes('NOT inscribed (inscription_id null)')
+   &&idx.includes('Pending — final 3D model by DeWayn')],
+ ['guardians detail protocol buttons',idx.includes('Open Forge — etch / inscribe')
+   &&idx.includes('Open Mempool')&&idx.includes('Open Explorer — heartbeat')
+   &&idx.includes('Open Indexer — Ordinals')&&idx.includes('Open Explorer — command')
+   &&idx.includes('Focus in viewer')],
+ ['lions deep-link preselect',(()=>{const home=idx.slice(idx.indexOf('id="panel-overview"'),idx.indexOf('id="panel-guardians"'));
+   return ['forge','sentinel','pulse','nexus','sovereign'].every(id=>home.includes('data-lion="'+id+'"'))
+   &&(idx.match(/data-lion="/g)||[]).length>=19
+   &&idx.includes('"#guardians/"+id')&&idx.includes('kat-focus');})()],
+ ['guardians viewer touch guidance',(()=>{const p=idx.slice(idx.indexOf('id="panel-guardians"'),idx.indexOf('id="panel-katordi"'));
+   return p.includes('drag to rotate')&&p.includes('pinch or scroll to zoom')
+   &&p.includes('Fuse into Katordi')&&p.includes('focuses the viewer camera')
+   &&p.includes('id="g-viewer"')&&p.includes('id="g-viewer-link"');})()],
  ['marketplace five lion collectibles',(()=>{const p=idx.slice(idx.indexOf('id="panel-marketplace"'),idx.indexOf('id="panel-command"'));
    return p.includes('Five Lions — collectibles')&&(p.match(/INSCRIPTION-READY/g)||[]).length>=5
    &&(p.match(/NOT INSCRIBED/g)||[]).length>=5&&(p.match(/FLOOR: NOT LISTED/g)||[]).length>=5
