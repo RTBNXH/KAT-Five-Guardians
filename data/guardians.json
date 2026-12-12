@@ -1,9 +1,157 @@
 {
-  "schema_version": "1.0.0",
+  "schema_version": "1.1.0",
   "collection": "kat-five-guardians",
   "combined_form": {
     "id": "katordi",
-    "name": "Katordi"
+    "name": "Katordi",
+    "role": "Combined Form",
+    "formed_from": [
+      "forge",
+      "sentinel",
+      "pulse",
+      "nexus",
+      "sovereign"
+    ],
+    "states": [
+      "SEPARATE",
+      "ASSEMBLING",
+      "FUSED",
+      "DISASSEMBLING",
+      "DEGRADED"
+    ],
+    "timeline": {
+      "duration_s": 12,
+      "phases": [
+        {
+          "id": "summon",
+          "start": 0,
+          "end": 0.125
+        },
+        {
+          "id": "convert",
+          "start": 0.125,
+          "end": 0.29
+        },
+        {
+          "id": "base",
+          "start": 0.29,
+          "end": 0.5
+        },
+        {
+          "id": "arms",
+          "start": 0.5,
+          "end": 0.71
+        },
+        {
+          "id": "crown",
+          "start": 0.71,
+          "end": 0.83
+        },
+        {
+          "id": "lock",
+          "start": 0.83,
+          "end": 0.96
+        },
+        {
+          "id": "activation",
+          "start": 0.96,
+          "end": 1
+        }
+      ]
+    },
+    "sockets": [
+      {
+        "id": "HIP",
+        "parent": "nexus",
+        "child": "pulse"
+      },
+      {
+        "id": "SHL_R",
+        "parent": "pulse",
+        "child": "forge"
+      },
+      {
+        "id": "SHL_L",
+        "parent": "pulse",
+        "child": "sentinel"
+      },
+      {
+        "id": "NECK",
+        "parent": "pulse",
+        "child": "sovereign"
+      }
+    ],
+    "latch": {
+      "pins": 4,
+      "twist_deg": 12,
+      "snap_distance": 0.05,
+      "snap_angle_deg": 3,
+      "max_final_error": 0.02
+    },
+    "abilities": [
+      {
+        "id": "hammer_slam",
+        "source": "forge",
+        "name": "Hammer Slam"
+      },
+      {
+        "id": "aegis_guard",
+        "source": "sentinel",
+        "name": "Aegis Guard"
+      },
+      {
+        "id": "pulse_shockwave",
+        "source": "pulse",
+        "name": "Pulse Shockwave"
+      },
+      {
+        "id": "link_beam",
+        "source": "nexus",
+        "name": "Link Beam"
+      },
+      {
+        "id": "command_aura",
+        "source": "sovereign",
+        "name": "Command Aura"
+      }
+    ],
+    "emblem": {
+      "id": "kat-hex",
+      "shape": "hexagon",
+      "color": {
+        "hex": "#FFCC40",
+        "rgb": [
+          1,
+          0.8,
+          0.251
+        ]
+      },
+      "render": "svg_overlay",
+      "anchor_xy": null
+    },
+    "eligibility": {
+      "required_guardians": 5,
+      "distinct_owners_required": null,
+      "min_confirmations": null,
+      "grace_period_s": null
+    },
+    "model": {
+      "status": "pending",
+      "format": null,
+      "uri": null,
+      "sha256": null,
+      "part_budget": 120,
+      "triangle_budget": 9000
+    },
+    "sprites": {
+      "atlas_key": "katordi",
+      "sheet": "katordi.png",
+      "cell_px": [
+        288,
+        288
+      ]
+    },
+    "extensions": {}
   },
   "metadata": [
     {

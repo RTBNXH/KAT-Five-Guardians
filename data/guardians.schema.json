@@ -12,7 +12,7 @@
   ],
   "properties": {
     "schema_version": {
-      "const": "1.0.0"
+      "const": "1.1.0"
     },
     "collection": {
       "const": "kat-five-guardians"
@@ -22,7 +22,19 @@
       "additionalProperties": false,
       "required": [
         "id",
-        "name"
+        "name",
+        "role",
+        "formed_from",
+        "states",
+        "timeline",
+        "sockets",
+        "latch",
+        "abilities",
+        "emblem",
+        "eligibility",
+        "model",
+        "sprites",
+        "extensions"
       ],
       "properties": {
         "id": {
@@ -30,6 +42,297 @@
         },
         "name": {
           "const": "Katordi"
+        },
+        "role": {
+          "type": "string"
+        },
+        "formed_from": {
+          "type": "array",
+          "items": {
+            "enum": [
+              "forge",
+              "sentinel",
+              "pulse",
+              "nexus",
+              "sovereign"
+            ]
+          },
+          "minItems": 5,
+          "maxItems": 5,
+          "uniqueItems": true
+        },
+        "states": {
+          "type": "array",
+          "items": {
+            "enum": [
+              "SEPARATE",
+              "ASSEMBLING",
+              "FUSED",
+              "DISASSEMBLING",
+              "DEGRADED"
+            ]
+          },
+          "minItems": 5,
+          "maxItems": 5,
+          "uniqueItems": true
+        },
+        "timeline": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "duration_s",
+            "phases"
+          ],
+          "properties": {
+            "duration_s": {
+              "type": "number",
+              "minimum": 1,
+              "maximum": 120
+            },
+            "phases": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "id",
+                  "start",
+                  "end"
+                ],
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "start": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 1
+                  },
+                  "end": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 1
+                  }
+                }
+              }
+            }
+          }
+        },
+        "sockets": {
+          "type": "array",
+          "minItems": 4,
+          "maxItems": 4,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "id",
+              "parent",
+              "child"
+            ],
+            "properties": {
+              "id": {
+                "enum": [
+                  "GROUND",
+                  "HIP",
+                  "SHL_R",
+                  "SHL_L",
+                  "NECK"
+                ]
+              },
+              "parent": {
+                "enum": [
+                  "forge",
+                  "sentinel",
+                  "pulse",
+                  "nexus",
+                  "sovereign"
+                ]
+              },
+              "child": {
+                "enum": [
+                  "forge",
+                  "sentinel",
+                  "pulse",
+                  "nexus",
+                  "sovereign"
+                ]
+              }
+            }
+          }
+        },
+        "latch": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "pins",
+            "twist_deg",
+            "snap_distance",
+            "snap_angle_deg",
+            "max_final_error"
+          ],
+          "properties": {
+            "pins": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "twist_deg": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "snap_distance": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "snap_angle_deg": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "max_final_error": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            }
+          }
+        },
+        "abilities": {
+          "type": "array",
+          "minItems": 5,
+          "maxItems": 5,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "id",
+              "source",
+              "name"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[a-z_]+$"
+              },
+              "source": {
+                "enum": [
+                  "forge",
+                  "sentinel",
+                  "pulse",
+                  "nexus",
+                  "sovereign"
+                ]
+              },
+              "name": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "emblem": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "id",
+            "shape",
+            "color",
+            "render",
+            "anchor_xy"
+          ],
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "shape": {
+              "enum": [
+                "hexagon"
+              ]
+            },
+            "color": {
+              "$ref": "#/$defs/color"
+            },
+            "render": {
+              "enum": [
+                "svg_overlay"
+              ]
+            },
+            "anchor_xy": {
+              "type": [
+                "array",
+                "null"
+              ],
+              "items": {
+                "type": "number"
+              },
+              "minItems": 2,
+              "maxItems": 2
+            }
+          }
+        },
+        "eligibility": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "required_guardians",
+            "distinct_owners_required",
+            "min_confirmations",
+            "grace_period_s"
+          ],
+          "properties": {
+            "required_guardians": {
+              "const": 5
+            },
+            "distinct_owners_required": {
+              "type": [
+                "boolean",
+                "null"
+              ]
+            },
+            "min_confirmations": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 0
+            },
+            "grace_period_s": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 0
+            }
+          }
+        },
+        "model": {
+          "$ref": "#/$defs/model"
+        },
+        "sprites": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "atlas_key",
+            "sheet",
+            "cell_px"
+          ],
+          "properties": {
+            "atlas_key": {
+              "const": "katordi"
+            },
+            "sheet": {
+              "type": "string"
+            },
+            "cell_px": {
+              "type": "array",
+              "items": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "minItems": 2,
+              "maxItems": 2
+            }
+          }
+        },
+        "extensions": {
+          "type": "object"
         }
       }
     },
@@ -416,52 +719,7 @@
               }
             },
             "model": {
-              "type": "object",
-              "additionalProperties": false,
-              "required": [
-                "status",
-                "format",
-                "uri",
-                "sha256",
-                "part_budget",
-                "triangle_budget"
-              ],
-              "properties": {
-                "status": {
-                  "enum": [
-                    "pending",
-                    "injected"
-                  ]
-                },
-                "format": {
-                  "enum": [
-                    "glb",
-                    "procedural",
-                    null
-                  ]
-                },
-                "uri": {
-                  "type": [
-                    "string",
-                    "null"
-                  ]
-                },
-                "sha256": {
-                  "type": [
-                    "string",
-                    "null"
-                  ],
-                  "pattern": "^[0-9a-f]{64}$"
-                },
-                "part_budget": {
-                  "type": "integer",
-                  "minimum": 1
-                },
-                "triangle_budget": {
-                  "type": "integer",
-                  "minimum": 1
-                }
-              }
+              "$ref": "#/$defs/model"
             },
             "inscription": {
               "type": "object",
@@ -524,6 +782,54 @@
               "type": "object"
             }
           }
+        }
+      }
+    },
+    "model": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "status",
+        "format",
+        "uri",
+        "sha256",
+        "part_budget",
+        "triangle_budget"
+      ],
+      "properties": {
+        "status": {
+          "enum": [
+            "pending",
+            "injected"
+          ]
+        },
+        "format": {
+          "enum": [
+            "glb",
+            "procedural",
+            null
+          ]
+        },
+        "uri": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "sha256": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "part_budget": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "triangle_budget": {
+          "type": "integer",
+          "minimum": 1
         }
       }
     }

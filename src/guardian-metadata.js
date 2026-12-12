@@ -1,5 +1,8 @@
 // Guardian metadata consumption: loader + semantic validator-lite.
-// Canonical data: data/guardians.json, strict schema: data/guardians.schema.json
+// Canonical data: data/guardians.json (schema_version 1.1.0), strict schema: data/guardians.schema.json.
+// src/katordi-loader.js is the render-projection loader (G/W/F) embedded
+// in the prototype page; it gates rendering on structural checks. Full
+// validity = schema (tools/validate-guardians.mjs) + this semantic layer.
 // (validate with tools/validate-guardians.mjs). This module adds the
 // cross-field checks JSON Schema alone does not express here: id<->part
 // binding, fusion order/window sanity, dock targets, palette hex<->rgb
@@ -17,10 +20,54 @@ const hexToRgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)
 export function validateGuardianMetadata(data) {
   const errors = [], warnings = [];
   if (!data || typeof data !== 'object') return { valid: false, errors: ['not an object'], warnings };
-  if (data.schema_version !== '1.0.0') errors.push('schema_version must be "1.0.0"');
+  if (data.schema_version !== '1.1.0') errors.push('schema_version must be "1.1.0"');
   if (data.collection !== 'kat-five-guardians') errors.push('collection must be "kat-five-guardians"');
-  if (!data.combined_form || data.combined_form.id !== 'katordi')
-    errors.push('combined_form.id must be "katordi"');
+  const kd = data.combined_form || {};
+  if (kd.id !== 'katordi' || kd.name !== 'Katordi')
+    errors.push('combined_form must be katordi/Katordi');
+  if (!Array.isArray(kd.formed_from) || [...kd.formed_from].sort().join() !== [...GUARDIAN_IDS].sort().join())
+    errors.push('combined_form.formed_from must be exactly the five guardian ids');
+  const phases = (kd.timeline && kd.timeline.phases) || [];
+  if (!(kd.timeline && kd.timeline.duration_s > 0) || !phases.length ||
+      phases[0].start !== 0 || phases[phases.length - 1].end !== 1 ||
+      phases.some((ph, i) => !(ph.start < ph.end) || (i && ph.start !== phases[i - 1].end)))
+    errors.push('combined_form.timeline phases must be contiguous 0..1');
+  const sockIds = (kd.sockets || []).map((x) => x && x.id).sort().join();
+  if (sockIds !== 'HIP,NECK,SHL_L,SHL_R')
+    errors.push('combined_form.sockets must be HIP/SHL_R/SHL_L/NECK');
+  for (const sock of kd.sockets || [])
+    if (!GUARDIAN_IDS.includes(sock.parent) || !GUARDIAN_IDS.includes(sock.child) || sock.parent === sock.child)
+      errors.push(`socket ${sock.id}: parent/child must be distinct guardians`);
+  const abilitySources = (kd.abilities || []).map((x) => x && x.source).sort().join();
+  if (abilitySources !== [...GUARDIAN_IDS].sort().join())
+    errors.push('combined_form.abilities must hold one ability per guardian');
+  if (!Array.isArray(kd.states) || kd.states.length !== 5 || new Set(kd.states).size !== 5)
+    errors.push('combined_form.states must hold 5 distinct states');
+  const em = kd.emblem || {};
+  if (!em.color || !/^#[0-9A-F]{6}$/.test(em.color.hex || '') ||
+      !Array.isArray(em.color.rgb) || em.color.rgb.length !== 3 ||
+      em.color.rgb.some((v, i) => Math.abs(v - hexToRgb(em.color.hex)[i]) > 0.001))
+    errors.push('combined_form.emblem.color hex/rgb disagree');
+  if (em.anchor_xy !== null && (!Array.isArray(em.anchor_xy) || em.anchor_xy.length !== 2))
+    errors.push('combined_form.emblem.anchor_xy must be null or vec2');
+  // Eligibility thresholds are owner decisions: null means pending, never
+  // filled in by tooling. Warn (not error) while any remain undecided.
+  const el = kd.eligibility || {};
+  if (el.required_guardians !== 5) errors.push('eligibility.required_guardians must be 5');
+  for (const k of ['distinct_owners_required', 'min_confirmations', 'grace_period_s'])
+    if (el[k] === null || el[k] === undefined)
+      warnings.push(`eligibility.${k} is null (owner decision pending)`);
+  const km = kd.model || {};
+  if (km.status === 'pending') {
+    if (km.format !== null || km.uri !== null || km.sha256 !== null)
+      errors.push('combined_form pending model must keep format/uri/sha256 null');
+  } else if (km.status === 'injected') {
+    if (!km.format || !km.uri || !/^[0-9a-f]{64}$/.test(km.sha256 || ''))
+      errors.push('combined_form injected model requires format, uri, and sha256');
+  } else errors.push('combined_form.model.status must be "pending" or "injected"');
+  if (!kd.sprites || kd.sprites.atlas_key !== 'katordi' ||
+      JSON.stringify(kd.sprites.cell_px) !== '[288,288]')
+    errors.push('combined_form.sprites must be katordi atlas, 288x288 cells');
   const list = Array.isArray(data.metadata) ? data.metadata : [];
   if (list.length !== 5) errors.push(`metadata must hold exactly 5 guardians, got ${list.length}`);
   const seen = new Set(), orders = new Set();

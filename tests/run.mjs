@@ -10,6 +10,8 @@ import{makeReport,reportFromState,aggregateForKing}from'../src/reporting.js';
 import{readFileSync}from'node:fs';
 import{validateGuardians}from'../tools/validate-guardians.mjs';
 import{validateGuardianMetadata,indexGuardians,GUARDIAN_PARTS}from'../src/guardian-metadata.js';
+import{createRequire}from'node:module';
+const{loadMeta}=createRequire(import.meta.url)('../src/katordi-loader.js');
 let n=0;const t=(name,fn)=>{fn();n++;console.log('ok',name);};
 const ta=async(name,fn)=>{await fn();n++;console.log('ok',name);};
 const healthyObs={ok:true,source:'test',observedAt:1000,lastSuccessfulUpdate:1000,networkId:'regtest'};
@@ -233,4 +235,53 @@ t('schema rejects bad hex color',()=>{const d=clone();
   assert.equal(validateGuardians(d,gSchema).valid,false);
   const d2=clone();d2.metadata[0].attributes.palette.body.hex='#9e6633'; // lowercase also rejected
   assert.equal(validateGuardians(d2,gSchema).valid,false);});
+t('katordi combined_form block (1.1.0)',()=>{
+  assert.equal(gData.schema_version,'1.1.0');
+  const kd=gData.combined_form;
+  assert.deepEqual(kd.formed_from,['forge','sentinel','pulse','nexus','sovereign']);
+  assert.equal(kd.timeline.duration_s,12);assert.equal(kd.timeline.phases.length,7);
+  assert.deepEqual(kd.sockets.map(x=>x.id),['HIP','SHL_R','SHL_L','NECK']);
+  assert.deepEqual(kd.abilities.map(x=>x.name),
+    ['Hammer Slam','Aegis Guard','Pulse Shockwave','Link Beam','Command Aura']);
+  assert.equal(kd.states.length,5);
+  assert.equal(kd.emblem.anchor_xy,null);assert.equal(kd.emblem.shape,'hexagon');
+  assert.equal(kd.model.status,'pending');assert.equal(kd.model.uri,null);
+  assert.deepEqual(kd.sprites.cell_px,[288,288]);
+  // Owner decisions pending: must stay null, never filled by tooling.
+  assert.equal(kd.eligibility.distinct_owners_required,null);
+  assert.equal(kd.eligibility.min_confirmations,null);
+  assert.equal(kd.eligibility.grace_period_s,null);
+  const r=validateGuardianMetadata(gData);
+  assert.equal(r.warnings.filter(w=>w.includes('owner decision pending')).length,3);});
+t('schema rejects katordi corruptions',()=>{
+  const bad=(fn)=>{const d=clone();fn(d);assert.equal(validateGuardians(d,gSchema).valid,false);};
+  bad(d=>{d.combined_form.name='Wrong Name';});
+  bad(d=>{d.combined_form.sockets=d.combined_form.sockets.filter(x=>x.id!=='NECK');});
+  bad(d=>{d.combined_form.abilities.pop();});
+  bad(d=>{d.combined_form.states.pop();});
+  bad(d=>{d.combined_form.formed_from.pop();});
+  bad(d=>{d.combined_form.emblem.anchor_xy=[0.5];});
+  bad(d=>{d.combined_form.emblem.anchor_xy='center';});
+  bad(d=>{d.combined_form.surprise=true;});
+  bad(d=>{d.schema_version='1.0.0';});});
+t('katordi loader accepts metadata, projects G/W/F',()=>{
+  const r=loadMeta(clone());assert.equal(r.ok,true,r.errors.join('; '));
+  assert.equal(r.G.length,5);assert.equal(r.W.length,5);assert.equal(r.F.length,5);
+  assert.equal(r.katordi.timeline.duration_s,12);
+  assert.deepEqual(r.W[0],[.5,.62]);});
+t('katordi loader rejects corruptions',()=>{
+  const bad=(fn)=>{const d=clone();fn(d);assert.equal(loadMeta(d).ok,false);};
+  bad(d=>{d.metadata=d.metadata.filter(g=>g.id!=='pulse');});
+  bad(d=>{d.metadata[2]=JSON.parse(JSON.stringify(d.metadata[0]));});
+  bad(d=>{d.metadata[0].surprise=true;});
+  bad(d=>{d.combined_form.surprise=true;});
+  bad(d=>{d.metadata[0].attributes.pose.fused.position=[-1.9,5.6];});
+  bad(d=>{d.metadata[0].attributes.palette.body.hex='#9E66ZZ';});
+  bad(d=>{d.metadata[0].attributes.fusion.window={start:.62,end:.5};});
+  bad(d=>{d.combined_form.name='Wrong Name';});
+  bad(d=>{d.combined_form.sockets=d.combined_form.sockets.filter(x=>x.id!=='HIP');});
+  bad(d=>{d.combined_form.abilities.pop();});
+  bad(d=>{d.combined_form.emblem.anchor_xy=[0.5,0.5,0.5];});
+  bad(d=>{d.metadata[0].part='head';});
+  bad(d=>{d.schema_version='1.0.0';});});
 console.log(n+' tests passed');
