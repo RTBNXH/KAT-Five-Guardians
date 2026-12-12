@@ -5,6 +5,8 @@ import{selectRenderer,qualityFor}from'../src/render-select.js';
 import{validateAsset,placeholderAssets}from'../src/asset-contract.js';
 import{ExplorerBridgeAdapter,UnavailableAdapter,validateSnapshot}from'../src/adapter.js';
 import{refreshGuardians,sentinelAnomaly}from'../src/guardians.js';
+import{GOVERNANCE,governanceInvariants,allInvariantsHold,princessConfigProposal}from'../src/governance.js';
+import{makeReport,reportFromState,aggregateForKing}from'../src/reporting.js';
 let n=0;const t=(name,fn)=>{fn();n++;console.log('ok',name);};
 const ta=async(name,fn)=>{await fn();n++;console.log('ok',name);};
 const healthyObs={ok:true,source:'test',observedAt:1000,lastSuccessfulUpdate:1000,networkId:'regtest'};
@@ -60,4 +62,30 @@ await ta('refresh guardians mock-labeled',async()=>{const e=new GuardianStateEng
   assert.equal(e.get('pulse').healthStatus,'HEALTHY');
   assert.equal(e.get('forge').healthStatus,'DEGRADED'); // signing not authorized, never fake creation
   assert.equal(e.get('sentinel').healthStatus,'HEALTHY');});
+
+t('governance invariants hold',()=>{assert.equal(allInvariantsHold(),true);
+  const i=governanceInvariants();assert.equal(i.princessReservedInactive,true);assert.equal(i.sovereignNotKing,true);
+  assert.equal(i.katordiNotKing,true);assert.equal(i.katNotRenamed,true);});
+t('princess unassigned inactive no rights',()=>{const p=GOVERNANCE.princess;
+  assert.equal(p.person,null);assert.equal(p.active,false);assert.equal(p.tokensIssued,0);
+  assert.equal(p.financialRights,null);assert.equal(p.adminAccount,null);assert.equal(p.isSixthGuardian,false);
+  assert.equal(p.canOverrideKing,false);assert.equal(GOVERNANCE.guardians.includes('princess'),false);});
+t('princess proposal never applies',()=>{const pr=princessConfigProposal({reward:'x'});
+  assert.equal(pr.applied,false);assert.equal(pr.current.active,false);});
+t('king ultimate sovereign coordinates',()=>{assert.equal(GOVERNANCE.king.authority,'ultimate');
+  assert.equal(GOVERNANCE.coordinator.replacesKing,false);
+  assert.deepEqual([...GOVERNANCE.reportingChain],['five-guardians','sovereign-coordination','king-command-view']);});
+t('report format + observation vs recommendation',()=>{const r=makeReport({guardian:'sentinel',event:'mempool spike',
+  severity:'WARNING',source:'bridge',verificationStatus:'VERIFIED',observation:'size 5000',
+  recommendedAction:'watch fee distribution'});
+  for(const k of['guardian','event','severity','timestamp','source','verificationStatus','recommendedAction','authorizationRequired','resolutionStatus'])assert.ok(k in r,k);
+  assert.equal(r.observation,'size 5000');assert.equal(r.executed,false);assert.equal(r.authorizationRequired,false);});
+t('privileged recommendation requires authorization',()=>{const r=makeReport({guardian:'forge',event:'etch ready',
+  recommendedAction:'sign and broadcast etching'});assert.equal(r.authorizationRequired,true);assert.equal(r.executed,false);});
+t('report validation',()=>{assert.throws(()=>makeReport({guardian:'princess',event:'x'}));
+  assert.throws(()=>makeReport({guardian:'forge'}));});
+t('aggregation to king view',()=>{const e=new GuardianStateEngine();
+  const agg=aggregateForKing(e.all().map(reportFromState),e.all());
+  assert.equal(agg.coordinatedBy,'sovereign');assert.equal(agg.reportsTo,'king');
+  assert.equal(agg.princess.active,false);assert.equal(agg.fusionReadiness,'NOT_READY');assert.equal(agg.executedActions,0);});
 console.log(n+' tests passed');

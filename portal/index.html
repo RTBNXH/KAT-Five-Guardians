@@ -22,6 +22,10 @@ canvas{width:100%;height:320px;display:block;background:#0e1320;border-radius:12
 <button id="def">Defensive mode</button> <span id="fusion"></span></p>
 <div class="grid" id="cards"></div></section>
 <section class="card"><h2 id="secTitle">Overview</h2><div id="secBody"></div></section>
+<section class="card" aria-label="Royal Command Center (read-only)"><h2>Royal Command Center <small>(read-only)</small></h2>
+<p><small>Five Guardians report through SOVEREIGN coordination to the King's command view. The King (DeWayn, Project Owner) is ultimate authority. Princess position: <b>RESERVED — unassigned, inactive</b>. No privileged actions in this view; pending decisions are display-only. Demo structure; live values only from configured read-only bridge, otherwise UNKNOWN.</small></p>
+<div class="grid" id="royal"></div><h3>Guardian Reports</h3><div id="reports"></div>
+<h3>Command / Authorization — pending decisions (display only)</h3><div id="pending"></div></section>
 <section class="card"><h2>Diagnostics</h2><div id="diag">loading…</div></section>
 </main>
 <script type="module">
@@ -30,7 +34,9 @@ import{FusionEngine}from'../src/fusion.js';
 import{ExplorerBridgeAdapter,UnavailableAdapter}from'../src/adapter.js';
 import{refreshGuardians}from'../src/guardians.js';
 import{detectCaps,selectRenderer,qualityFor}from'../src/render-select.js';
-const SECTIONS=['Overview','Block Explorer','Mempool','Ordinals','Runes','Inscriptions','FORGE','SENTINEL','PULSE','NEXUS','SOVEREIGN','Marketplace','Guardians','Katordi'];
+import{GOVERNANCE}from'../src/governance.js';
+import{reportFromState,aggregateForKing}from'../src/reporting.js';
+const SECTIONS=['Overview','Block Explorer','Mempool','Ordinals','Runes','Inscriptions','FORGE','SENTINEL','PULSE','NEXUS','SOVEREIGN','Marketplace','Guardians','Katordi','Royal Command'];
 const params=new URLSearchParams(location.search);
 const bridge=params.get('bridge'); // operator-configured read-only gateway; never privileged RPC
 const adapter=bridge?new ExplorerBridgeAdapter({baseUrl:bridge,chain:params.get('chain')||'markets'}):new UnavailableAdapter('no bridge configured (?bridge=URL)');
@@ -45,6 +51,7 @@ function show(s){el('secTitle').textContent=s;const body=el('secBody');body.repl
   const g=GUARDIANS.find(x=>x.name===s);
   if(g){const st=engine.get(g.id);p.textContent=g.name+' — '+g.role+' · '+g.subsystem+' · health '+st.healthStatus+' · '+(st.observation||'no observation');}
   else if(s==='Katordi'){p.textContent='Katordi is the unified operational state of the five Guardians. Base layer stays KAT. Fusion state: '+fusion.state+' ('+fusion.reason+').';}
+  else if(s==='Royal Command'){p.textContent='King: ultimate authority. Princess: RESERVED, unassigned, inactive — not a sixth Guardian. SOVEREIGN coordinates the Guardians and does not replace the King. Katordi is their unified form; the chain stays KAT.';}
   else if(s==='Marketplace'){p.textContent='KAT Markets integration: read-only listing data requires a verified markets gateway; not connected in this build.';}
   else p.textContent=s+': data comes from the read-only explorer bridge when configured. Without it, state is honestly UNKNOWN — nothing simulated.';
   body.appendChild(p);}
@@ -61,7 +68,34 @@ function render(){
     'bridge: '+(bridge||'none'),'renderer tier: '+sel.tier+' ('+sel.reason+')','quality: '+qualityFor(caps),
     'reduced motion: '+caps.reducedMotion,'mock data: none presented as live',
     ...engine.all().map(s=>s.guardianId+': '+s.healthStatus+' lastSuccess='+(s.lastSuccessfulUpdate?new Date(s.lastSuccessfulUpdate).toISOString():'never'))].join('\n');
-  show(el('secTitle').textContent);}
+  renderRoyal(snap);show(el('secTitle').textContent);}
+function card(title,lines){const d=document.createElement('div');d.className='card';
+  const h=document.createElement('b');h.textContent=title;d.appendChild(h);
+  for(const L of lines){const p=document.createElement('div');p.textContent=L;d.appendChild(p);}return d;}
+function renderRoyal(snap){
+  const reports=engine.all().map(reportFromState),agg=aggregateForKing(reports,engine.all());
+  const royal=el('royal');royal.replaceChildren(
+    card('Royal Overview',['Katordi: '+snap.state,'Fusion readiness: '+agg.fusionReadiness,
+      'Active alerts: '+agg.alerts.length,'Pending decisions: '+agg.pendingDecisions.length]),
+    card('Ecosystem Overview',['KAT chain · explorer/KAT-Ord · Runes/inscriptions',
+      'Wallet/marketplace: read-only, gateway not verified in this build',
+      'Environment: '+(bridge?'regtest via bridge':'not connected — UNKNOWN')]),
+    card('Royal Governance',['King: '+GOVERNANCE.king.person+' — ultimate authority',
+      'Princess: RESERVED — unassigned, inactive, no tokens/rights/account',
+      'SOVEREIGN coordinates Guardians; does not replace the King',
+      'Off-chain governance; not consensus enforcement']));
+  const rep=el('reports');rep.replaceChildren();
+  for(const r of reports){const d=document.createElement('div');
+    d.textContent=r.guardian.toUpperCase()+' · '+r.event+' · '+r.severity+' · source '+(r.source||'none')+
+      ' · '+r.verificationStatus+' · '+(r.recommendedAction||'no recommendation')+
+      ' · authorization '+(r.authorizationRequired?'REQUIRED':'not required')+' · '+r.resolutionStatus;
+    rep.appendChild(d);}
+  const pen=el('pending');pen.replaceChildren();
+  if(!agg.pendingDecisions.length){const d=document.createElement('div');
+    d.textContent='No pending decisions. (Simulated/demo structure — nothing here executes.)';pen.appendChild(d);}
+  for(const r of agg.pendingDecisions){const d=document.createElement('div');
+    d.textContent=r.guardian+': '+(r.recommendedAction||r.event)+' — awaiting King authorization (display only)';
+    pen.appendChild(d);}}
 // Dimensional canvas view (Tier A/B fallback path); Tier C Babylon lazy-loads only in portal when capable.
 let p=0,pT=0;const cv=el('view'),ctx=cv.getContext('2d');
 function frame(t){requestAnimationFrame(frame);if(!caps.reducedMotion)p+=Math.sign(pT-p)*Math.min(Math.abs(pT-p),1/720);
