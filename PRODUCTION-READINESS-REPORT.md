@@ -1,0 +1,2 @@
+# Production Readiness Report
+Verdict: NOT production-ready for live chain claims. Ready: state/fusion engines, adapter contracts, portal shell, Tier A inscription, tests (21/21). Blockers: no deployed read-only gateway; no running regtest verified in this run; ownership/provenance/marketplace APIs unverified; FORGE signing workflow unauthorized; WATCH thresholds uncalibrated; final lion models pending; mobile device testing pending (DeWayn playthrough is proof); outside audit still gates mainnet. No mainnet/testnet claimed.

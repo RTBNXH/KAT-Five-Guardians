@@ -1,0 +1,2 @@
+# Security Review
+Read-only by default. No keys/seeds/custody/signing/broadcast. No public admin RPC; bridge URL operator-configured, production needs server-side gateway + CORS + rate limits + CSP. External data validated, rendered via textContent (no innerHTML with external data in portal/inscription). Monitoring != consensus security; SENTINEL never claims attack prevention. Secret scan run before delivery (see readiness report). On-chain state writes blocked pending explicit authorization.

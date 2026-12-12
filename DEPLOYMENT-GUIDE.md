@@ -1,0 +1,2 @@
+# Deployment Guide
+Static portal: serve repo root over HTTPS (portal/index.html imports ../src/*.js). Configure read-only gateway: portal/?bridge=https://<gateway>&chain=markets. Gateway must proxy only the verified bridge GET routes, with CORS, rate limiting, CSP, no RPC credentials exposed. Inscription: inscription/kat-five-guardians.html single file. Domain: 8ie8ieengine.xyz per DeWayn; no domain purchased/configured in this run. Do not deploy against mainnet claims; environment is regtest until verified otherwise.

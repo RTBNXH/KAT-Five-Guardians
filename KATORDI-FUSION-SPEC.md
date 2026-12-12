@@ -1,0 +1,2 @@
+# Katordi Fusion Spec
+src/fusion.js. States: SEPARATE READY ASSEMBLING FUSED DEGRADED DEFENSIVE DISASSEMBLING LOCKED UNKNOWN. Full fusion: all five HEALTHY + ownership policy eligible. Ownership policies: unconfigured (default, never assumed), represented-by-anyone, single-wallet. Defensive mode: stress response presentation/alerting; healthy flag reported truthfully. Animation progress separate from authorization; interrupt/reverse supported.

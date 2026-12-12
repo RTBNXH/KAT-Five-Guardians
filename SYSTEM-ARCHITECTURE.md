@@ -1,0 +1,2 @@
+# System Architecture
+Layers: KAT infrastructure (nodes/ord/indexer/marketplace) -> read-only adapters (src/adapter.js) -> guardian modules (src/guardians.js) -> state engine (src/state.js) -> fusion engine (src/fusion.js) -> renderers/portal. Renderer consumes normalized state only, never chain APIs. KAT = infrastructure; Guardians = operational layer; Katordi = unified state. Frontend never holds privileged RPC credentials; production uses a server-side read-only gateway.

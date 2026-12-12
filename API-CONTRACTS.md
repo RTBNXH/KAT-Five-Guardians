@@ -1,0 +1,2 @@
+# API Contracts
+ChainAdapter methods: getNetworkInfo, getChainTip, getBlock, getTransaction, getMempoolInfo, getMempoolTransactions, getInscription, getInscriptionHistory, getRune, getRuneEtching, getOwnership, getIndexerStatus, getNodeStatus. Result shape: {ok, reachable, data?, observation, source, observedAt, lastSuccessfulUpdate, latency, networkId, errors[]}. Schema validation, timeout (5s), retry+backoff (2), stale handling. UnavailableAdapter returns honest unavailable. ExplorerBridgeAdapter maps only to verified bridge routes.

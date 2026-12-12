@@ -1,0 +1,2 @@
+# Test and QA Report
+node tests/run.mjs — 21 tests passed (2026-12-12): state normalization (unknown/healthy/stale/down/degraded/no-source), engine independence, fusion ready/locked/defensive-honesty/advance-interrupt-reverse, ownership policies, renderer selection + quality, asset contract, snapshot validation, sentinel thresholds, unavailable/invalid/unreachable adapters, guardian refresh with mock-labeled data. Not tested: live regtest integration (nothing running), real mobile Safari/Android, Babylon Tier C load, DeWayn lion models. Mocks never presented as live.
