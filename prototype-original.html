@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>KAT Five Guardians: Fusion Prototype</title>
+<meta name="claude:search" content="Interactive 3D prototype of five mechanical lion guardians (Forge, Sentinel, Pulse, Nexus, Sovereign) that fuse into one giant robot. Includes a fusion scrubber, mock ownership toggles and mock network-status visual states. Not a game; a viewer for the KAT blockchain guardian concept.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{--bg:#0b0e14;--fg:#e8ecf3;--pn:rgba(18,22,32,.88);--ln:#2c3446;--ac:#e8b84a;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#0b0e14;--fg:#e8ecf3;--pn:rgba(18,22,32,.88);--ln:#2c3446}}
+:root[data-theme=dark]{--bg:#0b0e14;--fg:#e8ecf3;--pn:rgba(18,22,32,.88);--ln:#2c3446}
+@media (prefers-color-scheme:light){:root:not([data-theme=dark]){--fg:#10141c;--pn:rgba(240,243,248,.92);--ln:#b9c1d0;--ac:#8a5a00}}
+:root[data-theme=light]{--fg:#10141c;--pn:rgba(240,243,248,.92);--ln:#b9c1d0;--ac:#8a5a00}
+html,body{height:100%;margin:0;background:var(--bg);color:var(--fg);font:14px system-ui,sans-serif;overflow:hidden}
+#c{position:fixed;inset:0;width:100%;height:100%;touch-action:none;display:block;background:#0b0e14}
+#top{position:fixed;left:0;right:0;top:env(safe-area-inset-top,0px);padding:8px 12px;display:flex;justify-content:space-between;gap:8px;font-size:12px;background:linear-gradient(#0b0e14cc,transparent);color:#e8ecf3}
+#panel{position:fixed;left:0;right:0;bottom:0;padding:8px 10px calc(8px + env(safe-area-inset-bottom,0px));background:var(--pn);border-top:1px solid var(--ln);max-height:48vh;overflow:auto}
+.row{display:flex;gap:6px;align-items:center;margin:5px 0;flex-wrap:wrap}
+.chips{display:flex;gap:6px;overflow-x:auto;padding-bottom:2px}
+.chip{flex:0 0 auto;border:1px solid var(--ln);border-radius:8px;padding:4px 6px;font-size:11px}
+.chip.on{border-color:var(--ac)}.chip button{display:block;width:100%;font-weight:700}
+.chip label{display:block;margin-top:3px}
+button{background:transparent;color:var(--fg);border:1px solid var(--ln);border-radius:6px;padding:6px 10px;font:inherit}
+button:disabled{opacity:.4}button.a{border-color:var(--ac);color:var(--ac)}
+input[type=range]{flex:1;min-width:120px}
+#disc{font-size:11px;opacity:.8}
+</style></head><body>
+<canvas id="c"></canvas>
+<div id="top"><b>KAT FIVE GUARDIANS &middot; prototype</b><span id="st"></span></div>
+<div id="panel">
+<div class="chips" id="chips"></div>
+<div class="row"><button id="fuse" class="a">Fuse</button><button id="rev">Reverse</button><input type="range" id="sl" min="0" max="1000" value="0" aria-label="Fusion progress"></div>
+<div class="row" id="wr"><span>WATCH (mock):</span></div>
+<div id="wl"></div>
+<div id="disc">Visualization of reported conditions. Not a security guarantee. Ownership and WATCH data are mock inputs; no chain connection.</div>
+</div>
+<script>
+"use strict";
+const $=id=>document.getElementById(id);
+const M={id:()=>new Float32Array([1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1]),
+mul(a,b){const o=new Float32Array(16);for(let i=0;i<4;i++)for(let j=0;j<4;j++){let s=0;for(let k=0;k<4;k++)s+=a[k*4+j]*b[i*4+k];o[i*4+j]=s}return o},
+T(x,y,z){const m=M.id();m[12]=x;m[13]=y;m[14]=z;return m},
+S(x,y,z){const m=M.id();m[0]=x;m[5]=y;m[10]=z;return m},
+RX(a){const c=Math.cos(a),s=Math.sin(a),m=M.id();m[5]=c;m[6]=s;m[9]=-s;m[10]=c;return m},
+RY(a){const c=Math.cos(a),s=Math.sin(a),m=M.id();m[0]=c;m[2]=-s;m[8]=s;m[10]=c;return m},
+RZ(a){const c=Math.cos(a),s=Math.sin(a),m=M.id();m[0]=c;m[1]=s;m[4]=-s;m[5]=c;return m},
+persp(f,as,n,fa){const t=1/Math.tan(f/2),m=new Float32Array(16);m[0]=t/as;m[5]=t;m[10]=(fa+n)/(n-fa);m[11]=-1;m[14]=2*fa*n/(n-fa);return m},
+look(e,t){let z=[e[0]-t[0],e[1]-t[1],e[2]-t[2]];const zl=Math.hypot(...z);z=z.map(v=>v/zl);let x=[z[2],0,-z[0]];const xl=Math.hypot(...x)||1;x=x.map(v=>v/xl);
+const y=[z[1]*x[2]-z[2]*x[1],z[2]*x[0]-z[0]*x[2],z[0]*x[1]-z[1]*x[0]];const d=(u)=>-(u[0]*e[0]+u[1]*e[1]+u[2]*e[2]);
+return new Float32Array([x[0],y[0],z[0],0,x[1],y[1],z[1],0,x[2],y[2],z[2],0,d(x),d(y),d(z),1])}};
+const ss=(a,b,x)=>{x=Math.min(1,Math.max(0,(x-a)/(b-a)));return x*x*(3-2*x)},lerp=(a,b,x)=>a+(b-a)*x,mix3=(a,b,x)=>a.map((v,i)=>lerp(v,b[i],x));
+/* ---- geometry ---- */
+const sub=(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]];
+function boxTris(){const r=[];for(let ax=0;ax<3;ax++)for(const sg of[-.5,.5]){const u=(ax+1)%3,v=(ax+2)%3,q=(a,b)=>{const p=[0,0,0];p[ax]=sg;p[u]=a;p[v]=b;return p},c=[q(-.5,-.5),q(.5,-.5),q(.5,.5),q(-.5,.5)];
+if(sg>0)r.push([c[0],c[1],c[2]],[c[0],c[2],c[3]]);else r.push([c[0],c[2],c[1]],[c[0],c[3],c[2]])}return r}
+function cylTris(){const r=[],n=8,P=(i,z)=>[Math.cos(i*2*Math.PI/n)*.5,Math.sin(i*2*Math.PI/n)*.5,z];for(let i=0;i<n;i++){const a0=P(i,-.5),a1=P(i+1,-.5),b0=P(i,.5),b1=P(i+1,.5);
+r.push([a0,a1,b1],[a0,b1,b0],[[0,0,.5],b0,b1],[[0,0,-.5],a1,a0])}return r}
+/* ---- guardians ---- */
+const G=[
+{id:'forge',n:'FORGE',role:'Creator',part:'right arm',col:[.62,.4,.2],em:[1,.5,.1],w:1.3,h:1.2,l:2,hd:.75},
+{id:'sentinel',n:'SENTINEL',role:'Protector',part:'left arm',col:[.34,.4,.46],em:[.2,.85,1],w:1.5,h:1.1,l:2.1,hd:.7},
+{id:'pulse',n:'PULSE',role:'Life Force',part:'torso',col:[.4,.22,.5],em:[.95,.3,.9],w:1,h:1,l:2.2,hd:.65},
+{id:'nexus',n:'NEXUS',role:'Connector',part:'hips and legs',col:[.2,.5,.45],em:[.5,1,.5],w:.9,h:.8,l:2.8,hd:.6},
+{id:'sovereign',n:'SOVEREIGN',role:'Leader',part:'head',col:[.13,.13,.16],em:[1,.8,.25],w:1.1,h:1.3,l:2.3,hd:.8}];
+function build(g,i){const P=[],a=(p,s,o,k,f)=>P.push({p,s,o,k,f}),lh=.8,by=lh+g.h/2,hy=lh+g.h+.15,hz=g.l/2+.3,tr=g.col.map(v=>Math.min(1,v*1.5+.1));g.tr=tr;
+a('box',[g.w,g.h,g.l],[0,by,0],0);a('box',[g.w*.9,.12,g.l*.6],[0,lh+g.h+.04,0],1);
+for(const sx of[-1,1])for(const sz of[-1,1])a('box',[.3,lh,.3],[sx*g.w*.4,lh/2,sz*g.l*.34],0,{pv:[sx*g.w*.4,lh,sz*g.l*.34],a:sz*1.1});
+a('box',[g.hd*1.1,g.hd,g.hd],[0,hy,hz],0,{pv:[0,lh+g.h,g.l/2],a:-.5});a('box',[g.w*1.3,g.h*1.3,.5],[0,hy-.05,g.l/2-.1],1);
+a('box',[.15,.15,.9],[0,lh+g.h*.8,-g.l/2-.45],0,{pv:[0,lh+g.h*.8,-g.l/2],a:.9});
+for(const sx of[-1,1])a('box',[.14,.14,.1],[sx*g.hd*.28,hy+.08,hz+g.hd/2],2,{pv:[0,lh+g.h,g.l/2],a:-.5});
+if(i==0){a('box',[g.w,.25,.55],[0,hy+g.hd/2+.1,hz],1);a('box',[.5,.5,.5],[0,lh+g.h*.8,-g.l/2-.9],1,{pv:[0,lh+g.h*.8,-g.l/2],a:.9})}
+if(i==1)for(const sx of[-1,1])a('box',[.15,.8,1.1],[sx*g.w*.58,by,.2],1);
+if(i==2)a('cyl',[.7,.7,.25],[0,by,g.l/2-.02],2);
+if(i==3)for(const z of[-.8,0,.8])a('cyl',[g.w*1.15,g.h*1.15,.12],[0,by,z],2);
+if(i==4)for(const x of[-.35,0,.35])a('box',[.14,.55,.14],[x,hy+g.hd/2+.25,hz-.1],2,{pv:[0,lh+g.h,g.l/2],a:-.5});
+return P}
+const W=[[.5,.62],[.57,.71],[.38,.52],[.27,.4],[.71,.83]],
+F=[{p:[-1.9,5.6,0],pi:Math.PI/2,s:.9},{p:[1.9,5.6,0],pi:Math.PI/2,s:.9},{p:[0,5.2,0],pi:-Math.PI/2,s:1},{p:[0,1.9,0],pi:-Math.PI/2,s:1},{p:[0,8,0],pi:-Math.PI/2,s:.75}];
+G.forEach((g,i)=>g.parts=build(g,i));
+/* fused armor shell: steel/dark/emissive plates that lock on during fusion */
+const SC=[[.56,.6,.68],[.16,.17,.22]],Z=[0,0,0],
+SH=[{p:'box',s:[2.4,1.2,.5],o:[0,6.3,1.35],r:Z,k:0},{p:'box',s:[1.3,.5,.5],o:[-.55,5.6,1.38],r:[0,0,.5],k:1},{p:'box',s:[1.3,.5,.5],o:[.55,5.6,1.38],r:[0,0,-.5],k:1},
+{p:'cyl',s:[.7,.7,.12],o:[0,6.2,1.65],r:Z,k:2},{p:'box',s:[1.8,.45,1],o:[0,3.5,.3],r:Z,k:1},{p:'cyl',s:[.4,.4,.1],o:[0,3.5,1.3],r:Z,k:2},
+{p:'box',s:[1,.9,1.3],o:[-1.35,7.1,0],r:Z,k:0},{p:'box',s:[1,.9,1.3],o:[1.35,7.1,0],r:Z,k:0},
+{p:'box',s:[.45,3,.15],o:[-1.5,8.4,-.9],r:[0,0,.45],k:1},{p:'box',s:[.45,3,.15],o:[1.5,8.4,-.9],r:[0,0,-.45],k:1},
+{p:'box',s:[1,.9,.25],o:[0,8.2,.95],r:Z,k:0},{p:'box',s:[.8,.14,.1],o:[0,8.3,1.12],r:Z,k:2},
+{p:'box',s:[.12,.7,.12],o:[-.5,9.5,.3],r:[0,0,.3],k:2},{p:'box',s:[.12,.7,.12],o:[.5,9.5,.3],r:[0,0,-.3],k:2},
+...[-1,1].flatMap(x=>[{p:'box',s:[.9,1.6,1.1],o:[x*.85,2.7,.1],r:Z,k:0},{p:'box',s:[.9,1.7,1.2],o:[x*.85,1,.1],r:Z,k:1},{p:'box',s:[.8,.3,1.25],o:[x*.85,1.85,.15],r:Z,k:2},{p:'box',s:[1,.4,1.7],o:[x*.85,.2,.4],r:Z,k:0}])];
+/* ---- state ---- */
+let p=0,pT=0,sel=-1,level=0,drag=0;const owned=[1,1,1,1,1],LV=['NOMINAL','NOTICE','WARNING','CRITICAL','UNKNOWN'],
+TINT=[null,[1,.72,.1],[1,.42,.05],[1,.25,.2],[.35,.35,.35]],LBL=['Network normal (mock)','Minor anomaly observed','Anomaly under observation','Critical network condition reported','Monitoring unavailable'];
+const elig=()=>owned.every(Boolean);
+function pose(i,t){const a=i*Math.PI*2/5,s=ss(0,.125,p),m=ss(W[i][0],W[i][1],p),f=F[i],r=lerp(5,3.6,s);
+let x=Math.sin(a)*r,z=Math.cos(a)*r,y=1.2+Math.sin(t*1.6+i*1.3)*.07*(1-s)+s*.4;const y0=((a+2*Math.PI)%(2*Math.PI))-Math.PI;
+x=lerp(x,f.p[0],m);z=lerp(z,f.p[2],m);y=lerp(y,f.p[1],m)+Math.sin(Math.PI*m)*1.5;
+const roll=(i==1&&level>0&&level<4)?m*.2*level:0,sc=lerp(1,f.s,m);
+return{pos:[x,y,z],G:M.mul(M.mul(M.mul(M.T(x,y,z),M.RY(lerp(y0,0,m))),M.mul(M.RX(lerp(0,f.pi,m)),M.RZ(roll))),M.mul(M.S(sc,sc,sc),M.T(0,-1.2,0)))}}
+/* ---- GL ---- */
+const c=$('c');let gl,U={},A={},prim={},lost=0;
+function mesh(tr){const d=[];for(const[a,b,e]of tr){const u=sub(b,a),v=sub(e,a);let n=[u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]];const l=Math.hypot(...n)||1;n=n.map(q=>q/l);for(const q of[a,b,e])d.push(...q,...n)}
+const b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(d),gl.STATIC_DRAW);return{b,n:d.length/6}}
+function init(){gl=c.getContext('webgl',{antialias:true})||c.getContext('experimental-webgl');if(!gl){$('st').textContent='WebGL unavailable';return 0}
+const vs='attribute vec3 aP,aN;uniform mat4 uVP,uM;uniform mat3 uN;varying vec3 vN,vW;void main(){vec4 w=uM*vec4(aP,1.);vW=w.xyz;vN=normalize(uN*aN);gl_Position=uVP*w;}',
+fs='precision mediump float;varying vec3 vN,vW;uniform vec3 uC,uE,uCam;uniform float uEm;void main(){vec3 n=normalize(vN),L=normalize(vec3(.4,.8,.5)),v=normalize(uCam-vW);float d=max(dot(n,L),0.),r=pow(1.-max(dot(n,v),0.),3.);gl_FragColor=vec4(uC*(.32+.68*d)+uE*r*.5+uE*uEm,1.);}',
+sh=(t,s)=>{const o=gl.createShader(t);gl.shaderSource(o,s);gl.compileShader(o);return o},pr=gl.createProgram();
+gl.attachShader(pr,sh(gl.VERTEX_SHADER,vs));gl.attachShader(pr,sh(gl.FRAGMENT_SHADER,fs));gl.linkProgram(pr);gl.useProgram(pr);
+for(const k of['uVP','uM','uN','uC','uE','uEm','uCam'])U[k]=gl.getUniformLocation(pr,k);A.p=gl.getAttribLocation(pr,'aP');A.n=gl.getAttribLocation(pr,'aN');
+prim.box=mesh(boxTris());prim.cyl=mesh(cylTris());gl.enable(gl.DEPTH_TEST);return 1}
+function nm(m){const o=new Float32Array(9);for(let i=0;i<3;i++){const x=m[i*4],y=m[i*4+1],z=m[i*4+2],l=x*x+y*y+z*z||1;o[i*3]=x/l;o[i*3+1]=y/l;o[i*3+2]=z/l}return o}
+function draw(pm,m,col,em,ec){gl.bindBuffer(gl.ARRAY_BUFFER,pm.b);gl.enableVertexAttribArray(A.p);gl.vertexAttribPointer(A.p,3,gl.FLOAT,false,24,0);gl.enableVertexAttribArray(A.n);gl.vertexAttribPointer(A.n,3,gl.FLOAT,false,24,12);
+gl.uniformMatrix4fv(U.uM,false,m);gl.uniformMatrix3fv(U.uN,false,nm(m));gl.uniform3fv(U.uC,col);gl.uniform3fv(U.uE,ec);gl.uniform1f(U.uEm,em);gl.drawArrays(gl.TRIANGLES,0,pm.n)}
+c.addEventListener('webglcontextlost',e=>{e.preventDefault();lost=1});c.addEventListener('webglcontextrestored',()=>{lost=0;init()});
+/* ---- camera + input ---- */
+const cam={yaw:.5,pit:.35,d:14,t:[0,1.5,0]},ptr=new Map();let pd=0;
+c.addEventListener('pointerdown',e=>{c.setPointerCapture(e.pointerId);ptr.set(e.pointerId,[e.clientX,e.clientY])});
+c.addEventListener('pointerup',e=>{ptr.delete(e.pointerId);pd=0});c.addEventListener('pointercancel',e=>{ptr.delete(e.pointerId);pd=0});
+c.addEventListener('pointermove',e=>{if(!ptr.has(e.pointerId))return;const o=ptr.get(e.pointerId);
+if(ptr.size==1){cam.yaw-=(e.clientX-o[0])*.008;cam.pit=Math.min(1.3,Math.max(-.1,cam.pit+(e.clientY-o[1])*.006))}
+ptr.set(e.pointerId,[e.clientX,e.clientY]);if(ptr.size==2){const[a,b]=[...ptr.values()],d=Math.hypot(a[0]-b[0],a[1]-b[1]);if(pd)cam.d=Math.min(40,Math.max(5,cam.d*pd/d));pd=d}});
+c.addEventListener('wheel',e=>{e.preventDefault();cam.d=Math.min(40,Math.max(5,cam.d*(1+e.deltaY*.001)))},{passive:false});
+addEventListener('keydown',e=>{if(e.key=='ArrowLeft')cam.yaw-=.1;if(e.key=='ArrowRight')cam.yaw+=.1;if(e.key=='ArrowUp')cam.pit=Math.min(1.3,cam.pit+.05);if(e.key=='ArrowDown')cam.pit=Math.max(-.1,cam.pit-.05);if(e.key=='+')cam.d=Math.max(5,cam.d-1);if(e.key=='-')cam.d=Math.min(40,cam.d+1);if(e.key>='1'&&e.key<='5')pick(+e.key-1)});
+/* ---- UI ---- */
+function pick(i){sel=sel==i?-1:i;ui()}
+function ui(){$('chips').innerHTML=G.map((g,i)=>`<div class="chip${sel==i?' on':''}"><button data-i="${i}">${g.n}<br><small>${g.role} &rarr; ${g.part}</small></button><label><input type="checkbox" data-o="${i}"${owned[i]?' checked':''}> owned${owned[i]?'':' (unavailable)'}</label></div>`).join('');
+const e=elig();$('fuse').disabled=!e;$('sl').disabled=!e;$('wl').innerHTML='';}
+$('chips').addEventListener('click',e=>{const b=e.target.closest('button[data-i]');if(b)pick(+b.dataset.i)});
+$('chips').addEventListener('change',e=>{const o=e.target.dataset.o;if(o!==undefined){owned[o]=e.target.checked?1:0;ui()}});
+$('fuse').onclick=()=>{if(elig())pT=1};$('rev').onclick=()=>{pT=0};
+$('sl').oninput=e=>{p=pT=e.target.value/1000;drag=1};$('sl').onchange=()=>{drag=0};
+LV.forEach((n,i)=>{const b=document.createElement('button');b.textContent=n;b.onclick=()=>{level=i;[...$('wr').querySelectorAll('button')].forEach((x,j)=>x.classList.toggle('a',j==i))};if(i==0)b.className='a';$('wr').appendChild(b)});
+/* ---- loop ---- */
+let last=0;function frame(ts){requestAnimationFrame(frame);const t=ts/1000,dt=Math.min(.05,t-last);last=t;if(lost||!gl)return;
+if(!elig())pT=0;if(!drag)p+=Math.sign(pT-p)*Math.min(Math.abs(pT-p),dt/12);if(!drag)$('sl').value=Math.round(p*1000);
+const dpr=Math.min(devicePixelRatio||1,2),w=c.clientWidth*dpr|0,h=c.clientHeight*dpr|0;if(c.width!=w||c.height!=h){c.width=w;c.height=h}
+const fused=p>.96,ps=[0,1,2,3,4].map(i=>pose(i,t));
+let tg=[0,1.5,0],dd=14;if(p>.5){tg=[0,4.6,0];dd=19}else if(sel>=0){tg=ps[sel].pos;dd=8}
+const k=1-Math.exp(-4*dt);cam.t=cam.t.map((v,i)=>lerp(v,tg[i],k));cam.dd=lerp(cam.dd||14,dd,k);const d=cam.d*cam.dd/14;
+const e=[cam.t[0]+d*Math.cos(cam.pit)*Math.sin(cam.yaw),cam.t[1]+d*Math.sin(cam.pit),cam.t[2]+d*Math.cos(cam.pit)*Math.cos(cam.yaw)];
+gl.viewport(0,0,w,h);gl.clearColor(.04,.055,.08,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+gl.uniformMatrix4fv(U.uVP,false,M.mul(M.persp(.9,w/h,.5,100),M.look(e,cam.t)));gl.uniform3fv(U.uCam,e);
+draw(prim.box,M.mul(M.T(0,-.05,0),M.S(16,.1,16)),[.1,.12,.16],0,[0,0,0]);
+const gold=[1,.85,.4],lk=ss(.83,.96,p);
+for(let i=0;i<5;i++){const g=G[i],pp=ps[i],on=owned[i],gl_=(.5+.25*Math.sin(t*2.4+i*1.1)+.7*Math.max(0,Math.sin(Math.PI*ss(.83,.97,p))))*(on?1:.15);
+let ec=mix3(g.em,gold,lk);if(TINT[level]&&p>.9)ec=mix3(ec,TINT[level],ss(.9,.97,p)*.7);const dim=on?1:.35;
+for(const q of g.parts){let m=M.mul(M.T(q.o[0],q.o[1],q.o[2]),M.S(q.s[0],q.s[1],q.s[2]));if(q.f){const a=q.f.a*ss(.125,.29,p),v=q.f.pv;m=M.mul(M.mul(M.T(v[0],v[1],v[2]),M.RX(a)),M.mul(M.T(-v[0],-v[1],-v[2]),m))}
+m=M.mul(pp.G,m);const col=q.k==2?ec.map(v=>v*.6*dim):(q.k==1?g.tr:g.col).map(v=>v*dim);draw(prim[q.p],m,col,q.k==2?gl_:0,ec.map(v=>v*dim))}}
+if(lk>.01){const gE=.6+.3*Math.sin(t*2.4)+.5*Math.sin(Math.PI*ss(.83,.97,p)),eg=TINT[level]&&p>.9?mix3(gold,TINT[level],ss(.9,.97,p)*.7):gold;
+for(const q of SH){const m=M.mul(M.T(q.o[0],q.o[1],q.o[2]),M.mul(M.mul(M.RY(q.r[1]),M.mul(M.RX(q.r[0]),M.RZ(q.r[2]))),M.S(q.s[0]*lk,q.s[1]*lk,q.s[2]*lk)));
+draw(prim[q.p],m,q.k==2?eg.map(v=>v*.7):SC[q.k],q.k==2?gE:0,eg)}}
+const st=!elig()?(p>0?'DEGRADED':'LOCKED: all 5 guardians must be owned'):p<=0?'SEPARATE':p>=1?'FUSED':pT>p?'ASSEMBLING':'DISASSEMBLING';
+$('st').textContent=st+' | p='+p.toFixed(2)+' | WATCH: '+LBL[level]+(p>.9?'':' (shown when fused)')}
+if(init()){ui();requestAnimationFrame(frame)}
+</script></body></html>
