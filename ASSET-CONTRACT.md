@@ -97,8 +97,9 @@ and the status line reads "2D fallback — WebGL unavailable in this
 browser" rather than blank. UI renders before init; a generated
 boot guard surfaces early script errors in the status line.
 Rebuild: `node tools/build-prototype.mjs` then
-`node tools/build-website.mjs` (website srcdoc inline copies and
-`../8ie8ie-portal-lite.html` regenerated consistently).
+`node tools/build-website.mjs` (native inline lion viewer generated
+from metadata into `website/index.html`; `../8ie8ie-portal-lite.html`
+byte-identical).
 
 ## Notes
 

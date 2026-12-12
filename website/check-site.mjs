@@ -1,31 +1,34 @@
 import {readFileSync,existsSync} from 'node:fs';
-import {createHash} from 'node:crypto';
 const idx=readFileSync(new URL('./index.html',import.meta.url),'utf8');
-/* Generated srcdoc viewer blocks (tools/build-website.mjs): decode and
-   compare against the prototype source so inlined lions can never drift
-   or silently blank in the single-file phone preview. */
-const viewer=readFileSync(new URL('../prototype-v2.1.html',import.meta.url),'utf8');
-const unesc=s=>s.replace(/&quot;/g,'"').replace(/&amp;/g,'&');
-const srcdocs=[...idx.matchAll(/srcdoc="([\s\S]*?)"><\/iframe>/g)].map(m=>unesc(m[1]));
-const idxOwn=idx.replace(/<!-- BEGIN GENERATED (?:HOME|GUARDIANS|INSCRIPTION) VIEWER SRCDOC[\s\S]*?<!-- END GENERATED (?:HOME|GUARDIANS|INSCRIPTION) VIEWER SRCDOC -->/g,'');
+/* Native inline lion viewer (tools/build-website.mjs): no iframe,
+   no srcdoc, no sibling file — lions must render in the single-file
+   mobile preview. Generated blocks are checked in place below. */
+const lite=readFileSync(new URL('../../8ie8ie-portal-lite.html',import.meta.url),'utf8');
 const tabs=['overview','guardians','katordi','explorer','mempool','ordinals','runes','inscriptions','forge','marketplace','command'];
 const checks=[
  ['index exists',true],
  ['inscription exists',existsSync(new URL('./inscription.html',import.meta.url))],
- ['no innerHTML in portal code',!idxOwn.includes('innerHTML')],
- ['lions inlined srcdoc x2 identical to prototype',srcdocs.filter(d=>d===viewer).length===2],
- ['inscription viewer inlined srcdoc identical',srcdocs.some(d=>d===readFileSync(new URL('./inscription.html',import.meta.url),'utf8'))],
- ['no sibling-file viewer src',!idx.includes('src="prototype-v2.1.html"')&&!idx.includes('setAttribute("src","prototype-v2.1.html')],
- ['srcdoc embedded metadata bytes unchanged',srcdocs.filter(d=>d===viewer).every(d=>{
-   const meta=h=>h.match(/<script type="application\/json" id="meta">([\s\S]*?)<\/script>/)[1];
-   return meta(d)===meta(viewer)
-     &&createHash('sha256').update(meta(d)).digest('hex')
-       ===createHash('sha256').update(meta(viewer)).digest('hex');})],
+ ['no innerHTML in portal code',!idx.includes('innerHTML')],
+ ['native lion viewer x2 no iframe no srcdoc',(idx.match(/data-lion-viewer=/g)||[]).length===2
+   &&!/<iframe[\s>]/.test(idx)&&!idx.includes('srcdoc=')
+   &&idx.includes('BEGIN GENERATED HOME NATIVE LION VIEWER')
+   &&idx.includes('BEGIN GENERATED GUARDIANS NATIVE LION VIEWER')
+   &&idx.includes('BEGIN GENERATED NATIVE LION VIEWER JS')],
+ ['inscription native status panel honest',idx.includes('BEGIN GENERATED INSCRIPTION NATIVE STATUS PANEL')
+   &&idx.includes('insc-native')&&idx.includes('not inscribed')
+   &&idx.includes('Operational state: <b>UNKNOWN</b>')],
+ ['no sibling-file viewer src',!idx.includes('src="prototype-v2.1.html"')&&!idx.includes('src="inscription.html"')
+   &&idx.includes("frame-src 'none'")],
+ ['native viewer lion data from metadata',['"id":"forge"','"id":"sentinel"','"id":"pulse"','"id":"nexus"','"id":"sovereign"',
+   '"angle":0','"angle":72','"angle":144','"angle":216','"angle":288',
+   '"body":"#9E6633"','"glow":"#FFCC40"','"w0":0.27','"w1":0.83'].every(s=>idx.includes(s))],
+ ['index under 200kb single file',Buffer.byteLength(idx)<200000],
+ ['lite copy identical to index',lite===idx],
  ['CSP meta',idx.includes('Content-Security-Policy')],
  ['gateway null default',idx.includes('KAT_GATEWAY=null')],
  ['princess reserved',idx.includes('RESERVED')],
  ['no mainnet claim',idx.includes('Mainnet not live')],
- ['local iframe',idx.includes('BEGIN GENERATED INSCRIPTION VIEWER SRCDOC')&&idx.includes('href="inscription.html"')],
+ ['inscription full-screen link retained',idx.includes('href="inscription.html"')],
  ['external refs only github',[...idx.matchAll(/https?:\/\/[^" ]+/g)].every(m=>m[0].startsWith('https://github.com/RTBNXH'))],
  ['tablist role',idx.includes('role="tablist"')],
  ['all tabs defined',tabs.every(t=>idx.includes('"'+t+'"'))],
@@ -127,12 +130,18 @@ const checks=[
  ['lions presence pulse overview command',(()=>{const o=idx.slice(idx.indexOf('id="panel-overview"'),idx.indexOf('id="panel-guardians"'));
    const c=idx.slice(idx.indexOf('id="panel-command"'));
    return o.includes('PULSE')&&c.includes('g-presence')&&c.includes('PULSE');})()],
- ['guardians embeds prototype v2.1 srcdoc',idx.includes('BEGIN GENERATED GUARDIANS VIEWER SRCDOC')
-   &&idx.includes('id="g-viewer"')&&idx.includes('href="prototype-v2.1.html?focus=forge"')
+ ['guardians native viewer + fullscreen prototype link',idx.includes('BEGIN GENERATED GUARDIANS NATIVE LION VIEWER')
+   &&idx.includes('id="g-viewer"')&&idx.includes('data-lion-viewer="guardians"')
+   &&idx.includes('href="prototype-v2.1.html?focus=forge"')
    &&existsSync(new URL('./prototype-v2.1.html',import.meta.url))],
- ['lion viewers carry generated 2D fallback (no blank mobile render)',
-   srcdocs.filter(d=>d===viewer).every(d=>d.includes('BEGIN GENERATED 2D FALLBACK')
-     &&d.includes('2D fallback')&&d.includes('webglcontextlost'))],
+ ['native viewer controls fuse reverse slider status chips',
+   (idx.match(/class="btn hot" data-lv="fuse"/g)||[]).length===2
+   &&(idx.match(/class="btn" data-lv="reverse"/g)||[]).length===2
+   &&(idx.match(/type="range" data-lv="slider"/g)||[]).length===2
+   &&(idx.match(/class="lv-status" data-lv="status"/g)||[]).length===2
+   &&(idx.match(/data-lv-lion="/g)||[]).length===10
+   &&idx.includes('Fuse into Katordi')&&idx.includes('KATORDI ACTIVE')
+   &&idx.includes('__lionViewerFocus')&&idx.includes('Native 2D viewer')],
  ['guardians selectable lion breakdown',(()=>{const p=idx.slice(idx.indexOf('id="panel-guardians"'),idx.indexOf('id="panel-katordi"'));
    return ['forge','sentinel','pulse','nexus','sovereign'].every(id=>p.includes('data-lion-select="'+id+'"'))
    &&p.includes('id="g-detail"')&&p.includes('aria-live="polite"')
@@ -166,12 +175,13 @@ const checks=[
  ['lions deep-link preselect',(()=>{const home=idx.slice(idx.indexOf('id="panel-overview"'),idx.indexOf('id="panel-guardians"'));
    return ['forge','sentinel','pulse','nexus','sovereign'].every(id=>home.includes('data-lion="'+id+'"'))
    &&(idx.match(/data-lion="/g)||[]).length>=19
-   &&idx.includes('"#guardians/"+id')&&idx.includes('kat-focus');})()],
+   &&idx.includes('"#guardians/"+id')&&idx.includes('__lionViewerFocus');})()],
  ['guardians viewer touch guidance',(()=>{const p=idx.slice(idx.indexOf('id="panel-guardians"'),idx.indexOf('id="panel-katordi"'));
-   return p.includes('drag to rotate')&&p.includes('pinch or scroll to zoom')
-   &&p.includes('Fuse into Katordi')&&p.includes('focuses the viewer camera')
-   &&p.includes('id="g-viewer"')&&p.includes('id="g-viewer-link"');})()],
- ['marketplace five lion collectibles',(()=>{const p=idx.slice(idx.indexOf('id="panel-marketplace"'),idx.indexOf('id="panel-command"'));
+   return p.includes('tap a lion (or its chip) to select it')&&p.includes('drag to rotate the ring')
+   &&p.includes('Fuse into Katordi')&&p.includes('highlights it in the viewer')
+   &&p.includes('id="g-viewer"')&&p.includes('id="g-viewer-link"')
+   &&p.includes('class="lv-canvas"');})()],
+['marketplace five lion collectibles',(()=>{const p=idx.slice(idx.indexOf('id="panel-marketplace"'),idx.indexOf('id="panel-command"'));
    return p.includes('Five Lions — collectibles')&&(p.match(/INSCRIPTION-READY/g)||[]).length>=5
    &&(p.match(/NOT INSCRIBED/g)||[]).length>=5&&(p.match(/FLOOR: NOT LISTED/g)||[]).length>=5
    &&(p.match(/MODEL: PENDING/g)||[]).length>=5;})()],
@@ -189,14 +199,14 @@ const checks=[
    &&p.includes('Five Guardians <span>· Katordi</span>')
    &&p.indexOf('class="lion-strip"')<p.indexOf('class="home-guardians"')
    &&p.indexOf('class="home-guardians"')<p.indexOf('class="hm-stats"');})()],
- ['home guardians viewer lazy compact',(()=>{const p=idx.slice(idx.indexOf('id="panel-overview"'),idx.indexOf('id="panel-guardians"'));
-   return p.includes('<iframe class="home-guardian-frame" title="KAT Five Guardians interactive prototype preview" loading="lazy" srcdoc="')
-   &&p.includes('BEGIN GENERATED HOME VIEWER SRCDOC')
-   &&idx.includes('.home-guardian-frame{display:block;width:100%;height:min(46vh,430px)')
+ ['home guardians native viewer compact',(()=>{const p=idx.slice(idx.indexOf('id="panel-overview"'),idx.indexOf('id="panel-guardians"'));
+   return p.includes('data-lion-viewer="home"')&&p.includes('class="lion-viewer lv-home"')
+   &&p.includes('BEGIN GENERATED HOME NATIVE LION VIEWER')
+   &&idx.includes('.lion-viewer.lv-home .lv-canvas{height:min(46vh,430px)')
    &&existsSync(new URL('./prototype-v2.1.html',import.meta.url));})()],
- ['home guardians open button hint honest label',(()=>{const p=idx.slice(idx.indexOf('id="panel-overview"'),idx.indexOf('id="panel-guardians"'));
+['home guardians open button hint honest label',(()=>{const p=idx.slice(idx.indexOf('id="panel-overview"'),idx.indexOf('id="panel-guardians"'));
    return p.includes('data-goto="guardians">Open Guardians</button>')
-   &&p.includes('drag to rotate')&&p.includes('pinch or scroll to zoom')
+   &&p.includes('tap a lion to select it')&&p.includes('drag to rotate the ring')
    &&p.includes('placeholder lions until DeWayn')&&p.includes('model: pending')
    &&p.includes('PLACEHOLDER · MODEL PENDING');})()],
  ['no doom scroll layout',idx.includes('overflow:hidden')&&idx.includes('.panel[hidden]')],

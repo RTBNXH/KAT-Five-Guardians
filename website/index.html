@@ -1,5 +1,5 @@
 <!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data:; frame-src 'self' about:; connect-src 'self' https:; base-uri 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data:; frame-src 'none'; connect-src 'self' https:; base-uri 'none'">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="description" content="8IE8IE Engine — 8IE8IE portal home for KAT Five Guardians and Katordi. Explorer, mempool, ordinals, runes, inscriptions, Forge etcher, marketplace, Royal Command Center. RTBNXH.">
 <title>8IE8IE Engine — KAT Five Guardians · Katordi · RTBNXH</title>
@@ -417,6 +417,26 @@ th{color:var(--gold);font-size:12px;letter-spacing:.1em}
  .lion-collect .lion-face{width:60px;height:60px}
  .lion-collect .lion-head{font-size:20px}
 }
+/* BEGIN GENERATED NATIVE LION VIEWER CSS — via tools/build-website.mjs; do not hand-edit */
+/* Native lion viewer (generated): no iframe/srcdoc/sibling file. */
+.lion-viewer{border:1px solid #2b3347;border-radius:16px;background:#0b0e14;overflow:hidden}
+.lion-viewer.focused{border-color:var(--glow,#e8b84a);box-shadow:0 0 0 1px var(--glow,#e8b84a),0 0 24px -6px var(--glow,#e8b84a)}
+.lv-canvas{display:block;width:100%;height:min(62vh,560px);min-height:380px;touch-action:pan-y;cursor:pointer}
+.lion-viewer.lv-home .lv-canvas{height:min(46vh,430px);min-height:320px}
+.lv-bar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:10px 12px;border-top:1px solid #232b3f;background:rgba(255,255,255,.02)}
+.lv-bar .btn{flex:0 0 auto}
+.lv-bar input[type=range]{flex:1 1 120px;min-width:100px;accent-color:var(--gold)}
+.lv-status{flex:1 1 100%;color:#aeb8cb;font-size:12.5px;font-weight:700;letter-spacing:.04em}
+.lv-chips{display:flex;gap:6px;flex-wrap:wrap;padding:0 12px 12px}
+.lv-chips button{flex:1 1 0;min-width:0;background:#101625;color:#c8d0df;border:1px solid #2b3347;border-radius:999px;padding:7px 4px;font:inherit;font-size:11px;font-weight:800;letter-spacing:.05em;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lv-chips button[aria-pressed="true"]{border-color:var(--glow);color:#fff;box-shadow:0 0 0 1px var(--glow),0 0 14px -4px var(--glow)}
+.insc-native{border:1px solid #2b3347;border-radius:16px;background:linear-gradient(160deg,#151b29,#0b0e15 72%);padding:16px}
+.insc-native-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.insc-native p{color:#aeb8cb;line-height:1.6;margin:10px 0 12px}
+.insc-native .lv-chips{padding:0}
+@media(max-width:560px){.lv-canvas{height:min(58vh,500px);min-height:340px}.lion-viewer.lv-home .lv-canvas{height:min(52vh,390px);min-height:310px}.lv-bar .btn{flex:1 1 40%}}
+/* END GENERATED NATIVE LION VIEWER CSS */
+
 </style></head><body>
 <header><div class="bar"><div class="logo">8<b>IE</b>8<b>IE</b> ENGINE</div><div class="hstat">REGTEST PROOF · MAINNET NOT LIVE</div></div></header>
 <nav class="tabs" aria-label="Portal sections"><div class="tablist" role="tablist" id="tablist"></div></nav>
@@ -444,490 +464,11 @@ th{color:var(--gold);font-size:12px;letter-spacing:.1em}
 
 <div class="lion-strip" role="group" aria-label="The Five Lions — open Guardians"><button class="lion-card" type="button" data-goto="guardians" data-lion="forge" style="--glow:#FF801A" aria-label="FORGE, Creator, right arm — open Guardians"><span class="lion-face" style="--lion:#9E6633;--glow:#FF801A" aria-hidden="true"><span class="lion-mane"></span><span class="lion-head">F</span></span><b>FORGE</b><small>RIGHT ARM</small><small>CREATOR</small></button><button class="lion-card" type="button" data-goto="guardians" data-lion="sentinel" style="--glow:#33D9FF" aria-label="SENTINEL, Protector, left arm — open Guardians"><span class="lion-face" style="--lion:#566675;--glow:#33D9FF" aria-hidden="true"><span class="lion-mane"></span><span class="lion-head">S</span></span><b>SENTINEL</b><small>LEFT ARM</small><small>PROTECTOR</small></button><button class="lion-card" type="button" data-goto="guardians" data-lion="pulse" style="--glow:#F24DE6" aria-label="PULSE, Life Force, torso — open Guardians"><span class="lion-face" style="--lion:#663880;--glow:#F24DE6" aria-hidden="true"><span class="lion-mane"></span><span class="lion-head">P</span></span><b>PULSE</b><small>TORSO</small><small>LIFE FORCE</small></button><button class="lion-card" type="button" data-goto="guardians" data-lion="nexus" style="--glow:#80FF80" aria-label="NEXUS, Connector, hips legs — open Guardians"><span class="lion-face" style="--lion:#338073;--glow:#80FF80" aria-hidden="true"><span class="lion-mane"></span><span class="lion-head">N</span></span><b>NEXUS</b><small>HIPS LEGS</small><small>CONNECTOR</small></button><button class="lion-card" type="button" data-goto="guardians" data-lion="sovereign" style="--glow:#FFCC40" aria-label="SOVEREIGN, Leader, head — open Guardians"><span class="lion-face" style="--lion:#212129;--glow:#FFCC40" aria-hidden="true"><span class="lion-mane"></span><span class="lion-head">S</span></span><b>SOVEREIGN</b><small>HEAD</small><small>LEADER</small></button></div><p class="lion-note">The Five Lions — placeholder art in metadata colors; final 3D models by DeWayn (model: pending). Tap a lion to meet the Guardians.</p>
 <section class="home-guardians" aria-labelledby="home-guardians-title">
-<div class="home-guardians-head"><div><div class="hg-kicker">THE MAIN REPRESENTATION</div><h2 id="home-guardians-title">Five Guardians <span>· Katordi</span></h2><p class="hg-note">The five lions watch the KAT chain and fuse into Katordi. This is the live interactive prototype preview — placeholder lions until DeWayn's final 3D models land (model: pending).</p></div><button class="btn hot hg-open" type="button" data-goto="guardians">Open Guardians</button></div>
-<!-- BEGIN GENERATED HOME VIEWER SRCDOC — from prototype-v2.1.html via tools/build-website.mjs; do not hand-edit -->
-<iframe class="home-guardian-frame" title="KAT Five Guardians interactive prototype preview" loading="lazy" srcdoc="<!DOCTYPE html>
-<html lang=&quot;en&quot;><head><meta charset=&quot;utf-8&quot;><title>KAT Five Guardians: Fusion Prototype v2.1</title>
-<meta name=&quot;claude:search&quot; content=&quot;Interactive 3D prototype of five mechanical lion guardians (Forge, Sentinel, Pulse, Nexus, Sovereign) that fuse into Katordi, the combined guardian. Includes a fusion scrubber, mock ownership toggles and mock network-status visual states. Not a game; a viewer for the KAT blockchain guardian concept.&quot;>
-<meta name=&quot;viewport&quot; content=&quot;width=device-width, initial-scale=1, viewport-fit=cover&quot;>
-<style>
-:root{--bg:#0b0e14;--fg:#e8ecf3;--pn:rgba(18,22,32,.88);--ln:#2c3446;--ac:#e8b84a;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
-@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#0b0e14;--fg:#e8ecf3;--pn:rgba(18,22,32,.88);--ln:#2c3446}}
-:root[data-theme=dark]{--bg:#0b0e14;--fg:#e8ecf3;--pn:rgba(18,22,32,.88);--ln:#2c3446}
-@media (prefers-color-scheme:light){:root:not([data-theme=dark]){--fg:#10141c;--pn:rgba(240,243,248,.92);--ln:#b9c1d0;--ac:#8a5a00}}
-:root[data-theme=light]{--fg:#10141c;--pn:rgba(240,243,248,.92);--ln:#b9c1d0;--ac:#8a5a00}
-html,body{height:100%;margin:0;background:var(--bg);color:var(--fg);font:14px system-ui,sans-serif;overflow:hidden}
-#c{position:fixed;inset:0;width:100%;height:100%;touch-action:none;display:block;background:#0b0e14}
-#top{position:fixed;left:0;right:0;top:env(safe-area-inset-top,0px);padding:8px 12px;display:flex;justify-content:space-between;gap:8px;font-size:12px;background:linear-gradient(#0b0e14cc,transparent);color:#e8ecf3}
-#panel{position:fixed;left:0;right:0;bottom:0;padding:8px 10px calc(8px + env(safe-area-inset-bottom,0px));background:var(--pn);border-top:1px solid var(--ln);max-height:48vh;overflow:auto}
-.row{display:flex;gap:6px;align-items:center;margin:5px 0;flex-wrap:wrap}
-.chips{display:flex;gap:6px;overflow-x:auto;padding-bottom:2px}
-.chip{flex:0 0 auto;border:1px solid var(--ln);border-radius:8px;padding:4px 6px;font-size:11px}
-.chip.on{border-color:var(--ac)}.chip button{display:block;width:100%;font-weight:700}
-.chip label{display:block;margin-top:3px}
-button{background:transparent;color:var(--fg);border:1px solid var(--ln);border-radius:6px;padding:6px 10px;font:inherit}
-button:disabled{opacity:.4}button.a{border-color:var(--ac);color:var(--ac)}
-input[type=range]{flex:1;min-width:120px}
-#disc{font-size:11px;opacity:.8}
-</style></head><body>
-<canvas id=&quot;c&quot;></canvas>
-<div id=&quot;top&quot;><b>KAT FIVE GUARDIANS &amp;middot; prototype v2.1</b><span id=&quot;st&quot;></span></div>
-<div id=&quot;panel&quot;>
-<div class=&quot;chips&quot; id=&quot;chips&quot;></div>
-<div class=&quot;row&quot;><button id=&quot;fuse&quot; class=&quot;a&quot;>Fuse into Katordi</button><button id=&quot;rev&quot;>Reverse</button><input type=&quot;range&quot; id=&quot;sl&quot; min=&quot;0&quot; max=&quot;1000&quot; value=&quot;0&quot; aria-label=&quot;Fusion progress&quot;></div>
-<div class=&quot;row&quot; id=&quot;wr&quot;><span>WATCH (mock):</span></div>
-<div id=&quot;wl&quot;></div>
-<div id=&quot;disc&quot;>Visualization of reported conditions. Not a security guarantee. Ownership and WATCH data are mock inputs; no chain connection.</div>
-</div>
-<!-- BEGIN GENERATED BOOT GUARD — from tools/build-prototype.mjs; do not hand-edit -->
-<script>addEventListener('error',function(e){var s=document.getElementById('st');
-if(s&amp;&amp;!s.textContent)s.textContent='Viewer error: '+((e&amp;&amp;e.message)||'failed to start')+' — controls below still available';});</script>
-<!-- END GENERATED BOOT GUARD -->
-<script type=&quot;application/json&quot; id=&quot;meta&quot;>{&quot;schema_version&quot;:&quot;1.1.0&quot;,&quot;collection&quot;:&quot;kat-five-guardians&quot;,&quot;combined_form&quot;:{&quot;id&quot;:&quot;katordi&quot;,&quot;name&quot;:&quot;Katordi&quot;,&quot;role&quot;:&quot;Combined Form&quot;,&quot;formed_from&quot;:[&quot;forge&quot;,&quot;sentinel&quot;,&quot;pulse&quot;,&quot;nexus&quot;,&quot;sovereign&quot;],&quot;states&quot;:[&quot;SEPARATE&quot;,&quot;ASSEMBLING&quot;,&quot;FUSED&quot;,&quot;DISASSEMBLING&quot;,&quot;DEGRADED&quot;],&quot;timeline&quot;:{&quot;duration_s&quot;:12,&quot;phases&quot;:[{&quot;id&quot;:&quot;summon&quot;,&quot;start&quot;:0,&quot;end&quot;:0.125},{&quot;id&quot;:&quot;convert&quot;,&quot;start&quot;:0.125,&quot;end&quot;:0.29},{&quot;id&quot;:&quot;base&quot;,&quot;start&quot;:0.29,&quot;end&quot;:0.5},{&quot;id&quot;:&quot;arms&quot;,&quot;start&quot;:0.5,&quot;end&quot;:0.71},{&quot;id&quot;:&quot;crown&quot;,&quot;start&quot;:0.71,&quot;end&quot;:0.83},{&quot;id&quot;:&quot;lock&quot;,&quot;start&quot;:0.83,&quot;end&quot;:0.96},{&quot;id&quot;:&quot;activation&quot;,&quot;start&quot;:0.96,&quot;end&quot;:1}]},&quot;sockets&quot;:[{&quot;id&quot;:&quot;HIP&quot;,&quot;parent&quot;:&quot;nexus&quot;,&quot;child&quot;:&quot;pulse&quot;},{&quot;id&quot;:&quot;SHL_R&quot;,&quot;parent&quot;:&quot;pulse&quot;,&quot;child&quot;:&quot;forge&quot;},{&quot;id&quot;:&quot;SHL_L&quot;,&quot;parent&quot;:&quot;pulse&quot;,&quot;child&quot;:&quot;sentinel&quot;},{&quot;id&quot;:&quot;NECK&quot;,&quot;parent&quot;:&quot;pulse&quot;,&quot;child&quot;:&quot;sovereign&quot;}],&quot;latch&quot;:{&quot;pins&quot;:4,&quot;twist_deg&quot;:12,&quot;snap_distance&quot;:0.05,&quot;snap_angle_deg&quot;:3,&quot;max_final_error&quot;:0.02},&quot;abilities&quot;:[{&quot;id&quot;:&quot;hammer_slam&quot;,&quot;source&quot;:&quot;forge&quot;,&quot;name&quot;:&quot;Hammer Slam&quot;},{&quot;id&quot;:&quot;aegis_guard&quot;,&quot;source&quot;:&quot;sentinel&quot;,&quot;name&quot;:&quot;Aegis Guard&quot;},{&quot;id&quot;:&quot;pulse_shockwave&quot;,&quot;source&quot;:&quot;pulse&quot;,&quot;name&quot;:&quot;Pulse Shockwave&quot;},{&quot;id&quot;:&quot;link_beam&quot;,&quot;source&quot;:&quot;nexus&quot;,&quot;name&quot;:&quot;Link Beam&quot;},{&quot;id&quot;:&quot;command_aura&quot;,&quot;source&quot;:&quot;sovereign&quot;,&quot;name&quot;:&quot;Command Aura&quot;}],&quot;emblem&quot;:{&quot;id&quot;:&quot;kat-hex&quot;,&quot;shape&quot;:&quot;hexagon&quot;,&quot;color&quot;:{&quot;hex&quot;:&quot;#FFCC40&quot;,&quot;rgb&quot;:[1,0.8,0.251]},&quot;render&quot;:&quot;svg_overlay&quot;,&quot;anchor_xy&quot;:null},&quot;eligibility&quot;:{&quot;required_guardians&quot;:5,&quot;distinct_owners_required&quot;:null,&quot;min_confirmations&quot;:null,&quot;grace_period_s&quot;:null},&quot;model&quot;:{&quot;status&quot;:&quot;pending&quot;,&quot;format&quot;:null,&quot;uri&quot;:null,&quot;sha256&quot;:null,&quot;part_budget&quot;:120,&quot;triangle_budget&quot;:9000},&quot;sprites&quot;:{&quot;atlas_key&quot;:&quot;katordi&quot;,&quot;sheet&quot;:&quot;katordi.png&quot;,&quot;cell_px&quot;:[288,288]},&quot;extensions&quot;:{}},&quot;metadata&quot;:[{&quot;id&quot;:&quot;forge&quot;,&quot;name&quot;:&quot;Forge&quot;,&quot;role&quot;:&quot;Creator&quot;,&quot;part&quot;:&quot;right_arm&quot;,&quot;attributes&quot;:{&quot;palette&quot;:{&quot;body&quot;:{&quot;hex&quot;:&quot;#9E6633&quot;,&quot;rgb&quot;:[0.62,0.4,0.2]},&quot;emissive&quot;:{&quot;hex&quot;:&quot;#FF801A&quot;,&quot;rgb&quot;:[1.0,0.502,0.102]}},&quot;proportions&quot;:{&quot;unit&quot;:&quot;scene_units&quot;,&quot;body_width&quot;:1.3,&quot;body_height&quot;:1.2,&quot;body_length&quot;:2.0,&quot;head_size&quot;:0.75},&quot;pose&quot;:{&quot;ring&quot;:{&quot;angle_deg&quot;:0,&quot;radius_start&quot;:5.0,&quot;radius_end&quot;:3.6},&quot;fused&quot;:{&quot;position&quot;:[-1.9,5.6,0],&quot;rotation_euler&quot;:[1.5708,0,0],&quot;scale&quot;:0.9}},&quot;fusion&quot;:{&quot;combined_form&quot;:&quot;katordi&quot;,&quot;order&quot;:3,&quot;socket&quot;:&quot;SHL_R&quot;,&quot;docks_to&quot;:{&quot;entity&quot;:&quot;pulse&quot;,&quot;socket&quot;:&quot;SHL_R&quot;},&quot;window&quot;:{&quot;start&quot;:0.5,&quot;end&quot;:0.62}},&quot;ability&quot;:{&quot;id&quot;:&quot;structure_build&quot;,&quot;name&quot;:&quot;Structure Build&quot;,&quot;description&quot;:&quot;Builds temporary energy structures and repairs allies.&quot;},&quot;rig&quot;:{&quot;template&quot;:&quot;lion-14-joint&quot;,&quot;joint_count&quot;:14},&quot;model&quot;:{&quot;status&quot;:&quot;pending&quot;,&quot;format&quot;:null,&quot;uri&quot;:null,&quot;sha256&quot;:null,&quot;part_budget&quot;:60,&quot;triangle_budget&quot;:1800},&quot;inscription&quot;:{&quot;slot&quot;:&quot;forge&quot;,&quot;inscription_id&quot;:null},&quot;sprites&quot;:{&quot;atlas_key&quot;:&quot;forge&quot;,&quot;sheet&quot;:&quot;forge.png&quot;,&quot;cell_px&quot;:[208,208]},&quot;extensions&quot;:{}}},{&quot;id&quot;:&quot;sentinel&quot;,&quot;name&quot;:&quot;Sentinel&quot;,&quot;role&quot;:&quot;Protector&quot;,&quot;part&quot;:&quot;left_arm&quot;,&quot;attributes&quot;:{&quot;palette&quot;:{&quot;body&quot;:{&quot;hex&quot;:&quot;#566675&quot;,&quot;rgb&quot;:[0.337,0.4,0.459]},&quot;emissive&quot;:{&quot;hex&quot;:&quot;#33D9FF&quot;,&quot;rgb&quot;:[0.2,0.851,1.0]}},&quot;proportions&quot;:{&quot;unit&quot;:&quot;scene_units&quot;,&quot;body_width&quot;:1.5,&quot;body_height&quot;:1.1,&quot;body_length&quot;:2.1,&quot;head_size&quot;:0.7},&quot;pose&quot;:{&quot;ring&quot;:{&quot;angle_deg&quot;:72,&quot;radius_start&quot;:5.0,&quot;radius_end&quot;:3.6},&quot;fused&quot;:{&quot;position&quot;:[1.9,5.6,0],&quot;rotation_euler&quot;:[1.5708,0,0],&quot;scale&quot;:0.9}},&quot;fusion&quot;:{&quot;combined_form&quot;:&quot;katordi&quot;,&quot;order&quot;:4,&quot;socket&quot;:&quot;SHL_L&quot;,&quot;docks_to&quot;:{&quot;entity&quot;:&quot;pulse&quot;,&quot;socket&quot;:&quot;SHL_L&quot;},&quot;window&quot;:{&quot;start&quot;:0.57,&quot;end&quot;:0.71}},&quot;ability&quot;:{&quot;id&quot;:&quot;aegis_barrier&quot;,&quot;name&quot;:&quot;Aegis Barrier&quot;,&quot;description&quot;:&quot;Deploys a barrier and scans for threats.&quot;},&quot;rig&quot;:{&quot;template&quot;:&quot;lion-14-joint&quot;,&quot;joint_count&quot;:14},&quot;model&quot;:{&quot;status&quot;:&quot;pending&quot;,&quot;format&quot;:null,&quot;uri&quot;:null,&quot;sha256&quot;:null,&quot;part_budget&quot;:60,&quot;triangle_budget&quot;:1800},&quot;inscription&quot;:{&quot;slot&quot;:&quot;sentinel&quot;,&quot;inscription_id&quot;:null},&quot;sprites&quot;:{&quot;atlas_key&quot;:&quot;sentinel&quot;,&quot;sheet&quot;:&quot;sentinel.png&quot;,&quot;cell_px&quot;:[208,208]},&quot;extensions&quot;:{}}},{&quot;id&quot;:&quot;pulse&quot;,&quot;name&quot;:&quot;Pulse&quot;,&quot;role&quot;:&quot;Life Force&quot;,&quot;part&quot;:&quot;torso&quot;,&quot;attributes&quot;:{&quot;palette&quot;:{&quot;body&quot;:{&quot;hex&quot;:&quot;#663880&quot;,&quot;rgb&quot;:[0.4,0.22,0.502]},&quot;emissive&quot;:{&quot;hex&quot;:&quot;#F24DE6&quot;,&quot;rgb&quot;:[0.949,0.302,0.902]}},&quot;proportions&quot;:{&quot;unit&quot;:&quot;scene_units&quot;,&quot;body_width&quot;:1.0,&quot;body_height&quot;:1.0,&quot;body_length&quot;:2.2,&quot;head_size&quot;:0.65},&quot;pose&quot;:{&quot;ring&quot;:{&quot;angle_deg&quot;:144,&quot;radius_start&quot;:5.0,&quot;radius_end&quot;:3.6},&quot;fused&quot;:{&quot;position&quot;:[0,5.2,0],&quot;rotation_euler&quot;:[-1.5708,0,0],&quot;scale&quot;:1.0}},&quot;fusion&quot;:{&quot;combined_form&quot;:&quot;katordi&quot;,&quot;order&quot;:2,&quot;socket&quot;:&quot;HIP&quot;,&quot;docks_to&quot;:{&quot;entity&quot;:&quot;nexus&quot;,&quot;socket&quot;:&quot;HIP&quot;},&quot;window&quot;:{&quot;start&quot;:0.38,&quot;end&quot;:0.52}},&quot;ability&quot;:{&quot;id&quot;:&quot;pulse_wave&quot;,&quot;name&quot;:&quot;Pulse Wave&quot;,&quot;description&quot;:&quot;Emits an energy pulse that charges allies.&quot;},&quot;rig&quot;:{&quot;template&quot;:&quot;lion-14-joint&quot;,&quot;joint_count&quot;:14},&quot;model&quot;:{&quot;status&quot;:&quot;pending&quot;,&quot;format&quot;:null,&quot;uri&quot;:null,&quot;sha256&quot;:null,&quot;part_budget&quot;:60,&quot;triangle_budget&quot;:1800},&quot;inscription&quot;:{&quot;slot&quot;:&quot;pulse&quot;,&quot;inscription_id&quot;:null},&quot;sprites&quot;:{&quot;atlas_key&quot;:&quot;pulse&quot;,&quot;sheet&quot;:&quot;pulse.png&quot;,&quot;cell_px&quot;:[208,208]},&quot;extensions&quot;:{}}},{&quot;id&quot;:&quot;nexus&quot;,&quot;name&quot;:&quot;Nexus&quot;,&quot;role&quot;:&quot;Connector&quot;,&quot;part&quot;:&quot;hips_legs&quot;,&quot;attributes&quot;:{&quot;palette&quot;:{&quot;body&quot;:{&quot;hex&quot;:&quot;#338073&quot;,&quot;rgb&quot;:[0.2,0.502,0.451]},&quot;emissive&quot;:{&quot;hex&quot;:&quot;#80FF80&quot;,&quot;rgb&quot;:[0.502,1.0,0.502]}},&quot;proportions&quot;:{&quot;unit&quot;:&quot;scene_units&quot;,&quot;body_width&quot;:0.9,&quot;body_height&quot;:0.8,&quot;body_length&quot;:2.8,&quot;head_size&quot;:0.6},&quot;pose&quot;:{&quot;ring&quot;:{&quot;angle_deg&quot;:216,&quot;radius_start&quot;:5.0,&quot;radius_end&quot;:3.6},&quot;fused&quot;:{&quot;position&quot;:[0,1.9,0],&quot;rotation_euler&quot;:[-1.5708,0,0],&quot;scale&quot;:1.0}},&quot;fusion&quot;:{&quot;combined_form&quot;:&quot;katordi&quot;,&quot;order&quot;:1,&quot;socket&quot;:&quot;GROUND&quot;,&quot;docks_to&quot;:{&quot;entity&quot;:null,&quot;socket&quot;:&quot;GROUND&quot;},&quot;window&quot;:{&quot;start&quot;:0.27,&quot;end&quot;:0.4}},&quot;ability&quot;:{&quot;id&quot;:&quot;link_tether&quot;,&quot;name&quot;:&quot;Link Tether&quot;,&quot;description&quot;:&quot;Tethers guardians together and redirects energy.&quot;},&quot;rig&quot;:{&quot;template&quot;:&quot;lion-14-joint&quot;,&quot;joint_count&quot;:14},&quot;model&quot;:{&quot;status&quot;:&quot;pending&quot;,&quot;format&quot;:null,&quot;uri&quot;:null,&quot;sha256&quot;:null,&quot;part_budget&quot;:60,&quot;triangle_budget&quot;:1800},&quot;inscription&quot;:{&quot;slot&quot;:&quot;nexus&quot;,&quot;inscription_id&quot;:null},&quot;sprites&quot;:{&quot;atlas_key&quot;:&quot;nexus&quot;,&quot;sheet&quot;:&quot;nexus.png&quot;,&quot;cell_px&quot;:[208,208]},&quot;extensions&quot;:{}}},{&quot;id&quot;:&quot;sovereign&quot;,&quot;name&quot;:&quot;Sovereign&quot;,&quot;role&quot;:&quot;Leader&quot;,&quot;part&quot;:&quot;head&quot;,&quot;attributes&quot;:{&quot;palette&quot;:{&quot;body&quot;:{&quot;hex&quot;:&quot;#212129&quot;,&quot;rgb&quot;:[0.129,0.129,0.161]},&quot;emissive&quot;:{&quot;hex&quot;:&quot;#FFCC40&quot;,&quot;rgb&quot;:[1.0,0.8,0.251]}},&quot;proportions&quot;:{&quot;unit&quot;:&quot;scene_units&quot;,&quot;body_width&quot;:1.1,&quot;body_height&quot;:1.3,&quot;body_length&quot;:2.3,&quot;head_size&quot;:0.8},&quot;pose&quot;:{&quot;ring&quot;:{&quot;angle_deg&quot;:288,&quot;radius_start&quot;:5.0,&quot;radius_end&quot;:3.6},&quot;fused&quot;:{&quot;position&quot;:[0,8,0],&quot;rotation_euler&quot;:[-1.5708,0,0],&quot;scale&quot;:0.75}},&quot;fusion&quot;:{&quot;combined_form&quot;:&quot;katordi&quot;,&quot;order&quot;:5,&quot;socket&quot;:&quot;NECK&quot;,&quot;docks_to&quot;:{&quot;entity&quot;:&quot;pulse&quot;,&quot;socket&quot;:&quot;NECK&quot;},&quot;window&quot;:{&quot;start&quot;:0.71,&quot;end&quot;:0.83}},&quot;ability&quot;:{&quot;id&quot;:&quot;command_aura&quot;,&quot;name&quot;:&quot;Command Aura&quot;,&quot;description&quot;:&quot;Radiates an aura that boosts all guardians.&quot;},&quot;rig&quot;:{&quot;template&quot;:&quot;lion-14-joint&quot;,&quot;joint_count&quot;:14},&quot;model&quot;:{&quot;status&quot;:&quot;pending&quot;,&quot;format&quot;:null,&quot;uri&quot;:null,&quot;sha256&quot;:null,&quot;part_budget&quot;:60,&quot;triangle_budget&quot;:1800},&quot;inscription&quot;:{&quot;slot&quot;:&quot;sovereign&quot;,&quot;inscription_id&quot;:null},&quot;sprites&quot;:{&quot;atlas_key&quot;:&quot;sovereign&quot;,&quot;sheet&quot;:&quot;sovereign.png&quot;,&quot;cell_px&quot;:[208,208]},&quot;extensions&quot;:{}}}]}</script>
-<script>
-&quot;use strict&quot;;
-const $=id=>document.getElementById(id);
-const M={id:()=>new Float32Array([1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1]),
-mul(a,b){const o=new Float32Array(16);for(let i=0;i<4;i++)for(let j=0;j<4;j++){let s=0;for(let k=0;k<4;k++)s+=a[k*4+j]*b[i*4+k];o[i*4+j]=s}return o},
-T(x,y,z){const m=M.id();m[12]=x;m[13]=y;m[14]=z;return m},
-S(x,y,z){const m=M.id();m[0]=x;m[5]=y;m[10]=z;return m},
-RX(a){const c=Math.cos(a),s=Math.sin(a),m=M.id();m[5]=c;m[6]=s;m[9]=-s;m[10]=c;return m},
-RY(a){const c=Math.cos(a),s=Math.sin(a),m=M.id();m[0]=c;m[2]=-s;m[8]=s;m[10]=c;return m},
-RZ(a){const c=Math.cos(a),s=Math.sin(a),m=M.id();m[0]=c;m[1]=s;m[4]=-s;m[5]=c;return m},
-persp(f,as,n,fa){const t=1/Math.tan(f/2),m=new Float32Array(16);m[0]=t/as;m[5]=t;m[10]=(fa+n)/(n-fa);m[11]=-1;m[14]=2*fa*n/(n-fa);return m},
-look(e,t){let z=[e[0]-t[0],e[1]-t[1],e[2]-t[2]];const zl=Math.hypot(...z);z=z.map(v=>v/zl);let x=[z[2],0,-z[0]];const xl=Math.hypot(...x)||1;x=x.map(v=>v/xl);
-const y=[z[1]*x[2]-z[2]*x[1],z[2]*x[0]-z[0]*x[2],z[0]*x[1]-z[1]*x[0]];const d=(u)=>-(u[0]*e[0]+u[1]*e[1]+u[2]*e[2]);
-return new Float32Array([x[0],y[0],z[0],0,x[1],y[1],z[1],0,x[2],y[2],z[2],0,d(x),d(y),d(z),1])}};
-const ss=(a,b,x)=>{x=Math.min(1,Math.max(0,(x-a)/(b-a)));return x*x*(3-2*x)},lerp=(a,b,x)=>a+(b-a)*x,mix3=(a,b,x)=>a.map((v,i)=>lerp(v,b[i],x));
-/* ---- geometry ---- */
-const sub=(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]];
-function boxTris(){const r=[];for(let ax=0;ax<3;ax++)for(const sg of[-.5,.5]){const u=(ax+1)%3,v=(ax+2)%3,q=(a,b)=>{const p=[0,0,0];p[ax]=sg;p[u]=a;p[v]=b;return p},c=[q(-.5,-.5),q(.5,-.5),q(.5,.5),q(-.5,.5)];
-if(sg>0)r.push([c[0],c[1],c[2]],[c[0],c[2],c[3]]);else r.push([c[0],c[2],c[1]],[c[0],c[3],c[2]])}return r}
-function cylTris(){const r=[],n=8,P=(i,z)=>[Math.cos(i*2*Math.PI/n)*.5,Math.sin(i*2*Math.PI/n)*.5,z];for(let i=0;i<n;i++){const a0=P(i,-.5),a1=P(i+1,-.5),b0=P(i,.5),b1=P(i+1,.5);
-r.push([a0,a1,b1],[a0,b1,b0],[[0,0,.5],b0,b1],[[0,0,-.5],a1,a0])}return r}
-/* ---- guardians ---- */
-/* BEGIN GENERATED LOADER — from src/katordi-loader.js via tools/build-prototype.mjs; do not hand-edit */
-/* KAT metadata loader. Strict structural checks, no dependencies.
-   Integrated 2026-12-12 from DeWayn's katordi-loader.js, hardened
-   (unknown-key rejection everywhere except inside `extensions`,
-   id<->part binding, NaN rgb, combined_form checks, fusion socket /
-   order cross-checks); render-projection shape (G/W/F) unchanged.
-   Schema + src/guardian-metadata.js remain the full-validity
-   authority; this loader gates rendering.
-   SINGLE SOURCE OF TRUTH: prototype-v2.1.html embeds this file
-   verbatim, generated by tools/build-prototype.mjs. Never hand-edit
-   the embedded copy; edit here and regenerate.
-   Browser: window.loadMeta(doc)   Node: require('./katordi-loader.js').loadMeta(doc)
-   CLI:     node katordi-loader.js guardians.json                                  */
-(function (root) {
-  const IDS = ['forge', 'sentinel', 'pulse', 'nexus', 'sovereign'],
-    PARTS = { right_arm: 'right arm', left_arm: 'left arm', torso: 'torso', hips_legs: 'hips and legs', head: 'head' },
-    SOCK = ['GROUND', 'HIP', 'SHL_R', 'SHL_L', 'NECK'];
-  /* PART_BINDING — design rule, versioned with schema 1.1.0.
-     Guardian id -> the Katordi part it forms. If the fusion layout
-     is ever rearranged, this table and data/guardians.schema.json
-     must change together (and schema_version bumped); do not edit
-     one without the other. */
-  const PART_BINDING = {
-    forge: 'right_arm',     // right arm
-    sentinel: 'left_arm',   // left arm
-    pulse: 'torso',         // torso
-    nexus: 'hips_legs',     // hips and legs
-    sovereign: 'head'       // head
-  };
-  function loadMeta(doc) {
-    const E = [], e = (p, m) => E.push(p + ': ' + m);
-    const num = (v, p, lo, hi) => { if (typeof v !== 'number' || !isFinite(v)) e(p, 'number expected'); else if ((lo !== undefined &amp;&amp; v < lo) || (hi !== undefined &amp;&amp; v > hi)) e(p, 'out of range'); };
-    const v3 = (v, p) => { if (!Array.isArray(v) || v.length !== 3) e(p, 'vec3 expected'); else v.forEach((x, i) => num(x, p + '[' + i + ']')); };
-    const col = (c, p) => { if (!c || !/^#[0-9A-F]{6}$/.test(c.hex)) e(p + '.hex', 'bad hex'); else if (!Array.isArray(c.rgb) || c.rgb.length !== 3 || c.rgb.some(x => typeof x !== 'number' || !isFinite(x) || x < 0 || x > 1)) e(p + '.rgb', 'three values in 0..1 expected'); };
-    /* Unknown keys are rejected everywhere EXCEPT inside `extensions`
-       (any level): extensions objects are never passed to keys(), so
-       arbitrary content there always passes, matching the schema. */
-    const keys = (o, p, allowed) => { if (o &amp;&amp; typeof o === 'object') Object.keys(o).forEach(k => { if (!allowed.includes(k)) e(p, 'unknown key ' + k); }); };
-    const keysEach = (arr, p, allowed) => { if (Array.isArray(arr)) arr.forEach((o, i) => keys(o, p + '[' + i + ']', allowed)); };
-    keys(doc, '$', ['schema_version', 'collection', 'combined_form', 'metadata']);
-    if (!doc || doc.schema_version !== '1.1.0') e('schema_version', 'expected 1.1.0');
-    const kd = doc &amp;&amp; doc.combined_form;
-    if (!kd || kd.id !== 'katordi' || kd.name !== 'Katordi') e('combined_form', 'id/name must be katordi/Katordi');
-    else {
-      keys(kd, 'combined_form', ['id', 'name', 'role', 'formed_from', 'states', 'timeline', 'sockets', 'latch', 'abilities', 'emblem', 'eligibility', 'model', 'sprites', 'extensions']);
-      keys(kd.timeline, 'combined_form.timeline', ['duration_s', 'phases']);
-      keysEach(kd.timeline &amp;&amp; kd.timeline.phases, 'combined_form.timeline.phases', ['id', 'start', 'end']);
-      keysEach(kd.sockets, 'combined_form.sockets', ['id', 'parent', 'child']);
-      keys(kd.latch, 'combined_form.latch', ['pins', 'twist_deg', 'snap_distance', 'snap_angle_deg', 'max_final_error']);
-      keysEach(kd.abilities, 'combined_form.abilities', ['id', 'source', 'name']);
-      keys(kd.emblem, 'combined_form.emblem', ['id', 'shape', 'color', 'render', 'anchor_xy']);
-      keys(kd.emblem &amp;&amp; kd.emblem.color, 'combined_form.emblem.color', ['hex', 'rgb']);
-      keys(kd.eligibility, 'combined_form.eligibility', ['required_guardians', 'distinct_owners_required', 'min_confirmations', 'grace_period_s']);
-      keys(kd.model, 'combined_form.model', ['status', 'format', 'uri', 'sha256', 'part_budget', 'triangle_budget']);
-      keys(kd.sprites, 'combined_form.sprites', ['atlas_key', 'sheet', 'cell_px']);
-      num(kd.timeline &amp;&amp; kd.timeline.duration_s, 'combined_form.timeline.duration_s', 1, 120);
-      if (!Array.isArray(kd.formed_from) || kd.formed_from.length !== 5 || IDS.some(id => !kd.formed_from.includes(id))) e('combined_form.formed_from', 'exactly the five guardian ids expected');
-      if (!Array.isArray(kd.states) || kd.states.length !== 5) e('combined_form.states', 'exactly 5 states expected');
-      if (!Array.isArray(kd.sockets) || kd.sockets.length !== 4 || ['HIP', 'SHL_R', 'SHL_L', 'NECK'].some(id => !kd.sockets.some(x => x &amp;&amp; x.id === id))) e('combined_form.sockets', 'HIP/SHL_R/SHL_L/NECK sockets expected');
-      if (!Array.isArray(kd.abilities) || kd.abilities.length !== 5 || IDS.some(id => !kd.abilities.some(x => x &amp;&amp; x.source === id))) e('combined_form.abilities', 'one ability per guardian expected');
-      const an = kd.emblem &amp;&amp; kd.emblem.anchor_xy;
-      if (an !== null &amp;&amp; (!Array.isArray(an) || an.length !== 2 || an.some(x => typeof x !== 'number' || !isFinite(x)))) e('combined_form.emblem.anchor_xy', 'null or vec2 expected');
-      if (!kd.eligibility || kd.eligibility.required_guardians !== 5) e('combined_form.eligibility.required_guardians', 'expected 5');
-    }
-    const md = doc &amp;&amp; doc.metadata;
-    if (!Array.isArray(md) || md.length !== 5) e('metadata', 'exactly 5 entries expected');
-    else {
-      if (IDS.some(id => !md.some(g => g &amp;&amp; g.id === id))) e('metadata', 'each of the five guardian ids must appear once');
-      md.forEach((g, i) => {
-        const p = 'metadata[' + i + ']';
-        if (!g || !IDS.includes(g.id)) { e(p + '.id', 'unknown id'); return; }
-        keys(g, p, ['id', 'name', 'role', 'part', 'attributes']);
-        keys(g.attributes, p + '.attributes', ['palette', 'proportions', 'pose', 'fusion', 'ability', 'rig', 'model', 'inscription', 'sprites', 'extensions']);
-        const at = g.attributes || {};
-        keys(at.palette, p + '.attributes.palette', ['body', 'emissive']);
-        keys(at.palette &amp;&amp; at.palette.body, p + '.attributes.palette.body', ['hex', 'rgb']);
-        keys(at.palette &amp;&amp; at.palette.emissive, p + '.attributes.palette.emissive', ['hex', 'rgb']);
-        keys(at.proportions, p + '.attributes.proportions', ['unit', 'body_width', 'body_height', 'body_length', 'head_size']);
-        keys(at.pose, p + '.attributes.pose', ['ring', 'fused']);
-        keys(at.pose &amp;&amp; at.pose.ring, p + '.attributes.pose.ring', ['angle_deg', 'radius_start', 'radius_end']);
-        keys(at.pose &amp;&amp; at.pose.fused, p + '.attributes.pose.fused', ['position', 'rotation_euler', 'scale']);
-        keys(at.fusion, p + '.attributes.fusion', ['combined_form', 'order', 'socket', 'docks_to', 'window']);
-        keys(at.fusion &amp;&amp; at.fusion.docks_to, p + '.attributes.fusion.docks_to', ['entity', 'socket']);
-        keys(at.fusion &amp;&amp; at.fusion.window, p + '.attributes.fusion.window', ['start', 'end']);
-        keys(at.ability, p + '.attributes.ability', ['id', 'name', 'description']);
-        keys(at.rig, p + '.attributes.rig', ['template', 'joint_count']);
-        keys(at.model, p + '.attributes.model', ['status', 'format', 'uri', 'sha256', 'part_budget', 'triangle_budget']);
-        keys(at.inscription, p + '.attributes.inscription', ['slot', 'inscription_id']);
-        keys(at.sprites, p + '.attributes.sprites', ['atlas_key', 'sheet', 'cell_px']);
-        if (!PARTS[g.part]) e(p + '.part', 'unknown part');
-        else if (g.part !== PART_BINDING[g.id]) e(p + '.part', 'part does not match guardian id (PART_BINDING, schema 1.1.0)');
-        ['name', 'role'].forEach(k => { if (typeof g[k] !== 'string' || !g[k]) e(p + '.' + k, 'string expected'); });
-        const a = g.attributes || {}, pr = a.proportions || {}, po = a.pose || {}, fz = po.fused || {}, rg = po.ring || {}, fu = a.fusion || {}, w = fu.window || {};
-        col(a.palette &amp;&amp; a.palette.body, p + '.palette.body'); col(a.palette &amp;&amp; a.palette.emissive, p + '.palette.emissive');
-        ['body_width', 'body_height', 'body_length', 'head_size'].forEach(k => num(pr[k], p + '.proportions.' + k, 1e-4));
-        v3(fz.position, p + '.pose.fused.position'); v3(fz.rotation_euler, p + '.pose.fused.rotation_euler'); num(fz.scale, p + '.pose.fused.scale', 1e-4);
-        num(rg.angle_deg, p + '.pose.ring.angle_deg', 0, 359.999); num(rg.radius_start, p + '.pose.ring.radius_start', 1e-4); num(rg.radius_end, p + '.pose.ring.radius_end', 1e-4);
-        num(w.start, p + '.fusion.window.start', 0, 1); num(w.end, p + '.fusion.window.end', 0, 1);
-        if (w.end <= w.start) e(p + '.fusion.window', 'end must be greater than start');
-        if (!SOCK.includes(fu.socket)) e(p + '.fusion.socket', 'unknown socket');
-      });
-      /* Cross-checks: per-guardian fusion.socket/docks_to must agree
-         with combined_form.sockets, and fusion.order must be unique
-         1..5 matching docking-window start order. */
-      const sockBy = {};
-      if (kd &amp;&amp; Array.isArray(kd.sockets)) kd.sockets.forEach(s => { if (s &amp;&amp; s.id) sockBy[s.id] = s; });
-      md.forEach((g, i) => {
-        if (!g || !IDS.includes(g.id)) return;
-        const p = 'metadata[' + i + ']', fu = (g.attributes &amp;&amp; g.attributes.fusion) || {}, dt = fu.docks_to || {};
-        if (fu.socket === 'GROUND') {
-          if (dt.entity !== null || dt.socket !== 'GROUND') e(p + '.fusion.docks_to', 'GROUND socket must dock to {entity:null,socket:GROUND}');
-        } else if (SOCK.includes(fu.socket)) {
-          const s = sockBy[fu.socket];
-          if (!s) e(p + '.fusion.socket', 'socket ' + fu.socket + ' missing from combined_form.sockets');
-          else {
-            if (s.child !== g.id) e(p + '.fusion.socket', 'combined_form.sockets.' + fu.socket + '.child is ' + s.child + ', expected ' + g.id);
-            if (dt.socket !== fu.socket) e(p + '.fusion.docks_to.socket', 'must equal fusion.socket ' + fu.socket);
-            if (dt.entity !== s.parent) e(p + '.fusion.docks_to.entity', 'must equal combined_form.sockets.' + fu.socket + '.parent ' + s.parent);
-          }
-        }
-      });
-      const orders = md.map(g => g &amp;&amp; g.attributes &amp;&amp; g.attributes.fusion &amp;&amp; g.attributes.fusion.order);
-      if (orders.some(o => !Number.isInteger(o) || o < 1 || o > 5) || new Set(orders).size !== 5)
-        e('metadata.fusion.order', 'order values must be unique integers 1..5');
-      else {
-        const byStart = md.slice().sort((x, y) =>
-          x.attributes.fusion.window.start - y.attributes.fusion.window.start);
-        byStart.forEach((g, i) => {
-          if (g.attributes.fusion.order !== i + 1)
-            e('metadata.fusion.order', g.id + ' order ' + g.attributes.fusion.order +
-              ' does not match docking window start order (expected ' + (i + 1) + ')');
-        });
-      }
-    }
-    if (E.length) return { ok: false, errors: E };
-    const by = {}; md.forEach(g => by[g.id] = g);
-    return {
-      ok: true, errors: [], katordi: kd,
-      G: IDS.map(id => { const g = by[id], a = g.attributes, q = a.proportions; return { id, n: g.name.toUpperCase(), role: g.role, part: PARTS[g.part], col: a.palette.body.rgb, em: a.palette.emissive.rgb, w: q.body_width, h: q.body_height, l: q.body_length, hd: q.head_size, ang: a.pose.ring.angle_deg, r0: a.pose.ring.radius_start, r1: a.pose.ring.radius_end }; }),
-      W: IDS.map(id => [by[id].attributes.fusion.window.start, by[id].attributes.fusion.window.end]),
-      F: IDS.map(id => { const f = by[id].attributes.pose.fused; return { p: f.position, pi: f.rotation_euler[0], s: f.scale }; })
-    };
-  }
-  root.loadMeta = loadMeta;
-  root.PART_BINDING = PART_BINDING;
-  if (typeof module !== 'undefined') module.exports = { loadMeta, PART_BINDING };
-  if (typeof require !== 'undefined' &amp;&amp; typeof module !== 'undefined' &amp;&amp; require.main === module) {
-    const r = loadMeta(JSON.parse(require('fs').readFileSync(process.argv[2] || 'guardians.json', 'utf8')));
-    console.log(r.ok ? 'OK: 5 guardians + ' + r.katordi.name + ', ' + r.katordi.timeline.duration_s + 's timeline' : 'INVALID\n' + r.errors.join('\n'));
-    process.exit(r.ok ? 0 : 1);
-  }
-})(typeof window !== 'undefined' ? window : globalThis);
-/* END GENERATED LOADER */
-
-const R=loadMeta(JSON.parse($('meta').textContent));
-if(!R.ok){$('st').textContent='Metadata invalid: '+R.errors[0];throw new Error(R.errors.join('; '))}
-const G=R.G,KD=R.katordi;
-function build(g,i){const P=[],a=(p,s,o,k,f)=>P.push({p,s,o,k,f}),lh=.8,by=lh+g.h/2,hy=lh+g.h+.15,hz=g.l/2+.3,tr=g.col.map(v=>Math.min(1,v*1.5+.1));g.tr=tr;
-a('box',[g.w,g.h,g.l],[0,by,0],0);a('box',[g.w*.9,.12,g.l*.6],[0,lh+g.h+.04,0],1);
-for(const sx of[-1,1])for(const sz of[-1,1])a('box',[.3,lh,.3],[sx*g.w*.4,lh/2,sz*g.l*.34],0,{pv:[sx*g.w*.4,lh,sz*g.l*.34],a:sz*1.1});
-a('box',[g.hd*1.1,g.hd,g.hd],[0,hy,hz],0,{pv:[0,lh+g.h,g.l/2],a:-.5});a('box',[g.w*1.3,g.h*1.3,.5],[0,hy-.05,g.l/2-.1],1);
-a('box',[.15,.15,.9],[0,lh+g.h*.8,-g.l/2-.45],0,{pv:[0,lh+g.h*.8,-g.l/2],a:.9});
-for(const sx of[-1,1])a('box',[.14,.14,.1],[sx*g.hd*.28,hy+.08,hz+g.hd/2],2,{pv:[0,lh+g.h,g.l/2],a:-.5});
-if(i==0){a('box',[g.w,.25,.55],[0,hy+g.hd/2+.1,hz],1);a('box',[.5,.5,.5],[0,lh+g.h*.8,-g.l/2-.9],1,{pv:[0,lh+g.h*.8,-g.l/2],a:.9})}
-if(i==1)for(const sx of[-1,1])a('box',[.15,.8,1.1],[sx*g.w*.58,by,.2],1);
-if(i==2)a('cyl',[.7,.7,.25],[0,by,g.l/2-.02],2);
-if(i==3)for(const z of[-.8,0,.8])a('cyl',[g.w*1.15,g.h*1.15,.12],[0,by,z],2);
-if(i==4)for(const x of[-.35,0,.35])a('box',[.14,.55,.14],[x,hy+g.hd/2+.25,hz-.1],2,{pv:[0,lh+g.h,g.l/2],a:-.5});
-return P}
-const W=R.W,F=R.F;
-G.forEach((g,i)=>g.parts=build(g,i));
-/* fused armor shell: steel/dark/emissive plates that lock on during fusion */
-const SC=[[.56,.6,.68],[.16,.17,.22]],Z=[0,0,0],
-SH=[{p:'box',s:[2.4,1.2,.5],o:[0,6.3,1.35],r:Z,k:0},{p:'box',s:[1.3,.5,.5],o:[-.55,5.6,1.38],r:[0,0,.5],k:1},{p:'box',s:[1.3,.5,.5],o:[.55,5.6,1.38],r:[0,0,-.5],k:1},
-{p:'cyl',s:[.7,.7,.12],o:[0,6.2,1.65],r:Z,k:2},{p:'box',s:[1.8,.45,1],o:[0,3.5,.3],r:Z,k:1},{p:'cyl',s:[.4,.4,.1],o:[0,3.5,1.3],r:Z,k:2},
-{p:'box',s:[1,.9,1.3],o:[-1.35,7.1,0],r:Z,k:0},{p:'box',s:[1,.9,1.3],o:[1.35,7.1,0],r:Z,k:0},
-{p:'box',s:[.45,3,.15],o:[-1.5,8.4,-.9],r:[0,0,.45],k:1},{p:'box',s:[.45,3,.15],o:[1.5,8.4,-.9],r:[0,0,-.45],k:1},
-{p:'box',s:[1,.9,.25],o:[0,8.2,.95],r:Z,k:0},{p:'box',s:[.8,.14,.1],o:[0,8.3,1.12],r:Z,k:2},
-{p:'box',s:[.12,.7,.12],o:[-.5,9.5,.3],r:[0,0,.3],k:2},{p:'box',s:[.12,.7,.12],o:[.5,9.5,.3],r:[0,0,-.3],k:2},
-...[-1,1].flatMap(x=>[{p:'box',s:[.9,1.6,1.1],o:[x*.85,2.7,.1],r:Z,k:0},{p:'box',s:[.9,1.7,1.2],o:[x*.85,1,.1],r:Z,k:1},{p:'box',s:[.8,.3,1.25],o:[x*.85,1.85,.15],r:Z,k:2},{p:'box',s:[1,.4,1.7],o:[x*.85,.2,.4],r:Z,k:0}])];
-/* ---- state ---- */
-let p=0,pT=0,sel=-1,level=0,drag=0;const owned=[1,1,1,1,1],LV=['NOMINAL','NOTICE','WARNING','CRITICAL','UNKNOWN'],
-TINT=[null,[1,.72,.1],[1,.42,.05],[1,.25,.2],[.35,.35,.35]],LBL=['Network normal (mock)','Minor anomaly observed','Anomaly under observation','Critical network condition reported','Monitoring unavailable'];
-const elig=()=>owned.every(Boolean);
-function pose(i,t){const a=G[i].ang*Math.PI/180,s=ss(0,.125,p),m=ss(W[i][0],W[i][1],p),f=F[i],r=lerp(G[i].r0,G[i].r1,s);
-let x=Math.sin(a)*r,z=Math.cos(a)*r,y=1.2+Math.sin(t*1.6+i*1.3)*.07*(1-s)+s*.4;const y0=((a+2*Math.PI)%(2*Math.PI))-Math.PI;
-x=lerp(x,f.p[0],m);z=lerp(z,f.p[2],m);y=lerp(y,f.p[1],m)+Math.sin(Math.PI*m)*1.5;
-const roll=(i==1&amp;&amp;level>0&amp;&amp;level<4)?m*.2*level:0,sc=lerp(1,f.s,m);
-return{pos:[x,y,z],G:M.mul(M.mul(M.mul(M.T(x,y,z),M.RY(lerp(y0,0,m))),M.mul(M.RX(lerp(0,f.pi,m)),M.RZ(roll))),M.mul(M.S(sc,sc,sc),M.T(0,-1.2,0)))}}
-/* ---- GL ---- */
-const c=$('c');let gl,U={},A={},prim={},lost=0;
-function mesh(tr){const d=[];for(const[a,b,e]of tr){const u=sub(b,a),v=sub(e,a);let n=[u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]];const l=Math.hypot(...n)||1;n=n.map(q=>q/l);for(const q of[a,b,e])d.push(...q,...n)}
-const b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(d),gl.STATIC_DRAW);return{b,n:d.length/6}}
-function init(){gl=c.getContext('webgl',{antialias:true})||c.getContext('experimental-webgl');if(!gl){$('st').textContent='WebGL unavailable';return 0}
-const vs='attribute vec3 aP,aN;uniform mat4 uVP,uM;uniform mat3 uN;varying vec3 vN,vW;void main(){vec4 w=uM*vec4(aP,1.);vW=w.xyz;vN=normalize(uN*aN);gl_Position=uVP*w;}',
-fs='precision mediump float;varying vec3 vN,vW;uniform vec3 uC,uE,uCam;uniform float uEm;void main(){vec3 n=normalize(vN),L=normalize(vec3(.4,.8,.5)),v=normalize(uCam-vW);float d=max(dot(n,L),0.),r=pow(1.-max(dot(n,v),0.),3.);gl_FragColor=vec4(uC*(.32+.68*d)+uE*r*.5+uE*uEm,1.);}',
-sh=(t,s)=>{const o=gl.createShader(t);gl.shaderSource(o,s);gl.compileShader(o);return o},pr=gl.createProgram();
-gl.attachShader(pr,sh(gl.VERTEX_SHADER,vs));gl.attachShader(pr,sh(gl.FRAGMENT_SHADER,fs));gl.linkProgram(pr);gl.useProgram(pr);
-for(const k of['uVP','uM','uN','uC','uE','uEm','uCam'])U[k]=gl.getUniformLocation(pr,k);A.p=gl.getAttribLocation(pr,'aP');A.n=gl.getAttribLocation(pr,'aN');
-prim.box=mesh(boxTris());prim.cyl=mesh(cylTris());gl.enable(gl.DEPTH_TEST);return 1}
-function nm(m){const o=new Float32Array(9);for(let i=0;i<3;i++){const x=m[i*4],y=m[i*4+1],z=m[i*4+2],l=x*x+y*y+z*z||1;o[i*3]=x/l;o[i*3+1]=y/l;o[i*3+2]=z/l}return o}
-function draw(pm,m,col,em,ec){gl.bindBuffer(gl.ARRAY_BUFFER,pm.b);gl.enableVertexAttribArray(A.p);gl.vertexAttribPointer(A.p,3,gl.FLOAT,false,24,0);gl.enableVertexAttribArray(A.n);gl.vertexAttribPointer(A.n,3,gl.FLOAT,false,24,12);
-gl.uniformMatrix4fv(U.uM,false,m);gl.uniformMatrix3fv(U.uN,false,nm(m));gl.uniform3fv(U.uC,col);gl.uniform3fv(U.uE,ec);gl.uniform1f(U.uEm,em);gl.drawArrays(gl.TRIANGLES,0,pm.n)}
-c.addEventListener('webglcontextlost',e=>{e.preventDefault();lost=1});c.addEventListener('webglcontextrestored',()=>{lost=0;init()});
-/* ---- camera + input ---- */
-const cam={yaw:.5,pit:.35,d:14,t:[0,1.5,0]},ptr=new Map();let pd=0;
-c.addEventListener('pointerdown',e=>{c.setPointerCapture(e.pointerId);ptr.set(e.pointerId,[e.clientX,e.clientY])});
-c.addEventListener('pointerup',e=>{ptr.delete(e.pointerId);pd=0});c.addEventListener('pointercancel',e=>{ptr.delete(e.pointerId);pd=0});
-c.addEventListener('pointermove',e=>{if(!ptr.has(e.pointerId))return;const o=ptr.get(e.pointerId);
-if(ptr.size==1){cam.yaw-=(e.clientX-o[0])*.008;cam.pit=Math.min(1.3,Math.max(-.1,cam.pit+(e.clientY-o[1])*.006))}
-ptr.set(e.pointerId,[e.clientX,e.clientY]);if(ptr.size==2){const[a,b]=[...ptr.values()],d=Math.hypot(a[0]-b[0],a[1]-b[1]);if(pd)cam.d=Math.min(40,Math.max(5,cam.d*pd/d));pd=d}});
-c.addEventListener('wheel',e=>{e.preventDefault();cam.d=Math.min(40,Math.max(5,cam.d*(1+e.deltaY*.001)))},{passive:false});
-addEventListener('keydown',e=>{if(e.key=='ArrowLeft')cam.yaw-=.1;if(e.key=='ArrowRight')cam.yaw+=.1;if(e.key=='ArrowUp')cam.pit=Math.min(1.3,cam.pit+.05);if(e.key=='ArrowDown')cam.pit=Math.max(-.1,cam.pit-.05);if(e.key=='+')cam.d=Math.max(5,cam.d-1);if(e.key=='-')cam.d=Math.min(40,cam.d+1);if(e.key>='1'&amp;&amp;e.key<='5')pick(+e.key-1)});
-/* ---- UI ---- */
-function pick(i){sel=sel==i?-1:i;ui()}
-function ui(){$('chips').innerHTML=G.map((g,i)=>`<div class=&quot;chip${sel==i?' on':''}&quot;><button data-i=&quot;${i}&quot;>${g.n}<br><small>${g.role} &amp;rarr; ${g.part}</small></button><label><input type=&quot;checkbox&quot; data-o=&quot;${i}&quot;${owned[i]?' checked':''}> owned${owned[i]?'':' (unavailable)'}</label></div>`).join('');
-const e=elig();$('fuse').disabled=!e;$('sl').disabled=!e;$('wl').innerHTML='';}
-$('chips').addEventListener('click',e=>{const b=e.target.closest('button[data-i]');if(b)pick(+b.dataset.i)});
-$('chips').addEventListener('change',e=>{const o=e.target.dataset.o;if(o!==undefined){owned[o]=e.target.checked?1:0;ui()}});
-$('fuse').onclick=()=>{if(elig())pT=1};$('rev').onclick=()=>{pT=0};
-$('sl').oninput=e=>{p=pT=e.target.value/1000;drag=1};$('sl').onchange=()=>{drag=0};
-LV.forEach((n,i)=>{const b=document.createElement('button');b.textContent=n;b.onclick=()=>{level=i;[...$('wr').querySelectorAll('button')].forEach((x,j)=>x.classList.toggle('a',j==i))};if(i==0)b.className='a';$('wr').appendChild(b)});
-/* ---- loop ---- */
-let last=0;function frame(ts){requestAnimationFrame(frame);const t=ts/1000,dt=Math.min(.05,t-last);last=t;if(lost||!gl)return;
-if(!elig())pT=0;if(!drag)p+=Math.sign(pT-p)*Math.min(Math.abs(pT-p),dt/KD.timeline.duration_s);if(!drag)$('sl').value=Math.round(p*1000);
-const dpr=Math.min(devicePixelRatio||1,2),w=c.clientWidth*dpr|0,h=c.clientHeight*dpr|0;if(c.width!=w||c.height!=h){c.width=w;c.height=h}
-const fused=p>.96,ps=[0,1,2,3,4].map(i=>pose(i,t));
-let tg=[0,1.5,0],dd=14;if(p>.5){tg=[0,4.6,0];dd=19}else if(sel>=0){tg=ps[sel].pos;dd=8}
-const k=1-Math.exp(-4*dt);cam.t=cam.t.map((v,i)=>lerp(v,tg[i],k));cam.dd=lerp(cam.dd||14,dd,k);const d=cam.d*cam.dd/14;
-const e=[cam.t[0]+d*Math.cos(cam.pit)*Math.sin(cam.yaw),cam.t[1]+d*Math.sin(cam.pit),cam.t[2]+d*Math.cos(cam.pit)*Math.cos(cam.yaw)];
-gl.viewport(0,0,w,h);gl.clearColor(.04,.055,.08,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
-gl.uniformMatrix4fv(U.uVP,false,M.mul(M.persp(.9,w/h,.5,100),M.look(e,cam.t)));gl.uniform3fv(U.uCam,e);
-draw(prim.box,M.mul(M.T(0,-.05,0),M.S(16,.1,16)),[.1,.12,.16],0,[0,0,0]);
-const gold=[1,.85,.4],lk=ss(.83,.96,p);
-for(let i=0;i<5;i++){const g=G[i],pp=ps[i],on=owned[i],gl_=(.5+.25*Math.sin(t*2.4+i*1.1)+.7*Math.max(0,Math.sin(Math.PI*ss(.83,.97,p))))*(on?1:.15);
-let ec=mix3(g.em,gold,lk);if(TINT[level]&amp;&amp;p>.9)ec=mix3(ec,TINT[level],ss(.9,.97,p)*.7);const dim=on?1:.35;
-for(const q of g.parts){let m=M.mul(M.T(q.o[0],q.o[1],q.o[2]),M.S(q.s[0],q.s[1],q.s[2]));if(q.f){const a=q.f.a*ss(.125,.29,p),v=q.f.pv;m=M.mul(M.mul(M.T(v[0],v[1],v[2]),M.RX(a)),M.mul(M.T(-v[0],-v[1],-v[2]),m))}
-m=M.mul(pp.G,m);const col=q.k==2?ec.map(v=>v*.6*dim):(q.k==1?g.tr:g.col).map(v=>v*dim);draw(prim[q.p],m,col,q.k==2?gl_:0,ec.map(v=>v*dim))}}
-if(lk>.01){const gE=.6+.3*Math.sin(t*2.4)+.5*Math.sin(Math.PI*ss(.83,.97,p)),eg=TINT[level]&amp;&amp;p>.9?mix3(gold,TINT[level],ss(.9,.97,p)*.7):gold;
-for(const q of SH){const m=M.mul(M.T(q.o[0],q.o[1],q.o[2]),M.mul(M.mul(M.RY(q.r[1]),M.mul(M.RX(q.r[0]),M.RZ(q.r[2]))),M.S(q.s[0]*lk,q.s[1]*lk,q.s[2]*lk)));
-draw(prim[q.p],m,q.k==2?eg.map(v=>v*.7):SC[q.k],q.k==2?gE:0,eg)}}
-const st=!elig()?(p>0?'DEGRADED':'LOCKED: all 5 guardians must be owned to form Katordi'):p<=0?'SEPARATE':p>=1?'KATORDI ACTIVE':pT>p?'ASSEMBLING':'DISASSEMBLING';
-$('st').textContent=st+' | p='+p.toFixed(2)+' | WATCH: '+LBL[level]+(p>.9?'':' (shown when fused)')}
-/* BEGIN GENERATED FOCUS — from tools/build-prototype.mjs; do not hand-edit */
-(function(){var IDS=['forge','sentinel','pulse','nexus','sovereign'];
-function focus(id){var i=IDS.indexOf(id);if(i<0)return;sel=i;ui();}
-try{var q=new URLSearchParams(location.search).get('focus')||(location.hash.match(/focus=([a-z]+)/)||[])[1];
-var i=IDS.indexOf(q);if(i>=0)sel=i;}catch(e){}
-addEventListener('message',function(e){if(e.data&amp;&amp;e.data.type==='kat-focus')focus(e.data.id);});
-})();
-/* END GENERATED FOCUS */
-/* BEGIN GENERATED 2D FALLBACK — from tools/build-prototype.mjs; do not hand-edit */
-(function(){
-var glInit=init,glFrame=frame,mode2d=false,c2=null,x2=null,last2=0,scr=[];
-var STATUS='2D fallback \u2014 WebGL unavailable in this browser';
-function rgb(a,al){return 'rgba('+Math.round(a[0]*255)+','+Math.round(a[1]*255)+','+Math.round(a[2]*255)+','+(al===undefined?1:al)+')';}
-function ensureCanvas(){
-  if(c2)return x2;
-  c2=document.createElement('canvas');c2.id='c2d';
-  c2.setAttribute('aria-label','2D fallback view of the five guardian lions');
-  c2.style.cssText='position:fixed;inset:0;width:100%;height:100%;display:none;background:#0b0e14;touch-action:none';
-  c.parentNode.insertBefore(c2,c.nextSibling);
-  try{x2=c2.getContext('2d');}catch(e){x2=null;}
-  c2.addEventListener('pointerdown',function(e){
-    var best=-1,bd=1e9;
-    for(var i=0;i<scr.length;i++){var dx=e.clientX-scr[i][0],dy=e.clientY-scr[i][1],d=dx*dx+dy*dy;
-      if(d<bd&amp;&amp;d<scr[i][2]*scr[i][2]*2.6){bd=d;best=i;}}
-    if(best>=0)pick(best);
-  });
-  return x2;
-}
-function startFallback(){
-  mode2d=true;ensureCanvas();
-  if(c2)c2.style.display='block';
-  $('st').textContent=STATUS;
-}
-function stopFallback(){mode2d=false;if(c2)c2.style.display='none';}
-init=function(){
-  try{
-    var ok=glInit();
-    if(ok&amp;&amp;gl&amp;&amp;!(gl.isContextLost&amp;&amp;gl.isContextLost())){stopFallback();return 1;}
-  }catch(e){}
-  startFallback();return 1;
-};
-frame=function(ts){
-  if(mode2d){fallbackFrame(ts);return;}
-  try{glFrame(ts);}catch(e){startFallback();}
-};
-c.addEventListener('webglcontextlost',function(){startFallback();});
-function lion(x,sx,sy,s,g,i,t,m){
-  var dir=sx<x.canvas._cx?1:-1,dim=owned[i]?1:.35;
-  x.save();x.globalAlpha=dim;
-  x.fillStyle='rgba(0,0,0,.45)';
-  x.beginPath();x.ellipse(sx,sy+s*.95,s*1.05,s*.2,0,0,7);x.fill();
-  x.translate(sx,sy);x.rotate(m*(i===0?-.45:i===1?.45:0));
-  x.strokeStyle=rgb(g.col);x.lineWidth=s*.14;x.lineCap='round';
-  x.beginPath();x.moveTo(-dir*s*.85,-s*.1);
-  x.quadraticCurveTo(-dir*s*1.35,-s*.55,-dir*s*1.15,-s*1.05+Math.sin(t*2+i)*s*.06);x.stroke();
-  x.fillStyle=rgb(g.em);x.beginPath();
-  x.arc(-dir*s*1.15,-s*1.08+Math.sin(t*2+i)*s*.06,s*.15,0,7);x.fill();
-  x.fillStyle=rgb(g.col);
-  [-.62,-.25,.3,.68].forEach(function(lx){
-    x.fillRect(dir*lx*s-s*.11,s*.32,s*.22,s*.62);
-    x.fillRect(dir*lx*s-s*.13,s*.86,s*.3,s*.13);
-  });
-  var bg=x.createLinearGradient(0,-s*.75,0,s*.55);
-  bg.addColorStop(0,rgb(g.tr));bg.addColorStop(.55,rgb(g.col));
-  bg.addColorStop(1,rgb(g.col.map(function(v){return v*.55;})));
-  x.fillStyle=bg;x.strokeStyle=rgb(g.em,.85);x.lineWidth=s*.045;
-  x.beginPath();x.ellipse(0,-s*.08,s*1.02,s*.58,0,0,7);x.fill();x.stroke();
-  x.fillStyle=rgb(g.em,.9);
-  x.beginPath();x.ellipse(dir*s*.18,-s*.05,s*.3,s*.34,0,0,7);x.fill();
-  x.fillStyle='rgba(255,255,255,.9)';
-  x.beginPath();x.arc(dir*s*.18,-s*.05,s*.12,0,7);x.fill();
-  var hx=dir*s*1.02,hy=-s*.52,hr=s*.52;
-  x.fillStyle=rgb(g.col);
-  for(var k=0;k<12;k++){var a=k*Math.PI/6+Math.sin(t*1.4+i)*.03;
-    x.beginPath();
-    x.moveTo(hx+Math.cos(a)*hr*.82,hy+Math.sin(a)*hr*.82);
-    x.lineTo(hx+Math.cos(a+.26)*hr*1.28,hy+Math.sin(a+.26)*hr*1.28);
-    x.lineTo(hx+Math.cos(a+.52)*hr*.82,hy+Math.sin(a+.52)*hr*.82);
-    x.closePath();x.fill();}
-  x.strokeStyle=rgb(g.em);x.lineWidth=s*.06;
-  x.beginPath();x.arc(hx,hy,hr*.92,0,7);x.stroke();
-  var fg=x.createRadialGradient(hx-hr*.3,hy-hr*.35,hr*.1,hx,hy,hr);
-  fg.addColorStop(0,rgb(g.tr));fg.addColorStop(1,rgb(g.col));
-  x.fillStyle=fg;x.beginPath();x.arc(hx,hy,hr*.78,0,7);x.fill();
-  x.fillStyle=rgb(g.col);
-  [-1,1].forEach(function(e2){
-    x.beginPath();
-    x.moveTo(hx+e2*hr*.55,hy-hr*.62);x.lineTo(hx+e2*hr*.82,hy-hr*1.08);
-    x.lineTo(hx+e2*hr*.18,hy-hr*.82);x.closePath();x.fill();
-  });
-  x.fillStyle=rgb(g.em);
-  x.shadowColor=rgb(g.em);x.shadowBlur=s*.22;
-  [-1,1].forEach(function(e2){
-    x.beginPath();x.arc(hx+e2*hr*.3,hy-hr*.12,hr*.1,0,7);x.fill();
-  });
-  x.shadowBlur=0;
-  x.fillStyle=rgb(g.tr);
-  x.beginPath();x.ellipse(hx,hy+hr*.34,hr*.4,hr*.27,0,0,7);x.fill();
-  x.fillStyle='#14100c';
-  x.beginPath();x.ellipse(hx,hy+hr*.22,hr*.13,hr*.09,0,0,7);x.fill();
-  x.strokeStyle='rgba(10,8,6,.8)';x.lineWidth=s*.035;
-  x.beginPath();x.moveTo(hx,hy+hr*.3);x.lineTo(hx,hy+hr*.46);
-  x.moveTo(hx,hy+hr*.46);x.quadraticCurveTo(hx-hr*.16,hy+hr*.58,hx-hr*.3,hy+hr*.5);
-  x.moveTo(hx,hy+hr*.46);x.quadraticCurveTo(hx+hr*.16,hy+hr*.58,hx+hr*.3,hy+hr*.5);
-  x.stroke();
-  x.restore();
-  x.save();x.globalAlpha=dim;
-  if(sel===i){x.strokeStyle=rgb(g.em);x.lineWidth=2.5;
-    x.beginPath();x.arc(sx,sy-s*.25,s*1.55,0,7);x.stroke();}
-  x.textAlign='center';
-  x.font='700 '+Math.max(10,s*.34)+'px system-ui,sans-serif';
-  x.fillStyle='#e8ecf3';x.fillText(g.n,sx,sy+s*1.42);
-  x.font='500 '+Math.max(8,s*.25)+'px system-ui,sans-serif';
-  x.fillStyle=rgb(g.em);x.fillText(g.part.toUpperCase(),sx,sy+s*1.72);
-  x.restore();
-}
-function draw2d(t){
-  var dpr=Math.min(window.devicePixelRatio||1,2);
-  var w=c2.clientWidth||window.innerWidth,h=c2.clientHeight||window.innerHeight;
-  if(c2.width!==Math.round(w*dpr)||c2.height!==Math.round(h*dpr)){
-    c2.width=Math.round(w*dpr);c2.height=Math.round(h*dpr);}
-  var x=x2;x.setTransform(dpr,0,0,dpr,0,0);
-  var bg=x.createLinearGradient(0,0,0,h);
-  bg.addColorStop(0,'#11182a');bg.addColorStop(.6,'#0b0e14');bg.addColorStop(1,'#070a10');
-  x.fillStyle=bg;x.fillRect(0,0,w,h);
-  var panelH=($('panel')&amp;&amp;$('panel').offsetHeight)||0;
-  var avail=Math.max(180,h-panelH),cx=w/2,ground=avail*.94;
-  var scale=Math.min(w/12.6,avail/10.6);
-  x.canvas._cx=cx;
-  x.strokeStyle='rgba(120,150,200,.16)';x.lineWidth=1;
-  for(var gy=0;gy<=5;gy++){var yy=ground-gy*scale*1.7;
-    x.beginPath();x.moveTo(0,yy);x.lineTo(w,yy);x.stroke();}
-  x.strokeStyle='rgba(232,184,74,'+(.3*(1-ss(0,.5,p)))+')';x.lineWidth=1.6;
-  x.beginPath();x.ellipse(cx,ground-1.2*scale,5*scale,1.15*scale,0,0,7);x.stroke();
-  var ps=[0,1,2,3,4].map(function(i){return pose(i,t);});
-  var scr2=ps.map(function(pp,i){
-    var m=ss(W[i][0],W[i][1],p),sc=lerp(1,F[i].s,m);
-    var depth=1/(1+Math.max(0,pp.pos[2]+4)*.035);
-    return {i:i,m:m,sx:cx+pp.pos[0]*scale,
-      sy:ground-pp.pos[1]*scale+pp.pos[2]*scale*.16,
-      s:scale*.92*sc*depth,z:pp.pos[2]};
-  });
-  scr=[];scr2.forEach(function(q){scr[q.i]=[q.sx,q.sy,q.s*1.5];});
-  var lk=ss(.83,.96,p);
-  if(lk>.01){
-    x.save();x.globalAlpha=lk;
-    x.strokeStyle='rgba(255,204,64,.85)';x.lineWidth=2.5;
-    x.beginPath();
-    [4,0,2,1,3].forEach(function(i,j){
-      if(j===0)x.moveTo(scr2[i].sx,scr2[i].sy);
-      else x.lineTo(scr2[i].sx,scr2[i].sy);});
-    x.stroke();
-    x.font='800 '+Math.max(13,scale*.5)+'px system-ui,sans-serif';
-    x.textAlign='center';x.fillStyle='#ffcc40';
-    x.fillText('KATORDI',cx,Math.max(24,scr2[4].sy-scale*2.1));
-    x.restore();
-  }
-  scr2.slice().sort(function(a,b){return a.z-b.z;}).forEach(function(q){
-    lion(x,q.sx,q.sy,q.s,G[q.i],q.i,t,q.m);
-  });
-}
-function fallbackFrame(ts){
-  requestAnimationFrame(frame);
-  var t=ts/1000,dt=last2?Math.min(.05,t-last2):0;last2=t;
-  if(!elig())pT=0;
-  if(!drag){p+=Math.sign(pT-p)*Math.min(Math.abs(pT-p),dt/KD.timeline.duration_s);
-    $('sl').value=Math.round(p*1000);}
-  if(x2){try{draw2d(t);}catch(e){}}
-  var st=!elig()?(p>0?'DEGRADED':'LOCKED: all 5 guardians must be owned to form Katordi')
-    :p<=0?'SEPARATE':p>=1?'KATORDI ACTIVE':pT>p?'ASSEMBLING':'DISASSEMBLING';
-  $('st').textContent=STATUS+' | '+st+' | p='+p.toFixed(2);
-}
-})();
-/* END GENERATED 2D FALLBACK */
-try{ui()}catch(e){var _s=$('st');if(_s&amp;&amp;!_s.textContent)_s.textContent='Viewer UI error \u2014 status unavailable'}try{if(init())requestAnimationFrame(frame)}catch(e){$('st').textContent='2D fallback \u2014 WebGL unavailable in this browser'}
-</script></body></html>
-"></iframe>
-<!-- END GENERATED HOME VIEWER SRCDOC -->
-<div class="hg-foot"><span><b>Touch:</b> drag to rotate · pinch or scroll to zoom · use Fuse / Reverse in the viewer.</span><span class="hg-tag">PLACEHOLDER · MODEL PENDING</span></div>
+<div class="home-guardians-head"><div><div class="hg-kicker">THE MAIN REPRESENTATION</div><h2 id="home-guardians-title">Five Guardians <span>· Katordi</span></h2><p class="hg-note">The five lions watch the KAT chain and fuse into Katordi. This is the native lion viewer, built into this page — placeholder lions until DeWayn's final 3D models land (model: pending).</p></div><button class="btn hot hg-open" type="button" data-goto="guardians">Open Guardians</button></div>
+<!-- BEGIN GENERATED HOME NATIVE LION VIEWER — via tools/build-website.mjs; do not hand-edit -->
+<div class="lion-viewer lv-home" data-lion-viewer="home" role="group" aria-label="KAT Five Guardians native lion viewer — tap a lion, Fuse into Katordi"><canvas class="lv-canvas" width="720" height="520" aria-label="Native 2D view of the five guardian lions. Tap a lion to select it; drag to rotate the ring."></canvas><div class="lv-bar"><button type="button" class="btn hot" data-lv="fuse">Fuse into Katordi</button><button type="button" class="btn" data-lv="reverse">Reverse</button><input type="range" data-lv="slider" min="0" max="1000" value="0" aria-label="Fusion progress"><span class="lv-status" data-lv="status" aria-live="polite">SEPARATE · p=0.00 · FORGE</span></div><div class="lv-chips" role="group" aria-label="Focus a lion"><button type="button" data-lv-lion="forge" aria-pressed="true" style="--glow:#FF801A" aria-label="Focus FORGE, Right arm">FORGE</button><button type="button" data-lv-lion="sentinel" aria-pressed="false" style="--glow:#33D9FF" aria-label="Focus SENTINEL, Left arm">SENTINEL</button><button type="button" data-lv-lion="pulse" aria-pressed="false" style="--glow:#F24DE6" aria-label="Focus PULSE, Torso">PULSE</button><button type="button" data-lv-lion="nexus" aria-pressed="false" style="--glow:#80FF80" aria-label="Focus NEXUS, Hips & legs">NEXUS</button><button type="button" data-lv-lion="sovereign" aria-pressed="false" style="--glow:#FFCC40" aria-label="Focus SOVEREIGN, Head">SOVEREIGN</button></div></div>
+<!-- END GENERATED HOME NATIVE LION VIEWER -->
+<div class="hg-foot"><span><b>Touch:</b> tap a lion to select it · drag to rotate the ring · Fuse / Reverse / slider forms Katordi.</span><span class="hg-tag">PLACEHOLDER · MODEL PENDING</span></div>
 </section>
 <button class="g-presence" type="button" data-goto="guardians" data-lion="pulse" style="--glow:#F24DE6" aria-label="PULSE watches Overview — open Guardians"><span class="lion-face" style="--lion:#663880;--glow:#F24DE6" aria-hidden="true"><span class="lion-mane"></span><span class="lion-head">P</span></span><span><b>PULSE · LIFE FORCE</b><small>PULSE is the block heartbeat behind this overview — if the chain stalls, the pulse shows it. Placeholder lion — model pending.</small></span><span class="go">Guardians &rsaquo;</span></button>
 <div class="hm-stats">
@@ -1015,7 +556,7 @@ try{ui()}catch(e){var _s=$('st');if(_s&amp;&amp;!_s.textContent)_s.textContent='
 
 <section class="panel" role="tabpanel" id="panel-guardians" aria-labelledby="tab-guardians" hidden>
 <h2>The Five <span>Guardians</span></h2>
-<p class="sub">Tap a lion for its full breakdown — role, part, ability, the protocol it runs, docking, palette, and inscription status. The viewer below focuses its camera on the selected lion; all five stay visible. Placeholder lions — final 3D models by DeWayn replace them later.</p>
+<p class="sub">Tap a lion for its full breakdown — role, part, ability, the protocol it runs, docking, palette, and inscription status. The native viewer below highlights the selected lion; all five stay visible. Placeholder lions — final 3D models by DeWayn replace them later.</p>
 <div class="lion-strip" role="group" aria-label="Select a Guardian lion">
 <button class="lion-card" type="button" data-lion-select="forge" aria-pressed="true" style="--glow:#FF801A" aria-label="Select FORGE, Creator, right arm"><span class="lion-face" style="--lion:#9E6633;--glow:#FF801A" aria-hidden="true"><span class="lion-mane"></span><span class="lion-head">F</span></span><b>FORGE</b><small>RIGHT ARM</small><small>CREATOR</small></button>
 <button class="lion-card" type="button" data-lion-select="sentinel" aria-pressed="false" style="--glow:#33D9FF" aria-label="Select SENTINEL, Protector, left arm"><span class="lion-face" style="--lion:#566675;--glow:#33D9FF" aria-hidden="true"><span class="lion-mane"></span><span class="lion-head">S</span></span><b>SENTINEL</b><small>LEFT ARM</small><small>PROTECTOR</small></button>
@@ -1026,490 +567,11 @@ try{ui()}catch(e){var _s=$('st');if(_s&amp;&amp;!_s.textContent)_s.textContent='
 <p class="lion-note">Placeholder art in metadata colors — model: pending for every lion.</p>
 <article class="g-detail" id="g-detail" aria-live="polite" aria-label="Selected Guardian breakdown"></article>
 <h2 style="margin-top:26px">Fusion prototype <span>v2.1</span></h2>
-<p class="sub">Metadata-driven Five Lions viewer (prototype-v2.1, hardened loader). Selecting a lion above focuses the viewer camera on it — all five lions remain in frame for fusion. Invalid metadata stops rendering.</p>
-<p class="viewer-guide"><b>Touch:</b> drag to rotate &middot; pinch or scroll to zoom &middot; tap a lion chip in the viewer (or press 1&ndash;5) to focus &middot; <b>Fuse into Katordi</b> / Reverse / slider scrubs the 12-second assembly.</p>
-<!-- BEGIN GENERATED GUARDIANS VIEWER SRCDOC — from prototype-v2.1.html via tools/build-website.mjs; do not hand-edit -->
-<iframe class="lion-frame" id="g-viewer" title="KAT Five Guardians fusion prototype v2.1" loading="lazy" srcdoc="<!DOCTYPE html>
-<html lang=&quot;en&quot;><head><meta charset=&quot;utf-8&quot;><title>KAT Five Guardians: Fusion Prototype v2.1</title>
-<meta name=&quot;claude:search&quot; content=&quot;Interactive 3D prototype of five mechanical lion guardians (Forge, Sentinel, Pulse, Nexus, Sovereign) that fuse into Katordi, the combined guardian. Includes a fusion scrubber, mock ownership toggles and mock network-status visual states. Not a game; a viewer for the KAT blockchain guardian concept.&quot;>
-<meta name=&quot;viewport&quot; content=&quot;width=device-width, initial-scale=1, viewport-fit=cover&quot;>
-<style>
-:root{--bg:#0b0e14;--fg:#e8ecf3;--pn:rgba(18,22,32,.88);--ln:#2c3446;--ac:#e8b84a;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
-@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#0b0e14;--fg:#e8ecf3;--pn:rgba(18,22,32,.88);--ln:#2c3446}}
-:root[data-theme=dark]{--bg:#0b0e14;--fg:#e8ecf3;--pn:rgba(18,22,32,.88);--ln:#2c3446}
-@media (prefers-color-scheme:light){:root:not([data-theme=dark]){--fg:#10141c;--pn:rgba(240,243,248,.92);--ln:#b9c1d0;--ac:#8a5a00}}
-:root[data-theme=light]{--fg:#10141c;--pn:rgba(240,243,248,.92);--ln:#b9c1d0;--ac:#8a5a00}
-html,body{height:100%;margin:0;background:var(--bg);color:var(--fg);font:14px system-ui,sans-serif;overflow:hidden}
-#c{position:fixed;inset:0;width:100%;height:100%;touch-action:none;display:block;background:#0b0e14}
-#top{position:fixed;left:0;right:0;top:env(safe-area-inset-top,0px);padding:8px 12px;display:flex;justify-content:space-between;gap:8px;font-size:12px;background:linear-gradient(#0b0e14cc,transparent);color:#e8ecf3}
-#panel{position:fixed;left:0;right:0;bottom:0;padding:8px 10px calc(8px + env(safe-area-inset-bottom,0px));background:var(--pn);border-top:1px solid var(--ln);max-height:48vh;overflow:auto}
-.row{display:flex;gap:6px;align-items:center;margin:5px 0;flex-wrap:wrap}
-.chips{display:flex;gap:6px;overflow-x:auto;padding-bottom:2px}
-.chip{flex:0 0 auto;border:1px solid var(--ln);border-radius:8px;padding:4px 6px;font-size:11px}
-.chip.on{border-color:var(--ac)}.chip button{display:block;width:100%;font-weight:700}
-.chip label{display:block;margin-top:3px}
-button{background:transparent;color:var(--fg);border:1px solid var(--ln);border-radius:6px;padding:6px 10px;font:inherit}
-button:disabled{opacity:.4}button.a{border-color:var(--ac);color:var(--ac)}
-input[type=range]{flex:1;min-width:120px}
-#disc{font-size:11px;opacity:.8}
-</style></head><body>
-<canvas id=&quot;c&quot;></canvas>
-<div id=&quot;top&quot;><b>KAT FIVE GUARDIANS &amp;middot; prototype v2.1</b><span id=&quot;st&quot;></span></div>
-<div id=&quot;panel&quot;>
-<div class=&quot;chips&quot; id=&quot;chips&quot;></div>
-<div class=&quot;row&quot;><button id=&quot;fuse&quot; class=&quot;a&quot;>Fuse into Katordi</button><button id=&quot;rev&quot;>Reverse</button><input type=&quot;range&quot; id=&quot;sl&quot; min=&quot;0&quot; max=&quot;1000&quot; value=&quot;0&quot; aria-label=&quot;Fusion progress&quot;></div>
-<div class=&quot;row&quot; id=&quot;wr&quot;><span>WATCH (mock):</span></div>
-<div id=&quot;wl&quot;></div>
-<div id=&quot;disc&quot;>Visualization of reported conditions. Not a security guarantee. Ownership and WATCH data are mock inputs; no chain connection.</div>
-</div>
-<!-- BEGIN GENERATED BOOT GUARD — from tools/build-prototype.mjs; do not hand-edit -->
-<script>addEventListener('error',function(e){var s=document.getElementById('st');
-if(s&amp;&amp;!s.textContent)s.textContent='Viewer error: '+((e&amp;&amp;e.message)||'failed to start')+' — controls below still available';});</script>
-<!-- END GENERATED BOOT GUARD -->
-<script type=&quot;application/json&quot; id=&quot;meta&quot;>{&quot;schema_version&quot;:&quot;1.1.0&quot;,&quot;collection&quot;:&quot;kat-five-guardians&quot;,&quot;combined_form&quot;:{&quot;id&quot;:&quot;katordi&quot;,&quot;name&quot;:&quot;Katordi&quot;,&quot;role&quot;:&quot;Combined Form&quot;,&quot;formed_from&quot;:[&quot;forge&quot;,&quot;sentinel&quot;,&quot;pulse&quot;,&quot;nexus&quot;,&quot;sovereign&quot;],&quot;states&quot;:[&quot;SEPARATE&quot;,&quot;ASSEMBLING&quot;,&quot;FUSED&quot;,&quot;DISASSEMBLING&quot;,&quot;DEGRADED&quot;],&quot;timeline&quot;:{&quot;duration_s&quot;:12,&quot;phases&quot;:[{&quot;id&quot;:&quot;summon&quot;,&quot;start&quot;:0,&quot;end&quot;:0.125},{&quot;id&quot;:&quot;convert&quot;,&quot;start&quot;:0.125,&quot;end&quot;:0.29},{&quot;id&quot;:&quot;base&quot;,&quot;start&quot;:0.29,&quot;end&quot;:0.5},{&quot;id&quot;:&quot;arms&quot;,&quot;start&quot;:0.5,&quot;end&quot;:0.71},{&quot;id&quot;:&quot;crown&quot;,&quot;start&quot;:0.71,&quot;end&quot;:0.83},{&quot;id&quot;:&quot;lock&quot;,&quot;start&quot;:0.83,&quot;end&quot;:0.96},{&quot;id&quot;:&quot;activation&quot;,&quot;start&quot;:0.96,&quot;end&quot;:1}]},&quot;sockets&quot;:[{&quot;id&quot;:&quot;HIP&quot;,&quot;parent&quot;:&quot;nexus&quot;,&quot;child&quot;:&quot;pulse&quot;},{&quot;id&quot;:&quot;SHL_R&quot;,&quot;parent&quot;:&quot;pulse&quot;,&quot;child&quot;:&quot;forge&quot;},{&quot;id&quot;:&quot;SHL_L&quot;,&quot;parent&quot;:&quot;pulse&quot;,&quot;child&quot;:&quot;sentinel&quot;},{&quot;id&quot;:&quot;NECK&quot;,&quot;parent&quot;:&quot;pulse&quot;,&quot;child&quot;:&quot;sovereign&quot;}],&quot;latch&quot;:{&quot;pins&quot;:4,&quot;twist_deg&quot;:12,&quot;snap_distance&quot;:0.05,&quot;snap_angle_deg&quot;:3,&quot;max_final_error&quot;:0.02},&quot;abilities&quot;:[{&quot;id&quot;:&quot;hammer_slam&quot;,&quot;source&quot;:&quot;forge&quot;,&quot;name&quot;:&quot;Hammer Slam&quot;},{&quot;id&quot;:&quot;aegis_guard&quot;,&quot;source&quot;:&quot;sentinel&quot;,&quot;name&quot;:&quot;Aegis Guard&quot;},{&quot;id&quot;:&quot;pulse_shockwave&quot;,&quot;source&quot;:&quot;pulse&quot;,&quot;name&quot;:&quot;Pulse Shockwave&quot;},{&quot;id&quot;:&quot;link_beam&quot;,&quot;source&quot;:&quot;nexus&quot;,&quot;name&quot;:&quot;Link Beam&quot;},{&quot;id&quot;:&quot;command_aura&quot;,&quot;source&quot;:&quot;sovereign&quot;,&quot;name&quot;:&quot;Command Aura&quot;}],&quot;emblem&quot;:{&quot;id&quot;:&quot;kat-hex&quot;,&quot;shape&quot;:&quot;hexagon&quot;,&quot;color&quot;:{&quot;hex&quot;:&quot;#FFCC40&quot;,&quot;rgb&quot;:[1,0.8,0.251]},&quot;render&quot;:&quot;svg_overlay&quot;,&quot;anchor_xy&quot;:null},&quot;eligibility&quot;:{&quot;required_guardians&quot;:5,&quot;distinct_owners_required&quot;:null,&quot;min_confirmations&quot;:null,&quot;grace_period_s&quot;:null},&quot;model&quot;:{&quot;status&quot;:&quot;pending&quot;,&quot;format&quot;:null,&quot;uri&quot;:null,&quot;sha256&quot;:null,&quot;part_budget&quot;:120,&quot;triangle_budget&quot;:9000},&quot;sprites&quot;:{&quot;atlas_key&quot;:&quot;katordi&quot;,&quot;sheet&quot;:&quot;katordi.png&quot;,&quot;cell_px&quot;:[288,288]},&quot;extensions&quot;:{}},&quot;metadata&quot;:[{&quot;id&quot;:&quot;forge&quot;,&quot;name&quot;:&quot;Forge&quot;,&quot;role&quot;:&quot;Creator&quot;,&quot;part&quot;:&quot;right_arm&quot;,&quot;attributes&quot;:{&quot;palette&quot;:{&quot;body&quot;:{&quot;hex&quot;:&quot;#9E6633&quot;,&quot;rgb&quot;:[0.62,0.4,0.2]},&quot;emissive&quot;:{&quot;hex&quot;:&quot;#FF801A&quot;,&quot;rgb&quot;:[1.0,0.502,0.102]}},&quot;proportions&quot;:{&quot;unit&quot;:&quot;scene_units&quot;,&quot;body_width&quot;:1.3,&quot;body_height&quot;:1.2,&quot;body_length&quot;:2.0,&quot;head_size&quot;:0.75},&quot;pose&quot;:{&quot;ring&quot;:{&quot;angle_deg&quot;:0,&quot;radius_start&quot;:5.0,&quot;radius_end&quot;:3.6},&quot;fused&quot;:{&quot;position&quot;:[-1.9,5.6,0],&quot;rotation_euler&quot;:[1.5708,0,0],&quot;scale&quot;:0.9}},&quot;fusion&quot;:{&quot;combined_form&quot;:&quot;katordi&quot;,&quot;order&quot;:3,&quot;socket&quot;:&quot;SHL_R&quot;,&quot;docks_to&quot;:{&quot;entity&quot;:&quot;pulse&quot;,&quot;socket&quot;:&quot;SHL_R&quot;},&quot;window&quot;:{&quot;start&quot;:0.5,&quot;end&quot;:0.62}},&quot;ability&quot;:{&quot;id&quot;:&quot;structure_build&quot;,&quot;name&quot;:&quot;Structure Build&quot;,&quot;description&quot;:&quot;Builds temporary energy structures and repairs allies.&quot;},&quot;rig&quot;:{&quot;template&quot;:&quot;lion-14-joint&quot;,&quot;joint_count&quot;:14},&quot;model&quot;:{&quot;status&quot;:&quot;pending&quot;,&quot;format&quot;:null,&quot;uri&quot;:null,&quot;sha256&quot;:null,&quot;part_budget&quot;:60,&quot;triangle_budget&quot;:1800},&quot;inscription&quot;:{&quot;slot&quot;:&quot;forge&quot;,&quot;inscription_id&quot;:null},&quot;sprites&quot;:{&quot;atlas_key&quot;:&quot;forge&quot;,&quot;sheet&quot;:&quot;forge.png&quot;,&quot;cell_px&quot;:[208,208]},&quot;extensions&quot;:{}}},{&quot;id&quot;:&quot;sentinel&quot;,&quot;name&quot;:&quot;Sentinel&quot;,&quot;role&quot;:&quot;Protector&quot;,&quot;part&quot;:&quot;left_arm&quot;,&quot;attributes&quot;:{&quot;palette&quot;:{&quot;body&quot;:{&quot;hex&quot;:&quot;#566675&quot;,&quot;rgb&quot;:[0.337,0.4,0.459]},&quot;emissive&quot;:{&quot;hex&quot;:&quot;#33D9FF&quot;,&quot;rgb&quot;:[0.2,0.851,1.0]}},&quot;proportions&quot;:{&quot;unit&quot;:&quot;scene_units&quot;,&quot;body_width&quot;:1.5,&quot;body_height&quot;:1.1,&quot;body_length&quot;:2.1,&quot;head_size&quot;:0.7},&quot;pose&quot;:{&quot;ring&quot;:{&quot;angle_deg&quot;:72,&quot;radius_start&quot;:5.0,&quot;radius_end&quot;:3.6},&quot;fused&quot;:{&quot;position&quot;:[1.9,5.6,0],&quot;rotation_euler&quot;:[1.5708,0,0],&quot;scale&quot;:0.9}},&quot;fusion&quot;:{&quot;combined_form&quot;:&quot;katordi&quot;,&quot;order&quot;:4,&quot;socket&quot;:&quot;SHL_L&quot;,&quot;docks_to&quot;:{&quot;entity&quot;:&quot;pulse&quot;,&quot;socket&quot;:&quot;SHL_L&quot;},&quot;window&quot;:{&quot;start&quot;:0.57,&quot;end&quot;:0.71}},&quot;ability&quot;:{&quot;id&quot;:&quot;aegis_barrier&quot;,&quot;name&quot;:&quot;Aegis Barrier&quot;,&quot;description&quot;:&quot;Deploys a barrier and scans for threats.&quot;},&quot;rig&quot;:{&quot;template&quot;:&quot;lion-14-joint&quot;,&quot;joint_count&quot;:14},&quot;model&quot;:{&quot;status&quot;:&quot;pending&quot;,&quot;format&quot;:null,&quot;uri&quot;:null,&quot;sha256&quot;:null,&quot;part_budget&quot;:60,&quot;triangle_budget&quot;:1800},&quot;inscription&quot;:{&quot;slot&quot;:&quot;sentinel&quot;,&quot;inscription_id&quot;:null},&quot;sprites&quot;:{&quot;atlas_key&quot;:&quot;sentinel&quot;,&quot;sheet&quot;:&quot;sentinel.png&quot;,&quot;cell_px&quot;:[208,208]},&quot;extensions&quot;:{}}},{&quot;id&quot;:&quot;pulse&quot;,&quot;name&quot;:&quot;Pulse&quot;,&quot;role&quot;:&quot;Life Force&quot;,&quot;part&quot;:&quot;torso&quot;,&quot;attributes&quot;:{&quot;palette&quot;:{&quot;body&quot;:{&quot;hex&quot;:&quot;#663880&quot;,&quot;rgb&quot;:[0.4,0.22,0.502]},&quot;emissive&quot;:{&quot;hex&quot;:&quot;#F24DE6&quot;,&quot;rgb&quot;:[0.949,0.302,0.902]}},&quot;proportions&quot;:{&quot;unit&quot;:&quot;scene_units&quot;,&quot;body_width&quot;:1.0,&quot;body_height&quot;:1.0,&quot;body_length&quot;:2.2,&quot;head_size&quot;:0.65},&quot;pose&quot;:{&quot;ring&quot;:{&quot;angle_deg&quot;:144,&quot;radius_start&quot;:5.0,&quot;radius_end&quot;:3.6},&quot;fused&quot;:{&quot;position&quot;:[0,5.2,0],&quot;rotation_euler&quot;:[-1.5708,0,0],&quot;scale&quot;:1.0}},&quot;fusion&quot;:{&quot;combined_form&quot;:&quot;katordi&quot;,&quot;order&quot;:2,&quot;socket&quot;:&quot;HIP&quot;,&quot;docks_to&quot;:{&quot;entity&quot;:&quot;nexus&quot;,&quot;socket&quot;:&quot;HIP&quot;},&quot;window&quot;:{&quot;start&quot;:0.38,&quot;end&quot;:0.52}},&quot;ability&quot;:{&quot;id&quot;:&quot;pulse_wave&quot;,&quot;name&quot;:&quot;Pulse Wave&quot;,&quot;description&quot;:&quot;Emits an energy pulse that charges allies.&quot;},&quot;rig&quot;:{&quot;template&quot;:&quot;lion-14-joint&quot;,&quot;joint_count&quot;:14},&quot;model&quot;:{&quot;status&quot;:&quot;pending&quot;,&quot;format&quot;:null,&quot;uri&quot;:null,&quot;sha256&quot;:null,&quot;part_budget&quot;:60,&quot;triangle_budget&quot;:1800},&quot;inscription&quot;:{&quot;slot&quot;:&quot;pulse&quot;,&quot;inscription_id&quot;:null},&quot;sprites&quot;:{&quot;atlas_key&quot;:&quot;pulse&quot;,&quot;sheet&quot;:&quot;pulse.png&quot;,&quot;cell_px&quot;:[208,208]},&quot;extensions&quot;:{}}},{&quot;id&quot;:&quot;nexus&quot;,&quot;name&quot;:&quot;Nexus&quot;,&quot;role&quot;:&quot;Connector&quot;,&quot;part&quot;:&quot;hips_legs&quot;,&quot;attributes&quot;:{&quot;palette&quot;:{&quot;body&quot;:{&quot;hex&quot;:&quot;#338073&quot;,&quot;rgb&quot;:[0.2,0.502,0.451]},&quot;emissive&quot;:{&quot;hex&quot;:&quot;#80FF80&quot;,&quot;rgb&quot;:[0.502,1.0,0.502]}},&quot;proportions&quot;:{&quot;unit&quot;:&quot;scene_units&quot;,&quot;body_width&quot;:0.9,&quot;body_height&quot;:0.8,&quot;body_length&quot;:2.8,&quot;head_size&quot;:0.6},&quot;pose&quot;:{&quot;ring&quot;:{&quot;angle_deg&quot;:216,&quot;radius_start&quot;:5.0,&quot;radius_end&quot;:3.6},&quot;fused&quot;:{&quot;position&quot;:[0,1.9,0],&quot;rotation_euler&quot;:[-1.5708,0,0],&quot;scale&quot;:1.0}},&quot;fusion&quot;:{&quot;combined_form&quot;:&quot;katordi&quot;,&quot;order&quot;:1,&quot;socket&quot;:&quot;GROUND&quot;,&quot;docks_to&quot;:{&quot;entity&quot;:null,&quot;socket&quot;:&quot;GROUND&quot;},&quot;window&quot;:{&quot;start&quot;:0.27,&quot;end&quot;:0.4}},&quot;ability&quot;:{&quot;id&quot;:&quot;link_tether&quot;,&quot;name&quot;:&quot;Link Tether&quot;,&quot;description&quot;:&quot;Tethers guardians together and redirects energy.&quot;},&quot;rig&quot;:{&quot;template&quot;:&quot;lion-14-joint&quot;,&quot;joint_count&quot;:14},&quot;model&quot;:{&quot;status&quot;:&quot;pending&quot;,&quot;format&quot;:null,&quot;uri&quot;:null,&quot;sha256&quot;:null,&quot;part_budget&quot;:60,&quot;triangle_budget&quot;:1800},&quot;inscription&quot;:{&quot;slot&quot;:&quot;nexus&quot;,&quot;inscription_id&quot;:null},&quot;sprites&quot;:{&quot;atlas_key&quot;:&quot;nexus&quot;,&quot;sheet&quot;:&quot;nexus.png&quot;,&quot;cell_px&quot;:[208,208]},&quot;extensions&quot;:{}}},{&quot;id&quot;:&quot;sovereign&quot;,&quot;name&quot;:&quot;Sovereign&quot;,&quot;role&quot;:&quot;Leader&quot;,&quot;part&quot;:&quot;head&quot;,&quot;attributes&quot;:{&quot;palette&quot;:{&quot;body&quot;:{&quot;hex&quot;:&quot;#212129&quot;,&quot;rgb&quot;:[0.129,0.129,0.161]},&quot;emissive&quot;:{&quot;hex&quot;:&quot;#FFCC40&quot;,&quot;rgb&quot;:[1.0,0.8,0.251]}},&quot;proportions&quot;:{&quot;unit&quot;:&quot;scene_units&quot;,&quot;body_width&quot;:1.1,&quot;body_height&quot;:1.3,&quot;body_length&quot;:2.3,&quot;head_size&quot;:0.8},&quot;pose&quot;:{&quot;ring&quot;:{&quot;angle_deg&quot;:288,&quot;radius_start&quot;:5.0,&quot;radius_end&quot;:3.6},&quot;fused&quot;:{&quot;position&quot;:[0,8,0],&quot;rotation_euler&quot;:[-1.5708,0,0],&quot;scale&quot;:0.75}},&quot;fusion&quot;:{&quot;combined_form&quot;:&quot;katordi&quot;,&quot;order&quot;:5,&quot;socket&quot;:&quot;NECK&quot;,&quot;docks_to&quot;:{&quot;entity&quot;:&quot;pulse&quot;,&quot;socket&quot;:&quot;NECK&quot;},&quot;window&quot;:{&quot;start&quot;:0.71,&quot;end&quot;:0.83}},&quot;ability&quot;:{&quot;id&quot;:&quot;command_aura&quot;,&quot;name&quot;:&quot;Command Aura&quot;,&quot;description&quot;:&quot;Radiates an aura that boosts all guardians.&quot;},&quot;rig&quot;:{&quot;template&quot;:&quot;lion-14-joint&quot;,&quot;joint_count&quot;:14},&quot;model&quot;:{&quot;status&quot;:&quot;pending&quot;,&quot;format&quot;:null,&quot;uri&quot;:null,&quot;sha256&quot;:null,&quot;part_budget&quot;:60,&quot;triangle_budget&quot;:1800},&quot;inscription&quot;:{&quot;slot&quot;:&quot;sovereign&quot;,&quot;inscription_id&quot;:null},&quot;sprites&quot;:{&quot;atlas_key&quot;:&quot;sovereign&quot;,&quot;sheet&quot;:&quot;sovereign.png&quot;,&quot;cell_px&quot;:[208,208]},&quot;extensions&quot;:{}}}]}</script>
-<script>
-&quot;use strict&quot;;
-const $=id=>document.getElementById(id);
-const M={id:()=>new Float32Array([1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1]),
-mul(a,b){const o=new Float32Array(16);for(let i=0;i<4;i++)for(let j=0;j<4;j++){let s=0;for(let k=0;k<4;k++)s+=a[k*4+j]*b[i*4+k];o[i*4+j]=s}return o},
-T(x,y,z){const m=M.id();m[12]=x;m[13]=y;m[14]=z;return m},
-S(x,y,z){const m=M.id();m[0]=x;m[5]=y;m[10]=z;return m},
-RX(a){const c=Math.cos(a),s=Math.sin(a),m=M.id();m[5]=c;m[6]=s;m[9]=-s;m[10]=c;return m},
-RY(a){const c=Math.cos(a),s=Math.sin(a),m=M.id();m[0]=c;m[2]=-s;m[8]=s;m[10]=c;return m},
-RZ(a){const c=Math.cos(a),s=Math.sin(a),m=M.id();m[0]=c;m[1]=s;m[4]=-s;m[5]=c;return m},
-persp(f,as,n,fa){const t=1/Math.tan(f/2),m=new Float32Array(16);m[0]=t/as;m[5]=t;m[10]=(fa+n)/(n-fa);m[11]=-1;m[14]=2*fa*n/(n-fa);return m},
-look(e,t){let z=[e[0]-t[0],e[1]-t[1],e[2]-t[2]];const zl=Math.hypot(...z);z=z.map(v=>v/zl);let x=[z[2],0,-z[0]];const xl=Math.hypot(...x)||1;x=x.map(v=>v/xl);
-const y=[z[1]*x[2]-z[2]*x[1],z[2]*x[0]-z[0]*x[2],z[0]*x[1]-z[1]*x[0]];const d=(u)=>-(u[0]*e[0]+u[1]*e[1]+u[2]*e[2]);
-return new Float32Array([x[0],y[0],z[0],0,x[1],y[1],z[1],0,x[2],y[2],z[2],0,d(x),d(y),d(z),1])}};
-const ss=(a,b,x)=>{x=Math.min(1,Math.max(0,(x-a)/(b-a)));return x*x*(3-2*x)},lerp=(a,b,x)=>a+(b-a)*x,mix3=(a,b,x)=>a.map((v,i)=>lerp(v,b[i],x));
-/* ---- geometry ---- */
-const sub=(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]];
-function boxTris(){const r=[];for(let ax=0;ax<3;ax++)for(const sg of[-.5,.5]){const u=(ax+1)%3,v=(ax+2)%3,q=(a,b)=>{const p=[0,0,0];p[ax]=sg;p[u]=a;p[v]=b;return p},c=[q(-.5,-.5),q(.5,-.5),q(.5,.5),q(-.5,.5)];
-if(sg>0)r.push([c[0],c[1],c[2]],[c[0],c[2],c[3]]);else r.push([c[0],c[2],c[1]],[c[0],c[3],c[2]])}return r}
-function cylTris(){const r=[],n=8,P=(i,z)=>[Math.cos(i*2*Math.PI/n)*.5,Math.sin(i*2*Math.PI/n)*.5,z];for(let i=0;i<n;i++){const a0=P(i,-.5),a1=P(i+1,-.5),b0=P(i,.5),b1=P(i+1,.5);
-r.push([a0,a1,b1],[a0,b1,b0],[[0,0,.5],b0,b1],[[0,0,-.5],a1,a0])}return r}
-/* ---- guardians ---- */
-/* BEGIN GENERATED LOADER — from src/katordi-loader.js via tools/build-prototype.mjs; do not hand-edit */
-/* KAT metadata loader. Strict structural checks, no dependencies.
-   Integrated 2026-12-12 from DeWayn's katordi-loader.js, hardened
-   (unknown-key rejection everywhere except inside `extensions`,
-   id<->part binding, NaN rgb, combined_form checks, fusion socket /
-   order cross-checks); render-projection shape (G/W/F) unchanged.
-   Schema + src/guardian-metadata.js remain the full-validity
-   authority; this loader gates rendering.
-   SINGLE SOURCE OF TRUTH: prototype-v2.1.html embeds this file
-   verbatim, generated by tools/build-prototype.mjs. Never hand-edit
-   the embedded copy; edit here and regenerate.
-   Browser: window.loadMeta(doc)   Node: require('./katordi-loader.js').loadMeta(doc)
-   CLI:     node katordi-loader.js guardians.json                                  */
-(function (root) {
-  const IDS = ['forge', 'sentinel', 'pulse', 'nexus', 'sovereign'],
-    PARTS = { right_arm: 'right arm', left_arm: 'left arm', torso: 'torso', hips_legs: 'hips and legs', head: 'head' },
-    SOCK = ['GROUND', 'HIP', 'SHL_R', 'SHL_L', 'NECK'];
-  /* PART_BINDING — design rule, versioned with schema 1.1.0.
-     Guardian id -> the Katordi part it forms. If the fusion layout
-     is ever rearranged, this table and data/guardians.schema.json
-     must change together (and schema_version bumped); do not edit
-     one without the other. */
-  const PART_BINDING = {
-    forge: 'right_arm',     // right arm
-    sentinel: 'left_arm',   // left arm
-    pulse: 'torso',         // torso
-    nexus: 'hips_legs',     // hips and legs
-    sovereign: 'head'       // head
-  };
-  function loadMeta(doc) {
-    const E = [], e = (p, m) => E.push(p + ': ' + m);
-    const num = (v, p, lo, hi) => { if (typeof v !== 'number' || !isFinite(v)) e(p, 'number expected'); else if ((lo !== undefined &amp;&amp; v < lo) || (hi !== undefined &amp;&amp; v > hi)) e(p, 'out of range'); };
-    const v3 = (v, p) => { if (!Array.isArray(v) || v.length !== 3) e(p, 'vec3 expected'); else v.forEach((x, i) => num(x, p + '[' + i + ']')); };
-    const col = (c, p) => { if (!c || !/^#[0-9A-F]{6}$/.test(c.hex)) e(p + '.hex', 'bad hex'); else if (!Array.isArray(c.rgb) || c.rgb.length !== 3 || c.rgb.some(x => typeof x !== 'number' || !isFinite(x) || x < 0 || x > 1)) e(p + '.rgb', 'three values in 0..1 expected'); };
-    /* Unknown keys are rejected everywhere EXCEPT inside `extensions`
-       (any level): extensions objects are never passed to keys(), so
-       arbitrary content there always passes, matching the schema. */
-    const keys = (o, p, allowed) => { if (o &amp;&amp; typeof o === 'object') Object.keys(o).forEach(k => { if (!allowed.includes(k)) e(p, 'unknown key ' + k); }); };
-    const keysEach = (arr, p, allowed) => { if (Array.isArray(arr)) arr.forEach((o, i) => keys(o, p + '[' + i + ']', allowed)); };
-    keys(doc, '$', ['schema_version', 'collection', 'combined_form', 'metadata']);
-    if (!doc || doc.schema_version !== '1.1.0') e('schema_version', 'expected 1.1.0');
-    const kd = doc &amp;&amp; doc.combined_form;
-    if (!kd || kd.id !== 'katordi' || kd.name !== 'Katordi') e('combined_form', 'id/name must be katordi/Katordi');
-    else {
-      keys(kd, 'combined_form', ['id', 'name', 'role', 'formed_from', 'states', 'timeline', 'sockets', 'latch', 'abilities', 'emblem', 'eligibility', 'model', 'sprites', 'extensions']);
-      keys(kd.timeline, 'combined_form.timeline', ['duration_s', 'phases']);
-      keysEach(kd.timeline &amp;&amp; kd.timeline.phases, 'combined_form.timeline.phases', ['id', 'start', 'end']);
-      keysEach(kd.sockets, 'combined_form.sockets', ['id', 'parent', 'child']);
-      keys(kd.latch, 'combined_form.latch', ['pins', 'twist_deg', 'snap_distance', 'snap_angle_deg', 'max_final_error']);
-      keysEach(kd.abilities, 'combined_form.abilities', ['id', 'source', 'name']);
-      keys(kd.emblem, 'combined_form.emblem', ['id', 'shape', 'color', 'render', 'anchor_xy']);
-      keys(kd.emblem &amp;&amp; kd.emblem.color, 'combined_form.emblem.color', ['hex', 'rgb']);
-      keys(kd.eligibility, 'combined_form.eligibility', ['required_guardians', 'distinct_owners_required', 'min_confirmations', 'grace_period_s']);
-      keys(kd.model, 'combined_form.model', ['status', 'format', 'uri', 'sha256', 'part_budget', 'triangle_budget']);
-      keys(kd.sprites, 'combined_form.sprites', ['atlas_key', 'sheet', 'cell_px']);
-      num(kd.timeline &amp;&amp; kd.timeline.duration_s, 'combined_form.timeline.duration_s', 1, 120);
-      if (!Array.isArray(kd.formed_from) || kd.formed_from.length !== 5 || IDS.some(id => !kd.formed_from.includes(id))) e('combined_form.formed_from', 'exactly the five guardian ids expected');
-      if (!Array.isArray(kd.states) || kd.states.length !== 5) e('combined_form.states', 'exactly 5 states expected');
-      if (!Array.isArray(kd.sockets) || kd.sockets.length !== 4 || ['HIP', 'SHL_R', 'SHL_L', 'NECK'].some(id => !kd.sockets.some(x => x &amp;&amp; x.id === id))) e('combined_form.sockets', 'HIP/SHL_R/SHL_L/NECK sockets expected');
-      if (!Array.isArray(kd.abilities) || kd.abilities.length !== 5 || IDS.some(id => !kd.abilities.some(x => x &amp;&amp; x.source === id))) e('combined_form.abilities', 'one ability per guardian expected');
-      const an = kd.emblem &amp;&amp; kd.emblem.anchor_xy;
-      if (an !== null &amp;&amp; (!Array.isArray(an) || an.length !== 2 || an.some(x => typeof x !== 'number' || !isFinite(x)))) e('combined_form.emblem.anchor_xy', 'null or vec2 expected');
-      if (!kd.eligibility || kd.eligibility.required_guardians !== 5) e('combined_form.eligibility.required_guardians', 'expected 5');
-    }
-    const md = doc &amp;&amp; doc.metadata;
-    if (!Array.isArray(md) || md.length !== 5) e('metadata', 'exactly 5 entries expected');
-    else {
-      if (IDS.some(id => !md.some(g => g &amp;&amp; g.id === id))) e('metadata', 'each of the five guardian ids must appear once');
-      md.forEach((g, i) => {
-        const p = 'metadata[' + i + ']';
-        if (!g || !IDS.includes(g.id)) { e(p + '.id', 'unknown id'); return; }
-        keys(g, p, ['id', 'name', 'role', 'part', 'attributes']);
-        keys(g.attributes, p + '.attributes', ['palette', 'proportions', 'pose', 'fusion', 'ability', 'rig', 'model', 'inscription', 'sprites', 'extensions']);
-        const at = g.attributes || {};
-        keys(at.palette, p + '.attributes.palette', ['body', 'emissive']);
-        keys(at.palette &amp;&amp; at.palette.body, p + '.attributes.palette.body', ['hex', 'rgb']);
-        keys(at.palette &amp;&amp; at.palette.emissive, p + '.attributes.palette.emissive', ['hex', 'rgb']);
-        keys(at.proportions, p + '.attributes.proportions', ['unit', 'body_width', 'body_height', 'body_length', 'head_size']);
-        keys(at.pose, p + '.attributes.pose', ['ring', 'fused']);
-        keys(at.pose &amp;&amp; at.pose.ring, p + '.attributes.pose.ring', ['angle_deg', 'radius_start', 'radius_end']);
-        keys(at.pose &amp;&amp; at.pose.fused, p + '.attributes.pose.fused', ['position', 'rotation_euler', 'scale']);
-        keys(at.fusion, p + '.attributes.fusion', ['combined_form', 'order', 'socket', 'docks_to', 'window']);
-        keys(at.fusion &amp;&amp; at.fusion.docks_to, p + '.attributes.fusion.docks_to', ['entity', 'socket']);
-        keys(at.fusion &amp;&amp; at.fusion.window, p + '.attributes.fusion.window', ['start', 'end']);
-        keys(at.ability, p + '.attributes.ability', ['id', 'name', 'description']);
-        keys(at.rig, p + '.attributes.rig', ['template', 'joint_count']);
-        keys(at.model, p + '.attributes.model', ['status', 'format', 'uri', 'sha256', 'part_budget', 'triangle_budget']);
-        keys(at.inscription, p + '.attributes.inscription', ['slot', 'inscription_id']);
-        keys(at.sprites, p + '.attributes.sprites', ['atlas_key', 'sheet', 'cell_px']);
-        if (!PARTS[g.part]) e(p + '.part', 'unknown part');
-        else if (g.part !== PART_BINDING[g.id]) e(p + '.part', 'part does not match guardian id (PART_BINDING, schema 1.1.0)');
-        ['name', 'role'].forEach(k => { if (typeof g[k] !== 'string' || !g[k]) e(p + '.' + k, 'string expected'); });
-        const a = g.attributes || {}, pr = a.proportions || {}, po = a.pose || {}, fz = po.fused || {}, rg = po.ring || {}, fu = a.fusion || {}, w = fu.window || {};
-        col(a.palette &amp;&amp; a.palette.body, p + '.palette.body'); col(a.palette &amp;&amp; a.palette.emissive, p + '.palette.emissive');
-        ['body_width', 'body_height', 'body_length', 'head_size'].forEach(k => num(pr[k], p + '.proportions.' + k, 1e-4));
-        v3(fz.position, p + '.pose.fused.position'); v3(fz.rotation_euler, p + '.pose.fused.rotation_euler'); num(fz.scale, p + '.pose.fused.scale', 1e-4);
-        num(rg.angle_deg, p + '.pose.ring.angle_deg', 0, 359.999); num(rg.radius_start, p + '.pose.ring.radius_start', 1e-4); num(rg.radius_end, p + '.pose.ring.radius_end', 1e-4);
-        num(w.start, p + '.fusion.window.start', 0, 1); num(w.end, p + '.fusion.window.end', 0, 1);
-        if (w.end <= w.start) e(p + '.fusion.window', 'end must be greater than start');
-        if (!SOCK.includes(fu.socket)) e(p + '.fusion.socket', 'unknown socket');
-      });
-      /* Cross-checks: per-guardian fusion.socket/docks_to must agree
-         with combined_form.sockets, and fusion.order must be unique
-         1..5 matching docking-window start order. */
-      const sockBy = {};
-      if (kd &amp;&amp; Array.isArray(kd.sockets)) kd.sockets.forEach(s => { if (s &amp;&amp; s.id) sockBy[s.id] = s; });
-      md.forEach((g, i) => {
-        if (!g || !IDS.includes(g.id)) return;
-        const p = 'metadata[' + i + ']', fu = (g.attributes &amp;&amp; g.attributes.fusion) || {}, dt = fu.docks_to || {};
-        if (fu.socket === 'GROUND') {
-          if (dt.entity !== null || dt.socket !== 'GROUND') e(p + '.fusion.docks_to', 'GROUND socket must dock to {entity:null,socket:GROUND}');
-        } else if (SOCK.includes(fu.socket)) {
-          const s = sockBy[fu.socket];
-          if (!s) e(p + '.fusion.socket', 'socket ' + fu.socket + ' missing from combined_form.sockets');
-          else {
-            if (s.child !== g.id) e(p + '.fusion.socket', 'combined_form.sockets.' + fu.socket + '.child is ' + s.child + ', expected ' + g.id);
-            if (dt.socket !== fu.socket) e(p + '.fusion.docks_to.socket', 'must equal fusion.socket ' + fu.socket);
-            if (dt.entity !== s.parent) e(p + '.fusion.docks_to.entity', 'must equal combined_form.sockets.' + fu.socket + '.parent ' + s.parent);
-          }
-        }
-      });
-      const orders = md.map(g => g &amp;&amp; g.attributes &amp;&amp; g.attributes.fusion &amp;&amp; g.attributes.fusion.order);
-      if (orders.some(o => !Number.isInteger(o) || o < 1 || o > 5) || new Set(orders).size !== 5)
-        e('metadata.fusion.order', 'order values must be unique integers 1..5');
-      else {
-        const byStart = md.slice().sort((x, y) =>
-          x.attributes.fusion.window.start - y.attributes.fusion.window.start);
-        byStart.forEach((g, i) => {
-          if (g.attributes.fusion.order !== i + 1)
-            e('metadata.fusion.order', g.id + ' order ' + g.attributes.fusion.order +
-              ' does not match docking window start order (expected ' + (i + 1) + ')');
-        });
-      }
-    }
-    if (E.length) return { ok: false, errors: E };
-    const by = {}; md.forEach(g => by[g.id] = g);
-    return {
-      ok: true, errors: [], katordi: kd,
-      G: IDS.map(id => { const g = by[id], a = g.attributes, q = a.proportions; return { id, n: g.name.toUpperCase(), role: g.role, part: PARTS[g.part], col: a.palette.body.rgb, em: a.palette.emissive.rgb, w: q.body_width, h: q.body_height, l: q.body_length, hd: q.head_size, ang: a.pose.ring.angle_deg, r0: a.pose.ring.radius_start, r1: a.pose.ring.radius_end }; }),
-      W: IDS.map(id => [by[id].attributes.fusion.window.start, by[id].attributes.fusion.window.end]),
-      F: IDS.map(id => { const f = by[id].attributes.pose.fused; return { p: f.position, pi: f.rotation_euler[0], s: f.scale }; })
-    };
-  }
-  root.loadMeta = loadMeta;
-  root.PART_BINDING = PART_BINDING;
-  if (typeof module !== 'undefined') module.exports = { loadMeta, PART_BINDING };
-  if (typeof require !== 'undefined' &amp;&amp; typeof module !== 'undefined' &amp;&amp; require.main === module) {
-    const r = loadMeta(JSON.parse(require('fs').readFileSync(process.argv[2] || 'guardians.json', 'utf8')));
-    console.log(r.ok ? 'OK: 5 guardians + ' + r.katordi.name + ', ' + r.katordi.timeline.duration_s + 's timeline' : 'INVALID\n' + r.errors.join('\n'));
-    process.exit(r.ok ? 0 : 1);
-  }
-})(typeof window !== 'undefined' ? window : globalThis);
-/* END GENERATED LOADER */
-
-const R=loadMeta(JSON.parse($('meta').textContent));
-if(!R.ok){$('st').textContent='Metadata invalid: '+R.errors[0];throw new Error(R.errors.join('; '))}
-const G=R.G,KD=R.katordi;
-function build(g,i){const P=[],a=(p,s,o,k,f)=>P.push({p,s,o,k,f}),lh=.8,by=lh+g.h/2,hy=lh+g.h+.15,hz=g.l/2+.3,tr=g.col.map(v=>Math.min(1,v*1.5+.1));g.tr=tr;
-a('box',[g.w,g.h,g.l],[0,by,0],0);a('box',[g.w*.9,.12,g.l*.6],[0,lh+g.h+.04,0],1);
-for(const sx of[-1,1])for(const sz of[-1,1])a('box',[.3,lh,.3],[sx*g.w*.4,lh/2,sz*g.l*.34],0,{pv:[sx*g.w*.4,lh,sz*g.l*.34],a:sz*1.1});
-a('box',[g.hd*1.1,g.hd,g.hd],[0,hy,hz],0,{pv:[0,lh+g.h,g.l/2],a:-.5});a('box',[g.w*1.3,g.h*1.3,.5],[0,hy-.05,g.l/2-.1],1);
-a('box',[.15,.15,.9],[0,lh+g.h*.8,-g.l/2-.45],0,{pv:[0,lh+g.h*.8,-g.l/2],a:.9});
-for(const sx of[-1,1])a('box',[.14,.14,.1],[sx*g.hd*.28,hy+.08,hz+g.hd/2],2,{pv:[0,lh+g.h,g.l/2],a:-.5});
-if(i==0){a('box',[g.w,.25,.55],[0,hy+g.hd/2+.1,hz],1);a('box',[.5,.5,.5],[0,lh+g.h*.8,-g.l/2-.9],1,{pv:[0,lh+g.h*.8,-g.l/2],a:.9})}
-if(i==1)for(const sx of[-1,1])a('box',[.15,.8,1.1],[sx*g.w*.58,by,.2],1);
-if(i==2)a('cyl',[.7,.7,.25],[0,by,g.l/2-.02],2);
-if(i==3)for(const z of[-.8,0,.8])a('cyl',[g.w*1.15,g.h*1.15,.12],[0,by,z],2);
-if(i==4)for(const x of[-.35,0,.35])a('box',[.14,.55,.14],[x,hy+g.hd/2+.25,hz-.1],2,{pv:[0,lh+g.h,g.l/2],a:-.5});
-return P}
-const W=R.W,F=R.F;
-G.forEach((g,i)=>g.parts=build(g,i));
-/* fused armor shell: steel/dark/emissive plates that lock on during fusion */
-const SC=[[.56,.6,.68],[.16,.17,.22]],Z=[0,0,0],
-SH=[{p:'box',s:[2.4,1.2,.5],o:[0,6.3,1.35],r:Z,k:0},{p:'box',s:[1.3,.5,.5],o:[-.55,5.6,1.38],r:[0,0,.5],k:1},{p:'box',s:[1.3,.5,.5],o:[.55,5.6,1.38],r:[0,0,-.5],k:1},
-{p:'cyl',s:[.7,.7,.12],o:[0,6.2,1.65],r:Z,k:2},{p:'box',s:[1.8,.45,1],o:[0,3.5,.3],r:Z,k:1},{p:'cyl',s:[.4,.4,.1],o:[0,3.5,1.3],r:Z,k:2},
-{p:'box',s:[1,.9,1.3],o:[-1.35,7.1,0],r:Z,k:0},{p:'box',s:[1,.9,1.3],o:[1.35,7.1,0],r:Z,k:0},
-{p:'box',s:[.45,3,.15],o:[-1.5,8.4,-.9],r:[0,0,.45],k:1},{p:'box',s:[.45,3,.15],o:[1.5,8.4,-.9],r:[0,0,-.45],k:1},
-{p:'box',s:[1,.9,.25],o:[0,8.2,.95],r:Z,k:0},{p:'box',s:[.8,.14,.1],o:[0,8.3,1.12],r:Z,k:2},
-{p:'box',s:[.12,.7,.12],o:[-.5,9.5,.3],r:[0,0,.3],k:2},{p:'box',s:[.12,.7,.12],o:[.5,9.5,.3],r:[0,0,-.3],k:2},
-...[-1,1].flatMap(x=>[{p:'box',s:[.9,1.6,1.1],o:[x*.85,2.7,.1],r:Z,k:0},{p:'box',s:[.9,1.7,1.2],o:[x*.85,1,.1],r:Z,k:1},{p:'box',s:[.8,.3,1.25],o:[x*.85,1.85,.15],r:Z,k:2},{p:'box',s:[1,.4,1.7],o:[x*.85,.2,.4],r:Z,k:0}])];
-/* ---- state ---- */
-let p=0,pT=0,sel=-1,level=0,drag=0;const owned=[1,1,1,1,1],LV=['NOMINAL','NOTICE','WARNING','CRITICAL','UNKNOWN'],
-TINT=[null,[1,.72,.1],[1,.42,.05],[1,.25,.2],[.35,.35,.35]],LBL=['Network normal (mock)','Minor anomaly observed','Anomaly under observation','Critical network condition reported','Monitoring unavailable'];
-const elig=()=>owned.every(Boolean);
-function pose(i,t){const a=G[i].ang*Math.PI/180,s=ss(0,.125,p),m=ss(W[i][0],W[i][1],p),f=F[i],r=lerp(G[i].r0,G[i].r1,s);
-let x=Math.sin(a)*r,z=Math.cos(a)*r,y=1.2+Math.sin(t*1.6+i*1.3)*.07*(1-s)+s*.4;const y0=((a+2*Math.PI)%(2*Math.PI))-Math.PI;
-x=lerp(x,f.p[0],m);z=lerp(z,f.p[2],m);y=lerp(y,f.p[1],m)+Math.sin(Math.PI*m)*1.5;
-const roll=(i==1&amp;&amp;level>0&amp;&amp;level<4)?m*.2*level:0,sc=lerp(1,f.s,m);
-return{pos:[x,y,z],G:M.mul(M.mul(M.mul(M.T(x,y,z),M.RY(lerp(y0,0,m))),M.mul(M.RX(lerp(0,f.pi,m)),M.RZ(roll))),M.mul(M.S(sc,sc,sc),M.T(0,-1.2,0)))}}
-/* ---- GL ---- */
-const c=$('c');let gl,U={},A={},prim={},lost=0;
-function mesh(tr){const d=[];for(const[a,b,e]of tr){const u=sub(b,a),v=sub(e,a);let n=[u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]];const l=Math.hypot(...n)||1;n=n.map(q=>q/l);for(const q of[a,b,e])d.push(...q,...n)}
-const b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(d),gl.STATIC_DRAW);return{b,n:d.length/6}}
-function init(){gl=c.getContext('webgl',{antialias:true})||c.getContext('experimental-webgl');if(!gl){$('st').textContent='WebGL unavailable';return 0}
-const vs='attribute vec3 aP,aN;uniform mat4 uVP,uM;uniform mat3 uN;varying vec3 vN,vW;void main(){vec4 w=uM*vec4(aP,1.);vW=w.xyz;vN=normalize(uN*aN);gl_Position=uVP*w;}',
-fs='precision mediump float;varying vec3 vN,vW;uniform vec3 uC,uE,uCam;uniform float uEm;void main(){vec3 n=normalize(vN),L=normalize(vec3(.4,.8,.5)),v=normalize(uCam-vW);float d=max(dot(n,L),0.),r=pow(1.-max(dot(n,v),0.),3.);gl_FragColor=vec4(uC*(.32+.68*d)+uE*r*.5+uE*uEm,1.);}',
-sh=(t,s)=>{const o=gl.createShader(t);gl.shaderSource(o,s);gl.compileShader(o);return o},pr=gl.createProgram();
-gl.attachShader(pr,sh(gl.VERTEX_SHADER,vs));gl.attachShader(pr,sh(gl.FRAGMENT_SHADER,fs));gl.linkProgram(pr);gl.useProgram(pr);
-for(const k of['uVP','uM','uN','uC','uE','uEm','uCam'])U[k]=gl.getUniformLocation(pr,k);A.p=gl.getAttribLocation(pr,'aP');A.n=gl.getAttribLocation(pr,'aN');
-prim.box=mesh(boxTris());prim.cyl=mesh(cylTris());gl.enable(gl.DEPTH_TEST);return 1}
-function nm(m){const o=new Float32Array(9);for(let i=0;i<3;i++){const x=m[i*4],y=m[i*4+1],z=m[i*4+2],l=x*x+y*y+z*z||1;o[i*3]=x/l;o[i*3+1]=y/l;o[i*3+2]=z/l}return o}
-function draw(pm,m,col,em,ec){gl.bindBuffer(gl.ARRAY_BUFFER,pm.b);gl.enableVertexAttribArray(A.p);gl.vertexAttribPointer(A.p,3,gl.FLOAT,false,24,0);gl.enableVertexAttribArray(A.n);gl.vertexAttribPointer(A.n,3,gl.FLOAT,false,24,12);
-gl.uniformMatrix4fv(U.uM,false,m);gl.uniformMatrix3fv(U.uN,false,nm(m));gl.uniform3fv(U.uC,col);gl.uniform3fv(U.uE,ec);gl.uniform1f(U.uEm,em);gl.drawArrays(gl.TRIANGLES,0,pm.n)}
-c.addEventListener('webglcontextlost',e=>{e.preventDefault();lost=1});c.addEventListener('webglcontextrestored',()=>{lost=0;init()});
-/* ---- camera + input ---- */
-const cam={yaw:.5,pit:.35,d:14,t:[0,1.5,0]},ptr=new Map();let pd=0;
-c.addEventListener('pointerdown',e=>{c.setPointerCapture(e.pointerId);ptr.set(e.pointerId,[e.clientX,e.clientY])});
-c.addEventListener('pointerup',e=>{ptr.delete(e.pointerId);pd=0});c.addEventListener('pointercancel',e=>{ptr.delete(e.pointerId);pd=0});
-c.addEventListener('pointermove',e=>{if(!ptr.has(e.pointerId))return;const o=ptr.get(e.pointerId);
-if(ptr.size==1){cam.yaw-=(e.clientX-o[0])*.008;cam.pit=Math.min(1.3,Math.max(-.1,cam.pit+(e.clientY-o[1])*.006))}
-ptr.set(e.pointerId,[e.clientX,e.clientY]);if(ptr.size==2){const[a,b]=[...ptr.values()],d=Math.hypot(a[0]-b[0],a[1]-b[1]);if(pd)cam.d=Math.min(40,Math.max(5,cam.d*pd/d));pd=d}});
-c.addEventListener('wheel',e=>{e.preventDefault();cam.d=Math.min(40,Math.max(5,cam.d*(1+e.deltaY*.001)))},{passive:false});
-addEventListener('keydown',e=>{if(e.key=='ArrowLeft')cam.yaw-=.1;if(e.key=='ArrowRight')cam.yaw+=.1;if(e.key=='ArrowUp')cam.pit=Math.min(1.3,cam.pit+.05);if(e.key=='ArrowDown')cam.pit=Math.max(-.1,cam.pit-.05);if(e.key=='+')cam.d=Math.max(5,cam.d-1);if(e.key=='-')cam.d=Math.min(40,cam.d+1);if(e.key>='1'&amp;&amp;e.key<='5')pick(+e.key-1)});
-/* ---- UI ---- */
-function pick(i){sel=sel==i?-1:i;ui()}
-function ui(){$('chips').innerHTML=G.map((g,i)=>`<div class=&quot;chip${sel==i?' on':''}&quot;><button data-i=&quot;${i}&quot;>${g.n}<br><small>${g.role} &amp;rarr; ${g.part}</small></button><label><input type=&quot;checkbox&quot; data-o=&quot;${i}&quot;${owned[i]?' checked':''}> owned${owned[i]?'':' (unavailable)'}</label></div>`).join('');
-const e=elig();$('fuse').disabled=!e;$('sl').disabled=!e;$('wl').innerHTML='';}
-$('chips').addEventListener('click',e=>{const b=e.target.closest('button[data-i]');if(b)pick(+b.dataset.i)});
-$('chips').addEventListener('change',e=>{const o=e.target.dataset.o;if(o!==undefined){owned[o]=e.target.checked?1:0;ui()}});
-$('fuse').onclick=()=>{if(elig())pT=1};$('rev').onclick=()=>{pT=0};
-$('sl').oninput=e=>{p=pT=e.target.value/1000;drag=1};$('sl').onchange=()=>{drag=0};
-LV.forEach((n,i)=>{const b=document.createElement('button');b.textContent=n;b.onclick=()=>{level=i;[...$('wr').querySelectorAll('button')].forEach((x,j)=>x.classList.toggle('a',j==i))};if(i==0)b.className='a';$('wr').appendChild(b)});
-/* ---- loop ---- */
-let last=0;function frame(ts){requestAnimationFrame(frame);const t=ts/1000,dt=Math.min(.05,t-last);last=t;if(lost||!gl)return;
-if(!elig())pT=0;if(!drag)p+=Math.sign(pT-p)*Math.min(Math.abs(pT-p),dt/KD.timeline.duration_s);if(!drag)$('sl').value=Math.round(p*1000);
-const dpr=Math.min(devicePixelRatio||1,2),w=c.clientWidth*dpr|0,h=c.clientHeight*dpr|0;if(c.width!=w||c.height!=h){c.width=w;c.height=h}
-const fused=p>.96,ps=[0,1,2,3,4].map(i=>pose(i,t));
-let tg=[0,1.5,0],dd=14;if(p>.5){tg=[0,4.6,0];dd=19}else if(sel>=0){tg=ps[sel].pos;dd=8}
-const k=1-Math.exp(-4*dt);cam.t=cam.t.map((v,i)=>lerp(v,tg[i],k));cam.dd=lerp(cam.dd||14,dd,k);const d=cam.d*cam.dd/14;
-const e=[cam.t[0]+d*Math.cos(cam.pit)*Math.sin(cam.yaw),cam.t[1]+d*Math.sin(cam.pit),cam.t[2]+d*Math.cos(cam.pit)*Math.cos(cam.yaw)];
-gl.viewport(0,0,w,h);gl.clearColor(.04,.055,.08,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
-gl.uniformMatrix4fv(U.uVP,false,M.mul(M.persp(.9,w/h,.5,100),M.look(e,cam.t)));gl.uniform3fv(U.uCam,e);
-draw(prim.box,M.mul(M.T(0,-.05,0),M.S(16,.1,16)),[.1,.12,.16],0,[0,0,0]);
-const gold=[1,.85,.4],lk=ss(.83,.96,p);
-for(let i=0;i<5;i++){const g=G[i],pp=ps[i],on=owned[i],gl_=(.5+.25*Math.sin(t*2.4+i*1.1)+.7*Math.max(0,Math.sin(Math.PI*ss(.83,.97,p))))*(on?1:.15);
-let ec=mix3(g.em,gold,lk);if(TINT[level]&amp;&amp;p>.9)ec=mix3(ec,TINT[level],ss(.9,.97,p)*.7);const dim=on?1:.35;
-for(const q of g.parts){let m=M.mul(M.T(q.o[0],q.o[1],q.o[2]),M.S(q.s[0],q.s[1],q.s[2]));if(q.f){const a=q.f.a*ss(.125,.29,p),v=q.f.pv;m=M.mul(M.mul(M.T(v[0],v[1],v[2]),M.RX(a)),M.mul(M.T(-v[0],-v[1],-v[2]),m))}
-m=M.mul(pp.G,m);const col=q.k==2?ec.map(v=>v*.6*dim):(q.k==1?g.tr:g.col).map(v=>v*dim);draw(prim[q.p],m,col,q.k==2?gl_:0,ec.map(v=>v*dim))}}
-if(lk>.01){const gE=.6+.3*Math.sin(t*2.4)+.5*Math.sin(Math.PI*ss(.83,.97,p)),eg=TINT[level]&amp;&amp;p>.9?mix3(gold,TINT[level],ss(.9,.97,p)*.7):gold;
-for(const q of SH){const m=M.mul(M.T(q.o[0],q.o[1],q.o[2]),M.mul(M.mul(M.RY(q.r[1]),M.mul(M.RX(q.r[0]),M.RZ(q.r[2]))),M.S(q.s[0]*lk,q.s[1]*lk,q.s[2]*lk)));
-draw(prim[q.p],m,q.k==2?eg.map(v=>v*.7):SC[q.k],q.k==2?gE:0,eg)}}
-const st=!elig()?(p>0?'DEGRADED':'LOCKED: all 5 guardians must be owned to form Katordi'):p<=0?'SEPARATE':p>=1?'KATORDI ACTIVE':pT>p?'ASSEMBLING':'DISASSEMBLING';
-$('st').textContent=st+' | p='+p.toFixed(2)+' | WATCH: '+LBL[level]+(p>.9?'':' (shown when fused)')}
-/* BEGIN GENERATED FOCUS — from tools/build-prototype.mjs; do not hand-edit */
-(function(){var IDS=['forge','sentinel','pulse','nexus','sovereign'];
-function focus(id){var i=IDS.indexOf(id);if(i<0)return;sel=i;ui();}
-try{var q=new URLSearchParams(location.search).get('focus')||(location.hash.match(/focus=([a-z]+)/)||[])[1];
-var i=IDS.indexOf(q);if(i>=0)sel=i;}catch(e){}
-addEventListener('message',function(e){if(e.data&amp;&amp;e.data.type==='kat-focus')focus(e.data.id);});
-})();
-/* END GENERATED FOCUS */
-/* BEGIN GENERATED 2D FALLBACK — from tools/build-prototype.mjs; do not hand-edit */
-(function(){
-var glInit=init,glFrame=frame,mode2d=false,c2=null,x2=null,last2=0,scr=[];
-var STATUS='2D fallback \u2014 WebGL unavailable in this browser';
-function rgb(a,al){return 'rgba('+Math.round(a[0]*255)+','+Math.round(a[1]*255)+','+Math.round(a[2]*255)+','+(al===undefined?1:al)+')';}
-function ensureCanvas(){
-  if(c2)return x2;
-  c2=document.createElement('canvas');c2.id='c2d';
-  c2.setAttribute('aria-label','2D fallback view of the five guardian lions');
-  c2.style.cssText='position:fixed;inset:0;width:100%;height:100%;display:none;background:#0b0e14;touch-action:none';
-  c.parentNode.insertBefore(c2,c.nextSibling);
-  try{x2=c2.getContext('2d');}catch(e){x2=null;}
-  c2.addEventListener('pointerdown',function(e){
-    var best=-1,bd=1e9;
-    for(var i=0;i<scr.length;i++){var dx=e.clientX-scr[i][0],dy=e.clientY-scr[i][1],d=dx*dx+dy*dy;
-      if(d<bd&amp;&amp;d<scr[i][2]*scr[i][2]*2.6){bd=d;best=i;}}
-    if(best>=0)pick(best);
-  });
-  return x2;
-}
-function startFallback(){
-  mode2d=true;ensureCanvas();
-  if(c2)c2.style.display='block';
-  $('st').textContent=STATUS;
-}
-function stopFallback(){mode2d=false;if(c2)c2.style.display='none';}
-init=function(){
-  try{
-    var ok=glInit();
-    if(ok&amp;&amp;gl&amp;&amp;!(gl.isContextLost&amp;&amp;gl.isContextLost())){stopFallback();return 1;}
-  }catch(e){}
-  startFallback();return 1;
-};
-frame=function(ts){
-  if(mode2d){fallbackFrame(ts);return;}
-  try{glFrame(ts);}catch(e){startFallback();}
-};
-c.addEventListener('webglcontextlost',function(){startFallback();});
-function lion(x,sx,sy,s,g,i,t,m){
-  var dir=sx<x.canvas._cx?1:-1,dim=owned[i]?1:.35;
-  x.save();x.globalAlpha=dim;
-  x.fillStyle='rgba(0,0,0,.45)';
-  x.beginPath();x.ellipse(sx,sy+s*.95,s*1.05,s*.2,0,0,7);x.fill();
-  x.translate(sx,sy);x.rotate(m*(i===0?-.45:i===1?.45:0));
-  x.strokeStyle=rgb(g.col);x.lineWidth=s*.14;x.lineCap='round';
-  x.beginPath();x.moveTo(-dir*s*.85,-s*.1);
-  x.quadraticCurveTo(-dir*s*1.35,-s*.55,-dir*s*1.15,-s*1.05+Math.sin(t*2+i)*s*.06);x.stroke();
-  x.fillStyle=rgb(g.em);x.beginPath();
-  x.arc(-dir*s*1.15,-s*1.08+Math.sin(t*2+i)*s*.06,s*.15,0,7);x.fill();
-  x.fillStyle=rgb(g.col);
-  [-.62,-.25,.3,.68].forEach(function(lx){
-    x.fillRect(dir*lx*s-s*.11,s*.32,s*.22,s*.62);
-    x.fillRect(dir*lx*s-s*.13,s*.86,s*.3,s*.13);
-  });
-  var bg=x.createLinearGradient(0,-s*.75,0,s*.55);
-  bg.addColorStop(0,rgb(g.tr));bg.addColorStop(.55,rgb(g.col));
-  bg.addColorStop(1,rgb(g.col.map(function(v){return v*.55;})));
-  x.fillStyle=bg;x.strokeStyle=rgb(g.em,.85);x.lineWidth=s*.045;
-  x.beginPath();x.ellipse(0,-s*.08,s*1.02,s*.58,0,0,7);x.fill();x.stroke();
-  x.fillStyle=rgb(g.em,.9);
-  x.beginPath();x.ellipse(dir*s*.18,-s*.05,s*.3,s*.34,0,0,7);x.fill();
-  x.fillStyle='rgba(255,255,255,.9)';
-  x.beginPath();x.arc(dir*s*.18,-s*.05,s*.12,0,7);x.fill();
-  var hx=dir*s*1.02,hy=-s*.52,hr=s*.52;
-  x.fillStyle=rgb(g.col);
-  for(var k=0;k<12;k++){var a=k*Math.PI/6+Math.sin(t*1.4+i)*.03;
-    x.beginPath();
-    x.moveTo(hx+Math.cos(a)*hr*.82,hy+Math.sin(a)*hr*.82);
-    x.lineTo(hx+Math.cos(a+.26)*hr*1.28,hy+Math.sin(a+.26)*hr*1.28);
-    x.lineTo(hx+Math.cos(a+.52)*hr*.82,hy+Math.sin(a+.52)*hr*.82);
-    x.closePath();x.fill();}
-  x.strokeStyle=rgb(g.em);x.lineWidth=s*.06;
-  x.beginPath();x.arc(hx,hy,hr*.92,0,7);x.stroke();
-  var fg=x.createRadialGradient(hx-hr*.3,hy-hr*.35,hr*.1,hx,hy,hr);
-  fg.addColorStop(0,rgb(g.tr));fg.addColorStop(1,rgb(g.col));
-  x.fillStyle=fg;x.beginPath();x.arc(hx,hy,hr*.78,0,7);x.fill();
-  x.fillStyle=rgb(g.col);
-  [-1,1].forEach(function(e2){
-    x.beginPath();
-    x.moveTo(hx+e2*hr*.55,hy-hr*.62);x.lineTo(hx+e2*hr*.82,hy-hr*1.08);
-    x.lineTo(hx+e2*hr*.18,hy-hr*.82);x.closePath();x.fill();
-  });
-  x.fillStyle=rgb(g.em);
-  x.shadowColor=rgb(g.em);x.shadowBlur=s*.22;
-  [-1,1].forEach(function(e2){
-    x.beginPath();x.arc(hx+e2*hr*.3,hy-hr*.12,hr*.1,0,7);x.fill();
-  });
-  x.shadowBlur=0;
-  x.fillStyle=rgb(g.tr);
-  x.beginPath();x.ellipse(hx,hy+hr*.34,hr*.4,hr*.27,0,0,7);x.fill();
-  x.fillStyle='#14100c';
-  x.beginPath();x.ellipse(hx,hy+hr*.22,hr*.13,hr*.09,0,0,7);x.fill();
-  x.strokeStyle='rgba(10,8,6,.8)';x.lineWidth=s*.035;
-  x.beginPath();x.moveTo(hx,hy+hr*.3);x.lineTo(hx,hy+hr*.46);
-  x.moveTo(hx,hy+hr*.46);x.quadraticCurveTo(hx-hr*.16,hy+hr*.58,hx-hr*.3,hy+hr*.5);
-  x.moveTo(hx,hy+hr*.46);x.quadraticCurveTo(hx+hr*.16,hy+hr*.58,hx+hr*.3,hy+hr*.5);
-  x.stroke();
-  x.restore();
-  x.save();x.globalAlpha=dim;
-  if(sel===i){x.strokeStyle=rgb(g.em);x.lineWidth=2.5;
-    x.beginPath();x.arc(sx,sy-s*.25,s*1.55,0,7);x.stroke();}
-  x.textAlign='center';
-  x.font='700 '+Math.max(10,s*.34)+'px system-ui,sans-serif';
-  x.fillStyle='#e8ecf3';x.fillText(g.n,sx,sy+s*1.42);
-  x.font='500 '+Math.max(8,s*.25)+'px system-ui,sans-serif';
-  x.fillStyle=rgb(g.em);x.fillText(g.part.toUpperCase(),sx,sy+s*1.72);
-  x.restore();
-}
-function draw2d(t){
-  var dpr=Math.min(window.devicePixelRatio||1,2);
-  var w=c2.clientWidth||window.innerWidth,h=c2.clientHeight||window.innerHeight;
-  if(c2.width!==Math.round(w*dpr)||c2.height!==Math.round(h*dpr)){
-    c2.width=Math.round(w*dpr);c2.height=Math.round(h*dpr);}
-  var x=x2;x.setTransform(dpr,0,0,dpr,0,0);
-  var bg=x.createLinearGradient(0,0,0,h);
-  bg.addColorStop(0,'#11182a');bg.addColorStop(.6,'#0b0e14');bg.addColorStop(1,'#070a10');
-  x.fillStyle=bg;x.fillRect(0,0,w,h);
-  var panelH=($('panel')&amp;&amp;$('panel').offsetHeight)||0;
-  var avail=Math.max(180,h-panelH),cx=w/2,ground=avail*.94;
-  var scale=Math.min(w/12.6,avail/10.6);
-  x.canvas._cx=cx;
-  x.strokeStyle='rgba(120,150,200,.16)';x.lineWidth=1;
-  for(var gy=0;gy<=5;gy++){var yy=ground-gy*scale*1.7;
-    x.beginPath();x.moveTo(0,yy);x.lineTo(w,yy);x.stroke();}
-  x.strokeStyle='rgba(232,184,74,'+(.3*(1-ss(0,.5,p)))+')';x.lineWidth=1.6;
-  x.beginPath();x.ellipse(cx,ground-1.2*scale,5*scale,1.15*scale,0,0,7);x.stroke();
-  var ps=[0,1,2,3,4].map(function(i){return pose(i,t);});
-  var scr2=ps.map(function(pp,i){
-    var m=ss(W[i][0],W[i][1],p),sc=lerp(1,F[i].s,m);
-    var depth=1/(1+Math.max(0,pp.pos[2]+4)*.035);
-    return {i:i,m:m,sx:cx+pp.pos[0]*scale,
-      sy:ground-pp.pos[1]*scale+pp.pos[2]*scale*.16,
-      s:scale*.92*sc*depth,z:pp.pos[2]};
-  });
-  scr=[];scr2.forEach(function(q){scr[q.i]=[q.sx,q.sy,q.s*1.5];});
-  var lk=ss(.83,.96,p);
-  if(lk>.01){
-    x.save();x.globalAlpha=lk;
-    x.strokeStyle='rgba(255,204,64,.85)';x.lineWidth=2.5;
-    x.beginPath();
-    [4,0,2,1,3].forEach(function(i,j){
-      if(j===0)x.moveTo(scr2[i].sx,scr2[i].sy);
-      else x.lineTo(scr2[i].sx,scr2[i].sy);});
-    x.stroke();
-    x.font='800 '+Math.max(13,scale*.5)+'px system-ui,sans-serif';
-    x.textAlign='center';x.fillStyle='#ffcc40';
-    x.fillText('KATORDI',cx,Math.max(24,scr2[4].sy-scale*2.1));
-    x.restore();
-  }
-  scr2.slice().sort(function(a,b){return a.z-b.z;}).forEach(function(q){
-    lion(x,q.sx,q.sy,q.s,G[q.i],q.i,t,q.m);
-  });
-}
-function fallbackFrame(ts){
-  requestAnimationFrame(frame);
-  var t=ts/1000,dt=last2?Math.min(.05,t-last2):0;last2=t;
-  if(!elig())pT=0;
-  if(!drag){p+=Math.sign(pT-p)*Math.min(Math.abs(pT-p),dt/KD.timeline.duration_s);
-    $('sl').value=Math.round(p*1000);}
-  if(x2){try{draw2d(t);}catch(e){}}
-  var st=!elig()?(p>0?'DEGRADED':'LOCKED: all 5 guardians must be owned to form Katordi')
-    :p<=0?'SEPARATE':p>=1?'KATORDI ACTIVE':pT>p?'ASSEMBLING':'DISASSEMBLING';
-  $('st').textContent=STATUS+' | '+st+' | p='+p.toFixed(2);
-}
-})();
-/* END GENERATED 2D FALLBACK */
-try{ui()}catch(e){var _s=$('st');if(_s&amp;&amp;!_s.textContent)_s.textContent='Viewer UI error \u2014 status unavailable'}try{if(init())requestAnimationFrame(frame)}catch(e){$('st').textContent='2D fallback \u2014 WebGL unavailable in this browser'}
-</script></body></html>
-"></iframe>
-<!-- END GENERATED GUARDIANS VIEWER SRCDOC -->
+<p class="sub">Native metadata-driven Five Lions viewer, built into this page (no frame, no separate file — it renders in the single-file mobile preview). Selecting a lion above highlights it in the viewer — all five lions remain in frame for fusion. The full 3D prototype v2.1 opens full-screen below on the deployed site.</p>
+<p class="viewer-guide"><b>Touch:</b> tap a lion (or its chip) to select it &middot; drag to rotate the ring &middot; <b>Fuse into Katordi</b> / Reverse / slider scrubs the 12-second assembly.</p>
+<!-- BEGIN GENERATED GUARDIANS NATIVE LION VIEWER — via tools/build-website.mjs; do not hand-edit -->
+<div class="lion-viewer " id="g-viewer" data-lion-viewer="guardians" role="group" aria-label="KAT Five Guardians native lion viewer — tap a lion, Fuse into Katordi"><canvas class="lv-canvas" width="720" height="520" aria-label="Native 2D view of the five guardian lions. Tap a lion to select it; drag to rotate the ring."></canvas><div class="lv-bar"><button type="button" class="btn hot" data-lv="fuse">Fuse into Katordi</button><button type="button" class="btn" data-lv="reverse">Reverse</button><input type="range" data-lv="slider" min="0" max="1000" value="0" aria-label="Fusion progress"><span class="lv-status" data-lv="status" aria-live="polite">SEPARATE · p=0.00 · FORGE</span></div><div class="lv-chips" role="group" aria-label="Focus a lion"><button type="button" data-lv-lion="forge" aria-pressed="true" style="--glow:#FF801A" aria-label="Focus FORGE, Right arm">FORGE</button><button type="button" data-lv-lion="sentinel" aria-pressed="false" style="--glow:#33D9FF" aria-label="Focus SENTINEL, Left arm">SENTINEL</button><button type="button" data-lv-lion="pulse" aria-pressed="false" style="--glow:#F24DE6" aria-label="Focus PULSE, Torso">PULSE</button><button type="button" data-lv-lion="nexus" aria-pressed="false" style="--glow:#80FF80" aria-label="Focus NEXUS, Hips & legs">NEXUS</button><button type="button" data-lv-lion="sovereign" aria-pressed="false" style="--glow:#FFCC40" aria-label="Focus SOVEREIGN, Head">SOVEREIGN</button></div></div>
+<!-- END GENERATED GUARDIANS NATIVE LION VIEWER -->
 <p><a id="g-viewer-link" href="prototype-v2.1.html?focus=forge">Open prototype v2.1 full-screen</a></p>
 </section>
 
@@ -1760,70 +822,10 @@ Visual assembly: try it in the Inscriptions tab viewer.</div>
 <div class="ix-strip"><b>NEXUS INDEXER</b> — Ordinals, Runes, inscriptions, parent-child provenance, ownership verification with honest states. Monitoring and indexing, not consensus security.</div>
 </div>
 <h2><span>Inscriptions</span></h2>
-<p class="sub">Tier A standalone viewer — 4,529 bytes, zero external dependencies, placeholder lions. Fuse, reverse, drag, rotate. Operational state shown honestly as UNKNOWN without a verified gateway.</p>
-<!-- BEGIN GENERATED INSCRIPTION VIEWER SRCDOC — from prototype-v2.1.html via tools/build-website.mjs; do not hand-edit -->
-<iframe title="KAT Five Guardians inscription viewer" loading="lazy" srcdoc="<!DOCTYPE html><html lang=&quot;en&quot;><head><meta charset=&quot;utf-8&quot;>
-<meta name=&quot;viewport&quot; content=&quot;width=device-width,initial-scale=1,viewport-fit=cover&quot;>
-<title>KAT Five Guardians — Katordi</title>
-<style>html,body{margin:0;height:100%;background:#0b0e14;color:#e8ecf3;font:14px system-ui}
-#c{position:fixed;inset:0;width:100%;height:100%;touch-action:none}
-#ui{position:fixed;left:0;right:0;bottom:0;padding:10px calc(10px + env(safe-area-inset-right)) calc(10px + env(safe-area-inset-bottom));
-background:rgba(18,22,32,.92);border-top:1px solid #2c3446}
-button{background:none;color:#e8b84a;border:1px solid #e8b84a;border-radius:6px;padding:6px 12px}
-input{width:55%}#st{font-size:12px;opacity:.85}</style></head><body>
-<canvas id=&quot;c&quot; aria-label=&quot;Five guardian lions, dimensional viewer&quot;></canvas>
-<div id=&quot;ui&quot;><b>KAT FIVE GUARDIANS</b> <span id=&quot;st&quot;>state: UNKNOWN — no data source in inscription</span><br>
-<button id=&quot;f&quot;>Fuse (visual)</button> <button id=&quot;r&quot;>Reverse</button>
-<input id=&quot;s&quot; type=&quot;range&quot; min=&quot;0&quot; max=&quot;1000&quot; value=&quot;0&quot; aria-label=&quot;Fusion progress&quot;>
-<div style=&quot;font-size:11px;opacity:.75&quot;>Placeholder lions. Visual assembly only; operational fusion needs verified subsystem health + ownership policy in the portal. Monitoring is visualization, not consensus security.</div></div>
-<script>&quot;use strict&quot;;
-const G=[[&quot;FORGE&quot;,&quot;#e07b2a&quot;,-1.9,5.6],[&quot;SENTINEL&quot;,&quot;#3fa7c4&quot;,1.9,5.6],[&quot;PULSE&quot;,&quot;#c44fd8&quot;,0,5.2],[&quot;NEXUS&quot;,&quot;#2fbf8f&quot;,0,1.9],[&quot;SOVEREIGN&quot;,&quot;#e8b84a&quot;,0,8]];
-let p=0,pT=0,yaw=.5;const c=document.getElementById('c'),x=c.getContext('2d');
-const rm=matchMedia('(prefers-reduced-motion: reduce)').matches;
-const ss=(a,b,v)=>{v=Math.min(1,Math.max(0,(v-a)/(b-a)));return v*v*(3-2*v)},lp=(a,b,v)=>a+(b-a)*v;
-function lion(px,py,s,col,name,fold){
-  x.save();x.translate(px,py);x.scale(s,s);
-  const sh=(f,dx,dy,w,h)=>{x.fillStyle=f;x.fillRect(dx,dy,w,h)};
-  sh('rgba(0,0,0,.45)',-34,26,76,10); // ground shadow = depth
-  for(const[lx,ly]of[[-26,8],[16,8],[-26,-2],[16,-2]])sh('#1a2030',lx,ly+fold*-14,11,26-fold*12); // legs
-  const grd=x.createLinearGradient(0,-34,0,24);grd.addColorStop(0,col);grd.addColorStop(1,'#141926');
-  x.fillStyle=grd;x.beginPath();x.moveTo(-38,16);x.lineTo(-30,-22);x.lineTo(28,-26);x.lineTo(40,8);x.lineTo(30,20);x.lineTo(-28,20);x.closePath();x.fill();
-  x.strokeStyle=col;x.lineWidth=3;x.beginPath();x.moveTo(-38,-8);x.quadraticCurveTo(-58,-26,-50,-44+fold*20);x.stroke(); // tail
-  // mane: layered plates
-  for(let i=0;i<7;i++){const a=-2.4+i*.55;x.fillStyle=i%2?col:'#232b3f';
-    x.beginPath();x.moveTo(34,-16);x.lineTo(34+Math.cos(a)*34,-16+Math.sin(a)*34);x.lineTo(34+Math.cos(a+.4)*22,-16+Math.sin(a+.4)*22);x.closePath();x.fill();}
-  sh('#2a3247',26,-32,30,28);sh('#39445e',48,-22,16,12); // head + jaw block
-  x.fillStyle='#fff';x.fillRect(50,-26,5,5);x.fillStyle=col;x.fillRect(51,-25,3,3); // eye
-  sh(col,-6,-38,26,8); // back cannon
-  x.restore();
-  x.fillStyle='#e8ecf3';x.font='700 11px system-ui';x.textAlign='center';x.fillText(name,px,py+44*s);}
-function frame(t){
-  requestAnimationFrame(frame);
-  if(!rm)p+=Math.sign(pT-p)*Math.min(Math.abs(pT-p),1/720);
-  document.getElementById('s').value=p*1000;
-  const dpr=Math.min(devicePixelRatio||1,2),W=c.clientWidth,H=c.clientHeight;
-  if(c.width!=W*dpr){c.width=W*dpr;c.height=H*dpr;}
-  x.setTransform(dpr,0,0,dpr,0,0);x.fillStyle='#0b0e14';x.fillRect(0,0,W,H);
-  const cx=W/2,cy=H*.42,sc=Math.min(W,H)/420;
-  G.forEach((g,i)=>{const a=i*Math.PI*2/5+yaw,m=ss(i*.12,i*.12+.3,p);
-    const sx=cx+Math.sin(a)*150*sc,sy=cy+Math.cos(a)*46*sc+Math.sin(t/700+i)*4*(1-m);
-    const fx=cx+g[2]*52*sc,fy=cy+(4.6-g[3])*52*sc-Math.sin(Math.PI*m)*40*sc;
-    lion(lp(sx,fx,m),lp(sy,fy,m),sc*lp(1,.82,m),g[1],g[0],ss(.1,.3,p));});
-  if(p>.9){x.strokeStyle='rgba(232,184,74,'+(p-.9)*8+')';x.lineWidth=3;
-    x.beginPath();x.arc(cx,cy-30*sc,120*sc,0,7);x.stroke();
-    x.fillStyle='#e8b84a';x.font='800 20px system-ui';x.textAlign='center';
-    x.fillText('KATORDI',cx,cy-190*sc);}
-  document.getElementById('st').textContent='visual p='+p.toFixed(2)+' | operational state: UNKNOWN (no data source in inscription)';}
-document.getElementById('f').onclick=()=>pT=1;
-document.getElementById('r').onclick=()=>pT=0;
-document.getElementById('s').oninput=e=>{p=pT=e.target.value/1000};
-let drag=null;c.addEventListener('pointerdown',e=>drag=e.clientX);
-c.addEventListener('pointermove',e=>{if(drag!==null){yaw+=(e.clientX-drag)*.01;drag=e.clientX;}});
-c.addEventListener('pointerup',()=>drag=null);
-requestAnimationFrame(frame);
-</script></body></html>
-"></iframe>
-<!-- END GENERATED INSCRIPTION VIEWER SRCDOC -->
+<p class="sub">Tier A standalone viewer build — 4,529 bytes, zero external dependencies, placeholder lions. Status panel below; operational state shown honestly as UNKNOWN without a verified gateway.</p>
+<!-- BEGIN GENERATED INSCRIPTION NATIVE STATUS PANEL — via tools/build-website.mjs; do not hand-edit -->
+<div class="insc-native" role="group" aria-label="Inscription viewer status"><div class="insc-native-head"><b>Five Guardians — Tier A inscription viewer</b><span class="hg-tag">PLACEHOLDER · MODEL PENDING</span></div><p>Native status panel (single-file portal — no embedded frame). The Tier A standalone viewer build is 4,529 bytes with zero external dependencies; placeholder lions, final 3D models by DeWayn. It is a local build, <b>not inscribed</b> on the regtest proof chain (0 inscriptions, 2026-12-12). Operational state: <b>UNKNOWN</b> without a verified gateway — no ownership, listing, or live claim is made.</p><div class="lv-chips" role="group" aria-label="Lion inscription slots"><button type="button" data-goto="guardians" data-lion="forge" style="--glow:#FF801A" aria-label="Open FORGE in Guardians">FORGE</button><button type="button" data-goto="guardians" data-lion="sentinel" style="--glow:#33D9FF" aria-label="Open SENTINEL in Guardians">SENTINEL</button><button type="button" data-goto="guardians" data-lion="pulse" style="--glow:#F24DE6" aria-label="Open PULSE in Guardians">PULSE</button><button type="button" data-goto="guardians" data-lion="nexus" style="--glow:#80FF80" aria-label="Open NEXUS in Guardians">NEXUS</button><button type="button" data-goto="guardians" data-lion="sovereign" style="--glow:#FFCC40" aria-label="Open SOVEREIGN in Guardians">SOVEREIGN</button></div></div>
+<!-- END GENERATED INSCRIPTION NATIVE STATUS PANEL -->
 <p><a href="inscription.html">Open viewer full-screen</a></p>
 <h2 style="margin-top:22px">Five Lions — inscription <span>slots</span></h2><p class="sub">One inscription-ready slot per lion (metadata slot names below). NOT yet inscribed — inscription_id is null for every lion, model pending, placeholder art.</p><div class="lion-collect"><button class="lion-card" type="button" data-goto="forge" data-inscription-slot="forge" style="--glow:#FF801A" aria-label="FORGE inscription slot forge — not yet inscribed — open Forge"><span class="lion-face" style="--lion:#9E6633;--glow:#FF801A" aria-hidden="true"><span class="lion-mane"></span><span class="lion-head">F</span></span><b>FORGE</b><small>RIGHT ARM · slot: forge</small><span class="lion-tags"><span>INSCRIPTION-READY</span><span>NOT INSCRIBED</span><span>MODEL: PENDING</span></span></button><button class="lion-card" type="button" data-goto="forge" data-inscription-slot="sentinel" style="--glow:#33D9FF" aria-label="SENTINEL inscription slot sentinel — not yet inscribed — open Forge"><span class="lion-face" style="--lion:#566675;--glow:#33D9FF" aria-hidden="true"><span class="lion-mane"></span><span class="lion-head">S</span></span><b>SENTINEL</b><small>LEFT ARM · slot: sentinel</small><span class="lion-tags"><span>INSCRIPTION-READY</span><span>NOT INSCRIBED</span><span>MODEL: PENDING</span></span></button><button class="lion-card" type="button" data-goto="forge" data-inscription-slot="pulse" style="--glow:#F24DE6" aria-label="PULSE inscription slot pulse — not yet inscribed — open Forge"><span class="lion-face" style="--lion:#663880;--glow:#F24DE6" aria-hidden="true"><span class="lion-mane"></span><span class="lion-head">P</span></span><b>PULSE</b><small>TORSO · slot: pulse</small><span class="lion-tags"><span>INSCRIPTION-READY</span><span>NOT INSCRIBED</span><span>MODEL: PENDING</span></span></button><button class="lion-card" type="button" data-goto="forge" data-inscription-slot="nexus" style="--glow:#80FF80" aria-label="NEXUS inscription slot nexus — not yet inscribed — open Forge"><span class="lion-face" style="--lion:#338073;--glow:#80FF80" aria-hidden="true"><span class="lion-mane"></span><span class="lion-head">N</span></span><b>NEXUS</b><small>HIPS LEGS · slot: nexus</small><span class="lion-tags"><span>INSCRIPTION-READY</span><span>NOT INSCRIBED</span><span>MODEL: PENDING</span></span></button><button class="lion-card" type="button" data-goto="forge" data-inscription-slot="sovereign" style="--glow:#FFCC40" aria-label="SOVEREIGN inscription slot sovereign — not yet inscribed — open Forge"><span class="lion-face" style="--lion:#212129;--glow:#FFCC40" aria-hidden="true"><span class="lion-mane"></span><span class="lion-head">S</span></span><b>SOVEREIGN</b><small>HEAD · slot: sovereign</small><span class="lion-tags"><span>INSCRIPTION-READY</span><span>NOT INSCRIBED</span><span>MODEL: PENDING</span></span></button></div>
 <h2 style="margin-top:22px">Inscription <span>lookup</span></h2>
@@ -2198,7 +1200,7 @@ var LIONS={
   var viewer=document.getElementById("g-viewer");
   var link=document.getElementById("g-viewer-link");
   if(!detail)return;
-  var current="forge",viewerReady=false;
+  var current="forge";
   function el(tag,cls,text){var n=document.createElement(tag);if(cls)n.className=cls;
     if(text!=null)n.textContent=text;return n;}
   function fact(label,value){
@@ -2307,21 +1309,13 @@ var LIONS={
     if(viewer){
       viewer.classList.add("focused");
       viewer.style.setProperty("--glow",LIONS[id].emissive);
-      /* Viewer is inlined as srcdoc (single-file preview has no sibling
-         prototype file). Never set src — that would navigate the frame
-         to a missing file and blank the lions. Before load, the load
-         handler below posts the current selection. */
-      if(viewerReady&&viewer.contentWindow){
-        viewer.contentWindow.postMessage({type:"kat-focus",id:id},"*");
-      }
     }
+    /* Native inline viewer (no iframe/srcdoc/sibling file): focus is
+       a direct call into the generated viewer component. */
+    if(window.__lionViewerFocus)window.__lionViewerFocus(id);
     if(scroll)detail.scrollIntoView({block:"nearest",behavior:"smooth"});
   }
   window.__selectLion=selectLion;
-  if(viewer)viewer.addEventListener("load",function(){
-    viewerReady=true;
-    if(viewer.contentWindow)viewer.contentWindow.postMessage({type:"kat-focus",id:current},"*");
-  });
   document.querySelectorAll("[data-lion-select]").forEach(function(b){
     b.addEventListener("click",function(){
       var id=b.getAttribute("data-lion-select");
@@ -2646,4 +1640,236 @@ document.querySelectorAll("form[data-lookup]").forEach(function(f){
     .catch(function(){el.textContent="Guardian status: UNKNOWN — configured gateway unreachable.";});
 })();
 </script>
+<!-- BEGIN GENERATED NATIVE LION VIEWER JS — via tools/build-website.mjs; do not hand-edit -->
+<script>
+/* Native inline lion viewer — generated by tools/build-website.mjs
+   from data/guardians.json (schema 1.1.0). No iframe, no srcdoc,
+   no sibling file, no WebGL: dimensional 2D canvas lions that
+   render in the single-file mobile preview. Home + Guardians
+   instances share one state; detail panel focus syncs via
+   window.__lionViewerFocus; tap/chip select syncs back through
+   window.__selectLion. Placeholder lions — model pending. */
+(function(){
+"use strict";
+var LIONS=[{"id":"forge","name":"FORGE","part":"Right arm","body":"#9E6633","glow":"#FF801A","angle":0,"rs":5,"re":3.6,"fx":-1.9,"fy":5.6,"fs":0.9,"w0":0.5,"w1":0.62},{"id":"sentinel","name":"SENTINEL","part":"Left arm","body":"#566675","glow":"#33D9FF","angle":72,"rs":5,"re":3.6,"fx":1.9,"fy":5.6,"fs":0.9,"w0":0.57,"w1":0.71},{"id":"pulse","name":"PULSE","part":"Torso","body":"#663880","glow":"#F24DE6","angle":144,"rs":5,"re":3.6,"fx":0,"fy":5.2,"fs":1,"w0":0.38,"w1":0.52},{"id":"nexus","name":"NEXUS","part":"Hips & legs","body":"#338073","glow":"#80FF80","angle":216,"rs":5,"re":3.6,"fx":0,"fy":1.9,"fs":1,"w0":0.27,"w1":0.4},{"id":"sovereign","name":"SOVEREIGN","part":"Head","body":"#212129","glow":"#FFCC40","angle":288,"rs":5,"re":3.6,"fx":0,"fy":8,"fs":0.75,"w0":0.71,"w1":0.83}];
+var DUR=12;
+var state={p:0,target:0,sel:"forge",rot:0,last:0};
+var instances=[];
+function clamp(v,a,b){return v<a?a:v>b?b:v;}
+function ss(a,b,x){var t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t);}
+function lerp(a,b,t){return a+(b-a)*t;}
+function shade(hex,f){var n=parseInt(hex.slice(1),16);
+  var r=clamp(Math.round(((n>>16)&255)*f),0,255),
+      g=clamp(Math.round(((n>>8)&255)*f),0,255),
+      b=clamp(Math.round((n&255)*f),0,255);
+  return "rgb("+r+","+g+","+b+")";}
+function alpha(hex,a){var n=parseInt(hex.slice(1),16);
+  return "rgba("+((n>>16)&255)+","+((n>>8)&255)+","+(n&255)+","+a+")";}
+function statusText(){
+  var s=state.p<=0?"SEPARATE":state.p>=1?"KATORDI ACTIVE":
+    state.target>state.p?"ASSEMBLING":"DISASSEMBLING";
+  var sel=LIONS.filter(function(l){return l.id===state.sel;})[0];
+  return "Native 2D viewer · "+s+" · p="+state.p.toFixed(2)+
+    " · "+(sel?sel.name:"")+" · placeholder lions, model pending";
+}
+function sync(){
+  instances.forEach(function(inst){
+    if(inst.status)inst.status.textContent=statusText();
+    if(inst.slider&&document.activeElement!==inst.slider)
+      inst.slider.value=String(Math.round(state.p*1000));
+    inst.chips.forEach(function(c){
+      c.setAttribute("aria-pressed",
+        c.getAttribute("data-lv-lion")===state.sel?"true":"false");});
+  });
+}
+function select(id,fromViewer){
+  if(!LIONS.some(function(l){return l.id===id;}))return;
+  state.sel=id;sync();
+  if(fromViewer&&window.__selectLion)window.__selectLion(id,false);
+}
+window.__lionViewerFocus=function(id){select(id,false);};
+function lionPos(l){
+  var a=(l.angle-90)*Math.PI/180+state.rot;
+  var shrink=lerp(1,l.re/l.rs,ss(0,.27,state.p));
+  var rx=Math.cos(a)*4.3*shrink, ry=2.7+Math.sin(a)*1.45*shrink;
+  var m=ss(l.w0,l.w1,state.p);
+  return {x:lerp(rx,l.fx,m),y:lerp(ry,l.fy,m),
+    s:lerp(1,l.fs,m),m:m,depth:Math.sin(a)};
+}
+function drawLion(x,sx,sy,s,l,t,m){
+  var dir=sx<x.canvas._cx?1:-1;
+  x.save();
+  x.fillStyle="rgba(0,0,0,.45)";
+  x.beginPath();x.ellipse(sx,sy+s*.95,s*1.05,s*.2,0,0,7);x.fill();
+  x.translate(sx,sy);
+  x.rotate(m*(l.id==="forge"?.45:l.id==="sentinel"?.45:0));
+  x.strokeStyle=shade(l.body,1);x.lineWidth=s*.14;x.lineCap="round";
+  x.beginPath();x.moveTo(-dir*s*.85,-s*.1);
+  x.quadraticCurveTo(-dir*s*1.35,-s*.55,-dir*s*1.15,-s*1.05+Math.sin(t*2)*s*.06);
+  x.stroke();
+  x.fillStyle=l.glow;x.beginPath();
+  x.arc(-dir*s*1.15,-s*1.08+Math.sin(t*2)*s*.06,s*.15,0,7);x.fill();
+  x.fillStyle=shade(l.body,.92);
+  [-.62,-.25,.3,.68].forEach(function(lx){
+    x.fillRect(dir*lx*s-s*.11,s*.32,s*.22,s*.62);
+    x.fillRect(dir*lx*s-s*.13,s*.86,s*.3,s*.13);});
+  var bg=x.createLinearGradient(0,-s*.75,0,s*.55);
+  bg.addColorStop(0,shade(l.body,1.45));bg.addColorStop(.55,l.body);
+  bg.addColorStop(1,shade(l.body,.55));
+  x.fillStyle=bg;x.strokeStyle=alpha(l.glow,.85);x.lineWidth=s*.045;
+  x.beginPath();x.ellipse(0,-s*.08,s*1.02,s*.58,0,0,7);x.fill();x.stroke();
+  x.fillStyle=alpha(l.glow,.9);
+  x.beginPath();x.ellipse(dir*s*.18,-s*.05,s*.3,s*.34,0,0,7);x.fill();
+  x.fillStyle="rgba(255,255,255,.9)";
+  x.beginPath();x.arc(dir*s*.18,-s*.05,s*.12,0,7);x.fill();
+  var hx=dir*s*1.02,hy=-s*.52,hr=s*.52;
+  x.fillStyle=shade(l.body,.95);
+  for(var k=0;k<12;k++){var a=k*Math.PI/6+Math.sin(t*1.4)*.03;
+    x.beginPath();
+    x.moveTo(hx+Math.cos(a)*hr*.82,hy+Math.sin(a)*hr*.82);
+    x.lineTo(hx+Math.cos(a+.26)*hr*1.28,hy+Math.sin(a+.26)*hr*1.28);
+    x.lineTo(hx+Math.cos(a+.52)*hr*.82,hy+Math.sin(a+.52)*hr*.82);
+    x.closePath();x.fill();}
+  x.strokeStyle=l.glow;x.lineWidth=s*.06;
+  x.beginPath();x.arc(hx,hy,hr*.92,0,7);x.stroke();
+  var fg=x.createRadialGradient(hx-hr*.3,hy-hr*.35,hr*.1,hx,hy,hr);
+  fg.addColorStop(0,shade(l.body,1.5));fg.addColorStop(1,l.body);
+  x.fillStyle=fg;x.beginPath();x.arc(hx,hy,hr*.78,0,7);x.fill();
+  x.fillStyle=shade(l.body,.95);
+  [-1,1].forEach(function(e){
+    x.beginPath();
+    x.moveTo(hx+e*hr*.55,hy-hr*.62);x.lineTo(hx+e*hr*.82,hy-hr*1.08);
+    x.lineTo(hx+e*hr*.18,hy-hr*.82);x.closePath();x.fill();});
+  x.fillStyle=l.glow;x.shadowColor=l.glow;x.shadowBlur=s*.22;
+  [-1,1].forEach(function(e){
+    x.beginPath();x.arc(hx+e*hr*.3,hy-hr*.12,hr*.1,0,7);x.fill();});
+  x.shadowBlur=0;
+  x.fillStyle=shade(l.body,1.35);
+  x.beginPath();x.ellipse(hx,hy+hr*.34,hr*.4,hr*.27,0,0,7);x.fill();
+  x.fillStyle="#14100c";
+  x.beginPath();x.ellipse(hx,hy+hr*.22,hr*.13,hr*.09,0,0,7);x.fill();
+  x.strokeStyle="rgba(10,8,6,.8)";x.lineWidth=s*.035;
+  x.beginPath();x.moveTo(hx,hy+hr*.3);x.lineTo(hx,hy+hr*.46);
+  x.moveTo(hx,hy+hr*.46);
+  x.quadraticCurveTo(hx-hr*.16,hy+hr*.58,hx-hr*.3,hy+hr*.5);
+  x.moveTo(hx,hy+hr*.46);
+  x.quadraticCurveTo(hx+hr*.16,hy+hr*.58,hx+hr*.3,hy+hr*.5);
+  x.stroke();
+  x.restore();
+  x.save();x.textAlign="center";
+  if(state.sel===l.id){x.strokeStyle=l.glow;x.lineWidth=2.5;
+    x.beginPath();x.arc(sx,sy-s*.25,s*1.55,0,7);x.stroke();}
+  x.font="700 "+Math.max(10,s*.34)+"px system-ui,sans-serif";
+  x.fillStyle="#e8ecf3";x.fillText(l.name,sx,sy+s*1.42);
+  x.font="500 "+Math.max(8,s*.25)+"px system-ui,sans-serif";
+  x.fillStyle=l.glow;x.fillText(l.part.toUpperCase(),sx,sy+s*1.72);
+  x.restore();
+}
+function draw(inst,t){
+  var c=inst.canvas,x=inst.ctx;
+  if(!x)return;
+  var w=c.clientWidth,h=c.clientHeight;
+  if(!w||!h)return;
+  var dpr=Math.min(window.devicePixelRatio||1,2);
+  if(c.width!==Math.round(w*dpr)||c.height!==Math.round(h*dpr)){
+    c.width=Math.round(w*dpr);c.height=Math.round(h*dpr);}
+  x.setTransform(dpr,0,0,dpr,0,0);
+  var bg=x.createLinearGradient(0,0,0,h);
+  bg.addColorStop(0,"#11182a");bg.addColorStop(.6,"#0b0e14");
+  bg.addColorStop(1,"#070a10");
+  x.fillStyle=bg;x.fillRect(0,0,w,h);
+  var scale=Math.min(w/11.4,h/10.8),cx=w/2,ground=h*.96;
+  x.canvas._cx=cx;
+  x.strokeStyle="rgba(120,150,200,.16)";x.lineWidth=1;
+  for(var gy=0;gy<=5;gy++){var yy=ground-gy*scale*1.7;
+    x.beginPath();x.moveTo(0,yy);x.lineTo(w,yy);x.stroke();}
+  x.strokeStyle="rgba(232,184,74,"+(.3*(1-ss(0,.5,state.p)))+")";
+  x.lineWidth=1.6;x.beginPath();
+  x.ellipse(cx,ground-2.7*scale,4.3*scale,1.45*scale,0,0,7);x.stroke();
+  var qs=LIONS.map(function(l){
+    var pp=lionPos(l);
+    return {l:l,sx:cx+pp.x*scale,sy:ground-pp.y*scale,
+      s:scale*.92*pp.s,m:pp.m,z:pp.depth*(1-pp.m)};});
+  inst.scr=qs.map(function(q){return [q.sx,q.sy,q.s*1.5,q.l.id];});
+  var lk=ss(.83,.96,state.p);
+  if(lk>.01){
+    x.save();x.globalAlpha=lk;
+    x.strokeStyle="rgba(255,204,64,.85)";x.lineWidth=2.5;x.beginPath();
+    ["sovereign","forge","pulse","sentinel","nexus"].forEach(function(id,j){
+      var q=qs.filter(function(v){return v.l.id===id;})[0];
+      if(j===0)x.moveTo(q.sx,q.sy);else x.lineTo(q.sx,q.sy);});
+    x.stroke();
+    x.font="800 "+Math.max(13,scale*.5)+"px system-ui,sans-serif";
+    x.textAlign="center";x.fillStyle="#ffcc40";
+    var sov=qs.filter(function(v){return v.l.id==="sovereign";})[0];
+    x.fillText("KATORDI",cx,Math.max(24,sov.sy-scale*2.1));
+    x.restore();
+  }
+  qs.slice().sort(function(a,b){return a.z-b.z;}).forEach(function(q){
+    drawLion(x,q.sx,q.sy,q.s,q.l,t,q.m);});
+}
+function frame(ts){
+  requestAnimationFrame(frame);
+  var t=ts/1000,dt=state.last?Math.min(.05,t-state.last):0;
+  state.last=t;
+  if(state.p!==state.target){
+    var step=dt/DUR;
+    state.p+=Math.sign(state.target-state.p)*
+      Math.min(Math.abs(state.target-state.p),step);
+    sync();
+  }
+  instances.forEach(function(inst){
+    try{draw(inst,t);}catch(e){}});
+}
+document.querySelectorAll("[data-lion-viewer]").forEach(function(rootEl){
+  var canvas=rootEl.querySelector(".lv-canvas");
+  var inst={root:rootEl,canvas:canvas,ctx:null,scr:[],
+    status:rootEl.querySelector('[data-lv="status"]'),
+    slider:rootEl.querySelector('[data-lv="slider"]'),
+    chips:Array.prototype.slice.call(
+      rootEl.querySelectorAll("[data-lv-lion]"))};
+  try{inst.ctx=canvas.getContext("2d");}catch(e){inst.ctx=null;}
+  if(!inst.ctx&&inst.status)
+    inst.status.textContent="Native 2D viewer unavailable in this browser — lion cards above still select each Guardian.";
+  var fuse=rootEl.querySelector('[data-lv="fuse"]');
+  var rev=rootEl.querySelector('[data-lv="reverse"]');
+  if(fuse)fuse.addEventListener("click",function(){state.target=1;sync();});
+  if(rev)rev.addEventListener("click",function(){state.target=0;sync();});
+  if(inst.slider)inst.slider.addEventListener("input",function(e){
+    state.p=state.target=clamp(Number(e.target.value)/1000,0,1);sync();});
+  inst.chips.forEach(function(chip){
+    chip.addEventListener("click",function(){
+      select(chip.getAttribute("data-lv-lion"),true);});});
+  var drag=null;
+  canvas.addEventListener("pointerdown",function(e){
+    drag={x:e.clientX,y:e.clientY,moved:0};});
+  canvas.addEventListener("pointermove",function(e){
+    if(!drag)return;
+    var dx=e.clientX-drag.x;
+    drag.moved+=Math.abs(dx);drag.x=e.clientX;
+    if(drag.moved>6)state.rot+=dx*.005;});
+  canvas.addEventListener("pointerup",function(e){
+    if(!drag)return;
+    var wasDrag=drag.moved>10;drag=null;
+    if(wasDrag)return;
+    var r=canvas.getBoundingClientRect();
+    var px=e.clientX-r.left,py=e.clientY-r.top,best=null,bd=1e18;
+    inst.scr.forEach(function(q){
+      var dx=px-q[0],dy=py-q[1],d=dx*dx+dy*dy;
+      if(d<bd&&d<q[2]*q[2]*2.6){bd=d;best=q[3];}});
+    if(best)select(best,true);
+  });
+  canvas.addEventListener("pointercancel",function(){drag=null;});
+  instances.push(inst);
+});
+var start=(location.hash.match(/^#guardians\/([a-z]+)$/)||[])[1];
+if(start&&LIONS.some(function(l){return l.id===start;}))state.sel=start;
+window.__lionViewer={state:state,instances:instances,
+  focus:window.__lionViewerFocus};
+sync();
+requestAnimationFrame(frame);
+})();
+</script>
+<!-- END GENERATED NATIVE LION VIEWER JS -->
+
 </body></html>
