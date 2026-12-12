@@ -389,7 +389,14 @@ t('website lions native inline viewer (single-file mobile preview)',()=>{
   assert.ok(idx.includes('href="prototype-v2.1.html?focus=forge"'),'full-screen prototype link retained for deployed site');
   const build=readFileSync(new URL('../tools/build-website.mjs',import.meta.url),'utf8');
   assert.ok(build.includes('GENERATED')&&build.includes('data/guardians.json'),
-    'native viewer generated from metadata by build script');});
+    'native viewer generated from metadata by build script');
+  /* GitHub Pages serves docs/ — it must never drift from website/. */
+  for(const f of['index.html','inscription.html','prototype-v2.1.html'])
+    assert.equal(readFileSync(new URL('../docs/'+f,import.meta.url),'utf8'),
+      readFileSync(new URL('../website/'+f,import.meta.url),'utf8'),
+      'docs/'+f+' byte-identical to website/'+f+' (Pages copy, generated)');
+  assert.ok(build.includes("join(root, 'docs')")&&build.includes('docs/CNAME'),
+    'build syncs docs/ and preserves the GitHub-written CNAME');});
 t('native lion viewer renders + controls (DOM stub)',()=>{
   const idx=readFileSync(new URL('../website/index.html',import.meta.url),'utf8');
   const script=idx.match(/BEGIN GENERATED NATIVE LION VIEWER JS[\s\S]*?<script>([\s\S]*?)<\/script>/)[1];

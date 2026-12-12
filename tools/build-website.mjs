@@ -28,7 +28,7 @@
  *
  * Usage: node tools/build-website.mjs [--index website/index.html]
  */
-import { readFileSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -422,4 +422,17 @@ writeFileSync(indexPath, html);
 /* Lite copy is byte-identical: the single file IS the portal. */
 const litePath = join(root, '..', '8ie8ie-portal-lite.html');
 writeFileSync(litePath, html);
-console.log(`built ${indexPath}: ${bytes} B native lion viewer x2 + inscription status panel, no iframe/srcdoc; lite copy identical ${litePath}: ${bytes} B`);
+/* GitHub Pages publishes docs/ (main branch, /docs folder), so docs/
+ * is a GENERATED copy of website/ — never hand-edit it, or the live
+ * site drifts from the portal DeWayn approved on his phone.
+ * docs/CNAME is the one exception: GitHub writes it when the custom
+ * domain (8ie8ieengine.xyz) is set in Settings > Pages, so this
+ * script must never create, overwrite, or delete it. */
+const docsDir = join(root, 'docs');
+mkdirSync(docsDir, { recursive: true });
+writeFileSync(join(docsDir, 'index.html'), html);
+for (const sibling of ['inscription.html', 'prototype-v2.1.html']) {
+  const from = join(root, 'website', sibling);
+  if (existsSync(from)) copyFileSync(from, join(docsDir, sibling));
+}
+console.log(`built ${indexPath}: ${bytes} B native lion viewer x2 + inscription status panel, no iframe/srcdoc; lite copy identical ${litePath}: ${bytes} B; docs/ (GitHub Pages) synced byte-identical, docs/CNAME untouched`);
