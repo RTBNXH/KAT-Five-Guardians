@@ -7,6 +7,9 @@ import{ExplorerBridgeAdapter,UnavailableAdapter,validateSnapshot,validateGateway
 import{refreshGuardians,sentinelAnomaly}from'../src/guardians.js';
 import{GOVERNANCE,governanceInvariants,allInvariantsHold,princessConfigProposal}from'../src/governance.js';
 import{makeReport,reportFromState,aggregateForKing}from'../src/reporting.js';
+import{readFileSync}from'node:fs';
+import{validateGuardians}from'../tools/validate-guardians.mjs';
+import{validateGuardianMetadata,indexGuardians,GUARDIAN_PARTS}from'../src/guardian-metadata.js';
 let n=0;const t=(name,fn)=>{fn();n++;console.log('ok',name);};
 const ta=async(name,fn)=>{await fn();n++;console.log('ok',name);};
 const healthyObs={ok:true,source:'test',observedAt:1000,lastSuccessfulUpdate:1000,networkId:'regtest'};
@@ -189,4 +192,45 @@ t('katordi verified fusion needs health + ownership + progress',()=>{
   assert.equal(g.evaluate(allHealthy(),{}).state,'LOCKED');});
 
 t('sentinel reads bridge total shape',()=>assert.equal(sentinelAnomaly({total:11}).level,'NOMINAL'));
+
+// Guardian metadata (DeWayn, 2026-12-12): strict schema + semantic cross-checks
+const gData=JSON.parse(readFileSync(new URL('../data/guardians.json',import.meta.url),'utf8'));
+const gSchema=JSON.parse(readFileSync(new URL('../data/guardians.schema.json',import.meta.url),'utf8'));
+const clone=()=>JSON.parse(JSON.stringify(gData));
+t('guardians.json validates against strict schema',()=>{
+  const r=validateGuardians(gData,gSchema);assert.equal(r.valid,true,r.errors.join('; '));});
+t('guardian metadata semantic cross-checks pass',()=>{
+  const r=validateGuardianMetadata(gData);assert.equal(r.valid,true,r.errors.join('; '));
+  assert.deepEqual(Object.keys(indexGuardians(gData)).sort(),
+    ['forge','nexus','pulse','sentinel','sovereign']);});
+t('guardian parts/windows match prototype',()=>{
+  // Prototype W windows + parts (prototype-original.html); fused pose first-pass.
+  const W={forge:[.5,.62],sentinel:[.57,.71],pulse:[.38,.52],nexus:[.27,.4],sovereign:[.71,.83]};
+  for(const g of gData.metadata){assert.equal(g.part,GUARDIAN_PARTS[g.id],g.id);
+    assert.deepEqual([g.attributes.fusion.window.start,g.attributes.fusion.window.end],W[g.id],g.id);
+    assert.equal(g.attributes.model.status,'pending');
+    assert.equal(g.attributes.model.format,null);assert.equal(g.attributes.model.uri,null);
+    assert.equal(g.attributes.model.sha256,null);
+    assert.equal(g.attributes.inscription.inscription_id,null);
+    assert.deepEqual(g.attributes.extensions,{});}});
+t('schema rejects missing guardian',()=>{const d=clone();
+  d.metadata=d.metadata.filter(g=>g.id!=='pulse');
+  assert.equal(validateGuardians(d,gSchema).valid,false);});
+t('schema rejects duplicate guardian',()=>{const d=clone();
+  d.metadata[2]=JSON.parse(JSON.stringify(d.metadata[0])); // forge twice, pulse gone
+  assert.equal(validateGuardians(d,gSchema).valid,false);
+  const d2=clone();d2.metadata.push(JSON.parse(JSON.stringify(d2.metadata[0])));
+  assert.equal(validateGuardians(d2,gSchema).valid,false);});
+t('schema rejects unknown key',()=>{const d=clone();d.metadata[0].surprise=true;
+  assert.equal(validateGuardians(d,gSchema).valid,false);
+  const d2=clone();d2.metadata[0].attributes.extensions.anything={ok:true}; // only free block
+  assert.equal(validateGuardians(d2,gSchema).valid,true);});
+t('schema rejects two-value vector',()=>{const d=clone();
+  d.metadata[0].attributes.pose.fused.position=[-1.9,5.6];
+  assert.equal(validateGuardians(d,gSchema).valid,false);});
+t('schema rejects bad hex color',()=>{const d=clone();
+  d.metadata[0].attributes.palette.body.hex='#9E66ZZ';
+  assert.equal(validateGuardians(d,gSchema).valid,false);
+  const d2=clone();d2.metadata[0].attributes.palette.body.hex='#9e6633'; // lowercase also rejected
+  assert.equal(validateGuardians(d2,gSchema).valid,false);});
 console.log(n+' tests passed');

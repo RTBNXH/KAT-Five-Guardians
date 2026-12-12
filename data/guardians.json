@@ -1,0 +1,490 @@
+{
+  "schema_version": "1.0.0",
+  "collection": "kat-five-guardians",
+  "combined_form": {
+    "id": "katordi",
+    "name": "Katordi"
+  },
+  "metadata": [
+    {
+      "id": "forge",
+      "name": "Forge",
+      "role": "Creator",
+      "part": "right_arm",
+      "attributes": {
+        "palette": {
+          "body": {
+            "hex": "#9E6633",
+            "rgb": [
+              0.62,
+              0.4,
+              0.2
+            ]
+          },
+          "emissive": {
+            "hex": "#FF801A",
+            "rgb": [
+              1.0,
+              0.502,
+              0.102
+            ]
+          }
+        },
+        "proportions": {
+          "unit": "scene_units",
+          "body_width": 1.3,
+          "body_height": 1.2,
+          "body_length": 2.0,
+          "head_size": 0.75
+        },
+        "pose": {
+          "ring": {
+            "angle_deg": 0,
+            "radius_start": 5.0,
+            "radius_end": 3.6
+          },
+          "fused": {
+            "position": [
+              -1.9,
+              5.6,
+              0
+            ],
+            "rotation_euler": [
+              1.5708,
+              0,
+              0
+            ],
+            "scale": 0.9
+          }
+        },
+        "fusion": {
+          "combined_form": "katordi",
+          "order": 3,
+          "socket": "SHL_R",
+          "docks_to": {
+            "entity": "pulse",
+            "socket": "SHL_R"
+          },
+          "window": {
+            "start": 0.5,
+            "end": 0.62
+          }
+        },
+        "ability": {
+          "id": "structure_build",
+          "name": "Structure Build",
+          "description": "Builds temporary energy structures and repairs allies."
+        },
+        "rig": {
+          "template": "lion-14-joint",
+          "joint_count": 14
+        },
+        "model": {
+          "status": "pending",
+          "format": null,
+          "uri": null,
+          "sha256": null,
+          "part_budget": 60,
+          "triangle_budget": 1800
+        },
+        "inscription": {
+          "slot": "forge",
+          "inscription_id": null
+        },
+        "sprites": {
+          "atlas_key": "forge",
+          "sheet": "forge.png",
+          "cell_px": [
+            208,
+            208
+          ]
+        },
+        "extensions": {}
+      }
+    },
+    {
+      "id": "sentinel",
+      "name": "Sentinel",
+      "role": "Protector",
+      "part": "left_arm",
+      "attributes": {
+        "palette": {
+          "body": {
+            "hex": "#566675",
+            "rgb": [
+              0.337,
+              0.4,
+              0.459
+            ]
+          },
+          "emissive": {
+            "hex": "#33D9FF",
+            "rgb": [
+              0.2,
+              0.851,
+              1.0
+            ]
+          }
+        },
+        "proportions": {
+          "unit": "scene_units",
+          "body_width": 1.5,
+          "body_height": 1.1,
+          "body_length": 2.1,
+          "head_size": 0.7
+        },
+        "pose": {
+          "ring": {
+            "angle_deg": 72,
+            "radius_start": 5.0,
+            "radius_end": 3.6
+          },
+          "fused": {
+            "position": [
+              1.9,
+              5.6,
+              0
+            ],
+            "rotation_euler": [
+              1.5708,
+              0,
+              0
+            ],
+            "scale": 0.9
+          }
+        },
+        "fusion": {
+          "combined_form": "katordi",
+          "order": 4,
+          "socket": "SHL_L",
+          "docks_to": {
+            "entity": "pulse",
+            "socket": "SHL_L"
+          },
+          "window": {
+            "start": 0.57,
+            "end": 0.71
+          }
+        },
+        "ability": {
+          "id": "aegis_barrier",
+          "name": "Aegis Barrier",
+          "description": "Deploys a barrier and scans for threats."
+        },
+        "rig": {
+          "template": "lion-14-joint",
+          "joint_count": 14
+        },
+        "model": {
+          "status": "pending",
+          "format": null,
+          "uri": null,
+          "sha256": null,
+          "part_budget": 60,
+          "triangle_budget": 1800
+        },
+        "inscription": {
+          "slot": "sentinel",
+          "inscription_id": null
+        },
+        "sprites": {
+          "atlas_key": "sentinel",
+          "sheet": "sentinel.png",
+          "cell_px": [
+            208,
+            208
+          ]
+        },
+        "extensions": {}
+      }
+    },
+    {
+      "id": "pulse",
+      "name": "Pulse",
+      "role": "Life Force",
+      "part": "torso",
+      "attributes": {
+        "palette": {
+          "body": {
+            "hex": "#663880",
+            "rgb": [
+              0.4,
+              0.22,
+              0.502
+            ]
+          },
+          "emissive": {
+            "hex": "#F24DE6",
+            "rgb": [
+              0.949,
+              0.302,
+              0.902
+            ]
+          }
+        },
+        "proportions": {
+          "unit": "scene_units",
+          "body_width": 1.0,
+          "body_height": 1.0,
+          "body_length": 2.2,
+          "head_size": 0.65
+        },
+        "pose": {
+          "ring": {
+            "angle_deg": 144,
+            "radius_start": 5.0,
+            "radius_end": 3.6
+          },
+          "fused": {
+            "position": [
+              0,
+              5.2,
+              0
+            ],
+            "rotation_euler": [
+              -1.5708,
+              0,
+              0
+            ],
+            "scale": 1.0
+          }
+        },
+        "fusion": {
+          "combined_form": "katordi",
+          "order": 2,
+          "socket": "HIP",
+          "docks_to": {
+            "entity": "nexus",
+            "socket": "HIP"
+          },
+          "window": {
+            "start": 0.38,
+            "end": 0.52
+          }
+        },
+        "ability": {
+          "id": "pulse_wave",
+          "name": "Pulse Wave",
+          "description": "Emits an energy pulse that charges allies."
+        },
+        "rig": {
+          "template": "lion-14-joint",
+          "joint_count": 14
+        },
+        "model": {
+          "status": "pending",
+          "format": null,
+          "uri": null,
+          "sha256": null,
+          "part_budget": 60,
+          "triangle_budget": 1800
+        },
+        "inscription": {
+          "slot": "pulse",
+          "inscription_id": null
+        },
+        "sprites": {
+          "atlas_key": "pulse",
+          "sheet": "pulse.png",
+          "cell_px": [
+            208,
+            208
+          ]
+        },
+        "extensions": {}
+      }
+    },
+    {
+      "id": "nexus",
+      "name": "Nexus",
+      "role": "Connector",
+      "part": "hips_legs",
+      "attributes": {
+        "palette": {
+          "body": {
+            "hex": "#338073",
+            "rgb": [
+              0.2,
+              0.502,
+              0.451
+            ]
+          },
+          "emissive": {
+            "hex": "#80FF80",
+            "rgb": [
+              0.502,
+              1.0,
+              0.502
+            ]
+          }
+        },
+        "proportions": {
+          "unit": "scene_units",
+          "body_width": 0.9,
+          "body_height": 0.8,
+          "body_length": 2.8,
+          "head_size": 0.6
+        },
+        "pose": {
+          "ring": {
+            "angle_deg": 216,
+            "radius_start": 5.0,
+            "radius_end": 3.6
+          },
+          "fused": {
+            "position": [
+              0,
+              1.9,
+              0
+            ],
+            "rotation_euler": [
+              -1.5708,
+              0,
+              0
+            ],
+            "scale": 1.0
+          }
+        },
+        "fusion": {
+          "combined_form": "katordi",
+          "order": 1,
+          "socket": "GROUND",
+          "docks_to": {
+            "entity": null,
+            "socket": "GROUND"
+          },
+          "window": {
+            "start": 0.27,
+            "end": 0.4
+          }
+        },
+        "ability": {
+          "id": "link_tether",
+          "name": "Link Tether",
+          "description": "Tethers guardians together and redirects energy."
+        },
+        "rig": {
+          "template": "lion-14-joint",
+          "joint_count": 14
+        },
+        "model": {
+          "status": "pending",
+          "format": null,
+          "uri": null,
+          "sha256": null,
+          "part_budget": 60,
+          "triangle_budget": 1800
+        },
+        "inscription": {
+          "slot": "nexus",
+          "inscription_id": null
+        },
+        "sprites": {
+          "atlas_key": "nexus",
+          "sheet": "nexus.png",
+          "cell_px": [
+            208,
+            208
+          ]
+        },
+        "extensions": {}
+      }
+    },
+    {
+      "id": "sovereign",
+      "name": "Sovereign",
+      "role": "Leader",
+      "part": "head",
+      "attributes": {
+        "palette": {
+          "body": {
+            "hex": "#212129",
+            "rgb": [
+              0.129,
+              0.129,
+              0.161
+            ]
+          },
+          "emissive": {
+            "hex": "#FFCC40",
+            "rgb": [
+              1.0,
+              0.8,
+              0.251
+            ]
+          }
+        },
+        "proportions": {
+          "unit": "scene_units",
+          "body_width": 1.1,
+          "body_height": 1.3,
+          "body_length": 2.3,
+          "head_size": 0.8
+        },
+        "pose": {
+          "ring": {
+            "angle_deg": 288,
+            "radius_start": 5.0,
+            "radius_end": 3.6
+          },
+          "fused": {
+            "position": [
+              0,
+              8,
+              0
+            ],
+            "rotation_euler": [
+              -1.5708,
+              0,
+              0
+            ],
+            "scale": 0.75
+          }
+        },
+        "fusion": {
+          "combined_form": "katordi",
+          "order": 5,
+          "socket": "NECK",
+          "docks_to": {
+            "entity": "pulse",
+            "socket": "NECK"
+          },
+          "window": {
+            "start": 0.71,
+            "end": 0.83
+          }
+        },
+        "ability": {
+          "id": "command_aura",
+          "name": "Command Aura",
+          "description": "Radiates an aura that boosts all guardians."
+        },
+        "rig": {
+          "template": "lion-14-joint",
+          "joint_count": 14
+        },
+        "model": {
+          "status": "pending",
+          "format": null,
+          "uri": null,
+          "sha256": null,
+          "part_budget": 60,
+          "triangle_budget": 1800
+        },
+        "inscription": {
+          "slot": "sovereign",
+          "inscription_id": null
+        },
+        "sprites": {
+          "atlas_key": "sovereign",
+          "sheet": "sovereign.png",
+          "cell_px": [
+            208,
+            208
+          ]
+        },
+        "extensions": {}
+      }
+    }
+  ]
+}

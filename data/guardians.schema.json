@@ -1,0 +1,531 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "kat-guardians.schema.json",
+  "title": "KAT Five Guardians metadata",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "collection",
+    "combined_form",
+    "metadata"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "1.0.0"
+    },
+    "collection": {
+      "const": "kat-five-guardians"
+    },
+    "combined_form": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "name"
+      ],
+      "properties": {
+        "id": {
+          "const": "katordi"
+        },
+        "name": {
+          "const": "Katordi"
+        }
+      }
+    },
+    "metadata": {
+      "type": "array",
+      "minItems": 5,
+      "maxItems": 5,
+      "items": {
+        "$ref": "#/$defs/guardian"
+      },
+      "allOf": [
+        {
+          "contains": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "const": "forge"
+              }
+            },
+            "required": [
+              "id"
+            ]
+          }
+        },
+        {
+          "contains": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "const": "sentinel"
+              }
+            },
+            "required": [
+              "id"
+            ]
+          }
+        },
+        {
+          "contains": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "const": "pulse"
+              }
+            },
+            "required": [
+              "id"
+            ]
+          }
+        },
+        {
+          "contains": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "const": "nexus"
+              }
+            },
+            "required": [
+              "id"
+            ]
+          }
+        },
+        {
+          "contains": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "const": "sovereign"
+              }
+            },
+            "required": [
+              "id"
+            ]
+          }
+        }
+      ]
+    }
+  },
+  "$defs": {
+    "vec3": {
+      "type": "array",
+      "items": {
+        "type": "number"
+      },
+      "minItems": 3,
+      "maxItems": 3,
+      "description": "[x,y,z]; for rotation_euler: [pitch,yaw,roll] radians"
+    },
+    "color": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "hex",
+        "rgb"
+      ],
+      "properties": {
+        "hex": {
+          "type": "string",
+          "pattern": "^#[0-9A-F]{6}$"
+        },
+        "rgb": {
+          "type": "array",
+          "items": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          },
+          "minItems": 3,
+          "maxItems": 3
+        }
+      }
+    },
+    "guardian": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "name",
+        "role",
+        "part",
+        "attributes"
+      ],
+      "properties": {
+        "id": {
+          "enum": [
+            "forge",
+            "sentinel",
+            "pulse",
+            "nexus",
+            "sovereign"
+          ]
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "role": {
+          "type": "string",
+          "minLength": 1
+        },
+        "part": {
+          "enum": [
+            "right_arm",
+            "left_arm",
+            "torso",
+            "hips_legs",
+            "head"
+          ]
+        },
+        "attributes": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "palette",
+            "proportions",
+            "pose",
+            "fusion",
+            "ability",
+            "rig",
+            "model",
+            "inscription",
+            "sprites",
+            "extensions"
+          ],
+          "properties": {
+            "palette": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "body",
+                "emissive"
+              ],
+              "properties": {
+                "body": {
+                  "$ref": "#/$defs/color"
+                },
+                "emissive": {
+                  "$ref": "#/$defs/color"
+                }
+              }
+            },
+            "proportions": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "unit",
+                "body_width",
+                "body_height",
+                "body_length",
+                "head_size"
+              ],
+              "properties": {
+                "unit": {
+                  "const": "scene_units"
+                },
+                "body_width": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
+                "body_height": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
+                "body_length": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
+                "head_size": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                }
+              }
+            },
+            "pose": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "ring",
+                "fused"
+              ],
+              "properties": {
+                "ring": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "angle_deg",
+                    "radius_start",
+                    "radius_end"
+                  ],
+                  "properties": {
+                    "angle_deg": {
+                      "type": "number",
+                      "minimum": 0,
+                      "exclusiveMaximum": 360
+                    },
+                    "radius_start": {
+                      "type": "number",
+                      "exclusiveMinimum": 0
+                    },
+                    "radius_end": {
+                      "type": "number",
+                      "exclusiveMinimum": 0
+                    }
+                  }
+                },
+                "fused": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "position",
+                    "rotation_euler",
+                    "scale"
+                  ],
+                  "properties": {
+                    "position": {
+                      "$ref": "#/$defs/vec3"
+                    },
+                    "rotation_euler": {
+                      "$ref": "#/$defs/vec3"
+                    },
+                    "scale": {
+                      "type": "number",
+                      "exclusiveMinimum": 0
+                    }
+                  }
+                }
+              }
+            },
+            "fusion": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "combined_form",
+                "order",
+                "socket",
+                "docks_to",
+                "window"
+              ],
+              "properties": {
+                "combined_form": {
+                  "const": "katordi"
+                },
+                "order": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 5
+                },
+                "socket": {
+                  "enum": [
+                    "GROUND",
+                    "HIP",
+                    "SHL_R",
+                    "SHL_L",
+                    "NECK"
+                  ]
+                },
+                "docks_to": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "entity",
+                    "socket"
+                  ],
+                  "properties": {
+                    "entity": {
+                      "enum": [
+                        "forge",
+                        "sentinel",
+                        "pulse",
+                        "nexus",
+                        "sovereign",
+                        null
+                      ]
+                    },
+                    "socket": {
+                      "enum": [
+                        "GROUND",
+                        "HIP",
+                        "SHL_R",
+                        "SHL_L",
+                        "NECK"
+                      ]
+                    }
+                  }
+                },
+                "window": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "start",
+                    "end"
+                  ],
+                  "properties": {
+                    "start": {
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 1
+                    },
+                    "end": {
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 1
+                    }
+                  }
+                }
+              }
+            },
+            "ability": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "id",
+                "name",
+                "description"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "pattern": "^[a-z_]+$"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "description": {
+                  "type": "string"
+                }
+              }
+            },
+            "rig": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "template",
+                "joint_count"
+              ],
+              "properties": {
+                "template": {
+                  "const": "lion-14-joint"
+                },
+                "joint_count": {
+                  "const": 14
+                }
+              }
+            },
+            "model": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "status",
+                "format",
+                "uri",
+                "sha256",
+                "part_budget",
+                "triangle_budget"
+              ],
+              "properties": {
+                "status": {
+                  "enum": [
+                    "pending",
+                    "injected"
+                  ]
+                },
+                "format": {
+                  "enum": [
+                    "glb",
+                    "procedural",
+                    null
+                  ]
+                },
+                "uri": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "sha256": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "pattern": "^[0-9a-f]{64}$"
+                },
+                "part_budget": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "triangle_budget": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            },
+            "inscription": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "slot",
+                "inscription_id"
+              ],
+              "properties": {
+                "slot": {
+                  "enum": [
+                    "forge",
+                    "sentinel",
+                    "pulse",
+                    "nexus",
+                    "sovereign"
+                  ]
+                },
+                "inscription_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              }
+            },
+            "sprites": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "atlas_key",
+                "sheet",
+                "cell_px"
+              ],
+              "properties": {
+                "atlas_key": {
+                  "enum": [
+                    "forge",
+                    "sentinel",
+                    "pulse",
+                    "nexus",
+                    "sovereign"
+                  ]
+                },
+                "sheet": {
+                  "type": "string"
+                },
+                "cell_px": {
+                  "type": "array",
+                  "items": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "minItems": 2,
+                  "maxItems": 2
+                }
+              }
+            },
+            "extensions": {
+              "type": "object"
+            }
+          }
+        }
+      }
+    }
+  }
+}
