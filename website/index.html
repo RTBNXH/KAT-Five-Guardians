@@ -1,81 +1,72 @@
 <!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data:; frame-src 'self'; connect-src 'self' https:; base-uri 'none'">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="description" content="8IE8IE Engine — A.I.E. portal home for KAT Five Guardians and Katordi. Five mechanical lions watch and defend the KAT blockchain. RTBNXH.">
+<meta name="description" content="8IE8IE Engine — A.I.E. portal home for KAT Five Guardians and Katordi. Explorer, mempool, ordinals, runes, inscriptions, Forge etcher, marketplace, Royal Command Center. RTBNXH.">
 <title>8IE8IE Engine — KAT Five Guardians · Katordi · RTBNXH</title>
 <style>
 :root{--bg:#07090f;--fg:#eef1f8;--mut:#9aa5bb;--pn:#101625;--ln:#26304a;--red:#e8323a;--cyan:#25d6e8;--gold:#e8b84a}
-*{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.55 system-ui,-apple-system,sans-serif}
-a{color:var(--cyan)}header{position:sticky;top:0;background:rgba(7,9,15,.92);backdrop-filter:blur(8px);border-bottom:1px solid var(--ln);padding:calc(10px + env(safe-area-inset-top)) 16px 10px;z-index:5}
+*{box-sizing:border-box}html,body{height:100%}body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.5 system-ui,-apple-system,sans-serif;display:flex;flex-direction:column;overflow:hidden}
+a{color:var(--cyan)}
+header{flex:0 0 auto;background:rgba(7,9,15,.95);border-bottom:1px solid var(--ln);padding:calc(8px + env(safe-area-inset-top)) 16px 8px}
 .bar{max-width:1100px;margin:auto;display:flex;justify-content:space-between;align-items:center;gap:12px}
-.logo{font-weight:900;letter-spacing:.06em}.logo b{color:var(--red)}nav{display:flex;gap:14px;overflow-x:auto;font-size:14px}nav a{color:var(--fg);text-decoration:none;white-space:nowrap}
-main{max-width:1100px;margin:auto;padding:0 16px calc(40px + env(safe-area-inset-bottom))}
-.hero{padding:56px 0 36px;text-align:center;background:radial-gradient(600px 300px at 50% 0,rgba(232,50,58,.22),transparent),radial-gradient(500px 260px at 80% 20%,rgba(37,214,232,.14),transparent)}
+.logo{font-weight:900;letter-spacing:.06em}.logo b{color:var(--red)}
+.hstat{font-size:12px;color:var(--gold);font-weight:700;white-space:nowrap}
+nav.tabs{flex:0 0 auto;background:#0b101d;border-bottom:1px solid var(--ln)}
+.tablist{max-width:1100px;margin:auto;display:flex;gap:2px;overflow-x:auto;padding:6px 8px;scrollbar-width:none}
+.tablist::-webkit-scrollbar{display:none}
+[role=tab]{flex:0 0 auto;background:transparent;border:1px solid transparent;color:var(--mut);font:inherit;font-size:14px;font-weight:700;padding:8px 13px;border-radius:999px;cursor:pointer;white-space:nowrap}
+[role=tab]:hover{color:var(--fg)}
+[role=tab][aria-selected=true]{background:var(--red);border-color:var(--red);color:#fff}
+[role=tab]:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
+main{flex:1 1 auto;overflow-y:auto;-webkit-overflow-scrolling:touch}
+.panel{max-width:1100px;margin:auto;padding:20px 16px calc(28px + env(safe-area-inset-bottom))}
+.panel[hidden]{display:none}
+.hero{text-align:center;padding:26px 0 10px;background:radial-gradient(600px 300px at 50% 0,rgba(232,50,58,.22),transparent),radial-gradient(500px 260px at 80% 20%,rgba(37,214,232,.14),transparent)}
 .kicker{color:var(--gold);letter-spacing:.28em;font-size:12px;font-weight:800}
-h1{font-size:clamp(38px,9vw,76px);line-height:1.02;margin:12px 0}h1 .r{color:var(--red)}h1 .c{color:var(--cyan)}
-.hero p{max-width:680px;margin:14px auto;color:var(--mut);font-size:18px}
-.cta{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:22px}
-.btn{display:inline-block;padding:12px 20px;border-radius:10px;border:1px solid var(--ln);color:var(--fg);text-decoration:none;font-weight:700}
-.btn.hot{background:var(--red);border-color:var(--red);color:#fff}
-section{padding:38px 0 6px}h2{font-size:clamp(26px,5vw,38px);margin:0 0 6px}h2 span{color:var(--gold)}
-.sub{color:var(--mut);max-width:720px;margin:0 0 18px}
+h1{font-size:clamp(34px,8vw,64px);line-height:1.02;margin:10px 0}h1 .r{color:var(--red)}h1 .c{color:var(--cyan)}
+.hero p{max-width:680px;margin:12px auto;color:var(--mut);font-size:17px}
+h2{font-size:clamp(24px,5vw,34px);margin:0 0 6px}h2 span{color:var(--gold)}
+.sub{color:var(--mut);max-width:760px;margin:0 0 16px}
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}
 .card{background:var(--pn);border:1px solid var(--ln);border-top:4px solid var(--ac,var(--cyan));border-radius:14px;padding:16px}
-.card h3{margin:0 0 2px;font-size:20px;letter-spacing:.04em}.role{color:var(--gold);font-weight:700;font-size:13px;letter-spacing:.12em}
+.card h3{margin:0 0 2px;font-size:19px;letter-spacing:.04em}.role{color:var(--gold);font-weight:700;font-size:13px;letter-spacing:.12em}
 .card p{color:var(--mut);margin:8px 0 0;font-size:14px}.part{font-size:12px;color:var(--cyan);font-weight:700}
 .badge{display:inline-block;border:1px solid var(--ln);border-radius:999px;padding:2px 10px;font-size:12px;color:var(--mut);margin:2px}
 .badge.warn{color:var(--gold);border-color:var(--gold)}
-iframe{width:100%;height:560px;border:1px solid var(--ln);border-radius:14px;background:#0b0e14}
-#status{font:13px ui-monospace,monospace;white-space:pre-wrap;background:#0b101d;border:1px solid var(--ln);border-radius:12px;padding:14px}
-footer{border-top:1px solid var(--ln);margin-top:44px;padding:26px 16px calc(26px + env(safe-area-inset-bottom));text-align:center;color:var(--mut)}
-@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+.btn{display:inline-block;padding:11px 18px;border-radius:10px;border:1px solid var(--ln);background:transparent;color:var(--fg);text-decoration:none;font-weight:700;font:inherit;cursor:pointer}
+.btn.hot{background:var(--red);border-color:var(--red);color:#fff}
+.cta{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:18px}
+iframe{width:100%;height:min(560px,62vh);border:1px solid var(--ln);border-radius:14px;background:#0b0e14}
+.mono{font:13px ui-monospace,monospace;white-space:pre-wrap;background:#0b101d;border:1px solid var(--ln);border-radius:12px;padding:14px}
+form.lookup,form.forge{display:grid;gap:10px;max-width:640px}
+label{font-size:13px;font-weight:700;color:var(--mut);display:grid;gap:4px}
+input,select,textarea{background:#0b101d;border:1px solid var(--ln);border-radius:10px;color:var(--fg);font:inherit;padding:11px 12px;width:100%}
+fieldset{border:1px solid var(--ln);border-radius:12px;padding:12px}
+legend{font-size:13px;font-weight:700;color:var(--mut);padding:0 6px}
+.radio{display:flex;gap:8px;align-items:flex-start;font-size:14px;color:var(--fg);font-weight:400;margin:6px 0}
+.radio input{width:auto;margin-top:3px}
+.out{font:13px ui-monospace,monospace;white-space:pre-wrap;background:#0b101d;border:1px solid var(--ln);border-radius:12px;padding:14px;min-height:52px}
+.out:empty{display:none}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{border-bottom:1px solid var(--ln);padding:9px 8px;text-align:left;vertical-align:top}
+th{color:var(--gold);font-size:12px;letter-spacing:.1em}
+.foot{color:var(--mut);font-size:13px;text-align:center;padding:18px 0 4px}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style></head><body>
-<header><div class="bar"><div class="logo">8<b>IE</b>8<b>IE</b> ENGINE</div>
-<nav><a href="#guardians">Guardians</a><a href="#katordi">Katordi</a><a href="#portal">Portal</a><a href="#command">Command</a><a href="#protocol">Protocol</a><a href="#viewer">Viewer</a></nav></div></header>
-<main>
+<header><div class="bar"><div class="logo">8<b>IE</b>8<b>IE</b> ENGINE</div><div class="hstat">REGTEST PROOF · MAINNET NOT LIVE</div></div></header>
+<nav class="tabs" aria-label="Portal sections"><div class="tablist" role="tablist" id="tablist"></div></nav>
+<main id="main">
+
+<section class="panel" role="tabpanel" id="panel-overview" aria-labelledby="tab-overview">
 <div class="hero">
 <div class="kicker">A.I.E. · RTBNXH · K.A.T. BLOCKCHAIN</div>
 <h1>FIVE GUARDIANS.<br><span class="r">ONE</span> <span class="c">KATORDI.</span></h1>
 <p>Five mechanical lions watch and defend the KAT blockchain — each one a real subsystem, each one reporting to the King. These are not pictures. They are working machines.</p>
-<div class="cta"><a class="btn hot" href="#viewer">Open the inscription viewer</a><a class="btn" href="https://github.com/RTBNXH/KAT-Five-Guardians">GitHub repo</a></div>
+<div class="cta"><button class="btn hot" data-goto="inscriptions">Open the inscription viewer</button><button class="btn" data-goto="guardians">Meet the Guardians</button><a class="btn" href="https://github.com/RTBNXH/KAT-Five-Guardians">GitHub repo</a></div>
 <p><span class="badge warn">Regtest proof verified 2026-12-12</span><span class="badge">Mainnet not live</span><span class="badge">Placeholder lions — final models by DeWayn</span></p>
 </div>
-
-<section id="guardians"><h2>The Five <span>Guardians</span></h2>
-<p class="sub">Independent subsystems with real responsibilities. Health is never faked: missing or unverified data shows as UNKNOWN.</p>
-<div class="grid">
-<div class="card" style="--ac:#f07818"><div class="part">RIGHT ARM</div><h3>FORGE</h3><div class="role">CREATOR</div><p>Rune etching and inscription creation, fee estimation, creation status. Signing only through an explicitly authorized workflow.</p></div>
-<div class="card" style="--ac:#25d6e8"><div class="part">LEFT ARM</div><h3>SENTINEL</h3><div class="role">PROTECTOR</div><p>Mempool watch, anomaly detection, network stress alerts with source, severity, and confidence. Monitoring, not consensus security.</p></div>
-<div class="card" style="--ac:#e84ad6"><div class="part">TORSO</div><h3>PULSE</h3><div class="role">LIFE FORCE</div><p>Block heartbeat: height, interval, synchronization. If the chain stalls, the pulse shows it.</p></div>
-<div class="card" style="--ac:#2fbf8f"><div class="part">HIPS &amp; LEGS</div><h3>NEXUS</h3><div class="role">CONNECTOR</div><p>Indexer and relay: Ordinals, Runes, inscriptions, provenance, ownership verification with honest states.</p></div>
-<div class="card" style="--ac:#e8b84a"><div class="part">HEAD</div><h3>SOVEREIGN</h3><div class="role">LEADER</div><p>Explorer command and Guardian coordination. Leads the five — reports to the King.</p></div>
-</div></section>
-
-<section id="katordi"><h2><span>KATORDI</span> — the unified form</h2>
-<p class="sub">KAT is the blockchain. The Five Guardians are the operational layer. Katordi is their fused, coordinated state. Full fusion requires all five subsystems healthy and verified — defensive mode never fakes a healthy network.</p>
-<div id="status" aria-live="polite">Guardian status: UNKNOWN / UNVERIFIED — public gateway not deployed yet. Local regtest proof verified 2026-12-12 (see repo). No live data is claimed here.</div>
-</section>
-
-<section id="portal"><h2>Unified <span>Portal</span></h2>
-<p class="sub">One roof: indexer, mempool, block explorer, rune etcher, marketplace — engagement during block confirmation, honest state at every step.</p>
-<div class="grid">
-<div class="card"><h3>Explorer</h3><p>Blocks, transactions, addresses, inscriptions, runes.</p></div>
-<div class="card"><h3>Mempool</h3><p>Pending transactions, fees, depth — SENTINEL's watch.</p></div>
-<div class="card"><h3>Indexer</h3><p>Parent inscription plus mints, full provenance.</p></div>
-<div class="card"><h3>Etcher</h3><p>Runes and inscriptions, fair mint or pre-mine — deployer chooses.</p></div>
-<div class="card"><h3>Marketplace</h3><p>KAT Markets, creator royalties, functional pieces.</p></div>
-<div class="card"><h3>Audio SVG</h3><p>Session files minted directly onto the ledger.</p></div>
-</div></section>
-
-<section id="command"><h2>Royal <span>Command Center</span></h2>
-<p class="sub">The Five Lions report to the King. DeWayn Blaze, Pioneer &amp; Creator, is the ultimate authority — no Guardian, agent, or investor overrides the King.</p>
-<div class="grid">
-<div class="card" style="--ac:#e8b84a"><h3>THE KING</h3><div class="role">SUPREME AUTHORITY</div><p>Final decisions, governance authorization, mainnet authorization.</p></div>
-<div class="card" style="--ac:#8a93a6"><h3>THE PRINCESS</h3><div class="role">RESERVED</div><p>Reserved royal governance position. Unassigned and inactive until the King appoints.</p></div>
-<div class="card"><h3>REPORTS</h3><div class="role">GUARDIANS → SOVEREIGN → KING</div><p>Every report carries source, severity, timestamp, and verification status.</p></div>
-</div></section>
-
-<section id="protocol"><h2>Protocol <span>Architecture</span></h2>
+<div class="mono" id="status" aria-live="polite">Guardian status: UNKNOWN / UNVERIFIED — public gateway not deployed yet. Local regtest proof verified 2026-12-12 (see repo). No live data is claimed here.</div>
+<h2 style="margin-top:26px">Protocol <span>Architecture</span></h2>
 <p class="sub">Technical constraints as a moat. Verified on-chain utility over hype.</p>
 <div class="grid">
 <div class="card"><h3>65 KB Moat</h3><p>Strict size limits force creators to build lean — storage becomes an engineered asset.</p></div>
@@ -83,32 +74,220 @@ footer{border-top:1px solid var(--ln);margin-top:44px;padding:26px 16px calc(26p
 <div class="card"><h3>Protocol Liquidity</h3><p>Pre-mined allocation funding validator security and creator grants.</p></div>
 <div class="card"><h3>Sovereign Minting</h3><p>Fair distribution or controlled pre-mine, tracked transparently on the UTXO base layer.</p></div>
 </div>
-<p class="sub" style="margin-top:14px">No return promises. No listing claims. Build functional technology that lasts.</p></section>
-
-<section id="viewer"><h2>Inscription <span>Viewer</span></h2>
-<p class="sub">Tier A standalone build — 4,529 bytes, zero external dependencies, placeholder lions. Fuse, reverse, drag, rotate. Operational state shown honestly as UNKNOWN without a verified gateway.</p>
-<iframe src="inscription.html" title="KAT Five Guardians inscription viewer" loading="lazy"></iframe>
-<p><a href="inscription.html">Open viewer full-screen</a> · <a href="https://github.com/RTBNXH/KAT-Five-Guardians">Source and engineering docs on GitHub</a></p>
+<p class="sub" style="margin-top:14px">No return promises. No listing claims. Build functional technology that lasts.</p>
+<div class="foot">Pioneer &amp; Creator: DeWayn Blaze · Next Hustle since 1997<br>8IE8IE Engine is the A.I.E. portal home until the traditional KAT website. Monitoring and visualization layer — not a consensus security guarantee.</div>
 </section>
+
+<section class="panel" role="tabpanel" id="panel-guardians" aria-labelledby="tab-guardians" hidden>
+<h2>The Five <span>Guardians</span></h2>
+<p class="sub">Independent subsystems with real responsibilities. Health is never faked: missing or unverified data shows as UNKNOWN. Placeholder lions — final 3D models by DeWayn replace them later.</p>
+<div class="grid">
+<div class="card" style="--ac:#f07818"><div class="part">RIGHT ARM</div><h3>FORGE</h3><div class="role">CREATOR</div><p>Rune etching and inscription creation, fee estimation, creation status. Signing only through an explicitly authorized workflow.</p><p><button class="btn" data-goto="forge">Open Forge</button></p></div>
+<div class="card" style="--ac:#25d6e8"><div class="part">LEFT ARM</div><h3>SENTINEL</h3><div class="role">PROTECTOR</div><p>Mempool watch, anomaly detection, network stress alerts with source, severity, and confidence. Monitoring, not consensus security.</p><p><button class="btn" data-goto="mempool">Open Mempool</button></p></div>
+<div class="card" style="--ac:#e84ad6"><div class="part">TORSO</div><h3>PULSE</h3><div class="role">LIFE FORCE</div><p>Block heartbeat: height, interval, synchronization. If the chain stalls, the pulse shows it.</p><p><button class="btn" data-goto="explorer">Open Explorer</button></p></div>
+<div class="card" style="--ac:#2fbf8f"><div class="part">HIPS &amp; LEGS</div><h3>NEXUS</h3><div class="role">CONNECTOR</div><p>Indexer and relay: Ordinals, Runes, inscriptions, provenance, ownership verification with honest states.</p><p><button class="btn" data-goto="ordinals">Open Ordinals</button></p></div>
+<div class="card" style="--ac:#e8b84a"><div class="part">HEAD</div><h3>SOVEREIGN</h3><div class="role">LEADER</div><p>Explorer command and Guardian coordination. Leads the five — reports to the King.</p><p><button class="btn" data-goto="command">Open Command</button></p></div>
+</div></section>
+
+<section class="panel" role="tabpanel" id="panel-katordi" aria-labelledby="tab-katordi" hidden>
+<h2><span>KATORDI</span> — the unified form</h2>
+<p class="sub">KAT is the blockchain. The Five Guardians are the operational layer. Katordi is their fused, coordinated state. Full fusion requires all five subsystems healthy and verified, plus the configured ownership policy — defensive mode never fakes a healthy network. The King is not part of Katordi; the King commands above it.</p>
+<div class="mono">Fusion state: LOCKED (live claim)
+Reason: subsystems proven healthy on local regtest 2026-12-12, but ownership verification source is not deployed. Health alone never reads as fusion.
+Visual assembly: try it in the Inscriptions tab viewer.</div>
+<div class="cta" style="justify-content:flex-start"><button class="btn hot" data-goto="inscriptions">Fuse in the viewer</button><button class="btn" data-goto="command">Royal Command Center</button></div>
+</section>
+
+<section class="panel" role="tabpanel" id="panel-explorer" aria-labelledby="tab-explorer" hidden>
+<h2>Block <span>Explorer</span></h2>
+<p class="sub">SOVEREIGN command search: blocks, transactions, addresses. Public gateway not deployed yet — lookups return honest UNKNOWN, never invented data.</p>
+<form class="lookup" data-lookup="Explorer">
+<label>Block height, block hash, txid, or address<input name="q" autocomplete="off" placeholder="e.g. 121 or a txid"></label>
+<button class="btn hot" type="submit">Search</button>
+<div class="out" aria-live="polite"></div>
+</form>
+<h2 style="margin-top:26px">Regtest proof <span>2026-12-12</span></h2>
+<table><tr><th>Fact</th><th>Verified value</th></tr>
+<tr><td>Environment</td><td>Regtest — genesis hash matched node exactly (NETWORK_VERIFIED)</td></tr>
+<tr><td>Block height</td><td>121 (markets chain)</td></tr>
+<tr><td>Runes indexed</td><td>1 — RTBNXH•GENESIS</td></tr>
+<tr><td>Inscriptions indexed</td><td>0 on rebuilt chain — re-inscribe still owed</td></tr>
+<tr><td>Mainnet</td><td>Not live. Outside audit still gates mainnet.</td></tr></table>
+</section>
+
+<section class="panel" role="tabpanel" id="panel-mempool" aria-labelledby="tab-mempool" hidden>
+<h2><span>Mempool</span> — SENTINEL's watch</h2>
+<p class="sub">Pending transactions, fee distribution, depth, anomaly alerts with source, severity, and confidence. A healthy monitor can report a critical anomaly — severity is never demoted.</p>
+<form class="lookup" data-lookup="Mempool">
+<label>Transaction ID<input name="q" autocomplete="off" placeholder="txid"></label>
+<button class="btn hot" type="submit">Look up</button>
+<div class="out" aria-live="polite"></div>
+</form>
+<h2 style="margin-top:26px">Regtest proof <span>2026-12-12</span></h2>
+<table><tr><th>Fact</th><th>Verified value</th></tr>
+<tr><td>Pending transactions</td><td>11</td></tr>
+<tr><td>Total fees waiting</td><td>130,321 sats</td></tr>
+<tr><td>SENTINEL state</td><td>NOMINAL on real data</td></tr>
+<tr><td>Live feed here</td><td>UNKNOWN — public gateway not deployed yet</td></tr></table>
+</section>
+
+<section class="panel" role="tabpanel" id="panel-ordinals" aria-labelledby="tab-ordinals" hidden>
+<h2><span>Ordinals</span> on KAT</h2>
+<p class="sub">NEXUS indexes Ordinals on the KAT chain: inscription discovery, parent-child provenance, ownership verification. An inscription ID existing does not prove current ownership — ownership states are VERIFIED, UNVERIFIED, UNAVAILABLE, STALE, or CONFLICTING, always with source and time.</p>
+<form class="lookup" data-lookup="Ordinals">
+<label>Inscription ID or sat number<input name="q" autocomplete="off" placeholder="inscription id"></label>
+<button class="btn hot" type="submit">Look up</button>
+<div class="out" aria-live="polite"></div>
+</form>
+<p class="sub" style="margin-top:16px">Indexer status: UNKNOWN here — public gateway not deployed yet. Local regtest ord synced at height 121 on 2026-12-12.</p>
+</section>
+
+<section class="panel" role="tabpanel" id="panel-runes" aria-labelledby="tab-runes" hidden>
+<h2><span>Runes</span> on KAT</h2>
+<p class="sub">Rune etchings, balances, and provenance, indexed by NEXUS. Etching happens in the Forge tab — preparation only until a signing workflow is authorized.</p>
+<form class="lookup" data-lookup="Runes">
+<label>Rune name or ID<input name="q" autocomplete="off" placeholder="e.g. RTBNXH•GENESIS"></label>
+<button class="btn hot" type="submit">Look up</button>
+<div class="out" aria-live="polite"></div>
+</form>
+<h2 style="margin-top:26px">Indexed runes <span>regtest proof 2026-12-12</span></h2>
+<table><tr><th>Rune</th><th>ID</th><th>Environment</th></tr>
+<tr><td>RTBNXH•GENESIS</td><td>1:0</td><td>Regtest — rebuilt chain, not mainnet</td></tr></table>
+<p class="sub" style="margin-top:12px">Live rune list: UNKNOWN here — public gateway not deployed yet. The table above is the dated proof record, not a live feed.</p>
+</section>
+
+<section class="panel" role="tabpanel" id="panel-inscriptions" aria-labelledby="tab-inscriptions" hidden>
+<h2><span>Inscriptions</span></h2>
+<p class="sub">Tier A standalone viewer — 4,529 bytes, zero external dependencies, placeholder lions. Fuse, reverse, drag, rotate. Operational state shown honestly as UNKNOWN without a verified gateway.</p>
+<iframe src="inscription.html" title="KAT Five Guardians inscription viewer" loading="lazy"></iframe>
+<p><a href="inscription.html">Open viewer full-screen</a></p>
+<h2 style="margin-top:22px">Inscription <span>lookup</span></h2>
+<form class="lookup" data-lookup="Inscriptions">
+<label>Inscription ID<input name="q" autocomplete="off" placeholder="inscription id"></label>
+<button class="btn hot" type="submit">Look up</button>
+<div class="out" aria-live="polite"></div>
+</form>
+<p class="sub" style="margin-top:16px">Provenance: the indexer tracks the parent inscription plus subsequent mints, so history is complete and checkable. Ownership is verified through an authoritative source or labeled UNVERIFIED / UNAVAILABLE — never assumed. Create your own in the Forge tab.</p>
+</section>
+
+<section class="panel" role="tabpanel" id="panel-forge" aria-labelledby="tab-forge" hidden>
+<h2><span>FORGE</span> — etch &amp; inscribe</h2>
+<p class="sub">Prepare a rune etching or inscription. This is preparation only: <strong>signing is NOT_AUTHORIZED</strong>, nothing is broadcast, and no fake success is shown. FORGE capability: UNAVAILABLE until the King authorizes a signing workflow.</p>
+<form class="forge" id="forge-form">
+<label>Creation type
+<select name="type"><option value="rune">Rune etching</option><option value="inscription">Inscription</option><option value="audio-svg">Audio SVG session file</option></select></label>
+<label>Name<input name="name" autocomplete="off" placeholder="e.g. KILLAH•AUDIO•TOOLS"></label>
+<label>Symbol<input name="symbol" maxlength="4" autocomplete="off" placeholder="e.g. KAT"></label>
+<label>Total supply<input name="supply" inputmode="numeric" autocomplete="off" placeholder="e.g. 21000000"></label>
+<fieldset><legend>Allocation — deployer chooses</legend>
+<label class="radio"><input type="radio" name="alloc" value="fair" checked><span><strong>Fair mint</strong> — deployer controls the parent, remaining supply first-come, first-served.</span></label>
+<label class="radio"><input type="radio" name="alloc" value="premine"><span><strong>Pre-mine / reserve</strong> — controlled allocation, tracked transparently on-chain.</span></label>
+</fieldset>
+<label>Metadata / description<textarea name="meta" rows="3" placeholder="What is this piece? Who made it?"></textarea></label>
+<div class="mono">Fee estimate: UNAVAILABLE — no verified gateway connected. Fees are shown from real data or not at all.</div>
+<button class="btn hot" type="submit">Prepare creation</button>
+<div class="out" aria-live="polite"></div>
+</form>
+</section>
+
+<section class="panel" role="tabpanel" id="panel-marketplace" aria-labelledby="tab-marketplace" hidden>
+<h2>KAT <span>Marketplace</span></h2>
+<p class="sub">Functional pieces, creator royalties, honest listings. Marketplace data source is not publicly deployed yet — no listings are shown rather than fake ones.</p>
+<div class="grid">
+<div class="card"><h3>Listings</h3><p>UNKNOWN — marketplace API unverified / not deployed publicly.</p></div>
+<div class="card"><h3>Creator royalties</h3><p>0–10%, default 5% (regtest-approved fee schedule).</p></div>
+<div class="card"><h3>Marketplace fee</h3><p>1.5% buyer side. Listing and delisting free.</p></div>
+<div class="card"><h3>Etch / inscribe</h3><p>Etch 25 KAT · inscribe 5 KAT · launchpad collection 50 KAT (regtest schedule).</p></div>
+</div>
+<p class="sub" style="margin-top:14px">No price, listing, or return claims. Pieces are minted/bought — never claimed free.</p>
+</section>
+
+<section class="panel" role="tabpanel" id="panel-command" aria-labelledby="tab-command" hidden>
+<h2>Royal <span>Command Center</span></h2>
+<p class="sub">The Five Lions report to the King. DeWayn Blaze, Pioneer &amp; Creator, is the ultimate authority — no Guardian, agent, or investor overrides the King. Read-only view; privileged command execution is not implemented.</p>
+<div class="grid">
+<div class="card" style="--ac:#e8b84a"><h3>THE KING</h3><div class="role">SUPREME AUTHORITY</div><p>Final decisions, governance authorization, mainnet authorization.</p></div>
+<div class="card" style="--ac:#8a93a6"><h3>THE PRINCESS</h3><div class="role">RESERVED</div><p>Reserved royal governance position. Unassigned and inactive until the King appoints. Not a sixth Guardian.</p></div>
+<div class="card"><h3>REPORTS</h3><div class="role">GUARDIANS → SOVEREIGN → KING</div><p>Every report carries source, severity, timestamp, and verification status. Observations separated from recommendations.</p></div>
+<div class="card"><h3>PENDING DECISIONS</h3><div class="role">DISPLAY ONLY</div><p>0 pending in regtest proof 2026-12-12. No approval workflow is live here.</p></div>
+</div>
+<div class="mono" style="margin-top:16px">King view (regtest proof 2026-12-12): 5/5 Guardians HEALTHY + NETWORK_VERIFIED · 0 alerts · 0 pending decisions · Katordi LOCKED pending ownership source.
+Live view here: UNKNOWN — public gateway not deployed yet.</div>
+</section>
+
 </main>
-<footer>
-<div class="logo">RTBNXH</div>
-<p>Pioneer &amp; Creator: DeWayn Blaze · Next Hustle since 1997<br>
-8IE8IE Engine is the A.I.E. portal home until the traditional KAT website.<br>
-Monitoring and visualization layer — not a consensus security guarantee.</p>
-</footer>
 <script>
 "use strict";
 // Operator config: set to an approved HTTPS read-only gateway URL to enable
 // live status. Null = no gateway; status stays honest UNKNOWN/UNVERIFIED.
 var KAT_GATEWAY=null;
+var TABS=[["overview","Overview"],["guardians","Guardians"],["katordi","Katordi"],["explorer","Explorer"],["mempool","Mempool"],["ordinals","Ordinals"],["runes","Runes"],["inscriptions","Inscriptions"],["forge","Forge"],["marketplace","Marketplace"],["command","Command"]];
+var tablist=document.getElementById("tablist"),main=document.getElementById("main"),tabEls={};
+TABS.forEach(function(t){
+  var b=document.createElement("button");
+  b.type="button";b.role="tab";b.id="tab-"+t[0];b.textContent=t[1];
+  b.setAttribute("aria-controls","panel-"+t[0]);b.setAttribute("aria-selected","false");b.tabIndex=-1;
+  b.addEventListener("click",function(){select(t[0],true);});
+  tablist.appendChild(b);tabEls[t[0]]=b;
+});
+function select(id,focusHash){
+  if(!tabEls[id])id="overview";
+  TABS.forEach(function(t){
+    var on=t[0]===id;
+    tabEls[t[0]].setAttribute("aria-selected",on?"true":"false");
+    tabEls[t[0]].tabIndex=on?0:-1;
+    document.getElementById("panel-"+t[0]).hidden=!on;
+  });
+  main.scrollTop=0;
+  if(focusHash&&location.hash!=="#"+id)history.replaceState(null,"","#"+id);
+  tabEls[id].scrollIntoView({block:"nearest",inline:"nearest"});
+}
+tablist.addEventListener("keydown",function(e){
+  var ids=TABS.map(function(t){return t[0];});
+  var cur=ids.indexOf(document.activeElement.id.replace("tab-",""));
+  if(cur<0)return;
+  var n=null;
+  if(e.key==="ArrowRight")n=ids[(cur+1)%ids.length];
+  else if(e.key==="ArrowLeft")n=ids[(cur-1+ids.length)%ids.length];
+  else if(e.key==="Home")n=ids[0];
+  else if(e.key==="End")n=ids[ids.length-1];
+  if(n){e.preventDefault();select(n,true);tabEls[n].focus();}
+});
+document.querySelectorAll("[data-goto]").forEach(function(el){
+  el.addEventListener("click",function(){select(el.getAttribute("data-goto"),true);});
+});
+window.addEventListener("hashchange",function(){select(location.hash.replace("#",""),false);});
+select(location.hash.replace("#","")||"overview",false);
+// Honest lookup handlers: no gateway = UNAVAILABLE, never invented results.
+document.querySelectorAll("form[data-lookup]").forEach(function(f){
+  f.addEventListener("submit",function(e){
+    e.preventDefault();
+    var q=f.querySelector("input[name=q]").value.trim();
+    var out=f.querySelector(".out");
+    if(!q){out.textContent="Enter a value to look up.";return;}
+    out.textContent=f.getAttribute("data-lookup")+" lookup: UNAVAILABLE\nQuery: "+q+"\nReason: public read-only gateway not deployed yet. No result is invented. Local regtest proof 2026-12-12 is in the repo.";
+  });
+});
+// Forge preparation: validates and summarizes only. No signing, no broadcast.
+document.getElementById("forge-form").addEventListener("submit",function(e){
+  e.preventDefault();
+  var f=e.target,out=f.querySelector(".out");
+  var name=f.name.value.trim(),supply=f.supply.value.trim();
+  if(!name){out.textContent="Preparation incomplete: name is required.";return;}
+  if(supply&&!/^[0-9]+$/.test(supply)){out.textContent="Preparation incomplete: supply must be a whole number.";return;}
+  out.textContent="PREPARED (not etched, not inscribed, not broadcast)\n"+
+    "Type: "+f.type.value+"\nName: "+name+"\nSymbol: "+(f.symbol.value.trim()||"—")+
+    "\nSupply: "+(supply||"—")+"\nAllocation: "+f.alloc.value+
+    "\nFee estimate: UNAVAILABLE (no verified gateway)"+
+    "\nSigning: NOT_AUTHORIZED — a signing workflow must be authorized by the King before anything is created on-chain.";
+});
 (function(){
   if(!KAT_GATEWAY)return;
   var el=document.getElementById("status");
   try{
     var u=new URL(KAT_GATEWAY);
     if(u.protocol!=="https:"){el.textContent="Guardian status: UNKNOWN — gateway config rejected (HTTPS required).";return;}
-  }catch(e){el.textContent="Guardian status: UNKNOWN — gateway config invalid.";return;}
+  }catch(err){el.textContent="Guardian status: UNKNOWN — gateway config invalid.";return;}
   fetch(KAT_GATEWAY.replace(/\/$/,"")+"/health",{signal:AbortSignal.timeout(8000)})
     .then(function(r){if(!r.ok)throw new Error("http "+r.status);return r.json();})
     .then(function(d){
