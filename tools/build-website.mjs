@@ -90,4 +90,17 @@ if (html.includes('src="prototype-v2.1.html"') || html.includes('src="prototype-
   throw new Error('sibling-file iframe src still present after inlining; refusing to write');
 }
 writeFileSync(indexPath, html);
-console.log(`built ${indexPath}: ${Buffer.byteLength(html)} B; inlined ${Buffer.byteLength(viewer)} B viewer as srcdoc x2 (escaped ${Buffer.byteLength(srcdoc)} B each) + ${Buffer.byteLength(inscription)} B inscription viewer`);
+/* Lite copy for mobile single-file previews that choke on the big
+   srcdoc document: same portal, viewer frames back to sibling-file
+   src (prototype-v2.1.html sent alongside it). Generated from the
+   inlined index so the two copies can never drift; the inscription
+   frame points at inscription.html, not the lion viewer. */
+const lite = html
+  .replace(/(<iframe class="(?:home-guardian-frame|lion-frame)"[^>]*?) srcdoc="[^"]*"/g,
+    '$1 src="prototype-v2.1.html"')
+  .replace(/(<iframe title="KAT Five Guardians inscription viewer"[^>]*?) srcdoc="[^"]*"/,
+    '$1 src="inscription.html"');
+if (lite.includes('srcdoc=')) throw new Error('lite copy still contains srcdoc; refusing to write');
+const litePath = join(root, '..', '8ie8ie-portal-lite.html');
+writeFileSync(litePath, lite);
+console.log(`built ${indexPath}: ${Buffer.byteLength(html)} B; inlined ${Buffer.byteLength(viewer)} B viewer as srcdoc x2 (escaped ${Buffer.byteLength(srcdoc)} B each) + ${Buffer.byteLength(inscription)} B inscription viewer; lite copy ${litePath}: ${Buffer.byteLength(lite)} B`);

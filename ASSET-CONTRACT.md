@@ -74,8 +74,8 @@ bindings, missing Katordi sockets, and bad emblem anchors that
 identical. Zero external dependencies. 26,179 B is inside both
 the 65 KB cap and the 365 KB mention.
 
-Prototype v2.1 (`prototype-v2.1.html`, 34,734 B raw / 12,404 B gzip,
-+8,555 B vs v2) supersedes v2's embedded loader: behavior changed,
+Prototype v2.1 (`prototype-v2.1.html`, 43,243 B raw / 15,145 B gzip,
++17,064 B vs v2) supersedes v2's embedded loader: behavior changed,
 data did not. Embedded metadata JSON bytes are identical to v2
 (canonical hash — sorted keys, `separators=(',',':')` —
 `535e8a535a3419517e08af5d518100c8b73e3ccef2bf0312944189ed9ef0298f`,
@@ -87,7 +87,18 @@ idempotent (rebuilding from v2 or from v2.1 yields identical bytes).
 The +8,555 B delta is the full hardened source (comments and Node
 CLI included) replacing the pre-hardening embedded original, not
 only the new checks. Still inside both the 65 KB cap and the
-365 KB figure; cap unchanged pending owner decision.
+365 KB figure; cap unchanged pending owner decision. The generated
+2D fallback (blank-lion mobile fix) wraps init/frame: WebGL
+unavailable, context lost, or an init/frame exception switches to a
+2D canvas overlay drawing the five lions dimensionally from the
+metadata palette, names/parts, and ring-to-fused pose positions;
+fusion slider and Fuse/Reverse still animate, tap selects a lion,
+and the status line reads "2D fallback — WebGL unavailable in this
+browser" rather than blank. UI renders before init; a generated
+boot guard surfaces early script errors in the status line.
+Rebuild: `node tools/build-prototype.mjs` then
+`node tools/build-website.mjs` (website srcdoc inline copies and
+`../8ie8ie-portal-lite.html` regenerated consistently).
 
 ## Notes
 

@@ -31,6 +31,10 @@ input[type=range]{flex:1;min-width:120px}
 <div id="wl"></div>
 <div id="disc">Visualization of reported conditions. Not a security guarantee. Ownership and WATCH data are mock inputs; no chain connection.</div>
 </div>
+<!-- BEGIN GENERATED BOOT GUARD — from tools/build-prototype.mjs; do not hand-edit -->
+<script>addEventListener('error',function(e){var s=document.getElementById('st');
+if(s&&!s.textContent)s.textContent='Viewer error: '+((e&&e.message)||'failed to start')+' — controls below still available';});</script>
+<!-- END GENERATED BOOT GUARD -->
 <script type="application/json" id="meta">{"schema_version":"1.1.0","collection":"kat-five-guardians","combined_form":{"id":"katordi","name":"Katordi","role":"Combined Form","formed_from":["forge","sentinel","pulse","nexus","sovereign"],"states":["SEPARATE","ASSEMBLING","FUSED","DISASSEMBLING","DEGRADED"],"timeline":{"duration_s":12,"phases":[{"id":"summon","start":0,"end":0.125},{"id":"convert","start":0.125,"end":0.29},{"id":"base","start":0.29,"end":0.5},{"id":"arms","start":0.5,"end":0.71},{"id":"crown","start":0.71,"end":0.83},{"id":"lock","start":0.83,"end":0.96},{"id":"activation","start":0.96,"end":1}]},"sockets":[{"id":"HIP","parent":"nexus","child":"pulse"},{"id":"SHL_R","parent":"pulse","child":"forge"},{"id":"SHL_L","parent":"pulse","child":"sentinel"},{"id":"NECK","parent":"pulse","child":"sovereign"}],"latch":{"pins":4,"twist_deg":12,"snap_distance":0.05,"snap_angle_deg":3,"max_final_error":0.02},"abilities":[{"id":"hammer_slam","source":"forge","name":"Hammer Slam"},{"id":"aegis_guard","source":"sentinel","name":"Aegis Guard"},{"id":"pulse_shockwave","source":"pulse","name":"Pulse Shockwave"},{"id":"link_beam","source":"nexus","name":"Link Beam"},{"id":"command_aura","source":"sovereign","name":"Command Aura"}],"emblem":{"id":"kat-hex","shape":"hexagon","color":{"hex":"#FFCC40","rgb":[1,0.8,0.251]},"render":"svg_overlay","anchor_xy":null},"eligibility":{"required_guardians":5,"distinct_owners_required":null,"min_confirmations":null,"grace_period_s":null},"model":{"status":"pending","format":null,"uri":null,"sha256":null,"part_budget":120,"triangle_budget":9000},"sprites":{"atlas_key":"katordi","sheet":"katordi.png","cell_px":[288,288]},"extensions":{}},"metadata":[{"id":"forge","name":"Forge","role":"Creator","part":"right_arm","attributes":{"palette":{"body":{"hex":"#9E6633","rgb":[0.62,0.4,0.2]},"emissive":{"hex":"#FF801A","rgb":[1.0,0.502,0.102]}},"proportions":{"unit":"scene_units","body_width":1.3,"body_height":1.2,"body_length":2.0,"head_size":0.75},"pose":{"ring":{"angle_deg":0,"radius_start":5.0,"radius_end":3.6},"fused":{"position":[-1.9,5.6,0],"rotation_euler":[1.5708,0,0],"scale":0.9}},"fusion":{"combined_form":"katordi","order":3,"socket":"SHL_R","docks_to":{"entity":"pulse","socket":"SHL_R"},"window":{"start":0.5,"end":0.62}},"ability":{"id":"structure_build","name":"Structure Build","description":"Builds temporary energy structures and repairs allies."},"rig":{"template":"lion-14-joint","joint_count":14},"model":{"status":"pending","format":null,"uri":null,"sha256":null,"part_budget":60,"triangle_budget":1800},"inscription":{"slot":"forge","inscription_id":null},"sprites":{"atlas_key":"forge","sheet":"forge.png","cell_px":[208,208]},"extensions":{}}},{"id":"sentinel","name":"Sentinel","role":"Protector","part":"left_arm","attributes":{"palette":{"body":{"hex":"#566675","rgb":[0.337,0.4,0.459]},"emissive":{"hex":"#33D9FF","rgb":[0.2,0.851,1.0]}},"proportions":{"unit":"scene_units","body_width":1.5,"body_height":1.1,"body_length":2.1,"head_size":0.7},"pose":{"ring":{"angle_deg":72,"radius_start":5.0,"radius_end":3.6},"fused":{"position":[1.9,5.6,0],"rotation_euler":[1.5708,0,0],"scale":0.9}},"fusion":{"combined_form":"katordi","order":4,"socket":"SHL_L","docks_to":{"entity":"pulse","socket":"SHL_L"},"window":{"start":0.57,"end":0.71}},"ability":{"id":"aegis_barrier","name":"Aegis Barrier","description":"Deploys a barrier and scans for threats."},"rig":{"template":"lion-14-joint","joint_count":14},"model":{"status":"pending","format":null,"uri":null,"sha256":null,"part_budget":60,"triangle_budget":1800},"inscription":{"slot":"sentinel","inscription_id":null},"sprites":{"atlas_key":"sentinel","sheet":"sentinel.png","cell_px":[208,208]},"extensions":{}}},{"id":"pulse","name":"Pulse","role":"Life Force","part":"torso","attributes":{"palette":{"body":{"hex":"#663880","rgb":[0.4,0.22,0.502]},"emissive":{"hex":"#F24DE6","rgb":[0.949,0.302,0.902]}},"proportions":{"unit":"scene_units","body_width":1.0,"body_height":1.0,"body_length":2.2,"head_size":0.65},"pose":{"ring":{"angle_deg":144,"radius_start":5.0,"radius_end":3.6},"fused":{"position":[0,5.2,0],"rotation_euler":[-1.5708,0,0],"scale":1.0}},"fusion":{"combined_form":"katordi","order":2,"socket":"HIP","docks_to":{"entity":"nexus","socket":"HIP"},"window":{"start":0.38,"end":0.52}},"ability":{"id":"pulse_wave","name":"Pulse Wave","description":"Emits an energy pulse that charges allies."},"rig":{"template":"lion-14-joint","joint_count":14},"model":{"status":"pending","format":null,"uri":null,"sha256":null,"part_budget":60,"triangle_budget":1800},"inscription":{"slot":"pulse","inscription_id":null},"sprites":{"atlas_key":"pulse","sheet":"pulse.png","cell_px":[208,208]},"extensions":{}}},{"id":"nexus","name":"Nexus","role":"Connector","part":"hips_legs","attributes":{"palette":{"body":{"hex":"#338073","rgb":[0.2,0.502,0.451]},"emissive":{"hex":"#80FF80","rgb":[0.502,1.0,0.502]}},"proportions":{"unit":"scene_units","body_width":0.9,"body_height":0.8,"body_length":2.8,"head_size":0.6},"pose":{"ring":{"angle_deg":216,"radius_start":5.0,"radius_end":3.6},"fused":{"position":[0,1.9,0],"rotation_euler":[-1.5708,0,0],"scale":1.0}},"fusion":{"combined_form":"katordi","order":1,"socket":"GROUND","docks_to":{"entity":null,"socket":"GROUND"},"window":{"start":0.27,"end":0.4}},"ability":{"id":"link_tether","name":"Link Tether","description":"Tethers guardians together and redirects energy."},"rig":{"template":"lion-14-joint","joint_count":14},"model":{"status":"pending","format":null,"uri":null,"sha256":null,"part_budget":60,"triangle_budget":1800},"inscription":{"slot":"nexus","inscription_id":null},"sprites":{"atlas_key":"nexus","sheet":"nexus.png","cell_px":[208,208]},"extensions":{}}},{"id":"sovereign","name":"Sovereign","role":"Leader","part":"head","attributes":{"palette":{"body":{"hex":"#212129","rgb":[0.129,0.129,0.161]},"emissive":{"hex":"#FFCC40","rgb":[1.0,0.8,0.251]}},"proportions":{"unit":"scene_units","body_width":1.1,"body_height":1.3,"body_length":2.3,"head_size":0.8},"pose":{"ring":{"angle_deg":288,"radius_start":5.0,"radius_end":3.6},"fused":{"position":[0,8,0],"rotation_euler":[-1.5708,0,0],"scale":0.75}},"fusion":{"combined_form":"katordi","order":5,"socket":"NECK","docks_to":{"entity":"pulse","socket":"NECK"},"window":{"start":0.71,"end":0.83}},"ability":{"id":"command_aura","name":"Command Aura","description":"Radiates an aura that boosts all guardians."},"rig":{"template":"lion-14-joint","joint_count":14},"model":{"status":"pending","format":null,"uri":null,"sha256":null,"part_budget":60,"triangle_budget":1800},"inscription":{"slot":"sovereign","inscription_id":null},"sprites":{"atlas_key":"sovereign","sheet":"sovereign.png","cell_px":[208,208]},"extensions":{}}}]}</script>
 <script>
 "use strict";
@@ -305,5 +309,171 @@ var i=IDS.indexOf(q);if(i>=0)sel=i;}catch(e){}
 addEventListener('message',function(e){if(e.data&&e.data.type==='kat-focus')focus(e.data.id);});
 })();
 /* END GENERATED FOCUS */
-if(init()){ui();requestAnimationFrame(frame)}
+/* BEGIN GENERATED 2D FALLBACK — from tools/build-prototype.mjs; do not hand-edit */
+(function(){
+var glInit=init,glFrame=frame,mode2d=false,c2=null,x2=null,last2=0,scr=[];
+var STATUS='2D fallback \u2014 WebGL unavailable in this browser';
+function rgb(a,al){return 'rgba('+Math.round(a[0]*255)+','+Math.round(a[1]*255)+','+Math.round(a[2]*255)+','+(al===undefined?1:al)+')';}
+function ensureCanvas(){
+  if(c2)return x2;
+  c2=document.createElement('canvas');c2.id='c2d';
+  c2.setAttribute('aria-label','2D fallback view of the five guardian lions');
+  c2.style.cssText='position:fixed;inset:0;width:100%;height:100%;display:none;background:#0b0e14;touch-action:none';
+  c.parentNode.insertBefore(c2,c.nextSibling);
+  try{x2=c2.getContext('2d');}catch(e){x2=null;}
+  c2.addEventListener('pointerdown',function(e){
+    var best=-1,bd=1e9;
+    for(var i=0;i<scr.length;i++){var dx=e.clientX-scr[i][0],dy=e.clientY-scr[i][1],d=dx*dx+dy*dy;
+      if(d<bd&&d<scr[i][2]*scr[i][2]*2.6){bd=d;best=i;}}
+    if(best>=0)pick(best);
+  });
+  return x2;
+}
+function startFallback(){
+  mode2d=true;ensureCanvas();
+  if(c2)c2.style.display='block';
+  $('st').textContent=STATUS;
+}
+function stopFallback(){mode2d=false;if(c2)c2.style.display='none';}
+init=function(){
+  try{
+    var ok=glInit();
+    if(ok&&gl&&!(gl.isContextLost&&gl.isContextLost())){stopFallback();return 1;}
+  }catch(e){}
+  startFallback();return 1;
+};
+frame=function(ts){
+  if(mode2d){fallbackFrame(ts);return;}
+  try{glFrame(ts);}catch(e){startFallback();}
+};
+c.addEventListener('webglcontextlost',function(){startFallback();});
+function lion(x,sx,sy,s,g,i,t,m){
+  var dir=sx<x.canvas._cx?1:-1,dim=owned[i]?1:.35;
+  x.save();x.globalAlpha=dim;
+  x.fillStyle='rgba(0,0,0,.45)';
+  x.beginPath();x.ellipse(sx,sy+s*.95,s*1.05,s*.2,0,0,7);x.fill();
+  x.translate(sx,sy);x.rotate(m*(i===0?-.45:i===1?.45:0));
+  x.strokeStyle=rgb(g.col);x.lineWidth=s*.14;x.lineCap='round';
+  x.beginPath();x.moveTo(-dir*s*.85,-s*.1);
+  x.quadraticCurveTo(-dir*s*1.35,-s*.55,-dir*s*1.15,-s*1.05+Math.sin(t*2+i)*s*.06);x.stroke();
+  x.fillStyle=rgb(g.em);x.beginPath();
+  x.arc(-dir*s*1.15,-s*1.08+Math.sin(t*2+i)*s*.06,s*.15,0,7);x.fill();
+  x.fillStyle=rgb(g.col);
+  [-.62,-.25,.3,.68].forEach(function(lx){
+    x.fillRect(dir*lx*s-s*.11,s*.32,s*.22,s*.62);
+    x.fillRect(dir*lx*s-s*.13,s*.86,s*.3,s*.13);
+  });
+  var bg=x.createLinearGradient(0,-s*.75,0,s*.55);
+  bg.addColorStop(0,rgb(g.tr));bg.addColorStop(.55,rgb(g.col));
+  bg.addColorStop(1,rgb(g.col.map(function(v){return v*.55;})));
+  x.fillStyle=bg;x.strokeStyle=rgb(g.em,.85);x.lineWidth=s*.045;
+  x.beginPath();x.ellipse(0,-s*.08,s*1.02,s*.58,0,0,7);x.fill();x.stroke();
+  x.fillStyle=rgb(g.em,.9);
+  x.beginPath();x.ellipse(dir*s*.18,-s*.05,s*.3,s*.34,0,0,7);x.fill();
+  x.fillStyle='rgba(255,255,255,.9)';
+  x.beginPath();x.arc(dir*s*.18,-s*.05,s*.12,0,7);x.fill();
+  var hx=dir*s*1.02,hy=-s*.52,hr=s*.52;
+  x.fillStyle=rgb(g.col);
+  for(var k=0;k<12;k++){var a=k*Math.PI/6+Math.sin(t*1.4+i)*.03;
+    x.beginPath();
+    x.moveTo(hx+Math.cos(a)*hr*.82,hy+Math.sin(a)*hr*.82);
+    x.lineTo(hx+Math.cos(a+.26)*hr*1.28,hy+Math.sin(a+.26)*hr*1.28);
+    x.lineTo(hx+Math.cos(a+.52)*hr*.82,hy+Math.sin(a+.52)*hr*.82);
+    x.closePath();x.fill();}
+  x.strokeStyle=rgb(g.em);x.lineWidth=s*.06;
+  x.beginPath();x.arc(hx,hy,hr*.92,0,7);x.stroke();
+  var fg=x.createRadialGradient(hx-hr*.3,hy-hr*.35,hr*.1,hx,hy,hr);
+  fg.addColorStop(0,rgb(g.tr));fg.addColorStop(1,rgb(g.col));
+  x.fillStyle=fg;x.beginPath();x.arc(hx,hy,hr*.78,0,7);x.fill();
+  x.fillStyle=rgb(g.col);
+  [-1,1].forEach(function(e2){
+    x.beginPath();
+    x.moveTo(hx+e2*hr*.55,hy-hr*.62);x.lineTo(hx+e2*hr*.82,hy-hr*1.08);
+    x.lineTo(hx+e2*hr*.18,hy-hr*.82);x.closePath();x.fill();
+  });
+  x.fillStyle=rgb(g.em);
+  x.shadowColor=rgb(g.em);x.shadowBlur=s*.22;
+  [-1,1].forEach(function(e2){
+    x.beginPath();x.arc(hx+e2*hr*.3,hy-hr*.12,hr*.1,0,7);x.fill();
+  });
+  x.shadowBlur=0;
+  x.fillStyle=rgb(g.tr);
+  x.beginPath();x.ellipse(hx,hy+hr*.34,hr*.4,hr*.27,0,0,7);x.fill();
+  x.fillStyle='#14100c';
+  x.beginPath();x.ellipse(hx,hy+hr*.22,hr*.13,hr*.09,0,0,7);x.fill();
+  x.strokeStyle='rgba(10,8,6,.8)';x.lineWidth=s*.035;
+  x.beginPath();x.moveTo(hx,hy+hr*.3);x.lineTo(hx,hy+hr*.46);
+  x.moveTo(hx,hy+hr*.46);x.quadraticCurveTo(hx-hr*.16,hy+hr*.58,hx-hr*.3,hy+hr*.5);
+  x.moveTo(hx,hy+hr*.46);x.quadraticCurveTo(hx+hr*.16,hy+hr*.58,hx+hr*.3,hy+hr*.5);
+  x.stroke();
+  x.restore();
+  x.save();x.globalAlpha=dim;
+  if(sel===i){x.strokeStyle=rgb(g.em);x.lineWidth=2.5;
+    x.beginPath();x.arc(sx,sy-s*.25,s*1.55,0,7);x.stroke();}
+  x.textAlign='center';
+  x.font='700 '+Math.max(10,s*.34)+'px system-ui,sans-serif';
+  x.fillStyle='#e8ecf3';x.fillText(g.n,sx,sy+s*1.42);
+  x.font='500 '+Math.max(8,s*.25)+'px system-ui,sans-serif';
+  x.fillStyle=rgb(g.em);x.fillText(g.part.toUpperCase(),sx,sy+s*1.72);
+  x.restore();
+}
+function draw2d(t){
+  var dpr=Math.min(window.devicePixelRatio||1,2);
+  var w=c2.clientWidth||window.innerWidth,h=c2.clientHeight||window.innerHeight;
+  if(c2.width!==Math.round(w*dpr)||c2.height!==Math.round(h*dpr)){
+    c2.width=Math.round(w*dpr);c2.height=Math.round(h*dpr);}
+  var x=x2;x.setTransform(dpr,0,0,dpr,0,0);
+  var bg=x.createLinearGradient(0,0,0,h);
+  bg.addColorStop(0,'#11182a');bg.addColorStop(.6,'#0b0e14');bg.addColorStop(1,'#070a10');
+  x.fillStyle=bg;x.fillRect(0,0,w,h);
+  var panelH=($('panel')&&$('panel').offsetHeight)||0;
+  var avail=Math.max(180,h-panelH),cx=w/2,ground=avail*.94;
+  var scale=Math.min(w/12.6,avail/10.6);
+  x.canvas._cx=cx;
+  x.strokeStyle='rgba(120,150,200,.16)';x.lineWidth=1;
+  for(var gy=0;gy<=5;gy++){var yy=ground-gy*scale*1.7;
+    x.beginPath();x.moveTo(0,yy);x.lineTo(w,yy);x.stroke();}
+  x.strokeStyle='rgba(232,184,74,'+(.3*(1-ss(0,.5,p)))+')';x.lineWidth=1.6;
+  x.beginPath();x.ellipse(cx,ground-1.2*scale,5*scale,1.15*scale,0,0,7);x.stroke();
+  var ps=[0,1,2,3,4].map(function(i){return pose(i,t);});
+  var scr2=ps.map(function(pp,i){
+    var m=ss(W[i][0],W[i][1],p),sc=lerp(1,F[i].s,m);
+    var depth=1/(1+Math.max(0,pp.pos[2]+4)*.035);
+    return {i:i,m:m,sx:cx+pp.pos[0]*scale,
+      sy:ground-pp.pos[1]*scale+pp.pos[2]*scale*.16,
+      s:scale*.92*sc*depth,z:pp.pos[2]};
+  });
+  scr=[];scr2.forEach(function(q){scr[q.i]=[q.sx,q.sy,q.s*1.5];});
+  var lk=ss(.83,.96,p);
+  if(lk>.01){
+    x.save();x.globalAlpha=lk;
+    x.strokeStyle='rgba(255,204,64,.85)';x.lineWidth=2.5;
+    x.beginPath();
+    [4,0,2,1,3].forEach(function(i,j){
+      if(j===0)x.moveTo(scr2[i].sx,scr2[i].sy);
+      else x.lineTo(scr2[i].sx,scr2[i].sy);});
+    x.stroke();
+    x.font='800 '+Math.max(13,scale*.5)+'px system-ui,sans-serif';
+    x.textAlign='center';x.fillStyle='#ffcc40';
+    x.fillText('KATORDI',cx,Math.max(24,scr2[4].sy-scale*2.1));
+    x.restore();
+  }
+  scr2.slice().sort(function(a,b){return a.z-b.z;}).forEach(function(q){
+    lion(x,q.sx,q.sy,q.s,G[q.i],q.i,t,q.m);
+  });
+}
+function fallbackFrame(ts){
+  requestAnimationFrame(frame);
+  var t=ts/1000,dt=last2?Math.min(.05,t-last2):0;last2=t;
+  if(!elig())pT=0;
+  if(!drag){p+=Math.sign(pT-p)*Math.min(Math.abs(pT-p),dt/KD.timeline.duration_s);
+    $('sl').value=Math.round(p*1000);}
+  if(x2){try{draw2d(t);}catch(e){}}
+  var st=!elig()?(p>0?'DEGRADED':'LOCKED: all 5 guardians must be owned to form Katordi')
+    :p<=0?'SEPARATE':p>=1?'KATORDI ACTIVE':pT>p?'ASSEMBLING':'DISASSEMBLING';
+  $('st').textContent=STATUS+' | '+st+' | p='+p.toFixed(2);
+}
+})();
+/* END GENERATED 2D FALLBACK */
+try{ui()}catch(e){var _s=$('st');if(_s&&!_s.textContent)_s.textContent='Viewer UI error \u2014 status unavailable'}try{if(init())requestAnimationFrame(frame)}catch(e){$('st').textContent='2D fallback \u2014 WebGL unavailable in this browser'}
 </script></body></html>

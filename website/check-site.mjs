@@ -130,6 +130,9 @@ const checks=[
  ['guardians embeds prototype v2.1 srcdoc',idx.includes('BEGIN GENERATED GUARDIANS VIEWER SRCDOC')
    &&idx.includes('id="g-viewer"')&&idx.includes('href="prototype-v2.1.html?focus=forge"')
    &&existsSync(new URL('./prototype-v2.1.html',import.meta.url))],
+ ['lion viewers carry generated 2D fallback (no blank mobile render)',
+   srcdocs.filter(d=>d===viewer).every(d=>d.includes('BEGIN GENERATED 2D FALLBACK')
+     &&d.includes('2D fallback')&&d.includes('webglcontextlost'))],
  ['guardians selectable lion breakdown',(()=>{const p=idx.slice(idx.indexOf('id="panel-guardians"'),idx.indexOf('id="panel-katordi"'));
    return ['forge','sentinel','pulse','nexus','sovereign'].every(id=>p.includes('data-lion-select="'+id+'"'))
    &&p.includes('id="g-detail"')&&p.includes('aria-live="polite"')
