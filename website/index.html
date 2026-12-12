@@ -1,7 +1,7 @@
 <!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data:; frame-src 'self'; connect-src 'self' https:; base-uri 'none'">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="description" content="8IE8IE Engine — A.I.E. portal home for KAT Five Guardians and Katordi. Explorer, mempool, ordinals, runes, inscriptions, Forge etcher, marketplace, Royal Command Center. RTBNXH.">
+<meta name="description" content="8IE8IE Engine — 8IE8IE portal home for KAT Five Guardians and Katordi. Explorer, mempool, ordinals, runes, inscriptions, Forge etcher, marketplace, Royal Command Center. RTBNXH.">
 <title>8IE8IE Engine — KAT Five Guardians · Katordi · RTBNXH</title>
 <style>
 :root{--bg:#07090f;--fg:#eef1f8;--mut:#9aa5bb;--pn:#101625;--ln:#26304a;--red:#e8323a;--cyan:#25d6e8;--gold:#e8b84a}
@@ -123,7 +123,7 @@ th{color:var(--gold);font-size:12px;letter-spacing:.1em}
 .sovereign-strip{display:flex;gap:10px;align-items:center;background:linear-gradient(90deg,rgba(232,184,74,.16),rgba(232,50,58,.14));border:1px solid var(--gold);border-radius:12px;padding:12px 14px;margin-top:18px;font-size:14px}
 .sovereign-strip b{color:var(--gold);letter-spacing:.08em}
 
-/* Overview/Home — gold hero + ecosystem cards, KAT/RTBNXH/A.I.E. branding */
+/* Overview/Home — gold hero + ecosystem cards, KAT/RTBNXH/8IE8IE branding */
 .home{background:radial-gradient(700px 420px at 15% 0,rgba(240,160,32,.20),transparent),#050505;border:1px solid #241a08;border-radius:20px;padding:16px 16px 20px;margin-top:6px}
 .hm-top{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 .hm-mark{flex:0 0 44px;width:44px;height:44px;border-radius:12px;background:linear-gradient(135deg,#f5c04a,#e8323a);display:grid;place-items:center;font-weight:900;font-size:22px;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.55)}
@@ -171,6 +171,70 @@ th{color:var(--gold);font-size:12px;letter-spacing:.1em}
 .bottomnav button{background:transparent;border:0;color:var(--mut);font:inherit;font-size:12px;font-weight:700;padding:8px 2px 10px;cursor:pointer;display:grid;gap:2px;justify-items:center}
 .bottomnav button .ic{font-size:20px;line-height:1}
 .bottomnav button[aria-current=true]{color:var(--gold)}
+
+/* Forge tab — inscribe/etch layout, KAT/RTBNXH branding */
+.fg{background:#050505;border:1px solid #241a08;border-radius:20px;padding:16px;margin-top:6px}
+.fg-banner{font-size:17px;line-height:1.45}.fg-banner .bat{color:var(--gold)}
+.fg-activate{display:block;background:none;border:0;color:#f5a623;font:inherit;font-weight:800;font-size:19px;padding:10px 0 2px;cursor:pointer;text-align:left}
+.fg-subtabs{display:flex;gap:26px;overflow-x:auto;border-bottom:1px solid #2a2a2a;margin-top:14px;scrollbar-width:none}
+.fg-subtabs::-webkit-scrollbar{display:none}
+.fg-subtabs button{flex:0 0 auto;background:none;border:0;border-bottom:3px solid transparent;color:#d7dce8;font:inherit;font-size:20px;font-weight:700;padding:12px 2px;cursor:pointer;white-space:nowrap}
+.fg-subtabs button[aria-selected=true]{color:#f5a623;border-bottom-color:#f5a623}
+.fg-panel{padding-top:18px}.fg-panel[hidden],.fg-mode[hidden]{display:none}
+.fg-chips{display:flex;gap:10px;overflow-x:auto;padding-bottom:4px;scrollbar-width:none}
+.fg-chips::-webkit-scrollbar{display:none}
+.fg-chips button{flex:0 0 auto;background:#171717;border:1px solid #3a3a3a;color:#c9cfdd;border-radius:10px;font:inherit;font-size:18px;padding:12px 20px;cursor:pointer}
+.fg-chips button[aria-pressed=true]{color:#f5a623;border-color:#f5a623;background:#241a08}
+.fg-card{background:#161616;border:1px solid #2c2c2c;border-radius:20px;padding:20px 16px;margin-top:16px}
+.fg-radios{display:flex;justify-content:center;gap:34px;font-size:22px;font-weight:800;flex-wrap:wrap}
+.fg-radios label,.fg-inline-radio{display:flex;align-items:center;gap:10px;color:var(--fg);font-size:18px;font-weight:700}
+.fg-radios input,.fg-inline-radio input{width:24px;height:24px;accent-color:#f5a623}
+.fg-help{color:#9aa5bb;text-align:center;font-size:17px;margin:16px 0}
+.fg textarea.big{min-height:300px;border:1px solid #b97d10;border-radius:18px;background:#0a0a0a;font-size:18px;padding:20px;resize:vertical}
+.fg-next{display:block;width:100%;border:0;border-radius:12px;background:linear-gradient(90deg,#c99a3f,#e07b24);color:#1a1200;font:inherit;font-size:20px;font-weight:900;padding:18px;margin-top:18px;cursor:pointer}
+.fg-warn{color:#e8b84a;font-size:16px;margin-top:16px;line-height:1.45}
+.fg-drop{border:2px dashed #b97d10;border-radius:18px;padding:44px 18px;text-align:center;font-size:22px;line-height:1.5;cursor:pointer;background:#101010}
+.fg-drop small{display:block;color:#9aa5bb;font-size:16px;margin-top:18px}
+.fg-drop input{position:absolute;opacity:0;pointer-events:none}
+.fg-names{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:16px}
+.fg-name{background:#2b2f3a;border:1px solid #3a4052;border-radius:14px;padding:18px;text-align:left;color:#fff;font:inherit;cursor:pointer}
+.fg-name b{font-size:26px;display:block}.fg-name span{display:inline-block;background:rgba(255,255,255,.14);border-radius:8px;padding:5px 10px;margin-top:26px;color:#d7dce8}
+.fg-name.sel{border-color:#f5a623;background:#2e2410}.fg-name.sel b{color:#f5a623}
+.fg-field{margin-top:16px}.fg-field>span{display:block;font-size:17px;font-weight:700;color:#d7dce8;margin-bottom:8px}
+.fg input[type=text],.fg input[type=number],.fg select{background:#0a0a0a;border:1px solid #3a3a3a;border-radius:12px;padding:15px;font-size:17px}
+.fg-slider{display:flex;align-items:center;gap:0;border:1px solid #3a3a3a;border-radius:12px;overflow:hidden}
+.fg-slider .track{flex:1;padding:12px 16px 6px}.fg-slider input[type=range]{width:100%;accent-color:#f5a623;padding:0}
+.fg-slider .ticks{display:flex;justify-content:space-between;color:#9aa5bb;font-size:14px}
+.fg-slider .val{flex:0 0 72px;text-align:center;font-size:20px;font-weight:800;border-left:1px solid #3a3a3a;padding:22px 0}
+.fg-order{display:flex;justify-content:space-between;align-items:center;gap:14px;background:#141414;border:1px solid #2c2c2c;border-radius:18px;padding:20px 16px;margin-top:18px;width:100%;color:var(--fg);font:inherit;text-align:left;cursor:pointer}
+.fg-order b{font-size:21px}.fg-order small{display:block;color:#9aa5bb;font-size:16px;margin-top:4px}
+.fg-rec{background:linear-gradient(160deg,#2e2410,#171106);border:1px solid #6b4d0d;border-radius:14px;padding:16px;margin-top:16px}
+.fg-rec b{color:#f5a623;font-size:19px}.fg-rec .tag{background:#0f766e;color:#fff;border-radius:6px;padding:2px 8px;font-size:13px;margin-left:8px}
+.fg-toggle{display:grid;grid-template-columns:1fr 1fr;background:#101010;border:1px solid #2c2c2c;border-radius:14px;overflow:hidden;margin-top:16px}
+.fg-toggle button{background:transparent;border:0;color:#c9cfdd;font:inherit;font-size:18px;font-weight:800;padding:16px;cursor:pointer}
+.fg-toggle button[aria-pressed=true]{background:#1f1a10;color:#f5a623}
+.fg-grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+@media(max-width:560px){.fg-grid2{grid-template-columns:1fr}.fg-names{grid-template-columns:1fr 1fr}}
+.fg-switch{position:relative;width:58px;height:32px;flex:0 0 58px}.fg-switch input{opacity:0;width:100%;height:100%;position:absolute;margin:0;cursor:pointer}
+.fg-switch i{position:absolute;inset:0;background:#3a3a3a;border-radius:999px;pointer-events:none}
+.fg-switch i::after{content:"";position:absolute;left:4px;top:4px;width:24px;height:24px;border-radius:50%;background:#fff;transition:.15s}
+.fg-switch input:checked+i{background:#f5a623}.fg-switch input:checked+i::after{transform:translateX(26px)}
+.fg-row{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-top:18px;font-size:17px;font-weight:700}
+.fg-filters{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
+.fg-filters .grp{display:flex;border:1px solid #3a3a3a;border-radius:10px;overflow:hidden}
+.fg-filters button{background:#141414;border:0;color:#c9cfdd;font:inherit;font-weight:700;padding:11px 16px;cursor:pointer}
+.fg-filters button[aria-pressed=true]{background:#f5c04a;color:#1a1200}
+.fg-rune-row{display:flex;align-items:center;gap:14px;padding:16px 4px;border-bottom:1px solid #262626}
+.fg-rune-ic{flex:0 0 52px;width:52px;height:52px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#ffb03a,#c2410c);display:grid;place-items:center;font-weight:900;color:#fff}
+.fg-mint{margin-left:auto;background:#f5c04a;border:0;border-radius:9px;color:#1a1200;font:inherit;font-weight:900;padding:11px 20px;cursor:pointer}
+.fg-steps{display:grid;grid-template-columns:1fr 1fr;text-align:center;gap:12px;margin-bottom:8px}
+.fg-steps .num{width:44px;height:44px;border:2px solid #555;border-radius:50%;display:grid;place-items:center;margin:0 auto 8px;font-weight:800;color:#9aa5bb}
+.fg-steps .on .num{border-color:#f5a623;color:#f5a623}.fg-steps .on{color:#fff}.fg-steps div{color:#9aa5bb;font-weight:700}
+.fg-opt{display:flex;gap:16px;align-items:flex-start;background:#1b1b22;border:1px solid #333;border-radius:16px;padding:18px;margin-top:14px;width:100%;color:var(--fg);font:inherit;text-align:left;cursor:pointer}
+.fg-opt[aria-pressed=true]{border-color:#b97d10;background:#241a08}
+.fg-opt b{font-size:19px}.fg-opt p{color:#9aa5bb;margin:6px 0 0}
+.fg-combo{background:#141414;border:1px solid #2c2c2c;border-radius:18px;padding:18px;margin-top:16px}
+.fg-combo h3{margin:0 0 12px;font-size:20px}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style></head><body>
 <header><div class="bar"><div class="logo">8<b>IE</b>8<b>IE</b> ENGINE</div><div class="hstat">REGTEST PROOF · MAINNET NOT LIVE</div></div></header>
@@ -189,7 +253,7 @@ th{color:var(--gold);font-size:12px;letter-spacing:.1em}
 <div class="out" id="hm-connect-out" aria-live="polite" style="margin-top:12px"></div>
 
 <div class="hm-hero">
-<h1>A.I.E. Engine</h1>
+<h1>8IE8IE Engine</h1>
 <div class="tag">Home for your KAT assets</div>
 <div class="hm-checks">
 <div><span class="ck" aria-hidden="true">&#10003;</span><span>Ordinals, Runes &amp; Inscriptions support.</span></div>
@@ -276,7 +340,7 @@ th{color:var(--gold);font-size:12px;letter-spacing:.1em}
 <div class="card"><h3>Sovereign Minting</h3><p>Fair distribution or controlled pre-mine, tracked transparently on the UTXO base layer.</p></div>
 </div>
 <p class="sub" style="margin-top:14px">No return promises. No listing claims. Build functional technology that lasts. <a href="https://github.com/RTBNXH/KAT-Five-Guardians">GitHub repo</a></p>
-<div class="foot">Pioneer &amp; Creator: DeWayn Blaze · Next Hustle since 1997<br>8IE8IE Engine is the A.I.E. portal home until the traditional KAT website. Monitoring and visualization layer — not a consensus security guarantee.</div>
+<div class="foot">Pioneer &amp; Creator: DeWayn Blaze · Next Hustle since 1997<br>8IE8IE Engine is the 8IE8IE portal home until the traditional KAT website. Monitoring and visualization layer — not a consensus security guarantee.</div>
 </div>
 </section>
 
@@ -460,22 +524,162 @@ Visual assembly: try it in the Inscriptions tab viewer.</div>
 
 <section class="panel" role="tabpanel" id="panel-forge" aria-labelledby="tab-forge" hidden>
 <h2><span>FORGE</span> — etch &amp; inscribe</h2>
-<p class="sub">Prepare a rune etching or inscription. This is preparation only: <strong>signing is NOT_AUTHORIZED</strong>, nothing is broadcast, and no fake success is shown. FORGE capability: UNAVAILABLE until the King authorizes a signing workflow.</p>
-<form class="forge" id="forge-form">
-<label>Creation type
-<select name="type"><option value="rune">Rune etching</option><option value="inscription">Inscription</option><option value="audio-svg">Audio SVG session file</option></select></label>
-<label>Name<input name="name" autocomplete="off" placeholder="e.g. KILLAH•AUDIO•TOOLS"></label>
-<label>Symbol<input name="symbol" maxlength="4" autocomplete="off" placeholder="e.g. KAT"></label>
-<label>Total supply<input name="supply" inputmode="numeric" autocomplete="off" placeholder="e.g. 21000000"></label>
+<div class="fg">
+<div class="fg-banner"><span class="bat" aria-hidden="true">&#9889;</span> Activate FORGE tracking to follow your mint activity. Confirmed orders will charge it — when a signing workflow is authorized.</div>
+<button class="fg-activate" type="button" data-fg-note="FORGE tracking: UNAVAILABLE — no public gateway or signing workflow is authorized yet. Nothing was activated.">Activate Now</button>
+
+<div class="fg-subtabs" role="tablist" aria-label="Forge modes">
+<button type="button" role="tab" data-fgmode="ordinals" aria-selected="true">Ordinals</button>
+<button type="button" role="tab" data-fgmode="runes" aria-selected="false">Runes</button>
+<button type="button" role="tab" data-fgmode="audio" aria-selected="false">Audio SVG</button>
+<button type="button" role="tab" data-fgmode="multi" aria-selected="false">Multi-Mint</button>
+</div>
+
+<div class="fg-panel" data-fgpanel="ordinals">
+<div class="fg-chips" role="group" aria-label="Ordinal inscription type">
+<button type="button" data-ordmode="text" aria-pressed="true">Text</button>
+<button type="button" data-ordmode="files" aria-pressed="false">Files</button>
+<button type="button" data-ordmode="names" aria-pressed="false">Names</button>
+<button type="button" data-ordmode="delegate" aria-pressed="false">Delegate</button>
+<button type="button" data-ordmode="gallery" aria-pressed="false">Gallery</button>
+</div>
+
+<form class="fg-mode fg-card" data-ordpanel="text" data-kind="Ordinal text inscription">
+<div class="fg-radios">
+<label><input type="radio" name="bulk" value="single" checked> Single</label>
+<label><input type="radio" name="bulk" value="bulk"> Bulk</label>
+</div>
+<p class="fg-help">If single, we will inscribe exactly what is there.</p>
+<textarea class="big" name="text" data-req="Text" placeholder="any text here" aria-label="Inscription text"></textarea>
+<button class="fg-next" type="submit">Next</button>
+<p class="fg-warn">&#9888; Don&rsquo;t mint rune or token JSON in the <strong>text tab</strong> to avoid invalid inscriptions. Etch runes in the <strong>Runes tab</strong>. KAT inscription cap: 65 KB — lean is the moat.</p>
+</form>
+
+<form class="fg-mode fg-card" data-ordpanel="files" data-kind="Ordinal file inscription" hidden>
+<label class="fg-drop"><input type="file" id="fg-file" name="file">Drag and drop your files here, or click to select files
+<small>.jpg, .webp, .png, .gif, .txt, .svg, .mp3, .wav, .mp4 (h264), .html + more!</small></label>
+<p class="fg-help" id="fg-file-info">File is read locally for name/size only — nothing is uploaded. 65 KB cap warning: files over 65,536 bytes exceed the KAT inscription limit.</p>
+<button class="fg-next" type="submit">Next</button>
+</form>
+
+<div class="fg-mode" data-ordpanel="names" hidden>
+<div class="fg-names" id="fg-names"></div>
+<p class="fg-help">Name availability: UNKNOWN — no public gateway. Cards are preparation shortcuts, not ownership claims.</p>
+</div>
+
+<form class="fg-mode fg-card" data-ordpanel="delegate" data-kind="Delegate inscription" hidden>
+<label class="fg-field"><span>Set Inscription ID</span><input type="text" name="inscriptionId" data-req="Inscription ID" placeholder="Enter inscription id" autocomplete="off"></label>
+<div class="fg-field"><span>Repeat Mint</span>
+<div class="fg-slider"><div class="track"><input type="range" name="repeat" min="1" max="1000" value="1" data-slider aria-label="Repeat mint count"><div class="ticks"><span>0</span><span>250</span><span>500</span><span>750</span><span>1,000</span></div></div><div class="val" data-sliderval>1</div></div></div>
+<button class="fg-next" type="submit">Next</button>
+</form>
+
+<form class="fg-mode fg-card" data-ordpanel="gallery" data-kind="Gallery inscription" hidden>
+<div class="fg-steps"><div class="on"><div class="num">1</div>Add Gallery Data</div><div><div class="num">2</div>Review &amp; Inscribe</div></div>
+<h3>Add Gallery Data</h3>
+<p class="sub">Choose how you want to add inscription IDs and traits to your gallery.</p>
+<button class="fg-opt" type="button" data-gallery="Upload JSON Files" aria-pressed="true"><span aria-hidden="true">&#128196;</span><span><b>Upload JSON Files</b><p>Import gallery data using JSON files. Max size: 10 MB. Supports [&quot;txid&hellip;i0&quot;] or [{&quot;inscriptionId&quot;:&quot;txid&hellip;i0&quot;,&quot;traits&quot;:{&hellip;}}]. Upload Single File / Upload Two Files.</p></span></button>
+<button class="fg-opt" type="button" data-gallery="Paste Inscription IDs" aria-pressed="false"><span aria-hidden="true">&#128221;</span><span><b>Paste Inscription IDs</b><p>Manually paste inscription IDs, one per line or separated by commas.</p></span></button>
+<button class="fg-opt" type="button" data-gallery="KAT Market Collection" aria-pressed="false"><span aria-hidden="true">K</span><span><b>KAT Market Collection</b><p>Import your collection directly from KAT Marketplace — UNAVAILABLE until the marketplace API is deployed.</p></span></button>
+<label class="fg-field"><span>Gallery data / inscription IDs</span><textarea name="galleryData" rows="4" placeholder="Paste IDs or JSON here (prepared locally only)"></textarea></label>
+<button class="fg-next" type="submit">Continue to Review</button>
+</form>
+</div>
+
+<div class="fg-panel" data-fgpanel="runes" hidden>
+<div class="fg-rec"><b>&#9776; Multi-Mint</b><span class="tag">Recommend</span><p>Mint Runes with inscriptions together — lower fees, fewer steps. <button class="fg-activate" type="button" data-fg-goto="multi" style="display:inline;padding:0;font-size:16px">Mint Now &rarr;</button></p></div>
+<div class="fg-toggle" role="group" aria-label="Runes mint or etch">
+<button type="button" data-runesmode="mint" aria-pressed="true">Mint</button>
+<button type="button" data-runesmode="etch" aria-pressed="false">Etch</button>
+</div>
+
+<form class="fg-mode fg-card" data-runespanel="mint" data-kind="Rune mint">
+<p>Phase: <strong style="color:#f5a623">UNKNOWN on KAT</strong> — name-length phases are a Bitcoin Runes rule; KAT phase rules are not verified here, so no countdown is invented.</p>
+<p class="sub">Progress will be shown here once a Rune (Ticker) name is entered below and a gateway is connected.</p>
+<label class="fg-field"><span>Rune / Rune Id</span><input type="text" name="rune" data-req="Rune" placeholder="RTBNXH•GENESIS or 1:0" autocomplete="off"></label>
+<div class="fg-field"><span>Repeat Mint</span>
+<div class="fg-slider"><div class="track"><input type="range" name="repeat" min="1" max="1000" value="1" data-slider aria-label="Repeat mint count"><div class="ticks"><span>0</span><span>250</span><span>500</span><span>750</span><span>1,000</span></div></div><div class="val" data-sliderval>1</div></div></div>
+<button class="fg-next" type="submit">Next</button>
+</form>
+
+<form class="fg-mode fg-card" data-runespanel="etch" data-kind="Rune etching" hidden>
+<p>Phase: <strong style="color:#f5a623">UNKNOWN on KAT</strong> — no invented charset countdown.</p>
+<label class="fg-field"><span>Rune</span><input type="text" name="name" data-req="Rune name" placeholder="Enter 'AAAAA•AAAAA•AAAAA' or 'BBBBB BB…'" autocomplete="off"></label>
+<div class="fg-grid2">
+<label class="fg-field"><span>Symbol (optional)</span><input type="text" name="symbol" maxlength="4" placeholder="the symbol of the rune" autocomplete="off"></label>
+<label class="fg-field"><span>Premine (optional)</span><input type="number" name="premine" min="0" value="0" placeholder="the premine amount" data-supply></label>
+</div>
+<div class="fg-row"><span>Mintable</span><span class="fg-switch"><input type="checkbox" name="mintable" checked aria-label="Mintable"><i></i></span><span style="margin-left:auto;color:#9aa5bb">&#9660; Advanced</span></div>
+<div class="fg-grid2">
+<label class="fg-field"><span>Amount</span><input type="number" name="amount" min="0" value="0" data-supply></label>
+<label class="fg-field"><span>Cap</span><input type="number" name="cap" min="0" value="0" data-supply></label>
+</div>
+<p style="font-size:18px">Max supply: <strong id="fg-maxsupply" style="color:#f5a623">0</strong></p>
 <fieldset><legend>Allocation — deployer chooses</legend>
 <label class="radio"><input type="radio" name="alloc" value="fair" checked><span><strong>Fair mint</strong> — deployer controls the parent, remaining supply first-come, first-served.</span></label>
 <label class="radio"><input type="radio" name="alloc" value="premine"><span><strong>Pre-mine / reserve</strong> — controlled allocation, tracked transparently on-chain.</span></label>
 </fieldset>
-<label>Metadata / description<textarea name="meta" rows="3" placeholder="What is this piece? Who made it?"></textarea></label>
-<div class="mono">Fee estimate: UNAVAILABLE — no verified gateway connected. Fees are shown from real data or not at all.</div>
-<button class="btn hot" type="submit">Prepare creation</button>
-<div class="out" aria-live="polite"></div>
+<div class="fg-row"><span>With Logo</span>
+<label class="fg-inline-radio"><input type="radio" name="logo" value="none" checked> None</label>
+<label class="fg-inline-radio"><input type="radio" name="logo" value="text"> Text</label>
+<label class="fg-inline-radio"><input type="radio" name="logo" value="file"> File</label></div>
+<button class="fg-next" type="submit">Next</button>
 </form>
+
+<div class="fg-card">
+<label class="fg-field" style="margin-top:0"><span class="sr" hidden>Search runes</span><input type="text" id="fg-rune-search" placeholder="&#128269; Search runes" aria-label="Search runes"></label>
+<div class="fg-filters">
+<div class="grp" role="group" aria-label="Rune status filter">
+<button type="button" data-rfilter aria-pressed="false">All</button>
+<button type="button" data-rfilter aria-pressed="true">Mintable</button>
+<button type="button" data-rfilter aria-pressed="false">Finished</button></div>
+<div class="grp" role="group" aria-label="Rune time filter">
+<button type="button" data-rtime aria-pressed="false">1h</button>
+<button type="button" data-rtime aria-pressed="true">6h</button>
+<button type="button" data-rtime aria-pressed="false">24h</button></div>
+</div>
+<div class="fg-rune-row"><div class="fg-rune-ic" aria-hidden="true">R</div><div><strong>RTBNXH•GENESIS</strong><div style="color:#9aa5bb">1:0 · regtest proof 2026-12-12</div></div>
+<button class="fg-mint" type="button" data-fg-note="Mint RTBNXH•GENESIS: UNAVAILABLE — signing NOT_AUTHORIZED and no public gateway. No order was created.">Mint</button></div>
+<p class="fg-help" style="margin:12px 0 0">&lsaquo; <strong style="color:#f5a623">1</strong> / 1 &rsaquo; · Only verified proof runes are listed — no invented market.</p>
+</div>
+</div>
+
+<div class="fg-panel" data-fgpanel="audio" hidden>
+<form class="fg-card" data-kind="Audio SVG session inscription" style="margin-top:0">
+<h3 style="margin-top:0">Audio SVG session file</h3>
+<p class="sub">Standardized template: session audio + embedded metadata, prepared for the ledger. Signing NOT_AUTHORIZED.</p>
+<label class="fg-field"><span>Session title</span><input type="text" name="title" data-req="Session title" placeholder="e.g. Killah session 01" autocomplete="off"></label>
+<label class="fg-field"><span>Artist</span><input type="text" name="artist" placeholder="DeWayn Blaze" autocomplete="off"></label>
+<label class="fg-field"><span>Audio file</span><input type="file" name="audioFile" accept=".mp3,.wav,.svg"></label>
+<p class="fg-help">Read locally for name/size only. 65 KB cap warning applies to the final inscription payload.</p>
+<button class="fg-next" type="submit">Next</button>
+</form>
+</div>
+
+<div class="fg-panel" data-fgpanel="multi" hidden>
+<div class="fg-chips"><button type="button" aria-pressed="true">Runes + Inscriptions</button><button type="button" aria-pressed="false" data-fg-note="Audio SVG multi-mint: preparation only, signing NOT_AUTHORIZED.">Runes + Audio SVG</button></div>
+<form data-kind="Multi-mint">
+<div class="fg-combo"><h3>&#9638; Runes</h3>
+<label class="fg-field" style="margin-top:0"><span>Rune</span><select name="multiRune"><option>RTBNXH•GENESIS</option></select></label>
+<p>Rune ID: <strong style="float:right">1:0</strong></p>
+<p>Mint Progress: <strong style="float:right">UNKNOWN</strong></p>
+<button class="fg-activate" type="button" data-goto="runes" style="font-size:16px">View in Runes tab &gt;</button></div>
+<div class="fg-combo"><h3>&#11042; Inscriptions</h3>
+<label class="fg-field" style="margin-top:0"><span>Inscription</span><select name="multiInscription"><option>Five Guardians viewer (4,529 B)</option></select></label>
+<p>Inscription ID: <strong style="float:right">UNAVAILABLE</strong></p>
+<p>Mint Progress: <strong style="float:right">UNKNOWN</strong></p>
+<button class="fg-activate" type="button" data-goto="inscriptions" style="font-size:16px">View in Inscriptions tab &gt;</button></div>
+<div class="fg-card"><div class="fg-field" style="margin-top:0"><span>Repeat Mint</span>
+<div class="fg-slider"><div class="track"><input type="range" name="repeat" min="1" max="1000" value="1" data-slider aria-label="Repeat mint count"><div class="ticks"><span>0</span><span>250</span><span>500</span><span>750</span><span>1,000</span></div></div><div class="val" data-sliderval>1</div></div></div>
+<button class="fg-next" type="submit">Next</button></div>
+</form>
+</div>
+
+<div class="out" id="fg-out" aria-live="polite" style="margin-top:18px"></div>
+<button class="fg-order" type="button" data-fg-note="Order History: UNAVAILABLE — no orders exist here and no signing workflow is authorized. Local preparations are summarized above only.">
+<span><b>&#128339; Order History</b><small>Local &amp; My Orders · Past 2 months</small></span><span aria-hidden="true" style="font-size:26px">&rsaquo;</span></button>
+<p class="sub" style="margin-top:16px">Preparation only: <strong>signing is NOT_AUTHORIZED</strong>, nothing is broadcast, no orders are created, and no fake success is shown. FORGE capability: UNAVAILABLE until the King authorizes a signing workflow. Fee estimate: UNAVAILABLE — no verified gateway connected.</p>
+</div>
 </section>
 
 <section class="panel" role="tabpanel" id="panel-marketplace" aria-labelledby="tab-marketplace" hidden>
@@ -568,19 +772,117 @@ document.querySelectorAll("form[data-lookup]").forEach(function(f){
     out.textContent=f.getAttribute("data-lookup")+" lookup: UNAVAILABLE\nQuery: "+q+"\nReason: public read-only gateway not deployed yet. No result is invented. Local regtest proof 2026-12-12 is in the repo.";
   });
 });
-// Forge preparation: validates and summarizes only. No signing, no broadcast.
-document.getElementById("forge-form").addEventListener("submit",function(e){
-  e.preventDefault();
-  var f=e.target,out=f.querySelector(".out");
-  var name=f.name.value.trim(),supply=f.supply.value.trim();
-  if(!name){out.textContent="Preparation incomplete: name is required.";return;}
-  if(supply&&!/^[0-9]+$/.test(supply)){out.textContent="Preparation incomplete: supply must be a whole number.";return;}
-  out.textContent="PREPARED (not etched, not inscribed, not broadcast)\n"+
-    "Type: "+f.type.value+"\nName: "+name+"\nSymbol: "+(f.symbol.value.trim()||"—")+
-    "\nSupply: "+(supply||"—")+"\nAllocation: "+f.alloc.value+
-    "\nFee estimate: UNAVAILABLE (no verified gateway)"+
-    "\nSigning: NOT_AUTHORIZED — a signing workflow must be authorized by the King before anything is created on-chain.";
-});
+
+// Forge inscribe/etch: mode switching + prepare-only validation. No signing.
+(function(){
+  var out=document.getElementById("fg-out");if(!out)return;
+  function note(t){out.textContent=t;}
+  function wire(attr,panelAttr){
+    document.querySelectorAll("["+attr+"]").forEach(function(b){
+      b.addEventListener("click",function(){
+        var v=b.getAttribute(attr);
+        document.querySelectorAll("["+attr+"]").forEach(function(x){
+          if(attr==="data-fgmode")x.setAttribute("aria-selected",x===b?"true":"false");
+          else x.setAttribute("aria-pressed",x===b?"true":"false");
+        });
+        document.querySelectorAll("["+panelAttr+"]").forEach(function(pn){
+          pn.hidden=pn.getAttribute(panelAttr)!==v;
+        });
+      });
+    });
+  }
+  wire("data-fgmode","data-fgpanel");
+  wire("data-ordmode","data-ordpanel");
+  wire("data-runesmode","data-runespanel");
+  document.querySelectorAll("[data-fg-goto]").forEach(function(b){
+    b.addEventListener("click",function(){
+      document.querySelector('[data-fgmode="'+b.getAttribute("data-fg-goto")+'"]').click();
+    });
+  });
+  document.querySelectorAll("[data-fg-note]").forEach(function(b){
+    b.addEventListener("click",function(){note(b.getAttribute("data-fg-note"));});
+  });
+  // Name cards
+  var names=["kat","rtbnxh","forge","sentinel","pulse","nexus","sovereign","katordi"];
+  var grid=document.getElementById("fg-names");
+  names.forEach(function(n,i){
+    var b=document.createElement("button");b.type="button";b.className="fg-name"+(i===0?" sel":"");
+    var t=document.createElement("b");t.textContent=n;
+    var d=document.createElement("span");d.textContent="\u{1F310} View details";
+    b.appendChild(t);b.appendChild(d);
+    b.addEventListener("click",function(){
+      grid.querySelectorAll(".fg-name").forEach(function(x){x.classList.toggle("sel",x===b);});
+      note("Name: "+n+"\nAvailability: UNKNOWN — no public gateway.\nPreparation only. Signing: NOT_AUTHORIZED. No claim was made.");
+    });
+    grid.appendChild(b);
+  });
+  // Sliders
+  document.querySelectorAll("[data-slider]").forEach(function(r){
+    var val=r.closest(".fg-slider").querySelector("[data-sliderval]");
+    r.addEventListener("input",function(){val.textContent=r.value;});
+  });
+  // File local read: name/size only, 65KB cap warning
+  var file=document.getElementById("fg-file"),info=document.getElementById("fg-file-info");
+  if(file)file.addEventListener("change",function(){
+    var f=file.files&&file.files[0];if(!f)return;
+    info.textContent=f.name+" · "+f.size.toLocaleString()+" bytes · read locally only, nothing uploaded."+
+      (f.size>65536?" WARNING: over the 65 KB (65,536 byte) KAT inscription cap.":" Within the 65 KB cap.");
+  });
+  // Gallery option select
+  var galleryChoice="Upload JSON Files";
+  document.querySelectorAll("[data-gallery]").forEach(function(b){
+    b.addEventListener("click",function(){
+      galleryChoice=b.getAttribute("data-gallery");
+      document.querySelectorAll("[data-gallery]").forEach(function(x){
+        x.setAttribute("aria-pressed",x===b?"true":"false");});
+    });
+  });
+  // Filter chips toggle
+  ["data-rfilter","data-rtime"].forEach(function(a){
+    document.querySelectorAll("["+a+"]").forEach(function(b){
+      b.addEventListener("click",function(){
+        document.querySelectorAll("["+a+"]").forEach(function(x){
+          x.setAttribute("aria-pressed",x===b?"true":"false");});
+        note("Filter: "+b.textContent+" — list shows verified proof runes only; live filtering UNAVAILABLE without a gateway.");
+      });
+    });
+  });
+  var search=document.getElementById("fg-rune-search");
+  if(search)search.addEventListener("change",function(){
+    note("Rune search: UNAVAILABLE\nQuery: "+search.value.trim()+"\nNo result is invented. Verified proof: RTBNXH\u2022GENESIS 1:0 (regtest 2026-12-12).");
+  });
+  // Max supply = premine + amount * cap
+  function supply(){
+    var f=document.querySelector('[data-runespanel="etch"]');if(!f)return;
+    var n=function(k){return Math.max(0,parseInt(f[k].value,10)||0);};
+    document.getElementById("fg-maxsupply").textContent=(n("premine")+n("amount")*n("cap")).toLocaleString();
+  }
+  document.querySelectorAll("[data-supply]").forEach(function(i){i.addEventListener("input",supply);});
+  supply();
+  // All Forge forms: validate + summarize only
+  document.querySelectorAll("#panel-forge form").forEach(function(f){
+    f.addEventListener("submit",function(e){
+      e.preventDefault();
+      var missing=[];
+      f.querySelectorAll("[data-req]").forEach(function(i){
+        if(!i.value.trim())missing.push(i.getAttribute("data-req"));});
+      if(f.getAttribute("data-ordpanel")==="files"&&!(file&&file.files&&file.files[0]))
+        missing.push("File");
+      if(missing.length){note("Preparation incomplete: "+missing.join(", ")+" required.");return;}
+      var lines=["PREPARED (not etched, not inscribed, not broadcast, no order created)",
+        "Kind: "+f.getAttribute("data-kind")];
+      new FormData(f).forEach(function(v,k){
+        if(v instanceof File){if(v.name)lines.push(k+": "+v.name+" ("+v.size.toLocaleString()+" bytes, local only)");}
+        else if(String(v).trim())lines.push(k+": "+String(v).trim().slice(0,200));
+      });
+      if(f.getAttribute("data-ordpanel")==="gallery")lines.push("Gallery method: "+galleryChoice);
+      lines.push("Fee estimate: UNAVAILABLE (no verified gateway)");
+      lines.push("Signing: NOT_AUTHORIZED — the King must authorize a signing workflow before anything is created on-chain.");
+      note(lines.join("\n"));
+    });
+  });
+})();
+
 
 
 // Explorer chart area: honest no-market state, never a fake price line.
