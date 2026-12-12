@@ -14,11 +14,20 @@ Canonical metadata (DeWayn, 2026-12-12):
   (id↔part, fusion order/windows, palette hex↔rgb, model status coupling,
   Katordi timeline/sockets/abilities/emblem).
 - Render projection: `src/katordi-loader.js` (`loadMeta`, DeWayn
-  2026-12-12, minimally hardened) — embedded in the prototype page;
+  2026-12-12, hardened) — embedded in the prototype page;
   invalid metadata returns errors and rendering stops. It projects
   G/W/F for the renderer. Full validity remains schema + semantic layer;
   the loader alone is not stricter overall (it does not check rig,
-  ability, inscription, or model fields).
+  ability, inscription, or model fields). Unknown keys are rejected
+  everywhere except inside `extensions` (any level), which stays open.
+  Part binding is the named `PART_BINDING` table at the top of the
+  loader, versioned with schema 1.1.0 (forge=right_arm,
+  sentinel=left_arm, pulse=torso, nexus=hips_legs, sovereign=head):
+  rearranging the fusion layout requires changing that table and
+  `data/guardians.schema.json` together, with a `schema_version` bump.
+  The loader also cross-checks `fusion.socket`/`docks_to` against
+  `combined_form.sockets` and requires `fusion.order` unique 1..5
+  matching docking-window start order.
 - Runtime placeholder contract: `src/asset-contract.js` (attachment points
   forge=right-arm, sentinel=left-arm, pulse=torso, nexus=hips-legs,
   sovereign=head; metadata `part` uses underscores: `right_arm`, etc.).
@@ -64,6 +73,21 @@ bindings, missing Katordi sockets, and bad emblem anchors that
 `src/katordi-loader.js` (hardened) rejects; G/W/F projection is
 identical. Zero external dependencies. 26,179 B is inside both
 the 65 KB cap and the 365 KB mention.
+
+Prototype v2.1 (`prototype-v2.1.html`, 34,734 B raw / 12,404 B gzip,
++8,555 B vs v2) supersedes v2's embedded loader: behavior changed,
+data did not. Embedded metadata JSON bytes are identical to v2
+(canonical hash — sorted keys, `separators=(',',':')` —
+`535e8a535a3419517e08af5d518100c8b73e3ccef2bf0312944189ed9ef0298f`,
+same as `data/guardians.json`). The embedded loader is generated
+verbatim from `src/katordi-loader.js` by `tools/build-prototype.mjs`
+between GENERATED LOADER markers — single source of truth, never
+hand-edit the embedded copy; regeneration is deterministic and
+idempotent (rebuilding from v2 or from v2.1 yields identical bytes).
+The +8,555 B delta is the full hardened source (comments and Node
+CLI included) replacing the pre-hardening embedded original, not
+only the new checks. Still inside both the 65 KB cap and the
+365 KB figure; cap unchanged pending owner decision.
 
 ## Notes
 

@@ -331,6 +331,31 @@ th{color:var(--gold);font-size:12px;letter-spacing:.1em}
 .ix-strip{margin-top:16px;border:1px solid #274b43;background:#0d1b18;border-radius:12px;padding:13px 15px;color:#cfe8df;line-height:1.5}
 .ix-strip b{color:#2fbf8f;letter-spacing:.08em}
 @media(max-width:560px){.ix{padding:12px}.ix-grid{gap:6px}.ix-cap{font-size:9px;padding:16px 5px 5px}.ix-tag{font-size:7px}.ix-logo{font-size:23px}.ix-icon{width:34px;height:34px}}
+
+/* Five Lions presence — placeholder art from metadata palette; final models by DeWayn */
+.lion-strip{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin:18px 0 6px}
+.lion-card{background:linear-gradient(165deg,#171b26,#0c0f16);border:1px solid #2c3446;border-top:3px solid var(--glow);border-radius:14px;padding:12px 4px 10px;color:#e8ecf3;cursor:pointer;text-align:center;font:inherit}
+.lion-card:hover,.lion-card:focus-visible{border-color:var(--glow);outline:none}
+.lion-face{position:relative;display:block;width:54px;height:54px;margin:0 auto 8px}
+.lion-mane{position:absolute;inset:0;border-radius:50%;background:conic-gradient(from 0deg,var(--lion),var(--glow),var(--lion),var(--glow),var(--lion));opacity:.9}
+.lion-head{position:absolute;inset:9px;border-radius:50%;background:radial-gradient(circle at 50% 35%,#2a3040,#11141c);color:var(--glow);display:flex;align-items:center;justify-content:center;font-weight:900;font-size:19px;border:1px solid var(--glow)}
+.lion-card b{display:block;font-size:12px;letter-spacing:.06em}
+.lion-card small{display:block;color:#9aa4b8;font-size:9px;letter-spacing:.08em;margin-top:2px}
+.lion-note{color:#9aa4b8;font-size:11px;margin:4px 0 0}
+.g-presence{display:flex;align-items:center;gap:12px;border:1px solid #2c3446;border-left:4px solid var(--glow);background:linear-gradient(90deg,#141926,#0c0f16);border-radius:14px;padding:10px 14px;margin:0 0 16px;cursor:pointer;width:100%;text-align:left;color:#e8ecf3;font:inherit}
+.g-presence:hover,.g-presence:focus-visible{border-color:var(--glow);outline:none}
+.g-presence .lion-face{width:44px;height:44px;margin:0;flex:0 0 auto}
+.g-presence .lion-head{inset:7px;font-size:15px}
+.g-presence b{letter-spacing:.06em}.g-presence small{display:block;color:#9aa4b8;margin-top:2px;line-height:1.45}
+.g-presence .go{margin-left:auto;color:var(--glow);font-weight:700;white-space:nowrap}
+.lion-collect{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:14px 0}
+.lion-collect .lion-card{padding:16px 8px 12px}
+.lion-collect .lion-face{width:72px;height:72px}
+.lion-collect .lion-head{inset:12px;font-size:24px}
+.lion-tags{display:flex;flex-wrap:wrap;gap:4px;justify-content:center;margin-top:8px}
+.lion-tags span{border:1px solid #2c3446;border-radius:999px;padding:2px 7px;font-size:9px;letter-spacing:.06em;color:#c8d0df}
+.lion-frame{width:100%;height:min(72vh,640px);border:1px solid #2c3446;border-radius:16px;background:#0b0e14}
+@media(max-width:560px){.lion-strip{gap:5px}.lion-face{width:42px;height:42px}.lion-head{inset:7px;font-size:15px}.lion-card b{font-size:10px}}
 </style></head><body>
 <header><div class="bar"><div class="logo">8<b>IE</b>8<b>IE</b> ENGINE</div><div class="hstat">REGTEST PROOF · MAINNET NOT LIVE</div></div></header>
 <nav class="tabs" aria-label="Portal sections"><div class="tablist" role="tablist" id="tablist"></div></nav>
@@ -356,6 +381,8 @@ th{color:var(--gold);font-size:12px;letter-spacing:.1em}
 </div>
 </div>
 
+<div class="lion-strip" role="group" aria-label="The Five Lions — open Guardians"><button class="lion-card" type="button" data-goto="guardians" style="--glow:#FF801A" aria-label="FORGE, Creator, right arm — open Guardians"><span class="lion-face" style="--lion:#9E6633;--glow:#FF801A" aria-hidden="true"><span class="lion-mane"></span><span class="lion-head">F</span></span><b>FORGE</b><small>RIGHT ARM</small><small>CREATOR</small></button><button class="lion-card" type="button" data-goto="guardians" style="--glow:#33D9FF" aria-label="SENTINEL, Protector, left arm — open Guardians"><span class="lion-face" style="--lion:#566675;--glow:#33D9FF" aria-hidden="true"><span class="lion-mane"></span><span class="lion-head">S</span></span><b>SENTINEL</b><small>LEFT ARM</small><small>PROTECTOR</small></button><button class="lion-card" type="button" data-goto="guardians" style="--glow:#F24DE6" aria-label="PULSE, Life Force, torso — open Guardians"><span class="lion-face" style="--lion:#663880;--glow:#F24DE6" aria-hidden="true"><span class="lion-mane"></span><span class="lion-head">P</span></span><b>PULSE</b><small>TORSO</small><small>LIFE FORCE</small></button><button class="lion-card" type="button" data-goto="guardians" style="--glow:#80FF80" aria-label="NEXUS, Connector, hips legs — open Guardians"><span class="lion-face" style="--lion:#338073;--glow:#80FF80" aria-hidden="true"><span class="lion-mane"></span><span class="lion-head">N</span></span><b>NEXUS</b><small>HIPS LEGS</small><small>CONNECTOR</small></button><button class="lion-card" type="button" data-goto="guardians" style="--glow:#FFCC40" aria-label="SOVEREIGN, Leader, head — open Guardians"><span class="lion-face" style="--lion:#212129;--glow:#FFCC40" aria-hidden="true"><span class="lion-mane"></span><span class="lion-head">S</span></span><b>SOVEREIGN</b><small>HEAD</small><small>LEADER</small></button></div><p class="lion-note">The Five Lions — placeholder art in metadata colors; final 3D models by DeWayn (model: pending). Tap a lion to meet the Guardians.</p>
+<button class="g-presence" type="button" data-goto="guardians" style="--glow:#F24DE6" aria-label="PULSE watches Overview — open Guardians"><span class="lion-face" style="--lion:#663880;--glow:#F24DE6" aria-hidden="true"><span class="lion-mane"></span><span class="lion-head">P</span></span><span><b>PULSE · LIFE FORCE</b><small>PULSE is the block heartbeat behind this overview — if the chain stalls, the pulse shows it. Placeholder lion — model pending.</small></span><span class="go">Guardians &rsaquo;</span></button>
 <div class="hm-stats">
 <div><div class="n">121</div><div class="l">Block Height</div></div>
 <div><div class="n">11</div><div class="l">Mempool TXs</div></div>
@@ -448,7 +475,12 @@ th{color:var(--gold);font-size:12px;letter-spacing:.1em}
 <div class="card" style="--ac:#e84ad6"><div class="part">TORSO</div><h3>PULSE</h3><div class="role">LIFE FORCE</div><p>Block heartbeat: height, interval, synchronization. If the chain stalls, the pulse shows it.</p><p><button class="btn" data-goto="explorer">Open Explorer</button></p></div>
 <div class="card" style="--ac:#2fbf8f"><div class="part">HIPS &amp; LEGS</div><h3>NEXUS</h3><div class="role">CONNECTOR</div><p>Indexer and relay: Ordinals, Runes, inscriptions, provenance, ownership verification with honest states.</p><p><button class="btn" data-goto="ordinals">Open Ordinals</button></p></div>
 <div class="card" style="--ac:#e8b84a"><div class="part">HEAD</div><h3>SOVEREIGN</h3><div class="role">LEADER</div><p>Explorer command and Guardian coordination. Leads the five — reports to the King.</p><p><button class="btn" data-goto="command">Open Command</button></p></div>
-</div></section>
+</div>
+<h2 style="margin-top:26px">Fusion prototype <span>v2.1</span></h2>
+<p class="sub">Metadata-driven Five Lions viewer (prototype-v2.1, hardened loader). Fuse, reverse, drag, rotate. Placeholder lions — final 3D models by DeWayn replace them later; invalid metadata stops rendering.</p>
+<iframe class="lion-frame" src="prototype-v2.1.html" title="KAT Five Guardians fusion prototype v2.1" loading="lazy"></iframe>
+<p><a href="prototype-v2.1.html">Open prototype v2.1 full-screen</a></p>
+</section>
 
 <section class="panel" role="tabpanel" id="panel-katordi" aria-labelledby="tab-katordi" hidden>
 <h2><span>KATORDI</span> — the unified form</h2>
@@ -456,10 +488,13 @@ th{color:var(--gold);font-size:12px;letter-spacing:.1em}
 <div class="mono">Fusion state: LOCKED (live claim)
 Reason: subsystems proven healthy on local regtest 2026-12-12, but ownership verification source is not deployed. Health alone never reads as fusion.
 Visual assembly: try it in the Inscriptions tab viewer.</div>
+<div class="lion-strip" role="group" aria-label="Five Lions forming Katordi"><button class="lion-card" type="button" data-goto="guardians" style="--glow:#FF801A" aria-label="FORGE — open Guardians"><span class="lion-face" style="--lion:#9E6633;--glow:#FF801A" aria-hidden="true"><span class="lion-mane"></span><span class="lion-head">F</span></span><b>FORGE</b><small>RIGHT ARM</small></button><button class="lion-card" type="button" data-goto="guardians" style="--glow:#33D9FF" aria-label="SENTINEL — open Guardians"><span class="lion-face" style="--lion:#566675;--glow:#33D9FF" aria-hidden="true"><span class="lion-mane"></span><span class="lion-head">S</span></span><b>SENTINEL</b><small>LEFT ARM</small></button><button class="lion-card" type="button" data-goto="guardians" style="--glow:#F24DE6" aria-label="PULSE — open Guardians"><span class="lion-face" style="--lion:#663880;--glow:#F24DE6" aria-hidden="true"><span class="lion-mane"></span><span class="lion-head">P</span></span><b>PULSE</b><small>TORSO</small></button><button class="lion-card" type="button" data-goto="guardians" style="--glow:#80FF80" aria-label="NEXUS — open Guardians"><span class="lion-face" style="--lion:#338073;--glow:#80FF80" aria-hidden="true"><span class="lion-mane"></span><span class="lion-head">N</span></span><b>NEXUS</b><small>HIPS LEGS</small></button><button class="lion-card" type="button" data-goto="guardians" style="--glow:#FFCC40" aria-label="SOVEREIGN — open Guardians"><span class="lion-face" style="--lion:#212129;--glow:#FFCC40" aria-hidden="true"><span class="lion-mane"></span><span class="lion-head">S</span></span><b>SOVEREIGN</b><small>HEAD</small></button></div><p class="lion-note">Five separate lions, one fused form. Placeholder art — models pending.</p>
 <div class="cta" style="justify-content:flex-start"><button class="btn hot" data-goto="inscriptions">Fuse in the viewer</button><button class="btn" data-goto="command">Royal Command Center</button></div>
 </section>
 
 <section class="panel" role="tabpanel" id="panel-explorer" aria-labelledby="tab-explorer" hidden>
+<button class="g-presence" type="button" data-goto="guardians" style="--glow:#FFCC40" aria-label="SOVEREIGN watches Explorer — open Guardians"><span class="lion-face" style="--lion:#212129;--glow:#FFCC40" aria-hidden="true"><span class="lion-mane"></span><span class="lion-head">S</span></span><span><b>SOVEREIGN · LEADER</b><small>SOVEREIGN commands the explorer — blocks, transactions, addresses, Guardian coordination. Placeholder lion — model pending.</small></span><span class="go">Guardians &rsaquo;</span></button>
+
 <h2>Block <span>Explorer</span></h2>
 <p class="sub">SOVEREIGN command search: blocks, transactions, addresses. Public gateway not deployed yet — lookups return honest UNKNOWN, never invented data.</p>
 <div class="ex">
@@ -506,6 +541,8 @@ Visual assembly: try it in the Inscriptions tab viewer.</div>
 </section>
 
 <section class="panel" role="tabpanel" id="panel-mempool" aria-labelledby="tab-mempool" hidden>
+<button class="g-presence" type="button" data-goto="guardians" style="--glow:#33D9FF" aria-label="SENTINEL watches Mempool — open Guardians"><span class="lion-face" style="--lion:#566675;--glow:#33D9FF" aria-hidden="true"><span class="lion-mane"></span><span class="lion-head">S</span></span><span><b>SENTINEL · PROTECTOR</b><small>SENTINEL watches the mempool — fees, congestion, anomaly alerts with severity and confidence. Placeholder lion — model pending.</small></span><span class="go">Guardians &rsaquo;</span></button>
+
 <h2><span>Mempool</span> — SENTINEL's watch</h2>
 <p class="sub">Pending transactions, fee distribution, depth, and anomaly alerts with source, severity, and confidence. A healthy monitor can report a critical anomaly — severity is never demoted.</p>
 <div class="mp">
@@ -579,6 +616,8 @@ Visual assembly: try it in the Inscriptions tab viewer.</div>
 </section>
 
 <section class="panel" role="tabpanel" id="panel-ordinals" aria-labelledby="tab-ordinals" hidden>
+<button class="g-presence" type="button" data-goto="guardians" style="--glow:#80FF80" aria-label="NEXUS watches Ordinals indexer — open Guardians"><span class="lion-face" style="--lion:#338073;--glow:#80FF80" aria-hidden="true"><span class="lion-mane"></span><span class="lion-head">N</span></span><span><b>NEXUS · CONNECTOR</b><small>NEXUS indexes Ordinals — provenance and ownership with honest states. Placeholder lion — model pending.</small></span><span class="go">Guardians &rsaquo;</span></button>
+
 <div class="mk">
 <h2 class="mk-title">Ordinals Markets</h2>
 <div class="mk-subtabs" role="tablist" aria-label="Ordinals market views">
@@ -637,6 +676,8 @@ Visual assembly: try it in the Inscriptions tab viewer.</div>
 </section>
 
 <section class="panel" role="tabpanel" id="panel-runes" aria-labelledby="tab-runes" hidden>
+<button class="g-presence" type="button" data-goto="guardians" style="--glow:#80FF80" aria-label="NEXUS watches Runes indexer — open Guardians"><span class="lion-face" style="--lion:#338073;--glow:#80FF80" aria-hidden="true"><span class="lion-mane"></span><span class="lion-head">N</span></span><span><b>NEXUS · CONNECTOR</b><small>NEXUS indexes Runes — etching records, mint state, provenance. Placeholder lion — model pending.</small></span><span class="go">Guardians &rsaquo;</span></button>
+
 <div class="mk">
 <h2 class="mk-title">Runes Markets</h2>
 <form class="mk-search" data-lookup="Runes">
@@ -674,6 +715,9 @@ Visual assembly: try it in the Inscriptions tab viewer.</div>
 </section>
 
 <section class="panel" role="tabpanel" id="panel-inscriptions" aria-labelledby="tab-inscriptions" hidden>
+<button class="g-presence" type="button" data-goto="guardians" style="--glow:#80FF80" aria-label="NEXUS watches Inscriptions indexer — open Guardians"><span class="lion-face" style="--lion:#338073;--glow:#80FF80" aria-hidden="true"><span class="lion-mane"></span><span class="lion-head">N</span></span><span><b>NEXUS · CONNECTOR</b><small>NEXUS indexes inscriptions — parent-child provenance, ownership verification. Placeholder lion — model pending.</small></span><span class="go">Guardians &rsaquo;</span></button>
+<button class="g-presence" type="button" data-goto="guardians" style="--glow:#FF801A" aria-label="FORGE watches Inscriptions — open Guardians"><span class="lion-face" style="--lion:#9E6633;--glow:#FF801A" aria-hidden="true"><span class="lion-mane"></span><span class="lion-head">F</span></span><span><b>FORGE · CREATOR</b><small>FORGE inscribes — each lion gets its own inscription-ready slot below. Placeholder lion — model pending.</small></span><span class="go">Guardians &rsaquo;</span></button>
+
 <div class="ix">
 <div class="ix-head"><div class="ix-logo">KAT Ordinals<sup>beta</sup></div><div class="ix-icons"><button class="ix-icon" type="button" data-goto="inscriptions" aria-label="Inscriptions" title="Inscriptions"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M4 18l5-5 4 4 3-3 4 4"/></svg></button><button class="ix-icon" type="button" data-goto="explorer" aria-label="Blocks — Explorer" title="Blocks — Explorer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l9 5-9 5-9-5 9-5z"/><path d="M3 13l9 5 9-5"/></svg></button><button class="ix-icon" type="button" data-goto="ordinals" aria-label="Sats — Ordinals" title="Sats — Ordinals"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="2.5"/></svg></button><button class="ix-icon" type="button" data-goto="runes" aria-label="Runes" title="Runes"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4h12M6 20h12M9 4v16M15 4v16M9 12h6"/></svg></button><button class="ix-icon" type="button" data-goto="mempool" aria-label="Recent — Mempool" title="Recent — Mempool"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></button><button class="ix-icon" type="button" data-goto="marketplace" aria-label="Rare — Marketplace" title="Rare — Marketplace"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4h10l4 6-9 10L3 10l4-6z"/><path d="M3 10h18M12 20L8 10l3-6M12 20l4-10-3-6"/></svg></button><button class="ix-icon" type="button" data-goto="overview" aria-label="Docs — Overview" title="Docs — Overview"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h13v18H6z"/><path d="M9 8h7M9 12h7M9 16h5"/></svg></button></div></div>
 <div class="ix-social"><a href="https://github.com/RTBNXH/KAT-Five-Guardians" aria-label="KAT Five Guardians on GitHub"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a10 10 0 0 0-3.2 19.5c.5.1.7-.2.7-.5v-1.7c-2.8.6-3.4-1.3-3.4-1.3-.5-1.2-1.1-1.5-1.1-1.5-.9-.6.1-.6.1-.6 1 .1 1.5 1 1.5 1 .9 1.6 2.4 1.1 3 .9.1-.7.4-1.1.6-1.4-2.2-.2-4.6-1.1-4.6-4.9 0-1.1.4-2 1-2.7-.1-.2-.4-1.2.1-2.6 0 0 .8-.3 2.7 1a9.4 9.4 0 0 1 5 0c1.9-1.3 2.7-1 2.7-1 .5 1.4.2 2.4.1 2.6.6.7 1 1.6 1 2.7 0 3.8-2.4 4.7-4.6 4.9.4.3.7.9.7 1.9V21c0 .3.2.6.7.5A10 10 0 0 0 12 2z"/></svg>GitHub</a><span aria-label="Discord handle DeWaynBlaze"><svg viewBox="0 0 24 24" aria-hidden="true" style="vertical-align:-4px"><path d="M20 5.3A16 16 0 0 0 16 4l-.2.4a13 13 0 0 1 3.4 1.7 12.6 12.6 0 0 0-11.4 0A13 13 0 0 1 11.2 4.4L11 4a16 16 0 0 0-4 1.3C4.4 9.2 3.7 13 4 16.7A16 16 0 0 0 8.9 19l.4-.6a10 10 0 0 1-1.6-.8l.4-.3a11.4 11.4 0 0 0 9.8 0l.4.3c-.5.3-1 .6-1.6.8l.4.6a16 16 0 0 0 4.9-2.3c.4-4.3-.7-8-2-11.4zM8.7 14.6c-.7 0-1.3-.7-1.3-1.5s.6-1.5 1.3-1.5 1.3.7 1.3 1.5-.6 1.5-1.3 1.5zm6.6 0c-.7 0-1.3-.7-1.3-1.5s.6-1.5 1.3-1.5 1.3.7 1.3 1.5-.6 1.5-1.3 1.5z"/></svg> Discord: DeWaynBlaze</span></div>
@@ -688,6 +732,7 @@ Visual assembly: try it in the Inscriptions tab viewer.</div>
 <p class="sub">Tier A standalone viewer — 4,529 bytes, zero external dependencies, placeholder lions. Fuse, reverse, drag, rotate. Operational state shown honestly as UNKNOWN without a verified gateway.</p>
 <iframe src="inscription.html" title="KAT Five Guardians inscription viewer" loading="lazy"></iframe>
 <p><a href="inscription.html">Open viewer full-screen</a></p>
+<h2 style="margin-top:22px">Five Lions — inscription <span>slots</span></h2><p class="sub">One inscription-ready slot per lion (metadata slot names below). NOT yet inscribed — inscription_id is null for every lion, model pending, placeholder art.</p><div class="lion-collect"><button class="lion-card" type="button" data-goto="forge" style="--glow:#FF801A" aria-label="FORGE inscription slot forge — not yet inscribed — open Forge"><span class="lion-face" style="--lion:#9E6633;--glow:#FF801A" aria-hidden="true"><span class="lion-mane"></span><span class="lion-head">F</span></span><b>FORGE</b><small>RIGHT ARM · slot: forge</small><span class="lion-tags"><span>INSCRIPTION-READY</span><span>NOT INSCRIBED</span><span>MODEL: PENDING</span></span></button><button class="lion-card" type="button" data-goto="forge" style="--glow:#33D9FF" aria-label="SENTINEL inscription slot sentinel — not yet inscribed — open Forge"><span class="lion-face" style="--lion:#566675;--glow:#33D9FF" aria-hidden="true"><span class="lion-mane"></span><span class="lion-head">S</span></span><b>SENTINEL</b><small>LEFT ARM · slot: sentinel</small><span class="lion-tags"><span>INSCRIPTION-READY</span><span>NOT INSCRIBED</span><span>MODEL: PENDING</span></span></button><button class="lion-card" type="button" data-goto="forge" style="--glow:#F24DE6" aria-label="PULSE inscription slot pulse — not yet inscribed — open Forge"><span class="lion-face" style="--lion:#663880;--glow:#F24DE6" aria-hidden="true"><span class="lion-mane"></span><span class="lion-head">P</span></span><b>PULSE</b><small>TORSO · slot: pulse</small><span class="lion-tags"><span>INSCRIPTION-READY</span><span>NOT INSCRIBED</span><span>MODEL: PENDING</span></span></button><button class="lion-card" type="button" data-goto="forge" style="--glow:#80FF80" aria-label="NEXUS inscription slot nexus — not yet inscribed — open Forge"><span class="lion-face" style="--lion:#338073;--glow:#80FF80" aria-hidden="true"><span class="lion-mane"></span><span class="lion-head">N</span></span><b>NEXUS</b><small>HIPS LEGS · slot: nexus</small><span class="lion-tags"><span>INSCRIPTION-READY</span><span>NOT INSCRIBED</span><span>MODEL: PENDING</span></span></button><button class="lion-card" type="button" data-goto="forge" style="--glow:#FFCC40" aria-label="SOVEREIGN inscription slot sovereign — not yet inscribed — open Forge"><span class="lion-face" style="--lion:#212129;--glow:#FFCC40" aria-hidden="true"><span class="lion-mane"></span><span class="lion-head">S</span></span><b>SOVEREIGN</b><small>HEAD · slot: sovereign</small><span class="lion-tags"><span>INSCRIPTION-READY</span><span>NOT INSCRIBED</span><span>MODEL: PENDING</span></span></button></div>
 <h2 style="margin-top:22px">Inscription <span>lookup</span></h2>
 <form class="lookup" data-lookup="Inscriptions">
 <label>Inscription ID<input name="q" autocomplete="off" placeholder="inscription id"></label>
@@ -698,6 +743,8 @@ Visual assembly: try it in the Inscriptions tab viewer.</div>
 </section>
 
 <section class="panel" role="tabpanel" id="panel-forge" aria-labelledby="tab-forge" hidden>
+<button class="g-presence" type="button" data-goto="guardians" style="--glow:#FF801A" aria-label="FORGE watches Forge — open Guardians"><span class="lion-face" style="--lion:#9E6633;--glow:#FF801A" aria-hidden="true"><span class="lion-mane"></span><span class="lion-head">F</span></span><span><b>FORGE · CREATOR</b><small>FORGE creates — rune etching, inscriptions, audio SVG. Signing NOT_AUTHORIZED until the King authorizes. Placeholder lion — model pending.</small></span><span class="go">Guardians &rsaquo;</span></button>
+
 <h2><span>FORGE</span> — etch &amp; inscribe</h2>
 <div class="fg">
 <div class="fg-banner"><span class="bat" aria-hidden="true">&#9889;</span> Activate FORGE tracking to follow your mint activity. Confirmed orders will charge it — when a signing workflow is authorized.</div>
@@ -878,6 +925,7 @@ Visual assembly: try it in the Inscriptions tab viewer.</div>
 </button>
 </div>
 
+<h3 style="margin:22px 0 4px">Five Lions — collectibles</h3><p class="sub">Each lion is its own collectible, inscription-ready. NOT yet inscribed, NOT listed — floor NOT LISTED, model pending, placeholder art. No price or return claims.</p><div class="lion-collect"><button class="lion-card" type="button" data-goto="inscriptions" style="--glow:#FF801A" aria-label="FORGE collectible — not inscribed, not listed — open Inscriptions"><span class="lion-face" style="--lion:#9E6633;--glow:#FF801A" aria-hidden="true"><span class="lion-mane"></span><span class="lion-head">F</span></span><b>FORGE</b><small>RIGHT ARM · CREATOR</small><span class="lion-tags"><span>INSCRIPTION-READY</span><span>NOT INSCRIBED</span><span>FLOOR: NOT LISTED</span><span>MODEL: PENDING</span></span></button><button class="lion-card" type="button" data-goto="inscriptions" style="--glow:#33D9FF" aria-label="SENTINEL collectible — not inscribed, not listed — open Inscriptions"><span class="lion-face" style="--lion:#566675;--glow:#33D9FF" aria-hidden="true"><span class="lion-mane"></span><span class="lion-head">S</span></span><b>SENTINEL</b><small>LEFT ARM · PROTECTOR</small><span class="lion-tags"><span>INSCRIPTION-READY</span><span>NOT INSCRIBED</span><span>FLOOR: NOT LISTED</span><span>MODEL: PENDING</span></span></button><button class="lion-card" type="button" data-goto="inscriptions" style="--glow:#F24DE6" aria-label="PULSE collectible — not inscribed, not listed — open Inscriptions"><span class="lion-face" style="--lion:#663880;--glow:#F24DE6" aria-hidden="true"><span class="lion-mane"></span><span class="lion-head">P</span></span><b>PULSE</b><small>TORSO · LIFE FORCE</small><span class="lion-tags"><span>INSCRIPTION-READY</span><span>NOT INSCRIBED</span><span>FLOOR: NOT LISTED</span><span>MODEL: PENDING</span></span></button><button class="lion-card" type="button" data-goto="inscriptions" style="--glow:#80FF80" aria-label="NEXUS collectible — not inscribed, not listed — open Inscriptions"><span class="lion-face" style="--lion:#338073;--glow:#80FF80" aria-hidden="true"><span class="lion-mane"></span><span class="lion-head">N</span></span><b>NEXUS</b><small>HIPS LEGS · CONNECTOR</small><span class="lion-tags"><span>INSCRIPTION-READY</span><span>NOT INSCRIBED</span><span>FLOOR: NOT LISTED</span><span>MODEL: PENDING</span></span></button><button class="lion-card" type="button" data-goto="inscriptions" style="--glow:#FFCC40" aria-label="SOVEREIGN collectible — not inscribed, not listed — open Inscriptions"><span class="lion-face" style="--lion:#212129;--glow:#FFCC40" aria-hidden="true"><span class="lion-mane"></span><span class="lion-head">S</span></span><b>SOVEREIGN</b><small>HEAD · LEADER</small><span class="lion-tags"><span>INSCRIPTION-READY</span><span>NOT INSCRIBED</span><span>FLOOR: NOT LISTED</span><span>MODEL: PENDING</span></span></button></div>
 <div class="mk-subtabs" role="tablist" aria-label="Marketplace views">
 <button type="button" role="tab" data-mksub="rankings" aria-selected="true">Rankings</button>
 <button type="button" role="tab" data-mksub="new" aria-selected="false">New</button>
@@ -945,6 +993,8 @@ Visual assembly: try it in the Inscriptions tab viewer.</div>
 </section>
 
 <section class="panel" role="tabpanel" id="panel-command" aria-labelledby="tab-command" hidden>
+<button class="g-presence" type="button" data-goto="guardians" style="--glow:#F24DE6" aria-label="PULSE watches Command — open Guardians"><span class="lion-face" style="--lion:#663880;--glow:#F24DE6" aria-hidden="true"><span class="lion-mane"></span><span class="lion-head">P</span></span><span><b>PULSE · LIFE FORCE</b><small>PULSE is the block heartbeat reporting into Command — height, interval, sync. Placeholder lion — model pending.</small></span><span class="go">Guardians &rsaquo;</span></button>
+
 <h2>Royal <span>Command Center</span></h2>
 <p class="sub">The Five Lions report to the King. DeWayn Blaze, Pioneer &amp; Creator, is the ultimate authority — no Guardian, agent, or investor overrides the King. Read-only view; privileged command execution is not implemented.</p>
 <div class="grid">

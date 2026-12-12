@@ -91,6 +91,35 @@ const checks=[
  ['runes indexer genesis proof tile',idx.includes('RTBNXH•GENESIS')&&idx.includes('1:0 · regtest proof 2026-12-12')&&idx.includes('Empty tiles are placeholders')],
  ['indexer nexus strip',idx.includes('NEXUS INDEXER')&&idx.includes('not consensus security')],
  ['indexer no copied brand refs',!idx.toLowerCase().includes('ordinals.com')],
+ ['lions home hero strip',(()=>{const p=idx.slice(idx.indexOf('id="panel-overview"'),idx.indexOf('id="panel-guardians"'));
+   return p.includes('lion-strip')&&['FORGE','SENTINEL','PULSE','NEXUS','SOVEREIGN'].every(n=>p.includes('<b>'+n+'</b>'))
+   &&p.includes('data-goto="guardians"')&&p.includes('model: pending');})()],
+ ['lions metadata colors parts',idx.includes('--lion:#9E6633')&&idx.includes('--glow:#FF801A')
+   &&idx.includes('--lion:#212129')&&idx.includes('--glow:#FFCC40')
+   &&idx.includes('RIGHT ARM')&&idx.includes('HIPS &amp; LEGS')||idx.includes('HIPS LEGS')],
+ ['lions presence explorer sovereign',(()=>{const p=idx.slice(idx.indexOf('id="panel-explorer"'),idx.indexOf('id="panel-mempool"'));
+   return p.includes('g-presence')&&p.includes('SOVEREIGN');})()],
+ ['lions presence mempool sentinel',(()=>{const p=idx.slice(idx.indexOf('id="panel-mempool"'),idx.indexOf('id="panel-ordinals"'));
+   return p.includes('g-presence')&&p.includes('SENTINEL');})()],
+ ['lions presence indexers nexus',(()=>{const o=idx.slice(idx.indexOf('id="panel-ordinals"'),idx.indexOf('id="panel-runes"'));
+   const r=idx.slice(idx.indexOf('id="panel-runes"'),idx.indexOf('id="panel-inscriptions"'));
+   const i=idx.slice(idx.indexOf('id="panel-inscriptions"'),idx.indexOf('id="panel-forge"'));
+   return [o,r,i].every(p=>p.includes('g-presence')&&p.includes('NEXUS'));})()],
+ ['lions presence forge inscriptions',(()=>{const f=idx.slice(idx.indexOf('id="panel-forge"'),idx.indexOf('id="panel-marketplace"'));
+   const i=idx.slice(idx.indexOf('id="panel-inscriptions"'),idx.indexOf('id="panel-forge"'));
+   return f.includes('g-presence')&&f.includes('FORGE')&&i.includes('FORGE');})()],
+ ['lions presence pulse overview command',(()=>{const o=idx.slice(idx.indexOf('id="panel-overview"'),idx.indexOf('id="panel-guardians"'));
+   const c=idx.slice(idx.indexOf('id="panel-command"'));
+   return o.includes('PULSE')&&c.includes('g-presence')&&c.includes('PULSE');})()],
+ ['guardians embeds prototype v2.1',idx.includes('src="prototype-v2.1.html"')
+   &&existsSync(new URL('./prototype-v2.1.html',import.meta.url))],
+ ['marketplace five lion collectibles',(()=>{const p=idx.slice(idx.indexOf('id="panel-marketplace"'),idx.indexOf('id="panel-command"'));
+   return p.includes('Five Lions — collectibles')&&(p.match(/INSCRIPTION-READY/g)||[]).length>=5
+   &&(p.match(/NOT INSCRIBED/g)||[]).length>=5&&(p.match(/FLOOR: NOT LISTED/g)||[]).length>=5
+   &&(p.match(/MODEL: PENDING/g)||[]).length>=5;})()],
+ ['inscriptions per-lion slots',(()=>{const p=idx.slice(idx.indexOf('id="panel-inscriptions"'),idx.indexOf('id="panel-forge"'));
+   return p.includes('Five Lions — inscription')&&['slot: forge','slot: sentinel','slot: pulse','slot: nexus','slot: sovereign'].every(s=>p.includes(s))
+   &&p.includes('inscription_id is null');})()],
  ['no doom scroll layout',idx.includes('overflow:hidden')&&idx.includes('.panel[hidden]')],
 ];
 let fail=0;for(const[n,ok]of checks){console.log((ok?'ok ':'FAIL ')+n);if(!ok)fail++}

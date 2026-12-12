@@ -11,7 +11,7 @@ import{readFileSync}from'node:fs';
 import{validateGuardians}from'../tools/validate-guardians.mjs';
 import{validateGuardianMetadata,indexGuardians,GUARDIAN_PARTS}from'../src/guardian-metadata.js';
 import{createRequire}from'node:module';
-const{loadMeta}=createRequire(import.meta.url)('../src/katordi-loader.js');
+const{loadMeta,PART_BINDING}=createRequire(import.meta.url)('../src/katordi-loader.js');
 let n=0;const t=(name,fn)=>{fn();n++;console.log('ok',name);};
 const ta=async(name,fn)=>{await fn();n++;console.log('ok',name);};
 const healthyObs={ok:true,source:'test',observedAt:1000,lastSuccessfulUpdate:1000,networkId:'regtest'};
@@ -294,4 +294,67 @@ t('prototype v2 present, embedded JSON equals data/guardians.json',()=>{
 t('prototype v2 has no old combined-form name',()=>{
   const v2=readFileSync(new URL('../prototype-v2.html',import.meta.url),'utf8');
   assert.ok(!new RegExp('Ultimate'+' Guardian','i').test(v2));});
+t('loader extensions stays open, unknown keys elsewhere rejected',()=>{
+  const d=clone();
+  d.metadata[0].attributes.extensions={anything:{deep:[1,{x:'y'}]},n:null,s:'free'};
+  d.combined_form.extensions={free:{form:true}};
+  assert.equal(loadMeta(d).ok,true,loadMeta(d).errors.join('; '));
+  const bad=(fn,path)=>{const x=clone();fn(x);const r=loadMeta(x);
+    assert.equal(r.ok,false);assert.ok(r.errors.some(e=>e.includes(path)),r.errors.join('; '));};
+  bad(x=>{x.surprise=true;},'$: unknown key surprise');
+  bad(x=>{x.metadata[0].attributes.pose.fused.surprise=1;},
+    'metadata[0].attributes.pose.fused: unknown key surprise');
+  bad(x=>{x.combined_form.emblem.surprise=1;},
+    'combined_form.emblem: unknown key surprise');
+  bad(x=>{x.metadata[0].attributes.fusion.window.surprise=1;},
+    'metadata[0].attributes.fusion.window: unknown key surprise');});
+t('loader PART_BINDING table (schema 1.1.0 design rule)',()=>{
+  assert.deepEqual(PART_BINDING,{forge:'right_arm',sentinel:'left_arm',
+    pulse:'torso',nexus:'hips_legs',sovereign:'head'});
+  const d=clone();d.metadata[0].part='head';const r=loadMeta(d);
+  assert.equal(r.ok,false);
+  assert.ok(r.errors.some(e=>e.startsWith('metadata[0].part:')),r.errors.join('; '));});
+t('loader fusion socket/order cross-checks',()=>{
+  const bad=(fn,path)=>{const x=clone();fn(x);const r=loadMeta(x);
+    assert.equal(r.ok,false);assert.ok(r.errors.some(e=>e.includes(path)),r.errors.join('; '));};
+  bad(x=>{x.metadata[0].attributes.fusion.docks_to.entity='nexus';},
+    'metadata[0].fusion.docks_to.entity');
+  bad(x=>{x.metadata[0].attributes.fusion.docks_to.socket='NECK';},
+    'metadata[0].fusion.docks_to.socket');
+  bad(x=>{x.combined_form.sockets[1].child='sentinel';},'metadata[0].fusion.socket');
+  bad(x=>{x.metadata[3].attributes.fusion.docks_to.entity='pulse';},
+    'metadata[3].fusion.docks_to');
+  bad(x=>{x.metadata[0].attributes.fusion.order=1;},'metadata.fusion.order');
+  // Unique 1..5 but swapped vs window starts: forge(3)<->sentinel(4).
+  bad(x=>{x.metadata[0].attributes.fusion.order=4;
+    x.metadata[1].attributes.fusion.order=3;},'does not match docking window start order');});
+t('loader corrupted copies rejected with right paths',()=>{
+  const bad=(fn,path)=>{const x=clone();fn(x);const r=loadMeta(x);
+    assert.equal(r.ok,false);assert.ok(r.errors.some(e=>e.includes(path)),r.errors.join('; '));};
+  bad(x=>{x.metadata[0].attributes.fusion.window={start:.62,end:.5};},
+    'metadata[0].fusion.window: end must be greater than start');
+  bad(x=>{x.metadata[0].attributes.pose.fused.position=[-1.9,5.6];},
+    'metadata[0].pose.fused.position: vec3 expected');
+  bad(x=>{x.combined_form.name='Wrong Name';},'combined_form: id/name');
+  bad(x=>{x.combined_form.sockets=x.combined_form.sockets.filter(s=>s.id!=='NECK');},
+    'combined_form.sockets');
+  bad(x=>{x.combined_form.emblem.anchor_xy=[0.5];},'combined_form.emblem.anchor_xy');
+  bad(x=>{x.metadata[0].surprise=true;},'metadata[0]: unknown key surprise');
+  bad(x=>{x.metadata[0].part='head';},'metadata[0].part');});
+t('prototype v2.1 embedded loader generated verbatim from source',()=>{
+  const v21=readFileSync(new URL('../prototype-v2.1.html',import.meta.url),'utf8');
+  const v2=readFileSync(new URL('../prototype-v2.html',import.meta.url),'utf8');
+  const src=readFileSync(new URL('../src/katordi-loader.js',import.meta.url),'utf8');
+  const begin='/* BEGIN GENERATED LOADER';
+  const b=v21.indexOf(begin),e=v21.indexOf('/* END GENERATED LOADER */');
+  assert.ok(b>=0&&e>b,'generated loader markers');
+  const embedded=v21.slice(v21.indexOf('\n',b)+1,e);
+  assert.equal(embedded,src.replace(/\s+$/,'\n'),'embedded loader == src/katordi-loader.js');
+  const meta=h=>h.match(/<script type="application\/json" id="meta">([\s\S]*?)<\/script>/)[1];
+  assert.equal(meta(v21),meta(v2),'embedded metadata JSON bytes unchanged from v2');
+  assert.deepEqual(JSON.parse(meta(v21)),gData);
+  assert.ok(v21.includes("'Metadata invalid: '"),'invalid-metadata stop present');
+  assert.ok(!/https?:\/\/|<link|src\s*=|@import/.test(v21),'zero external dependencies');
+  assert.ok(Buffer.byteLength(v21)<65000,'inside 65 KB cap');
+  assert.ok(Buffer.byteLength(v21)<365000,'inside 365 KB figure');});
 console.log(n+' tests passed');
