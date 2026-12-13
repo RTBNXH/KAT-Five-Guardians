@@ -22,6 +22,8 @@ import{parseHeaderWire,parseReceiptWire,encodeWire,BoundedPeerTable,BoundedRingB
 import{runFuzzConcurrencySimulation,renderReport as renderFuzzReport}from'../tools/fuzz-concurrency-simulation.mjs';
 import{generateAudioSvg,presetNotes,AUDIO_SVG_CAP_BYTES}from'../src/audio-svg.js';
 import{refreshGuardians,sentinelAnomaly}from'../src/guardians.js';
+import{buildDaemonConfig,generateRpcAuth,createGuardianIpc,createSimulatedDaemonTransport,createBroadcastGate,REGTEST_GENESIS_PARAMS}from'../src/daemon-binding.js';
+import{runDaemonBindingSimulation}from'../tools/daemon-regtest-init.mjs';
 import{GOVERNANCE,governanceInvariants,allInvariantsHold,princessConfigProposal}from'../src/governance.js';
 import{makeReport,reportFromState,aggregateForKing}from'../src/reporting.js';
 import{readFileSync}from'node:fs';
@@ -1527,5 +1529,35 @@ await ta('portal KATORDINALS WALLET wiring fail-closed (DOM stub)',async()=>{
   assert.ok(els['kw-prompt'].textContent.includes('confirm in extension UI only'));
   assert.ok(els['kw-status'].textContent.includes('Signature received'));});
 
+
+t('daemon config loopback regtest only',()=>{
+  const c=buildDaemonConfig({datadir:'/tmp/kat-regtest'});
+  assert.equal(c.ok,true);assert.ok(c.config.includes('rpcbind=127.0.0.1'));
+  assert.ok(c.config.includes('zmqpubhashblock=tcp://127.0.0.1:'));
+  assert.ok(!c.config.includes('0.0.0.0'));
+  assert.equal(buildDaemonConfig({datadir:'/tmp/x',network:'mainnet'}).ok,false);
+  assert.equal(buildDaemonConfig({datadir:'/tmp/x',bind:'0.0.0.0'}).ok,false);
+  assert.equal(REGTEST_GENESIS_PARAMS.genesisHash,KAT_GENESIS_RULES.genesisHash);});
+t('daemon rpcauth generated redacted',()=>{
+  const a=generateRpcAuth();assert.equal(a.ok,true);
+  assert.ok(a.rpcauthLine.startsWith('rpcauth=kat-guardians:'));
+  assert.ok(!a.redacted.includes(a.password));assert.ok(a.password.length>=32);});
+await ta('guardian ipc + broadcast gate + telemetry',async()=>{
+  const ipc=createGuardianIpc(createSimulatedDaemonTransport());
+  assert.equal(await ipc.nexus.height(),121);
+  assert.equal((await ipc.pulse.peers()).length,1);
+  assert.equal((await ipc.forge.mempool()).size,11);
+  assert.equal(ipc.sovereign.verifyBridgeState({proofChainId:'kat:regtest',confirmations:6}).ok,true);
+  assert.equal(ipc.sovereign.verifyBridgeState({proofChainId:'kat:regtest',confirmations:2}).ok,false);
+  assert.equal(ipc.nexus.ingest({kind:'wallet_lock'}).ok,true);
+  assert.equal(ipc.nexus.ingest({kind:'wallet_lock',privateKey:'x'}).ok,false);
+  const gate=createBroadcastGate({allowlist:['https://rtbnxh.github.io'],nexus:ipc.nexus});
+  assert.equal(gate.authorize({origin:'https://evil.example',kind:'state_mutation',operatorAuthorized:true}).ok,false);
+  assert.equal(gate.authorize({origin:'https://rtbnxh.github.io',kind:'read'}).ok,false,'latched');
+  assert.equal(gate.operatorReset({}).ok,false);
+  assert.equal(gate.operatorReset({operatorAuthorized:true}).ok,true);
+  assert.equal(gate.authorize({origin:'https://rtbnxh.github.io',kind:'state_mutation'}).ok,false,'operator auth required');});
+await ta('daemon binding simulation pass',async()=>{
+  const r=await runDaemonBindingSimulation();assert.equal(r.pass,true,JSON.stringify(r));});
 
 console.log(n+' tests passed');
