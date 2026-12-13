@@ -39,6 +39,7 @@ import{TestnetFaucet,demoVaultUtxos,simulatedSigner,validateFaucetConfig}from'..
 import{runFaucetStress}from'../tools/faucet-stress.mjs';
 import{runUiNavigationChecks}from'./ui-navigation.mjs';
 import{INVENTORY_CHAINS,createInventoryCoordinator}from'../src/multichain-inventory.js';
+import{runSovereignCrossLayerSimulation}from'../tools/sovereign-cross-layer-simulation.mjs';
 let n=0;const t=(name,fn)=>{fn();n++;console.log('ok',name);};
 const ta=async(name,fn)=>{await fn();n++;console.log('ok',name);};
 const healthyObs={ok:true,source:'test',observedAt:1000,lastSuccessfulUpdate:1000,networkId:'regtest'};
@@ -1793,14 +1794,17 @@ t('testnet faucet vault supply rate replay exhaustion fail-closed',()=>{
 
 await ta('multichain inventory worker isolation read-only unknown',async()=>{
   assert.deepEqual(INVENTORY_CHAINS.map(c=>c.id),
-    ['kat','bitcoin','litecoin','fractal','dogecoin','tezos']);
+    ['kat','bitcoin','litecoin','fractal','dogecoin','tezos','robinhood']);
+  const rh=INVENTORY_CHAINS.find(c=>c.id==='robinhood');
+  assert.equal(rh.explorationOnly,true);assert.equal(rh.deployed,false);
+  assert.match(rh.symbol+rh.protocol,/EXPLORATION ONLY/);
   const noWorker=createInventoryCoordinator();
   assert.equal(noWorker.signing,false);
   assert.equal(noWorker.sign().code,'READ_ONLY_NO_SIGNING');
   assert.equal((await noWorker.queryChain('bitcoin')).reason,'WORKER_UNAVAILABLE');
   assert.equal((await noWorker.queryChain('solana')).reason,'CHAIN_NOT_ALLOWED');
   // Isolated channels: a hung litecoin worker times out UNKNOWN while
-  // the other five answer; a spoofed cross-chain response is rejected;
+  // the other six answer; a spoofed cross-chain response is rejected;
   // a worker claiming a balance from an unverified source is rejected.
   const factory=chain=>({terminated:false,
     postMessage(msg){assert.equal(msg.readOnly,true);
@@ -1819,14 +1823,26 @@ await ta('multichain inventory worker isolation read-only unknown',async()=>{
     terminate(){this.terminated=true;}});
   const coord=createInventoryCoordinator({workerFactory:factory,timeoutMs:30});
   const all=await coord.queryAll();
-  assert.equal(all.length,6);
+  assert.equal(all.length,7);
   assert.ok(all.every(r=>r.status==='UNKNOWN'&&r.balance==='UNKNOWN'
     &&r.readOnly===true&&r.signing===false));
   const byChain=Object.fromEntries(all.map(r=>[r.chain,r.reason]));
   assert.equal(byChain.kat,'NO_RPC_CONFIGURED');
   assert.equal(byChain.litecoin,'WORKER_TIMEOUT');
   assert.equal(byChain.dogecoin,'RESPONSE_REJECTED');
-  assert.equal(byChain.tezos,'UNVERIFIED_SOURCE');});
+  assert.equal(byChain.tezos,'UNVERIFIED_SOURCE');
+  const rhResult=all.find(r=>r.chain==='robinhood');
+  assert.equal(rhResult.explorationOnly,true);
+  assert.equal(rhResult.deployed,false);
+  assert.equal(rhResult.balance,'UNKNOWN');});
+
+await ta('sovereign cross-layer sim daemon conflict malformed stasis faucet inventory',async()=>{
+  const r=await runSovereignCrossLayerSimulation();
+  assert.equal(r.pass,true,r.findings.join('; '));
+  assert.equal(r.totals.accepted,0);assert.equal(r.totals.crashes,0);
+  assert.ok(r.totals.cases>=180,'cross-layer cases: '+r.totals.cases);
+  assert.ok(r.rpcMethods.every(m=>m.startsWith('get')||m==='estimatesmartfee'),
+    'only read RPC invoked: '+r.rpcMethods.join(','));});
 
 await ta('UI navigation regression: all primary/secondary/tertiary paths (DOM stub)',async()=>{
   const idx=readFileSync(new URL('../website/index.html',import.meta.url),'utf8');

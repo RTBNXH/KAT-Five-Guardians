@@ -1632,14 +1632,15 @@ const inventoryChains = [
   ['litecoin','Litecoin','LTC','LiteScribe'],
   ['fractal','Fractal Bitcoin','FB','Ordinals'],
   ['dogecoin','Dogecoin','DOGE','Doginals'],
-  ['tezos','Tezos','XTZ','Objkt NFTs']];
+  ['tezos','Tezos','XTZ','Objkt NFTs'],
+  ['robinhood','Robinhood Chain','EXPLORATION ONLY','NFT collections · not deployed']];
 const inventoryHtml = `<section id="inventory" hidden aria-label="Multi-chain asset inventory"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><h3 style="margin:0">Multi-Chain Inventory</h3><span><button type="button" class="btn" id="inventory-refresh">Refresh (read-only)</button> <button type="button" class="btn hot" id="inventory-close">Back</button></span></div><p>READ-ONLY · ZERO SIGNING in this view. Each chain queries in an isolated worker thread; no RPC configured, no keys, balances UNKNOWN until a verified source is connected.</p><div class="inv-grid">${inventoryChains.map(([id,name,sym,proto])=>`<article class="inv-card" data-inv-chain="${id}"><h4>${name} (${sym})</h4><p>${proto}</p><p>Balance: UNKNOWN</p><p>Assets: UNKNOWN</p><p id="inv-status-${id}" aria-live="polite">Status: UNKNOWN — no RPC configured</p></article>`).join('')}</div></section>`;
 const inventoryJs = `(function(){"use strict";
 var view=document.getElementById("inventory"),link=document.getElementById("inventory-link"),
  closeBtn=document.getElementById("inventory-close"),refreshBtn=document.getElementById("inventory-refresh"),
  menu=document.getElementById("more-menu"),more=document.getElementById("nav-more");
 if(!view)return;
-var CHAINS=["kat","bitcoin","litecoin","fractal","dogecoin","tezos"],seq=0,open=false;
+var CHAINS=["kat","bitcoin","litecoin","fractal","dogecoin","tezos","robinhood"],seq=0,open=false;
 function behind(){return Array.prototype.slice.call(
  document.querySelectorAll("header,nav.tabs,main,.bottomnav"));}
 function setInert(v){behind().forEach(function(el){
@@ -1663,10 +1664,10 @@ window.addEventListener("hashchange",function(){
 if(location.hash==="#inventory")openView();
 var WORKER_SRC="self.onmessage=function(e){var d=e.data||{};"+
  "var ok=d.type==='inventory-query'&&d.readOnly===true&&d.signing===false&&"+
- "['kat','bitcoin','litecoin','fractal','dogecoin','tezos'].indexOf(d.chain)>=0;"+
+ "['kat','bitcoin','litecoin','fractal','dogecoin','tezos','robinhood'].indexOf(d.chain)>=0;"+
  "self.postMessage({type:'inventory-result',chain:ok?d.chain:null,"+
  "requestId:ok?d.requestId:null,status:'UNKNOWN',source:'simulation',"+
- "reason:ok?'NO_RPC_CONFIGURED':'QUERY_REJECTED',readOnly:true,signing:false});};";
+ "reason:ok?(d.chain==='robinhood'?'EXPLORATION_ONLY_NO_RPC':'NO_RPC_CONFIGURED'):'QUERY_REJECTED',readOnly:true,signing:false});};";
 function setStatus(chain,text){var el=document.getElementById("inv-status-"+chain);
  if(el)el.textContent=text;}
 function queryChain(chain){var requestId="inv-"+(++seq)+"-"+chain;

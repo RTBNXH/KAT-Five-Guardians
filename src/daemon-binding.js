@@ -205,6 +205,20 @@ export function createGuardianIpc(transport, { chainId = DAEMON_CHAIN_ID } = {})
   if (chainId !== DAEMON_CHAIN_ID) throw new Error('IPC_CHAIN_NOT_ALLOWED');
   const telemetry = []; // Nexus pipeline sink (bounded)
   const push = (event) => { telemetry.push(Object.freeze({ ...event })); if (telemetry.length > 256) telemetry.shift(); };
+  // Malformed/conflicting transport replies fail closed to null/[] at
+  // the ministry boundary: a hostile or broken daemon reply can never
+  // crash a ministry, be read as a height/tip/fee, or authorize state.
+  // Read-only method allowlist only — no write RPC exists here.
+  const READ_METHODS = new Set(['getbestblockhash', 'getblockcount',
+    'getpeerinfo', 'getconnectioncount', 'getmempoolinfo',
+    'estimatesmartfee', 'getblock']);
+  const safeRpc = async (method, params = []) => {
+    if (!READ_METHODS.has(method)) return null;
+    try { return await transport.rpc(method, params); }
+    catch { return null; }
+  };
+  const isObj = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
+  const nonNegInt = (v) => Number.isInteger(v) && v >= 0;
 
   const sentinel = Object.freeze({
     ministry: 'sentinel',
@@ -213,30 +227,53 @@ export function createGuardianIpc(transport, { chainId = DAEMON_CHAIN_ID } = {})
       push({ ministry: 'sentinel', kind: 'header', ok: verdict.valid, violations: verdict.violations });
       return verdict;
     },
-    async tip() { return transport.rpc('getbestblockhash', []); },
+    async tip() { const t = await safeRpc('getbestblockhash');
+      return typeof t === 'string' && /^[A-Za-z0-9-]{8,128}$/.test(t)
+        ? t : null; },
   });
   const pulse = Object.freeze({
     ministry: 'pulse',
-    async peers() { const p = await transport.rpc('getpeerinfo', []); return Array.isArray(p) ? p : []; },
-    async connectionCount() { return transport.rpc('getconnectioncount', []); },
+    async peers() { const p = await safeRpc('getpeerinfo');
+      return Array.isArray(p) ? p.filter(isObj).slice(0, 256) : []; },
+    async connectionCount() { const c = await safeRpc('getconnectioncount');
+      return nonNegInt(c) ? c : null; },
   });
   const forge = Object.freeze({
     ministry: 'forge',
-    async mempool() { return transport.rpc('getmempoolinfo', []); },
-    async feeEstimate(blocks = 6) { return transport.rpc('estimatesmartfee', [blocks]); },
+    async mempool() { const m = await safeRpc('getmempoolinfo');
+      return isObj(m) && nonNegInt(m.size) ? m : null; },
+    async feeEstimate(blocks = 6) {
+      if (!Number.isInteger(blocks) || blocks < 1 || blocks > 1008)
+        return null;
+      const f = await safeRpc('estimatesmartfee', [blocks]);
+      return isObj(f) && typeof f.feerate === 'number'
+        && Number.isFinite(f.feerate) && f.feerate >= 0 ? f : null; },
   });
   const nexus = Object.freeze({
     ministry: 'nexus', readOnly: true,
-    async block(hash) { return transport.rpc('getblock', [hash]); },
-    async height() { return transport.rpc('getblockcount', []); },
+    async block(hash) {
+      if (typeof hash !== 'string' || !/^[A-Za-z0-9-]{8,128}$/.test(hash))
+        return null;
+      const b = await safeRpc('getblock', [hash]);
+      // Conflicting reply (different hash than asked) is rejected.
+      return isObj(b) && b.hash === hash ? b : null; },
+    async height() { const h = await safeRpc('getblockcount');
+      return nonNegInt(h) ? h : null; },
     telemetry: () => [...telemetry],
     ingest(event) { // wallet lock/origin/halt sync into Nexus pipeline
       const allowed = ['wallet_lock', 'wallet_unlock', 'origin_rejected', 'latched_halt', 'operator_reset', 'stasis_latched', 'stasis_reset', 'heartbeat_locked'];
       if (!event || !allowed.includes(event.kind)) return fail('TELEMETRY_KIND_NOT_ALLOWED');
-      // Secret-shaped fields never enter telemetry.
-      for (const k of Object.keys(event)) {
-        if (/key|seed|mnemonic|password|secret|signature/i.test(k)) return fail('TELEMETRY_SECRET_FIELD');
-      }
+      // Secret-shaped fields never enter telemetry, at any depth.
+      let nodes = 0;
+      const scan = (v, depth) => {
+        if (depth > 4 || ++nodes > 128) return true;
+        if (Array.isArray(v)) return v.some((x) => scan(x, depth + 1));
+        if (!v || typeof v !== 'object') return false;
+        return Object.keys(v).some((k) =>
+          /key|seed|mnemonic|password|secret|signature/i.test(k)
+          || scan(v[k], depth + 1));
+      };
+      if (scan(event, 0)) return fail('TELEMETRY_SECRET_FIELD');
       push({ ...event, ministry: 'nexus' });
       return { ok: true };
     },

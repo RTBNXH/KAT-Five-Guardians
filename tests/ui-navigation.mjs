@@ -307,21 +307,25 @@ export async function runUiNavigationChecks(html) {
   ok(documentStub.querySelector('.bottomnav').inert === true,
     'bottom nav inert behind inventory');
   const invCards = documentStub.querySelectorAll('[data-inv-chain]');
-  ok(invCards.length === 6, 'inventory lists 6 chains');
+  ok(invCards.length === 7, 'inventory lists 7 chains');
   ok(invCards.map(c => c.getAttribute('data-inv-chain')).join(',') ===
-     'kat,bitcoin,litecoin,fractal,dogecoin,tezos',
-    'inventory chain order KAT BTC LTC FB DOGE XTZ');
+     'kat,bitcoin,litecoin,fractal,dogecoin,tezos,robinhood',
+    'inventory chain order KAT BTC LTC FB DOGE XTZ RH-exploration');
   ok($('inventory').textContent.includes('READ-ONLY'),
     'inventory read-only labelled');
   ok($('inventory').textContent.includes('Balance: UNKNOWN'),
     'inventory balances honest UNKNOWN');
+  ok($('inventory').textContent.includes('Robinhood Chain')
+     && $('inventory').textContent.includes('EXPLORATION ONLY')
+     && $('inventory').textContent.includes('not deployed'),
+    'robinhood card exploration-only labelled, not deployed');
   ok(sandbox.__katInventory.readOnly === true &&
      sandbox.__katInventory.signing === false,
     'inventory zero signing surface');
   ok(sandbox.__katInventory.sign().code === 'READ_ONLY_NO_SIGNING',
     'inventory sign refused by construction');
   const invResults = await sandbox.__katInventory.refresh();
-  ok(invResults.length === 6 &&
+  ok(invResults.length === 7 &&
      invResults.every(r => r.status === 'UNKNOWN'),
     'inventory refresh all UNKNOWN without RPC');
   ok($('inv-status-bitcoin').textContent.includes('UNKNOWN'),

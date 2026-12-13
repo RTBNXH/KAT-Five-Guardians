@@ -67,3 +67,16 @@ Total-coverage readiness audit (2026-12-13): GO final sovereign threat
 simulation (local/regtest/model), NO-GO live/mainnet/store — BLOCKED gates
 explicit. See [READINESS-AUDIT-2026-12-13.md](READINESS-AUDIT-2026-12-13.md);
 cross-repo copy in `RTBNXH/KATORDINALS-WALLET`.
+
+Sovereign cross-layer simulation (2026-12-13): daemon RPC
+malformed/conflicting transport across all five ministries, heartbeat
+latch, Nexus stasis across all ministries, sovereign bridge conflict,
+bridge-finality replay, 7-chain inventory (Robinhood Chain
+exploration-only card added, read-only worker, zero signing, UNKNOWN),
+faucet exhaustion/Sybil, zero live bleed (read-only RPC ledger) —
+182/182 contained, tests 128/128, site 147/147, UI 165 checks, portal
+275,453 B docs/lite byte-identical, generated UI previews in
+`docs/snapshots/` (no headless browser; labelled previews, not
+screenshots). See
+[SOVEREIGN-CROSS-LAYER-SIMULATION-2026-12-13.md](SOVEREIGN-CROSS-LAYER-SIMULATION-2026-12-13.md);
+re-run `node tools/sovereign-cross-layer-simulation.mjs`. Not pushed.

@@ -10,7 +10,10 @@ routing return to the selected tab. No page clutter, no scroll conflict.
 
 KAT (KATORDINALS · KAT Runes), Bitcoin (Ordinals · Runes), Litecoin
 (LiteScribe), Fractal Bitcoin (Ordinals), Dogecoin (Doginals), Tezos
-(Objkt NFTs) — one card each, mobile grid.
+(Objkt NFTs), Robinhood Chain (NFT collections · **EXPLORATION ONLY**,
+not deployed — added 2026-12-13, seventh card, same read-only worker,
+zero signing, UNKNOWN, refresh reason `EXPLORATION_ONLY_NO_RPC`) — one
+card each, mobile grid.
 
 ## State & security containment
 
@@ -33,18 +36,21 @@ KAT (KATORDINALS · KAT Runes), Bitcoin (Ordinals · Runes), Litecoin
 
 ## Verification
 
-- `node tests/run.mjs` — **127/127** (new unit test: chain set,
-  no-worker UNKNOWN, hung-worker timeout isolation, cross-chain spoof
-  rejection, unverified-source rejection, sign refused).
-- `node website/check-site.mjs` — **147/147** (new inventory check:
-  More-menu placement, six chains, UNKNOWN labels, worker CSP,
-  full-view layering).
-- UI navigation regression — **164 interaction checks** (inventory
+- `node tests/run.mjs` — **128/128** (unit test: 7-chain set incl.
+  Robinhood exploration-only, no-worker UNKNOWN, hung-worker timeout
+  isolation, cross-chain spoof rejection, unverified-source rejection,
+  sign refused; plus sovereign cross-layer sim).
+- `node website/check-site.mjs` — **147/147** (inventory check:
+  More-menu placement, seven chains, Robinhood exploration-only label,
+  UNKNOWN labels, worker CSP, full-view layering).
+- UI navigation regression — **165 interaction checks** (inventory
   open/close/hash/refresh/inert-frame paths included; build fails on
   any routing break).
 - Build idempotent; `website/index.html`, `docs/index.html`, and the
-  lite copy byte-identical (275,101 B, under the 276 KB cap raised
-  honestly for this wiring).
+  lite copy byte-identical (275,453 B, under the 276 KB cap).
+- Generated UI previews (no headless browser on this machine):
+  `docs/snapshots/inventory-7-chains.png`, `docs/snapshots/collections.png`
+  via `tools/render-ui-snapshots.py` — labelled previews, not screenshots.
 
 Caveat: DOM-stub proof, not a real-phone tap-through — DeWayn's mobile
 playthrough remains the visual proof for workspace fit.

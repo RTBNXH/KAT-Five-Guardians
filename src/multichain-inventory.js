@@ -9,11 +9,18 @@ export const INVENTORY_CHAINS = Object.freeze([
   Object.freeze({ id: 'fractal', name: 'Fractal Bitcoin', symbol: 'FB', protocol: 'Ordinals' }),
   Object.freeze({ id: 'dogecoin', name: 'Dogecoin', symbol: 'DOGE', protocol: 'Doginals' }),
   Object.freeze({ id: 'tezos', name: 'Tezos', symbol: 'XTZ', protocol: 'Objkt NFTs' }),
+  // Robinhood Chain is exploration only in the ecosystem record: never
+  // presented as deployed, no RPC, no balance — UNKNOWN by construction.
+  Object.freeze({ id: 'robinhood', name: 'Robinhood Chain',
+    symbol: 'EXPLORATION ONLY', protocol: 'NFT collections · not deployed',
+    explorationOnly: true, deployed: false }),
 ]);
 
 const unknown = (chain, reason) => Object.freeze({
   chain, status: 'UNKNOWN', balance: 'UNKNOWN', assets: 'UNKNOWN',
   readOnly: true, signing: false, reason,
+  explorationOnly: chain === 'robinhood',
+  deployed: chain === 'robinhood' ? false : null,
 });
 
 // One isolated channel per chain. workerFactory(chain) must return a

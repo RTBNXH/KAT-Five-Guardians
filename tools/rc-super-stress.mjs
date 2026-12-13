@@ -39,6 +39,8 @@ import { parsePsbt, PsbtParseError }
   from '../../katordinals-wallet/hal/src/psbt-parser.js';
 import { buildPsbt, script }
   from '../../katordinals-wallet/hal/src/psbt-builder.js';
+import { hash160 }
+  from '../../katordinals-wallet/hal/src/hash.js';
 import { FailLock } from '../../katordinals-wallet/core/src/fail-lock.js';
 import { createWebHidBridge, createSimulatedHidDevice }
   from '../../katordinals-wallet/hal/src/webhid-bridge.js';
@@ -111,21 +113,21 @@ export async function runRcSuperStress() {
       `handshake probe accepted: ${JSON.stringify(probe)}`);
     const h = mk();
     const ch = h.beginHandshake({ claimedOrigin: good, senderOrigin: good,
-      chains: ['kat:regtest'] });
+      chains: ['kat:regtest'], sessionKeyHex: 'ab'.repeat(32) });
     honest(s, ch.state === 'CHALLENGE', 'honest challenge');
     const key = 'ab'.repeat(32);
     const badProof = await h.answerChallenge({ challengeId: ch.challengeId,
-      sessionKeyHex: key, proofHex: 'cd'.repeat(32), senderOrigin: good });
+      proofHex: 'cd'.repeat(32), senderOrigin: good });
     attack(s, badProof.state === 'UNAUTHORIZED', 'bad proof accepted');
     const replay = await h.answerChallenge({ challengeId: ch.challengeId,
-      sessionKeyHex: key, proofHex: 'cd'.repeat(32), senderOrigin: good });
+      proofHex: 'cd'.repeat(32), senderOrigin: good });
     attack(s, replay.state === 'UNAUTHORIZED', 'challenge replay accepted');
     const h2 = mk();
     const ch2 = h2.beginHandshake({ claimedOrigin: good, senderOrigin: good,
-      chains: ['kat:regtest'] });
+      chains: ['kat:regtest'], sessionKeyHex: 'ab'.repeat(32) });
     const proof = mac(key, `KAT-HANDSHAKE|${good}|kat:regtest|${ch2.nonce}`);
     const pend = await h2.answerChallenge({ challengeId: ch2.challengeId,
-      sessionKeyHex: key, proofHex: proof, senderOrigin: good });
+      proofHex: proof, senderOrigin: good });
     honest(s, pend.state === 'PENDING_USER_CONSENT', 'honest pending consent');
     attack(s, h2.decideConsent(pend.consentId,
       { userApproved: true, fromExtensionUi: false }).state === 'UNAUTHORIZED',
@@ -167,14 +169,15 @@ export async function runRcSuperStress() {
       accountPath: [86 + H, 3001 + H, 0 + H] };
     const PUB = new Uint8Array(33); PUB[0] = 0x02; PUB.fill(0x11, 1);
     const prog = (b) => new Uint8Array(20).fill(b);
+    const OWN = hash160(PUB);
     const deriv = (branch, index = 0) => ({ pubkey: PUB,
       fingerprint: 'a1b2c3d4', path: [...ACCOUNT.accountPath, branch, index] });
     const psbt = buildPsbt({
       inputs: [{ prevTxid: 'aa'.repeat(32), vout: 1,
-        utxo: { valueSat: 100000, script: script.p2wpkh(prog(0x22)) },
+        utxo: { valueSat: 100000, script: script.p2wpkh(OWN) },
         derivations: [deriv(0, 5)] }],
       outputs: [{ valueSat: 60000, script: script.p2wpkh(prog(0x33)) },
-        { valueSat: 39000, script: script.p2wpkh(prog(0x22)),
+        { valueSat: 39000, script: script.p2wpkh(OWN),
           derivations: [deriv(1, 0)] }] });
     const base = parsePsbt(psbt, { chainId: 'kat-regtest', account: ACCOUNT });
     honest(s, base.ok === true && base.feeSat === 1000, 'honest psbt');
@@ -473,10 +476,11 @@ export async function runRcSuperStress() {
       h.unlock();
       const good = 'https://rtbnxh.github.io';
       const ch = h.beginHandshake({ claimedOrigin: good,
-        senderOrigin: good, chains: ['kat:regtest'] });
+        senderOrigin: good, chains: ['kat:regtest'],
+        sessionKeyHex: 'ab'.repeat(32) });
       const key = 'ab'.repeat(32);
       const pend = await h.answerChallenge({ challengeId: ch.challengeId,
-        sessionKeyHex: key, senderOrigin: good,
+        senderOrigin: good,
         proofHex: mac(key, `KAT-HANDSHAKE|${good}|kat:regtest|${ch.nonce}`) });
       const auth = h.decideConsent(pend.consentId,
         { userApproved: true, fromExtensionUi: true });
@@ -495,18 +499,19 @@ export async function runRcSuperStress() {
         accountPath: [86 + H, 3001 + H, 0 + H] };
       const PUB = new Uint8Array(33); PUB[0] = 0x02; PUB.fill(0x11, 1);
       const prog = (b) => new Uint8Array(20).fill(b);
+      const OWN = hash160(PUB);
       const deriv = (branch, fp = 'a1b2c3d4') => ({ pubkey: PUB,
         fingerprint: fp, path: [...ACCOUNT.accountPath, branch, 0] });
       const mk = (outputs) => buildPsbt({
         inputs: [{ prevTxid: 'aa'.repeat(32), vout: 1,
-          utxo: { valueSat: 100000, script: script.p2wpkh(prog(0x22)) },
+          utxo: { valueSat: 100000, script: script.p2wpkh(OWN) },
           derivations: [deriv(0)] }], outputs });
       const rejects = (bytes) => { try {
         parsePsbt(bytes, { chainId: 'kat-regtest', account: ACCOUNT });
         return false; } catch (e) { return e instanceof PsbtParseError; } };
       attack(s, rejects(mk([{ valueSat: 60000,
         script: script.p2wpkh(prog(0x33)) },
-        { valueSat: 39000, script: script.p2wpkh(prog(0x22)),
+        { valueSat: 39000, script: script.p2wpkh(OWN),
           derivations: [deriv(1, 'deadbeef')] }])),
         'rogue change (foreign fingerprint) accepted');
       attack(s, rejects(mk([{ valueSat: 98900,
