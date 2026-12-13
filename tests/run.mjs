@@ -10,6 +10,7 @@ import{fileIndexer,ordIndexer}from'../tools/bridge/provenance-server.mjs';
 import{runCalibration}from'../tools/calibrate-thresholds.mjs';
 import{GatewayPoller,DEFAULT_GATEWAY_CONFIG}from'../src/gateway.js';
 import{SovereignBridgePipeline,verifyExternalProof,stripExecutionPayload,detectConsensusAttempt}from'../src/sovereign-bridge.js';
+import{runAdversarialSimulation,renderReport}from'../tools/adversarial-simulation.mjs';
 import{generateAudioSvg,presetNotes,AUDIO_SVG_CAP_BYTES}from'../src/audio-svg.js';
 import{refreshGuardians,sentinelAnomaly}from'../src/guardians.js';
 import{GOVERNANCE,governanceInvariants,allInvariantsHold,princessConfigProposal}from'../src/governance.js';
@@ -1111,6 +1112,63 @@ t('portal sovereign bridge visual honest UNKNOWN (DOM stub)',()=>{
   assert.equal(halted.sandbox.window.__katSovereignBridge.state,'HALTED');
   assert.ok(halted.els['km-bridge-status'].textContent.includes('pipeline halted'));
   assert.equal(halted.sandbox.window.__katSovereignBridge.consensusTouched,false);});
+
+
+t('adversarial sim: localization before cascade, all five ministries',()=>{
+  const r=runAdversarialSimulation();
+  assert.equal(r.kind,'local-deterministic-simulation');
+  assert.deepEqual(r.scenarios.map(s=>s.id),
+    ['forge-throughput','sentinel-quarantine','pulse-propagation',
+     'nexus-query-strain','sovereign-bridge-stress']);
+  for(const s of r.scenarios){
+    assert.equal(s.localDefenseHolds,true,s.id+' local defense holds');
+    assert.equal(s.localDefenseBeforeEscalation,true,
+      s.id+' local defense acts before escalation');
+    assert.equal(s.cascadeContained,true,s.id+' cascade contained');
+    assert.equal(s.consensusTouched,false,s.id);
+    assert.equal(s.ledgerOverride,false,s.id);
+    assert.equal(s.signingTouched,false,s.id);
+    assert.equal(s.networkTouched,false,s.id);
+    const li=s.timeline.findIndex(e=>e.phase==='local');
+    const ei=s.timeline.findIndex(e=>e.phase==='escalation');
+    assert.ok(li>=0&&ei>li,s.id+' timeline ordering');}
+  assert.equal(r.summary.allLocalDefensesHold,true);
+  assert.equal(r.summary.allCascadesContained,true);
+  assert.equal(r.networkTouched,false);});
+t('adversarial sim: per-ministry containment metrics',()=>{
+  const by=Object.fromEntries(runAdversarialSimulation()
+    .scenarios.map(s=>[s.id,s]));
+  assert.equal(by['forge-throughput'].metrics.legitAdmissionPct,100);
+  assert.ok(by['forge-throughput'].metrics.microDeferred>0);
+  assert.equal(by['forge-throughput'].metrics.peakFusionState,'DEFENSIVE');
+  assert.equal(by['sentinel-quarantine'].metrics.malformedRejected,13);
+  assert.ok(by['sentinel-quarantine'].metrics.pipelineHaltedAt>2,
+    'halt only on persistence, not first malformed header');
+  assert.equal(by['sentinel-quarantine'].metrics.finalTipHeight,
+    121+by['sentinel-quarantine'].metrics.validAccepted);
+  assert.ok(by['pulse-propagation'].metrics.scoreAfter>
+    by['pulse-propagation'].metrics.scoreBefore);
+  assert.ok(by['pulse-propagation'].metrics.stasisClearedAtSample>
+    by['pulse-propagation'].metrics.stasisAtSample);
+  assert.equal(by['nexus-query-strain'].metrics.legitSuccessPct,100);
+  assert.equal(by['nexus-query-strain'].metrics.treasuryDuringAttack,
+    'STASIS_LOCKED');
+  assert.equal(by['nexus-query-strain'].metrics.treasuryAfterRecovery,
+    'ILLUMINATED_FOR_REVIEW');
+  assert.equal(by['sovereign-bridge-stress'].metrics
+    .fabricatedAcknowledged,0);
+  assert.equal(by['sovereign-bridge-stress'].metrics.haltLatched,true);
+  assert.equal(by['sovereign-bridge-stress'].metrics.fusionState,
+    'DEFENSIVE','fusion visual only, never FUSED/override');});
+t('adversarial sim: deterministic + honest report',()=>{
+  assert.deepEqual(runAdversarialSimulation(),runAdversarialSimulation());
+  const md=renderReport(runAdversarialSimulation());
+  assert.ok(md.includes('not** live-network proof'));
+  assert.ok(md.includes('Guardians do not modify consensus'));
+  assert.ok(md.includes('Consensus touched: false'));
+  const onDisk=readFileSync(new URL(
+    '../ADVERSARIAL-SIMULATION-2026-12-13.md',import.meta.url),'utf8');
+  assert.equal(onDisk,md,'report on disk matches harness output');});
 
 
 console.log(n+' tests passed');
