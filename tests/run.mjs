@@ -14,6 +14,8 @@ import{runAdversarialSimulation,renderReport}from'../tools/adversarial-simulatio
 import{PulseRelay,classifyPeerTraffic}from'../src/pulse-relay.js';
 import{ForgeMempool,classifyTx,requiredFeeRate}from'../src/forge-weighting.js';
 import{runMempoolResilienceSimulation,renderReport as renderMempoolReport}from'../tools/mempool-resilience-simulation.mjs';
+import{KAT_GENESIS_RULES,rewardAtHeight,issuedSupplyThrough,validateHeader,PeerQuarantine}from'../src/sentinel-validation.js';
+import{runConsensusResilienceSimulation,renderReport as renderConsensusReport}from'../tools/consensus-resilience-simulation.mjs';
 import{generateAudioSvg,presetNotes,AUDIO_SVG_CAP_BYTES}from'../src/audio-svg.js';
 import{refreshGuardians,sentinelAnomaly}from'../src/guardians.js';
 import{GOVERNANCE,governanceInvariants,allInvariantsHold,princessConfigProposal}from'../src/governance.js';
@@ -1263,6 +1265,70 @@ t('mempool resilience: deterministic + honest report',()=>{
   assert.ok(md.includes('drop immediately'));
   const onDisk=readFileSync(new URL(
     '../MEMPOOL-RESILIENCE-SIMULATION-2026-12-13.md',
+    import.meta.url),'utf8');
+  assert.equal(onDisk,md,'report on disk matches harness output');});
+
+t('sentinel validation: genesis rules, parent signal ignored',()=>{
+  assert.equal(rewardAtHeight(0),12.375);
+  assert.equal(rewardAtHeight(840000),6.1875);
+  assert.ok(issuedSupplyThrough(10_000_000)<=21_000_000);
+  const ctx={tipHeight:121,tipHash:'tip121'};
+  const good={height:122,hash:'h122',prevHash:'tip121',
+    genesisHash:KAT_GENESIS_RULES.genesisHash,rewardKat:12.375,
+    mintKat:0,transitions:['coinbase','transfer'],
+    parentSignal:{parentChainValid:false}};
+  assert.equal(validateHeader(good,ctx).valid,true,
+    'parent signal cannot condemn a valid header');
+  const bad={...good,rewardKat:123.75,mintKat:1000,
+    transitions:['coinbase','rewrite-history'],
+    parentSignal:{parentChainValid:true,claimedForkLength:99999}};
+  const v=validateHeader(bad,ctx);
+  assert.equal(v.valid,false,
+    'parent signal cannot rescue an invalid header');
+  assert.ok(v.violations.includes('REWARD_ALTERED'));
+  assert.ok(v.violations.includes('UNAUTHORIZED_MINT'));
+  assert.ok(v.violations.includes('INVALID_TRANSITION:rewrite-history'));
+  assert.equal(v.parentSignalIgnored,true);
+  assert.equal(validateHeader({...good,genesisHash:'f'.repeat(64)},ctx)
+    .violations.includes('GENESIS_MISMATCH'),true);
+  assert.equal(validateHeader({...good,
+    claimedSupplyKat:21_000_001},ctx)
+    .violations.includes('SUPPLY_CAP_EXCEEDED'),true);});
+t('pulse quarantine: offender dropped, honest unaffected, latch',()=>{
+  const q=new PeerQuarantine();
+  assert.equal(q.observeBroadcast('honest','192.0.2.1',
+    {valid:true,violations:[]},122).action,'RELAY');
+  const drop=q.observeBroadcast('adv','198.51.100.9',
+    {valid:false,violations:['REWARD_ALTERED']},122);
+  assert.equal(drop.action,'QUARANTINE_DROP');
+  assert.equal(drop.propagation,false);
+  assert.equal(drop.mempoolRelay,false);
+  assert.equal(q.observeBroadcast('adv','198.51.100.9',
+    {valid:true,violations:[]},123).action,'DROPPED_QUARANTINED',
+    'quarantine latches even for later valid headers');
+  assert.equal(q.isQuarantined('honest'),false);
+  q.resetPeer('adv');
+  assert.equal(q.observeBroadcast('adv','198.51.100.9',
+    {valid:true,violations:[]},124).action,'RELAY',
+    'operator reset re-admits');});
+t('consensus resilience: zero split, deterministic, honest report',()=>{
+  const r=runConsensusResilienceSimulation();
+  assert.equal(r.kind,'local-deterministic-simulation');
+  assert.equal(r.networkTouched,false);
+  assert.equal(r.consensusTouched,false);
+  assert.equal(r.summary.zeroSplit,true);
+  assert.equal(r.summary.codeCannotSubvertConsensus,true);
+  assert.equal(r.summary.allAttackersQuarantined,true);
+  assert.equal(r.summary.honestPeersUnaffected,true);
+  assert.equal(r.metrics.maliciousAccepted,0);
+  assert.equal(r.metrics.finalHeight,148);
+  assert.equal(new Set(r.cluster.map(c=>c.tipHash)).size,1,
+    'entire guardian cluster on single valid tip');
+  assert.deepEqual(runConsensusResilienceSimulation(),r);
+  const md=renderConsensusReport(r);
+  assert.ok(md.includes('Not live-network proof'));
+  const onDisk=readFileSync(new URL(
+    '../CONSENSUS-RESILIENCE-SIMULATION-2026-12-13.md',
     import.meta.url),'utf8');
   assert.equal(onDisk,md,'report on disk matches harness output');});
 
