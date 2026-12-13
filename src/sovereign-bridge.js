@@ -34,25 +34,43 @@ const HASH64 = /^[0-9a-f]{64}$/i;
 const num = (v) => (typeof v === 'number' && Number.isFinite(v) && v >= 0
   ? v : null);
 
-/** Detect a bridge attempt to alter block creation / consensus / write. */
+/** Detect a bridge attempt to alter block creation / consensus / write.
+ * Recursive bounded scan (RC hardening): nesting an attempt inside
+ * wrappers/arrays, or naming it as a method/type/action value, must
+ * trip the same latched halt as a top-level field — allowlist stripping
+ * already neutralized the payload, but the halt must not be evadable. */
 export function detectConsensusAttempt(msg) {
   if (!msg || typeof msg !== 'object') return null;
-  if (typeof msg.method === 'string' &&
-      WRITE_METHODS.has(msg.method.toUpperCase())) {
-    return 'write method ' + msg.method.toUpperCase();
-  }
-  if (typeof msg.intent === 'string' &&
-      /consensus|finality|difficulty|block|mint|write|execute|transfer/i
-        .test(msg.intent)) {
-    return 'intent: ' + msg.intent;
-  }
-  for (const k of Object.keys(msg)) {
-    if (CONSENSUS_ATTEMPT_KEYS.has(k) && msg[k] !== undefined &&
-        msg[k] !== null && msg[k] !== false) {
-      return 'execution/consensus field: ' + k;
+  let nodes = 0;
+  const scan = (v, depth) => {
+    if (depth > 6 || ++nodes > 256) return 'oversized bridge message';
+    if (Array.isArray(v)) {
+      for (const x of v) { const r = scan(x, depth + 1); if (r) return r; }
+      return null;
     }
-  }
-  return null;
+    if (!v || typeof v !== 'object') return null;
+    for (const k of Object.keys(v)) {
+      const val = v[k];
+      if (CONSENSUS_ATTEMPT_KEYS.has(k) && val !== undefined &&
+          val !== null && val !== false) {
+        return 'execution/consensus field: ' + k;
+      }
+      if ((k === 'method' || k === 'type' || k === 'action') &&
+          typeof val === 'string' &&
+          (WRITE_METHODS.has(val.toUpperCase()) ||
+           CONSENSUS_ATTEMPT_KEYS.has(val))) {
+        return 'write method ' + val;
+      }
+      if (k === 'intent' && typeof val === 'string' &&
+          /consensus|finality|difficulty|block|mint|write|execute|transfer/i
+            .test(val)) {
+        return 'intent: ' + val;
+      }
+      const r = scan(val, depth + 1); if (r) return r;
+    }
+    return null;
+  };
+  return scan(msg, 0);
 }
 
 /**

@@ -48,3 +48,11 @@ re-run `node tools/state-recovery-chaos-simulation.mjs`.
 
 ## Daemon provisioning hardening (2026-12-13)
 Strict `validateDaemonProvisioning` (absolute metachar-free binary/datadir paths, datadir outside repo, complete five-port object — partial rejected, exact regtest/loopback argv, injectable exists check), `validateRpcAuthLine` + external-auth provisioning plan (0600 outside repo, never logged), heartbeat guard (lag/timeout/error → frozen LOCKED, recovery = good ping + authenticated operator reset), and bypass-probe → Nexus treasury stasis across all five ministries. Portal wallet prompt is `kat_signPsbt` only (`personal_sign` removed via generator; docs/lite byte-identical). Live daemon **BLOCKED** — no binary on this machine, simulation only. Tests 124/124, site 144/144. See [DAEMON-PROVISIONING-2026-12-13.md](DAEMON-PROVISIONING-2026-12-13.md).
+
+## RC super stress sign-off (2026-12-13)
+Combined cross-repo threat/chaos harness: 2,008 cases, zero accepted,
+zero crashes; three hardening fixes (strict origin shape, nested IPC
+scan, recursive consensus-attempt detection). GO for pre-audit freeze,
+NO-GO mainnet/store until BLOCKED live gates clear. See
+[RC-SIGNOFF-2026-12-13.md](RC-SIGNOFF-2026-12-13.md);
+re-run `node tools/rc-super-stress.mjs`.
