@@ -532,6 +532,19 @@ input,select,textarea,.mono,.out{background:#0b0304;border-color:#45131a}
 .detail-full-note{flex:0 0 auto;padding:12px 16px calc(14px + env(safe-area-inset-bottom));color:#ffb3b8;font-size:13px;font-weight:700;text-align:center;background:#000}
 .detail-content{width:100%;height:100%;overflow:auto;margin:0;padding:18px;background:#050505;color:#e8ecf3;font:14px/1.65 ui-monospace,monospace;white-space:pre-wrap;overflow-wrap:anywhere;text-align:left}
 @media(max-width:560px){.detail-shell{padding-inline:10px}.detail-ix{padding:12px}.detail-dl{font-size:16px}.detail-dl dd{margin-left:22px}.detail-full-art{width:100vw;height:min(100vw,calc(100vh - 170px))}}
+
+#kat-battle{position:fixed;left:8px;right:8px;bottom:calc(8px + env(safe-area-inset-bottom));z-index:8000;background:rgba(20,2,4,.96);border:2px solid #e8323a;border-radius:14px;color:#f4f4f6;padding:10px 12px;box-shadow:0 0 24px rgba(232,50,58,.55);font-size:13px}
+#kat-battle[hidden]{display:none}
+#kat-battle h2{margin:0;font-size:16px;letter-spacing:.08em;color:#ff5a63}
+#kat-battle .kb-row{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:6px}
+#kat-battle .kb-chip{border:1px solid #7a1620;border-radius:999px;padding:2px 8px;font-size:11px;font-weight:700}
+#kat-battle button{background:#2a0508;color:#f4f4f6;border:1px solid #e8323a;border-radius:8px;padding:6px 10px;font-weight:700;min-height:36px}
+#kat-battle button[aria-pressed="true"]{background:#e8323a;color:#fff}
+body.kat-battle-on{box-shadow:inset 0 0 0 3px #e8323a}
+@media (prefers-reduced-motion:no-preference){body.kat-battle-on #kat-battle{animation:kb-pulse 1.2s ease-in-out infinite alternate}@keyframes kb-pulse{from{box-shadow:0 0 12px rgba(232,50,58,.35)}to{box-shadow:0 0 34px rgba(232,50,58,.8)}}}
+.kb-status{margin-top:6px;color:#ffb3b8}
+.asvg-out{white-space:pre-wrap;word-break:break-word;margin-top:10px}
+.asvg-canvas{width:100%;height:auto;display:block;margin-top:10px;border:1px solid #7a1620;border-radius:10px;background:#0a0a0c}
 /* END GENERATED NATIVE LION VIEWER CSS */
 
 </style></head><body>
@@ -2305,4 +2318,217 @@ route();
 })();
 </script>
 <!-- END GENERATED INSCRIPTION RUNE DETAIL JS -->
+<!-- BEGIN GENERATED KAT BATTLE STATE — via tools/build-website.mjs; do not hand-edit -->
+<section id="kat-battle" hidden aria-live="polite" aria-label="Katordi battle state">
+<h2 id="kb-title">⚔ KATORDI BATTLE STATE</h2>
+<div class="kb-status" id="kb-status">Battle visual only — consensus untouched.</div>
+<div class="kb-row" id="kb-chips"></div>
+<div class="kb-row" role="group" aria-label="Battle visual override">
+<button type="button" data-kb-mode="auto" aria-pressed="true">Auto</button>
+<button type="button" data-kb-mode="on" aria-pressed="false">Battle on</button>
+<button type="button" data-kb-mode="off" aria-pressed="false">Battle off</button>
+</div>
+<div class="kb-status">SENTINEL thresholds uncalibrated · manual override wins · visualizer only, no difficulty/finality/consensus change</div>
+</section>
+<!-- END GENERATED KAT BATTLE STATE -->
+<!-- BEGIN GENERATED KAT BATTLE STATE JS — via tools/build-website.mjs; do not hand-edit -->
+<script>
+/* Battle visualizer + gateway polling + audio SVG generator.
+   DECISIONS-2026-12-13: non-consensus visual only; read-only gateway;
+   signing NOT_AUTHORIZED. Mirrors src/reflex.js, src/gateway.js,
+   src/audio-svg.js. */
+(function(){
+"use strict";
+var CFG={depthWarn:1000,depthCritical:10000,exitRatio:0.8,confirmSamples:2,
+ minDurationMs:30000,cooldownMs:60000,pollMs:30000,staleMs:90000};
+if(window.KAT_BATTLE_CONFIG)for(var k in window.KAT_BATTLE_CONFIG)
+  if(k in CFG&&typeof window.KAT_BATTLE_CONFIG[k]==="number")
+    CFG[k]=window.KAT_BATTLE_CONFIG[k];
+var GUARD=["FORGE","SENTINEL","PULSE","NEXUS","SOVEREIGN"];
+var banner=document.getElementById("kat-battle"),
+ statusEl=document.getElementById("kb-status"),
+ chipsEl=document.getElementById("kb-chips");
+var R={battle:false,level:"UNKNOWN",source:"none",reason:"init",since:null,
+ hot:0,cooldownUntil:0,manual:null,depth:null,gateway:"UNKNOWN",
+ lastOk:null};
+function render(){
+ banner.hidden=!R.battle&&R.manual===null&&R.level!=="WARNING"&&R.level!=="CRITICAL";
+ document.body.classList.toggle("kat-battle-on",R.battle);
+ statusEl.textContent=(R.battle?"BATTLE STATE — Katordi defensive visual":
+   "Battle visual standby")+" · SENTINEL "+R.level+
+   (R.depth!==null?" · mempool depth "+R.depth:"")+
+   " · gateway "+R.gateway+" · "+R.reason+
+   " · consensus untouched";
+ chipsEl.textContent="";
+ GUARD.forEach(function(g){
+  var c=document.createElement("span");c.className="kb-chip";
+  c.textContent=g+" "+(g==="SENTINEL"?R.level:"UNKNOWN");
+  chipsEl.appendChild(c);});
+ document.querySelectorAll("[data-kb-mode]").forEach(function(b){
+  var m=b.getAttribute("data-kb-mode");
+  b.setAttribute("aria-pressed",
+   (m==="auto"&&R.manual===null)||(m==="on"&&R.manual===true)||
+   (m==="off"&&R.manual===false)?"true":"false");});
+ window.__katBattle={battle:R.battle,level:R.level,source:R.source,
+  reason:R.reason,manual:R.manual,depth:R.depth,gateway:R.gateway,
+  consensusTouched:false,visualOnly:true};}
+function enter(src,reason,now){if(!R.battle){R.battle=true;R.since=now;}
+ R.source=src;R.reason=reason;}
+function exit(src,reason,now){if(R.battle&&src==="autonomic")
+  R.cooldownUntil=now+CFG.cooldownMs;
+ R.battle=false;R.since=null;R.source=src;R.reason=reason;R.hot=0;}
+function update(level,depth,now){
+ R.level=level;if(depth!==null)R.depth=depth;
+ if(R.manual!==null){render();return;}
+ var hot=level==="WARNING"||level==="CRITICAL";
+ if(!R.battle){R.hot=hot?R.hot+1:0;
+  if(hot&&R.hot>=CFG.confirmSamples&&now>=R.cooldownUntil)
+   enter("autonomic","SENTINEL "+level+" confirmed (thresholds uncalibrated)",now);
+  else if(hot&&now<R.cooldownUntil)R.reason="SENTINEL "+level+" during cooldown";
+ }else{
+  var held=now-(R.since||now)>=CFG.minDurationMs;
+  var cooled=depth!==null?depth<CFG.depthWarn*CFG.exitRatio:level==="NOMINAL";
+  if(held&&cooled)exit("autonomic","mempool cooled below hysteresis exit",now);
+  else R.reason=held?"battle held: hysteresis":"battle held: minimum duration";}
+ render();}
+function markStale(now){R.gateway=R.lastOk?"STALE":"UNKNOWN";
+ if(R.manual===null&&R.battle)
+  exit("autonomic","telemetry STALE/UNKNOWN; battle claim withdrawn",now);
+ R.level="UNKNOWN";render();}
+document.querySelectorAll("[data-kb-mode]").forEach(function(b){
+ b.addEventListener("click",function(){
+  var m=b.getAttribute("data-kb-mode"),now=Date.now();
+  if(m==="on"){R.manual=true;enter("manual","manual override: battle visual on",now);}
+  else if(m==="off"){R.manual=false;exit("manual","manual override: battle visual off",now);}
+  else{R.manual=null;R.reason="manual override cleared; autonomic control resumed";}
+  render();});});
+/* Read-only gateway polling: operator-configured HTTPS public host only.
+   KAT_GATEWAY=null => UNKNOWN, no fetch, proof data stays labeled. */
+var gw=null;
+try{if(typeof KAT_GATEWAY!=="undefined"&&KAT_GATEWAY){
+ var u=new URL(KAT_GATEWAY);
+ if(u.protocol==="https:"&&!/^(localhost|127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|\[?::1)/.test(u.hostname))
+  gw=KAT_GATEWAY.replace(/\/$/,"");}}catch(e){gw=null;}
+var failures=0;
+function poll(){
+ if(!gw){markStale(Date.now());return;}
+ fetch(gw+"/api/mempool?chain=markets",{signal:AbortSignal.timeout(8000),
+  credentials:"omit",referrerPolicy:"no-referrer"})
+ .then(function(r){if(!r.ok)throw new Error("http "+r.status);return r.json();})
+ .then(function(d){
+  var total=typeof d.total==="number"?d.total:
+   typeof d.size==="number"?d.size:null;
+  if(total===null)throw new Error("depth not reported");
+  failures=0;R.lastOk=Date.now();R.gateway="LIVE-UNVERIFIED";
+  var mp=document.getElementById("mp-unconfirmed");
+  if(mp)mp.textContent=String(total);
+  var src=document.getElementById("mp-source");
+  if(src)src.textContent="Data source: operator-configured read-only gateway — LIVE-UNVERIFIED until genesis identity check passes.";
+  update(total>=CFG.depthCritical?"CRITICAL":
+   total>=CFG.depthWarn?"WARNING":"NOMINAL",total,Date.now());
+  setTimeout(poll,CFG.pollMs);})
+ .catch(function(){failures++;
+  if(!R.lastOk||Date.now()-R.lastOk>CFG.staleMs)markStale(Date.now());
+  else render();
+  setTimeout(poll,Math.min(CFG.pollMs*Math.pow(2,Math.min(failures,3)),240000));});}
+render();poll();
+/* Audio SVG generator behind the Forge form (src/audio-svg.js mirror).
+   Local file only; signing NOT_AUTHORIZED; 65 KB cap checked. */
+var form=document.querySelector('form[data-kind="Audio SVG session inscription"]');
+if(form){
+ var CAP=65000,PRESETS={
+  guardians:[45,48,52,57,60,57,52,48,45,48,52,55,57,55,52,50],
+  pulse:[38,38,50,38,41,41,53,41,43,43,55,43,45,45,57,45],
+  sovereign:[57,60,64,69,64,60,62,64,65,64,62,60,59,57,55,57]};
+ var panel=document.createElement("div");
+ var label=document.createElement("label");label.className="fg-field";
+ var span=document.createElement("span");span.textContent="Pattern preset";
+ var sel=document.createElement("select");sel.setAttribute("aria-label","Audio SVG pattern preset");
+ Object.keys(PRESETS).forEach(function(p){var o=document.createElement("option");
+  o.value=p;o.textContent=p;sel.appendChild(o);});
+ label.appendChild(span);label.appendChild(sel);panel.appendChild(label);
+ var gen=document.createElement("button");gen.type="button";gen.className="fg-next";
+ gen.textContent="Generate audio SVG";panel.appendChild(gen);
+ var play=document.createElement("button");play.type="button";play.className="fg-next";
+ play.textContent="Preview play";play.disabled=true;panel.appendChild(play);
+ var dl=document.createElement("a");dl.textContent="Download .svg";
+ dl.setAttribute("download","kat-audio-session.svg");dl.hidden=true;
+ panel.appendChild(dl);
+ var canvas=document.createElement("canvas");canvas.width=800;canvas.height=220;
+ canvas.className="asvg-canvas";canvas.hidden=true;panel.appendChild(canvas);
+ var out=document.createElement("div");out.className="asvg-out";
+ out.setAttribute("aria-live","polite");panel.appendChild(out);
+ form.appendChild(panel);
+ var current=null,dlUrl=null;
+ function esc(s){return String(s||"").replace(/&/g,"&amp;").replace(/</g,"&lt;")
+  .replace(/>/g,"&gt;").replace(/"/g,"&quot;");}
+ function notes(){return PRESETS[sel.value].map(function(m,i){
+  return{m:m,s:i*0.5,d:0.45,v:i%4===0?1:0.7};});}
+ gen.addEventListener("click",function(){
+  var title=(form.querySelector('input[name="title"]').value||"Untitled session").slice(0,120);
+  var artist=(form.querySelector('input[name="artist"]').value||"").slice(0,120);
+  var file=form.querySelector('input[name="audioFile"]');
+  var fileMeta=file&&file.files&&file.files[0]?
+   {sourceFile:file.files[0].name.slice(0,120),sourceBytes:file.files[0].size}:{};
+  var ns=notes(),meta={standard:"kat-audio-svg/1",title:title,artist:artist,
+   bpm:120,waveform:"sawtooth",noteCount:ns.length,chain:"KAT",
+   signing:"NOT_AUTHORIZED",preset:sel.value};
+  for(var fk in fileMeta)meta[fk]=fileMeta[fk];
+  var bars=ns.map(function(n,i){var x=40+(n.s/8)*720,h=30+((n.m-36)/60)*180;
+   return '<rect x="'+x.toFixed(1)+'" y="'+(300-h).toFixed(1)+'" width="6" height="'+h.toFixed(1)+'" rx="3" fill="'+(i%5===0?"#e8323a":"#f5a623")+'"/>';}).join("");
+  var data=JSON.stringify({notes:ns,bpm:120,waveform:"sawtooth"});
+  var svg='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 420" role="img" aria-label="'+esc(title)+'">'
+   +"<title>"+esc(title)+(artist?" — "+esc(artist):"")+"</title>"
+   +"<metadata>"+esc(JSON.stringify(meta))+"</metadata>"
+   +'<rect width="800" height="420" fill="#0a0a0c"/>'
+   +'<rect x="24" y="24" width="752" height="372" rx="18" fill="none" stroke="#e8323a" stroke-width="3"/>'
+   +'<text x="48" y="84" font-family="system-ui,sans-serif" font-size="34" font-weight="800" fill="#f4f4f6">'+esc(title)+"</text>"
+   +'<text x="48" y="118" font-family="system-ui,sans-serif" font-size="19" fill="#b9b9c4">'+esc(artist||"KAT audio SVG")+" · 120 BPM · "+ns.length+" notes · tap to play</text>"
+   +bars
+   +'<text x="48" y="372" font-family="system-ui,sans-serif" font-size="16" fill="#8a8a96">KAT · RTBNXH · self-contained audio SVG · signing NOT_AUTHORIZED</text>'
+   +"<script><![CDATA[var D="+data+";var ctx=null;"
+   +"document.documentElement.addEventListener('click',function(){"
+   +"if(!ctx)ctx=new (window.AudioContext||window.webkitAudioContext)();"
+   +"if(ctx.state==='suspended')ctx.resume();"
+   +"var t0=ctx.currentTime+0.05,spb=60/D.bpm;"
+   +"D.notes.forEach(function(n){var o=ctx.createOscillator(),g=ctx.createGain();"
+   +"o.type=D.waveform;o.frequency.value=440*Math.pow(2,(n.m-69)/12);"
+   +"var t=t0+n.s*spb,d=Math.max(n.d*spb,0.05);"
+   +"g.gain.setValueAtTime(0.0001,t);"
+   +"g.gain.exponentialRampToValueAtTime(Math.max(n.v*0.25,0.001),t+0.02);"
+   +"g.gain.exponentialRampToValueAtTime(0.0001,t+d);"
+   +"o.connect(g);g.connect(ctx.destination);o.start(t);o.stop(t+d+0.05);});});"
+   +"]]><\/script></svg>";
+  var bytes=new Blob([svg]).size;
+  current={svg:svg,notes:ns,bytes:bytes};
+  if(dlUrl)URL.revokeObjectURL(dlUrl);
+  dlUrl=URL.createObjectURL(new Blob([svg],{type:"image/svg+xml"}));
+  dl.href=dlUrl;dl.hidden=false;play.disabled=false;
+  canvas.hidden=false;
+  var c=canvas.getContext("2d");c.fillStyle="#0a0a0c";c.fillRect(0,0,800,220);
+  ns.forEach(function(n,i){var x=40+(n.s/8)*720,h=20+((n.m-36)/60)*150;
+   c.fillStyle=i%5===0?"#e8323a":"#f5a623";c.fillRect(x,190-h,6,h);});
+  out.textContent="Generated locally: "+bytes.toLocaleString()+" bytes · 65 KB cap ("+
+   CAP.toLocaleString()+" B): "+(bytes<=CAP?"WITHIN CAP":"OVER CAP — do not inscribe")+
+   "\nPreset "+sel.value+" · "+ns.length+" notes · embedded metadata · no external references"+
+   (fileMeta.sourceFile?"\nSource file name/size recorded in metadata only; audio bytes not embedded":"")+
+   "\nSigning NOT_AUTHORIZED — download/preview only, nothing broadcast.";
+  window.__katAudioSvg={bytes:bytes,withinCap:bytes<=CAP,noteCount:ns.length};});
+ play.addEventListener("click",function(){
+  if(!current)return;
+  var AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;
+  var ctx=play._ctx||(play._ctx=new AC());
+  if(ctx.state==="suspended")ctx.resume();
+  var t0=ctx.currentTime+0.05;
+  current.notes.forEach(function(n){
+   var o=ctx.createOscillator(),g=ctx.createGain();
+   o.type="sawtooth";o.frequency.value=440*Math.pow(2,(n.m-69)/12);
+   var t=t0+n.s*0.5,d=Math.max(n.d*0.5,0.05);
+   g.gain.setValueAtTime(0.0001,t);
+   g.gain.exponentialRampToValueAtTime(Math.max(n.v*0.25,0.001),t+0.02);
+   g.gain.exponentialRampToValueAtTime(0.0001,t+d);
+   o.connect(g);g.connect(ctx.destination);o.start(t);o.stop(t+d+0.05);});});
+}
+})();</script>
+<!-- END GENERATED KAT BATTLE STATE JS -->
 </body></html>

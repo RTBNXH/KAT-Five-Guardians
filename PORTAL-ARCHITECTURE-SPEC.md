@@ -35,7 +35,7 @@ Read-only adapters; indexer responses untrusted and schema-validated; no keys/cu
 - Premine 60/40 and smart-staking reconciliation (separate track, does not block portal).
 
 ## Hosting / naming (DeWayn, 2026-12-12 11:26 EST)
-Massive website, a section per subsystem/guardian. Lives on 8ie8ieengine.xyz (~2 years left on the domain) under the A.I.E. name until a traditional KAT website exists. DeWayn may look for a longer domain deal (~5 years); work with what exists now. No domain purchase authorized.
+Massive website, a section per subsystem/guardian. Lives on 8ie8ieengine.xyz (~2 years left on the domain) under the 8IE8IE Engine name until a traditional KAT website exists. DeWayn may look for a longer domain deal (~5 years); work with what exists now. No domain purchase authorized.
 
 ## Update 2026-12-12 11:41 EST — Katordi
 Fused form branded Katordi; base layer stays KAT, never renamed. Autonomic fusion on network stress/attack trigger + manual override. Guardian and Katordi states tracked live on-chain (write workflow TBD: signer/fees/frequency). Portal adds Marketplace. Audio SVG session-file mint template. Full plan: KATORDI-MASTER-ARCHITECTURE-PLAN.md.

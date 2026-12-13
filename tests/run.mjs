@@ -3,7 +3,10 @@ import{GuardianStateEngine,normalizeState,GUARDIANS}from'../src/state.js';
 import{FusionEngine,ownershipPolicies}from'../src/fusion.js';
 import{selectRenderer,qualityFor}from'../src/render-select.js';
 import{validateAsset,placeholderAssets}from'../src/asset-contract.js';
-import{ExplorerBridgeAdapter,UnavailableAdapter,validateSnapshot,validateGatewayConfig,corroborate}from'../src/adapter.js';
+import{ExplorerBridgeAdapter,UnavailableAdapter,validateSnapshot,validateGatewayConfig,corroborate,validateInscriptionHistory}from'../src/adapter.js';
+import{BattleReflex,applyAnomaly}from'../src/reflex.js';
+import{GatewayPoller}from'../src/gateway.js';
+import{generateAudioSvg,presetNotes,AUDIO_SVG_CAP_BYTES}from'../src/audio-svg.js';
 import{refreshGuardians,sentinelAnomaly}from'../src/guardians.js';
 import{GOVERNANCE,governanceInvariants,allInvariantsHold,princessConfigProposal}from'../src/governance.js';
 import{makeReport,reportFromState,aggregateForKing}from'../src/reporting.js';
@@ -639,4 +642,188 @@ t('security audit 2026-12-12: prototype CSP/no-innerHTML/postMessage origin, por
   const idx=readFileSync(new URL('../website/index.html',import.meta.url),'utf8');
   assert.ok(!/ghp_[A-Za-z0-9]|github_pat_|-----BEGIN/.test(idx),'no secrets in portal');
 });
+
+// --- Locked sequence 2026-12-13 (DECISIONS-2026-12-13.md) ---
+t('battle reflex confirm+hysteresis+cooldown, visual only',()=>{
+  const r=new BattleReflex({confirmSamples:2,minDurationMs:1000,cooldownMs:5000});
+  let s=r.update({level:'WARNING',depth:1500},0);
+  assert.equal(s.battle,false,'one hot sample does not enter');
+  s=r.update({level:'CRITICAL',depth:20000},100);
+  assert.equal(s.battle,true,'confirmed hot samples enter');
+  assert.equal(s.consensusTouched,false);assert.equal(s.visualOnly,true);
+  assert.equal(s.thresholds.calibrated,false,'thresholds labeled uncalibrated');
+  s=r.update({level:'NOMINAL',depth:100},500);
+  assert.equal(s.battle,true,'minimum duration holds');
+  s=r.update({level:'WARNING',depth:900},2000);
+  assert.equal(s.battle,true,'hysteresis holds above exit band');
+  s=r.update({level:'NOMINAL',depth:700},2100);
+  assert.equal(s.battle,false,'cooled below exit band exits');
+  r.update({level:'CRITICAL',depth:99999},2200);
+  s=r.update({level:'CRITICAL',depth:99999},2300);
+  assert.equal(s.battle,false,'cooldown blocks re-entry');
+  s=r.update({level:'CRITICAL',depth:99999},8000);
+  s=r.update({level:'CRITICAL',depth:99999},8100);
+  assert.equal(s.battle,true,'re-entry after cooldown');});
+t('battle manual override precedence + stale demotion',()=>{
+  const r=new BattleReflex({confirmSamples:1,minDurationMs:0,cooldownMs:0});
+  let s=r.setManual(true,0);assert.equal(s.battle,true);assert.equal(s.source,'manual');
+  s=r.update({level:'NOMINAL',depth:0},100);
+  assert.equal(s.battle,true,'manual on beats autonomic cool');
+  s=r.setManual(false,200);assert.equal(s.battle,false);
+  s=r.update({level:'CRITICAL',depth:99999},300);
+  assert.equal(s.battle,false,'manual off beats autonomic hot');
+  r.setManual(null,400);
+  s=r.update({level:'CRITICAL',depth:99999},500);
+  assert.equal(s.battle,true,'auto resumes autonomic');
+  s=r.markStale(600);
+  assert.equal(s.battle,false,'stale telemetry withdraws battle claim');
+  assert.equal(s.level,'UNKNOWN');});
+t('anomaly wire drives fusion DEFENSIVE display only',()=>{
+  const r=new BattleReflex({confirmSamples:1});
+  const f=new FusionEngine(ownershipPolicies.representedByAnyone);
+  const snap=applyAnomaly(r,f,sentinelAnomaly({total:50000}),0);
+  assert.equal(snap.battle,true);
+  assert.equal(f.evaluate(allHealthy(),ownAll).state,'DEFENSIVE');
+  assert.equal(sentinelAnomaly({total:5}).depth,5,'depth carried for hysteresis');});
+await ta('gateway poller null honest UNKNOWN, no fetch',async()=>{
+  let fetched=false;
+  const p=new GatewayPoller({baseUrl:null,fetchImpl:async()=>{fetched=true;}});
+  const s=await p.pollOnce();
+  assert.equal(s.state,'UNKNOWN');assert.equal(fetched,false);
+  assert.equal(s.anomaly.level,'UNKNOWN');assert.equal(s.mempool,null);});
+await ta('gateway poller live-unverified then STALE demotion',async()=>{
+  let now=100000;
+  const p=new GatewayPoller({baseUrl:'https://gw.example.com',chain:'markets',
+    mode:'production',allowedHosts:['gw.example.com'],allowedChains:['markets'],
+    staleAfterMs:90000,now:()=>now,
+    fetchImpl:async()=>({ok:true,json:async()=>({total:1500})})});
+  let s=await p.pollOnce();
+  assert.equal(s.state,'LIVE-UNVERIFIED');assert.equal(s.mempool.total,1500);
+  assert.equal(s.anomaly.level,'WARNING');
+  now+=91000;s=p.snapshot();
+  assert.equal(s.state,'STALE');assert.equal(s.mempool,null,'stale values demoted');
+  assert.equal(s.anomaly.level,'UNKNOWN');});
+await ta('gateway poller rejects private/http production config',async()=>{
+  const p=new GatewayPoller({baseUrl:'http://127.0.0.1:18791',chain:'markets',
+    fetchImpl:async()=>{throw new Error('must not fetch');}});
+  const s=await p.pollOnce();
+  assert.equal(s.state,'UNKNOWN');assert.ok(s.reason.includes('rejected'));});
+await ta('provenance history fixture parents+mints',async()=>{
+  const fixture={inscriptionId:'abc123i0',
+    parents:[{id:'parent9i0',relationship:'parent'}],
+    events:[{type:'reveal',txid:'abc123',height:121,timestamp:1700000000},
+      {type:'mint',txid:'def456',height:122,timestamp:1700000600,to:'kat1example'},
+      {type:'transfer',txid:'ghi789',height:130,timestamp:1700003600,
+       from:'kat1example',to:'kat1other'}]};
+  let seenUrl=null;
+  const a=new ExplorerBridgeAdapter({baseUrl:'http://bridge.local',retries:0,
+    fetchImpl:async(url)=>{seenUrl=url;return{ok:true,json:async()=>fixture};}});
+  const r=await a.getInscriptionHistory('abc123i0');
+  assert.equal(r.ok,true,JSON.stringify(r.errors));
+  assert.ok(seenUrl.includes('/api/inscription/abc123i0/history?chain=markets'));
+  assert.equal(r.data.parents[0].id,'parent9i0');
+  assert.equal(r.data.mintCount,1);assert.equal(r.data.events.length,3);});
+await ta('provenance malformed/mismatch/absent honest unavailable',async()=>{
+  const bad=new ExplorerBridgeAdapter({baseUrl:'http://bridge.local',retries:0,
+    fetchImpl:async()=>({ok:true,json:async()=>({inscriptionId:'otheri0',parents:'x'})})});
+  let r=await bad.getInscriptionHistory('abc123i0');
+  assert.equal(r.ok,false);assert.equal(r.reachable,true);
+  assert.ok(r.errors.join(' ').includes('mismatch'));
+  const absent=new ExplorerBridgeAdapter({baseUrl:'http://bridge.local',retries:0,
+    fetchImpl:async()=>({ok:false,status:404,json:async()=>({})})});
+  r=await absent.getInscriptionHistory('abc123i0');
+  assert.equal(r.ok,false);
+  assert.ok(r.errors.join(' ').includes('not verified'));
+  r=await absent.getInscriptionHistory('');
+  assert.equal(r.ok,false,'id required, no fabrication');
+  assert.equal(validateInscriptionHistory(null).valid,false);
+  assert.equal(validateInscriptionHistory(
+    {inscriptionId:'x',parents:Array(65).fill({id:'p'})}).valid,false,'parent cap');});
+t('audio svg generator self-contained, cap, metadata, escaping',()=>{
+  const g=generateAudioSvg({title:'Killah <session> & "01"',artist:'DeWayn Blaze',
+    notes:presetNotes('guardians'),metadata:{preset:'guardians',evil:'<script>'}});
+  assert.ok(g.withinCap&&g.bytes<=AUDIO_SVG_CAP_BYTES,g.bytes+' bytes');
+  assert.ok(g.svg.startsWith('<svg xmlns="http://www.w3.org/2000/svg"'));
+  assert.ok(g.svg.includes('kat-audio-svg/1'));
+  assert.ok(g.svg.includes('AudioContext'),'Web Audio playback in SVG');
+  assert.ok(g.svg.includes('signing')&&g.svg.includes('NOT_AUTHORIZED'));
+  assert.ok(!g.svg.includes('<session>'),'title escaped');
+  assert.ok(!/href=|src=|url\(http/.test(g.svg),'no external references');
+  assert.equal(g.metadata.noteCount,16);
+  assert.throws(()=>generateAudioSvg({notes:[]}),/invalid notes/);
+  assert.throws(()=>generateAudioSvg({notes:[{midi:999,start:0,dur:1}]}),/midi/);
+  const big=generateAudioSvg({title:'x'.repeat(5000),
+    notes:Array.from({length:512},(_,i)=>({midi:60,start:i*0.1,dur:0.1}))});
+  assert.equal(typeof big.withinCap,'boolean','cap verdict always reported');});
+t('decisions + signing design docs present, eligibility nulls untouched',()=>{
+  const dec=readFileSync(new URL('../DECISIONS-2026-12-13.md',import.meta.url),'utf8');
+  assert.ok(dec.includes('non-consensus')&&dec.includes('RandomX standalone'));
+  assert.ok(dec.includes('no AuxPoW bridge')||dec.includes('No non-standard'));
+  const sign=readFileSync(new URL('../SIGNING-DESIGN-2026-12-13.md',import.meta.url),'utf8');
+  assert.ok(sign.includes('design only')&&sign.includes('NOT_AUTHORIZED'));
+  const meta=JSON.parse(readFileSync(new URL('../data/guardians.json',import.meta.url),'utf8'));
+  const el=meta.combined_form.eligibility;
+  assert.equal(el.distinct_owners_required,null);
+  assert.equal(el.min_confirmations,null);
+  assert.equal(el.grace_period_s,null);});
+
+
+t('portal battle+audio generated JS (DOM stub)',()=>{
+  const idx=readFileSync(new URL('../website/index.html',import.meta.url),'utf8');
+  const script=idx.match(/BEGIN GENERATED KAT BATTLE STATE JS[\s\S]*?<script>([\s\S]*?)<\/script>/)[1];
+  class El{constructor(tag){this.tagName=tag;this.children=[];this.attrs={};
+      this.handlers={};this.hidden=false;this.disabled=false;this.value='';
+      this.classList={toggle(){}};}
+    set textContent(v){this._text=v;if(v==='')this.children=[];}
+    get textContent(){return (this._text||'')+this.children.map(c=>c.textContent).join('');}
+    appendChild(c){this.children.push(c);return c;}
+    setAttribute(k,v){this.attrs[k]=v;}getAttribute(k){return this.attrs[k];}
+    addEventListener(ev,fn){this.handlers[ev]=fn;}
+    querySelector(sel){return this.qs&&this.qs[sel]||null;}
+    getContext(){return{fillRect(){},set fillStyle(v){}};}}
+  const els={};['kat-battle','kb-status','kb-chips','mp-unconfirmed','mp-source']
+    .forEach(id=>{els[id]=new El('div');els[id].id=id;});
+  els['kat-battle'].hidden=true;
+  const modeBtns=['auto','on','off'].map(m=>{const b=new El('button');
+    b.attrs['data-kb-mode']=m;return b;});
+  const form=new El('form');
+  const title=new El('input');title.value='Killah session 01';
+  const artist=new El('input');artist.value='DeWayn Blaze';
+  const file=new El('input');file.files=[];
+  form.qs={'input[name="title"]':title,'input[name="artist"]':artist,
+    'input[name="audioFile"]':file};
+  const sandbox={console,URL,Blob,Date,Math,JSON,Object,Array,String,Number,
+    setTimeout:()=>0,document:{body:new El('body'),
+      getElementById:id=>els[id]||null,
+      createElement:tag=>new El(tag),
+      querySelector:sel=>sel.includes('Audio SVG')?form:null,
+      querySelectorAll:sel=>sel==='[data-kb-mode]'?modeBtns:[]}};
+  sandbox.window=sandbox;sandbox.globalThis=sandbox;
+  sandbox.KAT_GATEWAY=null;
+  vm.createContext(sandbox);vm.runInContext(script,sandbox);
+  assert.equal(sandbox.__katBattle.battle,false,'no gateway => no battle claim');
+  assert.equal(sandbox.__katBattle.gateway,'UNKNOWN');
+  assert.equal(sandbox.__katBattle.consensusTouched,false);
+  modeBtns[1].handlers.click();
+  assert.equal(sandbox.__katBattle.battle,true,'manual battle on');
+  assert.equal(els['kat-battle'].hidden,false,'banner shows');
+  assert.ok(els['kb-status'].textContent.includes('consensus untouched'));
+  assert.ok(els['kb-chips'].textContent.includes('SENTINEL'));
+  modeBtns[2].handlers.click();
+  assert.equal(sandbox.__katBattle.battle,false,'manual battle off wins');
+  modeBtns[0].handlers.click();
+  assert.equal(sandbox.__katBattle.manual,null,'auto restored');
+  const panel=form.children[0];
+  const gen=panel.children.find(c=>c.textContent==='Generate audio SVG');
+  assert.ok(gen,'generator button injected into Forge form');
+  const sel=panel.children[0].children[1];sel.value='guardians';
+  gen.handlers.click();
+  assert.ok(sandbox.__katAudioSvg.bytes>0&&sandbox.__katAudioSvg.withinCap,
+    'audio SVG generated within cap: '+JSON.stringify(sandbox.__katAudioSvg));
+  const dl=panel.children.find(c=>c.textContent==='Download .svg');
+  assert.equal(dl.hidden,false,'download offered');
+  const out=panel.children[panel.children.length-1];
+  assert.ok(out.textContent.includes('WITHIN CAP'));
+  assert.ok(out.textContent.includes('NOT_AUTHORIZED'));});
+
 console.log(n+' tests passed');

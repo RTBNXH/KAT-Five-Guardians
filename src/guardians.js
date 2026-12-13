@@ -10,10 +10,10 @@ const obs=(r,text)=>r&&r.ok?{ok:true,observation:text,source:r.source,observedAt
     simulated:!!r&&(r.simulated===true||r.source==='mock'),errors:(r&&r.errors)||['unavailable']};
 export function sentinelAnomaly(mempool,thresholds={depthWarn:1000,depthCritical:10000}){
   const size=mempool&&(typeof mempool.size==='number'?mempool.size:typeof mempool.total==='number'?mempool.total:undefined);
-  if(typeof size!=='number')return{level:'UNKNOWN',confidence:0,observation:'mempool size not reported'};
-  if(size>=thresholds.depthCritical)return{level:'CRITICAL',confidence:.7,observation:'mempool depth '+size+' >= critical threshold'};
-  if(size>=thresholds.depthWarn)return{level:'WARNING',confidence:.7,observation:'mempool depth '+size+' >= warn threshold'};
-  return{level:'NOMINAL',confidence:.9,observation:'mempool depth '+size+' within thresholds'};}
+  if(typeof size!=='number')return{level:'UNKNOWN',confidence:0,depth:null,observation:'mempool size not reported'};
+  if(size>=thresholds.depthCritical)return{level:'CRITICAL',confidence:.7,depth:size,observation:'mempool depth '+size+' >= critical threshold'};
+  if(size>=thresholds.depthWarn)return{level:'WARNING',confidence:.7,depth:size,observation:'mempool depth '+size+' >= warn threshold'};
+  return{level:'NOMINAL',confidence:.9,depth:size,observation:'mempool depth '+size+' within thresholds'};}
 export async function refreshGuardians(engine,adapter){
   const[status,mempool,chains]=await Promise.allSettled([
     adapter.getNodeStatus(),adapter.getMempoolInfo(),adapter.getNetworkInfo()]);

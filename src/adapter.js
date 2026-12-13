@@ -22,6 +22,42 @@ export function validateSnapshot(d){
   if(d.height!==undefined&&typeof d.height!=='number')errors.push('height not number');
   return{valid:errors.length===0,errors};}
 
+// Provenance history shape: {inscriptionId, parents:[{id,...}],
+// events:[{type:'reveal'|'mint'|'transfer'|..., txid, height, timestamp}]}.
+// Caps bound hostile payloads; unknown event types are kept but labeled.
+export function validateInscriptionHistory(d,expectedId){
+  const errors=[];
+  if(!d||typeof d!=='object'||Array.isArray(d))
+    return{valid:false,errors:['history not an object']};
+  const id=d.inscriptionId??d.inscription_id??d.id;
+  if(typeof id!=='string'||!id)errors.push('inscriptionId missing');
+  else if(expectedId&&id!==expectedId)errors.push('inscriptionId mismatch');
+  const parents=d.parents??[];
+  if(!Array.isArray(parents))errors.push('parents not array');
+  else if(parents.length>64)errors.push('parents over cap 64');
+  else for(const p of parents)
+    if(!p||typeof (p.id??p.inscriptionId)!=='string')
+      errors.push('parent without string id');
+  const events=d.events??d.history??[];
+  if(!Array.isArray(events))errors.push('events not array');
+  else if(events.length>1000)errors.push('events over cap 1000');
+  else for(const e of events){
+    if(!e||typeof e.type!=='string')errors.push('event without type');
+    if(e&&e.height!==undefined&&e.height!==null&&typeof e.height!=='number')
+      errors.push('event height not number');}
+  if(errors.length)return{valid:false,errors};
+  return{valid:true,errors,history:{
+    inscriptionId:id,
+    parents:parents.map(p=>({id:p.id??p.inscriptionId,
+      relationship:typeof p.relationship==='string'?p.relationship:'parent'})),
+    events:events.map(e=>({type:e.type,
+      txid:typeof e.txid==='string'?e.txid:null,
+      height:typeof e.height==='number'?e.height:null,
+      timestamp:typeof e.timestamp==='number'?e.timestamp:null,
+      from:typeof e.from==='string'?e.from:null,
+      to:typeof e.to==='string'?e.to:null})),
+    mintCount:events.filter(e=>e.type==='mint').length}};}
+
 const isPrivateHost=h=>h==='localhost'||h.endsWith('.local')||h==='::1'||h==='[::1]'||
   /^127\./.test(h)||/^10\./.test(h)||/^192\.168\./.test(h)||/^172\.(1[6-9]|2\d|3[01])\./.test(h)||
   /^169\.254\./.test(h)||h==='0.0.0.0';
@@ -127,7 +163,23 @@ export class ExplorerBridgeAdapter{
   getMempoolInfo(){return this.get('/api/mempool?chain='+encodeURIComponent(this.chain));}
   getMempoolTransactions(){return this.getMempoolInfo();}
   getInscription(id){return this.get('/api/inscription/'+encodeURIComponent(id)+'?chain='+encodeURIComponent(this.chain));}
-  getInscriptionHistory(){return Promise.resolve(unavailable('inscription history/provenance endpoint not verified in bridge'));}
+  // Provenance: GET /api/inscription/:id/history?chain= (spec:
+  // PROVENANCE-ENDPOINT-SPEC-2026-12-13.md). Response is untrusted and
+  // shape-validated; malformed or absent endpoint = honest unavailable,
+  // never fabricated parents/mints.
+  async getInscriptionHistory(id){
+    if(!id||typeof id!=='string')
+      return unavailable('inscription history (id required)');
+    const r=await this.get('/api/inscription/'+encodeURIComponent(id)+
+      '/history?chain='+encodeURIComponent(this.chain));
+    if(!r.ok)return{...r,observation:'inscription history unavailable',
+      errors:[...(r.errors||[]),'provenance endpoint not verified on this gateway']};
+    const v=validateInscriptionHistory(r.data,id);
+    if(!v.valid)return{ok:false,reachable:true,
+      observation:'invalid inscription history response',source:this.baseUrl,
+      verificationStatus:'SOURCE_IDENTIFIED',environment:'UNVERIFIED',
+      networkId:null,errors:v.errors,latency:r.latency};
+    return{...r,data:v.history};}
   getRune(name){return this.get('/api/rune/'+encodeURIComponent(name)+'?chain='+encodeURIComponent(this.chain));}
   getRuneEtching(){return Promise.resolve(unavailable('rune etching status endpoint not verified'));}
   getOwnership(){return Promise.resolve({ok:false,reachable:false,status:'UNAVAILABLE',

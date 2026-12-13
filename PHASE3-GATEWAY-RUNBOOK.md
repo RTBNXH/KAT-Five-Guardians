@@ -32,3 +32,13 @@ Node RPC and ord are never exposed directly.
    trusted genesis hash from node CLI `getblockhash 0`.
 4. Run tools/phase3-proof.mjs against the gateway; expect
    NETWORK_VERIFIED + five HEALTHY guardians before announcing.
+
+## Update 2026-12-13 — polling client ready, deployment still unauthorized
+Locked sequence step 3 built the client side only: `src/gateway.js`
+GatewayPoller + portal polling (30s, exponential backoff, STALE demotion
+after 90s without success, honest UNKNOWN when KAT_GATEWAY=null, anomaly
+feeds the non-consensus battle visual). Production config still requires
+HTTPS + host/chain allowlists and rejects private/local destinations.
+No hosting was purchased and nothing was deployed; the deploy steps above
+still wait on DeWayn's hosting authorization. Provenance endpoint
+contract: PROVENANCE-ENDPOINT-SPEC-2026-12-13.md (bridge side not built).

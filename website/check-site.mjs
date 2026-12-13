@@ -33,7 +33,7 @@ const checks=[
  ['princess reserved',idx.includes('RESERVED')],
  ['no mainnet claim',idx.includes('Mainnet not live')],
  ['inscription full-screen link retained',idx.includes('href="inscription.html"')],
- ['external refs only github',[...idx.matchAll(/https?:\/\/[^" ]+/g)].every(m=>m[0].startsWith('https://github.com/RTBNXH'))],
+ ['external refs only github (+svg xmlns)',[...idx.matchAll(/https?:\/\/[^"' ]+/g)].every(m=>m[0].startsWith('https://github.com/RTBNXH')||m[0]==='http://www.w3.org/2000/svg')],
  ['tablist role',idx.includes('role="tablist"')],
  ['all tabs defined',tabs.every(t=>idx.includes('"'+t+'"'))],
  ['all panels present',tabs.every(t=>idx.includes('id="panel-'+t+'"'))],
@@ -233,6 +233,17 @@ const checks=[
  ['security gateway private reject + omit',idx.includes('credentials:"omit"')&&idx.includes('referrerPolicy:"no-referrer"')&&idx.includes('192\\.168')],
  ['security no eval/write/trackers',!idx.includes('eval(')&&!idx.includes('document.write')&&!idx.includes('google-analytics')&&!idx.includes('gtag')],
  ['security no secrets',!/ghp_[A-Za-z0-9]|github_pat_|AKIA[0-9A-Z]{16}|-----BEGIN/.test(idx)],
+ ['battle state visualizer generated',idx.includes('BEGIN GENERATED KAT BATTLE STATE')
+   &&idx.includes('id="kat-battle"')&&idx.includes('KATORDI BATTLE STATE')
+   &&idx.includes('data-kb-mode="auto"')&&idx.includes('consensus untouched')
+   &&idx.includes('thresholds uncalibrated')&&idx.includes('manual override wins')],
+ ['gateway polling stale demotion',idx.includes('/api/mempool?chain=markets')
+   &&idx.includes('LIVE-UNVERIFIED')&&idx.includes('STALE')
+   &&idx.includes('KAT_GATEWAY=null')&&idx.includes('credentials:"omit"')],
+ ['audio svg generator forge',idx.includes('Generate audio SVG')
+   &&idx.includes('kat-audio-svg/1')&&idx.includes('65 KB cap')
+   &&idx.includes('Download .svg')&&idx.includes('Preview play')
+   &&idx.includes('signing NOT_AUTHORIZED')],
  ['no doom scroll layout',idx.includes('overflow:hidden')&&idx.includes('.panel[hidden]')],
 ];
 let fail=0;for(const[n,ok]of checks){console.log((ok?'ok ':'FAIL ')+n);if(!ok)fail++}
