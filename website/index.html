@@ -495,6 +495,43 @@ input,select,textarea,.mono,.out{background:#0b0304;border-color:#45131a}
 @keyframes kat-explode{0%{transform:scale(1);filter:brightness(1)}35%{transform:scale(.92) rotate(-2deg);filter:brightness(2.8)}100%{transform:scale(2.6) rotate(4deg);filter:brightness(4);opacity:0}}
 @media(max-width:560px){#kat-boot-emblem{width:min(78vw,320px)}.kat-boot-core{gap:10px}}
 @media(prefers-reduced-motion:reduce){#kat-boot,#kat-boot::before,#kat-boot::after,.kat-boot-scan,#kat-boot-emblem,#kat-boot-emblem::before,#kat-boot-emblem::after,#kat-boot-emblem span,#kat-boot-title,.kat-boot-prompt{animation:none!important;transition:none!important}}
+
+/* Inscription / rune detail + full-screen preview/content. */
+.detail-row{cursor:pointer}.detail-row:hover,.detail-row:focus-visible{outline:2px solid #e10618;outline-offset:-2px}
+#detail-overlay,#detail-full{position:fixed;inset:0;z-index:9000;background:#050203;color:#eef1f8;overflow-y:auto;-webkit-overflow-scrolling:touch}
+#detail-overlay[hidden],#detail-full[hidden]{display:none}
+.detail-shell{max-width:900px;margin:auto;padding:14px 16px calc(34px + env(safe-area-inset-bottom))}
+.detail-back{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:9px 16px;border:1px solid #5c1a21;border-radius:999px;background:#160507;color:#fff;font:inherit;font-weight:800;cursor:pointer}
+.detail-back:hover{border-color:#e10618}
+.detail-ix{background:#0b0304;border:1px solid #351016;border-radius:16px;padding:16px;margin-top:12px}
+.detail-title{font-size:clamp(30px,8vw,52px);line-height:1.05;font-weight:900;color:#98a2ad;letter-spacing:-1.2px;margin:24px 0 16px;overflow-wrap:anywhere}
+.detail-status{display:inline-block;border:1px solid rgba(255,89,100,.65);color:#ff8b93;border-radius:6px;padding:4px 9px;font-size:11px;font-weight:900;letter-spacing:.08em}
+.detail-preview{display:grid;place-items:center;margin:18px auto;width:min(100%,560px);aspect-ratio:1;background:#000;border:1px solid #2b2b2b;overflow:hidden;position:relative}
+.detail-art{position:absolute;inset:0}
+.detail-art .ix-glyph{font-size:clamp(64px,18vw,150px)}
+.detail-art .ix-bar{position:absolute;left:29%;top:11%;width:42%;height:78%}
+.detail-art.emblem-art{background:var(--kat-emblem) center/cover no-repeat #000}
+.detail-art canvas{position:absolute;inset:0;width:100%;height:100%}
+.detail-art .detail-lion-face{position:absolute;inset:18%;width:auto;height:auto;margin:0}
+.detail-art .detail-lion-face .lion-head{font-size:clamp(44px,14vw,96px)}
+.detail-dl{margin:18px 0 0;font-size:17px;line-height:1.45}
+.detail-dl dt{color:#98a2ad;font-weight:800;margin-top:16px}
+.detail-dl dd{margin:2px 0 0 34px;color:#d7dce8;overflow-wrap:anywhere}
+.detail-dl dl{margin:0}.detail-dl dl dt{margin-top:10px}.detail-dl dl dd{margin-left:34px}
+.detail-link{background:none;border:0;padding:0;color:#5b8cff;font:inherit;cursor:pointer;text-decoration:none}
+.detail-link:hover{text-decoration:underline}
+.detail-parents{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.detail-parent-thumb{width:92px;height:92px;display:grid;place-items:center;background:#000;border:1px solid #2b2b2b;color:#f5b83d;font-weight:900;text-align:center;padding:8px}
+.detail-none{color:#98a2ad}
+#detail-full{background:#000;overflow:hidden;display:flex;flex-direction:column}
+#detail-full[hidden]{display:none}
+.detail-full-bar{flex:0 0 auto;display:flex;align-items:center;gap:12px;padding:calc(10px + env(safe-area-inset-top)) 14px 10px;background:rgba(0,0,0,.92);border-bottom:1px solid #351016}
+.detail-full-title{font-weight:900;letter-spacing:.06em;overflow-wrap:anywhere}
+.detail-full-body{flex:1 1 auto;display:grid;place-items:center;min-height:0;padding:0;background:#000}
+.detail-full-art{position:relative;width:min(100vw,calc(100vh - 150px));height:min(100vw,calc(100vh - 150px));max-width:900px;max-height:900px;background:#000;overflow:hidden}
+.detail-full-note{flex:0 0 auto;padding:12px 16px calc(14px + env(safe-area-inset-bottom));color:#ffb3b8;font-size:13px;font-weight:700;text-align:center;background:#000}
+.detail-content{width:100%;height:100%;overflow:auto;margin:0;padding:18px;background:#050505;color:#e8ecf3;font:14px/1.65 ui-monospace,monospace;white-space:pre-wrap;overflow-wrap:anywhere;text-align:left}
+@media(max-width:560px){.detail-shell{padding-inline:10px}.detail-ix{padding:12px}.detail-dl{font-size:16px}.detail-dl dd{margin-left:22px}.detail-full-art{width:100vw;height:min(100vw,calc(100vh - 170px))}}
 /* END GENERATED NATIVE LION VIEWER CSS */
 
 </style></head><body>
@@ -835,7 +872,7 @@ Visual assembly: try it in the Inscriptions tab viewer.</div>
 <form class="ix-search" data-lookup="Ordinals indexer"><input name="q" autocomplete="off" placeholder="Search inscription ID, sat, rune, or address" aria-label="Search the KAT indexer"><button type="submit" aria-label="Search">&#128269;</button><div class="out" aria-live="polite"></div></form>
 <h3 class="ix-title">Latest Inscriptions</h3>
 <p class="ix-note"><b>Honest indexer state:</b> 0 inscriptions on the regtest proof chain 2026-12-12 (height 121). Tiles below are local builds and procedural PLACEHOLDER art — not on-chain latest inscriptions, and no ownership or listing is claimed. Live index: UNAVAILABLE until a public gateway is deployed. 8IE8IE Engine.</p>
-<div class="ix-grid"><button class="ix-tile" type="button" data-mk-note="Five Guardians viewer: PLACEHOLDER tile — local build / procedural art, not an on-chain latest inscription. Regtest proof 2026-12-12 holds 0 inscriptions. No ownership or listing is claimed."><span class="ix-art guardians"></span><span class="ix-glyph" aria-hidden="true">5</span><span class="ix-tag">PLACEHOLDER</span><span class="ix-cap">Five Guardians viewer<small>Tier A local build · 4,529 B</small></span></button><button class="ix-tile ix-gold" type="button" data-mk-note="Guardians viewer: PLACEHOLDER size tile (4.5kB) — local build reference, not an on-chain latest inscription. Regtest proof 2026-12-12 holds 0 inscriptions."><span class="ix-bar">4.5kB</span><span class="ix-tag">PLACEHOLDER</span><span class="ix-cap">Guardians viewer<small>local build size</small></span></button><button class="ix-tile" type="button" data-mk-note="Katordi fusion: PLACEHOLDER tile — local build / procedural art, not an on-chain latest inscription. Regtest proof 2026-12-12 holds 0 inscriptions. No ownership or listing is claimed."><span class="ix-art katordi"></span><span class="ix-glyph" aria-hidden="true">K</span><span class="ix-tag">PLACEHOLDER</span><span class="ix-cap">Katordi fusion<small>placeholder art</small></span></button><button class="ix-tile" type="button" data-mk-note="KAT emblem: PLACEHOLDER tile — local build / procedural art, not an on-chain latest inscription. Regtest proof 2026-12-12 holds 0 inscriptions. No ownership or listing is claimed."><span class="ix-art emblem"></span><span class="ix-glyph" aria-hidden="true">K</span><span class="ix-tag">PLACEHOLDER</span><span class="ix-cap">KAT emblem<small>placeholder art</small></span></button><button class="ix-tile" type="button" data-mk-note="Procedural pixel tile: PLACEHOLDER tile — local build / procedural art, not an on-chain latest inscription. Regtest proof 2026-12-12 holds 0 inscriptions. No ownership or listing is claimed."><span class="ix-art pixel"></span><span class="ix-tag">PLACEHOLDER</span><span class="ix-cap">Procedural pixel tile<small>placeholder art</small></span></button><button class="ix-tile ix-gold" type="button" data-mk-note="Lean inscription: PLACEHOLDER size tile (16kB) — local build reference, not an on-chain latest inscription. Regtest proof 2026-12-12 holds 0 inscriptions."><span class="ix-bar">16kB</span><span class="ix-tag">PLACEHOLDER</span><span class="ix-cap">Lean inscription<small>size reference</small></span></button><button class="ix-tile" type="button" data-mk-note="Audio waveform: PLACEHOLDER tile — local build / procedural art, not an on-chain latest inscription. Regtest proof 2026-12-12 holds 0 inscriptions. No ownership or listing is claimed."><span class="ix-art wave"></span><span class="ix-tag">PLACEHOLDER</span><span class="ix-cap">Audio waveform<small>placeholder art</small></span></button><button class="ix-tile ix-gold" type="button" data-mk-note="65 KB cap: PLACEHOLDER size tile (65KB) — local build reference, not an on-chain latest inscription. Regtest proof 2026-12-12 holds 0 inscriptions."><span class="ix-bar">65KB</span><span class="ix-tag">PLACEHOLDER</span><span class="ix-cap">65 KB cap<small>protocol constraint</small></span></button><button class="ix-tile" type="button" data-mk-note="Procedural spiral: PLACEHOLDER tile — local build / procedural art, not an on-chain latest inscription. Regtest proof 2026-12-12 holds 0 inscriptions. No ownership or listing is claimed."><span class="ix-art spiral"></span><span class="ix-tag">PLACEHOLDER</span><span class="ix-cap">Procedural spiral<small>placeholder art</small></span></button><button class="ix-tile" type="button" data-mk-note="Procedural stripes: PLACEHOLDER tile — local build / procedural art, not an on-chain latest inscription. Regtest proof 2026-12-12 holds 0 inscriptions. No ownership or listing is claimed."><span class="ix-art stripes"></span><span class="ix-tag">PLACEHOLDER</span><span class="ix-cap">Procedural stripes<small>placeholder art</small></span></button><button class="ix-tile" type="button" data-mk-note="Procedural checker: PLACEHOLDER tile — local build / procedural art, not an on-chain latest inscription. Regtest proof 2026-12-12 holds 0 inscriptions. No ownership or listing is claimed."><span class="ix-art checker"></span><span class="ix-tag">PLACEHOLDER</span><span class="ix-cap">Procedural checker<small>placeholder art</small></span></button><button class="ix-tile" type="button" data-mk-note="Audio SVG session: PLACEHOLDER tile — local build / procedural art, not an on-chain latest inscription. Regtest proof 2026-12-12 holds 0 inscriptions. No ownership or listing is claimed."><span class="ix-art audio"></span><span class="ix-glyph" aria-hidden="true">♪</span><span class="ix-tag">PLACEHOLDER</span><span class="ix-cap">Audio SVG session<small>template placeholder</small></span></button><div class="ix-tile empty" aria-hidden="true"></div><div class="ix-tile empty" aria-hidden="true"></div><div class="ix-tile empty" aria-hidden="true"></div><div class="ix-tile empty" aria-hidden="true"></div><div class="ix-tile empty" aria-hidden="true"></div><div class="ix-tile empty" aria-hidden="true"></div><div class="ix-tile empty" aria-hidden="true"></div><div class="ix-tile empty" aria-hidden="true"></div><div class="ix-tile empty" aria-hidden="true"></div><div class="ix-tile empty" aria-hidden="true"></div><div class="ix-tile empty" aria-hidden="true"></div><div class="ix-tile empty" aria-hidden="true"></div></div>
+<div class="ix-grid"><button class="ix-tile" type="button" data-detail-kind="inscription" data-detail-id="five-guardians-viewer" aria-label="Open inscription detail"><span class="ix-art guardians"></span><span class="ix-glyph" aria-hidden="true">5</span><span class="ix-tag">PLACEHOLDER</span><span class="ix-cap">Five Guardians viewer<small>Tier A local build · 4,529 B</small></span></button><button class="ix-tile ix-gold" type="button" data-detail-kind="inscription" data-detail-id="guardians-viewer-size" aria-label="Open inscription detail"><span class="ix-bar">4.5kB</span><span class="ix-tag">PLACEHOLDER</span><span class="ix-cap">Guardians viewer<small>local build size</small></span></button><button class="ix-tile" type="button" data-detail-kind="inscription" data-detail-id="katordi-fusion" aria-label="Open inscription detail"><span class="ix-art katordi"></span><span class="ix-glyph" aria-hidden="true">K</span><span class="ix-tag">PLACEHOLDER</span><span class="ix-cap">Katordi fusion<small>placeholder art</small></span></button><button class="ix-tile" type="button" data-detail-kind="inscription" data-detail-id="kat-emblem" aria-label="Open inscription detail"><span class="ix-art emblem"></span><span class="ix-glyph" aria-hidden="true">K</span><span class="ix-tag">PLACEHOLDER</span><span class="ix-cap">KAT emblem<small>placeholder art</small></span></button><button class="ix-tile" type="button" data-detail-kind="inscription" data-detail-id="procedural-pixel" aria-label="Open inscription detail"><span class="ix-art pixel"></span><span class="ix-tag">PLACEHOLDER</span><span class="ix-cap">Procedural pixel tile<small>placeholder art</small></span></button><button class="ix-tile ix-gold" type="button" data-detail-kind="inscription" data-detail-id="lean-inscription-16kb" aria-label="Open inscription detail"><span class="ix-bar">16kB</span><span class="ix-tag">PLACEHOLDER</span><span class="ix-cap">Lean inscription<small>size reference</small></span></button><button class="ix-tile" type="button" data-detail-kind="inscription" data-detail-id="audio-waveform" aria-label="Open inscription detail"><span class="ix-art wave"></span><span class="ix-tag">PLACEHOLDER</span><span class="ix-cap">Audio waveform<small>placeholder art</small></span></button><button class="ix-tile ix-gold" type="button" data-detail-kind="inscription" data-detail-id="cap-65kb" aria-label="Open inscription detail"><span class="ix-bar">65KB</span><span class="ix-tag">PLACEHOLDER</span><span class="ix-cap">65 KB cap<small>protocol constraint</small></span></button><button class="ix-tile" type="button" data-detail-kind="inscription" data-detail-id="procedural-spiral" aria-label="Open inscription detail"><span class="ix-art spiral"></span><span class="ix-tag">PLACEHOLDER</span><span class="ix-cap">Procedural spiral<small>placeholder art</small></span></button><button class="ix-tile" type="button" data-detail-kind="inscription" data-detail-id="procedural-stripes" aria-label="Open inscription detail"><span class="ix-art stripes"></span><span class="ix-tag">PLACEHOLDER</span><span class="ix-cap">Procedural stripes<small>placeholder art</small></span></button><button class="ix-tile" type="button" data-detail-kind="inscription" data-detail-id="procedural-checker" aria-label="Open inscription detail"><span class="ix-art checker"></span><span class="ix-tag">PLACEHOLDER</span><span class="ix-cap">Procedural checker<small>placeholder art</small></span></button><button class="ix-tile" type="button" data-detail-kind="inscription" data-detail-id="audio-svg-session" aria-label="Open inscription detail"><span class="ix-art audio"></span><span class="ix-glyph" aria-hidden="true">♪</span><span class="ix-tag">PLACEHOLDER</span><span class="ix-cap">Audio SVG session<small>template placeholder</small></span></button><div class="ix-tile empty" aria-hidden="true"></div><div class="ix-tile empty" aria-hidden="true"></div><div class="ix-tile empty" aria-hidden="true"></div><div class="ix-tile empty" aria-hidden="true"></div><div class="ix-tile empty" aria-hidden="true"></div><div class="ix-tile empty" aria-hidden="true"></div><div class="ix-tile empty" aria-hidden="true"></div><div class="ix-tile empty" aria-hidden="true"></div><div class="ix-tile empty" aria-hidden="true"></div><div class="ix-tile empty" aria-hidden="true"></div><div class="ix-tile empty" aria-hidden="true"></div><div class="ix-tile empty" aria-hidden="true"></div></div>
 <div class="out mk-out" aria-live="polite"></div>
 <div class="ix-strip"><b>NEXUS INDEXER</b> — Ordinals, Runes, inscriptions, parent-child provenance, ownership verification with honest states. Monitoring and indexing, not consensus security.</div>
 </div>
@@ -859,7 +896,7 @@ Visual assembly: try it in the Inscriptions tab viewer.</div>
 <div class="out mk-out" aria-live="polite"></div>
 <div class="mk-table">
 <div class="mk-head"><span>#</span><span>Name</span><span class="vol">Volume <select data-mk-range aria-label="Volume range"><option>30d</option><option>7d</option><option>24h</option></select></span></div>
-<div class="mk-row">
+<div class="mk-row detail-row" role="button" tabindex="0" data-detail-kind="rune" data-detail-id="rtbnxh-genesis" aria-label="Open RTBNXH•GENESIS rune detail">
 <span class="mk-rank gold" aria-label="Rank 1">1</span>
 <span class="mk-item"><span class="mk-ava" aria-hidden="true">RG</span><span><span class="mk-name">RTBNXH•GENESIS</span><span class="mk-check" title="Verified in regtest proof record" aria-label="Verified in regtest proof record">&#10003;</span><span class="mk-sub" style="display:block">1:0 · regtest proof 2026-12-12</span></span></span>
 <span class="mk-vol"><b>UNKNOWN</b><small>NOT LISTED · no market</small></span>
@@ -874,7 +911,7 @@ Visual assembly: try it in the Inscriptions tab viewer.</div>
 <form class="ix-search" data-lookup="Runes indexer"><input name="q" autocomplete="off" placeholder="Search rune name or ID" aria-label="Search the KAT runes indexer"><button type="submit" aria-label="Search">&#128269;</button><div class="out" aria-live="polite"></div></form>
 <h3 class="ix-title">Latest Runes</h3>
 <p class="ix-note"><b>Honest indexer state:</b> 1 rune in the regtest proof record 2026-12-12 — RTBNXH•GENESIS 1:0. Empty tiles are placeholders for future etchings, not invented runes. Live index: UNAVAILABLE until a public gateway is deployed. 8IE8IE Engine · Mainnet not live.</p>
-<div class="ix-grid"><button class="ix-tile ix-rune-tile" type="button" data-mk-note="RTBNXH•GENESIS 1:0 — verified in the regtest proof record 2026-12-12. Volume UNKNOWN, NOT LISTED, no market. This is the dated proof record, not a live feed."><span class="ix-glyph" aria-hidden="true">RG</span><span class="ix-tag" style="color:#2fbf8f;border-color:#2fbf8f">PROOF</span><span class="ix-cap">RTBNXH•GENESIS<small>1:0 · regtest proof 2026-12-12</small></span></button><div class="ix-tile empty" aria-hidden="true"></div><div class="ix-tile empty" aria-hidden="true"></div><div class="ix-tile empty" aria-hidden="true"></div><div class="ix-tile empty" aria-hidden="true"></div><div class="ix-tile empty" aria-hidden="true"></div><div class="ix-tile empty" aria-hidden="true"></div><div class="ix-tile empty" aria-hidden="true"></div><div class="ix-tile empty" aria-hidden="true"></div><div class="ix-tile empty" aria-hidden="true"></div><div class="ix-tile empty" aria-hidden="true"></div><div class="ix-tile empty" aria-hidden="true"></div></div>
+<div class="ix-grid"><button class="ix-tile ix-rune-tile" type="button" data-detail-kind="rune" data-detail-id="rtbnxh-genesis" aria-label="Open RTBNXH•GENESIS rune detail"><span class="ix-glyph" aria-hidden="true">RG</span><span class="ix-tag" style="color:#2fbf8f;border-color:#2fbf8f">PROOF</span><span class="ix-cap">RTBNXH•GENESIS<small>1:0 · regtest proof 2026-12-12</small></span></button><div class="ix-tile empty" aria-hidden="true"></div><div class="ix-tile empty" aria-hidden="true"></div><div class="ix-tile empty" aria-hidden="true"></div><div class="ix-tile empty" aria-hidden="true"></div><div class="ix-tile empty" aria-hidden="true"></div><div class="ix-tile empty" aria-hidden="true"></div><div class="ix-tile empty" aria-hidden="true"></div><div class="ix-tile empty" aria-hidden="true"></div><div class="ix-tile empty" aria-hidden="true"></div><div class="ix-tile empty" aria-hidden="true"></div><div class="ix-tile empty" aria-hidden="true"></div></div>
 <div class="out mk-out" aria-live="polite"></div>
 <div class="ix-strip"><b>NEXUS INDEXER</b> — rune etchings, balances, mint progress, and provenance, indexed with source and time. Etching preparation lives in Forge; signing stays NOT_AUTHORIZED until the King authorizes a workflow.</div>
 </div>
@@ -891,17 +928,17 @@ Visual assembly: try it in the Inscriptions tab viewer.</div>
 <form class="ix-search" data-lookup="Inscriptions indexer"><input name="q" autocomplete="off" placeholder="Search inscription ID, sat, rune, or address" aria-label="Search the KAT indexer"><button type="submit" aria-label="Search">&#128269;</button><div class="out" aria-live="polite"></div></form>
 <h3 class="ix-title">Latest Inscriptions</h3>
 <p class="ix-note"><b>Honest indexer state:</b> 0 inscriptions on the regtest proof chain 2026-12-12 (height 121). Tiles below are local builds and procedural PLACEHOLDER art — not on-chain latest inscriptions, and no ownership or listing is claimed. Live index: UNAVAILABLE until a public gateway is deployed. 8IE8IE Engine.</p>
-<div class="ix-grid"><button class="ix-tile" type="button" data-mk-note="Five Guardians viewer: PLACEHOLDER tile — local build / procedural art, not an on-chain latest inscription. Regtest proof 2026-12-12 holds 0 inscriptions. No ownership or listing is claimed."><span class="ix-art guardians"></span><span class="ix-glyph" aria-hidden="true">5</span><span class="ix-tag">PLACEHOLDER</span><span class="ix-cap">Five Guardians viewer<small>Tier A local build · 4,529 B</small></span></button><button class="ix-tile ix-gold" type="button" data-mk-note="Guardians viewer: PLACEHOLDER size tile (4.5kB) — local build reference, not an on-chain latest inscription. Regtest proof 2026-12-12 holds 0 inscriptions."><span class="ix-bar">4.5kB</span><span class="ix-tag">PLACEHOLDER</span><span class="ix-cap">Guardians viewer<small>local build size</small></span></button><button class="ix-tile" type="button" data-mk-note="Katordi fusion: PLACEHOLDER tile — local build / procedural art, not an on-chain latest inscription. Regtest proof 2026-12-12 holds 0 inscriptions. No ownership or listing is claimed."><span class="ix-art katordi"></span><span class="ix-glyph" aria-hidden="true">K</span><span class="ix-tag">PLACEHOLDER</span><span class="ix-cap">Katordi fusion<small>placeholder art</small></span></button><button class="ix-tile" type="button" data-mk-note="KAT emblem: PLACEHOLDER tile — local build / procedural art, not an on-chain latest inscription. Regtest proof 2026-12-12 holds 0 inscriptions. No ownership or listing is claimed."><span class="ix-art emblem"></span><span class="ix-glyph" aria-hidden="true">K</span><span class="ix-tag">PLACEHOLDER</span><span class="ix-cap">KAT emblem<small>placeholder art</small></span></button><button class="ix-tile" type="button" data-mk-note="Procedural pixel tile: PLACEHOLDER tile — local build / procedural art, not an on-chain latest inscription. Regtest proof 2026-12-12 holds 0 inscriptions. No ownership or listing is claimed."><span class="ix-art pixel"></span><span class="ix-tag">PLACEHOLDER</span><span class="ix-cap">Procedural pixel tile<small>placeholder art</small></span></button><button class="ix-tile ix-gold" type="button" data-mk-note="Lean inscription: PLACEHOLDER size tile (16kB) — local build reference, not an on-chain latest inscription. Regtest proof 2026-12-12 holds 0 inscriptions."><span class="ix-bar">16kB</span><span class="ix-tag">PLACEHOLDER</span><span class="ix-cap">Lean inscription<small>size reference</small></span></button><button class="ix-tile" type="button" data-mk-note="Audio waveform: PLACEHOLDER tile — local build / procedural art, not an on-chain latest inscription. Regtest proof 2026-12-12 holds 0 inscriptions. No ownership or listing is claimed."><span class="ix-art wave"></span><span class="ix-tag">PLACEHOLDER</span><span class="ix-cap">Audio waveform<small>placeholder art</small></span></button><button class="ix-tile ix-gold" type="button" data-mk-note="65 KB cap: PLACEHOLDER size tile (65KB) — local build reference, not an on-chain latest inscription. Regtest proof 2026-12-12 holds 0 inscriptions."><span class="ix-bar">65KB</span><span class="ix-tag">PLACEHOLDER</span><span class="ix-cap">65 KB cap<small>protocol constraint</small></span></button><button class="ix-tile" type="button" data-mk-note="Procedural spiral: PLACEHOLDER tile — local build / procedural art, not an on-chain latest inscription. Regtest proof 2026-12-12 holds 0 inscriptions. No ownership or listing is claimed."><span class="ix-art spiral"></span><span class="ix-tag">PLACEHOLDER</span><span class="ix-cap">Procedural spiral<small>placeholder art</small></span></button><button class="ix-tile" type="button" data-mk-note="Procedural stripes: PLACEHOLDER tile — local build / procedural art, not an on-chain latest inscription. Regtest proof 2026-12-12 holds 0 inscriptions. No ownership or listing is claimed."><span class="ix-art stripes"></span><span class="ix-tag">PLACEHOLDER</span><span class="ix-cap">Procedural stripes<small>placeholder art</small></span></button><button class="ix-tile" type="button" data-mk-note="Procedural checker: PLACEHOLDER tile — local build / procedural art, not an on-chain latest inscription. Regtest proof 2026-12-12 holds 0 inscriptions. No ownership or listing is claimed."><span class="ix-art checker"></span><span class="ix-tag">PLACEHOLDER</span><span class="ix-cap">Procedural checker<small>placeholder art</small></span></button><button class="ix-tile" type="button" data-mk-note="Audio SVG session: PLACEHOLDER tile — local build / procedural art, not an on-chain latest inscription. Regtest proof 2026-12-12 holds 0 inscriptions. No ownership or listing is claimed."><span class="ix-art audio"></span><span class="ix-glyph" aria-hidden="true">♪</span><span class="ix-tag">PLACEHOLDER</span><span class="ix-cap">Audio SVG session<small>template placeholder</small></span></button><div class="ix-tile empty" aria-hidden="true"></div><div class="ix-tile empty" aria-hidden="true"></div><div class="ix-tile empty" aria-hidden="true"></div><div class="ix-tile empty" aria-hidden="true"></div><div class="ix-tile empty" aria-hidden="true"></div><div class="ix-tile empty" aria-hidden="true"></div><div class="ix-tile empty" aria-hidden="true"></div><div class="ix-tile empty" aria-hidden="true"></div><div class="ix-tile empty" aria-hidden="true"></div><div class="ix-tile empty" aria-hidden="true"></div><div class="ix-tile empty" aria-hidden="true"></div><div class="ix-tile empty" aria-hidden="true"></div></div>
+<div class="ix-grid"><button class="ix-tile" type="button" data-detail-kind="inscription" data-detail-id="five-guardians-viewer" aria-label="Open inscription detail"><span class="ix-art guardians"></span><span class="ix-glyph" aria-hidden="true">5</span><span class="ix-tag">PLACEHOLDER</span><span class="ix-cap">Five Guardians viewer<small>Tier A local build · 4,529 B</small></span></button><button class="ix-tile ix-gold" type="button" data-detail-kind="inscription" data-detail-id="guardians-viewer-size" aria-label="Open inscription detail"><span class="ix-bar">4.5kB</span><span class="ix-tag">PLACEHOLDER</span><span class="ix-cap">Guardians viewer<small>local build size</small></span></button><button class="ix-tile" type="button" data-detail-kind="inscription" data-detail-id="katordi-fusion" aria-label="Open inscription detail"><span class="ix-art katordi"></span><span class="ix-glyph" aria-hidden="true">K</span><span class="ix-tag">PLACEHOLDER</span><span class="ix-cap">Katordi fusion<small>placeholder art</small></span></button><button class="ix-tile" type="button" data-detail-kind="inscription" data-detail-id="kat-emblem" aria-label="Open inscription detail"><span class="ix-art emblem"></span><span class="ix-glyph" aria-hidden="true">K</span><span class="ix-tag">PLACEHOLDER</span><span class="ix-cap">KAT emblem<small>placeholder art</small></span></button><button class="ix-tile" type="button" data-detail-kind="inscription" data-detail-id="procedural-pixel" aria-label="Open inscription detail"><span class="ix-art pixel"></span><span class="ix-tag">PLACEHOLDER</span><span class="ix-cap">Procedural pixel tile<small>placeholder art</small></span></button><button class="ix-tile ix-gold" type="button" data-detail-kind="inscription" data-detail-id="lean-inscription-16kb" aria-label="Open inscription detail"><span class="ix-bar">16kB</span><span class="ix-tag">PLACEHOLDER</span><span class="ix-cap">Lean inscription<small>size reference</small></span></button><button class="ix-tile" type="button" data-detail-kind="inscription" data-detail-id="audio-waveform" aria-label="Open inscription detail"><span class="ix-art wave"></span><span class="ix-tag">PLACEHOLDER</span><span class="ix-cap">Audio waveform<small>placeholder art</small></span></button><button class="ix-tile ix-gold" type="button" data-detail-kind="inscription" data-detail-id="cap-65kb" aria-label="Open inscription detail"><span class="ix-bar">65KB</span><span class="ix-tag">PLACEHOLDER</span><span class="ix-cap">65 KB cap<small>protocol constraint</small></span></button><button class="ix-tile" type="button" data-detail-kind="inscription" data-detail-id="procedural-spiral" aria-label="Open inscription detail"><span class="ix-art spiral"></span><span class="ix-tag">PLACEHOLDER</span><span class="ix-cap">Procedural spiral<small>placeholder art</small></span></button><button class="ix-tile" type="button" data-detail-kind="inscription" data-detail-id="procedural-stripes" aria-label="Open inscription detail"><span class="ix-art stripes"></span><span class="ix-tag">PLACEHOLDER</span><span class="ix-cap">Procedural stripes<small>placeholder art</small></span></button><button class="ix-tile" type="button" data-detail-kind="inscription" data-detail-id="procedural-checker" aria-label="Open inscription detail"><span class="ix-art checker"></span><span class="ix-tag">PLACEHOLDER</span><span class="ix-cap">Procedural checker<small>placeholder art</small></span></button><button class="ix-tile" type="button" data-detail-kind="inscription" data-detail-id="audio-svg-session" aria-label="Open inscription detail"><span class="ix-art audio"></span><span class="ix-glyph" aria-hidden="true">♪</span><span class="ix-tag">PLACEHOLDER</span><span class="ix-cap">Audio SVG session<small>template placeholder</small></span></button><div class="ix-tile empty" aria-hidden="true"></div><div class="ix-tile empty" aria-hidden="true"></div><div class="ix-tile empty" aria-hidden="true"></div><div class="ix-tile empty" aria-hidden="true"></div><div class="ix-tile empty" aria-hidden="true"></div><div class="ix-tile empty" aria-hidden="true"></div><div class="ix-tile empty" aria-hidden="true"></div><div class="ix-tile empty" aria-hidden="true"></div><div class="ix-tile empty" aria-hidden="true"></div><div class="ix-tile empty" aria-hidden="true"></div><div class="ix-tile empty" aria-hidden="true"></div><div class="ix-tile empty" aria-hidden="true"></div></div>
 <div class="out mk-out" aria-live="polite"></div>
 <div class="ix-strip"><b>NEXUS INDEXER</b> — Ordinals, Runes, inscriptions, parent-child provenance, ownership verification with honest states. Monitoring and indexing, not consensus security.</div>
 </div>
 <h2><span>Inscriptions</span></h2>
 <p class="sub">Tier A standalone viewer build — 4,529 bytes, zero external dependencies, placeholder lions. Status panel below; operational state shown honestly as UNKNOWN without a verified gateway.</p>
 <!-- BEGIN GENERATED INSCRIPTION NATIVE STATUS PANEL — via tools/build-website.mjs; do not hand-edit -->
-<div class="insc-native" role="group" aria-label="Inscription viewer status"><div class="insc-native-head"><b>Five Guardians — Tier A inscription viewer</b><span class="hg-tag">PLACEHOLDER · MODEL PENDING</span></div><p>Native status panel (single-file portal — no embedded frame). The Tier A standalone viewer build is 4,529 bytes with zero external dependencies; placeholder lions, final 3D models by DeWayn. It is a local build, <b>not inscribed</b> on the regtest proof chain (0 inscriptions, 2026-12-12). Operational state: <b>UNKNOWN</b> without a verified gateway — no ownership, listing, or live claim is made.</p><div class="lv-chips" role="group" aria-label="Lion inscription slots"><button type="button" data-goto="guardians" data-lion="forge" style="--glow:#FF801A" aria-label="Open FORGE in Guardians">FORGE</button><button type="button" data-goto="guardians" data-lion="sentinel" style="--glow:#33D9FF" aria-label="Open SENTINEL in Guardians">SENTINEL</button><button type="button" data-goto="guardians" data-lion="pulse" style="--glow:#F24DE6" aria-label="Open PULSE in Guardians">PULSE</button><button type="button" data-goto="guardians" data-lion="nexus" style="--glow:#80FF80" aria-label="Open NEXUS in Guardians">NEXUS</button><button type="button" data-goto="guardians" data-lion="sovereign" style="--glow:#FFCC40" aria-label="Open SOVEREIGN in Guardians">SOVEREIGN</button></div></div>
+<div class="insc-native" role="group" aria-label="Inscription viewer status"><div class="insc-native-head"><b>Five Guardians — Tier A inscription viewer</b><span class="hg-tag">PLACEHOLDER · MODEL PENDING</span></div><p>Native status panel (single-file portal — no embedded frame). The Tier A standalone viewer build is 4,529 bytes with zero external dependencies; placeholder lions, final 3D models by DeWayn. It is a local build, <b>not inscribed</b> on the regtest proof chain (0 inscriptions, 2026-12-12). Operational state: <b>UNKNOWN</b> without a verified gateway — no ownership, listing, or live claim is made.</p><div class="lv-chips" role="group" aria-label="Lion inscription slots"><button type="button" data-goto="guardians" data-lion="forge" style="--glow:#FF801A" aria-label="Open FORGE in Guardians">FORGE</button><button type="button" data-goto="guardians" data-lion="sentinel" style="--glow:#33D9FF" aria-label="Open SENTINEL in Guardians">SENTINEL</button><button type="button" data-goto="guardians" data-lion="pulse" style="--glow:#F24DE6" aria-label="Open PULSE in Guardians">PULSE</button><button type="button" data-goto="guardians" data-lion="nexus" style="--glow:#80FF80" aria-label="Open NEXUS in Guardians">NEXUS</button><button type="button" data-goto="guardians" data-lion="sovereign" style="--glow:#FFCC40" aria-label="Open SOVEREIGN in Guardians">SOVEREIGN</button></div><p><button type="button" class="btn hot" data-detail-kind="inscription" data-detail-id="five-guardians-viewer">View inscription detail</button></p></div>
 <!-- END GENERATED INSCRIPTION NATIVE STATUS PANEL -->
 <p><a href="inscription.html">Open viewer full-screen</a></p>
-<h2 style="margin-top:22px">Five Lions — inscription <span>slots</span></h2><p class="sub">One inscription-ready slot per lion (metadata slot names below). NOT yet inscribed — inscription_id is null for every lion, model pending, placeholder art.</p><div class="lion-collect"><button class="lion-card" type="button" data-goto="forge" data-inscription-slot="forge" style="--glow:#FF801A" aria-label="FORGE inscription slot forge — not yet inscribed — open Forge"><span class="lion-face" style="--lion:#9E6633;--glow:#FF801A" aria-hidden="true"><span class="lion-mane"></span><span class="lion-head">F</span></span><b>FORGE</b><small>RIGHT ARM · slot: forge</small><span class="lion-tags"><span>INSCRIPTION-READY</span><span>NOT INSCRIBED</span><span>MODEL: PENDING</span></span></button><button class="lion-card" type="button" data-goto="forge" data-inscription-slot="sentinel" style="--glow:#33D9FF" aria-label="SENTINEL inscription slot sentinel — not yet inscribed — open Forge"><span class="lion-face" style="--lion:#566675;--glow:#33D9FF" aria-hidden="true"><span class="lion-mane"></span><span class="lion-head">S</span></span><b>SENTINEL</b><small>LEFT ARM · slot: sentinel</small><span class="lion-tags"><span>INSCRIPTION-READY</span><span>NOT INSCRIBED</span><span>MODEL: PENDING</span></span></button><button class="lion-card" type="button" data-goto="forge" data-inscription-slot="pulse" style="--glow:#F24DE6" aria-label="PULSE inscription slot pulse — not yet inscribed — open Forge"><span class="lion-face" style="--lion:#663880;--glow:#F24DE6" aria-hidden="true"><span class="lion-mane"></span><span class="lion-head">P</span></span><b>PULSE</b><small>TORSO · slot: pulse</small><span class="lion-tags"><span>INSCRIPTION-READY</span><span>NOT INSCRIBED</span><span>MODEL: PENDING</span></span></button><button class="lion-card" type="button" data-goto="forge" data-inscription-slot="nexus" style="--glow:#80FF80" aria-label="NEXUS inscription slot nexus — not yet inscribed — open Forge"><span class="lion-face" style="--lion:#338073;--glow:#80FF80" aria-hidden="true"><span class="lion-mane"></span><span class="lion-head">N</span></span><b>NEXUS</b><small>HIPS LEGS · slot: nexus</small><span class="lion-tags"><span>INSCRIPTION-READY</span><span>NOT INSCRIBED</span><span>MODEL: PENDING</span></span></button><button class="lion-card" type="button" data-goto="forge" data-inscription-slot="sovereign" style="--glow:#FFCC40" aria-label="SOVEREIGN inscription slot sovereign — not yet inscribed — open Forge"><span class="lion-face" style="--lion:#212129;--glow:#FFCC40" aria-hidden="true"><span class="lion-mane"></span><span class="lion-head">S</span></span><b>SOVEREIGN</b><small>HEAD · slot: sovereign</small><span class="lion-tags"><span>INSCRIPTION-READY</span><span>NOT INSCRIBED</span><span>MODEL: PENDING</span></span></button></div>
+<h2 style="margin-top:22px">Five Lions — inscription <span>slots</span></h2><p class="sub">One inscription-ready slot per lion (metadata slot names below). NOT yet inscribed — inscription_id is null for every lion, model pending, placeholder art.</p><div class="lion-collect"><button class="lion-card" type="button" data-detail-kind="inscription" data-detail-id="lion-forge" data-inscription-slot="forge" style="--glow:#FF801A" aria-label="FORGE inscription slot forge — not yet inscribed — open inscription detail"><span class="lion-face" style="--lion:#9E6633;--glow:#FF801A" aria-hidden="true"><span class="lion-mane"></span><span class="lion-head">F</span></span><b>FORGE</b><small>RIGHT ARM · slot: forge</small><span class="lion-tags"><span>INSCRIPTION-READY</span><span>NOT INSCRIBED</span><span>MODEL: PENDING</span></span></button><button class="lion-card" type="button" data-detail-kind="inscription" data-detail-id="lion-sentinel" data-inscription-slot="sentinel" style="--glow:#33D9FF" aria-label="SENTINEL inscription slot sentinel — not yet inscribed — open inscription detail"><span class="lion-face" style="--lion:#566675;--glow:#33D9FF" aria-hidden="true"><span class="lion-mane"></span><span class="lion-head">S</span></span><b>SENTINEL</b><small>LEFT ARM · slot: sentinel</small><span class="lion-tags"><span>INSCRIPTION-READY</span><span>NOT INSCRIBED</span><span>MODEL: PENDING</span></span></button><button class="lion-card" type="button" data-detail-kind="inscription" data-detail-id="lion-pulse" data-inscription-slot="pulse" style="--glow:#F24DE6" aria-label="PULSE inscription slot pulse — not yet inscribed — open inscription detail"><span class="lion-face" style="--lion:#663880;--glow:#F24DE6" aria-hidden="true"><span class="lion-mane"></span><span class="lion-head">P</span></span><b>PULSE</b><small>TORSO · slot: pulse</small><span class="lion-tags"><span>INSCRIPTION-READY</span><span>NOT INSCRIBED</span><span>MODEL: PENDING</span></span></button><button class="lion-card" type="button" data-detail-kind="inscription" data-detail-id="lion-nexus" data-inscription-slot="nexus" style="--glow:#80FF80" aria-label="NEXUS inscription slot nexus — not yet inscribed — open inscription detail"><span class="lion-face" style="--lion:#338073;--glow:#80FF80" aria-hidden="true"><span class="lion-mane"></span><span class="lion-head">N</span></span><b>NEXUS</b><small>HIPS LEGS · slot: nexus</small><span class="lion-tags"><span>INSCRIPTION-READY</span><span>NOT INSCRIBED</span><span>MODEL: PENDING</span></span></button><button class="lion-card" type="button" data-detail-kind="inscription" data-detail-id="lion-sovereign" data-inscription-slot="sovereign" style="--glow:#FFCC40" aria-label="SOVEREIGN inscription slot sovereign — not yet inscribed — open inscription detail"><span class="lion-face" style="--lion:#212129;--glow:#FFCC40" aria-hidden="true"><span class="lion-mane"></span><span class="lion-head">S</span></span><b>SOVEREIGN</b><small>HEAD · slot: sovereign</small><span class="lion-tags"><span>INSCRIPTION-READY</span><span>NOT INSCRIBED</span><span>MODEL: PENDING</span></span></button></div>
 <h2 style="margin-top:22px">Inscription <span>lookup</span></h2>
 <form class="lookup" data-lookup="Inscriptions">
 <label>Inscription ID<input name="q" autocomplete="off" placeholder="inscription id"></label>
@@ -1077,24 +1114,24 @@ Visual assembly: try it in the Inscriptions tab viewer.</div>
 <div class="mk">
 <h2 class="mk-title">KAT Marketplace</h2>
 <div class="mk-newrow" aria-label="New placeholder collections">
-<button class="mk-newcard" type="button" data-goto="inscriptions">
+<button class="mk-newcard" type="button" data-detail-kind="inscription" data-detail-id="five-guardians-viewer" aria-label="Open Five Guardians Viewer detail">
 <span class="art" style="background:radial-gradient(300px 200px at 50% 20%,rgba(232,50,58,.55),transparent),linear-gradient(160deg,#1a0b2e,#0b1020)" aria-hidden="true">FG</span>
 <span class="new">New</span>
 <span class="meta"><b>Five Guardians Viewer</b><small>Floor: NOT LISTED · placeholder art</small></span>
 </button>
-<button class="mk-newcard" type="button" data-goto="katordi">
+<button class="mk-newcard" type="button" data-detail-kind="inscription" data-detail-id="katordi-fusion" aria-label="Open Katordi detail">
 <span class="art" style="background:radial-gradient(300px 200px at 50% 20%,rgba(37,214,232,.5),transparent),linear-gradient(160deg,#08202b,#0b1020)" aria-hidden="true">K</span>
 <span class="new">New</span>
 <span class="meta"><b>Katordi</b><small>Floor: NOT LISTED · placeholder art</small></span>
 </button>
-<button class="mk-newcard" type="button" data-goto="guardians">
+<button class="mk-newcard" type="button" data-detail-kind="inscription" data-detail-id="kat-emblem" aria-label="Open KAT Emblem detail">
 <span class="art" style="background:radial-gradient(300px 200px at 50% 20%,rgba(232,184,74,.5),transparent),linear-gradient(160deg,#2e1c08,#0b1020)" aria-hidden="true">KAT</span>
 <span class="new">New</span>
 <span class="meta"><b>KAT Emblem</b><small>Floor: NOT LISTED · placeholder art</small></span>
 </button>
 </div>
 
-<h3 style="margin:22px 0 4px">Five Lions — collectibles</h3><p class="sub">Each lion is its own collectible, inscription-ready. NOT yet inscribed, NOT listed — floor NOT LISTED, model pending, placeholder art. No price or return claims.</p><div class="lion-collect"><button class="lion-card" type="button" data-goto="inscriptions" data-collectible="sovereign" data-collectible="nexus" data-collectible="pulse" data-collectible="sentinel" data-collectible="forge" style="--glow:#FF801A" aria-label="FORGE collectible — not inscribed, not listed — open Inscriptions"><span class="lion-face" style="--lion:#9E6633;--glow:#FF801A" aria-hidden="true"><span class="lion-mane"></span><span class="lion-head">F</span></span><b>FORGE</b><small>RIGHT ARM · CREATOR</small><span class="lion-tags"><span>INSCRIPTION-READY</span><span>NOT INSCRIBED</span><span>FLOOR: NOT LISTED</span><span>MODEL: PENDING</span></span></button><button class="lion-card" type="button" data-goto="inscriptions" style="--glow:#33D9FF" aria-label="SENTINEL collectible — not inscribed, not listed — open Inscriptions"><span class="lion-face" style="--lion:#566675;--glow:#33D9FF" aria-hidden="true"><span class="lion-mane"></span><span class="lion-head">S</span></span><b>SENTINEL</b><small>LEFT ARM · PROTECTOR</small><span class="lion-tags"><span>INSCRIPTION-READY</span><span>NOT INSCRIBED</span><span>FLOOR: NOT LISTED</span><span>MODEL: PENDING</span></span></button><button class="lion-card" type="button" data-goto="inscriptions" style="--glow:#F24DE6" aria-label="PULSE collectible — not inscribed, not listed — open Inscriptions"><span class="lion-face" style="--lion:#663880;--glow:#F24DE6" aria-hidden="true"><span class="lion-mane"></span><span class="lion-head">P</span></span><b>PULSE</b><small>TORSO · LIFE FORCE</small><span class="lion-tags"><span>INSCRIPTION-READY</span><span>NOT INSCRIBED</span><span>FLOOR: NOT LISTED</span><span>MODEL: PENDING</span></span></button><button class="lion-card" type="button" data-goto="inscriptions" style="--glow:#80FF80" aria-label="NEXUS collectible — not inscribed, not listed — open Inscriptions"><span class="lion-face" style="--lion:#338073;--glow:#80FF80" aria-hidden="true"><span class="lion-mane"></span><span class="lion-head">N</span></span><b>NEXUS</b><small>HIPS LEGS · CONNECTOR</small><span class="lion-tags"><span>INSCRIPTION-READY</span><span>NOT INSCRIBED</span><span>FLOOR: NOT LISTED</span><span>MODEL: PENDING</span></span></button><button class="lion-card" type="button" data-goto="inscriptions" style="--glow:#FFCC40" aria-label="SOVEREIGN collectible — not inscribed, not listed — open Inscriptions"><span class="lion-face" style="--lion:#212129;--glow:#FFCC40" aria-hidden="true"><span class="lion-mane"></span><span class="lion-head">S</span></span><b>SOVEREIGN</b><small>HEAD · LEADER</small><span class="lion-tags"><span>INSCRIPTION-READY</span><span>NOT INSCRIBED</span><span>FLOOR: NOT LISTED</span><span>MODEL: PENDING</span></span></button></div>
+<h3 style="margin:22px 0 4px">Five Lions — collectibles</h3><p class="sub">Each lion is its own collectible, inscription-ready. NOT yet inscribed, NOT listed — floor NOT LISTED, model pending, placeholder art. No price or return claims.</p><div class="lion-collect"><button class="lion-card" type="button" data-detail-kind="inscription" data-detail-id="lion-forge" data-collectible="forge" style="--glow:#FF801A" aria-label="FORGE collectible — not inscribed, not listed — open inscription detail"><span class="lion-face" style="--lion:#9E6633;--glow:#FF801A" aria-hidden="true"><span class="lion-mane"></span><span class="lion-head">F</span></span><b>FORGE</b><small>RIGHT ARM · CREATOR</small><span class="lion-tags"><span>INSCRIPTION-READY</span><span>NOT INSCRIBED</span><span>FLOOR: NOT LISTED</span><span>MODEL: PENDING</span></span></button><button class="lion-card" type="button" data-detail-kind="inscription" data-detail-id="lion-sentinel" data-collectible="sentinel" style="--glow:#33D9FF" aria-label="SENTINEL collectible — not inscribed, not listed — open inscription detail"><span class="lion-face" style="--lion:#566675;--glow:#33D9FF" aria-hidden="true"><span class="lion-mane"></span><span class="lion-head">S</span></span><b>SENTINEL</b><small>LEFT ARM · PROTECTOR</small><span class="lion-tags"><span>INSCRIPTION-READY</span><span>NOT INSCRIBED</span><span>FLOOR: NOT LISTED</span><span>MODEL: PENDING</span></span></button><button class="lion-card" type="button" data-detail-kind="inscription" data-detail-id="lion-pulse" data-collectible="pulse" style="--glow:#F24DE6" aria-label="PULSE collectible — not inscribed, not listed — open inscription detail"><span class="lion-face" style="--lion:#663880;--glow:#F24DE6" aria-hidden="true"><span class="lion-mane"></span><span class="lion-head">P</span></span><b>PULSE</b><small>TORSO · LIFE FORCE</small><span class="lion-tags"><span>INSCRIPTION-READY</span><span>NOT INSCRIBED</span><span>FLOOR: NOT LISTED</span><span>MODEL: PENDING</span></span></button><button class="lion-card" type="button" data-detail-kind="inscription" data-detail-id="lion-nexus" data-collectible="nexus" style="--glow:#80FF80" aria-label="NEXUS collectible — not inscribed, not listed — open inscription detail"><span class="lion-face" style="--lion:#338073;--glow:#80FF80" aria-hidden="true"><span class="lion-mane"></span><span class="lion-head">N</span></span><b>NEXUS</b><small>HIPS LEGS · CONNECTOR</small><span class="lion-tags"><span>INSCRIPTION-READY</span><span>NOT INSCRIBED</span><span>FLOOR: NOT LISTED</span><span>MODEL: PENDING</span></span></button><button class="lion-card" type="button" data-detail-kind="inscription" data-detail-id="lion-sovereign" data-collectible="sovereign" style="--glow:#FFCC40" aria-label="SOVEREIGN collectible — not inscribed, not listed — open inscription detail"><span class="lion-face" style="--lion:#212129;--glow:#FFCC40" aria-hidden="true"><span class="lion-mane"></span><span class="lion-head">S</span></span><b>SOVEREIGN</b><small>HEAD · LEADER</small><span class="lion-tags"><span>INSCRIPTION-READY</span><span>NOT INSCRIBED</span><span>FLOOR: NOT LISTED</span><span>MODEL: PENDING</span></span></button></div>
 <div class="mk-subtabs" role="tablist" aria-label="Marketplace views">
 <button type="button" role="tab" data-mksub="rankings" aria-selected="true">Rankings</button>
 <button type="button" role="tab" data-mksub="new" aria-selected="false">New</button>
@@ -1115,17 +1152,17 @@ Visual assembly: try it in the Inscriptions tab viewer.</div>
 <div class="out mk-out" aria-live="polite"></div>
 <div class="mk-table">
 <div class="mk-head"><span>#</span><span>Collection</span><span class="vol">Volume <select data-mk-range aria-label="Volume range"><option>30d</option><option>7d</option><option>24h</option></select></span></div>
-<div class="mk-row">
+<div class="mk-row detail-row" role="button" tabindex="0" data-detail-kind="inscription" data-detail-id="five-guardians-viewer" aria-label="Open inscription detail">
 <span class="mk-rank gold" aria-label="Rank 1">1</span>
 <span class="mk-item"><span class="mk-ava red" aria-hidden="true">FG</span><span><span class="mk-name">Five Guardians Viewer</span><span class="mk-check" title="Verified local build, not a market listing" aria-label="Verified local build, not a market listing">&#10003;</span><span class="mk-sub" style="display:block">Floor: UNKNOWN · placeholder, not listed</span></span></span>
 <span class="mk-vol"><b>UNKNOWN</b><small>NOT LISTED</small></span>
 </div>
-<div class="mk-row">
+<div class="mk-row detail-row" role="button" tabindex="0" data-detail-kind="inscription" data-detail-id="katordi-fusion" aria-label="Open inscription detail">
 <span class="mk-rank silver" aria-label="Rank 2">2</span>
 <span class="mk-item"><span class="mk-ava cyan" aria-hidden="true">K</span><span><span class="mk-name">Katordi</span><span class="mk-sub" style="display:block">Floor: UNKNOWN · placeholder, not listed</span></span></span>
 <span class="mk-vol"><b>UNKNOWN</b><small>NOT LISTED</small></span>
 </div>
-<div class="mk-row">
+<div class="mk-row detail-row" role="button" tabindex="0" data-detail-kind="inscription" data-detail-id="kat-emblem" aria-label="Open inscription detail">
 <span class="mk-rank bronze" aria-label="Rank 3">3</span>
 <span class="mk-item"><span class="mk-ava" aria-hidden="true">KAT</span><span><span class="mk-name">KAT Emblem</span><span class="mk-sub" style="display:block">Floor: UNKNOWN · placeholder, not listed</span></span></span>
 <span class="mk-vol"><b>UNKNOWN</b><small>NOT LISTED</small></span>
@@ -1998,4 +2035,274 @@ window.__katBoot={reveal:reveal,get entered(){return entered;}};
 })();
 </script>
 <!-- END GENERATED KAT EMBLEM BOOT JS -->
+<!-- BEGIN GENERATED INSCRIPTION RUNE DETAIL — via tools/build-website.mjs; do not hand-edit -->
+<div id="detail-overlay" hidden role="dialog" aria-modal="true" aria-labelledby="detail-title">
+<div class="detail-shell">
+<button class="detail-back" id="detail-back" type="button">&#8592; Back to index</button>
+<div class="detail-ix" id="detail-root"></div>
+</div></div>
+<div id="detail-full" hidden role="dialog" aria-modal="true" aria-labelledby="detail-full-title">
+<div class="detail-full-bar"><button class="detail-back" id="detail-full-back" type="button">&#8592; Back</button><div class="detail-full-title" id="detail-full-title"></div></div>
+<div class="detail-full-body" id="detail-full-body"></div>
+<div class="detail-full-note" id="detail-full-note"></div>
+</div>
+<!-- END GENERATED INSCRIPTION RUNE DETAIL -->
+<!-- BEGIN GENERATED INSCRIPTION RUNE DETAIL JS — via tools/build-website.mjs; do not hand-edit -->
+<script>
+/* Inscription / rune detail pages — generated by
+   tools/build-website.mjs. Safe DOM only (createElement +
+   textContent). Routes:
+   #<panel>/detail/<id>[/preview|/content]
+   Back from detail returns to the index panel; back from
+   preview/content returns to the detail page. */
+(function(){
+"use strict";
+var ENTRIES=[{"id":"five-guardians-viewer","kind":"inscription","name":"Five Guardians viewer","art":"guardians","glyph":"5","status":"PLACEHOLDER · LOCAL BUILD · NOT INSCRIBED","parents":[],"metadata":[["license","UNKNOWN"],["project","KAT Five Guardians"],["creator","DeWayn Blaze — Pioneer & Creator, RTBNXH"],["collection","kat-five-guardians"],["build","Tier A standalone viewer"],["traits",[["guardians","FORGE · SENTINEL · PULSE · NEXUS · SOVEREIGN"],["combined_form","Katordi"],["model","pending"],["external_dependencies","0"],["inscription_id","null"]]]],"fields":{"id":"null — NOT INSCRIBED","contentLength":"4,529 bytes","contentType":"text/html"},"contentText":"NOT INSCRIBED — LOCAL BUILD\n\nFive Guardians Tier A standalone viewer\ncontent length: 4,529 bytes\ncontent type: text/html\nexternal dependencies: 0\ninscription_id: null\n\nThe raw HTML source is the local inscription.html build in this repo. It is not on-chain: the regtest proof chain held 0 inscriptions on 2026-12-12 (height 121). No ownership or listing is claimed."},{"id":"guardians-viewer-size","kind":"inscription","name":"Guardians viewer — 4.5kB size tile","art":"gold","bar":"4.5kB","status":"PLACEHOLDER · SIZE REFERENCE · NOT INSCRIBED","parents":[],"metadata":[["license","UNKNOWN"],["project","KAT Five Guardians"],["creator","DeWayn Blaze — Pioneer & Creator, RTBNXH"],["traits",[["size_reference","4.5kB"],["actual_build_bytes","4,529"],["inscription_id","null"]]]],"fields":{"id":"null — NOT INSCRIBED","contentLength":"4,529 bytes","contentType":"text/html"},"contentText":"NOT INSCRIBED — SIZE REFERENCE TILE\n\nThis gold-bar tile references the 4,529-byte Tier A viewer build. It is not a separate on-chain inscription."},{"id":"katordi-fusion","kind":"inscription","name":"Katordi fusion","art":"katordi","glyph":"K","status":"PLACEHOLDER · COMBINED FORM · NOT INSCRIBED","parents":[],"metadata":[["license","UNKNOWN"],["project","KAT Five Guardians"],["creator","DeWayn Blaze — Pioneer & Creator, RTBNXH"],["combined_form","Katordi"],["role","Combined Form"],["formed_from","forge · sentinel · pulse · nexus · sovereign"],["states","SEPARATE · ASSEMBLING · FUSED · DISASSEMBLING · DEGRADED"],["timeline","12s · summon → convert → base → arms → crown → lock → activation"],["sockets","HIP: nexus → pulse · SHL_R: pulse → forge · SHL_L: pulse → sentinel · NECK: pulse → sovereign"],["abilities","Hammer Slam (forge) · Aegis Guard (sentinel) · Pulse Shockwave (pulse) · Link Beam (nexus) · Command Aura (sovereign)"],["emblem","kat-hex · hexagon · #FFCC40 · anchor_xy null"],["eligibility","required_guardians 5 · distinct_owners_required null · min_confirmations null · grace_period_s null (owner decisions pending)"],["model","pending · format/uri/sha256 null"],["sprites","katordi.png · 288×288"],["inscription_id","null"]],"fields":{"id":"null — NOT INSCRIBED","contentLength":"UNKNOWN","contentType":"UNKNOWN — combined-form placeholder, model pending"},"contentText":"NOT INSCRIBED\n\nKatordi combined form record from data/guardians.json (schema 1.1.0).\nformed_from: forge, sentinel, pulse, nexus, sovereign\nmodel: pending\ninscription_id: null\n\nRaw on-chain content does not exist yet."},{"id":"kat-emblem","kind":"inscription","name":"KAT emblem","art":"emblem","glyph":"K","status":"PLACEHOLDER · LOCAL ASSET · NOT INSCRIBED","parents":[],"metadata":[["license","UNKNOWN"],["project","KAT / RTBNXH"],["creator","DeWayn Blaze — Pioneer & Creator, RTBNXH"],["traits",[["asset","kat-emblem.webp (optimized local asset)"],["theme","red / black"],["inscription_id","null"]]]],"fields":{"id":"null — NOT INSCRIBED","contentLength":"12,056 bytes","contentType":"image/webp"},"contentText":"NOT INSCRIBED — LOCAL ASSET\n\nKAT emblem optimized asset: kat-emblem.webp\ncontent length: 12,056 bytes\ncontent type: image/webp\ninscription_id: null\n\nThe preview shows the emblem artwork. No on-chain content exists yet."},{"id":"procedural-pixel","kind":"inscription","name":"Procedural pixel tile","art":"pixel","glyph":"","status":"PLACEHOLDER · PROCEDURAL ART · NOT INSCRIBED","parents":[],"metadata":[["license","UNKNOWN"],["project","8IE8IE Engine indexer"],["creator","UNKNOWN"],["traits",[["artwork_type","procedural placeholder"],["inscription_id","null"]]]],"fields":{"id":"null — NOT INSCRIBED","contentLength":"UNKNOWN","contentType":"UNKNOWN — procedural placeholder art"},"contentText":"NOT INSCRIBED — PLACEHOLDER\n\nProcedural pixel tile is procedural placeholder art in the indexer grid. The regtest proof chain held 0 inscriptions on 2026-12-12. No raw on-chain content, owner, or listing exists."},{"id":"audio-waveform","kind":"inscription","name":"Audio waveform","art":"wave","glyph":"","status":"PLACEHOLDER · PROCEDURAL ART · NOT INSCRIBED","parents":[],"metadata":[["license","UNKNOWN"],["project","8IE8IE Engine indexer"],["creator","UNKNOWN"],["traits",[["artwork_type","procedural placeholder"],["inscription_id","null"]]]],"fields":{"id":"null — NOT INSCRIBED","contentLength":"UNKNOWN","contentType":"UNKNOWN — procedural placeholder art"},"contentText":"NOT INSCRIBED — PLACEHOLDER\n\nAudio waveform is procedural placeholder art in the indexer grid. The regtest proof chain held 0 inscriptions on 2026-12-12. No raw on-chain content, owner, or listing exists."},{"id":"procedural-spiral","kind":"inscription","name":"Procedural spiral","art":"spiral","glyph":"","status":"PLACEHOLDER · PROCEDURAL ART · NOT INSCRIBED","parents":[],"metadata":[["license","UNKNOWN"],["project","8IE8IE Engine indexer"],["creator","UNKNOWN"],["traits",[["artwork_type","procedural placeholder"],["inscription_id","null"]]]],"fields":{"id":"null — NOT INSCRIBED","contentLength":"UNKNOWN","contentType":"UNKNOWN — procedural placeholder art"},"contentText":"NOT INSCRIBED — PLACEHOLDER\n\nProcedural spiral is procedural placeholder art in the indexer grid. The regtest proof chain held 0 inscriptions on 2026-12-12. No raw on-chain content, owner, or listing exists."},{"id":"procedural-stripes","kind":"inscription","name":"Procedural stripes","art":"stripes","glyph":"","status":"PLACEHOLDER · PROCEDURAL ART · NOT INSCRIBED","parents":[],"metadata":[["license","UNKNOWN"],["project","8IE8IE Engine indexer"],["creator","UNKNOWN"],["traits",[["artwork_type","procedural placeholder"],["inscription_id","null"]]]],"fields":{"id":"null — NOT INSCRIBED","contentLength":"UNKNOWN","contentType":"UNKNOWN — procedural placeholder art"},"contentText":"NOT INSCRIBED — PLACEHOLDER\n\nProcedural stripes is procedural placeholder art in the indexer grid. The regtest proof chain held 0 inscriptions on 2026-12-12. No raw on-chain content, owner, or listing exists."},{"id":"procedural-checker","kind":"inscription","name":"Procedural checker","art":"checker","glyph":"","status":"PLACEHOLDER · PROCEDURAL ART · NOT INSCRIBED","parents":[],"metadata":[["license","UNKNOWN"],["project","8IE8IE Engine indexer"],["creator","UNKNOWN"],["traits",[["artwork_type","procedural placeholder"],["inscription_id","null"]]]],"fields":{"id":"null — NOT INSCRIBED","contentLength":"UNKNOWN","contentType":"UNKNOWN — procedural placeholder art"},"contentText":"NOT INSCRIBED — PLACEHOLDER\n\nProcedural checker is procedural placeholder art in the indexer grid. The regtest proof chain held 0 inscriptions on 2026-12-12. No raw on-chain content, owner, or listing exists."},{"id":"lean-inscription-16kb","kind":"inscription","name":"Lean inscription — 16kB","art":"gold","bar":"16kB","status":"PLACEHOLDER · SIZE REFERENCE · NOT INSCRIBED","parents":[],"metadata":[["license","UNKNOWN"],["project","8IE8IE Engine indexer"],["creator","UNKNOWN"],["traits",[["size_reference","16kB"],["inscription_id","null"]]]],"fields":{"id":"null — NOT INSCRIBED","contentLength":"UNKNOWN — 16kB is a size reference, not a measured file","contentType":"UNKNOWN"},"contentText":"NOT INSCRIBED — SIZE REFERENCE TILE\n\n16kB is a layout/size reference only. No inscription content exists."},{"id":"cap-65kb","kind":"inscription","name":"65 KB cap","art":"gold","bar":"65KB","status":"PLACEHOLDER · PROTOCOL CONSTRAINT · NOT INSCRIBED","parents":[],"metadata":[["license","UNKNOWN"],["project","KAT protocol"],["creator","DeWayn Blaze — Pioneer & Creator, RTBNXH"],["traits",[["constraint","65 KB inscription cap"],["inscription_id","null"]]]],"fields":{"id":"null — NOT INSCRIBED","contentLength":"UNKNOWN — 65KB is the cap, not a measured file","contentType":"UNKNOWN"},"contentText":"NOT INSCRIBED — PROTOCOL CONSTRAINT TILE\n\nThe 65 KB cap is the KAT inscription size constraint. This tile is not an inscription."},{"id":"audio-svg-session","kind":"inscription","name":"Audio SVG session","art":"audio","glyph":"♪","status":"PLACEHOLDER · TEMPLATE · NOT INSCRIBED","parents":[],"metadata":[["license","UNKNOWN"],["project","KAT audio SVG"],["creator","UNKNOWN"],["traits",[["template","audio SVG session mint template"],["inscription_id","null"]]]],"fields":{"id":"null — NOT INSCRIBED","contentLength":"UNKNOWN","contentType":"image/svg+xml (template)"},"contentText":"NOT INSCRIBED — TEMPLATE PLACEHOLDER\n\nAudio SVG session mint template placeholder. No session has been inscribed; raw on-chain content does not exist yet."},{"id":"lion-forge","kind":"inscription","name":"FORGE — inscription slot","art":"lion","glyph":"F","body":"#9E6633","glow":"#FF801A","status":"NOT INSCRIBED · INSCRIPTION-READY · MODEL PENDING","parents":[],"metadata":[["license","UNKNOWN"],["project","KAT Five Guardians"],["creator","DeWayn Blaze — Pioneer & Creator, RTBNXH"],["collection","kat-five-guardians"],["slot","forge"],["inscription_id","null"],["traits",[["role","Creator"],["part","right_arm"],["ability","Structure Build"],["ability_id","structure_build"],["ability_description","Builds temporary energy structures and repairs allies."],["socket","SHL_R"],["docks_to","pulse · SHL_R"],["dock_window","0.5 – 0.62"],["fusion_order","3"],["body_palette","#9E6633"],["emissive_palette","#FF801A"],["model_status","pending"],["model_format","null"],["model_uri","null"],["model_sha256","null"],["part_budget","60"],["triangle_budget","1800"],["rig","lion-14-joint · 14 joints"],["sprite_sheet","forge.png"],["sprite_cell_px","208×208"]]]],"fields":{"id":"null — NOT INSCRIBED","contentLength":"UNKNOWN","contentType":"UNKNOWN — model pending, no inscription content yet"},"contentText":"NOT INSCRIBED\n\nFORGE inscription slot: forge\ninscription_id: null\nmodel: pending (format/uri/sha256 null)\nrole: Creator\npart: right_arm\nability: Structure Build\n\nRaw on-chain content does not exist yet. This is the honest slot record from data/guardians.json (schema 1.1.0), not invented chain data."},{"id":"lion-sentinel","kind":"inscription","name":"SENTINEL — inscription slot","art":"lion","glyph":"S","body":"#566675","glow":"#33D9FF","status":"NOT INSCRIBED · INSCRIPTION-READY · MODEL PENDING","parents":[],"metadata":[["license","UNKNOWN"],["project","KAT Five Guardians"],["creator","DeWayn Blaze — Pioneer & Creator, RTBNXH"],["collection","kat-five-guardians"],["slot","sentinel"],["inscription_id","null"],["traits",[["role","Protector"],["part","left_arm"],["ability","Aegis Barrier"],["ability_id","aegis_barrier"],["ability_description","Deploys a barrier and scans for threats."],["socket","SHL_L"],["docks_to","pulse · SHL_L"],["dock_window","0.57 – 0.71"],["fusion_order","4"],["body_palette","#566675"],["emissive_palette","#33D9FF"],["model_status","pending"],["model_format","null"],["model_uri","null"],["model_sha256","null"],["part_budget","60"],["triangle_budget","1800"],["rig","lion-14-joint · 14 joints"],["sprite_sheet","sentinel.png"],["sprite_cell_px","208×208"]]]],"fields":{"id":"null — NOT INSCRIBED","contentLength":"UNKNOWN","contentType":"UNKNOWN — model pending, no inscription content yet"},"contentText":"NOT INSCRIBED\n\nSENTINEL inscription slot: sentinel\ninscription_id: null\nmodel: pending (format/uri/sha256 null)\nrole: Protector\npart: left_arm\nability: Aegis Barrier\n\nRaw on-chain content does not exist yet. This is the honest slot record from data/guardians.json (schema 1.1.0), not invented chain data."},{"id":"lion-pulse","kind":"inscription","name":"PULSE — inscription slot","art":"lion","glyph":"P","body":"#663880","glow":"#F24DE6","status":"NOT INSCRIBED · INSCRIPTION-READY · MODEL PENDING","parents":[],"metadata":[["license","UNKNOWN"],["project","KAT Five Guardians"],["creator","DeWayn Blaze — Pioneer & Creator, RTBNXH"],["collection","kat-five-guardians"],["slot","pulse"],["inscription_id","null"],["traits",[["role","Life Force"],["part","torso"],["ability","Pulse Wave"],["ability_id","pulse_wave"],["ability_description","Emits an energy pulse that charges allies."],["socket","HIP"],["docks_to","nexus · HIP"],["dock_window","0.38 – 0.52"],["fusion_order","2"],["body_palette","#663880"],["emissive_palette","#F24DE6"],["model_status","pending"],["model_format","null"],["model_uri","null"],["model_sha256","null"],["part_budget","60"],["triangle_budget","1800"],["rig","lion-14-joint · 14 joints"],["sprite_sheet","pulse.png"],["sprite_cell_px","208×208"]]]],"fields":{"id":"null — NOT INSCRIBED","contentLength":"UNKNOWN","contentType":"UNKNOWN — model pending, no inscription content yet"},"contentText":"NOT INSCRIBED\n\nPULSE inscription slot: pulse\ninscription_id: null\nmodel: pending (format/uri/sha256 null)\nrole: Life Force\npart: torso\nability: Pulse Wave\n\nRaw on-chain content does not exist yet. This is the honest slot record from data/guardians.json (schema 1.1.0), not invented chain data."},{"id":"lion-nexus","kind":"inscription","name":"NEXUS — inscription slot","art":"lion","glyph":"N","body":"#338073","glow":"#80FF80","status":"NOT INSCRIBED · INSCRIPTION-READY · MODEL PENDING","parents":[],"metadata":[["license","UNKNOWN"],["project","KAT Five Guardians"],["creator","DeWayn Blaze — Pioneer & Creator, RTBNXH"],["collection","kat-five-guardians"],["slot","nexus"],["inscription_id","null"],["traits",[["role","Connector"],["part","hips_legs"],["ability","Link Tether"],["ability_id","link_tether"],["ability_description","Tethers guardians together and redirects energy."],["socket","GROUND"],["docks_to","null · GROUND"],["dock_window","0.27 – 0.4"],["fusion_order","1"],["body_palette","#338073"],["emissive_palette","#80FF80"],["model_status","pending"],["model_format","null"],["model_uri","null"],["model_sha256","null"],["part_budget","60"],["triangle_budget","1800"],["rig","lion-14-joint · 14 joints"],["sprite_sheet","nexus.png"],["sprite_cell_px","208×208"]]]],"fields":{"id":"null — NOT INSCRIBED","contentLength":"UNKNOWN","contentType":"UNKNOWN — model pending, no inscription content yet"},"contentText":"NOT INSCRIBED\n\nNEXUS inscription slot: nexus\ninscription_id: null\nmodel: pending (format/uri/sha256 null)\nrole: Connector\npart: hips_legs\nability: Link Tether\n\nRaw on-chain content does not exist yet. This is the honest slot record from data/guardians.json (schema 1.1.0), not invented chain data."},{"id":"lion-sovereign","kind":"inscription","name":"SOVEREIGN — inscription slot","art":"lion","glyph":"S","body":"#212129","glow":"#FFCC40","status":"NOT INSCRIBED · INSCRIPTION-READY · MODEL PENDING","parents":[],"metadata":[["license","UNKNOWN"],["project","KAT Five Guardians"],["creator","DeWayn Blaze — Pioneer & Creator, RTBNXH"],["collection","kat-five-guardians"],["slot","sovereign"],["inscription_id","null"],["traits",[["role","Leader"],["part","head"],["ability","Command Aura"],["ability_id","command_aura"],["ability_description","Radiates an aura that boosts all guardians."],["socket","NECK"],["docks_to","pulse · NECK"],["dock_window","0.71 – 0.83"],["fusion_order","5"],["body_palette","#212129"],["emissive_palette","#FFCC40"],["model_status","pending"],["model_format","null"],["model_uri","null"],["model_sha256","null"],["part_budget","60"],["triangle_budget","1800"],["rig","lion-14-joint · 14 joints"],["sprite_sheet","sovereign.png"],["sprite_cell_px","208×208"]]]],"fields":{"id":"null — NOT INSCRIBED","contentLength":"UNKNOWN","contentType":"UNKNOWN — model pending, no inscription content yet"},"contentText":"NOT INSCRIBED\n\nSOVEREIGN inscription slot: sovereign\ninscription_id: null\nmodel: pending (format/uri/sha256 null)\nrole: Leader\npart: head\nability: Command Aura\n\nRaw on-chain content does not exist yet. This is the honest slot record from data/guardians.json (schema 1.1.0), not invented chain data."},{"id":"rtbnxh-genesis","kind":"rune","name":"RTBNXH•GENESIS","art":"rune","glyph":"RG","status":"PROOF · REGTEST 2026-12-12 · NOT LISTED · NO MARKET","parents":[],"metadata":[["license","UNKNOWN"],["project","RTBNXH / KAT"],["creator","DeWayn Blaze — Pioneer & Creator, RTBNXH"],["rune_id","1:0"],["environment","regtest"],["proof_date","2026-12-12"],["volume","UNKNOWN"],["listing","NOT LISTED · no market"],["traits",[["genesis_rune","RTBNXH•GENESIS"],["mainnet","not live"],["live_index","UNAVAILABLE"]]]],"fields":{"id":"1:0","contentLength":"UNKNOWN","contentType":"Rune etching record (regtest proof)","timestamp":"UNKNOWN — observed in regtest proof 2026-12-12","height":"121 (regtest proof context; etching height UNKNOWN)"},"contentText":"RTBNXH•GENESIS\nrune_id: 1:0\nenvironment: regtest\nproof_date: 2026-12-12\nproof_height_context: 121\nvolume: UNKNOWN\nlisting: NOT LISTED · no market\nmainnet: not live\n\nThis is the dated regtest proof record, not a live feed. Etching transaction, address, supply, and mint state are UNKNOWN here — nothing invented."}];
+var byId={};ENTRIES.forEach(function(e){byId[e.id]=e;});
+var overlay=document.getElementById("detail-overlay");
+var root=document.getElementById("detail-root");
+var full=document.getElementById("detail-full");
+var fullBody=document.getElementById("detail-full-body");
+var fullTitle=document.getElementById("detail-full-title");
+var fullNote=document.getElementById("detail-full-note");
+if(!overlay||!root||!full)return;
+var current=null;
+function el(tag,cls,text){var n=document.createElement(tag);
+  if(cls)n.className=cls;if(text!=null)n.textContent=text;return n;}
+function parseHash(){
+  var m=location.hash.match(/^#(ordinals|inscriptions|runes|marketplace)\/detail\/([a-z0-9-]+)(?:\/(preview|content))?$/);
+  return m?{panel:m[1],id:m[2],view:m[3]||"detail"}:null;
+}
+function artNode(e,fullScreen){
+  var art=el("div","detail-art");
+  if(e.art==="emblem"){art.className+=" emblem-art";return art;}
+  if(e.art==="lion"||e.art==="guardians"){
+    var c=document.createElement("canvas");
+    c.width=720;c.height=720;
+    c.setAttribute("role","img");
+    c.setAttribute("aria-label",e.name+" placeholder lion artwork");
+    art.appendChild(c);
+    var x=null;try{x=c.getContext("2d");}catch(err){x=null;}
+    if(x){
+      x.fillStyle="#050505";x.fillRect(0,0,720,720);
+      var lions=e.art==="guardians"
+        ? ENTRIES.filter(function(v){return v.art==="lion";})
+        : [e];
+      lions.forEach(function(l,i){
+        var cx=lions.length===1?360:130+(i%3)*230;
+        var cy=lions.length===1?350:(i<3?245:520);
+        var r=lions.length===1?210:105;
+        x.fillStyle=l.body||"#333";
+        for(var k=0;k<16;k++){var a=k*Math.PI/8;
+          x.beginPath();
+          x.moveTo(cx+Math.cos(a)*r*.78,cy+Math.sin(a)*r*.78);
+          x.lineTo(cx+Math.cos(a+.2)*r*1.22,cy+Math.sin(a+.2)*r*1.22);
+          x.lineTo(cx+Math.cos(a+.4)*r*.78,cy+Math.sin(a+.4)*r*.78);
+          x.closePath();x.fill();}
+        x.strokeStyle=l.glow||"#f5b83d";x.lineWidth=7;
+        x.beginPath();x.arc(cx,cy,r*.9,0,7);x.stroke();
+        x.fillStyle="#10131b";x.beginPath();x.arc(cx,cy,r*.74,0,7);x.fill();
+        x.fillStyle=l.glow||"#fff";x.textAlign="center";
+        x.font="900 "+Math.round(r*.72)+"px system-ui,sans-serif";
+        x.fillText(l.glyph||"?",cx,cy+r*.26);
+        x.font="800 "+Math.max(17,Math.round(r*.19))+"px system-ui,sans-serif";
+        x.fillStyle="#e8ecf3";
+        x.fillText((l.name||"").split(" —")[0],cx,cy+r*1.34);
+      });
+    }
+    return art;
+  }
+  if(e.art==="gold"){
+    art.className+=" ix-gold";
+    art.appendChild(el("span","ix-bar",e.bar||""));
+    return art;
+  }
+  if(e.art==="rune"){
+    art.className+=" ix-rune-tile";
+    art.appendChild(el("span","ix-glyph",e.glyph||"RG"));
+    return art;
+  }
+  var bg=el("span","ix-art "+e.art);art.appendChild(bg);
+  if(e.glyph)art.appendChild(el("span","ix-glyph",e.glyph));
+  return art;
+}
+function dlRow(dl,label,value){
+  dl.appendChild(el("dt",null,label));
+  var dd=el("dd");
+  if(value&&typeof value==="object"&&value.nodeType)dd.appendChild(value);
+  else dd.textContent=value==null?"UNKNOWN":String(value);
+  dl.appendChild(dd);return dd;
+}
+function metadataDl(items){
+  var dl=el("dl","detail-dl");
+  (items||[]).forEach(function(pair){
+    if(Array.isArray(pair[1]))dlRow(dl,pair[0],metadataDl(pair[1]));
+    else dlRow(dl,pair[0],pair[1]);
+  });
+  return dl;
+}
+function headerNode(e){
+  var wrap=el("div");
+  var head=el("div","ix-head");
+  var logo=el("div","ix-logo",e.kind==="rune"?"KAT Runes":"KATORDINALS");
+  logo.appendChild(el("sup",null,"beta"));head.appendChild(logo);
+  var icons=el("div","ix-icons");
+  [["inscriptions","Inscriptions","▣"],["explorer","Blocks — Explorer","◇"],
+   ["ordinals","Sats — Ordinals","◎"],["runes","Runes","▦"],
+   ["mempool","Recent — Mempool","◷"],["marketplace","Rare — Marketplace","◆"],
+   ["overview","Docs — Overview","▤"]].forEach(function(t){
+    var b=el("button","ix-icon",t[2]);b.type="button";
+    b.setAttribute("aria-label",t[1]);b.title=t[1];
+    b.addEventListener("click",function(){location.hash="#"+t[0];});
+    icons.appendChild(b);
+  });
+  head.appendChild(icons);wrap.appendChild(head);
+  var form=el("form","ix-search");
+  var input=document.createElement("input");input.name="q";
+  input.autocomplete="off";
+  input.placeholder="Search inscription ID, sat, rune, or address";
+  input.setAttribute("aria-label","Search the KAT indexer");
+  var go=el("button",null,"⌕");go.type="submit";
+  go.setAttribute("aria-label","Search");
+  var out=el("div","out");out.setAttribute("aria-live","polite");
+  form.appendChild(input);form.appendChild(go);form.appendChild(out);
+  form.addEventListener("submit",function(ev){
+    ev.preventDefault();
+    out.textContent=input.value.trim()
+      ? "Lookup: UNAVAILABLE — public gateway not deployed yet. No result is invented."
+      : "Enter a value to look up.";
+  });
+  wrap.appendChild(form);
+  return wrap;
+}
+function renderDetail(route){
+  var e=byId[route.id];
+  root.textContent="";
+  if(!e){
+    root.appendChild(headerNode({kind:"inscription"}));
+    var t=el("h3","ix-title detail-title","Inscription UNKNOWN...");
+    t.id="detail-title";root.appendChild(t);
+    root.appendChild(el("p","ix-note",
+      "Detail not found in the local index. No inscription, rune, owner, or chain record is invented."));
+    return;
+  }
+  root.appendChild(headerNode(e));
+  var title=el("h3","ix-title detail-title",
+    (e.kind==="rune"?"Rune ":"Inscription ")+e.name+"...");
+  title.id="detail-title";root.appendChild(title);
+  root.appendChild(el("span","detail-status",e.status));
+  var prev=el("div","detail-preview");
+  prev.appendChild(artNode(e,false));root.appendChild(prev);
+  var dl=el("dl","detail-dl");
+  var parents=el("div","detail-parents");
+  if(e.parents&&e.parents.length){
+    e.parents.forEach(function(p){
+      parents.appendChild(el("span","detail-parent-thumb",p));
+    });
+    parents.appendChild(el("span","detail-link","all"));
+  }else{
+    parents.appendChild(el("span","detail-parent-thumb","—"));
+    parents.appendChild(el("span","detail-none",
+      "No parent inscription recorded · UNKNOWN"));
+  }
+  dlRow(dl,"parents",parents);
+  var f=e.fields||{};
+  dlRow(dl,"id",f.id||"UNKNOWN");
+  dlRow(dl,"metadata",metadataDl(e.metadata));
+  dlRow(dl,"address",f.address||"UNKNOWN");
+  dlRow(dl,"value",f.value||"UNKNOWN");
+  dlRow(dl,"sat",f.sat||"UNKNOWN");
+  dlRow(dl,"sat name",f.satName||"UNKNOWN");
+  [["preview","preview"],["content","content"]].forEach(function(pair){
+    var b=el("button","detail-link","link");b.type="button";
+    b.setAttribute("data-detail-view",pair[1]);
+    b.setAttribute("aria-label","Open "+pair[0]+" full-screen");
+    b.addEventListener("click",function(){
+      location.hash="#"+route.panel+"/detail/"+route.id+"/"+pair[1];
+    });
+    dlRow(dl,pair[0],b);
+  });
+  dlRow(dl,"content length",f.contentLength||"UNKNOWN");
+  dlRow(dl,"content type",f.contentType||"UNKNOWN");
+  dlRow(dl,"timestamp",f.timestamp||"UNKNOWN");
+  dlRow(dl,"height",f.height||"UNKNOWN");
+  dlRow(dl,"fee",f.fee||"UNKNOWN");
+  dlRow(dl,"reveal transaction",f.reveal||"UNKNOWN");
+  dlRow(dl,"location",f.location||"UNKNOWN");
+  dlRow(dl,"output",f.output||"UNKNOWN");
+  dlRow(dl,"offset",f.offset||"UNKNOWN");
+  root.appendChild(dl);
+}
+function renderFull(route){
+  var e=byId[route.id];
+  fullBody.textContent="";
+  if(!e){
+    fullTitle.textContent="UNKNOWN";
+    fullBody.appendChild(el("p","detail-none","Detail not found. Nothing invented."));
+    fullNote.textContent="UNKNOWN · NOT INSCRIBED";
+    return;
+  }
+  fullTitle.textContent=(route.view==="preview"?"Preview · ":"Content · ")+e.name;
+  if(route.view==="preview"){
+    var art=el("div","detail-full-art");
+    art.appendChild(artNode(e,true));
+    fullBody.appendChild(art);
+    fullNote.textContent=e.status+" · rendered artwork preview";
+  }else{
+    var pre=el("pre","detail-content",e.contentText||"UNKNOWN");
+    fullBody.appendChild(pre);
+    fullNote.textContent=e.status+" · raw content / honest status";
+  }
+}
+function route(){
+  var r=parseHash();current=r;
+  if(!r){overlay.hidden=true;full.hidden=true;return;}
+  if(r.view==="detail"){
+    full.hidden=true;overlay.hidden=false;
+    renderDetail(r);overlay.scrollTop=0;
+    var back=document.getElementById("detail-back");
+    var boot=document.getElementById("kat-boot");
+    if(back&&back.focus&&(!boot||boot.hidden))back.focus({preventScroll:true});
+  }else{
+    overlay.hidden=true;full.hidden=false;
+    renderFull(r);
+    var fb=document.getElementById("detail-full-back");
+    var boot2=document.getElementById("kat-boot");
+    if(fb&&fb.focus&&(!boot2||boot2.hidden))fb.focus({preventScroll:true});
+  }
+}
+document.querySelectorAll("[data-detail-id]").forEach(function(card){
+  function open(){
+    var panelEl=card.closest?card.closest("section.panel"):null;
+    var panel=panelEl?panelEl.id.replace("panel-",""):"inscriptions";
+    if(["ordinals","inscriptions","runes","marketplace"].indexOf(panel)<0)
+      panel=card.getAttribute("data-detail-kind")==="rune"?"runes":"inscriptions";
+    location.hash="#"+panel+"/detail/"+card.getAttribute("data-detail-id");
+  }
+  card.addEventListener("click",open);
+  card.addEventListener("keydown",function(ev){
+    if(ev.key==="Enter"||ev.key===" "){ev.preventDefault();open();}
+  });
+});
+var backBtn=document.getElementById("detail-back");
+if(backBtn)backBtn.addEventListener("click",function(){
+  location.hash="#"+(current?current.panel:"inscriptions");
+});
+var fullBack=document.getElementById("detail-full-back");
+if(fullBack)fullBack.addEventListener("click",function(){
+  if(current)location.hash="#"+current.panel+"/detail/"+current.id;
+  else location.hash="#inscriptions";
+});
+document.addEventListener("keydown",function(ev){
+  if(ev.key!=="Escape"||!current)return;
+  if(current.view==="detail")location.hash="#"+current.panel;
+  else location.hash="#"+current.panel+"/detail/"+current.id;
+});
+window.addEventListener("hashchange",route);
+window.__detailRoute=route;
+window.__detailEntries=byId;
+route();
+})();
+</script>
+<!-- END GENERATED INSCRIPTION RUNE DETAIL JS -->
 </body></html>

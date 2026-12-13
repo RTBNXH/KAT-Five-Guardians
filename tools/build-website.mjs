@@ -89,7 +89,7 @@ const inscriptionPanel =
   lions.map((l) =>
     `<button type="button" data-goto="guardians" data-lion="${l.id}" style="--glow:${l.glow}" ` +
     `aria-label="Open ${l.name} in Guardians">${l.name}</button>`).join('') +
-  `</div></div>`;
+  `</div><p><button type="button" class="btn hot" data-detail-kind="inscription" data-detail-id="five-guardians-viewer">View inscription detail</button></p></div>`;
 
 const viewerCss = `
 /* Native lion viewer (generated): no iframe/srcdoc/sibling file. */
@@ -476,6 +476,548 @@ window.__katBoot={reveal:reveal,get entered(){return entered;}};
 })();
 `;
 
+/* Inscription / rune detail information pages.
+ * Clicking an indexer tile, lion slot/collectible, or market row
+ * opens an ordinals-style detail view (header, big gray title,
+ * centered preview, parents, nested metadata, chain fields), and
+ * its preview/content links open full-screen views. Lion entries
+ * are generated from data/guardians.json; every unknown chain
+ * field stays UNKNOWN/null/NOT INSCRIBED — nothing is invented. */
+const lionDetailEntries = meta.metadata.map((g) => {
+  const a = g.attributes;
+  return {
+    id: 'lion-' + g.id, kind: 'inscription',
+    name: g.name.toUpperCase() + ' — inscription slot',
+    art: 'lion', glyph: g.name[0].toUpperCase(),
+    body: a.palette.body.hex, glow: a.palette.emissive.hex,
+    status: 'NOT INSCRIBED · INSCRIPTION-READY · MODEL PENDING',
+    parents: [],
+    metadata: [
+      ['license', 'UNKNOWN'],
+      ['project', 'KAT Five Guardians'],
+      ['creator', 'DeWayn Blaze — Pioneer & Creator, RTBNXH'],
+      ['collection', meta.collection],
+      ['slot', a.inscription.slot],
+      ['inscription_id', 'null'],
+      ['traits', [
+        ['role', g.role], ['part', g.part],
+        ['ability', a.ability.name], ['ability_id', a.ability.id],
+        ['ability_description', a.ability.description],
+        ['socket', a.fusion.socket],
+        ['docks_to', a.fusion.docks_to.entity + ' · ' + a.fusion.docks_to.socket],
+        ['dock_window', a.fusion.window.start + ' – ' + a.fusion.window.end],
+        ['fusion_order', String(a.fusion.order)],
+        ['body_palette', a.palette.body.hex],
+        ['emissive_palette', a.palette.emissive.hex],
+        ['model_status', a.model.status],
+        ['model_format', 'null'], ['model_uri', 'null'], ['model_sha256', 'null'],
+        ['part_budget', String(a.model.part_budget)],
+        ['triangle_budget', String(a.model.triangle_budget)],
+        ['rig', a.rig.template + ' · ' + a.rig.joint_count + ' joints'],
+        ['sprite_sheet', a.sprites.sheet],
+        ['sprite_cell_px', a.sprites.cell_px.join('×')],
+      ]],
+    ],
+    fields: {
+      id: 'null — NOT INSCRIBED', contentLength: 'UNKNOWN',
+      contentType: 'UNKNOWN — model pending, no inscription content yet',
+    },
+    contentText: 'NOT INSCRIBED\n\n' + g.name.toUpperCase() +
+      ' inscription slot: ' + a.inscription.slot +
+      '\ninscription_id: null\nmodel: pending (format/uri/sha256 null)' +
+      '\nrole: ' + g.role + '\npart: ' + g.part +
+      '\nability: ' + a.ability.name +
+      '\n\nRaw on-chain content does not exist yet. This is the ' +
+      'honest slot record from data/guardians.json (schema ' +
+      meta.schema_version + '), not invented chain data.',
+  };
+});
+const cf = meta.combined_form;
+const detailEntries = [
+  {
+    id: 'five-guardians-viewer', kind: 'inscription',
+    name: 'Five Guardians viewer', art: 'guardians', glyph: '5',
+    status: 'PLACEHOLDER · LOCAL BUILD · NOT INSCRIBED',
+    parents: [],
+    metadata: [
+      ['license', 'UNKNOWN'], ['project', 'KAT Five Guardians'],
+      ['creator', 'DeWayn Blaze — Pioneer & Creator, RTBNXH'],
+      ['collection', meta.collection], ['build', 'Tier A standalone viewer'],
+      ['traits', [['guardians', 'FORGE · SENTINEL · PULSE · NEXUS · SOVEREIGN'],
+        ['combined_form', 'Katordi'], ['model', 'pending'],
+        ['external_dependencies', '0'], ['inscription_id', 'null']]],
+    ],
+    fields: { id: 'null — NOT INSCRIBED', contentLength: '4,529 bytes',
+      contentType: 'text/html' },
+    contentText: 'NOT INSCRIBED — LOCAL BUILD\n\nFive Guardians Tier A ' +
+      'standalone viewer\ncontent length: 4,529 bytes\ncontent type: ' +
+      'text/html\nexternal dependencies: 0\ninscription_id: null\n\n' +
+      'The raw HTML source is the local inscription.html build in ' +
+      'this repo. It is not on-chain: the regtest proof chain held ' +
+      '0 inscriptions on 2026-12-12 (height 121). No ownership or ' +
+      'listing is claimed.',
+  },
+  {
+    id: 'guardians-viewer-size', kind: 'inscription',
+    name: 'Guardians viewer — 4.5kB size tile', art: 'gold', bar: '4.5kB',
+    status: 'PLACEHOLDER · SIZE REFERENCE · NOT INSCRIBED', parents: [],
+    metadata: [['license', 'UNKNOWN'], ['project', 'KAT Five Guardians'],
+      ['creator', 'DeWayn Blaze — Pioneer & Creator, RTBNXH'],
+      ['traits', [['size_reference', '4.5kB'], ['actual_build_bytes', '4,529'],
+        ['inscription_id', 'null']]]],
+    fields: { id: 'null — NOT INSCRIBED', contentLength: '4,529 bytes',
+      contentType: 'text/html' },
+    contentText: 'NOT INSCRIBED — SIZE REFERENCE TILE\n\nThis gold-bar ' +
+      'tile references the 4,529-byte Tier A viewer build. It is not ' +
+      'a separate on-chain inscription.',
+  },
+  {
+    id: 'katordi-fusion', kind: 'inscription', name: 'Katordi fusion',
+    art: 'katordi', glyph: 'K',
+    status: 'PLACEHOLDER · COMBINED FORM · NOT INSCRIBED', parents: [],
+    metadata: [
+      ['license', 'UNKNOWN'], ['project', 'KAT Five Guardians'],
+      ['creator', 'DeWayn Blaze — Pioneer & Creator, RTBNXH'],
+      ['combined_form', cf.name], ['role', cf.role],
+      ['formed_from', cf.formed_from.join(' · ')],
+      ['states', cf.states.join(' · ')],
+      ['timeline', cf.timeline.duration_s + 's · ' +
+        cf.timeline.phases.map((p) => p.id).join(' → ')],
+      ['sockets', cf.sockets.map((s) =>
+        s.id + ': ' + s.parent + ' → ' + s.child).join(' · ')],
+      ['abilities', cf.abilities.map((x) =>
+        x.name + ' (' + x.source + ')').join(' · ')],
+      ['emblem', cf.emblem.id + ' · ' + cf.emblem.shape + ' · ' +
+        cf.emblem.color.hex + ' · anchor_xy null'],
+      ['eligibility', 'required_guardians ' +
+        cf.eligibility.required_guardians +
+        ' · distinct_owners_required null · min_confirmations null' +
+        ' · grace_period_s null (owner decisions pending)'],
+      ['model', cf.model.status + ' · format/uri/sha256 null'],
+      ['sprites', cf.sprites.sheet + ' · ' + cf.sprites.cell_px.join('×')],
+      ['inscription_id', 'null'],
+    ],
+    fields: { id: 'null — NOT INSCRIBED', contentLength: 'UNKNOWN',
+      contentType: 'UNKNOWN — combined-form placeholder, model pending' },
+    contentText: 'NOT INSCRIBED\n\nKatordi combined form record from ' +
+      'data/guardians.json (schema ' + meta.schema_version + ').\n' +
+      'formed_from: ' + cf.formed_from.join(', ') +
+      '\nmodel: pending\ninscription_id: null\n\nRaw on-chain ' +
+      'content does not exist yet.',
+  },
+  {
+    id: 'kat-emblem', kind: 'inscription', name: 'KAT emblem',
+    art: 'emblem', glyph: 'K',
+    status: 'PLACEHOLDER · LOCAL ASSET · NOT INSCRIBED', parents: [],
+    metadata: [['license', 'UNKNOWN'], ['project', 'KAT / RTBNXH'],
+      ['creator', 'DeWayn Blaze — Pioneer & Creator, RTBNXH'],
+      ['traits', [['asset', 'kat-emblem.webp (optimized local asset)'],
+        ['theme', 'red / black'], ['inscription_id', 'null']]]],
+    fields: { id: 'null — NOT INSCRIBED', contentLength: '12,056 bytes',
+      contentType: 'image/webp' },
+    contentText: 'NOT INSCRIBED — LOCAL ASSET\n\nKAT emblem optimized ' +
+      'asset: kat-emblem.webp\ncontent length: 12,056 bytes\n' +
+      'content type: image/webp\ninscription_id: null\n\nThe preview ' +
+      'shows the emblem artwork. No on-chain content exists yet.',
+  },
+  ...[
+    ['procedural-pixel', 'Procedural pixel tile', 'pixel', ''],
+    ['audio-waveform', 'Audio waveform', 'wave', ''],
+    ['procedural-spiral', 'Procedural spiral', 'spiral', ''],
+    ['procedural-stripes', 'Procedural stripes', 'stripes', ''],
+    ['procedural-checker', 'Procedural checker', 'checker', ''],
+  ].map(([id, name, art, glyph]) => ({
+    id, kind: 'inscription', name, art, glyph,
+    status: 'PLACEHOLDER · PROCEDURAL ART · NOT INSCRIBED', parents: [],
+    metadata: [['license', 'UNKNOWN'], ['project', '8IE8IE Engine indexer'],
+      ['creator', 'UNKNOWN'],
+      ['traits', [['artwork_type', 'procedural placeholder'],
+        ['inscription_id', 'null']]]],
+    fields: { id: 'null — NOT INSCRIBED', contentLength: 'UNKNOWN',
+      contentType: 'UNKNOWN — procedural placeholder art' },
+    contentText: 'NOT INSCRIBED — PLACEHOLDER\n\n' + name +
+      ' is procedural placeholder art in the indexer grid. The ' +
+      'regtest proof chain held 0 inscriptions on 2026-12-12. ' +
+      'No raw on-chain content, owner, or listing exists.',
+  })),
+  {
+    id: 'lean-inscription-16kb', kind: 'inscription',
+    name: 'Lean inscription — 16kB', art: 'gold', bar: '16kB',
+    status: 'PLACEHOLDER · SIZE REFERENCE · NOT INSCRIBED', parents: [],
+    metadata: [['license', 'UNKNOWN'], ['project', '8IE8IE Engine indexer'],
+      ['creator', 'UNKNOWN'],
+      ['traits', [['size_reference', '16kB'], ['inscription_id', 'null']]]],
+    fields: { id: 'null — NOT INSCRIBED',
+      contentLength: 'UNKNOWN — 16kB is a size reference, not a measured file',
+      contentType: 'UNKNOWN' },
+    contentText: 'NOT INSCRIBED — SIZE REFERENCE TILE\n\n16kB is a ' +
+      'layout/size reference only. No inscription content exists.',
+  },
+  {
+    id: 'cap-65kb', kind: 'inscription', name: '65 KB cap',
+    art: 'gold', bar: '65KB',
+    status: 'PLACEHOLDER · PROTOCOL CONSTRAINT · NOT INSCRIBED', parents: [],
+    metadata: [['license', 'UNKNOWN'], ['project', 'KAT protocol'],
+      ['creator', 'DeWayn Blaze — Pioneer & Creator, RTBNXH'],
+      ['traits', [['constraint', '65 KB inscription cap'],
+        ['inscription_id', 'null']]]],
+    fields: { id: 'null — NOT INSCRIBED',
+      contentLength: 'UNKNOWN — 65KB is the cap, not a measured file',
+      contentType: 'UNKNOWN' },
+    contentText: 'NOT INSCRIBED — PROTOCOL CONSTRAINT TILE\n\nThe ' +
+      '65 KB cap is the KAT inscription size constraint. This tile ' +
+      'is not an inscription.',
+  },
+  {
+    id: 'audio-svg-session', kind: 'inscription',
+    name: 'Audio SVG session', art: 'audio', glyph: '♪',
+    status: 'PLACEHOLDER · TEMPLATE · NOT INSCRIBED', parents: [],
+    metadata: [['license', 'UNKNOWN'], ['project', 'KAT audio SVG'],
+      ['creator', 'UNKNOWN'],
+      ['traits', [['template', 'audio SVG session mint template'],
+        ['inscription_id', 'null']]]],
+    fields: { id: 'null — NOT INSCRIBED', contentLength: 'UNKNOWN',
+      contentType: 'image/svg+xml (template)' },
+    contentText: 'NOT INSCRIBED — TEMPLATE PLACEHOLDER\n\nAudio SVG ' +
+      'session mint template placeholder. No session has been ' +
+      'inscribed; raw on-chain content does not exist yet.',
+  },
+  ...lionDetailEntries,
+  {
+    id: 'rtbnxh-genesis', kind: 'rune', name: 'RTBNXH•GENESIS',
+    art: 'rune', glyph: 'RG',
+    status: 'PROOF · REGTEST 2026-12-12 · NOT LISTED · NO MARKET',
+    parents: [],
+    metadata: [
+      ['license', 'UNKNOWN'], ['project', 'RTBNXH / KAT'],
+      ['creator', 'DeWayn Blaze — Pioneer & Creator, RTBNXH'],
+      ['rune_id', '1:0'], ['environment', 'regtest'],
+      ['proof_date', '2026-12-12'],
+      ['volume', 'UNKNOWN'], ['listing', 'NOT LISTED · no market'],
+      ['traits', [['genesis_rune', 'RTBNXH•GENESIS'],
+        ['mainnet', 'not live'], ['live_index', 'UNAVAILABLE']]],
+    ],
+    fields: {
+      id: '1:0', contentLength: 'UNKNOWN',
+      contentType: 'Rune etching record (regtest proof)',
+      timestamp: 'UNKNOWN — observed in regtest proof 2026-12-12',
+      height: '121 (regtest proof context; etching height UNKNOWN)',
+    },
+    contentText: 'RTBNXH•GENESIS\nrune_id: 1:0\nenvironment: regtest' +
+      '\nproof_date: 2026-12-12\nproof_height_context: 121' +
+      '\nvolume: UNKNOWN\nlisting: NOT LISTED · no market' +
+      '\nmainnet: not live\n\nThis is the dated regtest proof ' +
+      'record, not a live feed. Etching transaction, address, ' +
+      'supply, and mint state are UNKNOWN here — nothing invented.',
+  },
+];
+const detailCss = `
+/* Inscription / rune detail + full-screen preview/content. */
+.detail-row{cursor:pointer}.detail-row:hover,.detail-row:focus-visible{outline:2px solid #e10618;outline-offset:-2px}
+#detail-overlay,#detail-full{position:fixed;inset:0;z-index:9000;background:#050203;color:#eef1f8;overflow-y:auto;-webkit-overflow-scrolling:touch}
+#detail-overlay[hidden],#detail-full[hidden]{display:none}
+.detail-shell{max-width:900px;margin:auto;padding:14px 16px calc(34px + env(safe-area-inset-bottom))}
+.detail-back{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:9px 16px;border:1px solid #5c1a21;border-radius:999px;background:#160507;color:#fff;font:inherit;font-weight:800;cursor:pointer}
+.detail-back:hover{border-color:#e10618}
+.detail-ix{background:#0b0304;border:1px solid #351016;border-radius:16px;padding:16px;margin-top:12px}
+.detail-title{font-size:clamp(30px,8vw,52px);line-height:1.05;font-weight:900;color:#98a2ad;letter-spacing:-1.2px;margin:24px 0 16px;overflow-wrap:anywhere}
+.detail-status{display:inline-block;border:1px solid rgba(255,89,100,.65);color:#ff8b93;border-radius:6px;padding:4px 9px;font-size:11px;font-weight:900;letter-spacing:.08em}
+.detail-preview{display:grid;place-items:center;margin:18px auto;width:min(100%,560px);aspect-ratio:1;background:#000;border:1px solid #2b2b2b;overflow:hidden;position:relative}
+.detail-art{position:absolute;inset:0}
+.detail-art .ix-glyph{font-size:clamp(64px,18vw,150px)}
+.detail-art .ix-bar{position:absolute;left:29%;top:11%;width:42%;height:78%}
+.detail-art.emblem-art{background:var(--kat-emblem) center/cover no-repeat #000}
+.detail-art canvas{position:absolute;inset:0;width:100%;height:100%}
+.detail-art .detail-lion-face{position:absolute;inset:18%;width:auto;height:auto;margin:0}
+.detail-art .detail-lion-face .lion-head{font-size:clamp(44px,14vw,96px)}
+.detail-dl{margin:18px 0 0;font-size:17px;line-height:1.45}
+.detail-dl dt{color:#98a2ad;font-weight:800;margin-top:16px}
+.detail-dl dd{margin:2px 0 0 34px;color:#d7dce8;overflow-wrap:anywhere}
+.detail-dl dl{margin:0}.detail-dl dl dt{margin-top:10px}.detail-dl dl dd{margin-left:34px}
+.detail-link{background:none;border:0;padding:0;color:#5b8cff;font:inherit;cursor:pointer;text-decoration:none}
+.detail-link:hover{text-decoration:underline}
+.detail-parents{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.detail-parent-thumb{width:92px;height:92px;display:grid;place-items:center;background:#000;border:1px solid #2b2b2b;color:#f5b83d;font-weight:900;text-align:center;padding:8px}
+.detail-none{color:#98a2ad}
+#detail-full{background:#000;overflow:hidden;display:flex;flex-direction:column}
+#detail-full[hidden]{display:none}
+.detail-full-bar{flex:0 0 auto;display:flex;align-items:center;gap:12px;padding:calc(10px + env(safe-area-inset-top)) 14px 10px;background:rgba(0,0,0,.92);border-bottom:1px solid #351016}
+.detail-full-title{font-weight:900;letter-spacing:.06em;overflow-wrap:anywhere}
+.detail-full-body{flex:1 1 auto;display:grid;place-items:center;min-height:0;padding:0;background:#000}
+.detail-full-art{position:relative;width:min(100vw,calc(100vh - 150px));height:min(100vw,calc(100vh - 150px));max-width:900px;max-height:900px;background:#000;overflow:hidden}
+.detail-full-note{flex:0 0 auto;padding:12px 16px calc(14px + env(safe-area-inset-bottom));color:#ffb3b8;font-size:13px;font-weight:700;text-align:center;background:#000}
+.detail-content{width:100%;height:100%;overflow:auto;margin:0;padding:18px;background:#050505;color:#e8ecf3;font:14px/1.65 ui-monospace,monospace;white-space:pre-wrap;overflow-wrap:anywhere;text-align:left}
+@media(max-width:560px){.detail-shell{padding-inline:10px}.detail-ix{padding:12px}.detail-dl{font-size:16px}.detail-dl dd{margin-left:22px}.detail-full-art{width:100vw;height:min(100vw,calc(100vh - 170px))}}
+`;
+const detailHtml = `<div id="detail-overlay" hidden role="dialog" aria-modal="true" aria-labelledby="detail-title">
+<div class="detail-shell">
+<button class="detail-back" id="detail-back" type="button">&#8592; Back to index</button>
+<div class="detail-ix" id="detail-root"></div>
+</div></div>
+<div id="detail-full" hidden role="dialog" aria-modal="true" aria-labelledby="detail-full-title">
+<div class="detail-full-bar"><button class="detail-back" id="detail-full-back" type="button">&#8592; Back</button><div class="detail-full-title" id="detail-full-title"></div></div>
+<div class="detail-full-body" id="detail-full-body"></div>
+<div class="detail-full-note" id="detail-full-note"></div>
+</div>`;
+const detailJs = `
+/* Inscription / rune detail pages — generated by
+   tools/build-website.mjs. Safe DOM only (createElement +
+   textContent). Routes:
+   #<panel>/detail/<id>[/preview|/content]
+   Back from detail returns to the index panel; back from
+   preview/content returns to the detail page. */
+(function(){
+"use strict";
+var ENTRIES=__DETAIL_DATA__;
+var byId={};ENTRIES.forEach(function(e){byId[e.id]=e;});
+var overlay=document.getElementById("detail-overlay");
+var root=document.getElementById("detail-root");
+var full=document.getElementById("detail-full");
+var fullBody=document.getElementById("detail-full-body");
+var fullTitle=document.getElementById("detail-full-title");
+var fullNote=document.getElementById("detail-full-note");
+if(!overlay||!root||!full)return;
+var current=null;
+function el(tag,cls,text){var n=document.createElement(tag);
+  if(cls)n.className=cls;if(text!=null)n.textContent=text;return n;}
+function parseHash(){
+  var m=location.hash.match(/^#(ordinals|inscriptions|runes|marketplace)\\/detail\\/([a-z0-9-]+)(?:\\/(preview|content))?$/);
+  return m?{panel:m[1],id:m[2],view:m[3]||"detail"}:null;
+}
+function artNode(e,fullScreen){
+  var art=el("div","detail-art");
+  if(e.art==="emblem"){art.className+=" emblem-art";return art;}
+  if(e.art==="lion"||e.art==="guardians"){
+    var c=document.createElement("canvas");
+    c.width=720;c.height=720;
+    c.setAttribute("role","img");
+    c.setAttribute("aria-label",e.name+" placeholder lion artwork");
+    art.appendChild(c);
+    var x=null;try{x=c.getContext("2d");}catch(err){x=null;}
+    if(x){
+      x.fillStyle="#050505";x.fillRect(0,0,720,720);
+      var lions=e.art==="guardians"
+        ? ENTRIES.filter(function(v){return v.art==="lion";})
+        : [e];
+      lions.forEach(function(l,i){
+        var cx=lions.length===1?360:130+(i%3)*230;
+        var cy=lions.length===1?350:(i<3?245:520);
+        var r=lions.length===1?210:105;
+        x.fillStyle=l.body||"#333";
+        for(var k=0;k<16;k++){var a=k*Math.PI/8;
+          x.beginPath();
+          x.moveTo(cx+Math.cos(a)*r*.78,cy+Math.sin(a)*r*.78);
+          x.lineTo(cx+Math.cos(a+.2)*r*1.22,cy+Math.sin(a+.2)*r*1.22);
+          x.lineTo(cx+Math.cos(a+.4)*r*.78,cy+Math.sin(a+.4)*r*.78);
+          x.closePath();x.fill();}
+        x.strokeStyle=l.glow||"#f5b83d";x.lineWidth=7;
+        x.beginPath();x.arc(cx,cy,r*.9,0,7);x.stroke();
+        x.fillStyle="#10131b";x.beginPath();x.arc(cx,cy,r*.74,0,7);x.fill();
+        x.fillStyle=l.glow||"#fff";x.textAlign="center";
+        x.font="900 "+Math.round(r*.72)+"px system-ui,sans-serif";
+        x.fillText(l.glyph||"?",cx,cy+r*.26);
+        x.font="800 "+Math.max(17,Math.round(r*.19))+"px system-ui,sans-serif";
+        x.fillStyle="#e8ecf3";
+        x.fillText((l.name||"").split(" —")[0],cx,cy+r*1.34);
+      });
+    }
+    return art;
+  }
+  if(e.art==="gold"){
+    art.className+=" ix-gold";
+    art.appendChild(el("span","ix-bar",e.bar||""));
+    return art;
+  }
+  if(e.art==="rune"){
+    art.className+=" ix-rune-tile";
+    art.appendChild(el("span","ix-glyph",e.glyph||"RG"));
+    return art;
+  }
+  var bg=el("span","ix-art "+e.art);art.appendChild(bg);
+  if(e.glyph)art.appendChild(el("span","ix-glyph",e.glyph));
+  return art;
+}
+function dlRow(dl,label,value){
+  dl.appendChild(el("dt",null,label));
+  var dd=el("dd");
+  if(value&&typeof value==="object"&&value.nodeType)dd.appendChild(value);
+  else dd.textContent=value==null?"UNKNOWN":String(value);
+  dl.appendChild(dd);return dd;
+}
+function metadataDl(items){
+  var dl=el("dl","detail-dl");
+  (items||[]).forEach(function(pair){
+    if(Array.isArray(pair[1]))dlRow(dl,pair[0],metadataDl(pair[1]));
+    else dlRow(dl,pair[0],pair[1]);
+  });
+  return dl;
+}
+function headerNode(e){
+  var wrap=el("div");
+  var head=el("div","ix-head");
+  var logo=el("div","ix-logo",e.kind==="rune"?"KAT Runes":"KATORDINALS");
+  logo.appendChild(el("sup",null,"beta"));head.appendChild(logo);
+  var icons=el("div","ix-icons");
+  [["inscriptions","Inscriptions","▣"],["explorer","Blocks — Explorer","◇"],
+   ["ordinals","Sats — Ordinals","◎"],["runes","Runes","▦"],
+   ["mempool","Recent — Mempool","◷"],["marketplace","Rare — Marketplace","◆"],
+   ["overview","Docs — Overview","▤"]].forEach(function(t){
+    var b=el("button","ix-icon",t[2]);b.type="button";
+    b.setAttribute("aria-label",t[1]);b.title=t[1];
+    b.addEventListener("click",function(){location.hash="#"+t[0];});
+    icons.appendChild(b);
+  });
+  head.appendChild(icons);wrap.appendChild(head);
+  var form=el("form","ix-search");
+  var input=document.createElement("input");input.name="q";
+  input.autocomplete="off";
+  input.placeholder="Search inscription ID, sat, rune, or address";
+  input.setAttribute("aria-label","Search the KAT indexer");
+  var go=el("button",null,"⌕");go.type="submit";
+  go.setAttribute("aria-label","Search");
+  var out=el("div","out");out.setAttribute("aria-live","polite");
+  form.appendChild(input);form.appendChild(go);form.appendChild(out);
+  form.addEventListener("submit",function(ev){
+    ev.preventDefault();
+    out.textContent=input.value.trim()
+      ? "Lookup: UNAVAILABLE — public gateway not deployed yet. No result is invented."
+      : "Enter a value to look up.";
+  });
+  wrap.appendChild(form);
+  return wrap;
+}
+function renderDetail(route){
+  var e=byId[route.id];
+  root.textContent="";
+  if(!e){
+    root.appendChild(headerNode({kind:"inscription"}));
+    var t=el("h3","ix-title detail-title","Inscription UNKNOWN...");
+    t.id="detail-title";root.appendChild(t);
+    root.appendChild(el("p","ix-note",
+      "Detail not found in the local index. No inscription, rune, owner, or chain record is invented."));
+    return;
+  }
+  root.appendChild(headerNode(e));
+  var title=el("h3","ix-title detail-title",
+    (e.kind==="rune"?"Rune ":"Inscription ")+e.name+"...");
+  title.id="detail-title";root.appendChild(title);
+  root.appendChild(el("span","detail-status",e.status));
+  var prev=el("div","detail-preview");
+  prev.appendChild(artNode(e,false));root.appendChild(prev);
+  var dl=el("dl","detail-dl");
+  var parents=el("div","detail-parents");
+  if(e.parents&&e.parents.length){
+    e.parents.forEach(function(p){
+      parents.appendChild(el("span","detail-parent-thumb",p));
+    });
+    parents.appendChild(el("span","detail-link","all"));
+  }else{
+    parents.appendChild(el("span","detail-parent-thumb","—"));
+    parents.appendChild(el("span","detail-none",
+      "No parent inscription recorded · UNKNOWN"));
+  }
+  dlRow(dl,"parents",parents);
+  var f=e.fields||{};
+  dlRow(dl,"id",f.id||"UNKNOWN");
+  dlRow(dl,"metadata",metadataDl(e.metadata));
+  dlRow(dl,"address",f.address||"UNKNOWN");
+  dlRow(dl,"value",f.value||"UNKNOWN");
+  dlRow(dl,"sat",f.sat||"UNKNOWN");
+  dlRow(dl,"sat name",f.satName||"UNKNOWN");
+  [["preview","preview"],["content","content"]].forEach(function(pair){
+    var b=el("button","detail-link","link");b.type="button";
+    b.setAttribute("data-detail-view",pair[1]);
+    b.setAttribute("aria-label","Open "+pair[0]+" full-screen");
+    b.addEventListener("click",function(){
+      location.hash="#"+route.panel+"/detail/"+route.id+"/"+pair[1];
+    });
+    dlRow(dl,pair[0],b);
+  });
+  dlRow(dl,"content length",f.contentLength||"UNKNOWN");
+  dlRow(dl,"content type",f.contentType||"UNKNOWN");
+  dlRow(dl,"timestamp",f.timestamp||"UNKNOWN");
+  dlRow(dl,"height",f.height||"UNKNOWN");
+  dlRow(dl,"fee",f.fee||"UNKNOWN");
+  dlRow(dl,"reveal transaction",f.reveal||"UNKNOWN");
+  dlRow(dl,"location",f.location||"UNKNOWN");
+  dlRow(dl,"output",f.output||"UNKNOWN");
+  dlRow(dl,"offset",f.offset||"UNKNOWN");
+  root.appendChild(dl);
+}
+function renderFull(route){
+  var e=byId[route.id];
+  fullBody.textContent="";
+  if(!e){
+    fullTitle.textContent="UNKNOWN";
+    fullBody.appendChild(el("p","detail-none","Detail not found. Nothing invented."));
+    fullNote.textContent="UNKNOWN · NOT INSCRIBED";
+    return;
+  }
+  fullTitle.textContent=(route.view==="preview"?"Preview · ":"Content · ")+e.name;
+  if(route.view==="preview"){
+    var art=el("div","detail-full-art");
+    art.appendChild(artNode(e,true));
+    fullBody.appendChild(art);
+    fullNote.textContent=e.status+" · rendered artwork preview";
+  }else{
+    var pre=el("pre","detail-content",e.contentText||"UNKNOWN");
+    fullBody.appendChild(pre);
+    fullNote.textContent=e.status+" · raw content / honest status";
+  }
+}
+function route(){
+  var r=parseHash();current=r;
+  if(!r){overlay.hidden=true;full.hidden=true;return;}
+  if(r.view==="detail"){
+    full.hidden=true;overlay.hidden=false;
+    renderDetail(r);overlay.scrollTop=0;
+    var back=document.getElementById("detail-back");
+    var boot=document.getElementById("kat-boot");
+    if(back&&back.focus&&(!boot||boot.hidden))back.focus({preventScroll:true});
+  }else{
+    overlay.hidden=true;full.hidden=false;
+    renderFull(r);
+    var fb=document.getElementById("detail-full-back");
+    var boot2=document.getElementById("kat-boot");
+    if(fb&&fb.focus&&(!boot2||boot2.hidden))fb.focus({preventScroll:true});
+  }
+}
+document.querySelectorAll("[data-detail-id]").forEach(function(card){
+  function open(){
+    var panelEl=card.closest?card.closest("section.panel"):null;
+    var panel=panelEl?panelEl.id.replace("panel-",""):"inscriptions";
+    if(["ordinals","inscriptions","runes","marketplace"].indexOf(panel)<0)
+      panel=card.getAttribute("data-detail-kind")==="rune"?"runes":"inscriptions";
+    location.hash="#"+panel+"/detail/"+card.getAttribute("data-detail-id");
+  }
+  card.addEventListener("click",open);
+  card.addEventListener("keydown",function(ev){
+    if(ev.key==="Enter"||ev.key===" "){ev.preventDefault();open();}
+  });
+});
+var backBtn=document.getElementById("detail-back");
+if(backBtn)backBtn.addEventListener("click",function(){
+  location.hash="#"+(current?current.panel:"inscriptions");
+});
+var fullBack=document.getElementById("detail-full-back");
+if(fullBack)fullBack.addEventListener("click",function(){
+  if(current)location.hash="#"+current.panel+"/detail/"+current.id;
+  else location.hash="#inscriptions";
+});
+document.addEventListener("keydown",function(ev){
+  if(ev.key!=="Escape"||!current)return;
+  if(current.view==="detail")location.hash="#"+current.panel;
+  else location.hash="#"+current.panel+"/detail/"+current.id;
+});
+window.addEventListener("hashchange",route);
+window.__detailRoute=route;
+window.__detailEntries=byId;
+route();
+})();
+`
+  .replace('__DETAIL_DATA__', JSON.stringify(detailEntries));
+
+
 let html = readFileSync(indexPath, 'utf8');
 
 function splice(name, block, legacyPatterns) {
@@ -531,7 +1073,7 @@ spliceGenerated('KAT EMBLEM BOOT', bootHtml, '<body>');
 {
   const begin = '/* BEGIN GENERATED NATIVE LION VIEWER CSS — via tools/build-website.mjs; do not hand-edit */';
   const end = '/* END GENERATED NATIVE LION VIEWER CSS */';
-  const wrapped = `${begin}${viewerCss}${bootCss}${end}\n`;
+  const wrapped = `${begin}${viewerCss}${bootCss}${detailCss}${end}\n`;
   const b = html.indexOf(begin), e = html.indexOf(end);
   if (b >= 0 && e > b) {
     html = html.slice(0, b) + wrapped + html.slice(e + end.length).replace(/^\n/, '');
@@ -557,6 +1099,8 @@ spliceGenerated('KAT EMBLEM BOOT', bootHtml, '<body>');
 }
 
 spliceGenerated('KAT EMBLEM BOOT JS', `<script>${bootJs}</script>`, '</body>');
+spliceGenerated('INSCRIPTION RUNE DETAIL', detailHtml, '</body>');
+spliceGenerated('INSCRIPTION RUNE DETAIL JS', `<script>${detailJs}</script>`, '</body>');
 
 /* No frames at all now: CSP forbids them outright. */
 html = html.replace("frame-src 'self' about:;", "frame-src 'none';")
@@ -586,4 +1130,4 @@ for (const sibling of ['inscription.html', 'prototype-v2.1.html', 'kat-emblem.we
   const from = join(root, 'website', sibling);
   if (existsSync(from)) copyFileSync(from, join(docsDir, sibling));
 }
-console.log(`built ${indexPath}: ${bytes} B KAT emblem boot + red/black theme + native lion viewer x2 + inscription status panel, no iframe/srcdoc; lite copy identical ${litePath}: ${bytes} B; docs/ (GitHub Pages) synced byte-identical, docs/CNAME untouched`);
+console.log(`built ${indexPath}: ${bytes} B KAT emblem boot + red/black theme + native lion viewer x2 + inscription/rune detail pages, no iframe/srcdoc; lite copy identical ${litePath}: ${bytes} B; docs/ (GitHub Pages) synced byte-identical, docs/CNAME untouched`);

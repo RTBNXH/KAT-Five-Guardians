@@ -539,4 +539,93 @@ t('2D fallback renders lions when WebGL unavailable/throws (DOM stub)',()=>{
     els.rev.onclick();els.sl.oninput({target:{value:0}});cb=raf;cb(1200);
     assert.ok(els.st.textContent.includes('SEPARATE'),mode+': Reverse works');};
   run('null');run('throw');});
+t('inscription/rune detail + preview/content routes (DOM stub)',()=>{
+  const idx=readFileSync(new URL('../website/index.html',import.meta.url),'utf8');
+  const script=idx.match(/BEGIN GENERATED INSCRIPTION RUNE DETAIL JS[\s\S]*?<script>([\s\S]*?)<\/script>/)[1];
+  const build=readFileSync(new URL('../tools/build-website.mjs',import.meta.url),'utf8');
+  assert.ok(build.includes('lionDetailEntries')&&build.includes('data/guardians.json'),
+    'lion detail entries generated from metadata');
+  assert.ok(!script.includes('innerHTML'),'detail safe DOM, no innerHTML');
+  assert.ok((idx.match(/data-detail-id=/g)||[]).length>=42,'indexer/market tiles+cards clickable');
+  class El{
+    constructor(tag){this.tagName=tag;this.nodeType=1;this.children=[];this.attrs={};this.handlers={};
+      this.className='';this.hidden=false;this.scrollTop=0;this._text='';
+      this.style={setProperty:(k,v)=>{this.style[k]=v;}};}
+    set textContent(v){this._text=String(v);if(v==='')this.children=[];}
+    get textContent(){return this._text+this.children.map(c=>c.textContent).join(' ');}
+    appendChild(c){this.children.push(c);return c;}
+    setAttribute(k,v){this.attrs[k]=v;}
+    getAttribute(k){return this.attrs[k];}
+    addEventListener(ev,fn){this.handlers[ev]=fn;}
+    focus(){this.focused=true;}
+    closest(sel){return sel==='section.panel'?this.panelEl:null;}
+    getContext(){return new Proxy({canvas:this,fillText(){},
+      createLinearGradient:()=>({addColorStop(){}})},
+      {get:(o,k)=>k in o?o[k]:(()=>{}),set:(o,k,v)=>{o[k]=v;return true;}});}
+    find(pred,out=[]){if(pred(this))out.push(this);
+      this.children.forEach(c=>c.find&&c.find(pred,out));return out;}
+  }
+  const els={};
+  ['detail-overlay','detail-root','detail-full','detail-full-body',
+   'detail-full-title','detail-full-note','detail-back','detail-full-back']
+   .forEach(id=>{els[id]=new El('div');els[id].id=id;});
+  els['detail-overlay'].hidden=true;els['detail-full'].hidden=true;
+  const mkCard=(panel,id,kind)=>{const c=new El('button');
+    c.attrs={'data-detail-id':id,'data-detail-kind':kind};
+    c.panelEl={id:'panel-'+panel};return c;};
+  const cards=[mkCard('ordinals','five-guardians-viewer','inscription'),
+    mkCard('inscriptions','lion-forge','inscription'),
+    mkCard('runes','rtbnxh-genesis','rune'),
+    mkCard('marketplace','lion-nexus','inscription')];
+  let hashHandler=null;
+  const sandbox={console,location:{hash:'#inscriptions/detail/lion-forge'},
+    document:{getElementById:id=>els[id],
+      createElement:tag=>new El(tag),
+      querySelectorAll:s=>s==='[data-detail-id]'?cards:[],
+      addEventListener(){}},
+    addEventListener:(ev,fn)=>{if(ev==='hashchange')hashHandler=fn;}};
+  sandbox.window=sandbox;sandbox.globalThis=sandbox;
+  vm.createContext(sandbox);vm.runInContext(script,sandbox);
+  const text=()=>els['detail-root'].textContent;
+  assert.equal(els['detail-overlay'].hidden,false,'detail opens from hash');
+  assert.ok(text().includes('Inscription FORGE'),'lion detail title: '+text().slice(0,120));
+  assert.ok(text().includes('NOT INSCRIBED')&&text().includes('inscription_id'),
+    'lion honest not-inscribed');
+  assert.ok(text().includes('Creator')&&text().includes('right_arm')&&
+    text().includes('Structure Build'),'lion metadata role/part/ability');
+  for(const f of['parents','metadata','address','value','sat','sat name',
+    'preview','content','content length','content type','timestamp',
+    'height','fee','reveal transaction','location','output','offset'])
+    assert.ok(text().includes(f),'detail field '+f);
+  const viewBtn=v=>els['detail-root'].find(e=>e.attrs['data-detail-view']===v)[0];
+  viewBtn('preview').handlers.click();
+  assert.equal(sandbox.location.hash,'#inscriptions/detail/lion-forge/preview','preview route');
+  hashHandler();
+  assert.equal(els['detail-full'].hidden,false,'preview full-screen opens');
+  assert.ok(els['detail-full-title'].textContent.includes('Preview'),'preview title');
+  assert.ok(els['detail-full-note'].textContent.includes('rendered artwork'),'preview note');
+  els['detail-full-back'].handlers.click();
+  assert.equal(sandbox.location.hash,'#inscriptions/detail/lion-forge','preview back to detail');
+  hashHandler();viewBtn('content').handlers.click();hashHandler();
+  assert.equal(sandbox.location.hash,'#inscriptions/detail/lion-forge/content','content route');
+  assert.ok(els['detail-full-body'].textContent.includes('NOT INSCRIBED'),
+    'content honest raw/status');
+  els['detail-full-back'].handlers.click();hashHandler();
+  els['detail-back'].handlers.click();
+  assert.equal(sandbox.location.hash,'#inscriptions','detail back to index');
+  hashHandler();assert.equal(els['detail-overlay'].hidden,true,'detail closes at index');
+  cards[2].handlers.click();
+  assert.equal(sandbox.location.hash,'#runes/detail/rtbnxh-genesis','rune tile route');
+  hashHandler();
+  assert.ok(text().includes('Rune RTBNXH•GENESIS'),'rune detail title');
+  assert.ok(text().includes('1:0')&&text().includes('121 (regtest proof context'),
+    'rune proof values');
+  assert.ok(text().includes('NOT LISTED'),'rune not listed');
+  cards[0].handlers.click();hashHandler();
+  assert.ok(text().includes('Five Guardians viewer')&&text().includes('4,529 bytes'),
+    'viewer detail honest build data');
+  sandbox.location.hash='#inscriptions/detail/unknown-thing';hashHandler();
+  assert.ok(text().includes('UNKNOWN')&&text().includes('Nothing')===false,
+    'unknown detail honest');
+  assert.ok(sandbox.__detailEntries['lion-sovereign'],'lion entries generated');});
 console.log(n+' tests passed');

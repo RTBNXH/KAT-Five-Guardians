@@ -213,6 +213,22 @@ const checks=[
    &&p.includes('tap a lion to select it')&&p.includes('drag to rotate the ring')
    &&p.includes('placeholder lions until DeWayn')&&p.includes('model: pending')
    &&p.includes('PLACEHOLDER · MODEL PENDING');})()],
+ ['detail tiles cards clickable',(()=>{const ids=['five-guardians-viewer','katordi-fusion','kat-emblem','procedural-pixel','lean-inscription-16kb','audio-waveform','cap-65kb','audio-svg-session','lion-forge','lion-sentinel','lion-pulse','lion-nexus','lion-sovereign','rtbnxh-genesis'];
+   return ids.every(id=>idx.includes('data-detail-id="'+id+'"'))&&(idx.match(/data-detail-id=/g)||[]).length>=42;})()],
+ ['detail generated overlay routes',idx.includes('BEGIN GENERATED INSCRIPTION RUNE DETAIL')
+   &&idx.includes('id="detail-overlay"')&&idx.includes('id="detail-full"')
+   &&idx.includes('(ordinals|inscriptions|runes|marketplace)')&&idx.includes('/detail/')
+   &&idx.includes('preview|content')&&idx.includes('Back to index')],
+ ['detail ordinals layout fields',idx.includes('KATORDINALS')&&idx.includes('detail-title')
+   &&['parents','metadata','address','value','sat name','content length','content type','timestamp','height','fee','reveal transaction','location','output','offset'].every(t=>idx.includes('"'+t+'"'))],
+ ['detail honest placeholder data',idx.includes('NOT INSCRIBED')&&idx.includes('inscription_id')
+   &&idx.includes('4,529 bytes')&&idx.includes('RTBNXH•GENESIS')&&idx.includes('1:0')
+   &&idx.includes('121 (regtest proof context')&&idx.includes('NOT LISTED · no market')],
+ ['detail preview content fullscreen',idx.includes('detail-full-art')&&idx.includes('detail-content')
+   &&idx.includes('rendered artwork preview')&&idx.includes('raw content / honest status')
+   &&idx.includes('data-detail-view')],
+ ['detail safe dom no innerhtml',(()=>{const d=idx.slice(idx.indexOf('BEGIN GENERATED INSCRIPTION RUNE DETAIL JS'));
+   return d.includes('createElement')&&d.includes('textContent')&&!d.includes('innerHTML');})()],
  ['no doom scroll layout',idx.includes('overflow:hidden')&&idx.includes('.panel[hidden]')],
 ];
 let fail=0;for(const[n,ok]of checks){console.log((ok?'ok ':'FAIL ')+n);if(!ok)fail++}
