@@ -1780,6 +1780,11 @@ t('testnet faucet vault supply rate replay exhaustion fail-closed',()=>{
   const noSigner=new TestnetFaucet({utxos:demoVaultUtxos()});
   assert.equal(noSigner.request({address:a(5),identityKey:'id-5-xxxx',ipKey:'ip-5-xxxx',nonce:'nonce-5-xx',now:5000}).code,'SIGNING_UNAVAILABLE');
   for(const bad of [null,42,'x',{},[]]) assert.equal(f.request(bad).ok,false);
+  const idx=readFileSync(new URL('../website/index.html',import.meta.url),'utf8');
+  assert.ok(!idx.includes('id="dev-footer"'),'faucet link out of root footer');
+  assert.ok(idx.includes('id="more-menu"')&&idx.includes('DEVELOPER TOOLS'),'More sub-menu groups developer tools');
+  assert.ok(idx.indexOf('id="more-menu"')<idx.indexOf('id="faucet-link"')&&idx.indexOf('id="faucet-link"')<idx.indexOf('id="faucet"'),'faucet link inside More menu, panel retained');
+  assert.ok(idx.includes('data-more-nav="kingdom"')&&idx.includes('__katMoreMenu'),'More menu diagnostic/dev grouping wired');
   const stress=runFaucetStress();assert.equal(stress.pass,true);
   assert.equal(stress.replayAccepted,0);assert.equal(stress.crashes,0);});
 

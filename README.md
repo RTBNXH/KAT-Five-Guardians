@@ -57,4 +57,4 @@ NO-GO mainnet/store until BLOCKED live gates clear. See
 [RC-SIGNOFF-2026-12-13.md](RC-SIGNOFF-2026-12-13.md);
 re-run `node tools/rc-super-stress.mjs`.
 
-Testnet faucet (simulation, developer footer): [FAUCET-2026-12-13.md](FAUCET-2026-12-13.md); re-run `node tools/faucet-stress.mjs`.
+Testnet faucet (simulation, portal More → Developer Tools; self-contained `src/faucet.js` in this repo, signing boundary in `RTBNXH/KATORDINALS-WALLET` — no separate faucet repo needed): [FAUCET-2026-12-13.md](FAUCET-2026-12-13.md); re-run `node tools/faucet-stress.mjs`.
