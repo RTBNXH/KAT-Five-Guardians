@@ -431,7 +431,7 @@ var bar=document.getElementById("kat-boot-bar");
 var reduced=window.matchMedia&&window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 var lines=["BOOTING KAT EMBLEM…","FORGE · SENTINEL · PULSE","NEXUS · SOVEREIGN","KATORDINALS INDEX READY","REGTEST PROOF · MAINNET NOT LIVE","GUARDIANS READY — TAP TO ENTER"];
 var step=0,entered=false;
-var behind=Array.prototype.slice.call(document.querySelectorAll("header,nav.tabs,main,.bottomnav"));
+var behind=Array.prototype.slice.call(document.querySelectorAll("header,nav.tabs,main,.bottomnav,#more-menu,#faucet,#detail-overlay,#detail-full,#kat-battle"));
 behind.forEach(function(el){try{el.inert=true;}catch(e){}el.setAttribute("aria-hidden","true");});
 function tick(){
   if(entered)return;
@@ -1014,7 +1014,7 @@ route();
  * demotion, audio SVG generator. Browser mirrors of src/reflex.js,
  * src/gateway.js, src/audio-svg.js — keep behavior in sync. */
 const battleCss = `
-#kat-battle{position:fixed;left:8px;right:8px;bottom:calc(8px + env(safe-area-inset-bottom));z-index:8000;background:rgba(20,2,4,.96);border:2px solid #e8323a;border-radius:14px;color:#f4f4f6;padding:10px 12px;box-shadow:0 0 24px rgba(232,50,58,.55);font-size:13px}
+#kat-battle{position:fixed;left:8px;right:8px;bottom:calc(76px + env(safe-area-inset-bottom));z-index:8000;max-height:42vh;overflow-y:auto;background:rgba(20,2,4,.96);border:2px solid #e8323a;border-radius:14px;color:#f4f4f6;padding:10px 12px;box-shadow:0 0 24px rgba(232,50,58,.55);font-size:13px}
 #kat-battle[hidden]{display:none}
 #kat-battle h2{margin:0;font-size:16px;letter-spacing:.08em;color:#ff5a63}
 #kat-battle .kb-row{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:6px}
@@ -1539,8 +1539,78 @@ window.__katWallet={chains:CHAINS.slice(),relay:"RELAY_NOT_CONFIGURED",
 
 const moreNav=[["guardians","Guardians"],["katordi","Katordi"],["explorer","Explorer"],["mempool","Mempool"],["inscriptions","Inscriptions"],["marketplace","Marketplace"],["command","Command"],["kingdom","Kingdom"]]
   .map(([id,label])=>`<button type="button" data-more-nav="${id}" style="min-height:44px">${label}</button>`).join('');
-const faucetHtml = `<div id="more-menu" hidden role="menu" aria-label="More sections and developer tools" style="flex:0 0 auto;max-height:55vh;overflow-y:auto;padding:10px 16px;border-top:1px solid #5c1119;background:rgba(5,2,3,.97)"><h3 style="margin:4px 0 8px;font-size:13px;letter-spacing:.08em">MORE</h3><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px">${moreNav}</div><h3 style="margin:14px 0 8px;font-size:13px;letter-spacing:.08em">DEVELOPER TOOLS</h3><p style="margin:0;font-size:13px"><a href="#faucet" id="faucet-link" role="menuitem">Testnet Faucet (regtest/testnet only, simulation)</a></p></div><section id="faucet" hidden aria-label="Testnet faucet"><h3>Testnet Faucet — developer</h3><p>Deterministic simulation. No real funds, no mainnet, nothing broadcast. Dedicated multi-input vault model, supply-capped, rate-limited, fail-closed on exhaustion.</p><div class="kw-row"><label>Address <input id="faucet-addr" autocomplete="off" placeholder="kat1..."></label><button type="button" class="btn hot" id="faucet-btn">Request test drip</button></div><div id="faucet-status" aria-live="polite">Faucet: SIMULATION — vault 1,000,000 sat cap, drip 10,000 sat.</div></section>`;
-const faucetJs = `(function(){"use strict";var l=document.getElementById("faucet-link"),p=document.getElementById("faucet"),b=document.getElementById("faucet-btn"),a=document.getElementById("faucet-addr"),s=document.getElementById("faucet-status"),menu=document.getElementById("more-menu"),more=document.getElementById("nav-more"),used=0,last=0;if(!l||!p||!b||!a||!s||!menu||!more)return;function setMenu(open){menu.hidden=!open;more.setAttribute("aria-expanded",open?"true":"false");}more.setAttribute("aria-haspopup","true");setMenu(false);more.addEventListener("click",function(){setMenu(menu.hidden);});menu.querySelectorAll("[data-more-nav]").forEach(function(btn){btn.addEventListener("click",function(){var tab=document.getElementById("tab-"+btn.getAttribute("data-more-nav"));setMenu(false);p.hidden=true;if(tab)tab.click();});});document.addEventListener("keydown",function(e){if(e.key==="Escape")setMenu(false);});l.addEventListener("click",function(e){e.preventDefault();setMenu(false);p.hidden=!p.hidden;});b.addEventListener("click",function(){var now=Date.now();if(!/^(kat1|tb1)[ac-hj-np-z02-9]{20,60}$/.test(a.value)){s.textContent="ADDRESS_INVALID — fail closed, nothing sent.";return;}if(now-last<86400000){s.textContent="ADDRESS_COOLDOWN — rate limit, fail closed.";return;}if(used>=9){s.textContent="WINDOW_CAP — faucet fail-closed, no exception, wallet state untouched.";return;}used++;last=now;s.textContent="DISPENSED_SIMULATION — 10,000 test sat modeled, no real funds, nothing broadcast.";window.__katFaucet={simulation:true,realFunds:false,mainnet:false,used:used};});window.__katMoreMenu={open:function(){return !menu.hidden;},devTools:true};})();`;
+const menuCss = `
+/* More menu + faucet: fixed sheets ABOVE the bottom nav (never in-flow,
+   never covering the More tap target), below detail/boot modals. */
+#more-menu{position:fixed;left:8px;right:8px;bottom:calc(72px + env(safe-area-inset-bottom));z-index:8600;max-height:min(55vh,540px);overflow-y:auto;-webkit-overflow-scrolling:touch;padding:12px 16px;border:1px solid #5c1119;border-radius:16px;background:rgba(5,2,3,.98);box-shadow:0 18px 50px rgba(0,0,0,.65)}
+#faucet{position:fixed;left:8px;right:8px;bottom:calc(72px + env(safe-area-inset-bottom));z-index:8600;max-height:min(62vh,560px);overflow-y:auto;-webkit-overflow-scrolling:touch;padding:14px 16px;border:1px solid #5c1119;border-radius:16px;background:rgba(5,2,3,.98);box-shadow:0 18px 50px rgba(0,0,0,.65)}
+#more-menu[hidden]{display:none}
+#faucet[hidden]{display:none}
+#more-menu button,#faucet button{min-height:44px}
+#faucet-link{display:inline-flex;align-items:center;min-height:44px}
+#faucet-addr{font-size:16px;min-height:44px}
+.bottomnav button,#more-menu button,#more-menu a,#faucet button{touch-action:manipulation}
+`;
+const faucetHtml = `<div id="more-menu" hidden role="menu" aria-label="More sections and developer tools"><h3 style="margin:4px 0 8px;font-size:13px;letter-spacing:.08em">MORE</h3><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px">${moreNav}</div><h3 style="margin:14px 0 8px;font-size:13px;letter-spacing:.08em">DEVELOPER TOOLS</h3><p style="margin:0;font-size:13px"><a href="#faucet" id="faucet-link" role="menuitem">Testnet Faucet (regtest/testnet only, simulation)</a></p></div><section id="faucet" hidden aria-label="Testnet faucet"><h3>Testnet Faucet — developer</h3><p>Deterministic simulation. No real funds, no mainnet, nothing broadcast. Dedicated multi-input vault model, supply-capped, rate-limited, fail-closed on exhaustion.</p><div class="kw-row"><label>Address <input id="faucet-addr" autocomplete="off" placeholder="kat1..."></label><button type="button" class="btn hot" id="faucet-btn">Request test drip</button><button type="button" class="btn" id="faucet-close">Close</button></div><div id="faucet-status" aria-live="polite">Faucet: SIMULATION — vault 1,000,000 sat cap, drip 10,000 sat.</div></section>`;
+const faucetJs = `(function(){"use strict";
+/* More menu routing is wired independently of the faucet: a missing
+   faucet element must never kill primary/secondary navigation. */
+var menu=document.getElementById("more-menu"),more=document.getElementById("nav-more");
+var l=document.getElementById("faucet-link"),p=document.getElementById("faucet"),
+ b=document.getElementById("faucet-btn"),a=document.getElementById("faucet-addr"),
+ s=document.getElementById("faucet-status"),closeBtn=document.getElementById("faucet-close");
+var used=0,last=0;
+function setMenu(open){if(!menu||!more)return;menu.hidden=!open;
+ more.setAttribute("aria-expanded",open?"true":"false");}
+function closeFaucet(){if(p)p.hidden=true;}
+function openFaucet(){setMenu(false);if(!p)return;p.hidden=false;
+ if(location.hash!=="#faucet")history.replaceState(null,"","#faucet");
+ if(a&&a.focus)a.focus({preventScroll:true});}
+if(menu&&more){
+ more.setAttribute("aria-haspopup","true");
+ more.setAttribute("aria-controls","more-menu");
+ setMenu(false);
+ more.addEventListener("click",function(e){e.stopPropagation();setMenu(menu.hidden);});
+ menu.querySelectorAll("[data-more-nav]").forEach(function(btn){
+  btn.addEventListener("click",function(){
+   var tab=document.getElementById("tab-"+btn.getAttribute("data-more-nav"));
+   setMenu(false);closeFaucet();if(tab)tab.click();});});
+ document.addEventListener("click",function(e){
+  if(menu.hidden)return;
+  var t=e.target;
+  if(t===more||menu.contains(t)||(p&&p.contains(t))||(t.closest&&t.closest("#kat-battle")))return;
+  setMenu(false);});
+ document.addEventListener("keydown",function(e){
+  if(e.key!=="Escape")return;
+  if(!menu.hidden){setMenu(false);if(more.focus)more.focus({preventScroll:true});}
+  else closeFaucet();});
+ document.querySelectorAll("[data-nav]").forEach(function(btn){
+  btn.addEventListener("click",function(){setMenu(false);closeFaucet();});});
+ window.addEventListener("hashchange",function(){
+  if(location.hash==="#faucet"){openFaucet();return;}
+  setMenu(false);closeFaucet();});
+ if(location.hash==="#faucet")openFaucet();
+}
+if(l&&p)l.addEventListener("click",function(e){e.preventDefault();openFaucet();});
+if(closeBtn)closeBtn.addEventListener("click",function(){closeFaucet();
+ var sel=document.querySelector("[role=tab][aria-selected=true]");
+ history.replaceState(null,"","#"+(sel?sel.id.replace("tab-",""):"overview"));
+ if(more&&more.focus)more.focus({preventScroll:true});});
+if(b&&a&&s)b.addEventListener("click",function(){var now=Date.now();
+ if(!/^(kat1|tb1)[ac-hj-np-z02-9]{20,60}$/.test(a.value)){
+  s.textContent="ADDRESS_INVALID — fail closed, nothing sent.";return;}
+ if(now-last<86400000){
+  s.textContent="ADDRESS_COOLDOWN — rate limit, fail closed.";return;}
+ if(used>=9){
+  s.textContent="WINDOW_CAP — faucet fail-closed, no exception, wallet state untouched.";return;}
+ used++;last=now;
+ s.textContent="DISPENSED_SIMULATION — 10,000 test sat modeled, no real funds, nothing broadcast.";
+ window.__katFaucet={simulation:true,realFunds:false,mainnet:false,used:used};});
+window.__katMoreMenu={open:function(){return !!menu&&!menu.hidden;},
+ faucetOpen:function(){return !!p&&!p.hidden;},
+ toggle:function(){setMenu(!!menu&&menu.hidden);},
+ close:function(){setMenu(false);closeFaucet();},devTools:true};
+})();`;
 /* Generated output ships comment-free: single-file byte budget.
    Source comments above stay in this script for reviewers. */
 const stripComments = (code) => code.replace(/\/\*[\s\S]*?\*\//g, '');
@@ -1599,7 +1669,7 @@ spliceGenerated('KAT EMBLEM BOOT', bootHtml, '<body>');
 {
   const begin = '/* BEGIN GENERATED NATIVE LION VIEWER CSS — via tools/build-website.mjs; do not hand-edit */';
   const end = '/* END GENERATED NATIVE LION VIEWER CSS */';
-  const wrapped = `${begin}${stripComments(viewerCss+bootCss+detailCss+battleCss+kingdomCss+walletCss).replace(/\n\s*/g,'')}${end}\n`;
+  const wrapped = `${begin}${stripComments(viewerCss+bootCss+detailCss+battleCss+kingdomCss+walletCss+menuCss).replace(/\n\s*/g,'')}${end}\n`;
   const b = html.indexOf(begin), e = html.indexOf(end);
   if (b >= 0 && e > b) {
     html = html.slice(0, b) + wrapped + html.slice(e + end.length).replace(/^\n/, '');
@@ -1637,6 +1707,10 @@ spliceGenerated('TESTNET FAUCET', faucetHtml, '<nav class="bottomnav"');
 /* More sub-menu owns #nav-more (generated TESTNET FAUCET JS below);
    retire the legacy scroll-to-tablist handler exactly once. */
 html = html.replace('var more=document.getElementById("nav-more");if(more)more.addEventListener("click",toTabs);', '');
+if (!html.includes('id="nav-more" aria-haspopup')) {
+  html = html.replace('id="nav-more"',
+    'id="nav-more" aria-haspopup="true" aria-expanded="false" aria-controls="more-menu"');
+}
 spliceGenerated('TESTNET FAUCET JS', `<script>${faucetJs}</script>`, '</body>');
 /* Kingdom tab registration (idempotent): panel is generated above;
    the hand-written TABS table gains the entry exactly once. */
@@ -1678,8 +1752,8 @@ if (/<iframe[\s>]/.test(html) || html.includes('srcdoc=')) {
   throw new Error('iframe/srcdoc still present after native viewer splice; refusing to write');
 }
 const bytes = Buffer.byteLength(html);
-if (bytes >= 266000) {
-  throw new Error(`index.html ${bytes} B exceeds 266 KB single-file target (post-freeze wallet+faucet wiring); refusing to write`);
+if (bytes >= 270000) {
+  throw new Error(`index.html ${bytes} B exceeds 270 KB single-file target (post-freeze wallet+faucet+nav-regression wiring); refusing to write`);
 }
 writeFileSync(indexPath, html);
 /* Lite copy is byte-identical: the single file IS the portal. */

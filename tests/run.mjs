@@ -37,6 +37,7 @@ import{createHash}from'node:crypto';
 const{loadMeta,PART_BINDING}=createRequire(import.meta.url)('../src/katordi-loader.js');
 import{TestnetFaucet,demoVaultUtxos,simulatedSigner,validateFaucetConfig}from'../src/faucet.js';
 import{runFaucetStress}from'../tools/faucet-stress.mjs';
+import{runUiNavigationChecks}from'./ui-navigation.mjs';
 let n=0;const t=(name,fn)=>{fn();n++;console.log('ok',name);};
 const ta=async(name,fn)=>{await fn();n++;console.log('ok',name);};
 const healthyObs={ok:true,source:'test',observedAt:1000,lastSuccessfulUpdate:1000,networkId:'regtest'};
@@ -415,7 +416,7 @@ t('website lions native inline viewer (single-file mobile preview)',()=>{
   assert.ok(idx.includes('BEGIN GENERATED NATIVE LION VIEWER JS'),'viewer JS generated');
   assert.ok(idx.includes('BEGIN GENERATED INSCRIPTION NATIVE STATUS PANEL'),'inscription native panel generated');
   assert.ok(idx.includes("frame-src 'none'"),'CSP forbids frames outright');
-  assert.ok(Buffer.byteLength(idx)<266000,'index under 266 KB single-file target (post-freeze wallet+faucet): '+Buffer.byteLength(idx));
+  assert.ok(Buffer.byteLength(idx)<270000,'index under 270 KB single-file target (post-freeze wallet+faucet+nav-regression): '+Buffer.byteLength(idx));
   assert.ok(idx.includes('BEGIN GENERATED KAT EMBLEM BOOT'),'emblem boot generated');
   assert.ok(idx.includes('TAP THE EMBLEM TO ENTER')&&idx.includes('kat-boot-enter'),'tap-to-enter plus fallback');
   assert.equal((idx.match(/data:image\/webp;base64,/g)||[]).length,1,'emblem embedded once');
@@ -1787,5 +1788,10 @@ t('testnet faucet vault supply rate replay exhaustion fail-closed',()=>{
   assert.ok(idx.includes('data-more-nav="kingdom"')&&idx.includes('__katMoreMenu'),'More menu diagnostic/dev grouping wired');
   const stress=runFaucetStress();assert.equal(stress.pass,true);
   assert.equal(stress.replayAccepted,0);assert.equal(stress.crashes,0);});
+
+await ta('UI navigation regression: all primary/secondary/tertiary paths (DOM stub)',async()=>{
+  const idx=readFileSync(new URL('../website/index.html',import.meta.url),'utf8');
+  const checks=await runUiNavigationChecks(idx);
+  assert.ok(checks>=140,'UI interaction checks executed: '+checks);});
 
 console.log(n+' tests passed');

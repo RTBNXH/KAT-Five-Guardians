@@ -1,0 +1,366 @@
+/* Mandatory UI interaction regression harness.
+   Parses the shipped single-file portal into a stub DOM, executes ALL
+   inline scripts in order, then drives every primary, secondary, and
+   tertiary navigation path. Any routing break throws and fails the
+   build (wired into tests/run.mjs + website/check-site.mjs static
+   layering assertions). No browser, no network, deterministic. */
+import assert from 'node:assert';
+import vm from 'node:vm';
+
+const VOID = new Set(['meta','link','input','br','hr','img','source']);
+let documentStub;
+const docHandlers = {};
+
+class El {
+  constructor(tag, attrs = {}) {
+    this.tagName = (tag || 'div').toUpperCase();
+    this.attrs = { ...attrs }; this.children = []; this.parent = null;
+    this.handlers = {};
+    this.style = new Proxy({}, {
+      get: (o, k) => k === 'setProperty' ? (p, v) => { o[p] = v; } : o[k],
+      set: (o, k, v) => { o[k] = v; return true; } });
+    this.dataset = {};
+    for (const [k, v] of Object.entries(attrs))
+      if (k.startsWith('data-'))
+        this.dataset[k.slice(5).replace(/-([a-z])/g, (_, c) => c.toUpperCase())] = v;
+    this.className = attrs.class || ''; this.id = attrs.id || '';
+    this.hidden = 'hidden' in attrs; this.value = attrs.value || '';
+    this._text = ''; this.scrollTop = 0; this.clientWidth = 390;
+    this.clientHeight = 420; this.width = 640; this.height = 300;
+    this.tabIndex = 0; this.inert = false; this.disabled = false;
+    const self = this;
+    this.classList = {
+      add: (...c) => { const s = new Set(self.className.split(/\s+/).filter(Boolean));
+        c.forEach(x => s.add(x)); self.className = [...s].join(' '); },
+      remove: (...c) => { const s = new Set(self.className.split(/\s+/).filter(Boolean));
+        c.forEach(x => s.delete(x)); self.className = [...s].join(' '); },
+      toggle: (c, f) => { const has = self.classList.contains(c);
+        if (f === undefined) f = !has;
+        f ? self.classList.add(c) : self.classList.remove(c); return f; },
+      contains: c => self.className.split(/\s+/).includes(c) };
+  }
+  get textContent() { return this._text + this.children.map(c => c.textContent).join(''); }
+  set textContent(v) { this._text = String(v ?? ''); this.children = []; }
+  set innerHTML(v) { this._html = String(v); this.children = []; this._text = ''; }
+  get innerHTML() { return this._html || ''; }
+  get firstChild() { return this.children[0] || null; }
+  getAttribute(k) { return k in this.attrs ? this.attrs[k] : null; }
+  setAttribute(k, v) { this.attrs[k] = String(v);
+    if (k === 'id') this.id = String(v);
+    if (k === 'class') this.className = String(v); }
+  removeAttribute(k) { delete this.attrs[k]; }
+  hasAttribute(k) { return k in this.attrs; }
+  appendChild(c) { c.parent = this; this.children.push(c);
+    /* Named form control access (form.premine etc.), any depth. */
+    if (c.attrs && (c.attrs.name || c.id)) {
+      let anc = this;
+      while (anc) { if (anc.tagName === 'FORM')
+        anc[c.attrs.name || c.id] = c; anc = anc.parent; } }
+    return c; }
+  append(...cs) { cs.forEach(c => this.appendChild(
+    typeof c === 'string' ? Object.assign(new El('#text'), { _text: c }) : c)); }
+  prepend(c) { c.parent = this; this.children.unshift(c); }
+  insertBefore(c, ref) { c.parent = this;
+    const i = this.children.indexOf(ref);
+    i < 0 ? this.children.push(c) : this.children.splice(i, 0, c); return c; }
+  replaceChildren(...cs) { this.children = []; this.append(...cs); }
+  remove() { if (this.parent)
+    this.parent.children = this.parent.children.filter(c => c !== this); }
+  addEventListener(ev, fn) { (this.handlers[ev] ??= []).push(fn); }
+  removeEventListener(ev, fn) {
+    this.handlers[ev] = (this.handlers[ev] || []).filter(f => f !== fn); }
+  dispatch(ev, props = {}) {
+    const e = { type: ev, target: this, currentTarget: this,
+      preventDefault() { this.defaultPrevented = true; },
+      stopPropagation() { this._stopped = true; }, ...props };
+    let node = this;
+    while (node && !e._stopped) { e.currentTarget = node;
+      (node.handlers?.[ev] || []).slice().forEach(fn => fn.call(node, e));
+      node = node.parent; }
+    if (!e._stopped)
+      (docHandlers[ev] || []).slice().forEach(fn => fn(e));
+    return e; }
+  click() { this.dispatch('click'); }
+  focus() { if (documentStub) documentStub.activeElement = this; }
+  scrollIntoView() { this._scrolled = true; }
+  getBoundingClientRect() {
+    return { left: 0, top: 0, right: 390, bottom: 420, width: 390, height: 420 }; }
+  getContext() { return ctxStub; }
+  querySelector(s) { return this.querySelectorAll(s)[0] || null; }
+  querySelectorAll(s) { const out = [];
+    const walk = n => { for (const c of n.children) {
+      if (match(c, s)) out.push(c); walk(c); } };
+    walk(this); return out; }
+  closest(s) { let n = this;
+    while (n) { if (match(n, s)) return n; n = n.parent; } return null; }
+  contains(other) { let n = other;
+    while (n) { if (n === this) return true; n = n.parent; } return false; }
+  insertAdjacentHTML() {}
+}
+function matchCompound(el, comp) {
+  const m = comp.match(/^([a-zA-Z][\w-]*)?((?:[.#][\w-]+|\[[^\]]+\])*)$/);
+  if (!m) return false;
+  if (m[1] && el.tagName !== m[1].toUpperCase()) return false;
+  for (const t of (m[2] || '').matchAll(/([.#])([\w-]+)|\[([\w-]+)(?:=["']?([^"'\]]*)["']?)?\]/g)) {
+    if (t[1] === '.' && !el.classList.contains(t[2])) return false;
+    if (t[1] === '#' && el.id !== t[2]) return false;
+    if (t[3]) { const v = el.getAttribute(t[3]);
+      if (v === null) return false;
+      if (t[4] !== undefined && v !== t[4]) return false; } }
+  return true;
+}
+function match(el, sel) {
+  if (!el || el.tagName === '#TEXT') return false;
+  return sel.split(',').some(part => {
+    const comps = part.trim().split(/\s+/);
+    if (!matchCompound(el, comps.at(-1))) return false;
+    let anc = el.parent;
+    for (let i = comps.length - 2; i >= 0; i--) {
+      while (anc && !matchCompound(anc, comps[i])) anc = anc.parent;
+      if (!anc) return false; anc = anc.parent; }
+    return true; });
+}
+const ctxStub = new Proxy(
+  { canvas: null, measureText: () => ({ width: 10 }),
+    createLinearGradient: () => ({ addColorStop() {} }),
+    createRadialGradient: () => ({ addColorStop() {} }) },
+  { get: (o, k) => k in o ? o[k] : (() => {}),
+    set: (o, k, v) => { o[k] = v; return true; } });
+
+function parseDom(html) {
+  const clean = html.replace(/<script>[\s\S]*?<\/script>/g, '')
+                    .replace(/<style>[\s\S]*?<\/style>/g, '');
+  const root = new El('html'); const stack = [root]; let body = null;
+  for (const m of clean.matchAll(/<!--[\s\S]*?-->|<(\/?)([a-zA-Z][\w-]*)((?:\s+[\w-]+(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+))?)*)\s*(\/?)>|([^<]+)/g)) {
+    if (m[0].startsWith('<!--')) continue;
+    if (m[5] !== undefined) { const t = m[5].trim();
+      if (t) { const n = new El('#text'); n._text = t;
+        stack.at(-1).appendChild(n); } continue; }
+    const tag = m[2].toLowerCase();
+    if (m[1]) { for (let i = stack.length - 1; i > 0; i--)
+      if (stack[i].tagName === tag.toUpperCase()) { stack.length = i; break; }
+      continue; }
+    const attrs = {};
+    for (const a of (m[3] || '').matchAll(/([\w-]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+)))?/g))
+      attrs[a[1]] = a[2] ?? a[3] ?? a[4] ?? '';
+    const el = new El(tag, attrs); stack.at(-1).appendChild(el);
+    if (tag === 'body') body = el;
+    if (!VOID.has(tag) && !m[4]) stack.push(el);
+  }
+  return { root, body };
+}
+
+export async function runUiNavigationChecks(html) {
+  let checks = 0;
+  const ok = (cond, msg) => { assert.ok(cond, 'UI-REGRESSION: ' + msg); checks++; };
+  const { root, body } = parseDom(html);
+  for (const k of Object.keys(docHandlers)) delete docHandlers[k];
+  documentStub = { documentElement: root, body, activeElement: null,
+    hidden: false,
+    getElementById: id => { let found = null;
+      const walk = n => { for (const c of n.children) {
+        if (c.id === id) { found = c; return; } walk(c); if (found) return; } };
+      walk(root); return found; },
+    createElement: tag => new El(tag),
+    createTextNode: t => Object.assign(new El('#text'), { _text: String(t) }),
+    querySelector: s => root.querySelector(s),
+    querySelectorAll: s => root.querySelectorAll(s),
+    addEventListener: (ev, fn) => { (docHandlers[ev] ??= []).push(fn); },
+    removeEventListener: () => {} };
+  const $ = id => documentStub.getElementById(id);
+  const winHandlers = {}; const timers = [];
+  let _hash = '';
+  const location = { origin: 'https://rtbnxh.github.io',
+    href: 'https://rtbnxh.github.io/KAT-Five-Guardians/' };
+  Object.defineProperty(location, 'hash', {
+    get: () => _hash,
+    set: v => { const next = String(v);
+      if (next === _hash) return; _hash = next;
+      (winHandlers.hashchange || []).slice()
+        .forEach(fn => fn({ type: 'hashchange' })); } });
+  const sandbox = { console, document: documentStub, location,
+    history: { replaceState: (a, b, url) => {
+      if (typeof url === 'string' && url.startsWith('#')) location.hash = url; } },
+    navigator: { userAgent: 'ui-regression', maxTouchPoints: 5 },
+    devicePixelRatio: 2, innerWidth: 390, innerHeight: 844,
+    matchMedia: q => ({ matches: false, media: q, addEventListener() {} }),
+    requestAnimationFrame: f => { sandbox.__raf = f; return 1; },
+    cancelAnimationFrame() {},
+    setTimeout: (f, ms) => { timers.push([f, ms]); return timers.length; },
+    clearTimeout() {}, setInterval: () => 0, clearInterval() {},
+    fetch: () => Promise.reject(new Error('no fetch in UI regression')),
+    AbortSignal: { timeout: () => ({}) }, URL, TextEncoder, TextDecoder,
+    addEventListener: (ev, fn) => { (winHandlers[ev] ??= []).push(fn); },
+    removeEventListener: () => {} };
+  sandbox.window = sandbox; sandbox.globalThis = sandbox; sandbox.self = sandbox;
+  vm.createContext(sandbox);
+  const flushTimers = () => { let guard = 0;
+    while (timers.length && guard++ < 50) timers.splice(0)
+      .forEach(([f]) => f()); };
+  const hashTo = h => { location.hash = h;
+    (winHandlers.hashchange || []).slice().forEach(fn => fn({ type: 'hashchange' })); };
+
+  /* Every inline script must execute cleanly, in order. */
+  const scripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)]
+    .map(m => m[1]);
+  ok(scripts.length >= 8, 'portal inline scripts present');
+  scripts.forEach((s, i) =>
+    vm.runInContext(s, sandbox, { filename: 'portal-script-' + i }));
+  ok(true, 'all inline scripts execute without throwing');
+
+  /* Boot overlay: behind inert, tap enters, inert cleared, overlay gone. */
+  ok($('kat-boot') && !$('kat-boot').hidden, 'boot overlay starts visible');
+  ok(documentStub.querySelector('.bottomnav').inert === true,
+    'bottom nav inert behind boot');
+  ok($('more-menu').inert === true, 'more menu inert behind boot');
+  $('kat-boot-emblem').click(); flushTimers();
+  ok(sandbox.__katBoot.entered === true, 'emblem tap enters');
+  ok($('kat-boot').hidden === true, 'boot overlay hidden after enter');
+  ok(documentStub.querySelector('.bottomnav').inert === false,
+    'bottom nav live after enter');
+  ok($('more-menu').inert === false, 'more menu live after enter');
+
+  const TABS = ['overview','guardians','katordi','explorer','mempool',
+    'ordinals','runes','inscriptions','forge','marketplace','command','kingdom'];
+  const visiblePanels = () => documentStub.querySelectorAll('.panel')
+    .filter(p => !p.hidden).map(p => p.id);
+  const expectPanel = (id, why) => {
+    assert.deepEqual(visiblePanels(), ['panel-' + id],
+      'UI-REGRESSION: ' + why + ' shows exactly panel-' + id);
+    checks++;
+    ok($('tab-' + id).getAttribute('aria-selected') === 'true',
+      why + ' tab aria-selected'); };
+
+  /* Primary: every tab button. */
+  for (const id of TABS) { $('tab-' + id).click();
+    expectPanel(id, 'tab ' + id);
+    ok(location.hash === '#' + id, 'tab ' + id + ' hash'); }
+
+  /* Primary: bottom nav. */
+  for (const b of documentStub.querySelectorAll('[data-nav]')) {
+    b.click(); expectPanel(b.getAttribute('data-nav'),
+      'bottom nav ' + b.getAttribute('data-nav'));
+    ok(b.getAttribute('aria-current') === 'true', 'bottom nav aria-current'); }
+
+  /* Secondary: More menu toggle / Escape / outside / items. */
+  const menu = $('more-menu'), more = $('nav-more');
+  ok(menu.hidden === true, 'more menu starts closed');
+  ok(more.getAttribute('aria-haspopup') === 'true' &&
+     more.getAttribute('aria-controls') === 'more-menu',
+    'nav-more static aria wiring');
+  more.click();
+  ok(menu.hidden === false && more.getAttribute('aria-expanded') === 'true',
+    'More tap opens menu');
+  more.click();
+  ok(menu.hidden === true && more.getAttribute('aria-expanded') === 'false',
+    'More tap again closes menu');
+  more.click();
+  documentStub.activeElement = more;
+  menu.dispatch('keydown', { key: 'Escape' });
+  ok(menu.hidden === true, 'Escape closes menu');
+  more.click();
+  $('panel-overview').click();
+  ok(menu.hidden === true, 'outside tap closes menu');
+  const moreItems = documentStub.querySelectorAll('[data-more-nav]');
+  ok(moreItems.length === 8, 'more menu lists 8 sections');
+  for (const b of moreItems) {
+    more.click(); ok(menu.hidden === false, 'menu reopened');
+    b.click();
+    expectPanel(b.getAttribute('data-more-nav'),
+      'more item ' + b.getAttribute('data-more-nav'));
+    ok(menu.hidden === true, 'more item closes menu'); }
+
+  /* Tertiary: faucet via More > Developer Tools. */
+  more.click(); $('faucet-link').click();
+  ok($('faucet').hidden === false, 'faucet panel opens from menu');
+  ok(menu.hidden === true, 'faucet open closes menu');
+  ok(location.hash === '#faucet', 'faucet deep-link hash');
+  $('faucet-addr').value = 'not-an-address'; $('faucet-btn').click();
+  ok($('faucet-status').textContent.includes('ADDRESS_INVALID'),
+    'faucet invalid address fail-closed');
+  $('faucet-addr').value = 'kat1' + 'q'.repeat(30); $('faucet-btn').click();
+  ok($('faucet-status').textContent.includes('DISPENSED_SIMULATION'),
+    'faucet simulation drip');
+  $('faucet-btn').click();
+  ok($('faucet-status').textContent.includes('ADDRESS_COOLDOWN'),
+    'faucet cooldown fail-closed');
+  $('faucet-close').click();
+  ok($('faucet').hidden === true, 'faucet close button hides panel');
+  hashTo('#faucet');
+  ok($('faucet').hidden === false, '#faucet hash opens faucet');
+  hashTo('#explorer');
+  ok($('faucet').hidden === true, 'tab hash closes faucet');
+  expectPanel('explorer', 'hash explorer');
+
+  /* Hash routing incl. lion deep links + unknown fallback. */
+  hashTo('#guardians/nexus'); expectPanel('guardians', 'hash guardians/nexus');
+  hashTo('#marketplace/forge'); expectPanel('marketplace', 'hash marketplace/forge');
+  hashTo('#nope-not-a-tab'); expectPanel('overview', 'unknown hash falls back');
+
+  /* Tertiary: detail / preview / content overlay routes. */
+  const tile = documentStub.querySelector('[data-detail-id]');
+  ok(!!tile, 'detail tiles present');
+  tile.click();
+  ok($('detail-overlay').hidden === false, 'tile click opens detail');
+  const route = '#ordinals/detail/' + tile.getAttribute('data-detail-id');
+  hashTo(route + '/preview');
+  ok($('detail-full').hidden === false, 'preview route opens full view');
+  $('detail-full-back').click();
+  ok($('detail-full').hidden === true && $('detail-overlay').hidden === false,
+    'preview back returns to detail');
+  hashTo(route + '/content');
+  ok($('detail-full').hidden === false, 'content route opens full view');
+  $('detail-full-back').click(); $('detail-back').click();
+  ok($('detail-overlay').hidden === true, 'detail back closes overlay');
+
+  /* Kingdom secondary paths. */
+  $('tab-kingdom').click(); expectPanel('kingdom', 'kingdom tab');
+  ok(!!$('km-mirror') && !!$('km-bridge'), 'kingdom mirrors mounted');
+  ok(($('km-sync')?.textContent || '').length > 0, 'kingdom sync status rendered');
+  const ministry = documentStub.querySelectorAll('#panel-kingdom [data-goto]');
+  ok(ministry.length >= 5, 'ministry cards route out');
+  ministry[0].click();
+  ok(visiblePanels().length === 1, 'ministry card lands on one panel');
+
+  /* Wallet panel tertiary paths (fail-closed, simulated). */
+  $('tab-overview').click();
+  const connect = $('hm-connect');
+  ok(!!connect, 'connect button present');
+  connect.click();
+  ok($('kw') && $('kw').hidden === false, 'connect opens wallet panel');
+  for (const action of ['wc', 'reject', 'kill']) {
+    const b = documentStub.querySelector('[data-kw="' + action + '"]');
+    ok(!!b, 'wallet action ' + action + ' present'); b.click(); }
+  ok(($('kw-status')?.textContent || '').length > 0,
+    'wallet status after kill switch');
+  const ext = documentStub.querySelector('[data-kw="ext"]');
+  ext.click(); await new Promise(r => setImmediate(r));
+  ok(($('kw-status')?.textContent || '').length > 0,
+    'extension connect fail-closed status');
+
+  /* Battle banner must never cover the bottom nav / More tap target. */
+  const battle = documentStub.querySelector('[data-kb-mode="on"]');
+  ok(!!battle, 'battle manual-on present');
+  battle.click();
+  ok($('kat-battle').hidden === false, 'battle banner shows on manual on');
+  ok(/bottom:calc\((6[4-9]|[7-9]\d|\d{3})px/.test(html),
+    'battle banner offset above bottom nav (More stays tappable)');
+  more.click();
+  ok(menu.hidden === false, 'More still opens while battle banner shown');
+  documentStub.querySelector('[data-kb-mode="off"]').click();
+  ok(menu.hidden === false, 'menu survives battle off');
+
+  /* Layering contract (static): menu/faucet sheets above bottom nav,
+     below detail/boot modals; hidden always wins. */
+  ok(/#more-menu\{[^}]*position:fixed[^}]*z-index:8[0-9]{3}/.test(html),
+    'more menu fixed sheet layering');
+  ok(/#faucet\{[^}]*position:fixed[^}]*z-index:8[0-9]{3}/.test(html),
+    'faucet fixed sheet layering');
+  ok(/#more-menu\[hidden\][^{]*\{display:none\}/.test(html) &&
+     /#faucet\[hidden\][^{]*\{display:none\}/.test(html),
+    'menu/faucet hidden display none');
+  ok(/touch-action:manipulation/.test(html),
+    'tap targets manipulation (no double-tap delay)');
+
+  return checks;
+}
