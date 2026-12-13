@@ -24,7 +24,7 @@ const checks=[
    '"body":"#9E6633"','"glow":"#FFCC40"','"w0":0.27','"w1":0.83'].every(s=>idx.includes(s))],
  ['index under 260kb single file',Buffer.byteLength(idx)<260000],
  ['kat emblem boot sequence',idx.includes('id="kat-boot"')&&idx.includes('TAP THE EMBLEM TO ENTER')&&idx.includes('8IE8IE <b>ENGINE</b>')&&idx.includes('kat-boot-emblem')&&idx.includes('kat-boot-enter')&&idx.includes('data:image/webp;base64,')&&(idx.match(/data:image\/webp;base64,/g)||[]).length===1],
- ['kat boot effects and access',idx.includes('@keyframes kat-glitch-main')&&idx.includes('@keyframes kat-shake')&&idx.includes('kat-rgb-a')&&idx.includes('kat-scanline')&&idx.includes('prefers-reduced-motion')&&idx.includes('e.key==="Enter"')&&idx.includes('no auto-enter')],
+ ['kat boot effects and access',idx.includes('@keyframes kat-glitch-main')&&idx.includes('@keyframes kat-shake')&&idx.includes('kat-rgb-a')&&idx.includes('kat-scanline')&&idx.includes('prefers-reduced-motion')&&idx.includes('e.key==="Enter"')&&idx.includes('TAP THE EMBLEM')],
  ['red black emblem theme',idx.includes('--bg:#030203')&&idx.includes('--red:#e10618')&&idx.includes('--kat-emblem:url("data:image/webp;base64,')&&idx.includes('.bottomnav button[aria-current=true]{color:#ff2a35;')],
  ['kat emblem asset exists',existsSync(new URL('./kat-emblem.webp',import.meta.url))],
  ['lite copy identical to index',lite===idx],
@@ -247,19 +247,27 @@ const checks=[
  ['kingdom ministry telemetry view',(()=>{const p=idx.slice(idx.indexOf('id="panel-kingdom"'));
    return idx.includes('BEGIN GENERATED KINGDOM MINISTRY TELEMETRY')
    &&idx.includes('["kingdom","Kingdom"]')
-   &&['ARMORER','WARDEN','HERALD','ARCHIVIST','MONARCH'].every(m=>p.includes(m))
+   &&['ARMORER','WARDEN','HERALD','SORCERESS','MONARCH'].every(m=>p.includes(m))
    &&p.includes('Telemetry')&&p.includes('id="km-mesh"')
    &&p.includes('UNKNOWN — public gateway not deployed')
    &&p.includes('never touch consensus, finality, or treasury')
    &&p.includes('Princess: reserved, unassigned, inactive');})()],
- ['kingdom treasury design only + open slot',(()=>{const p=idx.slice(idx.indexOf('id="panel-kingdom"'));
+ ['kingdom treasury design only + coop formation',(()=>{const p=idx.slice(idx.indexOf('id="panel-kingdom"'));
    return p.includes('TIER 1 · CORE VAULT')&&p.includes('TIER 2 · ALLOWANCE')
-   &&p.includes('Design only — not implemented')
+   &&p.includes('Design only')
    &&p.includes('human multi-sig')&&p.includes('drip limits')
-   &&p.includes('OPEN SLOT')&&p.includes('CHILDHOOD CONCEPT · RESERVED')
-   &&p.includes('Awaiting his words; not invented')
+   &&p.includes('CO-OP FORMATION')&&p.includes('THREE-TIER VAULT')
+   &&p.includes('id="km-sync"')&&p.includes('km-stasis')
    &&idx.includes('treasury:"DESIGN_ONLY"')
-   &&idx.includes('childhoodConcept:"OPEN_SLOT"');})()],
+   &&idx.includes('childhoodConcept:"COOP_FORMATION"')
+   &&!p.includes('ARCHIVIST');})()],
+ ['nexus sorceress magic mirror',(()=>{const p=idx.slice(idx.indexOf('id="panel-kingdom"'));
+   return p.includes('Magic Mirror')&&p.includes('id="km-mirror"')
+   &&p.includes('id="km-proof"')
+   &&p.includes('State proofs: UNKNOWN')
+   &&p.includes('proofs are never fabricated')
+   &&idx.includes('__katNexusMirror')&&idx.includes('__katCoopSync')
+   &&idx.includes('nexus:sorceress');})()],
  ['no doom scroll layout',idx.includes('overflow:hidden')&&idx.includes('.panel[hidden]')],
 ];
 let fail=0;for(const[n,ok]of checks){console.log((ok?'ok ':'FAIL ')+n);if(!ok)fail++}

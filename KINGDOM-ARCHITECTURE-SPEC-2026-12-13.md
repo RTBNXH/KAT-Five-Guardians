@@ -62,7 +62,7 @@ authority is human multi-sig only (§3).
 | **Armorer** | FORGE | right arm | Creation readiness: etch/inscribe availability, fee/status presentation, capability vs authorization state. Watches the forge; does not create UTXOs or set block throughput (node/miner layer). | Forge tab, Kingdom card |
 | **Warden** | SENTINEL | left arm | Mempool defense watch: depth, fee pressure, anomaly level (regtest-calibrated thresholds), battle-state trigger telemetry. Visualizes defense state; does not enforce consensus or execute quarantine. | Mempool tab, battle banner, Kingdom card |
 | **Herald** | PULSE | torso | Propagation heartbeat: block height/interval, tip freshness, sync honesty, stale detection. Announces chain rhythm; does not reroute mempool traffic. | Overview/Command, Kingdom card |
-| **Archivist** | NEXUS | hips & legs | Indexer & provenance: KATORDINALS/KAT Runes registry reachability, inscription/rune history, parent+mint provenance, telemetry records. Queries and records; does not write chain state. | Indexer tabs, detail pages, Kingdom card |
+| **Sorceress** | NEXUS | hips & legs | Central beacon of truth: governs explorer/indexer, sole provider of immutable state proofs, parent+mint provenance (see `NEXUS-SORCERESS-SPEC-2026-12-13.md`). Broadcasts proofs; executes no transactions, writes no chain state. | Indexer tabs, detail pages, Kingdom card + magic mirror |
 | **Monarch** | SOVEREIGN | head | Coordination & command view: explorer overview, five-ministry roll-up, Katordi fusion presentation, reports to the King. Commands the *view*; does not control finality or the fusion reflex at consensus level. | Explorer tab, Command, Kingdom card |
 
 Ministry rules:
@@ -188,7 +188,7 @@ Generated into `website/index.html` by `tools/build-website.mjs`
 `docs/` and the lite single-file copy:
 
 - **Kingdom tab** (`#kingdom`): five ministry cards (Armorer, Warden,
-  Herald, Archivist, Monarch) with watch domain, non-consensus
+  Herald, Sorceress, Monarch) with watch domain, non-consensus
   boundary line, and live status line per ministry; each card routes
   to its protocol tab.
 - **Telemetry mesh strip:** gateway state, node stress (mempool depth
@@ -198,24 +198,38 @@ Generated into `website/index.html` by `tools/build-website.mjs`
   balances, addresses, or actions.
 - **Governance strip:** King supreme, Princess reserved, reporting
   chain — mirroring Command.
-- **Childhood-concept slot:** see §6.
+- **Nexus magic mirror + Co-Op Formation:** see §6 and
+  `NEXUS-SORCERESS-SPEC-2026-12-13.md`.
 
-## 6. Open slot — DeWayn's childhood concept (RESERVED)
+## 6. Childhood concept — Co-Op Formation + Three-Tier Vault (woven in)
 
-> **OPEN SLOT — awaiting DeWayn's concept. Do not invent.**
->
-> DeWayn flagged (2026-12-13) a childhood concept to fold into the
-> ministry map or portal telemetry view — possibly a classic 80s/90s
-> arcade mechanic, a team-up dynamic, or a structural rule from his
-> early days. The slot is reserved in this spec and shown in the
-> portal Kingdom view as an open, labeled placeholder. When DeWayn
-> drops the concept, it gets woven into the ministry map / telemetry
-> view here and the placeholder is replaced — by his words, not by
-> invention.
+DeWayn dropped the concept 2026-12-13; the open slot is filled by his
+words, not invention:
+
+- **Co-Op Formation (back-to-back sync).** Guardians hold the
+  perimeter (SENTINEL anomaly watch); Scribes/Indexers hold proof
+  parity (Nexus state proofs). Both green **simultaneously** triggers
+  the **Co-Op Sync State**: magic mirror turns gold/cyan and the
+  treasury blueprint is illuminated for review. Either anomaly or
+  out-of-sync locks the treasury view in **stasis** (dimmed,
+  `STASIS_LOCKED`). Implemented in the Kingdom view
+  (`window.__katCoopSync`): Guardians green requires NOMINAL level,
+  no battle state, and fresh gateway telemetry; Scribes green
+  requires verified proof parity (`__katProofParity`, set only by a
+  future identity-verified bridge). **Sync can never claim green on
+  UNKNOWN** — without a gateway the state is `UNKNOWN` and the
+  treasury view stays stasis-locked. Illumination is for *review*
+  only; treasury remains design-only, no signing path opens.
+- **Three-Tier Vault.** Tier 1 **Consensus Floor** — untouched
+  bedrock (chain/node layer, outside-audit gated). Tier 2 **Nexus
+  Sorceress Scrying Portal** — one-way glass: telemetry/read-only
+  bridge, proofs flow out, nothing writes in. Tier 3 **Treasury
+  Chamber** — design-only, air-gapped (§3). The tiers map to the
+  locked boundaries: consensus untouched, read-only first, treasury
+  design-only.
 
 ## 7. Open decisions (DeWayn's, untouched by this spec)
 
-- Childhood concept (§6) — content and where it binds.
 - Treasury: signer set, m-of-n threshold, addresses, drip limits,
   premine/60-40 reconciliation.
 - Gateway hosting authorization + target host (telemetry mesh go-live).

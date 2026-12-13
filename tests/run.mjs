@@ -917,14 +917,16 @@ t('threshold calibration defaults match harness optimum',()=>{
 
 t('kingdom spec: ministries non-consensus, treasury design-only, open slot',()=>{
   const spec=readFileSync(new URL('../KINGDOM-ARCHITECTURE-SPEC-2026-12-13.md',import.meta.url),'utf8');
-  for(const m of['Armorer','Warden','Herald','Archivist','Monarch'])
+  for(const m of['Armorer','Warden','Herald','Sorceress','Monarch'])
     assert.ok(spec.includes(m),'ministry '+m);
   assert.ok(spec.includes('non-consensus monitoring arms'));
   assert.ok(spec.includes('zero overlap into treasury governance'));
   assert.ok(spec.includes('DESIGN ONLY')&&spec.includes('human multi-sig'));
   assert.ok(spec.includes('cannot access, alter, or deplete'));
   assert.ok(spec.includes('native UTXO')&&spec.includes('No external smart-contract'));
-  assert.ok(spec.includes('OPEN SLOT')&&spec.includes('Do not invent'));
+  assert.ok(spec.includes('Co-Op Formation')&&spec.includes('Three-Tier Vault'));
+  assert.ok(spec.includes('never claim green on'));
+  assert.ok(!spec.includes('Archivist'));
   assert.ok(spec.includes('Princess remains reserved'));
   assert.ok(!/kat1[a-z0-9]{20,}/.test(spec),'no treasury address in spec');
   const meta=JSON.parse(readFileSync(new URL('../data/guardians.json',import.meta.url),'utf8'));
@@ -937,17 +939,80 @@ t('portal kingdom telemetry JS mirrors battle state (DOM stub)',()=>{
   assert.ok(idx.includes('id="panel-kingdom"')&&idx.includes('["kingdom","Kingdom"]'));
   const script=idx.match(/BEGIN GENERATED KINGDOM MINISTRY TELEMETRY JS[\s\S]*?<script>([\s\S]*?)<\/script>/)[1];
   assert.ok(!script.includes('innerHTML'),'kingdom JS safe DOM');
-  const els={'km-mesh':{textContent:''},'km-sentinel':{textContent:''}};
+  const mkEl=()=>({textContent:'',hidden:false,
+    classList:{_s:new Set(),toggle(c,on){on?this._s.add(c):this._s.delete(c);},
+      contains(c){return this._s.has(c);}}});
+  const els={'km-mesh':mkEl(),'km-sentinel':mkEl(),'km-sync':mkEl(),
+    'km-proof':mkEl(),'km-tier1':mkEl(),'km-tier2':mkEl(),
+    'panel-kingdom':mkEl(),
+    'km-mirror':{width:640,height:300,getContext:()=>null}};
   const sandbox={console,setInterval:()=>0,
-    document:{getElementById:(id)=>els[id]||null},
-    window:{__katBattle:{battle:false,level:'UNKNOWN',depth:null,
+    document:{hidden:false,getElementById:(id)=>els[id]||null},
+    window:{matchMedia:()=>({matches:true}),
+      __katBattle:{battle:false,level:'UNKNOWN',depth:null,
       gateway:'UNKNOWN',source:'none',reason:'init'}}};
+  sandbox.window.window=sandbox.window;
+  sandbox.matchMedia=sandbox.window.matchMedia;
   vm.createContext(sandbox);vm.runInContext(script,sandbox);
   assert.ok(els['km-mesh'].textContent.includes('Gateway: UNKNOWN'));
   assert.ok(els['km-mesh'].textContent.includes('Consensus: untouched'));
   assert.equal(sandbox.window.__katKingdom.treasury,'DESIGN_ONLY');
-  assert.equal(sandbox.window.__katKingdom.childhoodConcept,'OPEN_SLOT');
+  assert.equal(sandbox.window.__katKingdom.childhoodConcept,'COOP_FORMATION');
+  assert.equal(sandbox.window.__katCoopSync.state,'UNKNOWN',
+    'sync never green on UNKNOWN');
+  assert.equal(sandbox.window.__katCoopSync.treasuryView,'STASIS_LOCKED');
+  assert.ok(els['km-tier1'].classList.contains('km-stasis'));
+  assert.equal(sandbox.window.__katNexusMirror.state,'UNKNOWN');
+  assert.equal(sandbox.window.__katNexusMirror.proofs,'UNKNOWN');
+  assert.ok(sandbox.window.__katNexusMirror.particles<=
+    sandbox.window.__katNexusMirror.cap);
+  assert.ok(els['km-proof'].textContent.includes('never fabricated'));
   assert.equal(sandbox.window.__katKingdom.consensusTouched,false);
   assert.equal(sandbox.window.__katKingdom.ministries.length,5);});
+
+t('nexus sorceress spec: sole proof provider, no execution, honest UNKNOWN',()=>{
+  const spec=readFileSync(new URL('../NEXUS-SORCERESS-SPEC-2026-12-13.md',import.meta.url),'utf8');
+  assert.ok(spec.includes('Sorceress'));
+  assert.ok(spec.includes('sole provider of immutable state proofs'));
+  assert.ok(spec.includes('beacon of truth')||spec.includes('beacon of'));
+  assert.ok(spec.includes('never executes transactions'));
+  assert.ok(spec.includes('one-way glass'));
+  assert.ok(spec.includes('Co-Op Formation'));
+  assert.ok(!/kat1[a-z0-9]{20,}/.test(spec),'no address in spec');});
+t('coop sync: both green syncs, anomaly/unknown stasis (DOM stub)',()=>{
+  const idx=readFileSync(new URL('../website/index.html',import.meta.url),'utf8');
+  const script=idx.match(/BEGIN GENERATED KINGDOM MINISTRY TELEMETRY JS[\s\S]*?<script>([\s\S]*?)<\/script>/)[1];
+  const run=(battle,parity)=>{
+    const mkEl=()=>({textContent:'',hidden:false,
+      classList:{_s:new Set(),toggle(c,on){on?this._s.add(c):this._s.delete(c);},
+        contains(c){return this._s.has(c);}}});
+    const els={'km-mesh':mkEl(),'km-sentinel':mkEl(),'km-sync':mkEl(),
+      'km-proof':mkEl(),'km-tier1':mkEl(),'km-tier2':mkEl(),
+      'panel-kingdom':mkEl(),
+      'km-mirror':{width:640,height:300,getContext:()=>null}};
+    const sandbox={console,setInterval:()=>0,
+      document:{hidden:false,getElementById:(id)=>els[id]||null},
+      window:{matchMedia:()=>({matches:true}),__katBattle:battle,
+        __katProofParity:parity}};
+    sandbox.matchMedia=sandbox.window.matchMedia;
+    vm.createContext(sandbox);vm.runInContext(script,sandbox);
+    return{sandbox,els};};
+  const green=run({battle:false,level:'NOMINAL',depth:3,
+    gateway:'LIVE-UNVERIFIED',source:'gateway',reason:'poll'},true);
+  assert.equal(green.sandbox.window.__katCoopSync.state,'SYNC');
+  assert.equal(green.sandbox.window.__katCoopSync.treasuryView,
+    'ILLUMINATED_FOR_REVIEW');
+  assert.ok(green.els['km-tier1'].classList.contains('km-lit'));
+  assert.equal(green.sandbox.window.__katNexusMirror.state,'CO-OP SYNC');
+  const noParity=run({battle:false,level:'NOMINAL',depth:3,
+    gateway:'LIVE-UNVERIFIED',source:'gateway',reason:'poll'},undefined);
+  assert.equal(noParity.sandbox.window.__katCoopSync.state,'STASIS',
+    'no proof parity = no sync');
+  const anomaly=run({battle:true,level:'CRITICAL',depth:2000,
+    gateway:'LIVE-UNVERIFIED',source:'gateway',reason:'spike'},true);
+  assert.equal(anomaly.sandbox.window.__katCoopSync.state,'STASIS');
+  assert.equal(anomaly.sandbox.window.__katNexusMirror.state,'CRITICAL');
+  assert.equal(anomaly.sandbox.window.__katNexusMirror.particles,90);});
+
 
 console.log(n+' tests passed');
