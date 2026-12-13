@@ -9,6 +9,7 @@ import{createProvenanceHandler,buildHistory}from'../src/provenance-bridge.js';
 import{fileIndexer,ordIndexer}from'../tools/bridge/provenance-server.mjs';
 import{runCalibration}from'../tools/calibrate-thresholds.mjs';
 import{GatewayPoller,DEFAULT_GATEWAY_CONFIG}from'../src/gateway.js';
+import{SovereignBridgePipeline,verifyExternalProof,stripExecutionPayload,detectConsensusAttempt}from'../src/sovereign-bridge.js';
 import{generateAudioSvg,presetNotes,AUDIO_SVG_CAP_BYTES}from'../src/audio-svg.js';
 import{refreshGuardians,sentinelAnomaly}from'../src/guardians.js';
 import{GOVERNANCE,governanceInvariants,allInvariantsHold,princessConfigProposal}from'../src/governance.js';
@@ -1013,6 +1014,103 @@ t('coop sync: both green syncs, anomaly/unknown stasis (DOM stub)',()=>{
   assert.equal(anomaly.sandbox.window.__katCoopSync.state,'STASIS');
   assert.equal(anomaly.sandbox.window.__katNexusMirror.state,'CRITICAL');
   assert.equal(anomaly.sandbox.window.__katNexusMirror.particles,90);});
+
+
+t('sovereign bridge spec: zero-trust, pipeline halt, no deployment',()=>{
+  const spec=readFileSync(new URL('../SOVEREIGN-BRIDGE-SPEC-2026-12-13.md',import.meta.url),'utf8');
+  assert.ok(spec.includes('untrusted observer'));
+  assert.ok(spec.includes('never parity'));
+  assert.ok(spec.includes('Zero external write-access'));
+  assert.ok(spec.includes('pipeline halt, never a chain halt'));
+  assert.ok(spec.includes('liquidity'));
+  assert.ok(!/kat1[a-z0-9]{20,}/.test(spec),'no address in spec');});
+t('bridge unverified never parity, metrics withheld',()=>{
+  const pipe=new SovereignBridgePipeline();
+  const r=pipe.ingest({chain:'ext',height:10,blockHash:'a'.repeat(64),
+    liquidity:999,latencyMs:5,congestion:0.1});
+  assert.equal(r.accepted,false);assert.equal(r.state,'UNVERIFIED');
+  assert.equal(r.metrics,null);
+  assert.equal(pipe.visualState().state,'UNVERIFIED');
+  assert.equal(pipe.visualState().metrics,null);
+  assert.equal(verifyExternalProof(null).state,'UNVERIFIED');
+  assert.equal(verifyExternalProof({chain:'ext',height:1,
+    blockHash:'zz'}).acknowledged,false);});
+t('bridge verified parity strips execution payloads',()=>{
+  const trusted={ext:{anchorHeight:10,anchorHash:'a'.repeat(64)}};
+  const pipe=new SovereignBridgePipeline({trusted});
+  const r=pipe.ingest({chain:'ext',height:10,blockHash:'a'.repeat(64),
+    liquidity:500,latencyMs:42,congestion:0.2,note:'drop me',
+    payload:{evil:true}});
+  assert.equal(r.accepted,true);assert.equal(r.state,'PARITY');
+  assert.ok(r.stripped.includes('note')&&r.stripped.includes('payload'));
+  assert.equal(pipe.visualState().hue,45,'gold parity');
+  assert.equal(pipe.visualState({coopSync:true}).state,'SYNC');
+  assert.equal(pipe.visualState({coopSync:true}).hue,187,'cyan sync');
+  const bad=pipe.ingest({chain:'ext',height:10,blockHash:'b'.repeat(64)});
+  assert.equal(bad.state,'UNVERIFIED');
+  assert.equal(bad.verificationStatus,'CONFLICTING');
+  const s=stripExecutionPayload({chain:'ext',tx:'raw',height:3});
+  assert.deepEqual(Object.keys(s.clean),['chain','height']);
+  assert.ok(s.stripped.includes('tx'));});
+t('bridge consensus attempt halts pipeline, not chain; latch+reset',()=>{
+  const trusted={ext:{anchorHeight:1,anchorHash:'c'.repeat(64)}};
+  const pipe=new SovereignBridgePipeline({trusted});
+  pipe.ingest({chain:'ext',height:1,blockHash:'c'.repeat(64),liquidity:1});
+  assert.equal(pipe.visualState().state,'PARITY');
+  const r=pipe.ingest({chain:'ext',height:2,blockHash:'d'.repeat(64),
+    alterConsensus:true});
+  assert.equal(r.state,'HALTED');assert.equal(r.consensusTouched,false);
+  assert.ok(r.alert.includes('pipeline halted'));
+  assert.ok(r.alert.includes('consensus/finality untouched'));
+  assert.equal(pipe.visualState().metrics,null,'telemetry dropped on halt');
+  const again=pipe.ingest({chain:'ext',height:2,blockHash:'d'.repeat(64)});
+  assert.equal(again.state,'HALTED','halt latches until operator reset');
+  assert.ok(detectConsensusAttempt({method:'POST'}));
+  assert.ok(detectConsensusAttempt({intent:'freeze finality'}));
+  assert.ok(detectConsensusAttempt({submitBlock:{}}));
+  assert.equal(detectConsensusAttempt({chain:'ext',height:1}),null);
+  pipe.reset();
+  assert.equal(pipe.visualState().state,'UNKNOWN');
+  const ok=pipe.ingest({chain:'ext',height:1,blockHash:'c'.repeat(64)});
+  assert.equal(ok.accepted,true,'ingest resumes after operator reset');});
+t('portal sovereign bridge visual honest UNKNOWN (DOM stub)',()=>{
+  const idx=readFileSync(new URL('../website/index.html',import.meta.url),'utf8');
+  const script=idx.match(/BEGIN GENERATED KINGDOM MINISTRY TELEMETRY JS[\s\S]*?<script>([\s\S]*?)<\/script>/)[1];
+  const run=(bridge,battle,parity)=>{
+    const mkEl=()=>({textContent:'',hidden:false,
+      classList:{_s:new Set(),toggle(c,on){on?this._s.add(c):this._s.delete(c);},
+        contains(c){return this._s.has(c);}}});
+    const els={'km-mesh':mkEl(),'km-sentinel':mkEl(),'km-sync':mkEl(),
+      'km-proof':mkEl(),'km-tier1':mkEl(),'km-tier2':mkEl(),
+      'km-bridge-status':mkEl(),'panel-kingdom':mkEl(),
+      'km-mirror':{width:640,height:300,getContext:()=>null},
+      'km-bridge':{width:640,height:180,getContext:()=>null}};
+    const sandbox={console,setInterval:()=>0,
+      document:{hidden:false,getElementById:(id)=>els[id]||null},
+      window:{matchMedia:()=>({matches:true}),__katBattle:battle,
+        __katBridge:bridge,__katProofParity:parity}};
+    sandbox.matchMedia=sandbox.window.matchMedia;
+    vm.createContext(sandbox);vm.runInContext(script,sandbox);
+    return{sandbox,els};};
+  const unknown=run(undefined,{battle:false,level:'UNKNOWN',depth:null,
+    gateway:'UNKNOWN',source:'none',reason:'init'},undefined);
+  assert.equal(unknown.sandbox.window.__katSovereignBridge.state,'UNKNOWN');
+  assert.equal(unknown.sandbox.window.__katSovereignBridge.metrics,null);
+  assert.equal(unknown.sandbox.window.__katSovereignBridge.writeAccess,'NONE');
+  assert.ok(unknown.els['km-bridge-status'].textContent.includes('never fabricated'));
+  assert.ok(unknown.els['km-bridge-status'].textContent.includes('unverified never parity'));
+  const parity=run({state:'PARITY',metrics:{liquidity:500,latencyMs:42,congestion:0.2}},
+    {battle:false,level:'NOMINAL',depth:3,gateway:'LIVE-UNVERIFIED',
+     source:'gateway',reason:'poll'},true);
+  assert.equal(parity.sandbox.window.__katSovereignBridge.state,'SYNC',
+    'parity + coop sync = cyan sync');
+  assert.equal(parity.sandbox.window.__katSovereignBridge.hue,187);
+  const halted=run({state:'HALTED',metrics:null},
+    {battle:false,level:'UNKNOWN',depth:null,gateway:'UNKNOWN',
+     source:'none',reason:'init'},undefined);
+  assert.equal(halted.sandbox.window.__katSovereignBridge.state,'HALTED');
+  assert.ok(halted.els['km-bridge-status'].textContent.includes('pipeline halted'));
+  assert.equal(halted.sandbox.window.__katSovereignBridge.consensusTouched,false);});
 
 
 console.log(n+' tests passed');

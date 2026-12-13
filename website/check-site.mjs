@@ -268,6 +268,14 @@ const checks=[
    &&p.includes('proofs are never fabricated')
    &&idx.includes('__katNexusMirror')&&idx.includes('__katCoopSync')
    &&idx.includes('nexus:sorceress');})()],
+ ['sovereign bridge zero-trust visual',(()=>{const p=idx.slice(idx.indexOf('id="panel-kingdom"'));
+   return p.includes('Sovereign')&&p.includes('id="km-bridge"')
+   &&p.includes('id="km-bridge-status"')
+   &&p.includes('liquidity/latency/congestion UNKNOWN')
+   &&p.includes('unverified never parity')
+   &&idx.includes('__katSovereignBridge')
+   &&idx.includes('writeAccess:"NONE"')
+   &&idx.includes('pipeline halted');})()],
  ['no doom scroll layout',idx.includes('overflow:hidden')&&idx.includes('.panel[hidden]')],
 ];
 let fail=0;for(const[n,ok]of checks){console.log((ok?'ok ':'FAIL ')+n);if(!ok)fail++}

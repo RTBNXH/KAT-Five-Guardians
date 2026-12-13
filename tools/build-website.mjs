@@ -1257,11 +1257,11 @@ const kingdomHtml = `<section class="panel" role="tabpanel" id="panel-kingdom" a
 <h2>Autonomous <span>Kingdom</span></h2>
 <p class="sub">Ministries report to the King — DeWayn Blaze, Pioneer &amp; Creator. They visualize/report; they never touch consensus, finality, or treasury. Princess: reserved, unassigned, inactive.</p>
 <div class="grid">
-<button type="button" class="card km-card" data-goto="forge" aria-label="FORGE — open forge"><h3>FORGE</h3><div class="role">ARMORER · RIGHT ARM</div><p>Creation readiness — etch/inscribe, fees.</p><p>No UTXO creation/throughput; node layer.</p><div class="km-status" id="km-forge">STATUS: UNKNOWN — no live gateway</div></button>
-<button type="button" class="card km-card" data-goto="mempool" aria-label="SENTINEL — open mempool"><h3>SENTINEL</h3><div class="role">WARDEN · LEFT ARM</div><p>Mempool defense — depth, fees, anomaly, battle telemetry.</p><p>Visualizes only; no enforcement/quarantine.</p><div class="km-status" id="km-sentinel">STATUS: UNKNOWN — no live gateway</div></button>
-<button type="button" class="card km-card" data-goto="overview" aria-label="PULSE — open overview"><h3>PULSE</h3><div class="role">HERALD · TORSO</div><p>Propagation — height, interval, tip freshness.</p><p>Announces rhythm only.</p><div class="km-status" id="km-pulse">STATUS: UNKNOWN — no live gateway</div></button>
-<button type="button" class="card km-card" data-goto="ordinals" aria-label="NEXUS — open ordinals"><h3>NEXUS</h3><div class="role">SORCERESS · HIPS &amp; LEGS</div><p>Beacon of truth — sole provider of immutable state proofs.</p><p>Broadcasts proofs; executes nothing, alters no consensus.</p><div class="km-status" id="km-nexus">STATUS: UNKNOWN — no live gateway</div></button>
-<button type="button" class="card km-card" data-goto="explorer" aria-label="SOVEREIGN — open explorer"><h3>SOVEREIGN</h3><div class="role">MONARCH · HEAD</div><p>Coordinates ministries, Explorer view, reports to King.</p><p>View only; never replaces the King.</p><div class="km-status" id="km-sovereign">STATUS: UNKNOWN — no live gateway</div></button>
+<button type="button" class="card km-card" data-goto="forge" aria-label="FORGE — open forge"><h3>FORGE</h3><div class="role">ARMORER · RIGHT ARM</div><p>Etch/inscribe readiness. Node layer creates UTXOs.</p><div class="km-status" id="km-forge">STATUS: UNKNOWN — no live gateway</div></button>
+<button type="button" class="card km-card" data-goto="mempool" aria-label="SENTINEL — open mempool"><h3>SENTINEL</h3><div class="role">WARDEN · LEFT ARM</div><p>Mempool depth/fees/anomaly. Visual only.</p><div class="km-status" id="km-sentinel">STATUS: UNKNOWN — no live gateway</div></button>
+<button type="button" class="card km-card" data-goto="overview" aria-label="PULSE — open overview"><h3>PULSE</h3><div class="role">HERALD · TORSO</div><p>Height, interval, tip freshness.</p><div class="km-status" id="km-pulse">STATUS: UNKNOWN — no live gateway</div></button>
+<button type="button" class="card km-card" data-goto="ordinals" aria-label="NEXUS — open ordinals"><h3>NEXUS</h3><div class="role">SORCERESS · HIPS &amp; LEGS</div><p>Beacon of truth — sole state-proof provider. Executes nothing.</p><div class="km-status" id="km-nexus">STATUS: UNKNOWN — no live gateway</div></button>
+<button type="button" class="card km-card" data-goto="explorer" aria-label="SOVEREIGN — open explorer"><h3>SOVEREIGN</h3><div class="role">MONARCH · HEAD</div><p>Bridge verification, Explorer; reports to King. View only.</p><div class="km-status" id="km-sovereign">STATUS: UNKNOWN — no live gateway</div></button>
 </div>
 <h2>Telemetry <span>Mesh</span></h2>
 <div class="mono" id="km-mesh" aria-live="polite">Gateway: UNKNOWN — public gateway not deployed yet.
@@ -1270,13 +1270,16 @@ Consensus: untouched — battle state is a visualizer only.</div>
 <h2>Nexus <span>Magic Mirror</span></h2>
 <canvas class="km-mirror" id="km-mirror" width="640" height="300" role="img" aria-label="Nexus magic mirror telemetry visualization"></canvas>
 <div class="mono" id="km-proof" aria-live="polite">State proofs: UNKNOWN — no live gateway; proofs are never fabricated.</div>
+<h2>Sovereign <span>Bridge</span></h2>
+<canvas class="km-mirror" id="km-bridge" width="640" height="180" role="img" aria-label="Sovereign bridge telemetry visualization"></canvas>
+<div class="mono" id="km-bridge-status" aria-live="polite">Bridge: UNKNOWN — no live bridge; liquidity/latency/congestion UNKNOWN, never fabricated. Zero-trust: unverified never parity.</div>
 <h2>Dual-Tier <span>Treasury</span></h2>
 <p class="sub">Design only — no wallet code, addresses, or transfers.</p>
 <div class="grid">
-<div class="card km-stasis" id="km-tier1"><h3>TIER 1 · CORE VAULT</h3><div class="role">CENTRAL MULTI-SIG · DESIGN ONLY</div><p>Core funds; human multi-sig required. No agent signs.</p></div>
-<div class="card km-stasis" id="km-tier2"><h3>TIER 2 · ALLOWANCE</h3><div class="role">OPERATIONAL WALLET · DESIGN ONLY</div><p>Bounded drips under drip limits. Allowance only — never Core.</p></div>
-<div class="card"><h3>CO-OP FORMATION</h3><div class="role">BACK-TO-BACK SYNC</div><p>Guardians perimeter/anomaly + Scribes proof parity. Both green = Co-Op Sync; else treasury view stasis-locked.</p><div class="km-status" id="km-sync">CO-OP SYNC: UNKNOWN</div></div>
-<div class="card"><h3>THREE-TIER VAULT</h3><div class="role">CONSENSUS · SCRYING · TREASURY</div><p>Tier 1 bedrock · Tier 2 one-way glass · Tier 3 design-only, air-gapped.</p></div>
+<div class="card km-stasis" id="km-tier1"><h3>TIER 1 · CORE VAULT</h3><div class="role">CENTRAL MULTI-SIG · DESIGN ONLY</div><p>Core funds; human multi-sig required.</p></div>
+<div class="card km-stasis" id="km-tier2"><h3>TIER 2 · ALLOWANCE</h3><div class="role">OPERATIONAL WALLET · DESIGN ONLY</div><p>Bounded drips, drip limits. Never Core.</p></div>
+<div class="card"><h3>CO-OP FORMATION</h3><div class="role">BACK-TO-BACK SYNC</div><p>Guardians + Scribes both green = Sync; else stasis-locked.</p><div class="km-status" id="km-sync">CO-OP SYNC: UNKNOWN</div></div>
+<div class="card"><h3>THREE-TIER VAULT</h3><div class="role">CONSENSUS · SCRYING · TREASURY</div><p>Bedrock · one-way glass · design-only.</p></div>
 </div>
 <p class="sub">Native UTXO only, no external smart contracts. Specs in repo.</p>
 </section>`;
@@ -1356,7 +1359,52 @@ function mirrorLoop(t){
  if(!reduced&&window.requestAnimationFrame)requestAnimationFrame(mirrorLoop);}
 drawMirror(0);
 if(!reduced&&window.requestAnimationFrame)requestAnimationFrame(mirrorLoop);
-setInterval(function(){if(reduced)drawMirror(0);},2000);
+setInterval(function(){if(reduced){drawMirror(0);drawBridge(0);}},2000);
+/* Sovereign bridge visual: zero-trust, read-only. Only verified
+   telemetry (window.__katBridge, set by a future verified pipeline)
+   shows metrics; UNKNOWN/UNVERIFIED never parity. Gold parity,
+   cyan sync (same Co-Op state as mirror). Halt = pipeline halt. */
+var bcv=document.getElementById("km-bridge"),
+ bs=document.getElementById("km-bridge-status");
+var bx=bcv&&bcv.getContext?bcv.getContext("2d"):null;
+function drawBridge(t){
+ var br=window.__katBridge||{state:"UNKNOWN",metrics:null};
+ var syncOn=window.__katCoopSync&&window.__katCoopSync.state==="SYNC";
+ var st=br.state==="PARITY"&&syncOn?"SYNC":br.state;
+ var hue=st==="SYNC"?187:st==="PARITY"?45:st==="CONGESTED"?38:
+  st==="HALTED"?352:174;
+ var m=st==="PARITY"||st==="SYNC"||st==="CONGESTED"?br.metrics:null;
+ if(bs)bs.textContent="Bridge: "+st+" — "+
+  (st==="HALTED"?"pipeline halted, alert latched; chain consensus/finality untouched":
+   m?"liquidity "+(m.liquidity==null?"UNKNOWN":m.liquidity)+
+    " · latency "+(m.latencyMs==null?"UNKNOWN":m.latencyMs+"ms")+
+    " · congestion "+(m.congestion==null?"UNKNOWN":m.congestion):
+   "no live bridge; liquidity/latency/congestion UNKNOWN, never fabricated")+
+  "\nZero-trust observer: unverified never parity · read-only, zero external write-access.";
+ window.__katSovereignBridge={state:st,hue:hue,metrics:m,cap:60,
+  consensusTouched:false,visualOnly:true,writeAccess:"NONE"};
+ if(!bx)return;
+ var W=bcv.width,H=bcv.height,g=bx.createLinearGradient(0,0,W,0);
+ g.addColorStop(0,"#050607");
+ g.addColorStop(.5,"hsl("+hue+",80%,"+(m?22:10)+"%)");
+ g.addColorStop(1,"#050607");bx.fillStyle=g;bx.fillRect(0,0,W,H);
+ bx.strokeStyle="hsla("+hue+",90%,65%,.6)";bx.lineWidth=2;
+ for(var j=0;j<3;j++){bx.beginPath();
+  bx.moveTo(20,H/2+(j-1)*34);
+  bx.quadraticCurveTo(W/2,H/2+(j-1)*70,W-20,H/2+(j-1)*34);bx.stroke();}
+ var n=m?60:12;
+ for(var i2=0;i2<n;i2++){var q=P[i2%90],
+  x=((q[0]+(t||0)*.00003*(m?1:.3)*q[3])%1)*W;
+  bx.fillStyle="hsla("+hue+",95%,"+(55+q[3]*20)+"%,.7)";
+  bx.beginPath();bx.arc(x,H/2+Math.sin(q[0]*9+j)*40,q[2],0,7);bx.fill();}
+ bx.fillStyle="hsla("+hue+",95%,80%,.9)";
+ bx.font="700 15px ui-monospace,monospace";bx.textAlign="center";
+ bx.fillText("SOVEREIGN · BRIDGE · "+st,W/2,H-12);}
+drawBridge(0);
+if(!reduced&&window.requestAnimationFrame)
+ (function bridgeLoop(t){var panel=document.getElementById("panel-kingdom");
+  if(!document.hidden&&panel&&!panel.hidden)drawBridge(t);
+  requestAnimationFrame(bridgeLoop);})(0);
 })();
 `;
 
@@ -1432,7 +1480,7 @@ spliceGenerated('KAT EMBLEM BOOT', bootHtml, '<body>');
 {
   const begin = '<!-- BEGIN GENERATED NATIVE LION VIEWER JS — via tools/build-website.mjs; do not hand-edit -->';
   const end = '<!-- END GENERATED NATIVE LION VIEWER JS -->';
-  const wrapped = `${begin}\n<script>${stripComments(viewerJs)}</script>\n${end}\n`;
+  const wrapped = `${begin}\n<script>${stripComments(viewerJs).replace(/\n\s*/g,'')}</script>\n${end}\n`;
   const b = html.indexOf(begin), e = html.indexOf(end);
   if (b >= 0 && e > b) {
     html = html.slice(0, b) + wrapped + html.slice(e + end.length).replace(/^\n/, '');
@@ -1443,13 +1491,13 @@ spliceGenerated('KAT EMBLEM BOOT', bootHtml, '<body>');
   }
 }
 
-spliceGenerated('KAT EMBLEM BOOT JS', `<script>${stripComments(bootJs)}</script>`, '</body>');
+spliceGenerated('KAT EMBLEM BOOT JS', `<script>${stripComments(bootJs).replace(/\n\s*/g,'')}</script>`, '</body>');
 spliceGenerated('INSCRIPTION RUNE DETAIL', detailHtml, '</body>');
-spliceGenerated('INSCRIPTION RUNE DETAIL JS', `<script>${stripComments(detailJs)}</script>`, '</body>');
+spliceGenerated('INSCRIPTION RUNE DETAIL JS', `<script>${stripComments(detailJs).replace(/\n\s*/g,'')}</script>`, '</body>');
 spliceGenerated('KAT BATTLE STATE', battleHtml, '</body>');
-spliceGenerated('KAT BATTLE STATE JS', `<script>${stripComments(battleJs)}</script>`, '</body>');
+spliceGenerated('KAT BATTLE STATE JS', `<script>${stripComments(battleJs).replace(/\n\s*/g,'')}</script>`, '</body>');
 spliceGenerated('KINGDOM MINISTRY TELEMETRY', kingdomHtml, '</main>');
-spliceGenerated('KINGDOM MINISTRY TELEMETRY JS', `<script>${stripComments(kingdomJs)}</script>`, '</body>');
+spliceGenerated('KINGDOM MINISTRY TELEMETRY JS', `<script>${stripComments(kingdomJs).replace(/\n\s*/g,'')}</script>`, '</body>');
 /* Kingdom tab registration (idempotent): panel is generated above;
    the hand-written TABS table gains the entry exactly once. */
 if (!html.includes('["kingdom","Kingdom"]')) {
