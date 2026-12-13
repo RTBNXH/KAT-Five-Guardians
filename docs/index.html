@@ -1,5 +1,5 @@
 <!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data:; frame-src 'none'; connect-src 'self' https:; base-uri 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data:; frame-src 'none'; connect-src 'self' https:; object-src 'none'; form-action 'self'; base-uri 'none'">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="description" content="8IE8IE Engine — 8IE8IE portal home for KAT Five Guardians and Katordi. Explorer, mempool, ordinals, runes, inscriptions, Forge etcher, marketplace, Royal Command Center. RTBNXH.">
 <title>8IE8IE Engine — KAT Five Guardians · Katordi · RTBNXH</title>
@@ -1654,8 +1654,8 @@ document.querySelectorAll("form[data-lookup]").forEach(function(f){
   if(typeof KAT_GATEWAY!=="undefined"&&KAT_GATEWAY){
     try{
       var u=new URL(KAT_GATEWAY);
-      if(u.protocol==="https:"){
-        fetch(KAT_GATEWAY.replace(/\/$/,"")+"/api/mempool",{signal:AbortSignal.timeout(8000)})
+      if(u.protocol==="https:"&&!/^(localhost|127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|\[?::1)/.test(u.hostname)){
+        fetch(KAT_GATEWAY.replace(/\/$/,"")+"/api/mempool",{signal:AbortSignal.timeout(8000),credentials:"omit",referrerPolicy:"no-referrer"})
           .then(function(r){if(!r.ok)throw new Error("http");return r.json();})
           .then(function(d){
             var total=(typeof d.total==="number")?d.total:null;
@@ -1742,7 +1742,7 @@ document.querySelectorAll("form[data-lookup]").forEach(function(f){
     var u=new URL(KAT_GATEWAY);
     if(u.protocol!=="https:"){el.textContent="Guardian status: UNKNOWN — gateway config rejected (HTTPS required).";return;}
   }catch(err){el.textContent="Guardian status: UNKNOWN — gateway config invalid.";return;}
-  fetch(KAT_GATEWAY.replace(/\/$/,"")+"/health",{signal:AbortSignal.timeout(8000)})
+  fetch(KAT_GATEWAY.replace(/\/$/,"")+"/health",{signal:AbortSignal.timeout(8000),credentials:"omit",referrerPolicy:"no-referrer"})
     .then(function(r){if(!r.ok)throw new Error("http "+r.status);return r.json();})
     .then(function(d){
       el.textContent="Gateway reachable. Network identity still requires genesis verification before any VERIFIED claim. Chains reported: "+

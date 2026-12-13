@@ -519,13 +519,13 @@ t('2D fallback renders lions when WebGL unavailable/throws (DOM stub)',()=>{
     const sandbox={console,URLSearchParams,devicePixelRatio:2,
       innerWidth:390,innerHeight:700,location:{search:'',hash:''},
       document:{getElementById:id=>els[id],
-        createElement:tag=>el(tag==='canvas'?'c2d':'btn')},
+        createElement:tag=>el(tag==='canvas'?'c2d':'btn'),createTextNode:t=>({textContent:t})},
       addEventListener(){},requestAnimationFrame:f=>{raf=f;}};
     sandbox.window=sandbox;sandbox.globalThis=sandbox;
     vm.createContext(sandbox);vm.runInContext(script,sandbox);
     assert.equal(els.st.textContent,
       '2D fallback — WebGL unavailable in this browser',mode+': status, not blank');
-    assert.ok(els.chips.innerHTML.includes('FORGE'),mode+': UI chips rendered');
+    assert.ok(JSON.stringify(els.chips.children.map(c=>c.children.map(x=>x.textContent))).includes('FORGE'),mode+': UI chips rendered safe DOM');
     let cb=raf;cb(1000);
     els.fuse.onclick();cb=raf;cb(1050);cb=raf;cb(1100);
     assert.ok(/ASSEMBLING|p=0\.0[1-9]/.test(els.st.textContent),
@@ -628,4 +628,15 @@ t('inscription/rune detail + preview/content routes (DOM stub)',()=>{
   assert.ok(text().includes('UNKNOWN')&&text().includes('Nothing')===false,
     'unknown detail honest');
   assert.ok(sandbox.__detailEntries['lion-sovereign'],'lion entries generated');});
+
+t('security audit 2026-12-12: prototype CSP/no-innerHTML/postMessage origin, portal no CDN autoload',()=>{
+  const proto=readFileSync(new URL('../prototype-v2.1.html',import.meta.url),'utf8');
+  assert.ok(proto.includes("default-src 'none'"),'prototype CSP');
+  assert.ok(!proto.includes('innerHTML'),'prototype no innerHTML sink');
+  assert.ok(proto.includes('e.origin!==location.origin'),'postMessage origin check');
+  const portal=readFileSync(new URL('../portal/index.html',import.meta.url),'utf8');
+  assert.ok(!portal.includes('loadBabylonTierC();\nrefresh')&&portal.includes('NOT auto-loaded'),'babylon not auto-loaded');
+  const idx=readFileSync(new URL('../website/index.html',import.meta.url),'utf8');
+  assert.ok(!/ghp_[A-Za-z0-9]|github_pat_|-----BEGIN/.test(idx),'no secrets in portal');
+});
 console.log(n+' tests passed');

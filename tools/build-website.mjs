@@ -1105,6 +1105,15 @@ spliceGenerated('INSCRIPTION RUNE DETAIL JS', `<script>${detailJs}</script>`, '<
 /* No frames at all now: CSP forbids them outright. */
 html = html.replace("frame-src 'self' about:;", "frame-src 'none';")
            .replace("frame-src 'self';", "frame-src 'none';");
+/* Security hardening (audit 2026-12-12), generated so rebuilds keep it:
+   CSP object/form lockdown; gateway fetch rejects private hosts and
+   sends no credentials/referrer (operator-configured HTTPS only). */
+html = html.replace("connect-src 'self' https:; base-uri 'none'",
+                    "connect-src 'self' https:; object-src 'none'; form-action 'self'; base-uri 'none'");
+html = html.split('if(u.protocol==="https:"){').join(
+  'if(u.protocol==="https:"&&!/^(localhost|127\\.|10\\.|192\\.168\\.|172\\.(1[6-9]|2\\d|3[01])\\.|\\[?::1)/.test(u.hostname)){');
+html = html.split('{signal:AbortSignal.timeout(8000)}').join(
+  '{signal:AbortSignal.timeout(8000),credentials:"omit",referrerPolicy:"no-referrer"}');
 
 if (/<iframe[\s>]/.test(html) || html.includes('srcdoc=')) {
   throw new Error('iframe/srcdoc still present after native viewer splice; refusing to write');

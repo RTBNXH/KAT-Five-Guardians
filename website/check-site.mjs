@@ -229,6 +229,10 @@ const checks=[
    &&idx.includes('data-detail-view')],
  ['detail safe dom no innerhtml',(()=>{const d=idx.slice(idx.indexOf('BEGIN GENERATED INSCRIPTION RUNE DETAIL JS'));
    return d.includes('createElement')&&d.includes('textContent')&&!d.includes('innerHTML');})()],
+ ['security csp lockdown',idx.includes("object-src 'none'")&&idx.includes("form-action 'self'")&&idx.includes("frame-src 'none'")&&idx.includes("base-uri 'none'")],
+ ['security gateway private reject + omit',idx.includes('credentials:"omit"')&&idx.includes('referrerPolicy:"no-referrer"')&&idx.includes('192\\.168')],
+ ['security no eval/write/trackers',!idx.includes('eval(')&&!idx.includes('document.write')&&!idx.includes('google-analytics')&&!idx.includes('gtag')],
+ ['security no secrets',!/ghp_[A-Za-z0-9]|github_pat_|AKIA[0-9A-Z]{16}|-----BEGIN/.test(idx)],
  ['no doom scroll layout',idx.includes('overflow:hidden')&&idx.includes('.panel[hidden]')],
 ];
 let fail=0;for(const[n,ok]of checks){console.log((ok?'ok ':'FAIL ')+n);if(!ok)fail++}

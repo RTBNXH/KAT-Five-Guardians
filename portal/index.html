@@ -123,7 +123,7 @@ async function loadBabylonTierC(){
   s.onload=()=>console.info('Babylon Tier C available; glTF lion assets pending DeWayn models');
   s.onerror=()=>console.warn('Babylon load failed; dimensional fallback active');
   document.head.appendChild(s);}
-render();requestAnimationFrame(frame);loadBabylonTierC();
+render();requestAnimationFrame(frame);/* Babylon Tier C NOT auto-loaded (audit 2026-12-12): external CDN script without SRI is supply-chain risk and currently unused; load only behind explicit user action + SRI when glTF models exist. */
 refreshGuardians(engine,adapter).then(render).catch(render);
 setInterval(()=>refreshGuardians(engine,adapter).then(render).catch(()=>{}),30000);
 </script></body></html>

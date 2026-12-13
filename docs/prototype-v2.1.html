@@ -1,5 +1,6 @@
 <!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8"><title>KAT Five Guardians: Fusion Prototype v2.1</title>
+<html lang="en"><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; base-uri 'none'; form-action 'none'"><title>KAT Five Guardians: Fusion Prototype v2.1</title>
 <meta name="claude:search" content="Interactive 3D prototype of five mechanical lion guardians (Forge, Sentinel, Pulse, Nexus, Sovereign) that fuse into Katordi, the combined guardian. Includes a fusion scrubber, mock ownership toggles and mock network-status visual states. Not a game; a viewer for the KAT blockchain guardian concept.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <style>
@@ -273,8 +274,7 @@ c.addEventListener('wheel',e=>{e.preventDefault();cam.d=Math.min(40,Math.max(5,c
 addEventListener('keydown',e=>{if(e.key=='ArrowLeft')cam.yaw-=.1;if(e.key=='ArrowRight')cam.yaw+=.1;if(e.key=='ArrowUp')cam.pit=Math.min(1.3,cam.pit+.05);if(e.key=='ArrowDown')cam.pit=Math.max(-.1,cam.pit-.05);if(e.key=='+')cam.d=Math.max(5,cam.d-1);if(e.key=='-')cam.d=Math.min(40,cam.d+1);if(e.key>='1'&&e.key<='5')pick(+e.key-1)});
 /* ---- UI ---- */
 function pick(i){sel=sel==i?-1:i;ui()}
-function ui(){$('chips').innerHTML=G.map((g,i)=>`<div class="chip${sel==i?' on':''}"><button data-i="${i}">${g.n}<br><small>${g.role} &rarr; ${g.part}</small></button><label><input type="checkbox" data-o="${i}"${owned[i]?' checked':''}> owned${owned[i]?'':' (unavailable)'}</label></div>`).join('');
-const e=elig();$('fuse').disabled=!e;$('sl').disabled=!e;$('wl').innerHTML='';}
+function ui(){var box=$('chips');box.textContent='';G.forEach(function(g,i){var d=document.createElement('div');d.className='chip'+(sel==i?' on':'');var b=document.createElement('button');b.setAttribute('data-i',i);b.textContent=g.n;var br=document.createElement('br');var sm=document.createElement('small');sm.textContent=g.role+' \u2192 '+g.part;b.appendChild(br);b.appendChild(sm);var lab=document.createElement('label');var cb=document.createElement('input');cb.type='checkbox';cb.setAttribute('data-o',i);cb.checked=!!owned[i];lab.appendChild(cb);lab.appendChild(document.createTextNode(' owned'+(owned[i]?'':' (unavailable)')));d.appendChild(b);d.appendChild(lab);box.appendChild(d);});var e=elig();$('fuse').disabled=!e;$('sl').disabled=!e;$('wl').textContent='';}
 $('chips').addEventListener('click',e=>{const b=e.target.closest('button[data-i]');if(b)pick(+b.dataset.i)});
 $('chips').addEventListener('change',e=>{const o=e.target.dataset.o;if(o!==undefined){owned[o]=e.target.checked?1:0;ui()}});
 $('fuse').onclick=()=>{if(elig())pT=1};$('rev').onclick=()=>{pT=0};
@@ -306,7 +306,7 @@ $('st').textContent=st+' | p='+p.toFixed(2)+' | WATCH: '+LBL[level]+(p>.9?'':' (
 function focus(id){var i=IDS.indexOf(id);if(i<0)return;sel=i;ui();}
 try{var q=new URLSearchParams(location.search).get('focus')||(location.hash.match(/focus=([a-z]+)/)||[])[1];
 var i=IDS.indexOf(q);if(i>=0)sel=i;}catch(e){}
-addEventListener('message',function(e){if(e.data&&e.data.type==='kat-focus')focus(e.data.id);});
+addEventListener('message',function(e){if(e.origin&&location.origin&&e.origin!==location.origin)return;if(e.data&&e.data.type==='kat-focus')focus(e.data.id);});
 })();
 /* END GENERATED FOCUS */
 /* BEGIN GENERATED 2D FALLBACK — from tools/build-prototype.mjs; do not hand-edit */

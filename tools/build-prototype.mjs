@@ -68,7 +68,7 @@ const FOCUS_BLOCK = FOCUS_BEGIN + `
 function focus(id){var i=IDS.indexOf(id);if(i<0)return;sel=i;ui();}
 try{var q=new URLSearchParams(location.search).get('focus')||(location.hash.match(/focus=([a-z]+)/)||[])[1];
 var i=IDS.indexOf(q);if(i>=0)sel=i;}catch(e){}
-addEventListener('message',function(e){if(e.data&&e.data.type==='kat-focus')focus(e.data.id);});
+addEventListener('message',function(e){if(e.origin&&location.origin&&e.origin!==location.origin)return;if(e.data&&e.data.type==='kat-focus')focus(e.data.id);});
 })();
 ` + FOCUS_END;
 {
@@ -298,6 +298,27 @@ function fallbackFrame(ts){
 /* v2.1: behavior changed (hardened loader), data did not. */
 out = out.replace('Fusion Prototype</title>', 'Fusion Prototype v2.1</title>');
 out = out.replace('&middot; prototype</b>', '&middot; prototype v2.1</b>');
+
+
+/* Security hardening (audit 2026-12-12), generated:
+   - CSP meta (none existed): no external anything.
+   - ui() innerHTML -> safe DOM: metadata name/role/part are free text;
+     interpolating them into innerHTML was an XSS sink if metadata were
+     ever attacker-controlled. Replaced with createElement/textContent. */
+{
+  const CSP = '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; script-src \'unsafe-inline\'; style-src \'unsafe-inline\'; img-src data:; connect-src \'none\'; base-uri \'none\'; form-action \'none\'">';
+  if (!out.includes('Content-Security-Policy')) {
+    const at = out.indexOf('<meta charset');
+    const end = at >= 0 ? out.indexOf('>', at) + 1 : out.indexOf('<head>') + 6;
+    if (end <= 0) throw new Error('head not found; cannot inject CSP');
+    out = out.slice(0, end) + '\n' + CSP + out.slice(end);
+  }
+  const UI_OLD = /function ui\(\)\{\$\('chips'\)\.innerHTML=[\s\S]*?\$\('wl'\)\.innerHTML='';\}/;
+  const UI_NEW = "function ui(){var box=$('chips');box.textContent='';G.forEach(function(g,i){var d=document.createElement('div');d.className='chip'+(sel==i?' on':'');var b=document.createElement('button');b.setAttribute('data-i',i);b.textContent=g.n;var br=document.createElement('br');var sm=document.createElement('small');sm.textContent=g.role+' \\u2192 '+g.part;b.appendChild(br);b.appendChild(sm);var lab=document.createElement('label');var cb=document.createElement('input');cb.type='checkbox';cb.setAttribute('data-o',i);cb.checked=!!owned[i];lab.appendChild(cb);lab.appendChild(document.createTextNode(' owned'+(owned[i]?'':' (unavailable)')));d.appendChild(b);d.appendChild(lab);box.appendChild(d);});var e=elig();$('fuse').disabled=!e;$('sl').disabled=!e;$('wl').textContent='';}";
+  if (UI_OLD.test(out)) out = out.replace(UI_OLD, UI_NEW);
+  else if (!out.includes("box.textContent='';G.forEach")) throw new Error('ui() not found; cannot harden innerHTML');
+  if (out.includes('innerHTML')) throw new Error('innerHTML remains in prototype output; refusing');
+}
 
 if (metaOf(out) !== metaBefore) throw new Error('embedded metadata JSON changed during build; refusing to write');
 writeFileSync(outputPath, out);
