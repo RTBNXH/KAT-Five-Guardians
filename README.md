@@ -62,3 +62,8 @@ Testnet faucet (simulation, portal More → Developer Tools; self-contained `src
 Multi-chain inventory (portal More → Assets; isolated full-view workspace,
 read-only, zero signing, per-chain Blob worker threads, honest UNKNOWN —
 no RPC configured): [MULTICHAIN-INVENTORY-2026-12-13.md](MULTICHAIN-INVENTORY-2026-12-13.md).
+
+Total-coverage readiness audit (2026-12-13): GO final sovereign threat
+simulation (local/regtest/model), NO-GO live/mainnet/store — BLOCKED gates
+explicit. See [READINESS-AUDIT-2026-12-13.md](READINESS-AUDIT-2026-12-13.md);
+cross-repo copy in `RTBNXH/KATORDINALS-WALLET`.
