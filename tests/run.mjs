@@ -11,6 +11,9 @@ import{runCalibration}from'../tools/calibrate-thresholds.mjs';
 import{GatewayPoller,DEFAULT_GATEWAY_CONFIG}from'../src/gateway.js';
 import{SovereignBridgePipeline,verifyExternalProof,stripExecutionPayload,detectConsensusAttempt}from'../src/sovereign-bridge.js';
 import{runAdversarialSimulation,renderReport}from'../tools/adversarial-simulation.mjs';
+import{PulseRelay,classifyPeerTraffic}from'../src/pulse-relay.js';
+import{ForgeMempool,classifyTx,requiredFeeRate}from'../src/forge-weighting.js';
+import{runMempoolResilienceSimulation,renderReport as renderMempoolReport}from'../tools/mempool-resilience-simulation.mjs';
 import{generateAudioSvg,presetNotes,AUDIO_SVG_CAP_BYTES}from'../src/audio-svg.js';
 import{refreshGuardians,sentinelAnomaly}from'../src/guardians.js';
 import{GOVERNANCE,governanceInvariants,allInvariantsHold,princessConfigProposal}from'../src/governance.js';
@@ -1170,5 +1173,97 @@ t('adversarial sim: deterministic + honest report',()=>{
     '../ADVERSARIAL-SIMULATION-2026-12-13.md',import.meta.url),'utf8');
   assert.equal(onDisk,md,'report on disk matches harness output');});
 
+
+t('pulse relay: drop over-throughput without proofs, throttle with proofs',()=>{
+  const flood={txCount:900,bytes:900*12000,totalOutputs:27000,
+    dustOutputs:27000,proofVerified:0};
+  assert.equal(classifyPeerTraffic(flood).action,'DROP');
+  const proven={...flood,proofVerified:900};
+  assert.equal(classifyPeerTraffic(proven).action,'THROTTLE',
+    'proof-carrying burst throttled, never dropped');
+  const unreported={txCount:900,bytes:900*12000};
+  const c=classifyPeerTraffic(unreported);
+  assert.equal(c.action,'DROP');
+  assert.equal(c.proofRatio,null,'absent proofs never invented');
+  assert.equal(c.dustRatio,null,'absent density never invented');
+  const calm={txCount:12,bytes:108000,totalOutputs:24,dustOutputs:0,
+    proofVerified:12};
+  assert.equal(classifyPeerTraffic(calm).action,'ALLOW');
+  // Adaptive tightening: same low-rate dust peer passes calm, drops
+  // under full stress (ceiling 240 -> 96 tx/min).
+  const sybil={txCount:100,bytes:100*12000,totalOutputs:3000,
+    dustOutputs:3000,proofVerified:0};
+  assert.equal(classifyPeerTraffic(sybil,1,undefined,0).action,'ALLOW');
+  assert.equal(classifyPeerTraffic(sybil,1,undefined,1).action,'DROP');
+  const relay=new PulseRelay();
+  assert.equal(relay.observe('p1',flood,{step:5}).action,'DROP');
+  const again=relay.observe('p1',calm,{step:6});
+  assert.equal(again.action,'DROP','drop latched, no self re-admission');
+  assert.equal(again.relayFraction,0);
+  relay.resetPeer('p1');
+  assert.equal(relay.observe('p1',calm,{step:7}).action,'ALLOW',
+    'operator reset re-admits');});
+t('forge weighting: tiers, cost-prohibitive dust, deferral not loss',()=>{
+  const dust={id:'d',feeRateSatPerByte:80,
+    outputsSat:Array(30).fill(500),nativeTransition:false};
+  const legit={id:'l',feeRateSatPerByte:15,outputsSat:[50000,30000],
+    nativeTransition:true,weightVerified:true};
+  assert.equal(classifyTx(legit).tierName,'verified-native');
+  assert.equal(classifyTx(dust).tierName,'dust');
+  assert.ok(classifyTx(dust).effectiveFeeRate<
+    classifyTx(legit).effectiveFeeRate,
+    'spiked raw dust fee ranks below honest native fee');
+  assert.equal(requiredFeeRate(legit,750),1,
+    'verified native priority admission at calm floor any depth');
+  assert.equal(requiredFeeRate(dust,750),200);
+  assert.ok(requiredFeeRate(dust,750)>80,
+    'dust cost-prohibitive vs attacker max raw fee');
+  assert.equal(requiredFeeRate(dust,1500),Infinity,
+    'dust closed out at critical depth');
+  const pool=new ForgeMempool({capacity:10});
+  const batch=[...Array(50)].map((_,i)=>({...dust,id:'d'+i}))
+    .concat([{...legit,id:'legit-1'}]);
+  const verdicts=pool.offer(batch);
+  assert.equal(verdicts.find(v=>v.id==='legit-1').verdict,'ADMITTED',
+    'legit takes reserved slot ahead of 50 dust txs');
+  const acct=pool.accounting();
+  assert.equal(acct.dataLoss,0);
+  assert.equal(acct.dropped,0);
+  assert.equal(acct.offered,acct.accounted);
+  const confirmed=pool.confirmBlock(1);
+  assert.equal(confirmed[0].id,'legit-1','legit confirms first');});
+t('mempool resilience: simultaneous spike+flood replay',()=>{
+  const r=runMempoolResilienceSimulation();
+  assert.equal(r.kind,'local-deterministic-simulation');
+  assert.equal(r.networkTouched,false);
+  assert.equal(r.consensusTouched,false);
+  assert.equal(r.summary.pulseShedsAttackers,true);
+  assert.equal(r.summary.forgeAbsorbsWithoutDataLoss,true);
+  assert.equal(r.summary.throughputMaintained,true);
+  assert.equal(r.summary.dustCostProhibitive,true);
+  assert.equal(r.metrics.floodPeersDropped,6);
+  assert.equal(r.metrics.floodPeersDroppedAtStep,5,
+    'flood peers dropped at first attack step');
+  assert.equal(r.metrics.sybilPeersDropped,40,
+    'adaptive tightening sheds low-rate dust peers under stress');
+  assert.equal(r.metrics.legitConfirmedPct,100);
+  assert.equal(r.metrics.dataLoss,0);
+  assert.equal(r.metrics.legitThroughputPerMinDuringAttack,
+    r.metrics.legitBaselinePerMin);
+  assert.ok(r.metrics.counterfactualFifoLegitConfirmedPct<50,
+    'no-defense FIFO starves legit traffic in same window');
+  assert.ok(r.metrics.dustRequiredFeeAtBusyDepth>
+    r.metrics.attackerMaxRawFee);});
+t('mempool resilience: deterministic + honest report',()=>{
+  assert.deepEqual(runMempoolResilienceSimulation(),
+    runMempoolResilienceSimulation());
+  const md=renderMempoolReport(runMempoolResilienceSimulation());
+  assert.ok(md.includes('Not live-network proof'));
+  assert.ok(md.includes('## Spec'));
+  assert.ok(md.includes('drop immediately'));
+  const onDisk=readFileSync(new URL(
+    '../MEMPOOL-RESILIENCE-SIMULATION-2026-12-13.md',
+    import.meta.url),'utf8');
+  assert.equal(onDisk,md,'report on disk matches harness output');});
 
 console.log(n+' tests passed');
