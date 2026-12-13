@@ -24,6 +24,8 @@ import{generateAudioSvg,presetNotes,AUDIO_SVG_CAP_BYTES}from'../src/audio-svg.js
 import{refreshGuardians,sentinelAnomaly}from'../src/guardians.js';
 import{buildDaemonConfig,generateRpcAuth,createGuardianIpc,createSimulatedDaemonTransport,createBroadcastGate,REGTEST_GENESIS_PARAMS}from'../src/daemon-binding.js';
 import{runDaemonBindingSimulation}from'../tools/daemon-regtest-init.mjs';
+import{GuardianNode,genesisBlock,makeBlock,replayChain}from'../src/state-recovery.js';
+import{runStateRecoveryChaosSimulation,renderReport as renderChaosReport}from'../tools/state-recovery-chaos-simulation.mjs';
 import{GOVERNANCE,governanceInvariants,allInvariantsHold,princessConfigProposal}from'../src/governance.js';
 import{makeReport,reportFromState,aggregateForKing}from'../src/reporting.js';
 import{readFileSync}from'node:fs';
@@ -1565,5 +1567,36 @@ await ta('guardian ipc + broadcast gate + telemetry',async()=>{
   assert.equal(gate.authorize({origin:'https://rtbnxh.github.io',kind:'state_mutation'}).ok,false,'operator auth required');});
 await ta('daemon binding simulation pass',async()=>{
   const r=await runDaemonBindingSimulation();assert.equal(r.pass,true,JSON.stringify(r));});
+t('state recovery replay identical + deviant quarantine latch',()=>{
+  let parent=genesisBlock();const blocks=[];
+  for(let i=0;i<12;i++){const b=makeBlock(parent,
+    [{id:'sr'+i,from:'forge',to:'nexus',amount:7}],'main');
+    blocks.push(b);parent=b;}
+  const full=replayChain(blocks);
+  const fromCp=replayChain(blocks,blocks[5]);
+  assert.equal(full.stateRoot,parent.stateRoot);
+  assert.equal(fromCp.stateRoot,full.stateRoot);
+  assert.equal(replayChain(blocks,
+    {...blocks[5],stateRoot:'b'.repeat(64)}).ok,false);
+  const node=new GuardianNode('sentinel');
+  for(const b of [...blocks].reverse())node.receive(b,'peer-honest');
+  assert.equal(node.tip.hash,parent.hash,'orphans drain to tip');
+  const good=makeBlock(parent,
+    [{id:'srx',from:'forge',to:'nexus',amount:1}],'main');
+  const v=node.receive({...good,stateRoot:'f'.repeat(64)},'peer-adv');
+  assert.equal(v.action,'REJECT_QUARANTINE');
+  assert.equal(node.halted,true);assert.ok(node.quarantined.has('peer-adv'));
+  assert.equal(node.nexusFlags.length,1);
+  assert.equal(node.operatorReset({}).ok,false);
+  assert.equal(node.operatorReset({operatorAuthorized:true,
+    resyncRoot:full.stateRoot,canonicalRoot:parent.stateRoot}).ok,true);});
+t('state recovery chaos criteria + deterministic + report match',()=>{
+  const r=runStateRecoveryChaosSimulation();
+  assert.equal(r.pass,true,JSON.stringify(r.criteria));
+  assert.equal(r.convergedEpisodes,r.episodes);
+  assert.deepEqual(runStateRecoveryChaosSimulation(),r);
+  assert.equal(readFileSync(new URL(
+    '../STATE-RECOVERY-CHAOS-2026-12-13.md',import.meta.url),'utf8'),
+    renderChaosReport(r));});
 
 console.log(n+' tests passed');
