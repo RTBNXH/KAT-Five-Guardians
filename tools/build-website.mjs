@@ -431,7 +431,7 @@ var bar=document.getElementById("kat-boot-bar");
 var reduced=window.matchMedia&&window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 var lines=["BOOTING KAT EMBLEM…","FORGE · SENTINEL · PULSE","NEXUS · SOVEREIGN","KATORDINALS INDEX READY","REGTEST PROOF · MAINNET NOT LIVE","GUARDIANS READY — TAP TO ENTER"];
 var step=0,entered=false;
-var behind=Array.prototype.slice.call(document.querySelectorAll("header,nav.tabs,main,.bottomnav,#more-menu,#faucet,#detail-overlay,#detail-full,#kat-battle"));
+var behind=Array.prototype.slice.call(document.querySelectorAll("header,nav.tabs,main,.bottomnav,#more-menu,#faucet,#inventory,#detail-overlay,#detail-full,#kat-battle"));
 behind.forEach(function(el){try{el.inert=true;}catch(e){}el.setAttribute("aria-hidden","true");});
 function tick(){
   if(entered)return;
@@ -1550,8 +1550,17 @@ const menuCss = `
 #faucet-link{display:inline-flex;align-items:center;min-height:44px}
 #faucet-addr{font-size:16px;min-height:44px}
 .bottomnav button,#more-menu button,#more-menu a,#faucet button{touch-action:manipulation}
-`;
-const faucetHtml = `<div id="more-menu" hidden role="menu" aria-label="More sections and developer tools"><h3 style="margin:4px 0 8px;font-size:13px;letter-spacing:.08em">MORE</h3><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px">${moreNav}</div><h3 style="margin:14px 0 8px;font-size:13px;letter-spacing:.08em">DEVELOPER TOOLS</h3><p style="margin:0;font-size:13px"><a href="#faucet" id="faucet-link" role="menuitem">Testnet Faucet (regtest/testnet only, simulation)</a></p></div><section id="faucet" hidden aria-label="Testnet faucet"><h3>Testnet Faucet — developer</h3><p>Deterministic simulation. No real funds, no mainnet, nothing broadcast. Dedicated multi-input vault model, supply-capped, rate-limited, fail-closed on exhaustion.</p><div class="kw-row"><label>Address <input id="faucet-addr" autocomplete="off" placeholder="kat1..."></label><button type="button" class="btn hot" id="faucet-btn">Request test drip</button><button type="button" class="btn" id="faucet-close">Close</button></div><div id="faucet-status" aria-live="polite">Faucet: SIMULATION — vault 1,000,000 sat cap, drip 10,000 sat.</div></section>`;
+/* Multi-chain inventory: isolated full-view workspace replacing the
+   dashboard frame (own scroll, above nav/menu, below detail/boot). */
+#inventory{position:fixed;inset:0;z-index:8700;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:calc(16px + env(safe-area-inset-top)) 16px calc(24px + env(safe-area-inset-bottom));background:#050203}
+#inventory[hidden]{display:none}
+#inventory button{min-height:44px;touch-action:manipulation}
+.inv-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-top:12px}
+.inv-card{border:1px solid #5c1119;border-radius:14px;padding:12px;background:rgba(20,4,6,.9)}
+.inv-card h4{margin:0 0 4px;font-size:15px}
+.inv-card p{margin:2px 0;font-size:13px}
+`
+const faucetHtml = `<div id="more-menu" hidden role="menu" aria-label="More sections and developer tools"><h3 style="margin:4px 0 8px;font-size:13px;letter-spacing:.08em">MORE</h3><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px">${moreNav}</div><h3 style="margin:14px 0 8px;font-size:13px;letter-spacing:.08em">ASSETS</h3><p style="margin:0;font-size:13px"><a href="#inventory" id="inventory-link" role="menuitem">Multi-Chain Inventory (read-only)</a></p><h3 style="margin:14px 0 8px;font-size:13px;letter-spacing:.08em">DEVELOPER TOOLS</h3><p style="margin:0;font-size:13px"><a href="#faucet" id="faucet-link" role="menuitem">Testnet Faucet (regtest/testnet only, simulation)</a></p></div><section id="faucet" hidden aria-label="Testnet faucet"><h3>Testnet Faucet — developer</h3><p>Deterministic simulation. No real funds, no mainnet, nothing broadcast. Dedicated multi-input vault model, supply-capped, rate-limited, fail-closed on exhaustion.</p><div class="kw-row"><label>Address <input id="faucet-addr" autocomplete="off" placeholder="kat1..."></label><button type="button" class="btn hot" id="faucet-btn">Request test drip</button><button type="button" class="btn" id="faucet-close">Close</button></div><div id="faucet-status" aria-live="polite">Faucet: SIMULATION — vault 1,000,000 sat cap, drip 10,000 sat.</div></section>`;
 const faucetJs = `(function(){"use strict";
 /* More menu routing is wired independently of the faucet: a missing
    faucet element must never kill primary/secondary navigation. */
@@ -1610,6 +1619,84 @@ window.__katMoreMenu={open:function(){return !!menu&&!menu.hidden;},
  faucetOpen:function(){return !!p&&!p.hidden;},
  toggle:function(){setMenu(!!menu&&menu.hidden);},
  close:function(){setMenu(false);closeFaucet();},devTools:true};
+})();`;
+
+/* Multi-chain inventory workspace (More > Assets): isolated full view,
+   read-only, zero signing. Each chain queries in its own Blob worker
+   thread (domain-separated); no RPC is configured in this build, so
+   every chain honestly reports UNKNOWN — balances are never invented
+   and external-chain latency can never touch the main KAT ledger. */
+const inventoryChains = [
+  ['kat','KAT','KAT','KATORDINALS · KAT Runes'],
+  ['bitcoin','Bitcoin','BTC','Ordinals · Runes'],
+  ['litecoin','Litecoin','LTC','LiteScribe'],
+  ['fractal','Fractal Bitcoin','FB','Ordinals'],
+  ['dogecoin','Dogecoin','DOGE','Doginals'],
+  ['tezos','Tezos','XTZ','Objkt NFTs']];
+const inventoryHtml = `<section id="inventory" hidden aria-label="Multi-chain asset inventory"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><h3 style="margin:0">Multi-Chain Inventory</h3><span><button type="button" class="btn" id="inventory-refresh">Refresh (read-only)</button> <button type="button" class="btn hot" id="inventory-close">Back</button></span></div><p>READ-ONLY · ZERO SIGNING in this view. Each chain queries in an isolated worker thread; no RPC configured, no keys, balances UNKNOWN until a verified source is connected.</p><div class="inv-grid">${inventoryChains.map(([id,name,sym,proto])=>`<article class="inv-card" data-inv-chain="${id}"><h4>${name} (${sym})</h4><p>${proto}</p><p>Balance: UNKNOWN</p><p>Assets: UNKNOWN</p><p id="inv-status-${id}" aria-live="polite">Status: UNKNOWN — no RPC configured</p></article>`).join('')}</div></section>`;
+const inventoryJs = `(function(){"use strict";
+var view=document.getElementById("inventory"),link=document.getElementById("inventory-link"),
+ closeBtn=document.getElementById("inventory-close"),refreshBtn=document.getElementById("inventory-refresh"),
+ menu=document.getElementById("more-menu"),more=document.getElementById("nav-more");
+if(!view)return;
+var CHAINS=["kat","bitcoin","litecoin","fractal","dogecoin","tezos"],seq=0,open=false;
+function behind(){return Array.prototype.slice.call(
+ document.querySelectorAll("header,nav.tabs,main,.bottomnav"));}
+function setInert(v){behind().forEach(function(el){
+ try{el.inert=v;}catch(e){}});}
+function openView(){if(menu)menu.hidden=true;
+ if(more)more.setAttribute("aria-expanded","false");
+ view.hidden=false;open=true;setInert(true);
+ if(location.hash!=="#inventory")history.replaceState(null,"","#inventory");
+ if(closeBtn&&closeBtn.focus)closeBtn.focus({preventScroll:true});}
+function closeView(){if(!open)return;open=false;view.hidden=true;setInert(false);
+ var sel=document.querySelector("[role=tab][aria-selected=true]");
+ history.replaceState(null,"","#"+(sel?sel.id.replace("tab-",""):"overview"));
+ if(more&&more.focus)more.focus({preventScroll:true});}
+if(link)link.addEventListener("click",function(e){e.preventDefault();openView();});
+if(closeBtn)closeBtn.addEventListener("click",closeView);
+document.addEventListener("keydown",function(e){
+ if(e.key==="Escape"&&open)closeView();});
+window.addEventListener("hashchange",function(){
+ if(location.hash==="#inventory")openView();
+ else if(open){open=false;view.hidden=true;setInert(false);}});
+if(location.hash==="#inventory")openView();
+var WORKER_SRC="self.onmessage=function(e){var d=e.data||{};"+
+ "var ok=d.type==='inventory-query'&&d.readOnly===true&&d.signing===false&&"+
+ "['kat','bitcoin','litecoin','fractal','dogecoin','tezos'].indexOf(d.chain)>=0;"+
+ "self.postMessage({type:'inventory-result',chain:ok?d.chain:null,"+
+ "requestId:ok?d.requestId:null,status:'UNKNOWN',source:'simulation',"+
+ "reason:ok?'NO_RPC_CONFIGURED':'QUERY_REJECTED',readOnly:true,signing:false});};";
+function setStatus(chain,text){var el=document.getElementById("inv-status-"+chain);
+ if(el)el.textContent=text;}
+function queryChain(chain){var requestId="inv-"+(++seq)+"-"+chain;
+ return new Promise(function(resolve){var done=false,worker=null,url=null;
+  function finish(reason){if(done)return;done=true;
+   setStatus(chain,"Status: UNKNOWN — "+reason);
+   try{if(worker)worker.terminate();}catch(e){}
+   try{if(url&&URL.revokeObjectURL)URL.revokeObjectURL(url);}catch(e){}
+   resolve({chain:chain,status:"UNKNOWN",reason:reason,readOnly:true,signing:false});}
+  if(typeof Worker==="undefined"||typeof Blob==="undefined"||
+     !URL.createObjectURL)return finish("WORKER_UNAVAILABLE");
+  try{url=URL.createObjectURL(new Blob([WORKER_SRC],{type:"text/javascript"}));
+   worker=new Worker(url);}catch(e){return finish("WORKER_UNAVAILABLE");}
+  var timer=setTimeout(function(){finish("WORKER_TIMEOUT");},4000);
+  worker.onmessage=function(e){clearTimeout(timer);var d=e.data||{};
+   if(d.type!=="inventory-result"||d.chain!==chain||
+      d.requestId!==requestId||d.readOnly!==true||d.signing!==false)
+    return finish("RESPONSE_REJECTED");
+   if(d.status!=="UNKNOWN"||d.source!=="simulation")
+    return finish("UNVERIFIED_SOURCE");
+   finish(d.reason||"NO_RPC_CONFIGURED");};
+  worker.onerror=function(){clearTimeout(timer);finish("WORKER_ERROR");};
+  try{worker.postMessage({type:"inventory-query",chain:chain,
+   requestId:requestId,readOnly:true,signing:false});}
+  catch(e){clearTimeout(timer);finish("WORKER_ERROR");}});}
+function refresh(){return Promise.all(CHAINS.map(queryChain));}
+if(refreshBtn)refreshBtn.addEventListener("click",function(){refresh();});
+window.__katInventory={open:function(){return open;},readOnly:true,
+ signing:false,chains:CHAINS.slice(),refresh:refresh,
+ sign:function(){return{ok:false,code:"READ_ONLY_NO_SIGNING"};}};
 })();`;
 /* Generated output ships comment-free: single-file byte budget.
    Source comments above stay in this script for reviewers. */
@@ -1712,6 +1799,8 @@ if (!html.includes('id="nav-more" aria-haspopup')) {
     'id="nav-more" aria-haspopup="true" aria-expanded="false" aria-controls="more-menu"');
 }
 spliceGenerated('TESTNET FAUCET JS', `<script>${faucetJs}</script>`, '</body>');
+spliceGenerated('MULTICHAIN INVENTORY', inventoryHtml, '<nav class="bottomnav"');
+spliceGenerated('MULTICHAIN INVENTORY JS', `<script>${stripComments(inventoryJs).replace(/\n\s*/g,'')}</script>`, '</body>');
 /* Kingdom tab registration (idempotent): panel is generated above;
    the hand-written TABS table gains the entry exactly once. */
 if (!html.includes('["kingdom","Kingdom"]')) {
@@ -1729,7 +1818,11 @@ html = html.replace("frame-src 'self' about:;", "frame-src 'none';")
    CSP object/form lockdown; gateway fetch rejects private hosts and
    sends no credentials/referrer (operator-configured HTTPS only). */
 html = html.replace("connect-src 'self' https:; base-uri 'none'",
-                    "connect-src 'self' https:; object-src 'none'; form-action 'self'; base-uri 'none'");
+                    "connect-src 'self' https:; worker-src blob:; object-src 'none'; form-action 'self'; base-uri 'none'");
+/* Already-hardened builds: add worker-src for inventory Blob workers. */
+if (!html.includes("worker-src blob:"))
+  html = html.replace("connect-src 'self' https:; object-src 'none'",
+                      "connect-src 'self' https:; worker-src blob:; object-src 'none'");
 html = html.split('if(u.protocol==="https:"){').join(
   'if(u.protocol==="https:"&&!/^(localhost|127\\.|10\\.|192\\.168\\.|172\\.(1[6-9]|2\\d|3[01])\\.|\\[?::1)/.test(u.hostname)){');
 html = html.split('{signal:AbortSignal.timeout(8000)}').join(
@@ -1752,8 +1845,8 @@ if (/<iframe[\s>]/.test(html) || html.includes('srcdoc=')) {
   throw new Error('iframe/srcdoc still present after native viewer splice; refusing to write');
 }
 const bytes = Buffer.byteLength(html);
-if (bytes >= 270000) {
-  throw new Error(`index.html ${bytes} B exceeds 270 KB single-file target (post-freeze wallet+faucet+nav-regression wiring); refusing to write`);
+if (bytes >= 276000) {
+  throw new Error(`index.html ${bytes} B exceeds 276 KB single-file target (post-freeze wallet+faucet+nav+inventory wiring); refusing to write`);
 }
 writeFileSync(indexPath, html);
 /* Lite copy is byte-identical: the single file IS the portal. */

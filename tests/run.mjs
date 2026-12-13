@@ -38,6 +38,7 @@ const{loadMeta,PART_BINDING}=createRequire(import.meta.url)('../src/katordi-load
 import{TestnetFaucet,demoVaultUtxos,simulatedSigner,validateFaucetConfig}from'../src/faucet.js';
 import{runFaucetStress}from'../tools/faucet-stress.mjs';
 import{runUiNavigationChecks}from'./ui-navigation.mjs';
+import{INVENTORY_CHAINS,createInventoryCoordinator}from'../src/multichain-inventory.js';
 let n=0;const t=(name,fn)=>{fn();n++;console.log('ok',name);};
 const ta=async(name,fn)=>{await fn();n++;console.log('ok',name);};
 const healthyObs={ok:true,source:'test',observedAt:1000,lastSuccessfulUpdate:1000,networkId:'regtest'};
@@ -416,7 +417,7 @@ t('website lions native inline viewer (single-file mobile preview)',()=>{
   assert.ok(idx.includes('BEGIN GENERATED NATIVE LION VIEWER JS'),'viewer JS generated');
   assert.ok(idx.includes('BEGIN GENERATED INSCRIPTION NATIVE STATUS PANEL'),'inscription native panel generated');
   assert.ok(idx.includes("frame-src 'none'"),'CSP forbids frames outright');
-  assert.ok(Buffer.byteLength(idx)<270000,'index under 270 KB single-file target (post-freeze wallet+faucet+nav-regression): '+Buffer.byteLength(idx));
+  assert.ok(Buffer.byteLength(idx)<276000,'index under 276 KB single-file target (post-freeze wallet+faucet+nav+inventory): '+Buffer.byteLength(idx));
   assert.ok(idx.includes('BEGIN GENERATED KAT EMBLEM BOOT'),'emblem boot generated');
   assert.ok(idx.includes('TAP THE EMBLEM TO ENTER')&&idx.includes('kat-boot-enter'),'tap-to-enter plus fallback');
   assert.equal((idx.match(/data:image\/webp;base64,/g)||[]).length,1,'emblem embedded once');
@@ -1788,6 +1789,44 @@ t('testnet faucet vault supply rate replay exhaustion fail-closed',()=>{
   assert.ok(idx.includes('data-more-nav="kingdom"')&&idx.includes('__katMoreMenu'),'More menu diagnostic/dev grouping wired');
   const stress=runFaucetStress();assert.equal(stress.pass,true);
   assert.equal(stress.replayAccepted,0);assert.equal(stress.crashes,0);});
+
+
+await ta('multichain inventory worker isolation read-only unknown',async()=>{
+  assert.deepEqual(INVENTORY_CHAINS.map(c=>c.id),
+    ['kat','bitcoin','litecoin','fractal','dogecoin','tezos']);
+  const noWorker=createInventoryCoordinator();
+  assert.equal(noWorker.signing,false);
+  assert.equal(noWorker.sign().code,'READ_ONLY_NO_SIGNING');
+  assert.equal((await noWorker.queryChain('bitcoin')).reason,'WORKER_UNAVAILABLE');
+  assert.equal((await noWorker.queryChain('solana')).reason,'CHAIN_NOT_ALLOWED');
+  // Isolated channels: a hung litecoin worker times out UNKNOWN while
+  // the other five answer; a spoofed cross-chain response is rejected;
+  // a worker claiming a balance from an unverified source is rejected.
+  const factory=chain=>({terminated:false,
+    postMessage(msg){assert.equal(msg.readOnly,true);
+      assert.equal(msg.signing,false);
+      if(chain==='litecoin')return; // hung worker
+      const reply=chain==='dogecoin'
+        ?{type:'inventory-result',chain:'bitcoin',requestId:msg.requestId,
+          status:'UNKNOWN',source:'simulation',readOnly:true,signing:false}
+        :chain==='tezos'
+        ?{type:'inventory-result',chain,requestId:msg.requestId,
+          status:'OK',source:'rpc',readOnly:true,signing:false}
+        :{type:'inventory-result',chain,requestId:msg.requestId,
+          status:'UNKNOWN',source:'simulation',reason:'NO_RPC_CONFIGURED',
+          readOnly:true,signing:false};
+      setTimeout(()=>this.onmessage({data:reply}),1);},
+    terminate(){this.terminated=true;}});
+  const coord=createInventoryCoordinator({workerFactory:factory,timeoutMs:30});
+  const all=await coord.queryAll();
+  assert.equal(all.length,6);
+  assert.ok(all.every(r=>r.status==='UNKNOWN'&&r.balance==='UNKNOWN'
+    &&r.readOnly===true&&r.signing===false));
+  const byChain=Object.fromEntries(all.map(r=>[r.chain,r.reason]));
+  assert.equal(byChain.kat,'NO_RPC_CONFIGURED');
+  assert.equal(byChain.litecoin,'WORKER_TIMEOUT');
+  assert.equal(byChain.dogecoin,'RESPONSE_REJECTED');
+  assert.equal(byChain.tezos,'UNVERIFIED_SOURCE');});
 
 await ta('UI navigation regression: all primary/secondary/tertiary paths (DOM stub)',async()=>{
   const idx=readFileSync(new URL('../website/index.html',import.meta.url),'utf8');

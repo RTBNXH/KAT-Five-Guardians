@@ -58,3 +58,7 @@ NO-GO mainnet/store until BLOCKED live gates clear. See
 re-run `node tools/rc-super-stress.mjs`.
 
 Testnet faucet (simulation, portal More → Developer Tools; self-contained `src/faucet.js` in this repo, signing boundary in `RTBNXH/KATORDINALS-WALLET` — no separate faucet repo needed): [FAUCET-2026-12-13.md](FAUCET-2026-12-13.md); re-run `node tools/faucet-stress.mjs`.
+
+Multi-chain inventory (portal More → Assets; isolated full-view workspace,
+read-only, zero signing, per-chain Blob worker threads, honest UNKNOWN —
+no RPC configured): [MULTICHAIN-INVENTORY-2026-12-13.md](MULTICHAIN-INVENTORY-2026-12-13.md).

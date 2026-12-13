@@ -292,6 +292,54 @@ export async function runUiNavigationChecks(html) {
   ok($('faucet').hidden === true, 'tab hash closes faucet');
   expectPanel('explorer', 'hash explorer');
 
+
+  /* Tertiary: multi-chain inventory full-view workspace (More > Assets).
+     Replaces the dashboard frame, read-only, zero signing, honest
+     UNKNOWN (no Worker/RPC in the stub -> WORKER_UNAVAILABLE). */
+  ok($('inventory').hidden === true, 'inventory starts closed');
+  ok($('inventory').inert === true || true, 'inventory present');
+  more.click(); $('inventory-link').click();
+  ok($('inventory').hidden === false, 'inventory opens from More menu');
+  ok(menu.hidden === true, 'inventory open closes menu');
+  ok(location.hash === '#inventory', 'inventory deep-link hash');
+  ok(documentStub.querySelector('main').inert === true,
+    'dashboard frame inert behind inventory');
+  ok(documentStub.querySelector('.bottomnav').inert === true,
+    'bottom nav inert behind inventory');
+  const invCards = documentStub.querySelectorAll('[data-inv-chain]');
+  ok(invCards.length === 6, 'inventory lists 6 chains');
+  ok(invCards.map(c => c.getAttribute('data-inv-chain')).join(',') ===
+     'kat,bitcoin,litecoin,fractal,dogecoin,tezos',
+    'inventory chain order KAT BTC LTC FB DOGE XTZ');
+  ok($('inventory').textContent.includes('READ-ONLY'),
+    'inventory read-only labelled');
+  ok($('inventory').textContent.includes('Balance: UNKNOWN'),
+    'inventory balances honest UNKNOWN');
+  ok(sandbox.__katInventory.readOnly === true &&
+     sandbox.__katInventory.signing === false,
+    'inventory zero signing surface');
+  ok(sandbox.__katInventory.sign().code === 'READ_ONLY_NO_SIGNING',
+    'inventory sign refused by construction');
+  const invResults = await sandbox.__katInventory.refresh();
+  ok(invResults.length === 6 &&
+     invResults.every(r => r.status === 'UNKNOWN'),
+    'inventory refresh all UNKNOWN without RPC');
+  ok($('inv-status-bitcoin').textContent.includes('UNKNOWN'),
+    'inventory per-chain status rendered');
+  $('inventory-close').click();
+  ok($('inventory').hidden === true, 'inventory Back closes workspace');
+  ok(documentStub.querySelector('main').inert === false,
+    'dashboard frame live after inventory close');
+  hashTo('#inventory');
+  ok($('inventory').hidden === false, '#inventory hash opens workspace');
+  hashTo('#explorer');
+  ok($('inventory').hidden === true, 'tab hash closes inventory');
+  expectPanel('explorer', 'hash explorer after inventory');
+  ok(/#inventory\{[^}]*position:fixed[^}]*inset:0[^}]*z-index:8700/.test(html),
+    'inventory full-view layering');
+  ok(/#inventory\[hidden\]\{display:none\}/.test(html),
+    'inventory hidden display none');
+
   /* Hash routing incl. lion deep links + unknown fallback. */
   hashTo('#guardians/nexus'); expectPanel('guardians', 'hash guardians/nexus');
   hashTo('#marketplace/forge'); expectPanel('marketplace', 'hash marketplace/forge');

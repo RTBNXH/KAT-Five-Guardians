@@ -22,7 +22,7 @@ const checks=[
  ['native viewer lion data from metadata',['"id":"forge"','"id":"sentinel"','"id":"pulse"','"id":"nexus"','"id":"sovereign"',
    '"angle":0','"angle":72','"angle":144','"angle":216','"angle":288',
    '"body":"#9E6633"','"glow":"#FFCC40"','"w0":0.27','"w1":0.83'].every(s=>idx.includes(s))],
- ['index under 270kb single file (post-freeze wallet+faucet+nav-regression)',Buffer.byteLength(idx)<270000],
+ ['index under 276kb single file (post-freeze wallet+faucet+nav+inventory)',Buffer.byteLength(idx)<276000],
  ['testnet faucet in More developer tools',!idx.includes('id="dev-footer"')&&idx.includes('id="more-menu"')&&idx.includes('DEVELOPER TOOLS')&&idx.includes('Testnet Faucet (regtest/testnet only, simulation)')&&idx.indexOf('id="more-menu"')<idx.indexOf('id="faucet-link"')&&idx.indexOf('id="faucet-link"')<idx.indexOf('id="faucet"')&&idx.includes('data-more-nav="kingdom"')&&idx.includes('aria-haspopup')&&idx.includes('No real funds, no mainnet, nothing broadcast')&&idx.includes('DISPENSED_SIMULATION')],
  ['kat emblem boot sequence',idx.includes('id="kat-boot"')&&idx.includes('TAP THE EMBLEM TO ENTER')&&idx.includes('8IE8IE <b>ENGINE</b>')&&idx.includes('kat-boot-emblem')&&idx.includes('kat-boot-enter')&&idx.includes('data:image/webp;base64,')&&(idx.match(/data:image\/webp;base64,/g)||[]).length===1],
  ['kat boot effects and access',idx.includes('@keyframes kat-glitch-main')&&idx.includes('@keyframes kat-shake')&&idx.includes('kat-rgb-a')&&idx.includes('kat-scanline')&&idx.includes('prefers-reduced-motion')&&idx.includes('e.key==="Enter"')&&idx.includes('TAP THE EMBLEM')],
@@ -293,6 +293,14 @@ const checks=[
    &&idx.includes('id="nav-more" aria-haspopup="true" aria-expanded="false" aria-controls="more-menu"')
    &&idx.includes('id="faucet-close"')&&idx.includes('touch-action:manipulation')
    &&/bottom:calc\(76px/.test(idx)],
+ ['multichain inventory More full-view read-only',idx.includes('id="inventory"')&&idx.includes('id="inventory-link"')
+   &&idx.indexOf('id="more-menu"')<idx.indexOf('id="inventory-link"')
+   &&idx.includes('Multi-Chain Inventory')&&idx.includes('READ-ONLY · ZERO SIGNING')
+   &&['kat','bitcoin','litecoin','fractal','dogecoin','tezos'].every(c=>idx.includes('data-inv-chain="'+c+'"'))
+   &&idx.includes('Balance: UNKNOWN')&&idx.includes('worker-src blob:')
+   &&/#inventory\{[^}]*position:fixed[^}]*inset:0[^}]*z-index:8700/.test(idx)
+   &&/#inventory\[hidden\]\{display:none\}/.test(idx)
+   &&idx.includes('__katInventory')&&idx.includes('READ_ONLY_NO_SIGNING')],
  ['no doom scroll layout',idx.includes('overflow:hidden')&&idx.includes('.panel[hidden]')],
 ];
 let fail=0;for(const[n,ok]of checks){console.log((ok?'ok ':'FAIL ')+n);if(!ok)fail++}
