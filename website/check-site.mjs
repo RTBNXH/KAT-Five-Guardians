@@ -4,7 +4,7 @@ const idx=readFileSync(new URL('./index.html',import.meta.url),'utf8');
    no srcdoc, no sibling file — lions must render in the single-file
    mobile preview. Generated blocks are checked in place below. */
 const lite=readFileSync(new URL('../../8ie8ie-portal-lite.html',import.meta.url),'utf8');
-const tabs=['overview','guardians','katordi','explorer','mempool','ordinals','runes','inscriptions','forge','marketplace','command'];
+const tabs=['overview','guardians','katordi','explorer','mempool','ordinals','runes','inscriptions','forge','marketplace','command','kingdom'];
 const checks=[
  ['index exists',true],
  ['inscription exists',existsSync(new URL('./inscription.html',import.meta.url))],
@@ -244,6 +244,22 @@ const checks=[
    &&idx.includes('kat-audio-svg/1')&&idx.includes('65 KB cap')
    &&idx.includes('Download .svg')&&idx.includes('Preview play')
    &&idx.includes('signing NOT_AUTHORIZED')],
+ ['kingdom ministry telemetry view',(()=>{const p=idx.slice(idx.indexOf('id="panel-kingdom"'));
+   return idx.includes('BEGIN GENERATED KINGDOM MINISTRY TELEMETRY')
+   &&idx.includes('["kingdom","Kingdom"]')
+   &&['ARMORER','WARDEN','HERALD','ARCHIVIST','MONARCH'].every(m=>p.includes(m))
+   &&p.includes('Telemetry')&&p.includes('id="km-mesh"')
+   &&p.includes('UNKNOWN — public gateway not deployed')
+   &&p.includes('never touch consensus, finality, or treasury')
+   &&p.includes('Princess: reserved, unassigned, inactive');})()],
+ ['kingdom treasury design only + open slot',(()=>{const p=idx.slice(idx.indexOf('id="panel-kingdom"'));
+   return p.includes('TIER 1 · CORE VAULT')&&p.includes('TIER 2 · ALLOWANCE')
+   &&p.includes('Design only — not implemented')
+   &&p.includes('human multi-sig')&&p.includes('drip limits')
+   &&p.includes('OPEN SLOT')&&p.includes('CHILDHOOD CONCEPT · RESERVED')
+   &&p.includes('Awaiting his words; not invented')
+   &&idx.includes('treasury:"DESIGN_ONLY"')
+   &&idx.includes('childhoodConcept:"OPEN_SLOT"');})()],
  ['no doom scroll layout',idx.includes('overflow:hidden')&&idx.includes('.panel[hidden]')],
 ];
 let fail=0;for(const[n,ok]of checks){console.log((ok?'ok ':'FAIL ')+n);if(!ok)fail++}

@@ -545,6 +545,11 @@ body.kat-battle-on{box-shadow:inset 0 0 0 3px #e8323a}
 .kb-status{margin-top:6px;color:#ffb3b8}
 .asvg-out{white-space:pre-wrap;word-break:break-word;margin-top:10px}
 .asvg-canvas{width:100%;height:auto;display:block;margin-top:10px;border:1px solid #7a1620;border-radius:10px;background:#0a0a0c}
+
+.km-card{text-align:left;color:inherit;font:inherit;cursor:pointer;width:100%}
+.km-card p{margin:6px 0}
+.km-status{font:700 12px ui-monospace,monospace;color:#ffb3b8}
+.km-open{border-style:dashed}
 /* END GENERATED NATIVE LION VIEWER CSS */
 
 </style></head><body>
@@ -1226,6 +1231,31 @@ Visual assembly: try it in the Inscriptions tab viewer.</div>
 Live view here: UNKNOWN — public gateway not deployed yet.</div>
 </section>
 
+<!-- BEGIN GENERATED KINGDOM MINISTRY TELEMETRY — via tools/build-website.mjs; do not hand-edit -->
+<section class="panel" role="tabpanel" id="panel-kingdom" aria-labelledby="tab-kingdom" hidden>
+<h2>Autonomous <span>Kingdom</span></h2>
+<p class="sub">Five Guardian Ministries watch the KAT protocol and report to the King — DeWayn Blaze, Pioneer &amp; Creator, supreme authority. Ministries are monitoring arms: they visualize and report, they never touch consensus, finality, or treasury. Princess: reserved, unassigned, inactive.</p>
+<div class="grid">
+<button type="button" class="card km-card" data-goto="forge" aria-label="FORGE — open forge"><h3>FORGE</h3><div class="role">ARMORER · RIGHT ARM</div><p>Watches creation readiness — etch/inscribe availability, fee and status presentation.</p><p>Does not create UTXOs or set block throughput; that is the node/miner layer.</p><div class="km-status" id="km-forge">STATUS: UNKNOWN — no live gateway</div></button>
+<button type="button" class="card km-card" data-goto="mempool" aria-label="SENTINEL — open mempool"><h3>SENTINEL</h3><div class="role">WARDEN · LEFT ARM</div><p>Watches mempool defense — depth, fee pressure, anomaly level, battle-state telemetry.</p><p>Visualizes defense state only; no consensus enforcement, no quarantine execution.</p><div class="km-status" id="km-sentinel">STATUS: UNKNOWN — no live gateway</div></button>
+<button type="button" class="card km-card" data-goto="overview" aria-label="PULSE — open overview"><h3>PULSE</h3><div class="role">HERALD · TORSO</div><p>Watches propagation heartbeat — block height, interval, tip freshness, sync honesty.</p><p>Announces chain rhythm; does not reroute mempool traffic.</p><div class="km-status" id="km-pulse">STATUS: UNKNOWN — no live gateway</div></button>
+<button type="button" class="card km-card" data-goto="ordinals" aria-label="NEXUS — open ordinals"><h3>NEXUS</h3><div class="role">ARCHIVIST · HIPS &amp; LEGS</div><p>Watches indexer and provenance — KATORDINALS/KAT Runes registry, parent+mint history.</p><p>Queries and records; writes no chain state.</p><div class="km-status" id="km-nexus">STATUS: UNKNOWN — no live gateway</div></button>
+<button type="button" class="card km-card" data-goto="explorer" aria-label="SOVEREIGN — open explorer"><h3>SOVEREIGN</h3><div class="role">MONARCH · HEAD</div><p>Coordinates the five ministries, commands the Explorer view, reports to the King.</p><p>Commands the view only; no finality control. SOVEREIGN never replaces the King.</p><div class="km-status" id="km-sovereign">STATUS: UNKNOWN — no live gateway</div></button>
+</div>
+<h2>Telemetry <span>Mesh</span></h2>
+<div class="mono" id="km-mesh" aria-live="polite">Gateway: UNKNOWN — public gateway not deployed yet.
+Node stress: UNKNOWN · Defense state: UNKNOWN
+Consensus: untouched — battle state is a visualizer only.</div>
+<h2>Dual-Tier <span>Treasury</span></h2>
+<p class="sub">Design only — not implemented. No wallet code, addresses, balances, or transfers exist here.</p>
+<div class="grid">
+<div class="card"><h3>TIER 1 · CORE VAULT</h3><div class="role">CENTRAL MULTI-SIG · DESIGN ONLY</div><p>Core protocol funds. Any movement or policy change requires human multi-sig signatures. No agent or ministry can sign or initiate.</p></div>
+<div class="card"><h3>TIER 2 · ALLOWANCE</h3><div class="role">OPERATIONAL WALLET · DESIGN ONLY</div><p>Bounded UTXO drips from Tier 1 under drip limits. Sub-agents draw strictly from allowance for rewards, deployments, infrastructure — never from the Core Vault.</p></div>
+<div class="card km-open"><h3>OPEN SLOT</h3><div class="role">CHILDHOOD CONCEPT · RESERVED</div><p>Reserved for DeWayn's childhood concept — arcade mechanic, team-up dynamic, or structural rule — to be woven into the ministry map. Awaiting his words; not invented.</p></div>
+</div>
+<p class="sub">Sovereign integrity: native UTXO state transitions only, no external smart-contract layers. Full spec: KINGDOM-ARCHITECTURE-SPEC-2026-12-13.md in the repo.</p>
+</section>
+<!-- END GENERATED KINGDOM MINISTRY TELEMETRY -->
 </main>
 <nav class="bottomnav" aria-label="Main sections"><div class="row">
 <button type="button" data-nav="overview"><span class="ic" aria-hidden="true">&#8962;</span>Home</button>
@@ -1239,7 +1269,7 @@ Live view here: UNKNOWN — public gateway not deployed yet.</div>
 // Operator config: set to an approved HTTPS read-only gateway URL to enable
 // live status. Null = no gateway; status stays honest UNKNOWN/UNVERIFIED.
 var KAT_GATEWAY=null;
-var TABS=[["overview","Overview"],["guardians","Guardians"],["katordi","Katordi"],["explorer","Explorer"],["mempool","Mempool"],["ordinals","Ordinals"],["runes","Runes"],["inscriptions","Inscriptions"],["forge","Forge"],["marketplace","Marketplace"],["command","Command"]];
+var TABS=[["overview","Overview"],["guardians","Guardians"],["katordi","Katordi"],["explorer","Explorer"],["mempool","Mempool"],["ordinals","Ordinals"],["runes","Runes"],["inscriptions","Inscriptions"],["forge","Forge"],["marketplace","Marketplace"],["command","Command"],["kingdom","Kingdom"]];
 var tablist=document.getElementById("tablist"),main=document.getElementById("main"),tabEls={};
 TABS.forEach(function(t){
   var b=document.createElement("button");
@@ -2535,4 +2565,31 @@ if(form){
 }
 })();</script>
 <!-- END GENERATED KAT BATTLE STATE JS -->
+<!-- BEGIN GENERATED KINGDOM MINISTRY TELEMETRY JS — via tools/build-website.mjs; do not hand-edit -->
+<script>
+/* Kingdom telemetry mirror: same source as battle banner, so views
+   never disagree. Honest UNKNOWN without a gateway; visual only. */
+(function(){
+"use strict";
+var mesh=document.getElementById("km-mesh");if(!mesh)return;
+var sent=document.getElementById("km-sentinel");
+function render(){
+ var b=window.__katBattle||{battle:false,level:"UNKNOWN",depth:null,
+  gateway:"UNKNOWN",source:"none",reason:"init"};
+ mesh.textContent="Gateway: "+b.gateway+
+  (b.gateway==="UNKNOWN"?" — public gateway not deployed yet.":"")+
+  "\nNode stress: SENTINEL "+b.level+
+  (b.depth!==null?" · mempool depth "+b.depth:" · depth UNKNOWN")+
+  "\nDefense state: "+(b.battle?"KATORDI BATTLE STATE (visual)":"standby")+
+  " · source "+b.source+" · "+b.reason+
+  "\nConsensus: untouched — battle state is a visualizer only.";
+ if(sent)sent.textContent="STATUS: "+b.level+
+  (b.depth!==null?" · depth "+b.depth:"")+" · gateway "+b.gateway;
+ window.__katKingdom={ministries:["forge:armorer","sentinel:warden",
+  "pulse:herald","nexus:archivist","sovereign:monarch"],
+  treasury:"DESIGN_ONLY",childhoodConcept:"OPEN_SLOT",
+  consensusTouched:false,visualOnly:true};}
+render();setInterval(render,2000);
+})();</script>
+<!-- END GENERATED KINGDOM MINISTRY TELEMETRY JS -->
 </body></html>

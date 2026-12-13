@@ -1251,6 +1251,78 @@ if(form){
 })();`;
 
 
+/* Kingdom Ministry/Telemetry view (KINGDOM-ARCHITECTURE-SPEC-2026-12-13).
+   Ministries are non-consensus monitoring arms; treasury design-only;
+   childhood-concept slot reserved for DeWayn, never invented. */
+const kingdomCss = `
+.km-card{text-align:left;color:inherit;font:inherit;cursor:pointer;width:100%}
+.km-card p{margin:6px 0}
+.km-status{font:700 12px ui-monospace,monospace;color:#ffb3b8}
+.km-open{border-style:dashed}
+`;
+const ministryCard = (id, title, role, tab, watch, boundary) =>
+  `<button type="button" class="card km-card" data-goto="${tab}" aria-label="${title} — open ${tab}">` +
+  `<h3>${title}</h3><div class="role">${role}</div><p>${watch}</p>` +
+  `<p>${boundary}</p><div class="km-status" id="km-${id}">STATUS: UNKNOWN — no live gateway</div></button>`;
+const kingdomHtml = `<section class="panel" role="tabpanel" id="panel-kingdom" aria-labelledby="tab-kingdom" hidden>
+<h2>Autonomous <span>Kingdom</span></h2>
+<p class="sub">Five Guardian Ministries watch the KAT protocol and report to the King — DeWayn Blaze, Pioneer &amp; Creator, supreme authority. Ministries are monitoring arms: they visualize and report, they never touch consensus, finality, or treasury. Princess: reserved, unassigned, inactive.</p>
+<div class="grid">
+${ministryCard('forge', 'FORGE', 'ARMORER · RIGHT ARM', 'forge',
+  'Watches creation readiness — etch/inscribe availability, fee and status presentation.',
+  'Does not create UTXOs or set block throughput; that is the node/miner layer.')}
+${ministryCard('sentinel', 'SENTINEL', 'WARDEN · LEFT ARM', 'mempool',
+  'Watches mempool defense — depth, fee pressure, anomaly level, battle-state telemetry.',
+  'Visualizes defense state only; no consensus enforcement, no quarantine execution.')}
+${ministryCard('pulse', 'PULSE', 'HERALD · TORSO', 'overview',
+  'Watches propagation heartbeat — block height, interval, tip freshness, sync honesty.',
+  'Announces chain rhythm; does not reroute mempool traffic.')}
+${ministryCard('nexus', 'NEXUS', 'ARCHIVIST · HIPS &amp; LEGS', 'ordinals',
+  'Watches indexer and provenance — KATORDINALS/KAT Runes registry, parent+mint history.',
+  'Queries and records; writes no chain state.')}
+${ministryCard('sovereign', 'SOVEREIGN', 'MONARCH · HEAD', 'explorer',
+  'Coordinates the five ministries, commands the Explorer view, reports to the King.',
+  'Commands the view only; no finality control. SOVEREIGN never replaces the King.')}
+</div>
+<h2>Telemetry <span>Mesh</span></h2>
+<div class="mono" id="km-mesh" aria-live="polite">Gateway: UNKNOWN — public gateway not deployed yet.
+Node stress: UNKNOWN · Defense state: UNKNOWN
+Consensus: untouched — battle state is a visualizer only.</div>
+<h2>Dual-Tier <span>Treasury</span></h2>
+<p class="sub">Design only — not implemented. No wallet code, addresses, balances, or transfers exist here.</p>
+<div class="grid">
+<div class="card"><h3>TIER 1 · CORE VAULT</h3><div class="role">CENTRAL MULTI-SIG · DESIGN ONLY</div><p>Core protocol funds. Any movement or policy change requires human multi-sig signatures. No agent or ministry can sign or initiate.</p></div>
+<div class="card"><h3>TIER 2 · ALLOWANCE</h3><div class="role">OPERATIONAL WALLET · DESIGN ONLY</div><p>Bounded UTXO drips from Tier 1 under drip limits. Sub-agents draw strictly from allowance for rewards, deployments, infrastructure — never from the Core Vault.</p></div>
+<div class="card km-open"><h3>OPEN SLOT</h3><div class="role">CHILDHOOD CONCEPT · RESERVED</div><p>Reserved for DeWayn's childhood concept — arcade mechanic, team-up dynamic, or structural rule — to be woven into the ministry map. Awaiting his words; not invented.</p></div>
+</div>
+<p class="sub">Sovereign integrity: native UTXO state transitions only, no external smart-contract layers. Full spec: KINGDOM-ARCHITECTURE-SPEC-2026-12-13.md in the repo.</p>
+</section>`;
+const kingdomJs = `
+/* Kingdom telemetry mirror: same source as battle banner, so views
+   never disagree. Honest UNKNOWN without a gateway; visual only. */
+(function(){
+"use strict";
+var mesh=document.getElementById("km-mesh");if(!mesh)return;
+var sent=document.getElementById("km-sentinel");
+function render(){
+ var b=window.__katBattle||{battle:false,level:"UNKNOWN",depth:null,
+  gateway:"UNKNOWN",source:"none",reason:"init"};
+ mesh.textContent="Gateway: "+b.gateway+
+  (b.gateway==="UNKNOWN"?" — public gateway not deployed yet.":"")+
+  "\\nNode stress: SENTINEL "+b.level+
+  (b.depth!==null?" · mempool depth "+b.depth:" · depth UNKNOWN")+
+  "\\nDefense state: "+(b.battle?"KATORDI BATTLE STATE (visual)":"standby")+
+  " · source "+b.source+" · "+b.reason+
+  "\\nConsensus: untouched — battle state is a visualizer only.";
+ if(sent)sent.textContent="STATUS: "+b.level+
+  (b.depth!==null?" · depth "+b.depth:"")+" · gateway "+b.gateway;
+ window.__katKingdom={ministries:["forge:armorer","sentinel:warden",
+  "pulse:herald","nexus:archivist","sovereign:monarch"],
+  treasury:"DESIGN_ONLY",childhoodConcept:"OPEN_SLOT",
+  consensusTouched:false,visualOnly:true};}
+render();setInterval(render,2000);
+})();`;
+
 let html = readFileSync(indexPath, 'utf8');
 
 function splice(name, block, legacyPatterns) {
@@ -1306,7 +1378,7 @@ spliceGenerated('KAT EMBLEM BOOT', bootHtml, '<body>');
 {
   const begin = '/* BEGIN GENERATED NATIVE LION VIEWER CSS — via tools/build-website.mjs; do not hand-edit */';
   const end = '/* END GENERATED NATIVE LION VIEWER CSS */';
-  const wrapped = `${begin}${viewerCss}${bootCss}${detailCss}${battleCss}${end}\n`;
+  const wrapped = `${begin}${viewerCss}${bootCss}${detailCss}${battleCss}${kingdomCss}${end}\n`;
   const b = html.indexOf(begin), e = html.indexOf(end);
   if (b >= 0 && e > b) {
     html = html.slice(0, b) + wrapped + html.slice(e + end.length).replace(/^\n/, '');
@@ -1336,6 +1408,17 @@ spliceGenerated('INSCRIPTION RUNE DETAIL', detailHtml, '</body>');
 spliceGenerated('INSCRIPTION RUNE DETAIL JS', `<script>${detailJs}</script>`, '</body>');
 spliceGenerated('KAT BATTLE STATE', battleHtml, '</body>');
 spliceGenerated('KAT BATTLE STATE JS', `<script>${battleJs}</script>`, '</body>');
+spliceGenerated('KINGDOM MINISTRY TELEMETRY', kingdomHtml, '</main>');
+spliceGenerated('KINGDOM MINISTRY TELEMETRY JS', `<script>${kingdomJs}</script>`, '</body>');
+/* Kingdom tab registration (idempotent): panel is generated above;
+   the hand-written TABS table gains the entry exactly once. */
+if (!html.includes('["kingdom","Kingdom"]')) {
+  if (!html.includes('["command","Command"]]')) {
+    throw new Error('TABS table anchor not found for kingdom tab');
+  }
+  html = html.replace('["command","Command"]]',
+    '["command","Command"],["kingdom","Kingdom"]]');
+}
 
 /* No frames at all now: CSP forbids them outright. */
 html = html.replace("frame-src 'self' about:;", "frame-src 'none';")

@@ -915,4 +915,39 @@ t('threshold calibration defaults match harness optimum',()=>{
   assert.ok(DEFAULT_BATTLE_CONFIG.calibration.includes('regtest'));});
 
 
+t('kingdom spec: ministries non-consensus, treasury design-only, open slot',()=>{
+  const spec=readFileSync(new URL('../KINGDOM-ARCHITECTURE-SPEC-2026-12-13.md',import.meta.url),'utf8');
+  for(const m of['Armorer','Warden','Herald','Archivist','Monarch'])
+    assert.ok(spec.includes(m),'ministry '+m);
+  assert.ok(spec.includes('non-consensus monitoring arms'));
+  assert.ok(spec.includes('zero overlap into treasury governance'));
+  assert.ok(spec.includes('DESIGN ONLY')&&spec.includes('human multi-sig'));
+  assert.ok(spec.includes('cannot access, alter, or deplete'));
+  assert.ok(spec.includes('native UTXO')&&spec.includes('No external smart-contract'));
+  assert.ok(spec.includes('OPEN SLOT')&&spec.includes('Do not invent'));
+  assert.ok(spec.includes('Princess remains reserved'));
+  assert.ok(!/kat1[a-z0-9]{20,}/.test(spec),'no treasury address in spec');
+  const meta=JSON.parse(readFileSync(new URL('../data/guardians.json',import.meta.url),'utf8'));
+  const el=meta.combined_form.eligibility;
+  assert.equal(el.distinct_owners_required,null);
+  assert.equal(el.min_confirmations,null);
+  assert.equal(el.grace_period_s,null);});
+t('portal kingdom telemetry JS mirrors battle state (DOM stub)',()=>{
+  const idx=readFileSync(new URL('../website/index.html',import.meta.url),'utf8');
+  assert.ok(idx.includes('id="panel-kingdom"')&&idx.includes('["kingdom","Kingdom"]'));
+  const script=idx.match(/BEGIN GENERATED KINGDOM MINISTRY TELEMETRY JS[\s\S]*?<script>([\s\S]*?)<\/script>/)[1];
+  assert.ok(!script.includes('innerHTML'),'kingdom JS safe DOM');
+  const els={'km-mesh':{textContent:''},'km-sentinel':{textContent:''}};
+  const sandbox={console,setInterval:()=>0,
+    document:{getElementById:(id)=>els[id]||null},
+    window:{__katBattle:{battle:false,level:'UNKNOWN',depth:null,
+      gateway:'UNKNOWN',source:'none',reason:'init'}}};
+  vm.createContext(sandbox);vm.runInContext(script,sandbox);
+  assert.ok(els['km-mesh'].textContent.includes('Gateway: UNKNOWN'));
+  assert.ok(els['km-mesh'].textContent.includes('Consensus: untouched'));
+  assert.equal(sandbox.window.__katKingdom.treasury,'DESIGN_ONLY');
+  assert.equal(sandbox.window.__katKingdom.childhoodConcept,'OPEN_SLOT');
+  assert.equal(sandbox.window.__katKingdom.consensusTouched,false);
+  assert.equal(sandbox.window.__katKingdom.ministries.length,5);});
+
 console.log(n+' tests passed');
