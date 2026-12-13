@@ -6,7 +6,7 @@
 // outside the repo, never committed or logged; this module only ever
 // handles redacted config.
 import { KAT_GENESIS_RULES, validateHeader } from './sentinel-validation.js';
-import { createHash, randomBytes } from 'node:crypto';
+import { createHmac, randomBytes } from 'node:crypto';
 
 export const DAEMON_CHAIN_ID = 'kat:regtest';
 export const LOOPBACK = '127.0.0.1';
@@ -31,8 +31,9 @@ const fail = (error) => ({ ok: false, error });
 export function buildDaemonConfig({ datadir, ports = DEFAULT_PORTS, network = 'regtest', bind = LOOPBACK } = {}) {
   if (network !== 'regtest') return fail('DAEMON_NETWORK_NOT_ALLOWED');
   if (bind !== LOOPBACK) return fail('DAEMON_BIND_NOT_LOOPBACK');
-  if (typeof datadir !== 'string' || !datadir.startsWith('/') || datadir.includes('\n')) return fail('DAEMON_BAD_DATADIR');
-  for (const [k, v] of Object.entries(ports)) {
+  if (typeof datadir !== 'string' || !/^\/[A-Za-z0-9._\/-]+$/.test(datadir)) return fail('DAEMON_BAD_DATADIR');
+  for (const k of Object.keys(DEFAULT_PORTS)) {
+    const v = ports?.[k];
     if (!Number.isInteger(v) || v < 1024 || v > 65535) return fail(`DAEMON_BAD_PORT_${k}`);
   }
   if (new Set(Object.values(ports)).size !== Object.values(ports).length) return fail('DAEMON_PORT_COLLISION');
@@ -59,7 +60,7 @@ export function generateRpcAuth(user = 'kat-guardians') {
   if (!/^[a-z0-9-]{1,32}$/.test(user)) return fail('DAEMON_BAD_RPC_USER');
   const password = randomBytes(32).toString('base64url');
   const salt = randomBytes(16).toString('hex');
-  const hmac = createHash('sha256').update(salt + password).digest('hex');
+  const hmac = createHmac('sha256', salt).update(password).digest('hex'); // Bitcoin Core rpcauth format
   return { ok: true, user, password, rpcauthLine: `rpcauth=${user}:${salt}$${hmac}`,
     redacted: `rpcauth=${user}:<redacted>` };
 }
@@ -105,7 +106,7 @@ export function createGuardianIpc(transport, { chainId = DAEMON_CHAIN_ID } = {})
       for (const k of Object.keys(event)) {
         if (/key|seed|mnemonic|password|secret|signature/i.test(k)) return fail('TELEMETRY_SECRET_FIELD');
       }
-      push({ ministry: 'nexus', ...event });
+      push({ ...event, ministry: 'nexus' });
       return { ok: true };
     },
   });
