@@ -35,6 +35,8 @@ import{createRequire}from'node:module';
 import vm from'node:vm';
 import{createHash}from'node:crypto';
 const{loadMeta,PART_BINDING}=createRequire(import.meta.url)('../src/katordi-loader.js');
+import{TestnetFaucet,demoVaultUtxos,simulatedSigner,validateFaucetConfig}from'../src/faucet.js';
+import{runFaucetStress}from'../tools/faucet-stress.mjs';
 let n=0;const t=(name,fn)=>{fn();n++;console.log('ok',name);};
 const ta=async(name,fn)=>{await fn();n++;console.log('ok',name);};
 const healthyObs={ok:true,source:'test',observedAt:1000,lastSuccessfulUpdate:1000,networkId:'regtest'};
@@ -413,7 +415,7 @@ t('website lions native inline viewer (single-file mobile preview)',()=>{
   assert.ok(idx.includes('BEGIN GENERATED NATIVE LION VIEWER JS'),'viewer JS generated');
   assert.ok(idx.includes('BEGIN GENERATED INSCRIPTION NATIVE STATUS PANEL'),'inscription native panel generated');
   assert.ok(idx.includes("frame-src 'none'"),'CSP forbids frames outright');
-  assert.ok(Buffer.byteLength(idx)<262000,'index under 262 KB single-file target (post-freeze wallet): '+Buffer.byteLength(idx));
+  assert.ok(Buffer.byteLength(idx)<266000,'index under 266 KB single-file target (post-freeze wallet+faucet): '+Buffer.byteLength(idx));
   assert.ok(idx.includes('BEGIN GENERATED KAT EMBLEM BOOT'),'emblem boot generated');
   assert.ok(idx.includes('TAP THE EMBLEM TO ENTER')&&idx.includes('kat-boot-enter'),'tap-to-enter plus fallback');
   assert.equal((idx.match(/data:image\/webp;base64,/g)||[]).length,1,'emblem embedded once');
@@ -1763,5 +1765,22 @@ await ta('bypass probe trips nexus treasury stasis across five ministries',async
   assert.equal(gate.operatorReset({operatorAuthorized:true}).ok,true);
   assert.equal(gate.stasisState().stasis,false);
   assert.equal(gate.authorize({origin:'https://rtbnxh.github.io',kind:'read'}).ok,true);});
+
+t('testnet faucet vault supply rate replay exhaustion fail-closed',()=>{
+  const a=i=>'kat1'+String(i).padStart(24,'0').replace(/1/g,'q');
+  const f=new TestnetFaucet({utxos:demoVaultUtxos(),signer:simulatedSigner});
+  const r=f.request({address:a(1),identityKey:'id-1-xxxx',ipKey:'ip-1-xxxx',nonce:'nonce-1-xx',now:1000});
+  assert.equal(r.ok,true);assert.equal(r.realFunds,false);assert.ok(r.inputsUsed>=1);
+  assert.equal(f.request({address:a(2),identityKey:'id-2-xxxx',ipKey:'ip-2-xxxx',nonce:'nonce-1-xx',now:2000}).code,'NONCE_REPLAY');
+  assert.equal(f.request({address:a(1),identityKey:'id-3-xxxx',ipKey:'ip-3-xxxx',nonce:'nonce-3-xx',now:3000}).code,'ADDRESS_COOLDOWN');
+  assert.equal(f.request({chain:'kat-mainnet',address:a(4),identityKey:'id-4-xxxx',ipKey:'ip-4-xxxx',nonce:'nonce-4-xx',now:4000}).code,'CHAIN_NOT_ALLOWED');
+  assert.equal(validateFaucetConfig({chain:'kat-mainnet'}).ok,false);
+  const over=new TestnetFaucet({config:{supplyCapSat:1000,windowCapSat:1000},utxos:demoVaultUtxos(),signer:simulatedSigner});
+  assert.equal(over.status().state,'FAIL_CLOSED');
+  const noSigner=new TestnetFaucet({utxos:demoVaultUtxos()});
+  assert.equal(noSigner.request({address:a(5),identityKey:'id-5-xxxx',ipKey:'ip-5-xxxx',nonce:'nonce-5-xx',now:5000}).code,'SIGNING_UNAVAILABLE');
+  for(const bad of [null,42,'x',{},[]]) assert.equal(f.request(bad).ok,false);
+  const stress=runFaucetStress();assert.equal(stress.pass,true);
+  assert.equal(stress.replayAccepted,0);assert.equal(stress.crashes,0);});
 
 console.log(n+' tests passed');

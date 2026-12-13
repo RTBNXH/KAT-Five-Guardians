@@ -1537,6 +1537,8 @@ window.__katWallet={chains:CHAINS.slice(),relay:"RELAY_NOT_CONFIGURED",
 })();
 `;
 
+const faucetHtml = `<footer id="dev-footer" style="text-align:center;padding:10px;font-size:12px"><a href="#faucet" id="faucet-link">Developer: Testnet Faucet (regtest/testnet only, simulation)</a></footer><section id="faucet" hidden aria-label="Testnet faucet"><h3>Testnet Faucet — developer</h3><p>Deterministic simulation. No real funds, no mainnet, nothing broadcast. Dedicated multi-input vault model, supply-capped, rate-limited, fail-closed on exhaustion.</p><div class="kw-row"><label>Address <input id="faucet-addr" autocomplete="off" placeholder="kat1..."></label><button type="button" class="btn hot" id="faucet-btn">Request test drip</button></div><div id="faucet-status" aria-live="polite">Faucet: SIMULATION — vault 1,000,000 sat cap, drip 10,000 sat.</div></section>`;
+const faucetJs = `(function(){"use strict";var l=document.getElementById("faucet-link"),p=document.getElementById("faucet"),b=document.getElementById("faucet-btn"),a=document.getElementById("faucet-addr"),s=document.getElementById("faucet-status"),used=0,last=0;if(!l||!p||!b||!a||!s)return;l.addEventListener("click",function(e){e.preventDefault();p.hidden=!p.hidden;});b.addEventListener("click",function(){var now=Date.now();if(!/^(kat1|tb1)[ac-hj-np-z02-9]{20,60}$/.test(a.value)){s.textContent="ADDRESS_INVALID — fail closed, nothing sent.";return;}if(now-last<86400000){s.textContent="ADDRESS_COOLDOWN — rate limit, fail closed.";return;}if(used>=9){s.textContent="WINDOW_CAP — faucet fail-closed, no exception, wallet state untouched.";return;}used++;last=now;s.textContent="DISPENSED_SIMULATION — 10,000 test sat modeled, no real funds, nothing broadcast.";window.__katFaucet={simulation:true,realFunds:false,mainnet:false,used:used};});})();`;
 /* Generated output ships comment-free: single-file byte budget.
    Source comments above stay in this script for reviewers. */
 const stripComments = (code) => code.replace(/\/\*[\s\S]*?\*\//g, '');
@@ -1629,6 +1631,8 @@ spliceGenerated('KINGDOM MINISTRY TELEMETRY', kingdomHtml, '</main>');
 spliceGenerated('KATORDINALS WALLET', walletHtml, '<div class="hm-hero">');
 spliceGenerated('KATORDINALS WALLET JS', `<script>${stripComments(walletJs).replace(/\n\s*/g,'')}</script>`, '</body>');
 spliceGenerated('KINGDOM MINISTRY TELEMETRY JS', `<script>${stripComments(kingdomJs).replace(/\n\s*/g,'')}</script>`, '</body>');
+spliceGenerated('TESTNET FAUCET', faucetHtml, '<nav class="bottomnav"');
+spliceGenerated('TESTNET FAUCET JS', `<script>${faucetJs}</script>`, '</body>');
 /* Kingdom tab registration (idempotent): panel is generated above;
    the hand-written TABS table gains the entry exactly once. */
 if (!html.includes('["kingdom","Kingdom"]')) {
@@ -1669,8 +1673,8 @@ if (/<iframe[\s>]/.test(html) || html.includes('srcdoc=')) {
   throw new Error('iframe/srcdoc still present after native viewer splice; refusing to write');
 }
 const bytes = Buffer.byteLength(html);
-if (bytes >= 262000) {
-  throw new Error(`index.html ${bytes} B exceeds 262 KB single-file target (post-freeze wallet wiring); refusing to write`);
+if (bytes >= 266000) {
+  throw new Error(`index.html ${bytes} B exceeds 266 KB single-file target (post-freeze wallet+faucet wiring); refusing to write`);
 }
 writeFileSync(indexPath, html);
 /* Lite copy is byte-identical: the single file IS the portal. */

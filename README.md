@@ -56,3 +56,5 @@ scan, recursive consensus-attempt detection). GO for pre-audit freeze,
 NO-GO mainnet/store until BLOCKED live gates clear. See
 [RC-SIGNOFF-2026-12-13.md](RC-SIGNOFF-2026-12-13.md);
 re-run `node tools/rc-super-stress.mjs`.
+
+Testnet faucet (simulation, developer footer): [FAUCET-2026-12-13.md](FAUCET-2026-12-13.md); re-run `node tools/faucet-stress.mjs`.
