@@ -18,6 +18,8 @@ import{KAT_GENESIS_RULES,rewardAtHeight,issuedSupplyThrough,validateHeader,PeerQ
 import{runConsensusResilienceSimulation,renderReport as renderConsensusReport}from'../tools/consensus-resilience-simulation.mjs';
 import{BridgeFinalityGuard,ForgeSpendLock,makeReceipt,nexusSyncState}from'../src/bridge-finality.js';
 import{runBridgeFinalitySimulation,renderReport as renderBridgeFinalityReport}from'../tools/bridge-finality-simulation.mjs';
+import{parseHeaderWire,parseReceiptWire,encodeWire,BoundedPeerTable,BoundedRingBuffer}from'../src/wire-parsers.js';
+import{runFuzzConcurrencySimulation,renderReport as renderFuzzReport}from'../tools/fuzz-concurrency-simulation.mjs';
 import{generateAudioSvg,presetNotes,AUDIO_SVG_CAP_BYTES}from'../src/audio-svg.js';
 import{refreshGuardians,sentinelAnomaly}from'../src/guardians.js';
 import{GOVERNANCE,governanceInvariants,allInvariantsHold,princessConfigProposal}from'../src/governance.js';
@@ -1406,6 +1408,60 @@ t('bridge finality simulation: exact success criteria, honest report',()=>{
   assert.ok(md.includes('Not live-network proof'));
   const onDisk=readFileSync(new URL(
     '../BRIDGE-FINALITY-SIMULATION-2026-12-13.md',
+    import.meta.url),'utf8');
+  assert.equal(onDisk,md,'report on disk matches harness output');});
+
+t('wire parsers fail closed, never throw, no coercion',()=>{
+  for(const bad of [new Uint8Array(0),new Uint8Array([0xff,0xfe]),
+      'not-bytes',null,undefined,42,encodeWire([1,2]),
+      encodeWire({height:'122'}),encodeWire({height:2**53})]){
+    assert.equal(parseHeaderWire(bad).ok,false);
+    assert.equal(parseReceiptWire(bad).ok,false);}
+  const h=parseHeaderWire(encodeWire({height:122,hash:'a'.repeat(64),
+    prevHash:'b'.repeat(64),genesisHash:KAT_GENESIS_RULES.genesisHash,
+    rewardKat:12.375,extra:'dropped'}));
+  assert.equal(h.ok,true);assert.equal(h.header.extra,undefined,
+    'unknown fields dropped, never carried into state');
+  assert.equal(parseReceiptWire(new TextEncoder().encode(
+    '{"domain":"kat-regtest","chainId":300101,"nonce":"n",'+
+    '"burnTxId":"b","utxos":["u"],"amountKat":1e999,'+
+    '"recipient":"r","burnHeight":1,"nullifier":"x",'+
+    '"authorization":"y"}')).error,'AMOUNT_MALFORMED',
+    'integer/float overflow rejected at boundary');});
+t('bounded peer table evicts quarantined first, handles balance',()=>{
+  const tb=new BoundedPeerTable(3,2);
+  tb.admit('a');tb.admit('b','QUARANTINED');tb.admit('c');
+  tb.admit('d');
+  assert.equal(tb.peers.has('b'),false,'quarantined evicted first');
+  assert.equal(tb.snapshot().provenanceLogged,1);
+  assert.equal(tb.snapshot().handlesOpen,3);
+  for(const id of[...tb.peers.keys()])tb.disconnect(id);
+  assert.equal(tb.snapshot().handlesOpen,0,'no handle leaks');
+  const ring=new BoundedRingBuffer(2);
+  ring.push(1);ring.push(2);ring.push(3);
+  assert.equal(ring.size,2);assert.equal(ring.evicted,1);});
+t('fuzz concurrency simulation: code-freeze criteria, honest report',()=>{
+  const r=runFuzzConcurrencySimulation();
+  assert.equal(r.kind,'local-deterministic-simulation');
+  assert.equal(r.networkTouched,false);
+  assert.equal(r.consensusTouched,false);
+  assert.ok(r.fuzz.payloads>=500,'500+ malformed payloads');
+  assert.equal(r.fuzz.rejected,r.fuzz.payloads);
+  assert.equal(r.criteria.parserPanics,0);
+  assert.equal(r.criteria.partialStateMutations,0);
+  assert.equal(r.criteria.latchedHaltsClearedByRecovery,0,
+    'recovery never clears latched halt/stasis');
+  assert.equal(r.criteria.deadlocks,0);
+  assert.equal(r.criteria.stateCorruption,0);
+  assert.equal(r.criteria.boundedMemoryAndHandles,true);
+  assert.equal(r.summary.codeFreezeGate,true);
+  assert.deepEqual(runFuzzConcurrencySimulation(),r);
+  const md=renderFuzzReport(r);
+  assert.ok(md.includes('Not\nlive-network proof')||
+    md.includes('Not live-network proof'));
+  assert.ok(md.includes('Code-freeze checklist'));
+  const onDisk=readFileSync(new URL(
+    '../FUZZ-CONCURRENCY-SIMULATION-2026-12-13.md',
     import.meta.url),'utf8');
   assert.equal(onDisk,md,'report on disk matches harness output');});
 
