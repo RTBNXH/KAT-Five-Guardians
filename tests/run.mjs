@@ -22,7 +22,7 @@ import{parseHeaderWire,parseReceiptWire,encodeWire,BoundedPeerTable,BoundedRingB
 import{runFuzzConcurrencySimulation,renderReport as renderFuzzReport}from'../tools/fuzz-concurrency-simulation.mjs';
 import{generateAudioSvg,presetNotes,AUDIO_SVG_CAP_BYTES}from'../src/audio-svg.js';
 import{refreshGuardians,sentinelAnomaly}from'../src/guardians.js';
-import{buildDaemonConfig,generateRpcAuth,createGuardianIpc,createSimulatedDaemonTransport,createBroadcastGate,REGTEST_GENESIS_PARAMS}from'../src/daemon-binding.js';
+import{buildDaemonConfig,generateRpcAuth,validateRpcAuthLine,validateDaemonProvisioning,buildDaemonArgs,createDaemonProvisioningPlan,DEFAULT_PORTS,createGuardianIpc,createDaemonHeartbeat,createStasisInterlock,MINISTRIES,createSimulatedDaemonTransport,createBroadcastGate,REGTEST_GENESIS_PARAMS}from'../src/daemon-binding.js';
 import{runDaemonBindingSimulation}from'../tools/daemon-regtest-init.mjs';
 import{GuardianNode,genesisBlock,makeBlock,replayChain}from'../src/state-recovery.js';
 import{runStateRecoveryChaosSimulation,renderReport as renderChaosReport}from'../tools/state-recovery-chaos-simulation.mjs';
@@ -1504,6 +1504,9 @@ await ta('portal KATORDINALS WALLET wiring fail-closed (DOM stub)',async()=>{
   assert.ok(els['kw-prompt'].textContent.includes('RELAY_NOT_CONFIGURED'));
   assert.ok(els['kw-prompt'].textContent.includes('Chains: kat:regtest'));
   assert.ok(els['kw-prompt'].textContent.includes('kat_signPsbt'));
+  assert.ok(!els['kw-prompt'].textContent.includes('personal_sign'),
+    'kat_signPsbt only, no personal_sign');
+  assert.ok(!idx.includes('personal_sign'));
   assert.ok(els['kw-prompt'].textContent.includes('https://rtbnxh.github.io'),
     'exact provenance shown');
   btns[3].click();assert.equal(W.sessions(),1,'simulated session approved');
@@ -1598,5 +1601,167 @@ t('state recovery chaos criteria + deterministic + report match',()=>{
   assert.equal(readFileSync(new URL(
     '../STATE-RECOVERY-CHAOS-2026-12-13.md',import.meta.url),'utf8'),
     renderChaosReport(r));});
+
+t('daemon provisioning strict paths ports args, absent binary BLOCKED',()=>{
+  const base={binaryPath:'/opt/kat/bin/katd',datadir:'/var/lib/kat-regtest',
+    ports:{...DEFAULT_PORTS},fsExists:()=>true};
+  const ok=validateDaemonProvisioning(base);
+  assert.equal(ok.ok,true);assert.equal(ok.live,'READY_TO_BOOT');
+  assert.equal(ok.shell,false);
+  assert.deepEqual([...ok.args],['-regtest','-server=1',
+    '-datadir=/var/lib/kat-regtest','-rpcbind=127.0.0.1','-rpcport=19443',
+    '-rpcallowip=127.0.0.1','-bind=127.0.0.1:19444','-port=19444',
+    '-zmqpubhashblock=tcp://127.0.0.1:28332',
+    '-zmqpubhashtx=tcp://127.0.0.1:28333',
+    '-zmqpubsequence=tcp://127.0.0.1:28334']);
+  assert.ok(Object.isFrozen(ok.args));
+  assert.ok(!ok.args.some(a=>/mainnet|testnet|0\.0\.0\.0/.test(a)));
+  assert.deepEqual([...buildDaemonArgs({datadir:base.datadir,ports:base.ports}).args],[...ok.args]);
+  const absent=validateDaemonProvisioning({...base,fsExists:()=>false});
+  assert.equal(absent.ok,false);assert.equal(absent.live,'BLOCKED');
+  assert.equal(absent.error,'DAEMON_BINARY_ABSENT');
+  assert.equal(absent.simulationOnly,true);
+  for(const binaryPath of['katd','./katd','../katd','/opt/kat/bin/katd;rm -rf /',
+      '/opt/kat/bin/$(id)','/opt/kat/bin/katd`id`','/opt//katd','/opt/./katd',
+      '/opt/../katd','~/katd','/opt/kat d','/opt/katd\n-x','/opt/katd/',''])
+    assert.equal(validateDaemonProvisioning({...base,binaryPath}).ok,false,binaryPath);
+  for(const datadir of['relative','/tmp/../etc','/tmp//x','/tmp/./x','~/x',
+      '/etc/kat','/usr/kat','/tmp/x y','/tmp/x;id','/tmp/x/',
+      '/home/hatch/workspace/kat-five-guardians/data',
+      '/'+'a'.repeat(201)])
+    assert.equal(validateDaemonProvisioning({...base,datadir}).ok,false,datadir);
+  assert.equal(validateDaemonProvisioning({...base,
+    datadir:'/srv/data',repoPath:'/srv'}).error,'DAEMON_DATADIR_IN_REPO');
+  // Partial / extra / privileged / colliding / non-integer ports.
+  const {zmqTx,...partial}=DEFAULT_PORTS;
+  assert.equal(validateDaemonProvisioning({...base,ports:partial}).error,
+    'DAEMON_MISSING_PORT_zmqTx');
+  assert.equal(validateDaemonProvisioning({...base,
+    ports:{...DEFAULT_PORTS,extra:9999}}).error,'DAEMON_EXTRA_PORT_extra');
+  assert.equal(validateDaemonProvisioning({...base,
+    ports:{...DEFAULT_PORTS,rpc:80}}).ok,false,'privileged rejected');
+  assert.equal(validateDaemonProvisioning({...base,
+    ports:{...DEFAULT_PORTS,rpc:19444}}).error,'DAEMON_PORT_COLLISION');
+  assert.equal(validateDaemonProvisioning({...base,
+    ports:{...DEFAULT_PORTS,rpc:'19443'}}).ok,false,'no coercion');
+  assert.equal(validateDaemonProvisioning({...base,ports:null}).ok,false);
+  assert.equal(validateDaemonProvisioning({...base,network:'mainnet'}).live,'BLOCKED');
+  assert.equal(validateDaemonProvisioning({...base,bind:'0.0.0.0'}).ok,false);
+  // buildDaemonConfig: defaults only when ports omitted entirely.
+  assert.equal(buildDaemonConfig({datadir:'/tmp/kat-regtest'}).ok,true);
+  assert.equal(buildDaemonConfig({datadir:'/tmp/kat-regtest',ports:partial}).ok,false);});
+t('rpcauth line format + external provisioning plan',()=>{
+  const a=generateRpcAuth();
+  const v=validateRpcAuthLine(a.rpcauthLine);
+  assert.equal(v.ok,true);assert.equal(v.user,'kat-guardians');
+  assert.ok(!v.redacted.includes(a.password));
+  for(const bad of[a.rpcauthLine+'\nrpcpassword=x',a.rpcauthLine+' ',
+      'rpcauth=kat-guardians:xyz$abc','rpcauth=KAT:'+'a'.repeat(32)+'$'+'b'.repeat(64),
+      'rpcauth=kat:'+'a'.repeat(32)+'$'+'B'.repeat(64),
+      'rpcauth=kat:'+'a'.repeat(31)+'$'+'b'.repeat(64),
+      'rpcpassword=hunter2','',null,42])
+    assert.equal(validateRpcAuthLine(bad).ok,false,String(bad));
+  const plan=createDaemonProvisioningPlan({binaryPath:'/opt/kat/bin/katd',
+    datadir:'/var/lib/kat-regtest',ports:{...DEFAULT_PORTS},fsExists:()=>false});
+  assert.equal(plan.ok,false);assert.equal(plan.live,'BLOCKED');
+  assert.equal(plan.plan.executable,false);assert.equal(plan.plan.spawn,null);
+  assert.equal(plan.plan.shell,false);
+  assert.deepEqual(plan.plan.writes.map(w=>w.mode),['0700','0600','0600']);
+  assert.ok(plan.plan.writes.slice(1).every(w=>w.outsideRepo
+    &&w.path.startsWith('/var/lib/kat-regtest/')));
+  assert.ok(plan.plan.secretHandling.includes('never logged'));
+  const ready=createDaemonProvisioningPlan({binaryPath:'/opt/kat/bin/katd',
+    datadir:'/var/lib/kat-regtest',ports:{...DEFAULT_PORTS},fsExists:()=>true});
+  assert.equal(ready.ok,true);assert.equal(ready.plan.spawn.shell,false);});
+await ta('daemon heartbeat lag timeout error latch + operator recovery',async()=>{
+  const sim=createSimulatedDaemonTransport();
+  const hb=createDaemonHeartbeat({transport:sim,maxLagMs:1000});
+  assert.equal(hb.state().state,'UNAUTHORIZED');
+  assert.equal(hb.guard().ok,false,'no proof, no authorization');
+  assert.equal(hb.operatorReset({operatorAuthorized:true,operatorId:'op'}).ok,
+    false,'reset cannot authorize before first heartbeat');
+  const ok=await hb.ping();
+  assert.equal(ok.ok,true);assert.equal(hb.state().state,'AUTHORIZED');
+  assert.equal(hb.state().height,121);assert.ok(Object.isFrozen(hb.state()));
+  try{hb.state().state='LOCKED';}catch{}
+  assert.equal(hb.state().state,'AUTHORIZED','snapshot immutable');
+  // Lag: injected clock jumps past maxLagMs during ping.
+  let clock=0;
+  const laggy=createDaemonHeartbeat({maxLagMs:100,now:()=>clock,
+    transport:{rpc:async(m)=>{clock+=500;
+      return m==='getblockcount'?121:'simulated-tip-121';}}});
+  assert.equal((await laggy.ping()).ok,false);
+  assert.equal(laggy.state().state,'LOCKED');
+  assert.equal(laggy.state().reason,'HEARTBEAT_LAG_EXCEEDED');
+  assert.equal(laggy.state().authorized,false);
+  // Successful heartbeat alone does not unlock a latched guard.
+  clock=0;
+  const recovering=createDaemonHeartbeat({transport:sim,maxLagMs:1000,
+    now:()=>clock});
+  // latch it via error first
+  const flaky={fail:true,rpc:async(m)=>{if(flaky.fail)throw new Error('down');
+    return sim.rpc(m,[]);}};
+  const hb2=createDaemonHeartbeat({transport:flaky,maxLagMs:1000});
+  assert.equal((await hb2.ping()).ok,false);
+  assert.equal(hb2.state().state,'LOCKED');
+  assert.equal(hb2.operatorReset({operatorAuthorized:true,operatorId:'op'}).error,
+    'HEARTBEAT_RECOVERY_NOT_PROVEN');
+  flaky.fail=false;
+  assert.equal((await hb2.ping()).ok,false,'still locked after good ping');
+  assert.equal(hb2.state().recoveryReady,true);
+  assert.equal(hb2.operatorReset({operatorAuthorized:true}).ok,false,
+    'authenticated operator id required');
+  assert.equal(hb2.operatorReset({operatorAuthorized:true,operatorId:'op'}).ok,true);
+  assert.equal(hb2.state().state,'AUTHORIZED');
+  // Timeout + malformed reply latch too.
+  const hang=createDaemonHeartbeat({maxLagMs:20,
+    transport:{rpc:()=>new Promise(()=>{})}});
+  assert.equal((await hang.ping()).ok,false);
+  assert.equal(hang.state().reason,'HEARTBEAT_TIMEOUT');
+  const malformed=createDaemonHeartbeat({maxLagMs:1000,
+    transport:{rpc:async(m)=>m==='getblockcount'?'121':'x'}});
+  assert.equal((await malformed.ping()).ok,false);
+  assert.equal(malformed.state().reason,'HEARTBEAT_MALFORMED_REPLY');
+  assert.equal(recovering.state().state,'UNAUTHORIZED');});
+await ta('bypass probe trips nexus treasury stasis across five ministries',async()=>{
+  const ipc=createGuardianIpc(createSimulatedDaemonTransport());
+  const stasis=createStasisInterlock({nexus:ipc.nexus});
+  assert.deepEqual([...MINISTRIES],
+    ['forge','sentinel','pulse','nexus','sovereign']);
+  assert.equal(stasis.state().treasuryView,'SYNC');
+  assert.equal(stasis.check({origin:'https://rtbnxh.github.io',
+    allowlist:['https://rtbnxh.github.io'],kind:'read'}).ok,true);
+  const trip=stasis.check({origin:'https://evil.example',
+    allowlist:['https://rtbnxh.github.io'],kind:'read'});
+  assert.equal(trip.ok,false);
+  assert.equal(stasis.state().treasuryView,'STASIS_LOCKED');
+  assert.ok(Object.values(stasis.state().ministries)
+    .every(v=>v==='STASIS'),'all five ministries in stasis');
+  assert.equal(stasis.state().consensusTouched,false);
+  assert.ok(Object.isFrozen(stasis.state())
+    &&Object.isFrozen(stasis.state().ministries));
+  assert.equal(stasis.check({origin:'https://rtbnxh.github.io',
+    allowlist:['https://rtbnxh.github.io'],kind:'read'}).ok,false,
+    'latched, honest origin still blocked');
+  assert.equal(stasis.operatorReset({operatorAuthorized:true}).ok,false);
+  assert.equal(stasis.operatorReset({operatorId:'op'}).ok,false);
+  assert.equal(stasis.operatorReset({operatorAuthorized:true,operatorId:'op'}).ok,true);
+  assert.equal(stasis.state().treasuryView,'SYNC');
+  // Unauthorized mutation from allowlisted origin also trips.
+  assert.equal(stasis.check({origin:'https://rtbnxh.github.io',
+    allowlist:['https://rtbnxh.github.io'],kind:'state_mutation'}).ok,false);
+  assert.equal(stasis.state().reason,'UNAUTHORIZED_MUTATION');
+  assert.ok(ipc.telemetry().some(e=>e.kind==='stasis_latched'),
+    'stasis ingested into nexus telemetry');
+  // Broadcast gate trips its interlock on bypass.
+  const gate=createBroadcastGate({allowlist:['https://rtbnxh.github.io'],
+    nexus:ipc.nexus});
+  assert.equal(gate.stasisState().stasis,false);
+  gate.authorize({origin:'https://evil.example',kind:'read'});
+  assert.equal(gate.stasisState().treasuryView,'STASIS_LOCKED');
+  assert.equal(gate.operatorReset({}).ok,false);
+  assert.equal(gate.operatorReset({operatorAuthorized:true}).ok,true);
+  assert.equal(gate.stasisState().stasis,false);
+  assert.equal(gate.authorize({origin:'https://rtbnxh.github.io',kind:'read'}).ok,true);});
 
 console.log(n+' tests passed');

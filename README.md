@@ -45,3 +45,6 @@ seeded restart interruptions: 240 episodes, 106,685 deliveries, all
 success criteria zero. Simulation only, no live node/consensus change.
 See [STATE-RECOVERY-CHAOS-2026-12-13.md](STATE-RECOVERY-CHAOS-2026-12-13.md);
 re-run `node tools/state-recovery-chaos-simulation.mjs`.
+
+## Daemon provisioning hardening (2026-12-13)
+Strict `validateDaemonProvisioning` (absolute metachar-free binary/datadir paths, datadir outside repo, complete five-port object — partial rejected, exact regtest/loopback argv, injectable exists check), `validateRpcAuthLine` + external-auth provisioning plan (0600 outside repo, never logged), heartbeat guard (lag/timeout/error → frozen LOCKED, recovery = good ping + authenticated operator reset), and bypass-probe → Nexus treasury stasis across all five ministries. Portal wallet prompt is `kat_signPsbt` only (`personal_sign` removed via generator; docs/lite byte-identical). Live daemon **BLOCKED** — no binary on this machine, simulation only. Tests 124/124, site 144/144. See [DAEMON-PROVISIONING-2026-12-13.md](DAEMON-PROVISIONING-2026-12-13.md).

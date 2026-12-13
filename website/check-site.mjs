@@ -284,6 +284,7 @@ const checks=[
    &&idx.includes('__katordinalsConnect')&&idx.includes('NEXUS_TREASURY_SYNC_BREAK')
    &&idx.includes('UNAUTHORIZED')
    &&!idx.includes('Wallet connection: UNAVAILABLE / NOT_AUTHORIZED')],
+ ['wallet prompt kat_signPsbt only no personal_sign',idx.includes('kat_signPsbt')&&!idx.includes('personal_sign')],
  ['no doom scroll layout',idx.includes('overflow:hidden')&&idx.includes('.panel[hidden]')],
 ];
 let fail=0;for(const[n,ok]of checks){console.log((ok?'ok ':'FAIL ')+n);if(!ok)fail++}

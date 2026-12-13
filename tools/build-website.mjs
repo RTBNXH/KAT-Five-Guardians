@@ -1509,7 +1509,7 @@ async function sign(){var o=origin(),c=chain();if(!c)return;
 function proposeWc(){var o=origin(),c=chain();if(!c)return;
  if(!o){out("ORIGIN_REJECTED — portal origin not verified. Fail closed.");return;}
  pending={id:"sim-"+nonce(),chains:[c],
-  methods:["kat_signPsbt","personal_sign"],events:["accountsChanged","chainChanged"],origin:o};
+  methods:["kat_signPsbt"],events:["accountsChanged","chainChanged"],origin:o};
  showPrompt("WALLETCONNECT SESSION APPROVAL (SIMULATED)\\nRelay: RELAY_NOT_CONFIGURED — local simulation only.\\n"+
   "Chains: "+pending.chains.join(", ")+"\\nPermissions (methods): "+pending.methods.join(", ")+
   "\\nEvents: "+pending.events.join(", ")+"\\nProvenance (origin): "+o+
