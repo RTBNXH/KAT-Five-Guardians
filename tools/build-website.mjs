@@ -871,7 +871,7 @@ function headerNode(e){
   form.addEventListener("submit",function(ev){
     ev.preventDefault();
     out.textContent=input.value.trim()
-      ? "Lookup: UNAVAILABLE — public gateway not deployed yet. No result is invented."
+      ? "Lookup: UNAVAILABLE — not deployed yet. No result is invented."
       : "Enter a value to look up.";
   });
   wrap.appendChild(form);
@@ -1255,33 +1255,33 @@ const kingdomCss = `
 `;
 const kingdomHtml = `<section class="panel" role="tabpanel" id="panel-kingdom" aria-labelledby="tab-kingdom" hidden>
 <h2>Autonomous <span>Kingdom</span></h2>
-<p class="sub">Ministries report to the King — DeWayn Blaze, Pioneer &amp; Creator. They visualize/report; they never touch consensus, finality, or treasury. Princess: reserved, unassigned, inactive.</p>
+<p class="sub">Ministries report to the King — DeWayn Blaze, Pioneer &amp; Creator. Visual/report only; never consensus or treasury. Princess: reserved, inactive.</p>
 <div class="grid">
-<button type="button" class="card km-card" data-goto="forge" aria-label="FORGE — open forge"><h3>FORGE</h3><div class="role">ARMORER · RIGHT ARM</div><p>Etch/inscribe readiness. Node layer creates UTXOs.</p><div class="km-status" id="km-forge">STATUS: UNKNOWN — no live gateway</div></button>
-<button type="button" class="card km-card" data-goto="mempool" aria-label="SENTINEL — open mempool"><h3>SENTINEL</h3><div class="role">WARDEN · LEFT ARM</div><p>Mempool depth/fees/anomaly. Visual only.</p><div class="km-status" id="km-sentinel">STATUS: UNKNOWN — no live gateway</div></button>
-<button type="button" class="card km-card" data-goto="overview" aria-label="PULSE — open overview"><h3>PULSE</h3><div class="role">HERALD · TORSO</div><p>Height, interval, tip freshness.</p><div class="km-status" id="km-pulse">STATUS: UNKNOWN — no live gateway</div></button>
-<button type="button" class="card km-card" data-goto="ordinals" aria-label="NEXUS — open ordinals"><h3>NEXUS</h3><div class="role">SORCERESS · HIPS &amp; LEGS</div><p>Beacon of truth — sole state-proof provider. Executes nothing.</p><div class="km-status" id="km-nexus">STATUS: UNKNOWN — no live gateway</div></button>
-<button type="button" class="card km-card" data-goto="explorer" aria-label="SOVEREIGN — open explorer"><h3>SOVEREIGN</h3><div class="role">MONARCH · HEAD</div><p>Bridge verification, Explorer; reports to King. View only.</p><div class="km-status" id="km-sovereign">STATUS: UNKNOWN — no live gateway</div></button>
+<button type="button" class="card km-card" data-goto="forge" aria-label="FORGE — open forge"><h3>FORGE</h3><div class="role">ARMORER · RIGHT ARM</div><p>Etch/inscribe readiness. Node layer creates UTXOs.</p><div class="km-status" id="km-forge">STATUS: UNKNOWN</div></button>
+<button type="button" class="card km-card" data-goto="mempool" aria-label="SENTINEL — open mempool"><h3>SENTINEL</h3><div class="role">WARDEN · LEFT ARM</div><p>Mempool depth/fees/anomaly. Visual only.</p><div class="km-status" id="km-sentinel">STATUS: UNKNOWN</div></button>
+<button type="button" class="card km-card" data-goto="overview" aria-label="PULSE — open overview"><h3>PULSE</h3><div class="role">HERALD · TORSO</div><p>Height, interval, tip freshness.</p><div class="km-status" id="km-pulse">STATUS: UNKNOWN</div></button>
+<button type="button" class="card km-card" data-goto="ordinals" aria-label="NEXUS — open ordinals"><h3>NEXUS</h3><div class="role">SORCERESS · HIPS &amp; LEGS</div><p>Beacon of truth — state proofs. Executes nothing.</p><div class="km-status" id="km-nexus">STATUS: UNKNOWN</div></button>
+<button type="button" class="card km-card" data-goto="explorer" aria-label="SOVEREIGN — open explorer"><h3>SOVEREIGN</h3><div class="role">MONARCH · HEAD</div><p>Bridge verification; reports to King.</p><div class="km-status" id="km-sovereign">STATUS: UNKNOWN</div></button>
 </div>
 <h2>Telemetry <span>Mesh</span></h2>
-<div class="mono" id="km-mesh" aria-live="polite">Gateway: UNKNOWN — public gateway not deployed yet.
+<div class="mono" id="km-mesh" aria-live="polite">Gateway: UNKNOWN — not deployed yet.
 Node stress: UNKNOWN · Defense state: UNKNOWN
-Consensus: untouched — battle state is a visualizer only.</div>
+Consensus untouched — visual only.</div>
 <h2>Nexus <span>Magic Mirror</span></h2>
 <canvas class="km-mirror" id="km-mirror" width="640" height="300" role="img" aria-label="Nexus magic mirror telemetry visualization"></canvas>
-<div class="mono" id="km-proof" aria-live="polite">State proofs: UNKNOWN — no live gateway; proofs are never fabricated.</div>
+<div class="mono" id="km-proof" aria-live="polite">State proofs: UNKNOWN — never fabricated.</div>
 <h2>Sovereign <span>Bridge</span></h2>
 <canvas class="km-mirror" id="km-bridge" width="640" height="180" role="img" aria-label="Sovereign bridge telemetry visualization"></canvas>
-<div class="mono" id="km-bridge-status" aria-live="polite">Bridge: UNKNOWN — no live bridge; liquidity/latency/congestion UNKNOWN, never fabricated. Zero-trust: unverified never parity.</div>
+<div class="mono" id="km-bridge-status" aria-live="polite">Bridge: UNKNOWN — no live bridge; metrics UNKNOWN, never fabricated. Zero-trust: unverified never parity.</div>
 <h2>Dual-Tier <span>Treasury</span></h2>
-<p class="sub">Design only — no wallet code, addresses, or transfers.</p>
+<p class="sub">Design only — no transfers.</p>
 <div class="grid">
 <div class="card km-stasis" id="km-tier1"><h3>TIER 1 · CORE VAULT</h3><div class="role">CENTRAL MULTI-SIG · DESIGN ONLY</div><p>Core funds; human multi-sig required.</p></div>
 <div class="card km-stasis" id="km-tier2"><h3>TIER 2 · ALLOWANCE</h3><div class="role">OPERATIONAL WALLET · DESIGN ONLY</div><p>Bounded drips, drip limits. Never Core.</p></div>
 <div class="card"><h3>CO-OP FORMATION</h3><div class="role">BACK-TO-BACK SYNC</div><p>Guardians + Scribes both green = Sync; else stasis-locked.</p><div class="km-status" id="km-sync">CO-OP SYNC: UNKNOWN</div></div>
 <div class="card"><h3>THREE-TIER VAULT</h3><div class="role">CONSENSUS · SCRYING · TREASURY</div><p>Bedrock · one-way glass · design-only.</p></div>
 </div>
-<p class="sub">Native UTXO only, no external smart contracts. Specs in repo.</p>
+<p class="sub">Native UTXO only. Specs in repo.</p>
 </section>`;
 const kingdomJs = `
 /* Kingdom telemetry mirror: same source as battle banner, so views
@@ -1294,12 +1294,12 @@ function render(){
  var b=window.__katBattle||{battle:false,level:"UNKNOWN",depth:null,
   gateway:"UNKNOWN",source:"none",reason:"init"};
  mesh.textContent="Gateway: "+b.gateway+
-  (b.gateway==="UNKNOWN"?" — public gateway not deployed yet.":"")+
+  (b.gateway==="UNKNOWN"?" — not deployed yet.":"")+
   "\\nNode stress: SENTINEL "+b.level+
   (b.depth!==null?" · mempool depth "+b.depth:" · depth UNKNOWN")+
   "\\nDefense state: "+(b.battle?"KATORDI BATTLE STATE (visual)":"standby")+
   " · source "+b.source+" · "+b.reason+
-  "\\nConsensus: untouched — battle state is a visualizer only.";
+  "\\nConsensus untouched — visual only.";
  if(sent)sent.textContent="STATUS: "+b.level+
   (b.depth!==null?" · depth "+b.depth:"")+" · gateway "+b.gateway;
  window.__katKingdom={ministries:["forge:armorer","sentinel:warden",
@@ -1307,11 +1307,11 @@ function render(){
   treasury:"DESIGN_ONLY",childhoodConcept:"COOP_FORMATION",
   consensusTouched:false,visualOnly:true};
  var gG=b.level==="NOMINAL"&&!b.battle&&b.gateway==="LIVE-UNVERIFIED";
- var sG=window.__katProofParity===true;
- var sync=gG&&sG?"SYNC":(b.level==="UNKNOWN"||b.gateway!=="LIVE-UNVERIFIED")?"UNKNOWN":"STASIS";
+ var sG=window.__katProofParity===true&&!window.__katTreasurySyncBreak;
+ var sync=window.__katTreasurySyncBreak?"STASIS":gG&&sG?"SYNC":(b.level==="UNKNOWN"||b.gateway!=="LIVE-UNVERIFIED")?"UNKNOWN":"STASIS";
  var se=document.getElementById("km-sync");
  if(se)se.textContent="CO-OP SYNC: "+sync+" — Guardians "+(gG?"GREEN":b.level)+
-  " · Scribes "+(sG?"GREEN":"proof parity UNKNOWN")+
+  " · Scribes "+(window.__katTreasurySyncBreak?"SYNC BREAK — wallet bypass probe":sG?"GREEN":"proof parity UNKNOWN")+
   (sync==="SYNC"?" · blueprint illuminated":" · treasury stasis-locked");
  ["km-tier1","km-tier2"].forEach(function(id){var el=document.getElementById(id);
   if(el&&el.classList){el.classList.toggle("km-stasis",sync!=="SYNC");
@@ -1336,7 +1336,7 @@ function drawMirror(t){
  var unknown=b.gateway==="UNKNOWN"||b.gateway==="STALE";
  if(pf)pf.textContent="State proofs: "+(unknown?
   "UNKNOWN — no live gateway; proofs are never fabricated":
-  b.gateway+" — identity unverified until genesis check")+
+  b.gateway+" — identity unverified")+
   "\\nTelemetry: "+(b.depth!==null?"depth "+b.depth:"UNKNOWN")+
   " · defense "+(b.battle?"BATTLE (visual)":m[3])+" · visualization only.";
  window.__katNexusMirror={title:"sorceress",state:m[3],particles:m[1],cap:90,
@@ -1375,12 +1375,12 @@ function drawBridge(t){
   st==="HALTED"?352:174;
  var m=st==="PARITY"||st==="SYNC"||st==="CONGESTED"?br.metrics:null;
  if(bs)bs.textContent="Bridge: "+st+" — "+
-  (st==="HALTED"?"pipeline halted, alert latched; chain consensus/finality untouched":
+  (st==="HALTED"?"pipeline halted; consensus untouched":
    m?"liquidity "+(m.liquidity==null?"UNKNOWN":m.liquidity)+
     " · latency "+(m.latencyMs==null?"UNKNOWN":m.latencyMs+"ms")+
     " · congestion "+(m.congestion==null?"UNKNOWN":m.congestion):
-   "no live bridge; liquidity/latency/congestion UNKNOWN, never fabricated")+
-  "\nZero-trust observer: unverified never parity · read-only, zero external write-access.";
+   "no live bridge; metrics UNKNOWN, never fabricated")+
+  "\nZero-trust: unverified never parity · read-only.";
  window.__katSovereignBridge={state:st,hue:hue,metrics:m,cap:60,
   consensusTouched:false,visualOnly:true,writeAccess:"NONE"};
  if(!bx)return;
@@ -1427,21 +1427,26 @@ const walletCss = `
 `;
 const walletHtml = `<section id="kw" hidden aria-label="KATORDINALS WALLET connect">
 <h3>KATORDINALS WALLET</h3>
-<p>Request-only. Keys live in the extension vault, never here; confirmation in extension UI only. Never enter a seed phrase. Regtest/testnet only — mainnet rejected. WalletConnect: RELAY_NOT_CONFIGURED (simulated).</p>
+<p>Request-only; keys in vault, never here. Handshake + consent before exposure. Never enter a seed phrase.</p>
 <div class="kw-row"><label>Chain <select id="kw-chain" aria-label="Wallet chain"><option value="kat:regtest">kat:regtest</option><option value="kat:testnet">kat:testnet</option></select></label>
 <button type="button" class="btn hot" data-kw="ext">Connect extension</button>
 <button type="button" class="btn" data-kw="sign">Request signature</button>
 <button type="button" class="btn" data-kw="wc">WalletConnect session</button>
 <button type="button" class="btn" data-kw="kill">Kill switch</button></div>
 <div id="kw-prompt" hidden aria-live="polite"></div>
-<div class="kw-row" id="kw-approve" hidden><button type="button" class="btn hot" data-kw="approve">Approve simulated session</button><button type="button" class="btn" data-kw="reject">Reject</button></div>
-<div id="kw-status" aria-live="polite">Wallet: UNKNOWN — tap Connect to detect provider.</div>
+<div class="kw-row" id="kw-approve" hidden><button type="button" class="btn hot" data-kw="approve">Approve session</button><button type="button" class="btn" data-kw="reject">Reject</button></div>
+<div id="kw-status" aria-live="polite">Wallet: UNAUTHORIZED — handshake required.</div>
 </section>`;
 const walletJs = `
 /* KATORDINALS WALLET portal wiring: request-only, fail closed. */
 (function(){
 "use strict";
-var CHAINS=["kat:regtest","kat:testnet"],sessions=new Map(),pending=null,account=null;
+var CHAINS=["kat:regtest","kat:testnet"],sessions=new Map(),pending=null,account=null,
+wstate=Object.freeze({state:"UNAUTHORIZED",authorized:false});
+function setState(st){wstate=Object.freeze({state:st,authorized:st==="AUTHORIZED"});return wstate;}
+function syncBreak(reason){window.__katTreasurySyncBreak=Object.freeze(
+ {type:"NEXUS_TREASURY_SYNC_BREAK",reason:reason,treasuryView:"STASIS_LOCKED",
+  consensusTouched:false});setState("UNAUTHORIZED");}
 function $(id){return document.getElementById(id);}
 var panel=$("kw"),statusEl=$("kw-status"),promptEl=$("kw-prompt"),
  approveRow=$("kw-approve"),chainEl=$("kw-chain"),connectBtn=$("hm-connect");
@@ -1453,70 +1458,79 @@ function origin(){var l=window.location;
  if(l.protocol==="https:"&&l.origin&&l.origin!=="null")return l.origin;
  if(l.protocol==="file:")return "file://local-portal";return null;}
 function provider(){var p=window.katordinals;
- return p&&p.isKatordinalsWallet===true&&typeof p.request==="function"?p:null;}
+ if(p&&!(p.isKatordinalsWallet===true&&typeof p.request==="function")){
+  syncBreak("SPOOFED_PROVIDER");return null;}
+ return p||null;}
 function chain(){var c=chainEl.value;
- if(CHAINS.indexOf(c)<0){out("MAINNET_REJECTED — chain not allowlisted: "+String(c)+
+ if(CHAINS.indexOf(c)<0){syncBreak("MAINNET_ATTEMPT");out("MAINNET_REJECTED — chain not allowlisted: "+String(c)+
   "\\nAllowlist: kat:regtest, kat:testnet. No request was sent.");return null;}
  return c;}
 function errCode(e){var m=e&&typeof e.message==="string"?e.message:"";
  return /^[A-Z][A-Z0-9_]{2,60}$/.test(m)?m:"WALLET_REJECTED";}
 function nonce(){var a=new Uint8Array(16);crypto.getRandomValues(a);
  return Array.from(a,function(b){return b.toString(16).padStart(2,"0");}).join("");}
-function detect(){out(provider()?
- "Provider detected. Request-only; keys stay in the vault.":
- "WALLET_UNAVAILABLE — no extension provider detected. Fail closed: nothing requested.");}
+function detect(){var p=provider();out(p?
+ "Provider detected (authorized). Request-only.":
+ "WALLET_UNAVAILABLE / UNAUTHORIZED — handshake + consent required.");}
 if(connectBtn)connectBtn.addEventListener("click",function(){
  panel.hidden=!panel.hidden;if(!panel.hidden)detect();});
 async function connectExt(){var o=origin(),c=chain();if(!c)return;
  if(!o){out("ORIGIN_REJECTED — portal origin not verified. Fail closed.");return;}
- var p=provider();if(!p){detect();return;}
- try{var lock=await p.request("kat_lockStatus");
+ try{if(typeof window.__katordinalsConnect==="function"){
+   await window.__katordinalsConnect([c]);setState("AUTHORIZED");}
+  var p=provider();if(!p){detect();return;}
+  var lock=await p.request("kat_lockStatus");
   if(!lock||typeof lock.locked!=="boolean")throw new Error("WALLET_BAD_RESPONSE");
-  if(lock.locked){account=null;out("WALLET_LOCKED — unlock in the extension, then reconnect.");return;}
+  if(lock.locked){account=null;setState("LOCKED");
+   out("WALLET_LOCKED / LOCKED — unlock in the extension, then reconnect.");return;}
   var r=await p.request("kat_getAccounts");
   if(!r||!Array.isArray(r.accounts)||!r.accounts.length||
    typeof r.accounts[0]!=="string"||!r.accounts[0])throw new Error("WALLET_BAD_RESPONSE");
   account=r.accounts[0];
-  out("Connected (request-only) on "+c+"\\nAccount: "+account.slice(0,18)+"…\\nOrigin: "+o+"\\nKeys never enter this portal.");
- }catch(e){account=null;out(errCode(e)+" — connection failed closed.");}}
+  out("Connected (request-only) on "+c+"\\nAccount: "+account.slice(0,18)+"…\\nOrigin: "+o+"\\n");
+ }catch(e){account=null;var code=errCode(e);
+  setState(code==="LOCKED"||code==="WALLET_LOCKED"?"LOCKED":"UNAUTHORIZED");
+  out(code+" / "+wstate.state+" — connection failed closed, no traces.");}}
 async function sign(){var o=origin(),c=chain();if(!c)return;
  if(!o){out("ORIGIN_REJECTED — portal origin not verified. Fail closed.");return;}
  var p=provider();if(!p){detect();return;}
  if(!account){out("WALLET_NOT_CONNECTED — connect the extension first. No request sent.");return;}
- var params={domain:"KATORDINALS-WALLET",chainId:c,action:"signMessage",
+ var params={domain:"KATORDINALS-WALLET",chainId:c.replace(":","-"),action:"signMessage",
   summary:"KAT portal test signature on "+c+" — no funds move",
   recipient:account,amount:"0",nonce:nonce(),expiresAt:Date.now()+300000};
- showPrompt("SIGNING REQUEST — confirm in extension UI only; portal cannot confirm.\\n"+
+ showPrompt("SIGNING REQUEST — confirm in extension UI only.\\n"+
   "Chains: "+c+"\\nPermissions: kat_signMessage\\nProvenance (origin): "+o+
   "\\nSummary: "+params.summary+"\\nRecipient: "+params.recipient+
   "\\nAmount: 0\\nNonce: "+params.nonce+"\\nExpires: "+new Date(params.expiresAt).toISOString(),false);
  try{var r=await p.request("kat_signMessage",params);
   if(!r||typeof r.signature!=="string"||!r.signature)throw new Error("WALLET_BAD_RESPONSE");
-  out("Signature received from extension vault: "+r.signature.slice(0,24)+"…\\nNo keys touched this portal.");
+  out("Signature received: "+r.signature.slice(0,24)+"…\\n");
  }catch(e){out(errCode(e)+" — signing failed closed; zero signatures from portal.");}}
 function proposeWc(){var o=origin(),c=chain();if(!c)return;
  if(!o){out("ORIGIN_REJECTED — portal origin not verified. Fail closed.");return;}
  pending={id:"sim-"+nonce(),chains:[c],
   methods:["kat_signPsbt","personal_sign"],events:["accountsChanged","chainChanged"],origin:o};
- showPrompt("WALLETCONNECT SESSION APPROVAL (SIMULATED)\\nRelay: RELAY_NOT_CONFIGURED — no relay, no projectId, local simulation only.\\n"+
+ showPrompt("WALLETCONNECT SESSION APPROVAL (SIMULATED)\\nRelay: RELAY_NOT_CONFIGURED — local simulation only.\\n"+
   "Chains: "+pending.chains.join(", ")+"\\nPermissions (methods): "+pending.methods.join(", ")+
   "\\nEvents: "+pending.events.join(", ")+"\\nProvenance (origin): "+o+
-  "\\nVerify the origin before approving. Mainnet is not allowlisted.",true);
- out("Proposal pending approval. No relay connected.");}
+  "\\nVerify origin before approving.",true);
+ out("Proposal pending. No relay.");}
 function approveWc(){if(!pending){out("WC_NO_PENDING_SESSION — nothing to approve.");return;}
  sessions.set(pending.id,pending);var id=pending.id;pending=null;
  if(approveRow)approveRow.hidden=true;
- out("Simulated WalletConnect session active: "+id+"\\nActive sessions: "+sessions.size+" · Relay: RELAY_NOT_CONFIGURED");}
+ out("Simulated WC session: "+id+"\\nActive sessions: "+sessions.size+" · Relay: RELAY_NOT_CONFIGURED");}
 function rejectWc(){pending=null;if(approveRow)approveRow.hidden=true;promptEl.hidden=true;
- out("WalletConnect session rejected. Active sessions: "+sessions.size);}
+ out("WC session rejected. Sessions: "+sessions.size);}
 function kill(){var n=sessions.size;sessions.clear();pending=null;account=null;
  if(approveRow)approveRow.hidden=true;promptEl.hidden=true;
- out("KILL SWITCH — revoked "+n+" session(s), pending proposal cleared, account disconnected.");}
+ out("KILL SWITCH — revoked "+n+" session(s), disconnected.");}
 var actions={ext:connectExt,sign:sign,wc:proposeWc,approve:approveWc,reject:rejectWc,kill:kill};
 document.querySelectorAll("[data-kw]").forEach(function(b){
  b.addEventListener("click",function(){var f=actions[b.getAttribute("data-kw")];
   if(f)f();});});
 window.__katWallet={chains:CHAINS.slice(),relay:"RELAY_NOT_CONFIGURED",
+ state:function(){return wstate;},
+ syncBreak:function(){return window.__katTreasurySyncBreak||null;},
  providerDetected:function(){return !!provider();},
  sessions:function(){return sessions.size;},
  pending:function(){return !!pending;}};

@@ -968,7 +968,7 @@ t('portal kingdom telemetry JS mirrors battle state (DOM stub)',()=>{
   sandbox.matchMedia=sandbox.window.matchMedia;
   vm.createContext(sandbox);vm.runInContext(script,sandbox);
   assert.ok(els['km-mesh'].textContent.includes('Gateway: UNKNOWN'));
-  assert.ok(els['km-mesh'].textContent.includes('Consensus: untouched'));
+  assert.ok(els['km-mesh'].textContent.includes('Consensus untouched'));
   assert.equal(sandbox.window.__katKingdom.treasury,'DESIGN_ONLY');
   assert.equal(sandbox.window.__katKingdom.childhoodConcept,'COOP_FORMATION');
   assert.equal(sandbox.window.__katCoopSync.state,'UNKNOWN',
@@ -1490,6 +1490,8 @@ await ta('portal KATORDINALS WALLET wiring fail-closed (DOM stub)',async()=>{
   assert.deepEqual(W.chains,['kat:regtest','kat:testnet']);
   assert.equal(W.relay,'RELAY_NOT_CONFIGURED');
   assert.equal(W.providerDetected(),false);
+  assert.deepEqual(W.state(),{state:'UNAUTHORIZED',authorized:false});
+  assert.ok(Object.isFrozen(W.state()),'fallback immutable, no traces');
   els['hm-connect'].click();
   assert.equal(els.kw.hidden,false,'connect opens wallet panel');
   assert.ok(els['kw-status'].textContent.includes('WALLET_UNAVAILABLE'),
@@ -1509,6 +1511,10 @@ await ta('portal KATORDINALS WALLET wiring fail-closed (DOM stub)',async()=>{
   btns[1].click();await new Promise(r=>setImmediate(r));
   assert.ok(els['kw-status'].textContent.includes('MAINNET_REJECTED'));
   assert.equal(calls.length,0,'mainnet sends no request');
+  assert.equal(W.syncBreak().type,'NEXUS_TREASURY_SYNC_BREAK',
+    'bypass probe breaks treasury sync');
+  assert.equal(W.syncBreak().treasuryView,'STASIS_LOCKED');
+  assert.equal(sandbox.window.__katTreasurySyncBreak.reason,'MAINNET_ATTEMPT');
   els['kw-chain'].value='kat:regtest';
   sandbox.window.katordinals={isKatordinalsWallet:true,
     request:async(method,params)=>{calls.push([method,params]);
@@ -1521,7 +1527,7 @@ await ta('portal KATORDINALS WALLET wiring fail-closed (DOM stub)',async()=>{
   btns[1].click();await new Promise(r=>setImmediate(r));await new Promise(r=>setImmediate(r));
   const sign=calls.find(c=>c[0]==='kat_signMessage');
   assert.ok(sign,'sign request sent to provider only');
-  assert.equal(sign[1].chainId,'kat:regtest');
+  assert.equal(sign[1].chainId,'kat-regtest','canonical vault chain id');
   assert.equal(sign[1].domain,'KATORDINALS-WALLET');
   assert.ok(sign[1].nonce.length>=16&&sign[1].summary.includes('no funds move'));
   assert.ok(!('confirmed' in sign[1])&&!('userApproved' in sign[1]),

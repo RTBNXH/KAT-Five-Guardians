@@ -249,9 +249,9 @@ const checks=[
    &&idx.includes('["kingdom","Kingdom"]')
    &&['ARMORER','WARDEN','HERALD','SORCERESS','MONARCH'].every(m=>p.includes(m))
    &&p.includes('Telemetry')&&p.includes('id="km-mesh"')
-   &&p.includes('UNKNOWN — public gateway not deployed')
-   &&p.includes('never touch consensus, finality, or treasury')
-   &&p.includes('Princess: reserved, unassigned, inactive');})()],
+   &&p.includes('UNKNOWN — not deployed yet')
+   &&p.includes('never consensus or treasury')
+   &&p.includes('Princess: reserved, inactive');})()],
  ['kingdom treasury design only + coop formation',(()=>{const p=idx.slice(idx.indexOf('id="panel-kingdom"'));
    return p.includes('TIER 1 · CORE VAULT')&&p.includes('TIER 2 · ALLOWANCE')
    &&p.includes('Design only')
@@ -265,13 +265,13 @@ const checks=[
    return p.includes('Magic Mirror')&&p.includes('id="km-mirror"')
    &&p.includes('id="km-proof"')
    &&p.includes('State proofs: UNKNOWN')
-   &&p.includes('proofs are never fabricated')
+   &&p.includes('never fabricated')
    &&idx.includes('__katNexusMirror')&&idx.includes('__katCoopSync')
    &&idx.includes('nexus:sorceress');})()],
  ['sovereign bridge zero-trust visual',(()=>{const p=idx.slice(idx.indexOf('id="panel-kingdom"'));
    return p.includes('Sovereign')&&p.includes('id="km-bridge"')
    &&p.includes('id="km-bridge-status"')
-   &&p.includes('liquidity/latency/congestion UNKNOWN')
+   &&p.includes('metrics UNKNOWN')
    &&p.includes('unverified never parity')
    &&idx.includes('__katSovereignBridge')
    &&idx.includes('writeAccess:"NONE"')
@@ -281,6 +281,8 @@ const checks=[
    &&idx.includes('RELAY_NOT_CONFIGURED')&&idx.includes('MAINNET_REJECTED')
    &&idx.includes('kat:regtest')&&idx.includes('kat:testnet')
    &&idx.includes('Kill switch')&&idx.includes('Never enter a seed phrase')
+   &&idx.includes('__katordinalsConnect')&&idx.includes('NEXUS_TREASURY_SYNC_BREAK')
+   &&idx.includes('UNAUTHORIZED')
    &&!idx.includes('Wallet connection: UNAVAILABLE / NOT_AUTHORIZED')],
  ['no doom scroll layout',idx.includes('overflow:hidden')&&idx.includes('.panel[hidden]')],
 ];
