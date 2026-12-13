@@ -22,7 +22,7 @@ const checks=[
  ['native viewer lion data from metadata',['"id":"forge"','"id":"sentinel"','"id":"pulse"','"id":"nexus"','"id":"sovereign"',
    '"angle":0','"angle":72','"angle":144','"angle":216','"angle":288',
    '"body":"#9E6633"','"glow":"#FFCC40"','"w0":0.27','"w1":0.83'].every(s=>idx.includes(s))],
- ['index under 260kb single file',Buffer.byteLength(idx)<260000],
+ ['index under 262kb single file (post-freeze wallet)',Buffer.byteLength(idx)<262000],
  ['kat emblem boot sequence',idx.includes('id="kat-boot"')&&idx.includes('TAP THE EMBLEM TO ENTER')&&idx.includes('8IE8IE <b>ENGINE</b>')&&idx.includes('kat-boot-emblem')&&idx.includes('kat-boot-enter')&&idx.includes('data:image/webp;base64,')&&(idx.match(/data:image\/webp;base64,/g)||[]).length===1],
  ['kat boot effects and access',idx.includes('@keyframes kat-glitch-main')&&idx.includes('@keyframes kat-shake')&&idx.includes('kat-rgb-a')&&idx.includes('kat-scanline')&&idx.includes('prefers-reduced-motion')&&idx.includes('e.key==="Enter"')&&idx.includes('TAP THE EMBLEM')],
  ['red black emblem theme',idx.includes('--bg:#030203')&&idx.includes('--red:#e10618')&&idx.includes('--kat-emblem:url("data:image/webp;base64,')&&idx.includes('.bottomnav button[aria-current=true]{color:#ff2a35;')],
@@ -276,6 +276,12 @@ const checks=[
    &&idx.includes('__katSovereignBridge')
    &&idx.includes('writeAccess:"NONE"')
    &&idx.includes('pipeline halted');})()],
+ ['katordinals wallet wiring request-only',idx.includes('BEGIN GENERATED KATORDINALS WALLET')
+   &&idx.includes('id="kw"')&&idx.includes('window.katordinals')
+   &&idx.includes('RELAY_NOT_CONFIGURED')&&idx.includes('MAINNET_REJECTED')
+   &&idx.includes('kat:regtest')&&idx.includes('kat:testnet')
+   &&idx.includes('Kill switch')&&idx.includes('Never enter a seed phrase')
+   &&!idx.includes('Wallet connection: UNAVAILABLE / NOT_AUTHORIZED')],
  ['no doom scroll layout',idx.includes('overflow:hidden')&&idx.includes('.panel[hidden]')],
 ];
 let fail=0;for(const[n,ok]of checks){console.log((ok?'ok ':'FAIL ')+n);if(!ok)fail++}

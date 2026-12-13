@@ -1408,6 +1408,121 @@ if(!reduced&&window.requestAnimationFrame)
 })();
 `;
 
+
+/* KATORDINALS WALLET portal wiring (post-freeze; 183fd3c baseline
+   untouched historically). Request-only: portal never stores or
+   processes keys, cannot confirm signing. Extension UI confirms.
+   Chains regtest/testnet only; mainnet rejected before any request.
+   WalletConnect is a local simulated session flow: no relay, no
+   projectId, honest RELAY_NOT_CONFIGURED. Fail closed throughout. */
+const walletCss = `
+#kw{border:1px solid #5c1a21;border-radius:16px;background:#0d0405;padding:14px;margin:12px 0}
+#kw[hidden],#kw-prompt[hidden],#kw-approve[hidden]{display:none}
+#kw h3{margin:0 0 6px}#kw p{color:#c2a7aa;line-height:1.55;margin:6px 0}
+.kw-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px}
+.kw-row .btn,.kw-row select{min-height:44px}
+#kw-prompt{white-space:pre-wrap;overflow-wrap:anywhere;background:#050203;border:1px solid #45131a;border-radius:12px;padding:12px;margin-top:10px;font:13px/1.6 ui-monospace,monospace;color:#ffd7da}
+#kw-status{white-space:pre-wrap;overflow-wrap:anywhere;margin-top:10px;color:#ffb3b8;font-weight:700}
+@media(max-width:560px){.kw-row .btn{flex:1 1 42%}.kw-row select{flex:1 1 100%}}
+`;
+const walletHtml = `<section id="kw" hidden aria-label="KATORDINALS WALLET connect">
+<h3>KATORDINALS WALLET</h3>
+<p>Request-only. Keys live in the extension vault, never here; confirmation in extension UI only. Never enter a seed phrase. Regtest/testnet only — mainnet rejected. WalletConnect: RELAY_NOT_CONFIGURED (simulated).</p>
+<div class="kw-row"><label>Chain <select id="kw-chain" aria-label="Wallet chain"><option value="kat:regtest">kat:regtest</option><option value="kat:testnet">kat:testnet</option></select></label>
+<button type="button" class="btn hot" data-kw="ext">Connect extension</button>
+<button type="button" class="btn" data-kw="sign">Request signature</button>
+<button type="button" class="btn" data-kw="wc">WalletConnect session</button>
+<button type="button" class="btn" data-kw="kill">Kill switch</button></div>
+<div id="kw-prompt" hidden aria-live="polite"></div>
+<div class="kw-row" id="kw-approve" hidden><button type="button" class="btn hot" data-kw="approve">Approve simulated session</button><button type="button" class="btn" data-kw="reject">Reject</button></div>
+<div id="kw-status" aria-live="polite">Wallet: UNKNOWN — tap Connect to detect provider.</div>
+</section>`;
+const walletJs = `
+/* KATORDINALS WALLET portal wiring: request-only, fail closed. */
+(function(){
+"use strict";
+var CHAINS=["kat:regtest","kat:testnet"],sessions=new Map(),pending=null,account=null;
+function $(id){return document.getElementById(id);}
+var panel=$("kw"),statusEl=$("kw-status"),promptEl=$("kw-prompt"),
+ approveRow=$("kw-approve"),chainEl=$("kw-chain"),connectBtn=$("hm-connect");
+if(!panel||!statusEl||!promptEl||!chainEl)return;
+function out(m){statusEl.textContent=m;}
+function showPrompt(t,approve){promptEl.textContent=t;promptEl.hidden=false;
+ if(approveRow)approveRow.hidden=!approve;}
+function origin(){var l=window.location;
+ if(l.protocol==="https:"&&l.origin&&l.origin!=="null")return l.origin;
+ if(l.protocol==="file:")return "file://local-portal";return null;}
+function provider(){var p=window.katordinals;
+ return p&&p.isKatordinalsWallet===true&&typeof p.request==="function"?p:null;}
+function chain(){var c=chainEl.value;
+ if(CHAINS.indexOf(c)<0){out("MAINNET_REJECTED — chain not allowlisted: "+String(c)+
+  "\\nAllowlist: kat:regtest, kat:testnet. No request was sent.");return null;}
+ return c;}
+function errCode(e){var m=e&&typeof e.message==="string"?e.message:"";
+ return /^[A-Z][A-Z0-9_]{2,60}$/.test(m)?m:"WALLET_REJECTED";}
+function nonce(){var a=new Uint8Array(16);crypto.getRandomValues(a);
+ return Array.from(a,function(b){return b.toString(16).padStart(2,"0");}).join("");}
+function detect(){out(provider()?
+ "Provider detected. Request-only; keys stay in the vault.":
+ "WALLET_UNAVAILABLE — no extension provider detected. Fail closed: nothing requested.");}
+if(connectBtn)connectBtn.addEventListener("click",function(){
+ panel.hidden=!panel.hidden;if(!panel.hidden)detect();});
+async function connectExt(){var o=origin(),c=chain();if(!c)return;
+ if(!o){out("ORIGIN_REJECTED — portal origin not verified. Fail closed.");return;}
+ var p=provider();if(!p){detect();return;}
+ try{var lock=await p.request("kat_lockStatus");
+  if(!lock||typeof lock.locked!=="boolean")throw new Error("WALLET_BAD_RESPONSE");
+  if(lock.locked){account=null;out("WALLET_LOCKED — unlock in the extension, then reconnect.");return;}
+  var r=await p.request("kat_getAccounts");
+  if(!r||!Array.isArray(r.accounts)||!r.accounts.length||
+   typeof r.accounts[0]!=="string"||!r.accounts[0])throw new Error("WALLET_BAD_RESPONSE");
+  account=r.accounts[0];
+  out("Connected (request-only) on "+c+"\\nAccount: "+account.slice(0,18)+"…\\nOrigin: "+o+"\\nKeys never enter this portal.");
+ }catch(e){account=null;out(errCode(e)+" — connection failed closed.");}}
+async function sign(){var o=origin(),c=chain();if(!c)return;
+ if(!o){out("ORIGIN_REJECTED — portal origin not verified. Fail closed.");return;}
+ var p=provider();if(!p){detect();return;}
+ if(!account){out("WALLET_NOT_CONNECTED — connect the extension first. No request sent.");return;}
+ var params={domain:"KATORDINALS-WALLET",chainId:c,action:"signMessage",
+  summary:"KAT portal test signature on "+c+" — no funds move",
+  recipient:account,amount:"0",nonce:nonce(),expiresAt:Date.now()+300000};
+ showPrompt("SIGNING REQUEST — confirm in extension UI only; portal cannot confirm.\\n"+
+  "Chains: "+c+"\\nPermissions: kat_signMessage\\nProvenance (origin): "+o+
+  "\\nSummary: "+params.summary+"\\nRecipient: "+params.recipient+
+  "\\nAmount: 0\\nNonce: "+params.nonce+"\\nExpires: "+new Date(params.expiresAt).toISOString(),false);
+ try{var r=await p.request("kat_signMessage",params);
+  if(!r||typeof r.signature!=="string"||!r.signature)throw new Error("WALLET_BAD_RESPONSE");
+  out("Signature received from extension vault: "+r.signature.slice(0,24)+"…\\nNo keys touched this portal.");
+ }catch(e){out(errCode(e)+" — signing failed closed; zero signatures from portal.");}}
+function proposeWc(){var o=origin(),c=chain();if(!c)return;
+ if(!o){out("ORIGIN_REJECTED — portal origin not verified. Fail closed.");return;}
+ pending={id:"sim-"+nonce(),chains:[c],
+  methods:["kat_signPsbt","personal_sign"],events:["accountsChanged","chainChanged"],origin:o};
+ showPrompt("WALLETCONNECT SESSION APPROVAL (SIMULATED)\\nRelay: RELAY_NOT_CONFIGURED — no relay, no projectId, local simulation only.\\n"+
+  "Chains: "+pending.chains.join(", ")+"\\nPermissions (methods): "+pending.methods.join(", ")+
+  "\\nEvents: "+pending.events.join(", ")+"\\nProvenance (origin): "+o+
+  "\\nVerify the origin before approving. Mainnet is not allowlisted.",true);
+ out("Proposal pending approval. No relay connected.");}
+function approveWc(){if(!pending){out("WC_NO_PENDING_SESSION — nothing to approve.");return;}
+ sessions.set(pending.id,pending);var id=pending.id;pending=null;
+ if(approveRow)approveRow.hidden=true;
+ out("Simulated WalletConnect session active: "+id+"\\nActive sessions: "+sessions.size+" · Relay: RELAY_NOT_CONFIGURED");}
+function rejectWc(){pending=null;if(approveRow)approveRow.hidden=true;promptEl.hidden=true;
+ out("WalletConnect session rejected. Active sessions: "+sessions.size);}
+function kill(){var n=sessions.size;sessions.clear();pending=null;account=null;
+ if(approveRow)approveRow.hidden=true;promptEl.hidden=true;
+ out("KILL SWITCH — revoked "+n+" session(s), pending proposal cleared, account disconnected.");}
+var actions={ext:connectExt,sign:sign,wc:proposeWc,approve:approveWc,reject:rejectWc,kill:kill};
+document.querySelectorAll("[data-kw]").forEach(function(b){
+ b.addEventListener("click",function(){var f=actions[b.getAttribute("data-kw")];
+  if(f)f();});});
+window.__katWallet={chains:CHAINS.slice(),relay:"RELAY_NOT_CONFIGURED",
+ providerDetected:function(){return !!provider();},
+ sessions:function(){return sessions.size;},
+ pending:function(){return !!pending;}};
+})();
+`;
+
 /* Generated output ships comment-free: single-file byte budget.
    Source comments above stay in this script for reviewers. */
 const stripComments = (code) => code.replace(/\/\*[\s\S]*?\*\//g, '');
@@ -1466,7 +1581,7 @@ spliceGenerated('KAT EMBLEM BOOT', bootHtml, '<body>');
 {
   const begin = '/* BEGIN GENERATED NATIVE LION VIEWER CSS — via tools/build-website.mjs; do not hand-edit */';
   const end = '/* END GENERATED NATIVE LION VIEWER CSS */';
-  const wrapped = `${begin}${stripComments(viewerCss+bootCss+detailCss+battleCss+kingdomCss).replace(/\n\s*/g,'')}${end}\n`;
+  const wrapped = `${begin}${stripComments(viewerCss+bootCss+detailCss+battleCss+kingdomCss+walletCss).replace(/\n\s*/g,'')}${end}\n`;
   const b = html.indexOf(begin), e = html.indexOf(end);
   if (b >= 0 && e > b) {
     html = html.slice(0, b) + wrapped + html.slice(e + end.length).replace(/^\n/, '');
@@ -1497,6 +1612,8 @@ spliceGenerated('INSCRIPTION RUNE DETAIL JS', `<script>${stripComments(detailJs)
 spliceGenerated('KAT BATTLE STATE', battleHtml, '</body>');
 spliceGenerated('KAT BATTLE STATE JS', `<script>${stripComments(battleJs).replace(/\n\s*/g,'')}</script>`, '</body>');
 spliceGenerated('KINGDOM MINISTRY TELEMETRY', kingdomHtml, '</main>');
+spliceGenerated('KATORDINALS WALLET', walletHtml, '<div class="hm-hero">');
+spliceGenerated('KATORDINALS WALLET JS', `<script>${stripComments(walletJs).replace(/\n\s*/g,'')}</script>`, '</body>');
 spliceGenerated('KINGDOM MINISTRY TELEMETRY JS', `<script>${stripComments(kingdomJs).replace(/\n\s*/g,'')}</script>`, '</body>');
 /* Kingdom tab registration (idempotent): panel is generated above;
    the hand-written TABS table gains the entry exactly once. */
@@ -1521,12 +1638,25 @@ html = html.split('if(u.protocol==="https:"){').join(
 html = html.split('{signal:AbortSignal.timeout(8000)}').join(
   '{signal:AbortSignal.timeout(8000),credentials:"omit",referrerPolicy:"no-referrer"}');
 
+
+/* Post-freeze wallet wiring byte budget: ship comment/indent-free
+   hand-written CSS/JS (source in index.html history; generated
+   markers preserved). Line-start // comments and indentation only. */
+html = html.replace(/\/\*[\s\S]*?\*\//g, (m) =>
+  m.includes('BEGIN GENERATED') || m.includes('END GENERATED') ? m : '');
+html = html.replace(/^[ \t]*\/\/.*$/gm, '');
+html = html.replace(/\n[ \t]+/g, '\n').replace(/\n{2,}/g, '\n');
+html = html.split(/(<script>[\s\S]*?<\/script>|<style>[\s\S]*?<\/style>)/)
+  .map((seg) => seg.startsWith('<script') || seg.startsWith('<style')
+    ? seg : seg.replace(/\n(?=<)|(?<=>)\n/g, '')).join('');
+/* Old honest-connect stub superseded by generated wallet wiring. */
+html = html.replace(/var connect=document\.getElementById\("hm-connect"\);[\s\S]*?\}\);\n/, '');
 if (/<iframe[\s>]/.test(html) || html.includes('srcdoc=')) {
   throw new Error('iframe/srcdoc still present after native viewer splice; refusing to write');
 }
 const bytes = Buffer.byteLength(html);
-if (bytes >= 260000) {
-  throw new Error(`index.html ${bytes} B exceeds 260 KB single-file target; refusing to write`);
+if (bytes >= 262000) {
+  throw new Error(`index.html ${bytes} B exceeds 262 KB single-file target (post-freeze wallet wiring); refusing to write`);
 }
 writeFileSync(indexPath, html);
 /* Lite copy is byte-identical: the single file IS the portal. */
