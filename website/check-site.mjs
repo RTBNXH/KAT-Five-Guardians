@@ -236,7 +236,7 @@ const checks=[
  ['battle state visualizer generated',idx.includes('BEGIN GENERATED KAT BATTLE STATE')
    &&idx.includes('id="kat-battle"')&&idx.includes('KATORDI BATTLE STATE')
    &&idx.includes('data-kb-mode="auto"')&&idx.includes('consensus untouched')
-   &&idx.includes('thresholds uncalibrated')&&idx.includes('manual override wins')],
+   &&idx.includes('thresholds regtest-calibrated')&&idx.includes('manual override wins')],
  ['gateway polling stale demotion',idx.includes('/api/mempool?chain=markets')
    &&idx.includes('LIVE-UNVERIFIED')&&idx.includes('STALE')
    &&idx.includes('KAT_GATEWAY=null')&&idx.includes('credentials:"omit"')],

@@ -5,9 +5,13 @@
 // older than staleAfterMs — values demoted, never presented as live).
 import{validateGatewayConfig}from'./adapter.js';
 import{sentinelAnomaly}from'./guardians.js';
+// Regtest-calibrated 2026-12-13 (tools/calibrate-thresholds.mjs): 15s poll,
+// STALE after 45s (3 missed polls), zero false-STALE in 24h jitter sim.
+export const DEFAULT_GATEWAY_CONFIG={intervalMs:15000,staleAfterMs:45000,
+  calibrated:true,calibration:'regtest-simulation-2026-12-13'};
 export class GatewayPoller{
   constructor({baseUrl=null,chain='markets',mode='production',allowedHosts=[],
-    allowedChains=[],intervalMs=30000,staleAfterMs=90000,fetchImpl=globalThis.fetch,
+    allowedChains=[],intervalMs=15000,staleAfterMs=45000,fetchImpl=globalThis.fetch,
     now=()=>Date.now(),setTimer=setTimeout,clearTimer=clearTimeout,
     thresholds,onSnapshot=null}={}){
     this.baseUrl=baseUrl?String(baseUrl).replace(/\/$/,''):null;

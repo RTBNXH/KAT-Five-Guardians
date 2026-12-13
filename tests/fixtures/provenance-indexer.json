@@ -1,0 +1,41 @@
+{
+  "inscriptions": {
+    "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbi0": {
+      "id": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbi0",
+      "parents": [
+        "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaai0"
+      ],
+      "height": 121,
+      "timestamp": 1700000000,
+      "address": "kat1examplechild"
+    },
+    "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccci1": {
+      "id": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccci1",
+      "parents": [],
+      "height": 122,
+      "timestamp": 1700000600,
+      "address": "kat1exampleorphan"
+    }
+  },
+  "transfers": {
+    "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbi0": [
+      {
+        "type": "mint",
+        "txid": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+        "height": 122,
+        "timestamp": 1700000600,
+        "from": null,
+        "to": "kat1examplechild"
+      },
+      {
+        "type": "transfer",
+        "txid": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+        "height": 130,
+        "timestamp": 1700003600,
+        "from": "kat1examplechild",
+        "to": "kat1exampleother"
+      }
+    ],
+    "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccci1": []
+  }
+}

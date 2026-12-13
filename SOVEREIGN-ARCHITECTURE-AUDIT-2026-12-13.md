@@ -507,3 +507,19 @@ endpoint, threshold calibration, eligibility nulls, Princess, final
 lion models, phone playthrough, outside audit gating mainnet.
 Fallback mesh and quarantine sidecar remain MISSING by decision —
 not in the locked sequence.
+
+## 11. Status update — gated items closed locally 2026-12-13
+
+- Bridge provenance endpoint: BUILT locally (`src/provenance-bridge.js`,
+  `tools/bridge/provenance-server.mjs`), read-only, rate/size limited,
+  honest unavailable/incomplete, fixture + adapter-integration tested.
+  Not deployed; hosting authorization still open.
+- Threshold calibration: DONE via regtest simulation harness
+  (`tools/calibrate-thresholds.mjs`,
+  `THRESHOLD-CALIBRATION-2026-12-13.md`); defaults adopted and labeled
+  regtest-calibrated (warn 250 / critical 1500 / fee 10-50 sat/B /
+  poll 15s / STALE 45s). Simulation only — no live chain touched,
+  not mainnet-calibrated.
+- Still open: gateway deployment authorization, eligibility nulls,
+  Princess, final lion models, phone playthrough, outside audit
+  gating mainnet.

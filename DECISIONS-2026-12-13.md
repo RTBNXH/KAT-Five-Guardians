@@ -53,3 +53,22 @@ No mainnet. No signing or transfers. Eligibility nulls in
 `data/guardians.json` untouched (owner decisions pending). Honest UNKNOWN
 states when no public gateway is present. Outside audit still gates
 mainnet. DeWayn's phone playthrough remains the visual proof.
+
+## Status update — gated items closed locally (2026-12-13, later)
+
+Two gated items closed locally; hosting/mainnet/signing still gated:
+
+- Bridge provenance endpoint BUILT (local only, not deployed):
+  `src/provenance-bridge.js` read-only handler +
+  `tools/bridge/provenance-server.mjs` (127.0.0.1 default, file or ord
+  indexer source), parents+mint/transfer history, honest
+  404/503/incomplete, rate/size limits, fixture-tested. Deployment
+  still needs DeWayn's hosting authorization.
+- Threshold calibration DONE (regtest simulation):
+  `tools/calibrate-thresholds.mjs` +
+  `THRESHOLD-CALIBRATION-2026-12-13.md`. Adopted defaults depthWarn
+  250 / depthCritical 1500 / feeWarn 10 / feeCritical 50 sat/B /
+  confirm 2 / poll 15s / STALE 45s, labeled regtest-calibrated in
+  code and portal. Zero false-fire, avg detection lag 87s vs 347s
+  for the old uncalibrated defaults in simulation. Not
+  mainnet-calibrated; re-calibrate on real load.

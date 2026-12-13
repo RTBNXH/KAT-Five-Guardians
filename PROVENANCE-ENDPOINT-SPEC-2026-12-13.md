@@ -3,8 +3,10 @@
 Locked sequence step 4. Bridge-side contract for inscription provenance
 (parent inscriptions + mint/transfer history). The portal adapter
 (`src/adapter.js` `getInscriptionHistory`) implements the client side and
-shape-validates every response; the bridge endpoint itself is **not yet
-deployed** — until it answers on a configured gateway, the adapter returns
+shape-validates every response; the bridge handler is **built locally**
+(`src/provenance-bridge.js` + `tools/bridge/provenance-server.mjs`,
+127.0.0.1 default) but **not deployed/hosted** — until it answers on a
+configured gateway, the adapter returns
 honest unavailable and the portal shows UNKNOWN / no parent recorded.
 Nothing is fabricated.
 
@@ -65,3 +67,17 @@ Rules:
 - Endpoint absent/unreachable → `ok:false` unavailable with
   "provenance endpoint not verified on this gateway" appended.
 - No id → unavailable without a network call.
+
+## Implementation status — 2026-12-13
+
+Handler implemented and fixture-tested (`tests/fixtures/
+provenance-indexer.json`): GET-only (405 otherwise), chain allowlist,
+strict inscription-id shape, per-IP rate limit (429 + Retry-After),
+parent/event/response size caps with truncation flags, nosniff +
+no-store, optional exact-origin CORS. Indexer sources: JSON file or
+ord server (parents/reveal only -> `historyComplete:false`). Parents
+absent from the indexer -> 503, never fabricated `[]`; unknown id ->
+404; indexer down/unconfigured -> 503. Local run:
+`KAT_PROVENANCE_INDEXER_FILE=... node tools/bridge/provenance-server.mjs`
+or `KAT_ORD_URL=http://127.0.0.1:18082 ...`. Hosting/deployment still
+requires DeWayn's authorization.

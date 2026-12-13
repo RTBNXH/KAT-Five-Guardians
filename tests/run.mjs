@@ -4,8 +4,11 @@ import{FusionEngine,ownershipPolicies}from'../src/fusion.js';
 import{selectRenderer,qualityFor}from'../src/render-select.js';
 import{validateAsset,placeholderAssets}from'../src/asset-contract.js';
 import{ExplorerBridgeAdapter,UnavailableAdapter,validateSnapshot,validateGatewayConfig,corroborate,validateInscriptionHistory}from'../src/adapter.js';
-import{BattleReflex,applyAnomaly}from'../src/reflex.js';
-import{GatewayPoller}from'../src/gateway.js';
+import{BattleReflex,applyAnomaly,DEFAULT_BATTLE_CONFIG}from'../src/reflex.js';
+import{createProvenanceHandler,buildHistory}from'../src/provenance-bridge.js';
+import{fileIndexer,ordIndexer}from'../tools/bridge/provenance-server.mjs';
+import{runCalibration}from'../tools/calibrate-thresholds.mjs';
+import{GatewayPoller,DEFAULT_GATEWAY_CONFIG}from'../src/gateway.js';
 import{generateAudioSvg,presetNotes,AUDIO_SVG_CAP_BYTES}from'../src/audio-svg.js';
 import{refreshGuardians,sentinelAnomaly}from'../src/guardians.js';
 import{GOVERNANCE,governanceInvariants,allInvariantsHold,princessConfigProposal}from'../src/governance.js';
@@ -55,7 +58,14 @@ t('asset contract placeholders',()=>{for(const a of placeholderAssets)assert.equ
 t('snapshot validation',()=>{assert.equal(validateSnapshot({height:5}).valid,true);
   assert.equal(validateSnapshot({height:'x'}).valid,false);assert.equal(validateSnapshot(null).valid,false);});
 t('sentinel anomaly thresholds',()=>{assert.equal(sentinelAnomaly({size:5}).level,'NOMINAL');
-  assert.equal(sentinelAnomaly({size:5000}).level,'WARNING');assert.equal(sentinelAnomaly(null).level,'UNKNOWN');});
+  assert.equal(sentinelAnomaly({size:500}).level,'WARNING');
+  assert.equal(sentinelAnomaly({size:5000}).level,'CRITICAL');
+  assert.equal(sentinelAnomaly(null).level,'UNKNOWN');
+  // fee dimension: deep+fee blowout critical; shallow fee spike nominal;
+  // absent fee data never invents a rate
+  assert.equal(sentinelAnomaly({total:300,bytes:1000,totalFeeSat:60000}).level,'CRITICAL');
+  assert.equal(sentinelAnomaly({total:20,bytes:1000,totalFeeSat:60000}).level,'NOMINAL');
+  assert.equal(sentinelAnomaly({total:20}).feeRate,null);});
 await ta('unavailable adapter honest',async()=>{const a=new UnavailableAdapter();const r=await a.getNodeStatus();
   assert.equal(r.ok,false);assert.equal(r.source,null);});
 await ta('bridge adapter invalid response',async()=>{const a=new ExplorerBridgeAdapter({baseUrl:'http://x',retries:0,
@@ -651,12 +661,13 @@ t('battle reflex confirm+hysteresis+cooldown, visual only',()=>{
   s=r.update({level:'CRITICAL',depth:20000},100);
   assert.equal(s.battle,true,'confirmed hot samples enter');
   assert.equal(s.consensusTouched,false);assert.equal(s.visualOnly,true);
-  assert.equal(s.thresholds.calibrated,false,'thresholds labeled uncalibrated');
+  assert.equal(s.thresholds.calibrated,true,'thresholds regtest-calibrated');
+  assert.equal(s.thresholds.calibration,'regtest-simulation-2026-12-13');
   s=r.update({level:'NOMINAL',depth:100},500);
   assert.equal(s.battle,true,'minimum duration holds');
   s=r.update({level:'WARNING',depth:900},2000);
   assert.equal(s.battle,true,'hysteresis holds above exit band');
-  s=r.update({level:'NOMINAL',depth:700},2100);
+  s=r.update({level:'NOMINAL',depth:100},2100);
   assert.equal(s.battle,false,'cooled below exit band exits');
   r.update({level:'CRITICAL',depth:99999},2200);
   s=r.update({level:'CRITICAL',depth:99999},2300);
@@ -696,9 +707,9 @@ await ta('gateway poller live-unverified then STALE demotion',async()=>{
   const p=new GatewayPoller({baseUrl:'https://gw.example.com',chain:'markets',
     mode:'production',allowedHosts:['gw.example.com'],allowedChains:['markets'],
     staleAfterMs:90000,now:()=>now,
-    fetchImpl:async()=>({ok:true,json:async()=>({total:1500})})});
+    fetchImpl:async()=>({ok:true,json:async()=>({total:500})})});
   let s=await p.pollOnce();
-  assert.equal(s.state,'LIVE-UNVERIFIED');assert.equal(s.mempool.total,1500);
+  assert.equal(s.state,'LIVE-UNVERIFIED');assert.equal(s.mempool.total,500);
   assert.equal(s.anomaly.level,'WARNING');
   now+=91000;s=p.snapshot();
   assert.equal(s.state,'STALE');assert.equal(s.mempool,null,'stale values demoted');
@@ -825,5 +836,83 @@ t('portal battle+audio generated JS (DOM stub)',()=>{
   const out=panel.children[panel.children.length-1];
   assert.ok(out.textContent.includes('WITHIN CAP'));
   assert.ok(out.textContent.includes('NOT_AUTHORIZED'));});
+
+// --- Gated items closed locally 2026-12-13: bridge provenance + calibration ---
+await ta('bridge provenance handler fixture parents+mint+transfer',async()=>{
+  const idx=fileIndexer(new URL('./fixtures/provenance-indexer.json',import.meta.url).pathname);
+  const h=createProvenanceHandler({indexer:idx});
+  const child='b'.repeat(64)+'i0';
+  const r=await h({method:'GET',url:'/api/inscription/'+child+'/history?chain=markets',ip:'1.2.3.4'});
+  assert.equal(r.status,200,JSON.stringify(r.body));
+  assert.equal(r.body.inscriptionId,child);
+  assert.equal(r.body.parents[0].id,'a'.repeat(64)+'i0');
+  assert.deepEqual(r.body.events.map(e=>e.type),['reveal','mint','transfer']);
+  assert.equal(r.body.historyComplete,true);
+  assert.equal(r.headers['x-content-type-options'],'nosniff');
+  const orphan=await h({method:'GET',url:'/api/inscription/'+'c'.repeat(64)+'i1/history',ip:'1.2.3.4'});
+  assert.equal(orphan.status,200);assert.deepEqual(orphan.body.parents,[],
+    'verified no parents only when indexer knows');
+  // adapter integration against the handler
+  const a=new ExplorerBridgeAdapter({baseUrl:'http://bridge.local',retries:0,
+    fetchImpl:async(url)=>{const rr=await h({method:'GET',
+      url:url.replace('http://bridge.local',''),ip:'5.6.7.8'});
+      return{ok:rr.status===200,status:rr.status,json:async()=>rr.body};}});
+  const hist=await a.getInscriptionHistory(child);
+  assert.equal(hist.ok,true,JSON.stringify(hist.errors));
+  assert.equal(hist.data.mintCount,1);assert.equal(hist.data.parents.length,1);});
+await ta('bridge provenance honest unavailable + guards',async()=>{
+  const child='b'.repeat(64)+'i0';
+  const noIdx=createProvenanceHandler({});
+  assert.equal((await noIdx({method:'GET',url:'/api/inscription/'+child+'/history'})).status,503);
+  const idx=fileIndexer(new URL('./fixtures/provenance-indexer.json',import.meta.url).pathname);
+  const h=createProvenanceHandler({indexer:idx});
+  assert.equal((await h({method:'POST',url:'/api/inscription/'+child+'/history'})).status,405,'read-only');
+  assert.equal((await h({method:'GET',url:'/api/inscription/'+child+'/history?chain=evil'})).status,400,'chain allowlist');
+  assert.equal((await h({method:'GET',url:'/api/inscription/notanid/history'})).status,400,'malformed id');
+  assert.equal((await h({method:'GET',url:'/api/inscription/'+'f'.repeat(64)+'i0/history'})).status,404,'unknown id');
+  // parents absent from indexer = unknown, never fabricated []
+  const partial=createProvenanceHandler({indexer:{
+    getInscription:async id=>({id,height:1,timestamp:2})}});
+  const pr=await partial({method:'GET',url:'/api/inscription/'+child+'/history'});
+  assert.equal(pr.status,503);assert.equal(pr.body.historyComplete,false);
+  // ord source without transfer tracking: reveal only, incomplete labeled
+  const ord=ordIndexer('http://127.0.0.1:18082',async()=>({ok:true,status:200,
+    json:async()=>({id:child,parents:[],height:121,timestamp:1700000000,address:'kat1x'})}));
+  const oh=createProvenanceHandler({indexer:ord});
+  const orr=await oh({method:'GET',url:'/api/inscription/'+child+'/history'});
+  assert.equal(orr.status,200);assert.equal(orr.body.historyComplete,false);
+  assert.deepEqual(orr.body.events.map(e=>e.type),['reveal']);
+  // indexer throwing = 503 unavailable
+  const down=createProvenanceHandler({indexer:{
+    getInscription:async()=>{throw new Error('down');}}});
+  assert.equal((await down({method:'GET',url:'/api/inscription/'+child+'/history'})).status,503);
+  // rate limit
+  const limited=createProvenanceHandler({indexer:idx,rateLimit:{limit:2,windowMs:60000}});
+  await limited({method:'GET',url:'/api/inscription/'+child+'/history',ip:'9.9.9.9'});
+  await limited({method:'GET',url:'/api/inscription/'+child+'/history',ip:'9.9.9.9'});
+  const third=await limited({method:'GET',url:'/api/inscription/'+child+'/history',ip:'9.9.9.9'});
+  assert.equal(third.status,429);assert.ok(third.headers['retry-after']);
+  // size caps: parents/events truncated with flags, never over client caps
+  const big=buildHistory(child,{id:child,height:1,timestamp:1,
+    parents:Array.from({length:100},(_,i)=>i.toString(16).padStart(64,'0')+'i0')},
+    Array.from({length:2000},(_,i)=>({type:'transfer',txid:'d'.repeat(64),height:i,timestamp:i})));
+  assert.equal(big.status,200);assert.equal(big.body.parents.length,64);
+  assert.equal(big.body.events.length,1000);
+  assert.equal(big.body.parentsTruncated,true);assert.equal(big.body.eventsTruncated,true);});
+t('threshold calibration defaults match harness optimum',()=>{
+  const c=runCalibration();
+  assert.equal(DEFAULT_BATTLE_CONFIG.depthWarn,c.best.depthWarn);
+  assert.equal(DEFAULT_BATTLE_CONFIG.depthCritical,c.best.depthCritical);
+  assert.equal(DEFAULT_BATTLE_CONFIG.feeWarn,c.best.feeWarn);
+  assert.equal(DEFAULT_BATTLE_CONFIG.confirmSamples,c.best.confirmSamples);
+  assert.equal(DEFAULT_GATEWAY_CONFIG.intervalMs,c.gateway.best.pollSec*1000);
+  assert.equal(DEFAULT_GATEWAY_CONFIG.staleAfterMs,c.gateway.best.staleSec*1000);
+  assert.equal(c.bestMetrics.falseBattleMin,0,'zero false-fire in sim');
+  assert.equal(c.bestMetrics.missed,0,'no missed attacks in sim');
+  assert.ok(c.bestMetrics.avgLagSec<c.oldDefaults.avgLagSec,
+    'calibrated lag beats old defaults');
+  assert.equal(DEFAULT_BATTLE_CONFIG.calibrated,true);
+  assert.ok(DEFAULT_BATTLE_CONFIG.calibration.includes('regtest'));});
+
 
 console.log(n+' tests passed');

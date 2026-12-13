@@ -2,18 +2,29 @@
 // Each guardian is independent; one down never fabricates another's health.
 // Anomaly severity and FORGE capability/authorization are separate dimensions from health.
 import{GuardianStateEngine}from'./state.js';
+import{DEFAULT_BATTLE_CONFIG}from'./reflex.js';
 const obs=(r,text)=>r&&r.ok?{ok:true,observation:text,source:r.source,observedAt:r.observedAt,
   lastSuccessfulUpdate:r.lastSuccessfulUpdate,latency:r.latency,networkId:r.networkId,
   verificationStatus:r.verificationStatus,simulated:r.simulated===true||r.source==='mock',confidence:.9}
   :{ok:false,reachable:!!(r&&r.reachable),observation:(r&&r.observation)||'unavailable',
     source:r?r.source:null,networkId:r?r.networkId:null,verificationStatus:r?r.verificationStatus:undefined,
     simulated:!!r&&(r.simulated===true||r.source==='mock'),errors:(r&&r.errors)||['unavailable']};
-export function sentinelAnomaly(mempool,thresholds={depthWarn:1000,depthCritical:10000}){
+export function sentinelAnomaly(mempool,thresholds=DEFAULT_BATTLE_CONFIG){
   const size=mempool&&(typeof mempool.size==='number'?mempool.size:typeof mempool.total==='number'?mempool.total:undefined);
   if(typeof size!=='number')return{level:'UNKNOWN',confidence:0,depth:null,observation:'mempool size not reported'};
-  if(size>=thresholds.depthCritical)return{level:'CRITICAL',confidence:.7,depth:size,observation:'mempool depth '+size+' >= critical threshold'};
-  if(size>=thresholds.depthWarn)return{level:'WARNING',confidence:.7,depth:size,observation:'mempool depth '+size+' >= warn threshold'};
-  return{level:'NOMINAL',confidence:.9,depth:size,observation:'mempool depth '+size+' within thresholds'};}
+  // Fee dimension (optional): only when the bridge reports both total fees
+  // and bytes. Absent fee data never invents a fee rate.
+  const feeRate=mempool&&typeof mempool.totalFeeSat==='number'&&
+    typeof mempool.bytes==='number'&&mempool.bytes>0
+    ?mempool.totalFeeSat/mempool.bytes:null;
+  const feeWarn=thresholds.feeWarn??Infinity,feeCritical=thresholds.feeCritical??Infinity;
+  if(size>=thresholds.depthCritical||(feeRate!==null&&feeRate>=feeCritical&&size>=thresholds.depthWarn))
+    return{level:'CRITICAL',confidence:.7,depth:size,feeRate,
+      observation:'mempool depth '+size+(feeRate!==null?' fee '+feeRate.toFixed(2)+' sat/B':'')+' >= critical threshold'};
+  if(size>=thresholds.depthWarn||(feeRate!==null&&feeRate>=feeWarn&&size>=thresholds.depthWarn/2))
+    return{level:'WARNING',confidence:.7,depth:size,feeRate,
+      observation:'mempool depth '+size+(feeRate!==null?' fee '+feeRate.toFixed(2)+' sat/B':'')+' >= warn threshold'};
+  return{level:'NOMINAL',confidence:.9,depth:size,feeRate,observation:'mempool depth '+size+' within thresholds'};}
 export async function refreshGuardians(engine,adapter){
   const[status,mempool,chains]=await Promise.allSettled([
     adapter.getNodeStatus(),adapter.getMempoolInfo(),adapter.getNetworkInfo()]);

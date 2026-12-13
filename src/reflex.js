@@ -2,14 +2,18 @@
 // SENTINEL anomaly telemetry drives the portal battle visual and the
 // FusionEngine DEFENSIVE display state only. It never touches difficulty,
 // finality, consensus, transactions, wallets, or chain state.
-// Thresholds are configurable and UNCALIBRATED until real KAT data exists.
+// Thresholds regtest-calibrated 2026-12-13 by seeded simulation anchored
+// on the Phase 3 proof (tools/calibrate-thresholds.mjs,
+// THRESHOLD-CALIBRATION-2026-12-13.md). NOT mainnet-calibrated.
 export const DEFAULT_BATTLE_CONFIG={
-  depthWarn:1000,depthCritical:10000, // mempool depth, uncalibrated defaults
-  exitRatio:0.8,        // hysteresis: exit battle below warn*exitRatio
+  depthWarn:250,depthCritical:1500, // mempool depth txs (~2.3 / ~14 blocks
+                                    // of proof-sized backlog)
+  feeWarn:10,feeCritical:50,        // sat/B, only when bridge reports fees
+  exitRatio:0.7,        // hysteresis: exit battle below warn*exitRatio
   confirmSamples:2,     // consecutive hot samples before autonomic entry
-  minDurationMs:30000,  // minimum battle duration once entered
-  cooldownMs:60000,     // no autonomic re-entry during cooldown after exit
-  calibrated:false};
+  minDurationMs:60000,  // minimum battle duration once entered
+  cooldownMs:120000,    // no autonomic re-entry during cooldown after exit
+  calibrated:true,calibration:'regtest-simulation-2026-12-13'};
 const LEVELS=['NOMINAL','WARNING','CRITICAL'];
 export class BattleReflex{
   constructor(config={}){this.config={...DEFAULT_BATTLE_CONFIG,...config};
@@ -42,7 +46,7 @@ export class BattleReflex{
       this.hotStreak=hot?this.hotStreak+1:0;
       if(hot&&this.hotStreak>=c.confirmSamples&&now>=this.cooldownUntil)
         this.enter('autonomic','SENTINEL '+level+' x'+this.hotStreak+
-          ' (thresholds uncalibrated)',now);
+          ' (regtest-calibrated thresholds)',now);
       else if(hot&&now<this.cooldownUntil)
         this.reason='SENTINEL '+level+' during cooldown; battle held off';
     }else{
@@ -67,7 +71,9 @@ export class BattleReflex{
     source:this.source,reason:this.reason,since:this.since,
     manual:this.manual,depth:this.lastDepth,lastSampleAt:this.lastSampleAt,
     thresholds:{depthWarn:this.config.depthWarn,
-      depthCritical:this.config.depthCritical,calibrated:this.config.calibrated},
+      depthCritical:this.config.depthCritical,feeWarn:this.config.feeWarn,
+      feeCritical:this.config.feeCritical,calibrated:this.config.calibrated,
+      calibration:this.config.calibration||null},
     consensusTouched:false,visualOnly:true};}
 }
 // Wire anomaly -> FusionEngine DEFENSIVE display state. Display only.

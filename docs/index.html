@@ -2328,7 +2328,7 @@ route();
 <button type="button" data-kb-mode="on" aria-pressed="false">Battle on</button>
 <button type="button" data-kb-mode="off" aria-pressed="false">Battle off</button>
 </div>
-<div class="kb-status">SENTINEL thresholds uncalibrated · manual override wins · visualizer only, no difficulty/finality/consensus change</div>
+<div class="kb-status">SENTINEL thresholds regtest-calibrated · manual override wins · visualizer only, no difficulty/finality/consensus change</div>
 </section>
 <!-- END GENERATED KAT BATTLE STATE -->
 <!-- BEGIN GENERATED KAT BATTLE STATE JS — via tools/build-website.mjs; do not hand-edit -->
@@ -2339,8 +2339,9 @@ route();
    src/audio-svg.js. */
 (function(){
 "use strict";
-var CFG={depthWarn:1000,depthCritical:10000,exitRatio:0.8,confirmSamples:2,
- minDurationMs:30000,cooldownMs:60000,pollMs:30000,staleMs:90000};
+var CFG={depthWarn:250,depthCritical:1500,feeWarn:10,feeCritical:50,
+ exitRatio:0.7,confirmSamples:2,minDurationMs:60000,cooldownMs:120000,
+ pollMs:15000,staleMs:45000};
 if(window.KAT_BATTLE_CONFIG)for(var k in window.KAT_BATTLE_CONFIG)
   if(k in CFG&&typeof window.KAT_BATTLE_CONFIG[k]==="number")
     CFG[k]=window.KAT_BATTLE_CONFIG[k];
@@ -2383,7 +2384,7 @@ function update(level,depth,now){
  var hot=level==="WARNING"||level==="CRITICAL";
  if(!R.battle){R.hot=hot?R.hot+1:0;
   if(hot&&R.hot>=CFG.confirmSamples&&now>=R.cooldownUntil)
-   enter("autonomic","SENTINEL "+level+" confirmed (thresholds uncalibrated)",now);
+   enter("autonomic","SENTINEL "+level+" confirmed (regtest-calibrated thresholds)",now);
   else if(hot&&now<R.cooldownUntil)R.reason="SENTINEL "+level+" during cooldown";
  }else{
   var held=now-(R.since||now)>=CFG.minDurationMs;
@@ -2424,8 +2425,11 @@ function poll(){
   if(mp)mp.textContent=String(total);
   var src=document.getElementById("mp-source");
   if(src)src.textContent="Data source: operator-configured read-only gateway — LIVE-UNVERIFIED until genesis identity check passes.";
-  update(total>=CFG.depthCritical?"CRITICAL":
-   total>=CFG.depthWarn?"WARNING":"NOMINAL",total,Date.now());
+  var feeRate=(typeof d.totalFeeSat==="number"&&typeof d.bytes==="number"&&d.bytes>0)
+   ?d.totalFeeSat/d.bytes:null;
+  update((total>=CFG.depthCritical||(feeRate!==null&&feeRate>=CFG.feeCritical&&total>=CFG.depthWarn))?"CRITICAL":
+   (total>=CFG.depthWarn||(feeRate!==null&&feeRate>=CFG.feeWarn&&total>=CFG.depthWarn/2))?"WARNING":"NOMINAL",
+   total,Date.now());
   setTimeout(poll,CFG.pollMs);})
  .catch(function(){failures++;
   if(!R.lastOk||Date.now()-R.lastOk>CFG.staleMs)markStale(Date.now());

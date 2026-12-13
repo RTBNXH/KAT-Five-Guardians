@@ -42,3 +42,12 @@ HTTPS + host/chain allowlists and rejects private/local destinations.
 No hosting was purchased and nothing was deployed; the deploy steps above
 still wait on DeWayn's hosting authorization. Provenance endpoint
 contract: PROVENANCE-ENDPOINT-SPEC-2026-12-13.md (bridge side not built).
+
+## Update 2026-12-13 (later) — provenance handler + calibration, still local
+
+Bridge provenance handler built locally (src/provenance-bridge.js,
+tools/bridge/provenance-server.mjs, 127.0.0.1 default, read-only,
+rate/size limited) — deploy step 1 now includes it behind the TLS
+proxy when hosting is authorized; nothing deployed yet. Polling
+defaults regtest-calibrated: 15s poll, STALE after 45s
+(THRESHOLD-CALIBRATION-2026-12-13.md).
