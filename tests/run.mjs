@@ -16,6 +16,8 @@ import{ForgeMempool,classifyTx,requiredFeeRate}from'../src/forge-weighting.js';
 import{runMempoolResilienceSimulation,renderReport as renderMempoolReport}from'../tools/mempool-resilience-simulation.mjs';
 import{KAT_GENESIS_RULES,rewardAtHeight,issuedSupplyThrough,validateHeader,PeerQuarantine}from'../src/sentinel-validation.js';
 import{runConsensusResilienceSimulation,renderReport as renderConsensusReport}from'../tools/consensus-resilience-simulation.mjs';
+import{BridgeFinalityGuard,ForgeSpendLock,makeReceipt,nexusSyncState}from'../src/bridge-finality.js';
+import{runBridgeFinalitySimulation,renderReport as renderBridgeFinalityReport}from'../tools/bridge-finality-simulation.mjs';
 import{generateAudioSvg,presetNotes,AUDIO_SVG_CAP_BYTES}from'../src/audio-svg.js';
 import{refreshGuardians,sentinelAnomaly}from'../src/guardians.js';
 import{GOVERNANCE,governanceInvariants,allInvariantsHold,princessConfigProposal}from'../src/governance.js';
@@ -1329,6 +1331,81 @@ t('consensus resilience: zero split, deterministic, honest report',()=>{
   assert.ok(md.includes('Not live-network proof'));
   const onDisk=readFileSync(new URL(
     '../CONSENSUS-RESILIENCE-SIMULATION-2026-12-13.md',
+    import.meta.url),'utf8');
+  assert.equal(onDisk,md,'report on disk matches harness output');});
+
+t('bridge finality: nullifier single-use, wrapper mutation, domain binding',()=>{
+  const g=new BridgeFinalityGuard('regtest');
+  g.registerFinalizedBurn(100);
+  const r=makeReceipt('regtest',{nonce:'n1',burnTxId:'b1',
+    utxos:['u1'],amountKat:10,recipient:'rcpt',burnHeight:100});
+  assert.equal(g.submitReceipt(r,{currentHeight:105}).reason,
+    'UNFINALIZED','depth 5 of 6 cannot unlock exit');
+  assert.equal(g.submitReceipt(r,{currentHeight:106}).accepted,true,
+    'released exactly at finality depth');
+  assert.equal(g.submitReceipt({...r},{currentHeight:107}).reason,
+    'RECEIPT_REPLAY','identical replay dropped');
+  assert.equal(g.submitReceipt({...r,wrapper:{relay:'x',retry:9},
+    source:'mirror'},{currentHeight:107}).reason,'RECEIPT_REPLAY',
+    'mutated wrapper cannot mint a fresh nullifier');
+  assert.equal(g.submitReceipt({...r,amountKat:11},
+    {currentHeight:107}).reason,'BAD_AUTHORIZATION',
+    'mutated core breaks authorization');
+  const mainnet=new BridgeFinalityGuard('mainnet');
+  mainnet.registerFinalizedBurn(100);
+  assert.equal(mainnet.submitReceipt(r,{currentHeight:200}).reason,
+    'CROSS_DOMAIN_REPLAY','regtest authorization vs mainnet domain');
+  const m=makeReceipt('mainnet',{nonce:'n2',burnTxId:'b2',
+    utxos:['u2'],amountKat:10,recipient:'rcpt',burnHeight:100});
+  assert.equal(g.submitReceipt(m,{currentHeight:200}).reason,
+    'CROSS_DOMAIN_REPLAY','mainnet authorization vs regtest domain');});
+t('forge spend locks: pending exit and burned inputs unspendable',()=>{
+  const f=new ForgeSpendLock();
+  assert.equal(f.lock(['a','b'],'exit-1').ok,true);
+  assert.equal(f.trySpend(['a']).reason,'LOCKED_PENDING_EXIT');
+  assert.equal(f.lock(['a'],'exit-2').reason,'ALREADY_LOCKED');
+  f.finalizeBurn(['a','b']);
+  assert.equal(f.trySpend(['b']).reason,'BURNED_UNSPENDABLE',
+    'finalized burn permanently unspendable');
+  assert.equal(f.trySpend(['c']).ok,true,'unrelated UTXO unaffected');});
+t('bridge solvency halt latches, operator reset only; nexus stasis',()=>{
+  const g=new BridgeFinalityGuard('regtest');
+  g.registerFinalizedBurn(10);
+  const over=makeReceipt('regtest',{nonce:'n3',burnTxId:'b3',
+    utxos:['u3'],amountKat:50,recipient:'atk',burnHeight:100});
+  assert.equal(g.submitReceipt(over,{currentHeight:106}).reason,
+    'SOLVENCY_HALT','exited may never exceed finalized burns');
+  const honest=makeReceipt('regtest',{nonce:'n4',burnTxId:'b4',
+    utxos:['u4'],amountKat:10,recipient:'rcpt',burnHeight:100});
+  assert.equal(g.submitReceipt(honest,{currentHeight:106}).reason,
+    'HALTED','halt latches until operator reset');
+  g.reset();
+  assert.equal(g.submitReceipt(honest,{currentHeight:106}).accepted,
+    true,'operator reset restores honest exits');
+  assert.equal(nexusSyncState({finalityKnown:false,
+    parityVerified:true}).treasuryView,'STASIS_LOCKED',
+    'UNKNOWN finality breaks sync, never unverified parity');
+  assert.equal(nexusSyncState({finalityKnown:true,
+    parityVerified:true}).sync,'SYNC');});
+t('bridge finality simulation: exact success criteria, honest report',()=>{
+  const r=runBridgeFinalitySimulation();
+  assert.equal(r.kind,'local-deterministic-simulation');
+  assert.equal(r.networkTouched,false);
+  assert.equal(r.consensusTouched,false);
+  assert.equal(r.liveBridge,false);
+  assert.equal(r.keysUsed,false);
+  assert.equal(r.metrics.replayAccepted,0,'replay accepted 0/50');
+  assert.equal(r.metrics.replayAttempts,50);
+  assert.equal(r.metrics.reorgDoubleSpendsSucceeded,0);
+  assert.equal(r.metrics.crossDomainAccepted,0);
+  assert.equal(r.metrics.honestDelayedPastFinality,0);
+  assert.equal(r.summary.localizationHeld,true);
+  assert.equal(r.summary.escalationHeld,true);
+  assert.deepEqual(runBridgeFinalitySimulation(),r);
+  const md=renderBridgeFinalityReport(r);
+  assert.ok(md.includes('Not live-network proof'));
+  const onDisk=readFileSync(new URL(
+    '../BRIDGE-FINALITY-SIMULATION-2026-12-13.md',
     import.meta.url),'utf8');
   assert.equal(onDisk,md,'report on disk matches harness output');});
 
