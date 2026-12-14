@@ -41,6 +41,7 @@ import{runFaucetStress}from'../tools/faucet-stress.mjs';
 import{runUiNavigationChecks}from'./ui-navigation.mjs';
 import{INVENTORY_CHAINS,createInventoryCoordinator}from'../src/multichain-inventory.js';
 import{runSovereignCrossLayerSimulation}from'../tools/sovereign-cross-layer-simulation.mjs';
+import{COMPOSITE_WEAPON,validateCompositeWeapon,simulateGenesisMint,createNodeEventListener}from'../src/composite-weapon.js';
 let n=0;const t=(name,fn)=>{fn();n++;console.log('ok',name);};
 const ta=async(name,fn)=>{await fn();n++;console.log('ok',name);};
 const healthyObs={ok:true,source:'test',observedAt:1000,lastSuccessfulUpdate:1000,networkId:'regtest'};
@@ -419,7 +420,7 @@ t('website lions native inline viewer (single-file mobile preview)',()=>{
   assert.ok(idx.includes('BEGIN GENERATED NATIVE LION VIEWER JS'),'viewer JS generated');
   assert.ok(idx.includes('BEGIN GENERATED INSCRIPTION NATIVE STATUS PANEL'),'inscription native panel generated');
   assert.ok(idx.includes("frame-src 'none'"),'CSP forbids frames outright');
-  assert.ok(Buffer.byteLength(idx)<330000,'index under 330 KB single-file target (wallet modal+faucet+nav+inventory+fierce lion icons): '+Buffer.byteLength(idx));
+  assert.ok(Buffer.byteLength(idx)<345000,'index under 345 KB single-file target (wallet modal+faucet+nav+inventory+fierce lion icons+composite weapon): '+Buffer.byteLength(idx));
   assert.ok(idx.includes('BEGIN GENERATED KAT EMBLEM BOOT'),'emblem boot generated');
   assert.ok(idx.includes('TAP THE EMBLEM TO ENTER')&&idx.includes('kat-boot-enter'),'tap-to-enter plus fallback');
   assert.equal((idx.match(/--kat-emblem:url\("data:image\/webp;base64,/g)||[]).length,1,'emblem embedded once');
@@ -2060,4 +2061,23 @@ await ta('node hardening: checksum gate, SBC flags, caps, log redaction, reset g
   } finally { fs.rmSync(tmp,{recursive:true,force:true}); }});
 
 
+t('composite weapon metadata executive access genesis simulation',()=>{
+  assert.equal(validateCompositeWeapon().valid,true);
+  const data=JSON.parse(readFileSync(new URL('../data/composite-weapon.json',import.meta.url),'utf8'));
+  assert.deepEqual(data,JSON.parse(JSON.stringify(COMPOSITE_WEAPON)),'data json mirrors src');
+  assert.equal(COMPOSITE_WEAPON.visual_synthesis.bound_to,'katordi.right_hand');
+  assert.ok(COMPOSITE_WEAPON.executive_access.denied.includes('mainnet:mint'));
+  const mint=simulateGenesisMint();
+  assert.deepEqual([mint.simulation,mint.minted,mint.broadcast,mint.block],[true,false,false,0]);
+  const bad=structuredClone(COMPOSITE_WEAPON);bad.genesis_mint_model.mainnet=true;
+  assert.equal(validateCompositeWeapon(bad).valid,false,'mainnet mint model rejected');
+  const l=createNodeEventListener();
+  const r=l.emit({type:'malicious-traffic',count:6});
+  assert.deepEqual([r.spawned,r.shattered,r.consensusTouched],[6,6,false]);
+  assert.equal(l.emit({type:'malicious-traffic',count:999}).ok,false,'oversize rejected');
+  assert.equal(l.emit(null).ok,false,'malformed rejected');
+  const idx=readFileSync(new URL('../website/index.html',import.meta.url),'utf8');
+  for(const k of['Jaguar Blaze Blade','katordi.right_hand','data-lv="alert"','Simulate node alert','__katWeapon','NOT MINTED','counter-sweep'])
+    assert.ok(idx.includes(k),'portal weapon '+k);
+});
 console.log(n+' tests passed');

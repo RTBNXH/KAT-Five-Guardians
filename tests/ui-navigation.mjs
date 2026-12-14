@@ -431,6 +431,19 @@ export async function runUiNavigationChecks(html) {
   documentStub.querySelector('[data-kb-mode="off"]').click();
   ok(menu.hidden === false, 'menu survives battle off');
 
+  /* Composite weapon: right-hand blade + node alert counter-sweep. */
+  const alertBtns=documentStub.querySelectorAll('[data-lv="alert"]');
+  ok(alertBtns.length===2,'weapon alert button both viewers');
+  ok(sandbox.__katWeapon && sandbox.__katWeapon.boundTo==='katordi.right_hand'
+     && sandbox.__katWeapon.minted===false && sandbox.__katWeapon.mainnet===false,
+    'weapon executive token simulation labels');
+  alertBtns[0].click();
+  ok(sandbox.__katWeapon.state().alerts===1,'node alert simulation fired');
+  ok(sandbox.__katWeapon.state().sprites===6,'malicious sprites streaming');
+  ok(sandbox.__lionViewer.state.target===1,'alert assembles Katordi');
+  ok(html.includes('Jaguar Blaze Blade')&&html.includes('NOT MINTED'),
+    'weapon metadata panel honest');
+
   /* Layering contract (static): menu/faucet sheets above bottom nav,
      below detail/boot modals; hidden always wins. */
   ok(/#more-menu\{[^}]*position:fixed[^}]*z-index:8[0-9]{3}/.test(html),

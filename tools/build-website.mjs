@@ -83,9 +83,16 @@ function viewerHtml(instance, idAttr, extraClass, label) {
     `<canvas class="lv-canvas" width="720" height="520" aria-label="Five guardian lions viewer"></canvas>` +
     `<div class="lv-bar"><button type="button" class="btn hot" data-lv="fuse">Fuse into Katordi</button>` +
     `<button type="button" class="btn" data-lv="reverse">Reverse</button>` +
+    `<button type="button" class="btn" data-lv="alert">Simulate node alert</button>` +
     `<input type="range" data-lv="slider" min="0" max="1000" value="0" aria-label="Fusion progress">` +
     `<span class="lv-status" data-lv="status" aria-live="polite">SEPARATE · p=0.00 · FORGE</span></div>` +
-    `<div class="lv-chips" role="group" aria-label="Focus a lion">${chips}</div></div>`;
+    `<div class="lv-chips" role="group" aria-label="Focus a lion">${chips}</div>` +
+    `<details class="lv-weapon"><summary>Jaguar Blaze Blade — executive access token (simulation)</summary>` +
+    `<p>Original RTBNXH composite: jaguar emblem guard, blazing blade, seer-eye pommel, bound to Katordi's right hand. ` +
+    `Genesis-block mint is a model only — NOT MINTED, no mainnet, nothing broadcast. Scopes: guardian-state:read, ` +
+    `alert:visualize, counter-sweep:animate. Denied: consensus, treasury, signing, mainnet mint. ` +
+    `State keys map forge/sentinel/pulse/nexus/sovereign to their ministry logic. Fuse, then Simulate node alert: ` +
+    `malicious-traffic sprites stream in and the counter-sweep shatters them. Visual only, consensus untouched.</p></details></div>`;
 }
 
 /* Inscriptions: native status panel instead of an iframe viewer.
@@ -124,6 +131,7 @@ const viewerCss = `
 .insc-native-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
 .insc-native p{color:#aeb8cb;line-height:1.6;margin:10px 0 12px}
 .insc-native .lv-chips{padding:0}
+.lv-weapon{padding:0 12px 12px;color:#c8d0df;font-size:12.5px;line-height:1.55}.lv-weapon summary{cursor:pointer;font-weight:800;color:#ffb3b8;min-height:44px;display:flex;align-items:center}
 @media(max-width:560px){.lv-canvas{height:min(58vh,500px);min-height:340px}.lion-viewer.lv-home .lv-canvas{height:min(52vh,390px);min-height:310px}.lv-bar .btn{flex:1 1 40%}}
 `;
 
@@ -136,7 +144,7 @@ const viewerJs = `
 "use strict";
 var LIONS=__LION_DATA__;
 var DUR=__DURATION__;
-var state={p:0,target:0,sel:"forge",rot:0,last:0};
+var state={p:0,target:0,sel:"forge",rot:0,last:0,weapon:{alerts:0,sprites:[],shards:[],sweep:0,shattered:0,seed:4930124}};
 var instances=[];
 function clamp(v,a,b){return v<a?a:v>b?b:v;}
 function ss(a,b,x){var t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t);}
@@ -153,7 +161,9 @@ function statusText(){
     state.target>state.p?"ASSEMBLING":"DISASSEMBLING";
   var sel=LIONS.filter(function(l){return l.id===state.sel;})[0];
   return "Native 2D viewer · "+s+" · p="+state.p.toFixed(2)+
-    " · "+(sel?sel.name:"")+" · placeholder lions, model pending";
+    " · "+(sel?sel.name:"")+" · Jaguar Blaze Blade right-hand · alerts "+
+    state.weapon.alerts+" shattered "+state.weapon.shattered+
+    " · simulation, not minted";
 }
 function sync(){
   instances.forEach(function(inst){
@@ -248,6 +258,73 @@ function drawLion(x,sx,sy,s,l,t,m){
   x.fillStyle=l.glow;x.fillText(l.part.toUpperCase(),sx,sy+s*1.72);
   x.restore();
 }
+
+function wrnd(){var w=state.weapon;w.seed=(w.seed*1664525+1013904223)>>>0;return w.seed/4294967296;}
+function simulateAlert(count){
+  var w=state.weapon;count=Math.max(1,Math.min(24,count||6));
+  w.alerts++;w.sweep=1;
+  for(var i=0;i<count;i++)w.sprites.push({x:wrnd(),y:wrnd()*.65,v:.25+wrnd()*.45,born:Date.now()/1000});
+  sync();return{ok:true,simulation:true,alert:w.alerts,spawned:count,consensusTouched:false};
+}
+window.__katWeapon={id:"kat-jaguar-blaze-blade",name:"Jaguar Blaze Blade",
+ boundTo:"katordi.right_hand",minted:false,mainnet:false,simulation:true,
+ scopes:["guardian-state:read","alert:visualize","counter-sweep:animate"],
+ simulateAlert:simulateAlert,
+ state:function(){var w=state.weapon;return{alerts:w.alerts,sprites:w.sprites.length,
+  shards:w.shards.length,shattered:w.shattered,sweep:w.sweep};}};
+function drawWeapon(x,cx,ground,scale,t,qs){
+  var lk=ss(.8,.97,state.p);if(lk<=.01)return;
+  var forge=qs.filter(function(q){return q.l.id==="forge";})[0];
+  var hx=forge.sx+scale*.9,hy=forge.sy+scale*.55;
+  var w=state.weapon,sweep=w.sweep>0?Math.sin(Math.min(1,w.sweep)*Math.PI):0;
+  var ang=-.7+sweep*1.9+Math.sin(t*1.6)*.06,len=scale*2.6;
+  var tx=hx+Math.cos(ang)*len,ty=hy+Math.sin(ang)*len;
+  x.save();x.globalAlpha=lk;
+  /* flame trail + pseudo-3D blade mesh (faceted polygons) */
+  x.strokeStyle="rgba(255,90,20,.55)";x.lineWidth=scale*.34;x.lineCap="round";
+  x.beginPath();x.moveTo(hx,hy);x.lineTo(tx,ty);x.stroke();
+  var px=Math.cos(ang+Math.PI/2),py=Math.sin(ang+Math.PI/2);
+  [[.16,"#FFD23F"],[.1,"#FF7A1A"],[.045,"#FFF3D6"]].forEach(function(f){
+    x.fillStyle=f[1];x.beginPath();
+    x.moveTo(hx+px*scale*f[0],hy+py*scale*f[0]);
+    x.lineTo(tx,ty);x.lineTo(hx-px*scale*f[0],hy-py*scale*f[0]);
+    x.closePath();x.fill();});
+  /* jaguar emblem guard: rosette spots + amber eyes */
+  x.fillStyle="#C99A3F";x.beginPath();x.arc(hx,hy,scale*.34,0,7);x.fill();
+  x.fillStyle="#1a0d02";
+  [[-.16,-.1],[.14,-.16],[0,.14],[-.2,.12],[.2,.08]].forEach(function(o){
+    x.beginPath();x.arc(hx+o[0]*scale,hy+o[1]*scale,scale*.055,0,7);x.fill();});
+  x.fillStyle="#FFD23F";x.shadowColor="#FF7A1A";x.shadowBlur=scale*.3;
+  [-1,1].forEach(function(e){x.beginPath();
+    x.arc(hx+e*scale*.12,hy-scale*.05,scale*.05,0,7);x.fill();});
+  /* seer-eye pommel */
+  var gx=hx-Math.cos(ang)*scale*.42,gy=hy-Math.sin(ang)*scale*.42;
+  x.fillStyle="#FFD23F";x.beginPath();x.arc(gx,gy,scale*.16,0,7);x.fill();
+  x.fillStyle="#E10618";x.beginPath();x.arc(gx,gy,scale*.075,0,7);x.fill();
+  x.shadowBlur=0;
+  /* malicious-traffic glowing sprites streaming toward Katordi */
+  var now=Date.now()/1000;
+  w.sprites=w.sprites.filter(function(sp){
+    var age=now-sp.born,prog=Math.min(1,age*sp.v);
+    var sx=(sp.x<.5?0:x.canvas.clientWidth)+ (cx-(sp.x<.5?0:x.canvas.clientWidth))*prog;
+    var sy=sp.y*x.canvas.clientHeight+(ground-scale*2.4-sp.y*x.canvas.clientHeight)*prog;
+    if(prog>=1||(w.sweep>0&&age>.45)){
+      for(var k=0;k<6;k++)w.shards.push({x:sx,y:sy,vx:(wrnd()-.5)*3,vy:(wrnd()-.7)*3,born:now});
+      w.shattered++;return false;}
+    x.fillStyle="#FF2A35";x.shadowColor="#FF2A35";x.shadowBlur=16;
+    x.beginPath();x.arc(sx,sy,scale*.11,0,7);x.fill();
+    x.fillStyle="#fff";x.beginPath();x.arc(sx,sy,scale*.04,0,7);x.fill();
+    x.shadowBlur=0;return true;});
+  /* shatter shards */
+  w.shards=w.shards.filter(function(sh){
+    var age=now-sh.born;if(age>.8)return false;
+    x.save();x.globalAlpha=1-age/.8;x.fillStyle="#FFB3B8";
+    x.translate(sh.x+sh.vx*age*scale,sh.y+sh.vy*age*scale+age*age*scale);
+    x.rotate(age*7);x.fillRect(-scale*.05,-scale*.02,scale*.1,scale*.04);
+    x.restore();return true;});
+  if(w.sweep>0)w.sweep=Math.max(0,w.sweep-.016);
+  x.restore();
+}
 function draw(inst,t){
   var c=inst.canvas,x=inst.ctx;
   if(!x)return;
@@ -290,6 +367,7 @@ function draw(inst,t){
   }
   qs.slice().sort(function(a,b){return a.z-b.z;}).forEach(function(q){
     drawLion(x,q.sx,q.sy,q.s,q.l,t,q.m);});
+  drawWeapon(x,cx,ground,scale,t,qs);
 }
 function frame(ts){
   requestAnimationFrame(frame);
@@ -318,6 +396,9 @@ document.querySelectorAll("[data-lion-viewer]").forEach(function(rootEl){
   var rev=rootEl.querySelector('[data-lv="reverse"]');
   if(fuse)fuse.addEventListener("click",function(){state.target=1;sync();});
   if(rev)rev.addEventListener("click",function(){state.target=0;sync();});
+  var alertBtn=rootEl.querySelector('[data-lv="alert"]');
+  if(alertBtn)alertBtn.addEventListener("click",function(){
+    state.target=1;simulateAlert(6);sync();});
   if(inst.slider)inst.slider.addEventListener("input",function(e){
     state.p=state.target=clamp(Number(e.target.value)/1000,0,1);sync();});
   inst.chips.forEach(function(chip){
@@ -1943,8 +2024,8 @@ if (/<iframe[\s>]/.test(html) || html.includes('srcdoc=')) {
   throw new Error('iframe/srcdoc still present after native viewer splice; refusing to write');
 }
 const bytes = Buffer.byteLength(html);
-if (bytes >= 330000) {
-  throw new Error(`index.html ${bytes} B exceeds 330 KB single-file target (wallet modal+faucet+nav+inventory+fierce lion icons ~45 KB base64); refusing to write`);
+if (bytes >= 345000) {
+  throw new Error(`index.html ${bytes} B exceeds 345 KB single-file target (wallet modal+faucet+nav+inventory+fierce lion icons ~45 KB base64+composite weapon scene); refusing to write`);
 }
 writeFileSync(indexPath, html);
 /* Lite copy is byte-identical: the single file IS the portal. */

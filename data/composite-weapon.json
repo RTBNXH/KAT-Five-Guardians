@@ -1,0 +1,51 @@
+{
+  "schema": "kat-composite-weapon/1",
+  "id": "kat-jaguar-blaze-blade",
+  "name": "Jaguar Blaze Blade",
+  "collection": "kat-five-guardians",
+  "original_design": true,
+  "visual_synthesis": {
+    "jaguar_emblem": "rosette-spotted jaguar head guard, amber eyes",
+    "blazing_blade": "flame-edged broad blade, ember core fuller",
+    "seer_eye_pommel": "original all-seeing eye gem in the pommel",
+    "palette": {
+      "blade": "#FF7A1A",
+      "ember": "#E10618",
+      "gold": "#C99A3F",
+      "eye": "#FFD23F"
+    },
+    "bound_to": "katordi.right_hand",
+    "mesh": "procedural-pseudo-3d-polygon (model pending, DeWayn final)"
+  },
+  "executive_access": {
+    "token_class": "executive-access",
+    "holder_role": "king",
+    "scopes": [
+      "guardian-state:read",
+      "alert:visualize",
+      "counter-sweep:animate"
+    ],
+    "denied": [
+      "consensus:modify",
+      "treasury:spend",
+      "signing:authorize",
+      "mainnet:mint"
+    ],
+    "transfer": "locked-simulation"
+  },
+  "guardian_state_keys": {
+    "forge": "guardian.forge.armorer.readiness",
+    "sentinel": "guardian.sentinel.warden.threat_level",
+    "pulse": "guardian.pulse.herald.tip_freshness",
+    "nexus": "guardian.nexus.sorceress.state_proof",
+    "sovereign": "guardian.sovereign.monarch.bridge_verdict"
+  },
+  "genesis_mint_model": {
+    "status": "NOT_MINTED_SIMULATION",
+    "network": "regtest-simulation",
+    "target_block": 0,
+    "quantity": 1,
+    "mainnet": false,
+    "broadcast": false
+  }
+}
