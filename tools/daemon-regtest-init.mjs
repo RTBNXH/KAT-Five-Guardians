@@ -7,7 +7,7 @@ import { buildDaemonConfig, generateRpcAuth, validateRpcAuthLine,
   createGuardianIpc, createDaemonHeartbeat, createStasisInterlock,
   createSimulatedDaemonTransport, createBroadcastGate, REGTEST_GENESIS_PARAMS }
   from '../src/daemon-binding.js';
-import { mkdirSync, writeFileSync, existsSync, chmodSync } from 'node:fs';
+import { mkdirSync, writeFileSync, existsSync, chmodSync, readFileSync } from 'node:fs';
 import { spawn } from 'node:child_process';
 import { homedir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
@@ -70,9 +70,23 @@ export async function runDaemonBindingSimulation() {
   return results;
 }
 
+// Extra daemon flags from kat-node-setup.sh/.bat: allowlist only, so a
+// wrapper can pass -daemon/-regtest through but can never smuggle a
+// mainnet or non-loopback bind past the provisioning gate.
+const EXTRA_FLAG_OK = /^(-regtest|-daemon|-server(=[01])?|-printtoconsole|-listen=[01]|-debug=[a-z]+|-rpcport=\d{4,5}|-port=\d{4,5})$/;
+export function validateExtraDaemonFlags(raw) {
+  const flags = String(raw || '').split(/\s+/).filter(Boolean);
+  for (const f of flags) {
+    if (!EXTRA_FLAG_OK.test(f)) return { ok: false, error: 'DAEMON_EXTRA_FLAG_REFUSED:' + f };
+  }
+  return { ok: true, flags };
+}
+
 async function main() {
   const datadir = process.env.KAT_REGTEST_DATADIR || join(homedir(), '.kat-regtest');
   const bin = process.env.KAT_DAEMON_BIN || null;
+  const extra = validateExtraDaemonFlags(process.env.KAT_DAEMON_EXTRA_FLAGS);
+  if (!extra.ok) { console.error(extra.error); process.exit(3); }
   // Provisioning gate BEFORE any write/spawn: complete ports object,
   // strict binary/datadir paths, datadir outside repo, regtest +
   // loopback only. A named-but-absent/invalid binary is BLOCKED and
@@ -96,19 +110,35 @@ async function main() {
   chmodSync(datadir, 0o700);
   mkdirSync(join(datadir, 'regtest'), { recursive: true, mode: 0o700 });
   const confPath = join(datadir, 'kat.conf');
-  writeFileSync(confPath, cfg.config + auth.rpcauthLine + '\n', { mode: 0o600 });
-  chmodSync(confPath, 0o600);
   const cookiePath = join(datadir, 'regtest', '.cookie');
-  writeFileSync(cookiePath, `${auth.user}:${auth.password}`, { mode: 0o600 });
+  // Re-running setup must not rotate credentials out from under a
+  // configured wallet: keep an existing valid loopback conf + cookie
+  // unless KAT_ROTATE_AUTH=1 explicitly asks for fresh rpcauth.
+  const existing = existsSync(confPath) && existsSync(cookiePath)
+    && process.env.KAT_ROTATE_AUTH !== '1'
+    ? readFileSync(confPath, 'utf8') : null;
+  const keepExisting = existing !== null
+    && existing.includes('rpcbind=127.0.0.1')
+    && existing.split('\n').some((l) => validateRpcAuthLine(l).ok);
+  if (!keepExisting) {
+    writeFileSync(confPath, cfg.config + auth.rpcauthLine + '\n', { mode: 0o600 });
+    writeFileSync(cookiePath, `${auth.user}:${auth.password}`, { mode: 0o600 });
+  }
+  chmodSync(confPath, 0o600);
   chmodSync(cookiePath, 0o600);
   // Redacted only: the secret itself is never logged.
-  console.log(`regtest config written (0600, auth redacted): ${confPath}`);
+  console.log(`regtest config ${keepExisting ? 'kept (existing credentials preserved)' : 'written'} (0600, auth redacted): ${confPath}`);
   console.log(`genesis ${REGTEST_GENESIS_PARAMS.genesisHash} chain ${REGTEST_GENESIS_PARAMS.chainId}`);
   if (provisioning) {
     console.log('booting local daemon binary in -regtest (loopback only, shell:false)…');
-    const child = spawn(bin, [...provisioning.args, `-conf=${confPath}`],
+    const child = spawn(bin, [...provisioning.args, `-conf=${confPath}`, ...extra.flags],
       { stdio: 'inherit', shell: false });
     child.on('exit', (code) => process.exit(code ?? 0));
+  } else if (process.env.KAT_SETUP_MODE === '1') {
+    // Beginner wrapper: config is ready, node is honestly not running.
+    console.log('BLOCKED: no katd binary found — config is ready above.');
+    console.log('Put katd next to kat-node-setup, on PATH, or set KAT_DAEMON_BIN, then re-run.');
+    process.exit(2);
   } else {
     console.log('live daemon BLOCKED: no local daemon binary (KAT_DAEMON_BIN unset) — simulation harness only, not live proof:');
     const r = await runDaemonBindingSimulation();

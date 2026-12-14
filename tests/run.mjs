@@ -23,7 +23,8 @@ import{runFuzzConcurrencySimulation,renderReport as renderFuzzReport}from'../too
 import{generateAudioSvg,presetNotes,AUDIO_SVG_CAP_BYTES}from'../src/audio-svg.js';
 import{refreshGuardians,sentinelAnomaly}from'../src/guardians.js';
 import{buildDaemonConfig,generateRpcAuth,validateRpcAuthLine,validateDaemonProvisioning,buildDaemonArgs,createDaemonProvisioningPlan,DEFAULT_PORTS,createGuardianIpc,createDaemonHeartbeat,createStasisInterlock,MINISTRIES,createSimulatedDaemonTransport,createBroadcastGate,REGTEST_GENESIS_PARAMS}from'../src/daemon-binding.js';
-import{runDaemonBindingSimulation}from'../tools/daemon-regtest-init.mjs';
+import{runDaemonBindingSimulation,validateExtraDaemonFlags}from'../tools/daemon-regtest-init.mjs';
+import{execFileSync}from'node:child_process';
 import{GuardianNode,genesisBlock,makeBlock,replayChain}from'../src/state-recovery.js';
 import{runStateRecoveryChaosSimulation,renderReport as renderChaosReport}from'../tools/state-recovery-chaos-simulation.mjs';
 import{GOVERNANCE,governanceInvariants,allInvariantsHold,princessConfigProposal}from'../src/governance.js';
@@ -1883,5 +1884,23 @@ await ta('UI navigation regression: all primary/secondary/tertiary paths (DOM st
   const idx=readFileSync(new URL('../website/index.html',import.meta.url),'utf8');
   const checks=await runUiNavigationChecks(idx);
   assert.ok(checks>=140,'UI interaction checks executed: '+checks);});
+
+await ta('kat-node-setup wrappers loopback regtest dry-run refusal flags',async()=>{
+  for(const f of ['kat-node-setup.sh','kat-node-setup.bat']){
+    const src=readFileSync(new URL('../'+f,import.meta.url),'utf8');
+    assert.ok(src.includes('127.0.0.1')&&src.includes('-regtest'),f+' loopback regtest');
+    assert.ok(src.includes('BLOCKED')&&src.includes('NO-GO'),f+' honest labels');
+    assert.ok(!src.includes('0.0.0.0'),f+' never binds all interfaces');}
+  const dry=execFileSync('sh',['kat-node-setup.sh','--dry-run'],
+    {cwd:new URL('..',import.meta.url).pathname,encoding:'utf8'});
+  assert.ok(dry.includes('Dry run: nothing written'));
+  let refused=null;
+  try{execFileSync('sh',['kat-node-setup.sh','-rpcbind=0.0.0.0'],
+    {cwd:new URL('..',import.meta.url).pathname,encoding:'utf8',stdio:'pipe'});}
+  catch(e){refused=e.status;}
+  assert.equal(refused,3,'non-loopback bind refused exit 3');
+  assert.equal(validateExtraDaemonFlags('-daemon -regtest').ok,true);
+  assert.equal(validateExtraDaemonFlags('-mainnet').ok,false);
+  assert.equal(validateExtraDaemonFlags('-rpcbind=0.0.0.0').ok,false);});
 
 console.log(n+' tests passed');

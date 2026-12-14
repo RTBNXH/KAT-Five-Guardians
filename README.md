@@ -82,3 +82,13 @@ screenshots). See
 re-run `node tools/sovereign-cross-layer-simulation.mjs`. Not pushed.
 
 - [KAT Full Audit 2026-12-14](KAT-FULL-AUDIT-2026-12-14.md) — whole-project audit: GO pre-audit freeze, NO-GO mainnet/live.
+
+## Run a regtest node (beginner one-click, power-user flags kept)
+`./kat-node-setup.sh` (Windows: `kat-node-setup.bat`) — finds katd,
+generates the loopback-only regtest config + credentials (0600,
+outside repo), launches `-regtest -server=1`, RPC/ZMQ on 127.0.0.1
+only, zero manual file editing. `--dry-run` prints the plan;
+`--daemon` and allowlisted flags after `--` pass through; mainnet /
+non-loopback binds are refused. No binary = config written + honest
+BLOCKED exit 2. Regtest only, mainnet NO-GO. See
+[SANDBOX-AND-NODE-SETUP-2026-12-14.md](SANDBOX-AND-NODE-SETUP-2026-12-14.md).
