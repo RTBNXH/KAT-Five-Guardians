@@ -279,7 +279,7 @@ export async function runUiNavigationChecks(html) {
   $('faucet-addr').value = 'not-an-address'; $('faucet-btn').click();
   ok($('faucet-status').textContent.includes('ADDRESS_INVALID'),
     'faucet invalid address fail-closed');
-  $('faucet-addr').value = 'kat1' + 'q'.repeat(30); $('faucet-btn').click();
+  $('faucet-addr').value = 'tkat1p7tcc4f0hgaxnta4c2lhmp44azwjerzcu9cnmzyxu0cmedwgcv7qqsmnajj'; $('faucet-btn').click(); // live regression address 2026-12-14
   ok($('faucet-status').textContent.includes('DISPENSED_SIMULATION'),
     'faucet simulation drip');
   $('faucet-btn').click();

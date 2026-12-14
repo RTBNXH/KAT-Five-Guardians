@@ -1796,6 +1796,21 @@ const walletCss = `
 .kw-choice[disabled]{opacity:.45}
 #kw-modal-status{white-space:pre-wrap;overflow-wrap:anywhere;margin-top:10px;color:#ffb3b8;font-weight:700}
 @media(max-width:560px){.kw-row .btn{flex:1 1 42%}.kw-row select{flex:1 1 100%}}
+#kw-pop{position:fixed;top:66px;right:12px;width:280px;max-width:calc(100vw - 24px);z-index:8900;background:#0f0f0f;border:1px solid #2a2a2a;border-radius:12px;padding:14px;color:#fff;box-shadow:0 18px 50px rgba(0,0,0,.65)}
+#kw-pop[hidden],#kw-toast[hidden],#kw-banner[hidden],#kw-sim[hidden],#kw-pop-note[hidden]{display:none}
+.kw-dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:#f59e0b;margin-right:7px;vertical-align:middle}
+.kw-dot.main{background:#10b981}
+.kw-mono{font-family:ui-monospace,Menlo,Consolas,monospace;word-break:break-all;font-size:12px;color:#d4d4d4}
+.kw-badge{color:#f59e0b;border:1px solid #7c4a03;border-radius:999px;padding:2px 8px;font-size:10px;font-weight:800;text-transform:uppercase}
+#kw-pop button{display:block;width:100%;min-height:42px;margin-top:8px;border-radius:10px;border:1px solid #2a2a2a;background:#1a1a1a;color:#fff;font:inherit;font-weight:700;cursor:pointer;text-align:left;padding:10px 12px}
+#kw-pop button.kw-danger{color:#fca5a5;border-color:#7f1d1d}
+.kw-pop-row{display:flex;justify-content:space-between;gap:10px;margin-top:9px;font-size:13px;color:#a3a3a3}
+.kw-pop-row b{color:#fff}
+#kw-pop-note{font-size:12px;color:#fbbf24;line-height:1.5}
+#kw-toast{position:fixed;bottom:88px;left:50%;transform:translateX(-50%);z-index:8950;background:#1a1a1a;border:1px solid #f59e0b;color:#fff;border-radius:999px;padding:10px 18px;font-weight:700;max-width:calc(100vw - 24px);text-align:center}
+#kw-banner{border:1px solid #f59e0b;background:#241a05;color:#fde68a;border-radius:12px;padding:12px 14px;margin:12px 0;line-height:1.55}
+#kw-sim{border:1px dashed #f59e0b;border-radius:12px;padding:10px 12px;margin:12px 0;color:#fbbf24;font-size:12px}
+#kw-sim button{min-height:38px;margin:6px 6px 0 0;border-radius:8px;border:1px solid #7c4a03;background:#1a1a1a;color:#fbbf24;font:inherit;font-weight:700;cursor:pointer;padding:8px 10px}
 `;
 const walletHtml = `<div id="kw-modal" hidden role="dialog" aria-modal="true" aria-labelledby="kw-modal-title">
 <div class="kw-modal-card"><h3 id="kw-modal-title">Connect Wallet</h3>
@@ -1816,12 +1831,30 @@ const walletHtml = `<div id="kw-modal" hidden role="dialog" aria-modal="true" ar
 <div id="kw-prompt" hidden aria-live="polite"></div>
 <div class="kw-row" id="kw-approve" hidden><button type="button" class="btn hot" data-kw="approve">Approve session</button><button type="button" class="btn" data-kw="reject">Reject</button></div>
 <div id="kw-status" aria-live="polite">Wallet: UNAUTHORIZED — handshake required.</div>
-</section>`;
+</section><div id="kw-pop" hidden role="dialog" aria-label="Wallet account">
+<div><b>Account</b> <span id="kw-pop-net" class="kw-badge">testnet</span></div>
+<p id="kw-pop-addr" class="kw-mono"></p>
+<button type="button" data-kw-pop="copy">Copy Address</button>
+<button type="button" data-kw-pop="explorer">View on Explorer</button>
+<div class="kw-pop-row"><span>Balance</span><b>UNKNOWN</b></div>
+<div class="kw-pop-row"><span>Collectibles</span><b>UNKNOWN</b></div>
+<div class="kw-pop-row"><span>Tokens</span><b>UNKNOWN</b></div>
+<div class="kw-pop-row"><span>Connected to</span><b>8IE8IE Engine</b></div>
+<button type="button" data-kw-pop="format">Switch Address Format</button>
+<button type="button" data-kw-pop="verify">Verify Ownership</button>
+<p id="kw-pop-note" hidden></p>
+<button type="button" class="kw-danger" data-kw-pop="disconnect">Disconnect</button>
+</div>
+<div id="kw-banner" hidden role="alert"></div>
+<div id="kw-toast" hidden aria-live="polite"></div>
+<div id="kw-sim" hidden><b>SIMULATION — dev only.</b> UI events only; cannot connect or sign.
+<div><button type="button" data-kw-sim="switch">Simulate account switch</button><button type="button" data-kw-sim="network">Simulate network change</button><button type="button" data-kw-sim="disconnect">Simulate disconnect</button></div></div>
+`;
 const walletJs = `
 /* KATORDINALS WALLET portal wiring: request-only, fail closed. */
 (function(){
 "use strict";
-var CHAINS=["kat:regtest","kat:testnet"],sessions=new Map(),pending=null,account=null,mode=null,connecting=false,webTimer=null,
+var CHAINS=["kat:regtest","kat:testnet"],sessions=new Map(),pending=null,account=null,mode=null,connecting=false,webTimer=null,net=null,listening=false,toastTimer=null,
 wstate=Object.freeze({state:"UNAUTHORIZED",authorized:false});
 function setState(st){wstate=Object.freeze({state:st,authorized:st==="AUTHORIZED"});return wstate;}
 function syncBreak(reason){window.__katTreasurySyncBreak=Object.freeze(
@@ -1830,10 +1863,75 @@ function syncBreak(reason){window.__katTreasurySyncBreak=Object.freeze(
 function $(id){return document.getElementById(id);}
 var panel=$("kw"),statusEl=$("kw-status"),promptEl=$("kw-prompt"),
  approveRow=$("kw-approve"),chainEl=$("kw-chain"),connectBtn=$("hm-connect"),
- modal=$("kw-modal"),modalStatus=$("kw-modal-status"),
+ modal=$("kw-modal"),modalStatus=$("kw-modal-status"),pop=$("kw-pop"),
+ toastEl=$("kw-toast"),bannerEl=$("kw-banner"),simEl=$("kw-sim"),
  extChoice=document.querySelector?document.querySelector('[data-kw-choice="ext"]'):null;
 if(!panel||!statusEl||!promptEl||!chainEl)return;
 function out(m){statusEl.textContent=m;}
+function trunc(a){return a&&a.length>16?a.slice(0,8)+"…"+a.slice(-4):(a||"");}
+function toast(m){if(!toastEl)return;toastEl.textContent=m;toastEl.hidden=false;
+ if(toastTimer)clearTimeout(toastTimer);
+ toastTimer=setTimeout(function(){toastEl.hidden=true;},3600);}
+function netLabel(){return net==="mainnet-address-only"?"mainnet address only":(net||"testnet");}
+function checkBanner(){if(!bannerEl)return;
+ var want=chainEl.value==="kat:regtest"?"regtest":"testnet";
+ if(account&&mode==="extension"&&net&&net!==want){bannerEl.hidden=false;
+  bannerEl.textContent="Network mismatch: wallet is on "+netLabel()+
+   ", portal chain is "+chainEl.value+". Switch network in the KATORDINALS extension popup, or change the portal chain above. Nothing was sent.";}
+ else bannerEl.hidden=true;}
+function renderPill(){checkBanner();if(!connectBtn)return;
+ if(account&&mode==="extension"){
+  if(!document.createElement||!connectBtn.append){
+   connectBtn.textContent="UNKNOWN · "+trunc(account)+" ▾";return;}
+  connectBtn.textContent="";
+  var dot=document.createElement("span");dot.className="kw-dot"+(net==="mainnet-address-only"?" main":"");
+  var label=document.createElement("span");
+  label.textContent="UNKNOWN · "+trunc(account)+" ▾";
+  label.className="kw-mono";
+  connectBtn.append(dot,label);
+  connectBtn.setAttribute("aria-haspopup","true");
+  var pa=$("kw-pop-addr");if(pa)pa.textContent=account;
+  var pn=$("kw-pop-net");if(pn)pn.textContent=netLabel();
+ }else{
+  connectBtn.textContent="Connect";
+  if(pop)pop.hidden=true;
+ }}
+function clearSession(msg){account=null;mode=null;net=null;setState("UNAUTHORIZED");
+ renderPill();if(msg)toast(msg);}
+function onAccountsChanged(list,simulated){
+ if(!Array.isArray(list)||!list.length){clearSession(simulated?
+  "SIMULATION: wallet disconnected":"Wallet disconnected");
+  out("Wallet disconnected. Session cleared.");return;}
+ var next=list[0];
+ if(typeof next!=="string"||!next)return;
+ var changed=account&&next!==account;
+ account=next;mode="extension";setState("AUTHORIZED");renderPill();
+ if(changed||simulated)toast((simulated?"SIMULATION: switched to ":"Switched to ")+trunc(next));}
+function onNetworkChanged(n,simulated){
+ if(["regtest","testnet","mainnet-address-only"].indexOf(n)<0)return;
+ net=n;renderPill();
+ toast((simulated?"SIMULATION: network ":"Network ")+netLabel());}
+function attachListeners(p){if(listening||!p||typeof p.on!=="function")return;
+ listening=true;
+ p.on("accountsChanged",function(a){onAccountsChanged(a,false);});
+ p.on("networkChanged",function(n){onNetworkChanged(n,false);});}
+async function refreshNet(p){try{if(p&&typeof p.getNetwork==="function")net=await p.getNetwork();}catch(e){}
+ renderPill();}
+async function autoReconnect(){var p=provider();if(!p)return;
+ attachListeners(p);
+ if(connectBtn&&!account)connectBtn.textContent="Checking…";
+ try{var list=typeof p.getAccounts==="function"?await p.getAccounts():[];
+  if(Array.isArray(list)&&list.length&&typeof list[0]==="string"){
+   account=list[0];mode="extension";setState("AUTHORIZED");
+   await refreshNet(p);
+   out("Connected (request-only) — session resumed.\nAccount: "+trunc(account));
+   return;}
+ }catch(e){}
+ if(!account&&connectBtn)connectBtn.textContent="Connect";}
+async function disconnectWallet(){var p=provider();
+ try{if(p&&typeof p.disconnect==="function")await p.disconnect();}catch(e){}
+ clearSession("Wallet disconnected");
+ out("Disconnected. Site session revoked in the extension.");}
 function showPrompt(t,approve){promptEl.textContent=t;promptEl.hidden=false;
  if(approveRow)approveRow.hidden=!approve;}
 function origin(){var l=window.location;
@@ -1863,8 +1961,10 @@ function detect(){out(provider()?"Provider detected (authorized). Request-only."
 if(typeof window.addEventListener==="function"){
  window.addEventListener("katordinals#initialized",detect);
  window.addEventListener("katordinals#lockChanged",function(){
-  account=null;setState("LOCKED");
-  out("WALLET_LOCKED — account cleared; unlock, then reconnect.");});}
+  clearSession("Wallet disconnected");
+  setState("LOCKED");
+  out("WALLET_LOCKED — account cleared; unlock, then reconnect.");});
+ window.addEventListener("katordinals#initialized",function(){detect();autoReconnect();});}
 function withTimeout(p,ms){return typeof setTimeout!=="function"?p:
  Promise.race([p,new Promise(function(_,rej){setTimeout(function(){
   rej(new Error("WALLET_TIMEOUT"));},ms);})]);}
@@ -1899,27 +1999,78 @@ document.querySelectorAll("[data-kw-choice]").forEach(b=>{
 if(modal)modal.addEventListener("click",e=>{if(e.target===modal)closeModal();});
 if(document.addEventListener)document.addEventListener("keydown",e=>{
  if(e.key==="Escape"&&modal&&!modal.hidden)closeModal();});
-if(connectBtn)connectBtn.addEventListener("click",openModal);
+if(connectBtn)connectBtn.addEventListener("click",function(){
+ if(account&&mode==="extension"&&pop){pop.hidden=!pop.hidden;renderPill();}
+ else openModal();});
+if(document.addEventListener)document.addEventListener("click",function(e){
+ if(pop&&!pop.hidden&&e.target!==connectBtn&&!pop.contains(e.target))pop.hidden=true;});
+document.querySelectorAll("[data-kw-pop]").forEach(function(b){
+ b.addEventListener("click",async function(){
+  var v=b.getAttribute("data-kw-pop"),note=$("kw-pop-note");
+  if(v==="copy"){try{await navigator.clipboard.writeText(account||"");
+    b.textContent="Copied";toast("Address copied");
+    setTimeout(function(){b.textContent="Copy Address";},1800);}
+   catch(e){toast("Copy failed — address is shown in full above.");}}
+  else if(v==="explorer"){if(pop)pop.hidden=true;
+   var tab=$("tab-explorer");if(tab)tab.click();
+   toast("Explorer — balances UNKNOWN until gateway connects");}
+  else if(v==="format"){if(note){note.hidden=false;
+   note.textContent="Current: Taproot (P2TR). Native SegWit / Nested SegWit / Legacy are unavailable for KAT until derivation and signing are audited.";}}
+  else if(v==="verify"){if(note){note.hidden=false;
+   note.textContent="Verify Ownership is locked: message signing (signMessage) is disabled by design as a blind-signing risk until external audit. No signature was requested.";}}
+  else if(v==="disconnect"){if(pop)pop.hidden=true;disconnectWallet();}
+ });});
+if(chainEl&&chainEl.addEventListener)chainEl.addEventListener("change",checkBanner);
+/* Simulate Wallet Events: dev-only UI harness (?sim=1, localhost, file).
+   It drives the same UI handlers with a SIMULATION label and can never
+   create a connection, session, or signature. */
+(function(){var dev=false;
+ try{dev=/[?&]sim=1/.test(window.location.search||"")||
+  /^(localhost|127\.0\.0\.1)$/.test(window.location.hostname||"")||
+  window.location.protocol==="file:";}catch(e){}
+ if(!dev||!simEl)return;simEl.hidden=false;
+ document.querySelectorAll("[data-kw-sim]").forEach(function(b){
+  b.addEventListener("click",function(){
+   var v=b.getAttribute("data-kw-sim");
+   if(!account){toast("SIMULATION: connect first — simulation cannot create a connection");return;}
+   if(v==="disconnect")onAccountsChanged([],true);
+   else if(v==="switch")onAccountsChanged([account.slice(0,-4)+"sim1"],true);
+   else if(v==="network")onNetworkChanged(net==="regtest"?"testnet":"regtest",true);
+  });});})();
 async function connectExt(){if(connecting){
   out("WALLET_CONNECT_PENDING");return;}
  var o=origin(),c=chain();if(!c||!o)return;
  if(!present()){out(absent());return;}
  connecting=true;
- try{if(typeof window.__katordinalsConnect==="function"){
-   await withTimeout(window.__katordinalsConnect([c]),125000);setState("AUTHORIZED");}
-  var p=provider();if(!p){absent();
+ try{var p=provider();
+  if(!p&&typeof window.__katordinalsConnect==="function"){
+   await withTimeout(window.__katordinalsConnect([c]),125000);p=provider();}
+  if(!p){absent();
    out("WALLET_UNAVAILABLE / UNAUTHORIZED — no authorized provider. "+
     "Reload or reinstall. Fail closed.");return;}
-  var lock=await p.request("kat_lockStatus");
-  if(!lock||typeof lock.locked!=="boolean")throw new Error("WALLET_BAD_RESPONSE");
-  if(lock.locked){account=null;setState("LOCKED");
-   out("WALLET_LOCKED / LOCKED — unlock in the extension, then reconnect.");return;}
-  var r=await p.request("kat_getAccounts");
-  if(!r||!Array.isArray(r.accounts)||!r.accounts.length||
-   typeof r.accounts[0]!=="string"||!r.accounts[0])throw new Error("WALLET_BAD_RESPONSE");
-  account=r.accounts[0];
-  out("Connected (request-only) on "+c+"\\nAccount: "+account.slice(0,18)+"…\\nOrigin: "+o+"\\n");
- }catch(e){account=null;var code=errCode(e);
+  attachListeners(p);
+  var list;
+  if(typeof p.requestAccounts==="function"){
+   list=await withTimeout(p.requestAccounts([c]),125000);
+  }else{
+   if(typeof window.__katordinalsConnect==="function")
+    await withTimeout(window.__katordinalsConnect([c]),125000);
+   var lock=await p.request("kat_lockStatus");
+   if(lock&&lock.locked===true){setState("LOCKED");
+    out("WALLET_LOCKED / LOCKED — unlock in the extension, then reconnect.");return;}
+   var r=await p.request("kat_getAccounts");
+   list=r&&r.accounts;
+  }
+  if(!Array.isArray(list)||!list.length||
+   typeof list[0]!=="string"||!list[0])throw new Error("WALLET_BAD_RESPONSE");
+  account=list[0];mode="extension";setState("AUTHORIZED");
+  await refreshNet(p);
+  out("Connected (request-only) on "+c+"
+Account: "+trunc(account)+"
+Origin: "+o+"
+Balance: UNKNOWN — no gateway connected.");
+  toast("Connected "+trunc(account));
+ }catch(e){account=null;renderPill();var code=errCode(e);
   setState(code==="LOCKED"||code==="WALLET_LOCKED"?"LOCKED":"UNAUTHORIZED");
   out(code+" / "+wstate.state+" — connection failed closed, no traces.");
  }finally{connecting=false;}}
@@ -1956,7 +2107,9 @@ function approveWc(){if(!pending){out("WC_NO_PENDING_SESSION — nothing to appr
  out("WC session: "+id+"\\nSessions: "+sessions.size+" · RELAY_NOT_CONFIGURED");}
 function rejectWc(){pending=null;if(approveRow)approveRow.hidden=true;promptEl.hidden=true;
  out("WC session rejected. Sessions: "+sessions.size);}
-function kill(){clearWebTimer();var n=sessions.size;sessions.clear();pending=null;account=null;mode=null;
+function kill(){clearWebTimer();var n=sessions.size;sessions.clear();pending=null;
+ var p=provider();if(p&&typeof p.disconnect==="function")p.disconnect().catch(function(){});
+ clearSession(null);
  if(approveRow)approveRow.hidden=true;promptEl.hidden=true;
  out("KILL SWITCH — revoked "+n+" session(s), disconnected.");}
 var actions={ext:connectExt,sign:sign,wc:proposeWc,approve:approveWc,reject:rejectWc,kill:kill};
@@ -1967,7 +2120,8 @@ window.__katWallet={chains:CHAINS.slice(),relay:"RELAY_NOT_CONFIGURED",
  state:()=>wstate,syncBreak:()=>window.__katTreasurySyncBreak||null,
  providerDetected:()=>!!provider(),extensionPresent:present,mode:()=>mode,
  modalOpen:()=>!!(modal&&!modal.hidden),openModal:openModal,
- sessions:()=>sessions.size,pending:()=>!!pending};
+ sessions:()=>sessions.size,pending:()=>!!pending,
+ account:()=>account,network:()=>net,autoReconnect:autoReconnect};
 })();
 `;
 
@@ -1994,7 +2148,7 @@ const menuCss = `
 .inv-card h4{margin:0 0 4px;font-size:15px}
 .inv-card p{margin:2px 0;font-size:13px}
 `
-const faucetHtml = `<div id="more-menu" hidden role="menu" aria-label="More sections and developer tools"><h3 style="margin:4px 0 8px;font-size:13px;letter-spacing:.08em">MORE</h3><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px">${moreNav}</div><h3 style="margin:14px 0 8px;font-size:13px;letter-spacing:.08em">ASSETS</h3><p style="margin:0;font-size:13px"><a href="#inventory" id="inventory-link" role="menuitem">Multi-Chain Inventory (read-only)</a></p><h3 style="margin:14px 0 8px;font-size:13px;letter-spacing:.08em">DEVELOPER TOOLS</h3><p style="margin:0;font-size:13px"><a href="#faucet" id="faucet-link" role="menuitem">Testnet Faucet (regtest/testnet only, simulation)</a></p></div><section id="faucet" hidden aria-label="Testnet faucet"><h3>Testnet Faucet — developer</h3><p>Deterministic simulation. No real funds, no mainnet, nothing broadcast. Dedicated multi-input vault model, supply-capped, rate-limited, fail-closed on exhaustion.</p><div class="kw-row"><label>Address <input id="faucet-addr" autocomplete="off" placeholder="kat1..."></label><button type="button" class="btn hot" id="faucet-btn">Request test drip</button><button type="button" class="btn" id="faucet-close">Close</button></div><div id="faucet-status" aria-live="polite">Faucet: SIMULATION — vault 1,000,000 sat cap, drip 10,000 sat.</div></section>`;
+const faucetHtml = `<div id="more-menu" hidden role="menu" aria-label="More sections and developer tools"><h3 style="margin:4px 0 8px;font-size:13px;letter-spacing:.08em">MORE</h3><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px">${moreNav}</div><h3 style="margin:14px 0 8px;font-size:13px;letter-spacing:.08em">ASSETS</h3><p style="margin:0;font-size:13px"><a href="#inventory" id="inventory-link" role="menuitem">Multi-Chain Inventory (read-only)</a></p><h3 style="margin:14px 0 8px;font-size:13px;letter-spacing:.08em">DEVELOPER TOOLS</h3><p style="margin:0;font-size:13px"><a href="#faucet" id="faucet-link" role="menuitem">Testnet Faucet (regtest/testnet only, simulation)</a></p></div><section id="faucet" hidden aria-label="Testnet faucet"><h3>Testnet Faucet — developer</h3><p>Deterministic simulation. No real funds, no mainnet, nothing broadcast. Dedicated multi-input vault model, supply-capped, rate-limited, fail-closed on exhaustion.</p><div class="kw-row"><label>Address <input id="faucet-addr" autocomplete="off" placeholder="tkat1..."></label><button type="button" class="btn hot" id="faucet-btn">Request test drip</button><button type="button" class="btn" id="faucet-close">Close</button></div><div id="faucet-status" aria-live="polite">Faucet: SIMULATION — vault 1,000,000 sat cap, drip 10,000 sat.</div></section>`;
 const faucetJs = `(function(){"use strict";
 /* More menu routing is wired independently of the faucet: a missing
    faucet element must never kill primary/secondary navigation. */
@@ -2039,9 +2193,20 @@ if(closeBtn)closeBtn.addEventListener("click",function(){closeFaucet();
  var sel=document.querySelector("[role=tab][aria-selected=true]");
  history.replaceState(null,"","#"+(sel?sel.id.replace("tab-",""):"overview"));
  if(more&&more.focus)more.focus({preventScroll:true});});
+function validKatAddr(v){var m=/^(kat|tkat|bcrt)1p([ac-hj-np-z02-9]{58})$/.exec(v||"");
+ if(!m)return false;var cs="qpzry9x8gf2tvdw0s3jn54khce6mua7l",chk=1,
+ GEN=[0x3b6a57b2,0x26508e6d,0x1ea119fa,0x3d4233dd,0x2a1462b3],vals=[],i,j;
+ for(i=0;i<m[1].length;i++)vals.push(m[1].charCodeAt(i)>>5);
+ vals.push(0);
+ for(i=0;i<m[1].length;i++)vals.push(m[1].charCodeAt(i)&31);
+ var data="p"+m[2];
+ for(i=0;i<data.length;i++){var d=cs.indexOf(data[i]);if(d<0)return false;vals.push(d);}
+ for(i=0;i<vals.length;i++){var top=chk>>25;chk=((chk&0x1ffffff)<<5)^vals[i];
+  for(j=0;j<5;j++)if((top>>j)&1)chk^=GEN[j];}
+ return chk===0x2bc830a3;}
 if(b&&a&&s)b.addEventListener("click",function(){var now=Date.now();
- if(!/^(kat1|tb1)[ac-hj-np-z02-9]{20,60}$/.test(a.value)){
-  s.textContent="ADDRESS_INVALID — fail closed, nothing sent.";return;}
+ if(!validKatAddr(a.value.trim())){
+  s.textContent="ADDRESS_INVALID — enter a valid tkat1/bcrt1 Taproot address. Fail closed, nothing sent.";return;}
  if(now-last<86400000){
   s.textContent="ADDRESS_COOLDOWN — rate limit, fail closed.";return;}
  if(used>=9){
@@ -2307,8 +2472,8 @@ if (/<iframe[\s>]/.test(html) || html.includes('srcdoc=')) {
   throw new Error('iframe/srcdoc still present after native viewer splice; refusing to write');
 }
 const bytes = Buffer.byteLength(html);
-if (bytes >= 360000) {
-  throw new Error(`index.html ${bytes} B exceeds 360 KB single-file target (wallet modal+faucet+nav+inventory+fierce lion icons ~45 KB base64+composite weapon scene+armory tab+armory modules/shield+relay client hardening); refusing to write`);
+if (bytes >= 363000) {
+  throw new Error(`index.html ${bytes} B exceeds 363 KB single-file target (wallet modal+connected pill/dropdown+faucet+nav+inventory+fierce lion icons ~45 KB base64+composite weapon scene+armory tab+armory modules/shield+relay client hardening); refusing to write`);
 }
 writeFileSync(indexPath, html);
 /* Lite copy is byte-identical: the single file IS the portal. */

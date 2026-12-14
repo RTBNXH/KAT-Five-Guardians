@@ -35,9 +35,48 @@ function hash(str) { // deterministic model hash, not authorization
 const fail = (code) => Object.freeze({ ok: false, code, state: 'FAIL_CLOSED' });
 const isPosInt = (v) => Number.isSafeInteger(v) && v > 0;
 const isKey = (v) => typeof v === 'string' && v.length >= 8 && v.length <= 128 && !/\s/.test(v);
-// Model address shape only (chain params unconfirmed): kat1/tb1 + bech32-ish.
-const isAddress = (v) => typeof v === 'string' &&
-  /^(kat1|tb1)[ac-hj-np-z02-9]{20,60}$/.test(v);
+// KAT Taproot address: bech32m, HRP kat/tkat/bcrt, witness v1 ('p'),
+// 32-byte program. Shape AND checksum verified; fail closed otherwise.
+// (Bug 2026-12-14: regex only allowed kat1/tb1, rejecting valid tkat1.)
+const BECH32_CHARSET = 'qpzry9x8gf2tvdw0s3jn54khce6mua7l';
+export function isKatTaprootAddress(v) {
+  if (typeof v !== 'string') return false;
+  const m = /^(kat|tkat|bcrt)1p([ac-hj-np-z02-9]{58})$/.exec(v);
+  if (!m) return false;
+  const hrp = m[1];
+  const data = [...('p' + m[2])].map((c) => BECH32_CHARSET.indexOf(c));
+  if (data.some((d) => d < 0)) return false;
+  let chk = 1;
+  const polymod = (values) => {
+    const GEN = [0x3b6a57b2, 0x26508e6d, 0x1ea119fa, 0x3d4233dd, 0x2a1462b3];
+    for (const value of values) {
+      const top = chk >> 25;
+      chk = ((chk & 0x1ffffff) << 5) ^ value;
+      for (let i = 0; i < 5; i++) if ((top >> i) & 1) chk ^= GEN[i];
+    }
+    return chk;
+  };
+  const hrpExpand = [...hrp].map((c) => c.charCodeAt(0) >> 5)
+    .concat([0], [...hrp].map((c) => c.charCodeAt(0) & 31));
+  return polymod(hrpExpand.concat(data)) === 0x2bc830a3; // bech32m const
+}
+const isAddress = isKatTaprootAddress;
+// Deterministic valid bech32m Taproot fixture address (tests/simulations).
+export function demoKatAddress(seed = 1, hrp = 'tkat') {
+  const prog = Array.from({ length: 32 }, (_, k) => ((seed + 1) * 31 + k * 7) & 255);
+  let acc = 0, bits = 0; const data = [1];
+  for (const b of prog) { acc = (acc << 8) | b; bits += 8;
+    while (bits >= 5) { bits -= 5; data.push((acc >> bits) & 31); } }
+  if (bits > 0) data.push((acc << (5 - bits)) & 31);
+  const vals = [...hrp].map((c) => c.charCodeAt(0) >> 5).concat([0],
+    [...hrp].map((c) => c.charCodeAt(0) & 31), data, [0, 0, 0, 0, 0, 0]);
+  let chk = 1; const GEN = [0x3b6a57b2, 0x26508e6d, 0x1ea119fa, 0x3d4233dd, 0x2a1462b3];
+  for (const v of vals) { const top = chk >> 25; chk = ((chk & 0x1ffffff) << 5) ^ v;
+    for (let i = 0; i < 5; i++) if ((top >> i) & 1) chk ^= GEN[i]; }
+  chk ^= 0x2bc830a3;
+  const sum = [0, 1, 2, 3, 4, 5].map((i) => (chk >> (5 * (5 - i))) & 31);
+  return hrp + '1' + data.concat(sum).map((d) => BECH32_CHARSET[d]).join('');
+}
 
 export function validateFaucetConfig(cfg = {}) {
   try {

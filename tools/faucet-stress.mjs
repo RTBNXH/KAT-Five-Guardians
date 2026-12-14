@@ -1,8 +1,8 @@
 // Deterministic faucet drain/Sybil/exhaustion/replay stress.
 // Simulation only; no real funds, keys, signing, or broadcast.
-import { TestnetFaucet, demoVaultUtxos, simulatedSigner } from '../src/faucet.js';
+import { TestnetFaucet, demoVaultUtxos, simulatedSigner, demoKatAddress } from '../src/faucet.js';
 
-const addr = (i) => 'kat1' + String(i).padStart(24, '0').replace(/1/g, 'q');
+const addr = (i) => demoKatAddress(i);
 export function runFaucetStress() {
   const t0 = 1700000000000;
   // Sybil drain: 500 identities/IPs/addresses, one day.

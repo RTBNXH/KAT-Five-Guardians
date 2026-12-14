@@ -36,7 +36,7 @@ import{createRequire}from'node:module';
 import vm from'node:vm';
 import{createHash}from'node:crypto';
 const{loadMeta,PART_BINDING}=createRequire(import.meta.url)('../src/katordi-loader.js');
-import{TestnetFaucet,demoVaultUtxos,simulatedSigner,validateFaucetConfig}from'../src/faucet.js';
+import{TestnetFaucet,demoVaultUtxos,simulatedSigner,validateFaucetConfig,isKatTaprootAddress}from'../src/faucet.js';
 import{runFaucetStress}from'../tools/faucet-stress.mjs';
 import{runUiNavigationChecks}from'./ui-navigation.mjs';
 import{INVENTORY_CHAINS,createInventoryCoordinator}from'../src/multichain-inventory.js';
@@ -423,7 +423,7 @@ t('website lions native inline viewer (single-file mobile preview)',()=>{
   assert.ok(idx.includes('BEGIN GENERATED NATIVE LION VIEWER JS'),'viewer JS generated');
   assert.ok(idx.includes('BEGIN GENERATED INSCRIPTION NATIVE STATUS PANEL'),'inscription native panel generated');
   assert.ok(idx.includes("frame-src 'none'"),'CSP forbids frames outright');
-  assert.ok(Buffer.byteLength(idx)<360000,'index under 360 KB single-file target (wallet modal+faucet+nav+inventory+fierce lion icons+composite weapon+relay hardening): '+Buffer.byteLength(idx));
+  assert.ok(Buffer.byteLength(idx)<363000,'index under 363 KB single-file target (wallet modal+connected pill/dropdown+faucet+nav+inventory+fierce lion icons+composite weapon+relay hardening): '+Buffer.byteLength(idx));
   assert.ok(idx.includes('BEGIN GENERATED KAT EMBLEM BOOT'),'emblem boot generated');
   assert.ok(idx.includes('TAP THE EMBLEM TO ENTER')&&idx.includes('kat-boot-enter'),'tap-to-enter plus fallback');
   assert.equal((idx.match(/--kat-emblem:url\("data:image\/webp;base64,/g)||[]).length,1,'emblem embedded once');
@@ -1492,6 +1492,11 @@ await ta('portal KATORDINALS WALLET wiring fail-closed (DOM stub)',async()=>{
     !idx.includes('kat_sign'+'Transaction'),'kat_signPsbt only in portal');
   assert.ok(!idx.includes('Wallet connection: UNAVAILABLE / NOT_AUTHORIZED'),
     'old connect stub superseded');
+  for(const frag of['kw-pop','Copy Address','View on Explorer','Connected to',
+    'Switch Address Format','Verify Ownership','kw-toast','kw-banner',
+    'SIMULATION — dev only','accountsChanged','networkChanged',
+    'requestAccounts','Wallet disconnected','Network mismatch'])
+    assert.ok(idx.includes(frag),'connected-state layer: '+frag);
   const script=idx.match(/BEGIN GENERATED KATORDINALS WALLET JS[\s\S]*?<script>([\s\S]*?)<\/script>/)[1];
   const mk=(attrs={})=>({hidden:true,textContent:'',value:'kat:regtest',
     _l:{},_a:attrs,addEventListener(ev,fn){this._l[ev]=fn;},
@@ -1823,7 +1828,30 @@ await ta('bypass probe trips nexus treasury stasis across five ministries',async
   assert.equal(gate.authorize({origin:'https://rtbnxh.github.io',kind:'read'}).ok,true);});
 
 t('testnet faucet vault supply rate replay exhaustion fail-closed',()=>{
-  const a=i=>'kat1'+String(i).padStart(24,'0').replace(/1/g,'q');
+  // Regression 2026-12-14: valid tkat1 Taproot address was rejected
+  // ADDRESS_INVALID by a kat1/tb1-only regex. Exact live address:
+  const live='tkat1p7tcc4f0hgaxnta4c2lhmp44azwjerzcu9cnmzyxu0cmedwgcv7qqsmnajj';
+  assert.equal(isKatTaprootAddress(live),true,'live tkat1 address accepted');
+  assert.equal(isKatTaprootAddress(live.slice(0,-1)+'q'),false,'bad checksum rejected');
+  assert.equal(isKatTaprootAddress('kat1p7rljyt78cmevxwy7ewv4sv2ntfdefrhngmp924upxjmas2v5c6jsgqdh99'),true,'kat1 accepted');
+  assert.equal(isKatTaprootAddress('bcrt1p7rljyt78cmevxwy7ewv4sv2ntfdefrhngmp924upxjmas2v5c6jsrf5gk8'),true,'bcrt1 accepted');
+  assert.equal(isKatTaprootAddress('tb1q'+'q'.repeat(38)),false,'tb1 rejected');
+  const enc=(hrp,seed)=>{const cs='qpzry9x8gf2tvdw0s3jn54khce6mua7l';
+    const prog=Array.from({length:32},(_,k)=>(seed*31+k*7)&255);
+    let acc=0,bits=0;const data=[1];
+    for(const b of prog){acc=(acc<<8)|b;bits+=8;
+      while(bits>=5){bits-=5;data.push((acc>>bits)&31);}}
+    if(bits>0)data.push((acc<<(5-bits))&31);
+    const vals=[...hrp].map(c=>c.charCodeAt(0)>>5).concat([0],
+      [...hrp].map(c=>c.charCodeAt(0)&31),data,[0,0,0,0,0,0]);
+    let chk=1;const GEN=[0x3b6a57b2,0x26508e6d,0x1ea119fa,0x3d4233dd,0x2a1462b3];
+    for(const v of vals){const top=chk>>25;chk=((chk&0x1ffffff)<<5)^v;
+      for(let i=0;i<5;i++)if((top>>i)&1)chk^=GEN[i];}
+    chk^=0x2bc830a3;
+    const sum=[0,1,2,3,4,5].map(i=>(chk>>(5*(5-i)))&31);
+    return hrp+'1'+data.concat(sum).map(d=>cs[d]).join('');};
+  const a=i=>enc('tkat',i+1);
+  assert.equal(isKatTaprootAddress(a(1)),true,'fixture address valid');
   const f=new TestnetFaucet({utxos:demoVaultUtxos(),signer:simulatedSigner});
   const r=f.request({address:a(1),identityKey:'id-1-xxxx',ipKey:'ip-1-xxxx',nonce:'nonce-1-xx',now:1000});
   assert.equal(r.ok,true);assert.equal(r.realFunds,false);assert.ok(r.inputsUsed>=1);

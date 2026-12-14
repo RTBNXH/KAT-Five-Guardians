@@ -26,7 +26,7 @@ import { BridgeFinalityGuard, makeReceipt, nexusSyncState }
 import { corroborate } from '../src/adapter.js';
 import { INVENTORY_CHAINS, createInventoryCoordinator }
   from '../src/multichain-inventory.js';
-import { TestnetFaucet, demoVaultUtxos, simulatedSigner }
+import { TestnetFaucet, demoKatAddress, demoVaultUtxos, simulatedSigner }
   from '../src/faucet.js';
 import { runFaucetStress } from './faucet-stress.mjs';
 
@@ -364,8 +364,7 @@ export async function runSovereignCrossLayerSimulation() {
       'faucet stress failed: ' + JSON.stringify(stress));
     // Drain a small vault to true exhaustion across days: every drip
     // is simulation-only and the end state is fail-closed, no throw.
-    const addr = (i) => 'kat1' + String(i).padStart(24, '0')
-      .replace(/1/g, 'q');
+    const addr = (i) => demoKatAddress(i);
     const f = new TestnetFaucet({
       config: { supplyCapSat: 105000, windowCapSat: 105000,
         globalDailyCap: 500 },
