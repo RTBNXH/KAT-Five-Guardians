@@ -395,6 +395,29 @@ window.__katRelay={configured:false,placeholderUrl:"wss://relay.invalid/kat-aler
   preAuthDropped:relay.preAuthDropped,lastBackoffMs:relay.lastBackoffMs,
   tokenHeld:relay.tokenHeld,shield:relay.shield,readOnly:true,rpc:false};}};
 relayStatus();
+/* Threat-matrix telemetry exporter (read-only): allowlist-only JSON
+   of authorized public state — guardian status, weapon loadout
+   identifiers, sanitized traffic vectors. Built field-by-field,
+   never spreads state, so secrets/device/memory data cannot leak.
+   No RPC, no signing, no outbound anything. */
+var TELEMETRY_LOADOUT={forge:"heavy-ordnance:micro-missile-pods",
+ sentinel:"interceptor:plasma-blasters",pulse:"herald-beacon:resonance-beacon-relay",
+ nexus:"vision:resonance-sensors",sovereign:"command:kinetic-shield-projector"};
+function telemetryExport(){
+ var w=state.weapon;
+ var phase=["standby","beacon-flare","shield-raise","summon","counter-sweep","shield-passive"].indexOf(w.phase)>=0?w.phase:"standby";
+ return{schema:"kat-telemetry/1",simulation:true,readOnly:true,rpc:false,signing:false,
+  director:{phase:phase,shield:w.shieldMode==="active"&&phase!=="standby"?"active":"passive",
+   alerts:Math.max(0,w.alerts|0)},
+  weapon:{id:"kat-jaguar-blaze-blade",boundTo:"katordi.right_hand",minted:false},
+  guardians:["forge","sentinel","pulse","nexus","sovereign"].map(function(id){
+   return{id:id,status:"UNKNOWN",loadout:TELEMETRY_LOADOUT[id]};}),
+  vectors:w.sprites.slice(0,12).map(function(){return{type:"malicious-traffic",count:1};})};}
+window.__katTelemetry={schema:"kat-telemetry/1",readOnly:true,rpc:false,signing:false,
+ export:telemetryExport,
+ exportJson:function(){return JSON.stringify(telemetryExport());},
+ send:function(){return{ok:false,code:"READ_ONLY"};},
+ sign:function(){return{ok:false,code:"READ_ONLY"};}};
 
 function drawModules(x,cx,ground,scale,t,qs){
   var w=state.weapon,active=w.shield>0||w.beacon>0;
@@ -1726,6 +1749,7 @@ ${viewerHtml('armory', ' id="armory-viewer"', 'lv-home', 'Armory weapon and Five
 ${lions.map((l) => `<div class="armory-card"><h3 style="color:${l.glow}">${l.name}</h3><div class="role">${l.part.toUpperCase()} · ${ARMORY_MODULE_CARDS[l.id][0]}</div><p><b>${ARMORY_MODULE_CARDS[l.id][1]}</b> — ${ARMORY_MODULE_CARDS[l.id][2]}. Guardian state key: guardian.${l.id}; visual only, no authority.</p></div>`).join('')}
 <div class="armory-card"><h3>Executive access</h3><div class="role">VISUALIZE ONLY</div><p>Scopes: guardian-state:read, alert:visualize, counter-sweep:animate. Denied: consensus, treasury, signing, mainnet mint.</p></div>
 <div class="armory-card"><h3>Alert listener</h3><div class="role">READ-ONLY · SIMULATION</div><p>Schema-validated, 512-byte cap, max 12 sprites, 6 alerts / 10s, text-only log. No direct RPC, no sockets, no secrets. Live feed only via outbound authenticated relay.</p></div>
+<div class="armory-card"><h3>Telemetry exporter</h3><div class="role">READ-ONLY · ALLOWLIST JSON</div><p>Director state machine exports authorized public state only: guardian status, weapon loadout identifiers, sanitized traffic vectors. Zero secrets, device info, or memory data. No RPC, no signing keys — ever.</p></div>
 <div class="armory-card"><h3>Relay client</h3><div class="role">AUTH FIRST · DISCONNECTED DEFAULT</div><p>Token required before stream, memory-only, never stored. Exponential backoff with jitter capped 30s, resync snapshot on reconnect, replay dropped, drops never fire alerts. Placeholder relay.invalid stays out of CSP until an exact relay origin is configured deliberately.</p></div>
 </div>
 <h2>Alert <span>Log</span></h2>

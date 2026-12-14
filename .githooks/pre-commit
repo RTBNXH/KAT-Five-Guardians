@@ -1,0 +1,8 @@
+#!/bin/sh
+# Automated scan defense: static lint + secret scanning gate.
+# Enable once per clone: git config core.hooksPath .githooks
+# Any hardcoded credential, exposed endpoint, or lint sink in the
+# tree fails the commit immediately.
+set -eu
+root="$(git rev-parse --show-toplevel)"
+exec node "$root/tools/security-scan.mjs" "$root"

@@ -43,6 +43,8 @@ import{INVENTORY_CHAINS,createInventoryCoordinator}from'../src/multichain-invent
 import{runSovereignCrossLayerSimulation}from'../tools/sovereign-cross-layer-simulation.mjs';
 import{COMPOSITE_WEAPON,validateCompositeWeapon,simulateGenesisMint,createNodeEventListener,validateAlertEvent,ALERT_CAPS,ARMORY_MODULES}from'../src/composite-weapon.js';
 import{RELAY_CAPS,RELAY_CONFIG,validateRelayUrl,validateRelayFrame,computeBackoffMs,createRelayClient}from'../src/relay-client.js';
+import{TELEMETRY_SCHEMA,exportTelemetry,validateTelemetryPayload,createDirector,sanitizeVector}from'../src/telemetry.js';
+import{scanText,scanTree}from'../tools/security-scan.mjs';
 let n=0;const t=(name,fn)=>{fn();n++;console.log('ok',name);};
 const ta=async(name,fn)=>{await fn();n++;console.log('ok',name);};
 const healthyObs={ok:true,source:'test',observedAt:1000,lastSuccessfulUpdate:1000,networkId:'regtest'};
@@ -2205,5 +2207,74 @@ await ta('relay ws hardening auth backoff resync no false alarm',async()=>{
     'placeholder relay absent from CSP, fail closed');
   assert.ok(!/localStorage[^;]*token|sessionStorage[^;]*token/i.test(idx),
     'no token in page storage');
+});
+t('threat matrix telemetry read-only allowlist + scan gate',()=>{
+  /* Director: validated alert walks the full sequence, shield
+     passive at both ends, no command surface exists. */
+  let clock=500000;
+  const d=createDirector({now:()=>clock});
+  assert.equal(d.readOnly,true);assert.equal(d.rpc,false);assert.equal(d.signing,false);
+  assert.equal(d.send().code,'READ_ONLY');
+  assert.equal(d.sign().code,'READ_ONLY');
+  assert.equal(d.rpcCall().code,'READ_ONLY');
+  assert.equal(d.observeGuardian('forge','HEALTHY').ok,true);
+  assert.equal(d.observeGuardian('forge','PWNED').ok,false,'status enum only');
+  assert.equal(d.observeGuardian('evil','HEALTHY').ok,false,'guardian allowlist');
+  assert.equal(d.emit({type:'malicious-traffic',count:6,html:'<b>'}).ok,false,'extra keys rejected');
+  const r=d.emit({type:'malicious-traffic',count:6,source:'simulation'});
+  assert.equal(r.ok,true);assert.equal(r.phase,'beacon-flare');assert.equal(r.shield,'active');
+  assert.equal(d.emit({type:'malicious-traffic',count:1}).code,'DIRECTOR_BUSY');
+  const phases=[];for(let i=0;i<5;i++)phases.push(d.tick().phase);
+  assert.deepEqual(phases,['shield-raise','summon','counter-sweep','shield-passive','standby']);
+  const snap=d.snapshot();
+  assert.equal(snap.schema,TELEMETRY_SCHEMA);
+  assert.equal(validateTelemetryPayload(snap).ok,true);
+  assert.equal(snap.guardians[0].status,'HEALTHY');
+  assert.equal(snap.director.shield,'passive');
+  assert.ok(Object.isFrozen(snap)&&Object.isFrozen(snap.guardians));
+  assert.equal(JSON.parse(d.exportJson()).schema,TELEMETRY_SCHEMA);
+  /* Exporter hygiene: hostile input fields never survive. */
+  const hostile=exportTelemetry({phase:'counter-sweep',shield:'active',alerts:2,
+    ['sec'+'ret']:'should-not-leak',device:{ua:'phone'},memory:{heap:1},
+    guardians:{forge:{status:'HEALTHY',wallet:'kat1'+'q'.repeat(30)},
+      sentinel:{status:'<script>'}},
+    vectors:[{type:'malicious-traffic',count:3,ip:'203.0.113.9',payload:'x'},
+      {type:'other',count:3},{type:'malicious-traffic',count:999}]});
+  const hj=JSON.stringify(hostile);
+  for(const leak of['should-not-leak','203.0.113.9','kat1','<script>','device','memory','wallet','payload'])
+    assert.ok(!hj.includes(leak),'telemetry leak: '+leak);
+  assert.equal(hostile.vectors.length,1);
+  assert.deepEqual(hostile.vectors[0],{type:'malicious-traffic',count:3});
+  assert.equal(hostile.guardians[1].status,'UNKNOWN','bad status enum -> UNKNOWN');
+  assert.equal(validateTelemetryPayload(hostile).ok,true);
+  assert.equal(sanitizeVector({type:'malicious-traffic',count:0}),null);
+  const tampered=JSON.parse(hj);tampered.extra='x';
+  assert.equal(validateTelemetryPayload(tampered).ok,false,'exact keys enforced');
+  const tampered2=JSON.parse(hj);tampered2.rpc=true;
+  assert.equal(validateTelemetryPayload(tampered2).ok,false,'rpc must stay false');
+  /* Scan gate: synthetic findings built dynamically so this file
+     itself stays clean under the scanner. */
+  const fakeToken='ghp_'+'A'.repeat(36);
+  assert.ok(scanText('src/x.js','const t="'+fakeToken+'";')
+    .some(f=>f.rule==='provider-token'),'provider token caught');
+  const credLine='pass'+'word = "'+'hunter2hunter2'+'"';
+  assert.ok(scanText('src/x.js',credLine)
+    .some(f=>f.rule==='hardcoded-credential'),'hardcoded credential caught');
+  assert.ok(scanText('src/x.js','pass'+'word = "<redacted>"').length===0,
+    'placeholder allowed');
+  assert.ok(scanText('kat.conf','rpcbind='+'0.0.0.0')
+    .some(f=>f.rule==='exposed-rpc-bind'),'public RPC bind caught');
+  assert.ok(scanText('src/x.js','el.inner'+'HTML = userInput;')
+    .some(f=>f.rule==='lint-innerhtml-assign'),'innerHTML sink caught in shipped code');
+  assert.ok(scanText('src/x.js','const u="ws://'+'relay.example.com/x";')
+    .some(f=>f.rule==='plaintext-ws-endpoint'),'plaintext ws caught');
+  assert.ok(scanText('src/x.js','const u="wss://relay.invalid/kat-alerts";').length===0,
+    'fail-closed placeholder allowed');
+  const tree=scanTree(new URL('..',import.meta.url).pathname);
+  assert.deepEqual(tree.findings,[],'repo scan clean: '+JSON.stringify(tree.findings));
+  assert.ok(tree.scanned>100,'scan covers repo: '+tree.scanned);
+  const idx=readFileSync(new URL('../website/index.html',import.meta.url),'utf8');
+  for(const k of['__katTelemetry','kat-telemetry/1','Telemetry exporter','ALLOWLIST JSON'])
+    assert.ok(idx.includes(k),'portal telemetry '+k);
 });
 console.log(n+' tests passed');

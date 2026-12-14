@@ -88,6 +88,7 @@ re-run `node tools/sovereign-cross-layer-simulation.mjs`. Not pushed.
 - [Armory 2026-12-14](ARMORY-2026-12-14.md) — Armory tab, weapon inspect alongside lions, read-only schema-validated alert listener simulation, beacon/summon/counter-sweep, tight CSP `connect-src 'self'`.
 - [Armory Modules 2026-12-14](ARMORY-MODULES-2026-12-14.md) — per-Guardian rig modules: Nexus Vision sensors, Sentinel Interceptor blasters, Forge Heavy micro-missiles, Sovereign Command kinetic shield (passive normal), Pulse Herald beacon; alert beacon/shield-raise/summon/counter-sweep.
 - [Relay WS Hardening 2026-12-14](RELAY-WS-HARDENING-2026-12-14.md) — relay WebSocket client simulation: auth token required before stream (memory-only, never stored), exponential backoff with jitter capped 30s, resync-snapshot recovery with replay dedupe and no false alarms, read-only schema-validated events, placeholder relay absent from CSP, disconnected fail-closed by default.
+- [Threat Matrix & Telemetry 2026-12-14](THREAT-MATRIX-TELEMETRY-2026-12-14.md) — read-only director state machine + allowlist JSON telemetry exporter (guardian status, loadout ids, sanitized vectors; zero secrets/device/memory, no RPC/signing), plus `tools/security-scan.mjs` static-lint + secret-scan gate wired into tests and `.githooks/pre-commit` (`git config core.hooksPath .githooks`).
 
 ## One-click node starter (separate from the wallet)
 [`node-starter/`](node-starter/README.md) is the downloadable
