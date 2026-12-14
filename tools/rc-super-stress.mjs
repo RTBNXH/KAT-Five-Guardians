@@ -448,11 +448,22 @@ export async function runRcSuperStress() {
     // shipped portal has no innerHTML/eval/document.write/WebSocket,
     // CSP frame-src none + object-src none; gateway rejects ws/wss
     // and non-allowlisted production hosts (hijack = UNKNOWN).
+    // Sole exception: the relay hardening's fail-closed placeholder
+    // wss://relay.invalid (RFC 2606 .invalid, never resolvable, absent
+    // from CSP connect-src). Strip only that exact placeholder, then
+    // any remaining ws:// or wss:// still fails.
     const portal = readFileSync(new URL('../website/index.html',
       import.meta.url), 'utf8');
+    const portalNoPlaceholder = portal
+      .split('wss://relay.invalid/kat-alerts').join('')
+      .split('wss://relay.invalid').join('');
     for (const sink of ['innerHTML', 'eval(', 'document.write',
       'new WebSocket', 'ws://', 'wss://'])
-      attack(s, !portal.includes(sink), `portal sink present: ${sink}`);
+      attack(s, !portalNoPlaceholder.includes(sink),
+        `portal sink present: ${sink}`);
+    attack(s, portal.includes("connect-src 'self';") &&
+      !/connect-src[^;"]*wss:/.test(portal),
+      'relay placeholder leaked into CSP connect-src');
     attack(s, portal.includes("frame-src 'none'") &&
       portal.includes("object-src 'none'"), 'portal CSP weakened');
     for (const baseUrl of ['ws://evil.example.com',
