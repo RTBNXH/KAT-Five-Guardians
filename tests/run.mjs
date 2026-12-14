@@ -41,7 +41,7 @@ import{runFaucetStress}from'../tools/faucet-stress.mjs';
 import{runUiNavigationChecks}from'./ui-navigation.mjs';
 import{INVENTORY_CHAINS,createInventoryCoordinator}from'../src/multichain-inventory.js';
 import{runSovereignCrossLayerSimulation}from'../tools/sovereign-cross-layer-simulation.mjs';
-import{COMPOSITE_WEAPON,validateCompositeWeapon,simulateGenesisMint,createNodeEventListener}from'../src/composite-weapon.js';
+import{COMPOSITE_WEAPON,validateCompositeWeapon,simulateGenesisMint,createNodeEventListener,validateAlertEvent,ALERT_CAPS}from'../src/composite-weapon.js';
 let n=0;const t=(name,fn)=>{fn();n++;console.log('ok',name);};
 const ta=async(name,fn)=>{await fn();n++;console.log('ok',name);};
 const healthyObs={ok:true,source:'test',observedAt:1000,lastSuccessfulUpdate:1000,networkId:'regtest'};
@@ -413,8 +413,8 @@ t('website lions native inline viewer (single-file mobile preview)',()=>{
   assert.ok(!idx.includes('srcdoc='),'no srcdoc anywhere in portal');
   assert.ok(!idx.includes('src="prototype-v2.1.html"'),'no sibling-file viewer src');
   assert.ok(!idx.includes('src="inscription.html"'),'no sibling-file inscription src');
-  assert.equal((idx.match(/data-lion-viewer=/g)||[]).length,2,'home + guardians native viewers');
-  assert.equal((idx.match(/class="lv-canvas"/g)||[]).length,2,'two native canvases');
+  assert.equal((idx.match(/data-lion-viewer=/g)||[]).length,3,'home + guardians + armory native viewers');
+  assert.equal((idx.match(/class="lv-canvas"/g)||[]).length,3,'three native canvases');
   assert.ok(idx.includes('BEGIN GENERATED HOME NATIVE LION VIEWER'),'home viewer generated');
   assert.ok(idx.includes('BEGIN GENERATED GUARDIANS NATIVE LION VIEWER'),'guardians viewer generated');
   assert.ok(idx.includes('BEGIN GENERATED NATIVE LION VIEWER JS'),'viewer JS generated');
@@ -2071,13 +2071,23 @@ t('composite weapon metadata executive access genesis simulation',()=>{
   assert.deepEqual([mint.simulation,mint.minted,mint.broadcast,mint.block],[true,false,false,0]);
   const bad=structuredClone(COMPOSITE_WEAPON);bad.genesis_mint_model.mainnet=true;
   assert.equal(validateCompositeWeapon(bad).valid,false,'mainnet mint model rejected');
-  const l=createNodeEventListener();
-  const r=l.emit({type:'malicious-traffic',count:6});
+  let clock=1000;
+  const l=createNodeEventListener({now:()=>clock});
+  const r=l.emit({type:'malicious-traffic',count:6,source:'simulation'});
   assert.deepEqual([r.spawned,r.shattered,r.consensusTouched],[6,6,false]);
-  assert.equal(l.emit({type:'malicious-traffic',count:999}).ok,false,'oversize rejected');
+  assert.deepEqual(r.phases,['beacon-flare','summon','counter-sweep']);
+  assert.equal(r.readOnly,true);assert.equal(r.rpc,false);
+  assert.equal(l.emit({type:'malicious-traffic',count:999}).ok,false,'oversize count rejected');
   assert.equal(l.emit(null).ok,false,'malformed rejected');
+  assert.equal(validateAlertEvent({type:'malicious-traffic',count:6,html:'<b>x</b>'}).code,'EVENT_SCHEMA','extra keys rejected');
+  assert.equal(validateAlertEvent({type:'malicious-traffic',count:6,source:'x'.repeat(600)}).ok,false,'oversize payload rejected');
+  assert.equal(ALERT_CAPS.maxSprites,12);assert.equal(ALERT_CAPS.maxEventBytes,512);
+  for(let i=0;i<5;i++)assert.equal(l.emit({type:'malicious-traffic',count:1}).ok,true);
+  assert.equal(l.emit({type:'malicious-traffic',count:1}).code,'RATE_LIMITED','burst rate-limited');
+  clock+=10001;
+  assert.equal(l.emit({type:'malicious-traffic',count:1}).ok,true,'window resets');
   const idx=readFileSync(new URL('../website/index.html',import.meta.url),'utf8');
-  for(const k of['Jaguar Blaze Blade','katordi.right_hand','data-lv="alert"','Simulate node alert','__katWeapon','NOT MINTED','counter-sweep'])
+  for(const k of['Jaguar Blaze Blade','katordi.right_hand','data-lv="alert"','Simulate node alert','__katWeapon','NOT MINTED','counter-sweep','panel-armory','__katArmory','beacon-flare','RATE_LIMITED',"connect-src 'self';"])
     assert.ok(idx.includes(k),'portal weapon '+k);
 });
 console.log(n+' tests passed');

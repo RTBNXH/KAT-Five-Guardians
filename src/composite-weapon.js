@@ -79,36 +79,78 @@ export function simulateGenesisMint(m = COMPOSITE_WEAPON) {
   });
 }
 
-// Node event listener (simulation): malicious-traffic alerts spawn
-// glowing attack sprites; each alert triggers one counter-sweep that
-// shatters its sprites. Deterministic (seeded), capped, fail-closed
-// on malformed events. Visual only — consensus untouched.
-export function createNodeEventListener({ maxSprites = 24 } = {}) {
-  const state = { alerts: 0, sprites: [], shattered: 0, sweeps: 0, rejected: 0 };
+// Read-only alert listener (simulation): the ONLY accepted shape is
+// {type:'malicious-traffic', count:1..12, source?:'simulation'}.
+// Exact-key schema, byte cap, and rate limit; anything else (extra
+// keys, HTML-bearing strings, oversize payloads, bursts) is rejected
+// fail-closed. No RPC, no sockets, no secrets — visual only.
+export const ALERT_CAPS = Object.freeze({
+  maxSprites: 12, maxShards: 72, maxEventBytes: 512,
+  maxAlertsPerWindow: 6, windowMs: 10000, maxLogEntries: 8,
+});
+export function validateAlertEvent(event) {
+  if (!event || typeof event !== 'object' || Array.isArray(event))
+    return { ok: false, code: 'EVENT_REJECTED' };
+  let bytes;
+  try { bytes = JSON.stringify(event).length; } catch { return { ok: false, code: 'EVENT_REJECTED' }; }
+  if (bytes > ALERT_CAPS.maxEventBytes) return { ok: false, code: 'EVENT_TOO_LARGE' };
+  const keys = Object.keys(event).sort().join(',');
+  if (keys !== 'count,type' && keys !== 'count,source,type')
+    return { ok: false, code: 'EVENT_SCHEMA' };
+  if (event.type !== 'malicious-traffic') return { ok: false, code: 'EVENT_SCHEMA' };
+  if (event.source !== undefined && event.source !== 'simulation')
+    return { ok: false, code: 'EVENT_SCHEMA' };
+  if (!Number.isInteger(event.count) || event.count < 1 ||
+      event.count > ALERT_CAPS.maxSprites)
+    return { ok: false, code: 'EVENT_SCHEMA' };
+  return { ok: true, count: event.count };
+}
+export function createNodeEventListener({
+  maxSprites = ALERT_CAPS.maxSprites,
+  maxAlertsPerWindow = ALERT_CAPS.maxAlertsPerWindow,
+  windowMs = ALERT_CAPS.windowMs,
+  now = () => Date.now(),
+} = {}) {
+  const state = { alerts: 0, sprites: [], shattered: 0, sweeps: 0,
+    rejected: 0, rateLimited: 0, phase: 'standby', readOnly: true,
+    rpc: false, secrets: false };
+  const stamps = [];
   let seed = 0x4b4154;
   const rnd = () => (seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296;
   return {
     state,
     emit(event) {
-      if (!event || event.type !== 'malicious-traffic' ||
-          !Number.isInteger(event.count) || event.count < 1 || event.count > 64) {
+      const v = validateAlertEvent(event);
+      if (!v.ok) {
         state.rejected++;
-        return Object.freeze({ ok: false, code: 'EVENT_REJECTED', simulation: true });
+        return Object.freeze({ ok: false, code: v.code, simulation: true });
       }
+      const t = now();
+      while (stamps.length && t - stamps[0] >= windowMs) stamps.shift();
+      if (stamps.length >= maxAlertsPerWindow) {
+        state.rateLimited++;
+        return Object.freeze({ ok: false, code: 'RATE_LIMITED', simulation: true });
+      }
+      stamps.push(t);
       state.alerts++;
+      // Sequence: beacon flare -> sword summon -> counter-sweep.
+      state.phase = 'beacon-flare';
       const spawned = [];
-      for (let i = 0; i < event.count && state.sprites.length < maxSprites; i++) {
+      for (let i = 0; i < v.count && state.sprites.length < maxSprites; i++) {
         const s = { id: `atk-${state.alerts}-${i}`, x: rnd(), y: rnd() * 0.7,
           vx: 0.2 + rnd() * 0.4, glow: '#FF2A35', shattered: false };
         state.sprites.push(s); spawned.push(s.id);
       }
-      // Counter-sweep: shatter every live sprite from this alert.
+      state.phase = 'counter-sweep';
       state.sweeps++;
       for (const s of state.sprites) if (!s.shattered) { s.shattered = true; state.shattered++; }
       state.sprites = state.sprites.filter((s) => !s.shattered);
+      state.phase = 'standby';
       return Object.freeze({ ok: true, simulation: true, alert: state.alerts,
         spawned: spawned.length, shattered: spawned.length,
-        sweep: state.sweeps, consensusTouched: false });
+        sweep: state.sweeps, phases: Object.freeze(['beacon-flare', 'summon', 'counter-sweep']),
+        boundTo: 'katordi.right_hand', readOnly: true, rpc: false,
+        consensusTouched: false });
     },
   };
 }

@@ -85,6 +85,7 @@ re-run `node tools/sovereign-cross-layer-simulation.mjs`. Not pushed.
 - [25 Questions Audit 2026-12-14](25-QUESTIONS-AUDIT-2026-12-14.md) — PASS 2 / PARTIAL 19 / FAIL 4; .cat domains, covenants, burn/treasury not built.
 - [25-Point Launch Audit 2026-12-14](25-POINT-LAUNCH-AUDIT-2026-12-14.md) — PASS 10 / PARTIAL 12 / FAIL 3; .cat covenant + treasury fee not built; easy gaps fixed.
 - [Composite Weapon 2026-12-14](COMPOSITE-WEAPON-2026-12-14.md) — Jaguar Blaze Blade executive-access metadata, genesis mint simulation only (not minted), right-hand scene + node-alert counter-sweep.
+- [Armory 2026-12-14](ARMORY-2026-12-14.md) — Armory tab, weapon inspect alongside lions, read-only schema-validated alert listener simulation, beacon/summon/counter-sweep, tight CSP `connect-src 'self'`.
 
 ## One-click node starter (separate from the wallet)
 [`node-starter/`](node-starter/README.md) is the downloadable

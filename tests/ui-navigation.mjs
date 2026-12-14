@@ -222,7 +222,7 @@ export async function runUiNavigationChecks(html) {
   ok($('more-menu').inert === false, 'more menu live after enter');
 
   const TABS = ['overview','guardians','katordi','explorer','mempool',
-    'ordinals','runes','inscriptions','forge','marketplace','command','kingdom'];
+    'ordinals','runes','inscriptions','forge','marketplace','command','kingdom','armory'];
   const visiblePanels = () => documentStub.querySelectorAll('.panel')
     .filter(p => !p.hidden).map(p => p.id);
   const expectPanel = (id, why) => {
@@ -263,7 +263,7 @@ export async function runUiNavigationChecks(html) {
   $('panel-overview').click();
   ok(menu.hidden === true, 'outside tap closes menu');
   const moreItems = documentStub.querySelectorAll('[data-more-nav]');
-  ok(moreItems.length === 8, 'more menu lists 8 sections');
+  ok(moreItems.length === 9, 'more menu lists 9 sections');
   for (const b of moreItems) {
     more.click(); ok(menu.hidden === false, 'menu reopened');
     b.click();
@@ -433,7 +433,7 @@ export async function runUiNavigationChecks(html) {
 
   /* Composite weapon: right-hand blade + node alert counter-sweep. */
   const alertBtns=documentStub.querySelectorAll('[data-lv="alert"]');
-  ok(alertBtns.length===2,'weapon alert button both viewers');
+  ok(alertBtns.length===3,'weapon alert button all three viewers');
   ok(sandbox.__katWeapon && sandbox.__katWeapon.boundTo==='katordi.right_hand'
      && sandbox.__katWeapon.minted===false && sandbox.__katWeapon.mainnet===false,
     'weapon executive token simulation labels');
@@ -443,6 +443,41 @@ export async function runUiNavigationChecks(html) {
   ok(sandbox.__lionViewer.state.target===1,'alert assembles Katordi');
   ok(html.includes('Jaguar Blaze Blade')&&html.includes('NOT MINTED'),
     'weapon metadata panel honest');
+
+  /* Armory tab: weapon inspect alongside lions, read-only listener. */
+  $('tab-armory').click(); expectPanel('armory', 'armory tab');
+  ok(!!$('armory-viewer') && !!$('armory-alert') && !!$('armory-log'),
+    'armory viewer + alert + log mounted');
+  ok($('panel-armory').textContent.includes('Jaguar Blaze Blade')
+     && $('panel-armory').textContent.includes('FORGE')
+     && $('panel-armory').textContent.includes('SOVEREIGN')
+     && $('panel-armory').textContent.includes('NOT MINTED'),
+    'armory inspects weapon alongside lions, honest labels');
+  ok(sandbox.__katArmory.readOnly===true && sandbox.__katArmory.rpc===false
+     && sandbox.__katArmory.secrets===false
+     && sandbox.__katArmory.assetPreloaded===true
+     && sandbox.__katArmory.caps.sprites===12
+     && sandbox.__katArmory.caps.eventBytes===512,
+    'armory read-only no-RPC no-secrets caps');
+  const alertsBefore=sandbox.__katWeapon.state().alerts;
+  $('armory-alert').click();
+  ok(sandbox.__katWeapon.state().alerts===alertsBefore+1,
+    'armory simulate alert fires beacon/summon/sweep');
+  ok(sandbox.__katWeapon.state().sprites<=12,'armory sprite cap held');
+  ok($('armory-log').textContent.includes('beacon flare'),
+    'armory log text-only beacon sequence');
+  ok($('armory-status').textContent.includes('READ-ONLY SIMULATION'),
+    'armory status read-only simulation');
+  const bad=sandbox.__katArmory.emit({type:'malicious-traffic',count:6,html:'<img src=x>'});
+  ok(bad.ok===false && bad.code==='EVENT_SCHEMA','armory extra-key event rejected');
+  const big=sandbox.__katArmory.emit({type:'malicious-traffic',count:6,source:'x'.repeat(600)});
+  ok(big.ok===false,'armory oversize/schema event rejected');
+  ok(!$('armory-log').innerHTML.includes('<img'),'armory log never renders event HTML');
+  let last=null;
+  for(let i=0;i<8;i++)last=sandbox.__katArmory.emit({type:'malicious-traffic',count:1,source:'simulation'});
+  ok(last.ok===false && last.code==='RATE_LIMITED','armory alert burst rate-limited');
+  ok(html.includes("connect-src 'self';") && !html.includes("connect-src 'self' https:"),
+    'CSP connect-src tight self only');
 
   /* Layering contract (static): menu/faucet sheets above bottom nav,
      below detail/boot modals; hidden always wins. */

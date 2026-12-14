@@ -4,15 +4,15 @@ const idx=readFileSync(new URL('./index.html',import.meta.url),'utf8');
    no srcdoc, no sibling file — lions must render in the single-file
    mobile preview. Generated blocks are checked in place below. */
 const lite=readFileSync(new URL('../../8ie8ie-portal-lite.html',import.meta.url),'utf8');
-const tabs=['overview','guardians','katordi','explorer','mempool','ordinals','runes','inscriptions','forge','marketplace','command','kingdom'];
+const tabs=['overview','guardians','katordi','explorer','mempool','ordinals','runes','inscriptions','forge','marketplace','command','kingdom','armory'];
 const checks=[
  ['index exists',true],
  ['inscription exists',existsSync(new URL('./inscription.html',import.meta.url))],
  ['no innerHTML in portal code',!idx.includes('innerHTML')],
- ['native lion viewer x2 no iframe no srcdoc',(idx.match(/data-lion-viewer=/g)||[]).length===2
+ ['native lion viewer x3 no iframe no srcdoc',(idx.match(/data-lion-viewer=/g)||[]).length===3
    &&!/<iframe[\s>]/.test(idx)&&!idx.includes('srcdoc=')
    &&idx.includes('BEGIN GENERATED HOME NATIVE LION VIEWER')
-   &&idx.includes('BEGIN GENERATED GUARDIANS NATIVE LION VIEWER')
+   &&idx.includes('BEGIN GENERATED GUARDIANS NATIVE LION VIEWER')&&idx.includes('BEGIN GENERATED ARMORY')&&idx.includes('id="panel-armory"')
    &&idx.includes('BEGIN GENERATED NATIVE LION VIEWER JS')],
  ['inscription native status panel honest',idx.includes('BEGIN GENERATED INSCRIPTION NATIVE STATUS PANEL')
    &&idx.includes('insc-native')&&idx.includes('not inscribed')
@@ -24,6 +24,7 @@ const checks=[
    '"body":"#9E6633"','"glow":"#FFCC40"','"w0":0.27','"w1":0.83'].every(s=>idx.includes(s))],
  ['index under 345kb single file (wallet modal+faucet+nav+inventory+fierce lion icons+composite weapon)',Buffer.byteLength(idx)<345000],
  ['composite weapon right-hand alert simulation',idx.includes('Jaguar Blaze Blade')&&idx.includes('katordi.right_hand')&&idx.includes('data-lv="alert"')&&idx.includes('__katWeapon')&&idx.includes('NOT MINTED')&&idx.includes('counter-sweep')],
+ ['armory tab read-only listener tight CSP',idx.includes('["armory","Armory"]')&&idx.includes('data-more-nav="armory"')&&idx.includes('id="armory-alert"')&&idx.includes('__katArmory')&&idx.includes('beacon-flare')&&idx.includes('RATE_LIMITED')&&idx.includes('EVENT_SCHEMA')&&idx.includes("connect-src 'self';")&&!idx.includes("connect-src 'self' https:")&&idx.includes('No direct RPC, no sockets, no secrets')],
  ['testnet faucet in More developer tools',!idx.includes('id="dev-footer"')&&idx.includes('id="more-menu"')&&idx.includes('DEVELOPER TOOLS')&&idx.includes('Testnet Faucet (regtest/testnet only, simulation)')&&idx.indexOf('id="more-menu"')<idx.indexOf('id="faucet-link"')&&idx.indexOf('id="faucet-link"')<idx.indexOf('id="faucet"')&&idx.includes('data-more-nav="kingdom"')&&idx.includes('aria-haspopup')&&idx.includes('No real funds, no mainnet, nothing broadcast')&&idx.includes('DISPENSED_SIMULATION')],
  ['kat emblem boot sequence',idx.includes('id="kat-boot"')&&idx.includes('TAP THE EMBLEM TO ENTER')&&idx.includes('8IE8IE <b>ENGINE</b>')&&idx.includes('kat-boot-emblem')&&idx.includes('kat-boot-enter')&&idx.includes('data:image/webp;base64,')&&(idx.match(/--kat-emblem:url\("data:image\/webp;base64,/g)||[]).length===1&&(idx.match(/data:image\/webp;base64,/g)||[]).length===6],
  ['kat boot effects and access',idx.includes('@keyframes kat-glitch-main')&&idx.includes('@keyframes kat-shake')&&idx.includes('kat-rgb-a')&&idx.includes('kat-scanline')&&idx.includes('prefers-reduced-motion')&&idx.includes('e.key==="Enter"')&&idx.includes('TAP THE EMBLEM')],
@@ -150,11 +151,11 @@ const checks=[
    &&idx.includes('href="prototype-v2.1.html?focus=forge"')
    &&existsSync(new URL('./prototype-v2.1.html',import.meta.url))],
  ['native viewer controls fuse reverse slider status chips',
-   (idx.match(/class="btn hot" data-lv="fuse"/g)||[]).length===2
-   &&(idx.match(/class="btn" data-lv="reverse"/g)||[]).length===2
-   &&(idx.match(/type="range" data-lv="slider"/g)||[]).length===2
-   &&(idx.match(/class="lv-status" data-lv="status"/g)||[]).length===2
-   &&(idx.match(/data-lv-lion="/g)||[]).length===10
+   (idx.match(/class="btn hot" data-lv="fuse"/g)||[]).length===3
+   &&(idx.match(/class="btn" data-lv="reverse"/g)||[]).length===3
+   &&(idx.match(/type="range" data-lv="slider"/g)||[]).length===3
+   &&(idx.match(/class="lv-status" data-lv="status"/g)||[]).length===3
+   &&(idx.match(/data-lv-lion="/g)||[]).length===15
    &&idx.includes('Fuse into Katordi')&&idx.includes('KATORDI ACTIVE')
    &&idx.includes('__lionViewerFocus')&&idx.includes('Native 2D viewer')],
  ['guardians selectable lion breakdown',(()=>{const p=idx.slice(idx.indexOf('id="panel-guardians"'),idx.indexOf('id="panel-katordi"'));
@@ -240,7 +241,7 @@ const checks=[
    &&idx.includes('data-detail-view')],
  ['detail safe dom no innerhtml',(()=>{const d=idx.slice(idx.indexOf('BEGIN GENERATED INSCRIPTION RUNE DETAIL JS'));
    return d.includes('createElement')&&d.includes('textContent')&&!d.includes('innerHTML');})()],
- ['security csp lockdown',idx.includes("object-src 'none'")&&idx.includes("form-action 'self'")&&idx.includes("frame-src 'none'")&&idx.includes("base-uri 'none'")],
+ ['security csp lockdown',idx.includes("connect-src 'self';")&&!idx.includes("connect-src 'self' https:")&&idx.includes("object-src 'none'")&&idx.includes("form-action 'self'")&&idx.includes("frame-src 'none'")&&idx.includes("base-uri 'none'")],
  ['security gateway private reject + omit',idx.includes('credentials:"omit"')&&idx.includes('referrerPolicy:"no-referrer"')&&idx.includes('192\\.168')],
  ['security no eval/write/trackers',!idx.includes('eval(')&&!idx.includes('document.write')&&!idx.includes('google-analytics')&&!idx.includes('gtag')],
  ['security no secrets',!/ghp_[A-Za-z0-9]|github_pat_|AKIA[0-9A-Z]{16}|-----BEGIN/.test(idx)],

@@ -144,7 +144,8 @@ const viewerJs = `
 "use strict";
 var LIONS=__LION_DATA__;
 var DUR=__DURATION__;
-var state={p:0,target:0,sel:"forge",rot:0,last:0,weapon:{alerts:0,sprites:[],shards:[],sweep:0,shattered:0,seed:4930124}};
+var WEAPON_ASSET=Object.freeze({id:"kat-jaguar-blaze-blade",name:"Jaguar Blaze Blade",boundTo:"katordi.right_hand",preloaded:true,mesh:"procedural-pseudo-3d-polygon",palette:Object.freeze({blade:"#FF7A1A",ember:"#E10618",gold:"#C99A3F",eye:"#FFD23F"}),caps:Object.freeze({sprites:12,shards:72,eventBytes:512,alertsPerWindow:6,windowMs:10000,logEntries:8})});
+var state={p:0,target:0,sel:"forge",rot:0,last:0,weapon:{alerts:0,sprites:[],shards:[],sweep:0,shattered:0,seed:4930124,beacon:0,summon:0,phase:"standby",rejected:0,rateLimited:0,stamps:[],log:[]}};
 var instances=[];
 function clamp(v,a,b){return v<a?a:v>b?b:v;}
 function ss(a,b,x){var t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t);}
@@ -260,23 +261,71 @@ function drawLion(x,sx,sy,s,l,t,m){
 }
 
 function wrnd(){var w=state.weapon;w.seed=(w.seed*1664525+1013904223)>>>0;return w.seed/4294967296;}
-function simulateAlert(count){
-  var w=state.weapon;count=Math.max(1,Math.min(24,count||6));
-  w.alerts++;w.sweep=1;
-  for(var i=0;i<count;i++)w.sprites.push({x:wrnd(),y:wrnd()*.65,v:.25+wrnd()*.45,born:Date.now()/1000});
-  sync();return{ok:true,simulation:true,alert:w.alerts,spawned:count,consensusTouched:false};
+function validateAlertEvent(ev){
+  if(!ev||typeof ev!=="object"||Array.isArray(ev))return{ok:false,code:"EVENT_REJECTED"};
+  var bytes;try{bytes=JSON.stringify(ev).length;}catch(e){return{ok:false,code:"EVENT_REJECTED"};}
+  if(bytes>WEAPON_ASSET.caps.eventBytes)return{ok:false,code:"EVENT_TOO_LARGE"};
+  var keys=Object.keys(ev).sort().join(",");
+  if(keys!=="count,type"&&keys!=="count,source,type")return{ok:false,code:"EVENT_SCHEMA"};
+  if(ev.type!=="malicious-traffic")return{ok:false,code:"EVENT_SCHEMA"};
+  if(ev.source!==undefined&&ev.source!=="simulation")return{ok:false,code:"EVENT_SCHEMA"};
+  if(!Number.isInteger(ev.count)||ev.count<1||ev.count>WEAPON_ASSET.caps.sprites)return{ok:false,code:"EVENT_SCHEMA"};
+  return{ok:true,count:ev.count};
 }
-window.__katWeapon={id:"kat-jaguar-blaze-blade",name:"Jaguar Blaze Blade",
+function alertLog(text){var w=state.weapon;w.log.push(String(text).slice(0,120));
+  while(w.log.length>WEAPON_ASSET.caps.logEntries)w.log.shift();
+  var el=document.getElementById("armory-log");
+  if(el)el.textContent=w.log.join("\\n");
+  var st=document.getElementById("armory-status");
+  if(st)st.textContent="Armory listener: READ-ONLY SIMULATION · phase "+w.phase+
+   " · alerts "+w.alerts+" · shattered "+w.shattered+" · rejected "+w.rejected+
+   " · rate-limited "+w.rateLimited+" · no RPC, no secrets";}
+function simulateAlert(input){
+  var w=state.weapon;
+  var ev=typeof input==="number"?{type:"malicious-traffic",count:input,source:"simulation"}:
+    input===undefined?{type:"malicious-traffic",count:6,source:"simulation"}:input;
+  var v=validateAlertEvent(ev);
+  if(!v.ok){w.rejected++;alertLog("REJECTED "+v.code+" — fail closed, text only");
+    return{ok:false,code:v.code,simulation:true,consensusTouched:false};}
+  var now=Date.now();
+  w.stamps=w.stamps.filter(function(t){return now-t<WEAPON_ASSET.caps.windowMs;});
+  if(w.stamps.length>=WEAPON_ASSET.caps.alertsPerWindow){w.rateLimited++;
+    alertLog("RATE_LIMITED — alert burst capped");
+    return{ok:false,code:"RATE_LIMITED",simulation:true,consensusTouched:false};}
+  w.stamps.push(now);w.alerts++;
+  w.phase="beacon-flare";w.beacon=1;w.summon=1;state.target=1;w.sweep=1;
+  var spawned=0;
+  for(var i=0;i<v.count&&w.sprites.length<WEAPON_ASSET.caps.sprites;i++){
+    w.sprites.push({x:wrnd(),y:wrnd()*.65,v:.25+wrnd()*.45,born:Date.now()/1000});spawned++;}
+  w.phase="counter-sweep";
+  alertLog("ALERT "+w.alerts+" beacon flare -> summon Jaguar Blaze Blade (right hand) -> counter-sweep "+spawned+" sprites");
+  sync();return{ok:true,simulation:true,alert:w.alerts,spawned:spawned,
+    phases:["beacon-flare","summon","counter-sweep"],boundTo:"katordi.right_hand",
+    readOnly:true,rpc:false,consensusTouched:false};
+}
+window.__katWeapon={id:WEAPON_ASSET.id,name:WEAPON_ASSET.name,asset:WEAPON_ASSET,
  boundTo:"katordi.right_hand",minted:false,mainnet:false,simulation:true,
+ readOnly:true,rpc:false,secrets:false,
  scopes:["guardian-state:read","alert:visualize","counter-sweep:animate"],
- simulateAlert:simulateAlert,
+ validateAlertEvent:validateAlertEvent,simulateAlert:simulateAlert,
+ listener:{emit:simulateAlert,readOnly:true,rpc:false},
  state:function(){var w=state.weapon;return{alerts:w.alerts,sprites:w.sprites.length,
-  shards:w.shards.length,shattered:w.shattered,sweep:w.sweep};}};
+  shards:w.shards.length,shattered:w.shattered,sweep:w.sweep,beacon:w.beacon,
+  phase:w.phase,rejected:w.rejected,rateLimited:w.rateLimited,log:w.log.slice()};}};
+window.__katArmory={assetPreloaded:true,boundTo:"katordi.right_hand",readOnly:true,
+ rpc:false,secrets:false,caps:WEAPON_ASSET.caps,emit:simulateAlert,
+ state:window.__katWeapon.state};
 function drawWeapon(x,cx,ground,scale,t,qs){
   var lk=ss(.8,.97,state.p);if(lk<=.01)return;
   var forge=qs.filter(function(q){return q.l.id==="forge";})[0];
   var hx=forge.sx+scale*.9,hy=forge.sy+scale*.55;
   var w=state.weapon,sweep=w.sweep>0?Math.sin(Math.min(1,w.sweep)*Math.PI):0;
+  if(w.beacon>0){var br=scale*(1.2+(1-w.beacon)*4.2);
+    x.save();x.globalAlpha=w.beacon*.55;x.strokeStyle="#FFD23F";
+    x.lineWidth=scale*.09;x.beginPath();x.arc(cx,ground-scale*4.6,br,0,7);x.stroke();
+    x.globalAlpha=w.beacon*.28;x.fillStyle="#FF7A1A";x.beginPath();
+    x.arc(cx,ground-scale*4.6,br*.55,0,7);x.fill();x.restore();
+    w.beacon=Math.max(0,w.beacon-.02);}
   var ang=-.7+sweep*1.9+Math.sin(t*1.6)*.06,len=scale*2.6;
   var tx=hx+Math.cos(ang)*len,ty=hy+Math.sin(ang)*len;
   x.save();x.globalAlpha=lk;
@@ -309,7 +358,7 @@ function drawWeapon(x,cx,ground,scale,t,qs){
     var sx=(sp.x<.5?0:x.canvas.clientWidth)+ (cx-(sp.x<.5?0:x.canvas.clientWidth))*prog;
     var sy=sp.y*x.canvas.clientHeight+(ground-scale*2.4-sp.y*x.canvas.clientHeight)*prog;
     if(prog>=1||(w.sweep>0&&age>.45)){
-      for(var k=0;k<6;k++)w.shards.push({x:sx,y:sy,vx:(wrnd()-.5)*3,vy:(wrnd()-.7)*3,born:now});
+      for(var k=0;k<6&&w.shards.length<WEAPON_ASSET.caps.shards;k++)w.shards.push({x:sx,y:sy,vx:(wrnd()-.5)*3,vy:(wrnd()-.7)*3,born:now});
       w.shattered++;return false;}
     x.fillStyle="#FF2A35";x.shadowColor="#FF2A35";x.shadowBlur=16;
     x.beginPath();x.arc(sx,sy,scale*.11,0,7);x.fill();
@@ -322,7 +371,7 @@ function drawWeapon(x,cx,ground,scale,t,qs){
     x.translate(sh.x+sh.vx*age*scale,sh.y+sh.vy*age*scale+age*age*scale);
     x.rotate(age*7);x.fillRect(-scale*.05,-scale*.02,scale*.1,scale*.04);
     x.restore();return true;});
-  if(w.sweep>0)w.sweep=Math.max(0,w.sweep-.016);
+  if(w.sweep>0)w.sweep=Math.max(0,w.sweep-.016);if(w.sweep===0&&w.sprites.length===0)w.phase="standby";
   x.restore();
 }
 function draw(inst,t){
@@ -330,7 +379,7 @@ function draw(inst,t){
   if(!x)return;
   var w=c.clientWidth,h=c.clientHeight;
   if(!w||!h)return;
-  var dpr=Math.min(window.devicePixelRatio||1,2);
+  var dpr=Math.min(window.devicePixelRatio||1,1.5);
   if(c.width!==Math.round(w*dpr)||c.height!==Math.round(h*dpr)){
     c.width=Math.round(w*dpr);c.height=Math.round(h*dpr);}
   x.setTransform(dpr,0,0,dpr,0,0);
@@ -371,6 +420,7 @@ function draw(inst,t){
 }
 function frame(ts){
   requestAnimationFrame(frame);
+  if(document.hidden)return;
   var t=ts/1000,dt=state.last?Math.min(.05,t-state.last):0;
   state.last=t;
   if(state.p!==state.target){
@@ -1506,6 +1556,51 @@ if(!reduced&&window.requestAnimationFrame)
 `;
 
 
+/* Armory (approved blueprint 2026-12-14): inspect the composite
+   weapon alongside the lions. Read-only alert listener SIMULATION:
+   schema-validated, byte/rate capped, text-only rendering. No direct
+   RPC, no sockets, no secrets in the public portal — a future live
+   feed arrives only via an outbound authenticated relay, never
+   browser-to-node RPC. */
+const armoryCss = `
+.armory-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:12px 0}
+.armory-card{border:1px solid #5c1119;border-radius:14px;padding:12px;background:rgba(20,4,6,.9)}
+.armory-card h3{margin:0 0 4px}.armory-card p{margin:2px 0;font-size:13px;line-height:1.5}
+#armory-log{white-space:pre-wrap;word-break:break-word}
+.armory-actions{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
+.armory-actions button{min-height:44px;touch-action:manipulation}
+`;
+const armoryHtml = `<section class="panel" role="tabpanel" id="panel-armory" aria-labelledby="tab-armory" hidden>
+<h2>The <span>Armory</span></h2>
+<p class="sub">Jaguar Blaze Blade pre-loaded in this file, bound to Katordi's right hand. Inspect the weapon alongside the Five Lions. Genesis mint: NOT MINTED — simulation only, no mainnet, nothing broadcast.</p>
+${viewerHtml('armory', ' id="armory-viewer"', 'lv-home', 'Armory weapon and Five Guardians lion viewer')}
+<div class="armory-actions"><button type="button" class="btn hot" id="armory-alert">Simulate node alert</button><button type="button" class="btn" id="armory-fuse">Fuse / summon sword</button></div>
+<div class="mono" id="armory-status" aria-live="polite">Armory listener: READ-ONLY SIMULATION · phase standby · alerts 0 · shattered 0 · rejected 0 · rate-limited 0 · no RPC, no secrets</div>
+<div class="armory-grid">
+<div class="armory-card"><h3>Jaguar Blaze Blade</h3><div class="role">KATORDI.RIGHT_HAND · PRE-LOADED</div><p>Jaguar emblem guard, blazing blade, seer-eye pommel. Original RTBNXH design; procedural mesh, final 3D model by DeWayn pending.</p></div>
+${lions.map((l) => `<div class="armory-card"><h3 style="color:${l.glow}">${l.name}</h3><div class="role">${l.part.toUpperCase()}</div><p>Guardian state key: guardian.${l.id} — read-only visualization scope.</p></div>`).join('')}
+<div class="armory-card"><h3>Executive access</h3><div class="role">VISUALIZE ONLY</div><p>Scopes: guardian-state:read, alert:visualize, counter-sweep:animate. Denied: consensus, treasury, signing, mainnet mint.</p></div>
+<div class="armory-card"><h3>Alert listener</h3><div class="role">READ-ONLY · SIMULATION</div><p>Schema-validated, 512-byte cap, max 12 sprites, 6 alerts / 10s, text-only log. No direct RPC, no sockets, no secrets. Live feed only via outbound authenticated relay.</p></div>
+</div>
+<h2>Alert <span>Log</span></h2>
+<div class="mono" id="armory-log" aria-live="polite">No alerts yet. Simulate node alert: beacon flare, sword summon, counter-sweep shatters attack sprites.</div>
+</section>`;
+const armoryJs = `
+/* Armory controls: delegate to the shared read-only listener model
+   (window.__katArmory from the lion viewer). Text-only updates. */
+(function(){
+"use strict";
+var btn=document.getElementById("armory-alert");
+var fuse=document.getElementById("armory-fuse");
+if(btn)btn.addEventListener("click",function(){
+ if(window.__katArmory)window.__katArmory.emit(
+  {type:"malicious-traffic",count:6,source:"simulation"});});
+if(fuse)fuse.addEventListener("click",function(){
+ var v=document.querySelector('#armory-viewer [data-lv="fuse"]');
+ if(v)v.click();});
+})();
+`;
+
 /* KATORDINALS WALLET portal wiring (post-freeze; 183fd3c baseline
    untouched historically). Request-only: portal never stores or
    processes keys, cannot confirm signing. Extension UI confirms.
@@ -1703,7 +1798,7 @@ window.__katWallet={chains:CHAINS.slice(),relay:"RELAY_NOT_CONFIGURED",
 })();
 `;
 
-const moreNav=[["guardians","Guardians"],["katordi","Katordi"],["explorer","Explorer"],["mempool","Mempool"],["inscriptions","Inscriptions"],["marketplace","Marketplace"],["command","Command"],["kingdom","Kingdom"]]
+const moreNav=[["guardians","Guardians"],["katordi","Katordi"],["explorer","Explorer"],["mempool","Mempool"],["inscriptions","Inscriptions"],["marketplace","Marketplace"],["command","Command"],["kingdom","Kingdom"],["armory","Armory"]]
   .map(([id,label])=>`<button type="button" data-more-nav="${id}" style="min-height:44px">${label}</button>`).join('');
 const menuCss = `
 /* More menu + faucet: fixed sheets ABOVE the bottom nav (never in-flow,
@@ -1923,7 +2018,7 @@ spliceGenerated('KAT EMBLEM BOOT', bootHtml, '<body>');
 {
   const begin = '/* BEGIN GENERATED NATIVE LION VIEWER CSS — via tools/build-website.mjs; do not hand-edit */';
   const end = '/* END GENERATED NATIVE LION VIEWER CSS */';
-  const wrapped = `${begin}${stripComments(viewerCss+lionIconCss+bootCss+detailCss+battleCss+kingdomCss+walletCss+menuCss).replace(/\n\s*/g,'')}${end}\n`;
+  const wrapped = `${begin}${stripComments(viewerCss+lionIconCss+bootCss+detailCss+battleCss+kingdomCss+armoryCss+walletCss+menuCss).replace(/\n\s*/g,'')}${end}\n`;
   const b = html.indexOf(begin), e = html.indexOf(end);
   if (b >= 0 && e > b) {
     html = html.slice(0, b) + wrapped + html.slice(e + end.length).replace(/^\n/, '');
@@ -1954,9 +2049,11 @@ spliceGenerated('INSCRIPTION RUNE DETAIL JS', `<script>${stripComments(detailJs)
 spliceGenerated('KAT BATTLE STATE', battleHtml, '</body>');
 spliceGenerated('KAT BATTLE STATE JS', `<script>${stripComments(battleJs).replace(/\n\s*/g,'')}</script>`, '</body>');
 spliceGenerated('KINGDOM MINISTRY TELEMETRY', kingdomHtml, '</main>');
+spliceGenerated('ARMORY', armoryHtml, '</main>');
 spliceGenerated('KATORDINALS WALLET', walletHtml, '<div class="hm-hero">');
 spliceGenerated('KATORDINALS WALLET JS', `<script>${stripComments(walletJs).replace(/\n\s*/g,'')}</script>`, '</body>');
 spliceGenerated('KINGDOM MINISTRY TELEMETRY JS', `<script>${stripComments(kingdomJs).replace(/\n\s*/g,'')}</script>`, '</body>');
+spliceGenerated('ARMORY JS', `<script>${stripComments(armoryJs).replace(/\n\s*/g,'')}</script>`, '</body>');
 spliceGenerated('TESTNET FAUCET', faucetHtml, '<nav class="bottomnav"');
 /* More sub-menu owns #nav-more (generated TESTNET FAUCET JS below);
    retire the legacy scroll-to-tablist handler exactly once. */
@@ -1977,6 +2074,14 @@ if (!html.includes('["kingdom","Kingdom"]')) {
   html = html.replace('["command","Command"]]',
     '["command","Command"],["kingdom","Kingdom"]]');
 }
+/* Armory tab registration (idempotent, approved blueprint). */
+if (!html.includes('["armory","Armory"]')) {
+  if (!html.includes('["kingdom","Kingdom"]]')) {
+    throw new Error('TABS table anchor not found for armory tab');
+  }
+  html = html.replace('["kingdom","Kingdom"]]',
+    '["kingdom","Kingdom"],["armory","Armory"]]');
+}
 
 /* No frames at all now: CSP forbids them outright. */
 html = html.replace("frame-src 'self' about:;", "frame-src 'none';")
@@ -1984,12 +2089,17 @@ html = html.replace("frame-src 'self' about:;", "frame-src 'none';")
 /* Security hardening (audit 2026-12-12), generated so rebuilds keep it:
    CSP object/form lockdown; gateway fetch rejects private hosts and
    sends no credentials/referrer (operator-configured HTTPS only). */
+/* Tight connect-src (approved blueprint): 'self' only. No relay is
+   configured, so no external origin is allowlisted; an operator
+   gateway on another origin fails closed until its exact relay
+   origin is added here deliberately. Never https: wholesale. */
 html = html.replace("connect-src 'self' https:; base-uri 'none'",
-                    "connect-src 'self' https:; worker-src blob:; object-src 'none'; form-action 'self'; base-uri 'none'");
-/* Already-hardened builds: add worker-src for inventory Blob workers. */
+                    "connect-src 'self'; worker-src blob:; object-src 'none'; form-action 'self'; base-uri 'none'");
+html = html.replace("connect-src 'self' https:; worker-src blob:; object-src 'none'",
+                    "connect-src 'self'; worker-src blob:; object-src 'none'");
 if (!html.includes("worker-src blob:"))
-  html = html.replace("connect-src 'self' https:; object-src 'none'",
-                      "connect-src 'self' https:; worker-src blob:; object-src 'none'");
+  html = html.replace("connect-src 'self'; object-src 'none'",
+                      "connect-src 'self'; worker-src blob:; object-src 'none'");
 html = html.split('if(u.protocol==="https:"){').join(
   'if(u.protocol==="https:"&&!/^(localhost|127\\.|10\\.|192\\.168\\.|172\\.(1[6-9]|2\\d|3[01])\\.|\\[?::1)/.test(u.hostname)){');
 html = html.split('{signal:AbortSignal.timeout(8000)}').join(
@@ -2025,7 +2135,7 @@ if (/<iframe[\s>]/.test(html) || html.includes('srcdoc=')) {
 }
 const bytes = Buffer.byteLength(html);
 if (bytes >= 345000) {
-  throw new Error(`index.html ${bytes} B exceeds 345 KB single-file target (wallet modal+faucet+nav+inventory+fierce lion icons ~45 KB base64+composite weapon scene); refusing to write`);
+  throw new Error(`index.html ${bytes} B exceeds 345 KB single-file target (wallet modal+faucet+nav+inventory+fierce lion icons ~45 KB base64+composite weapon scene+armory tab); refusing to write`);
 }
 writeFileSync(indexPath, html);
 /* Lite copy is byte-identical: the single file IS the portal. */
@@ -2044,4 +2154,4 @@ for (const sibling of ['inscription.html', 'prototype-v2.1.html', 'kat-emblem.we
   const from = join(root, 'website', sibling);
   if (existsSync(from)) copyFileSync(from, join(docsDir, sibling));
 }
-console.log(`built ${indexPath}: ${bytes} B KAT emblem boot + red/black theme + native lion viewer x2 + inscription/rune detail pages, no iframe/srcdoc; lite copy identical ${litePath}: ${bytes} B; docs/ (GitHub Pages) synced byte-identical, docs/CNAME untouched`);
+console.log(`built ${indexPath}: ${bytes} B KAT emblem boot + red/black theme + native lion viewer x3 + inscription/rune detail pages, no iframe/srcdoc; lite copy identical ${litePath}: ${bytes} B; docs/ (GitHub Pages) synced byte-identical, docs/CNAME untouched`);
