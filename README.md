@@ -83,6 +83,16 @@ re-run `node tools/sovereign-cross-layer-simulation.mjs`. Not pushed.
 
 - [KAT Full Audit 2026-12-14](KAT-FULL-AUDIT-2026-12-14.md) — whole-project audit: GO pre-audit freeze, NO-GO mainnet/live.
 
+## One-click node starter (separate from the wallet)
+[`node-starter/`](node-starter/README.md) is the downloadable
+beginner package: pick your device (Windows / macOS / Linux /
+Raspberry Pi separate track), one click starts a regtest node
+(`listen=0`, loopback RPC, preflight checks, stop/status/logs/reset).
+Zip: `node-starter/dist/kat-node-starter.zip` (checksums inside;
+rebuild `node tools/build-node-starter.mjs`). No binary included,
+regtest only, mainnet NO-GO. See
+[NODE-STARTER-2026-12-14.md](NODE-STARTER-2026-12-14.md).
+
 ## Run a regtest node (beginner default, advanced overrides)
 **Beginner mode (default, automated)** — one command, zero decisions:
 `./kat-node-setup.sh` (Windows: `kat-node-setup.bat`) finds katd,

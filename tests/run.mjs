@@ -1916,4 +1916,77 @@ await ta('kat-node-setup wrappers loopback regtest dry-run refusal flags',async(
   assert.equal(validateExtraDaemonFlags('-mainnet').ok,false);
   assert.equal(validateExtraDaemonFlags('-rpcbind=0.0.0.0').ok,false);});
 
+
+await ta('node-starter package devices preflight lifecycle manifest zip',async()=>{
+  const fs=await import('node:fs'); const path=await import('node:path');
+  const root=new URL('..',import.meta.url).pathname;
+  const pkg=path.join(root,'node-starter');
+  // Device picker + per-OS docs + honest labels everywhere.
+  const readme=fs.readFileSync(path.join(pkg,'README.md'),'utf8');
+  for(const d of ['windows','macos','linux','raspberry-pi']){
+    assert.ok(readme.includes(d+'/'), 'picker lists '+d);
+    assert.ok(fs.existsSync(path.join(pkg,d,'README.md')), d+' README');}
+  assert.ok(readme.includes('separate from the wallet')&&readme.includes('MAINNET IS NO-GO'));
+  assert.ok(fs.readFileSync(path.join(pkg,'raspberry-pi/README.md'),'utf8').includes('microSD'));
+  const scripts=['linux/start-kat-node.sh','macos/start-kat-node.command',
+    'raspberry-pi/start-kat-node.sh','windows/START-KAT-NODE.bat',
+    'linux/stop-kat-node.sh','linux/reset-kat-node.sh','linux/logs-kat-node.sh',
+    'windows/STOP-KAT-NODE.bat','windows/RESET-KAT-NODE.bat','windows/LOGS-KAT-NODE.bat'];
+  for(const f of scripts){
+    const src=fs.readFileSync(path.join(pkg,f),'utf8');
+    assert.ok(!src.includes('0.0.0.0'), f+' never binds all interfaces');}
+  const start=fs.readFileSync(path.join(pkg,'linux/start-kat-node.sh'),'utf8');
+  assert.ok(start.includes('listen=0')&&start.includes('[regtest]')&&start.includes('rpcbind=127.0.0.1'));
+  assert.ok(start.includes('REGTEST ONLY')&&start.includes('AuxPoW-era')&&start.includes('BLOCKED'));
+  // Manifest + sums verify against disk; zip deterministic + present.
+  const manifest=JSON.parse(fs.readFileSync(path.join(pkg,'manifest.json'),'utf8'));
+  assert.equal(manifest.binaryIncluded,false); assert.equal(manifest.network,'regtest');
+  assert.equal(manifest.defaults.listen,0); assert.equal(manifest.defaults.rpcBind,'127.0.0.1');
+  for(const f of manifest.files){
+    const data=fs.readFileSync(path.join(pkg,f.path));
+    assert.equal(createHash('sha256').update(data).digest('hex'),f.sha256,f.path+' hash');}
+  const zipBefore=fs.readFileSync(path.join(pkg,'dist/kat-node-starter.zip'));
+  execFileSync('node',['tools/build-node-starter.mjs'],{cwd:root,encoding:'utf8'});
+  assert.ok(zipBefore.equals(fs.readFileSync(path.join(pkg,'dist/kat-node-starter.zip'))),'zip deterministic');
+  const release=JSON.parse(fs.readFileSync(path.join(pkg,'dist/release-manifest.json'),'utf8'));
+  assert.equal(release.zip.sha256,createHash('sha256').update(zipBefore).digest('hex'));
+  // Lifecycle with a fake katd that opens the RPC port.
+  const tmp=fs.mkdtempSync(path.join(root,'node-starter/.test-'));
+  try{
+    const fake=path.join(tmp,'katd');
+    fs.writeFileSync(fake,'#!/usr/bin/env python3\nimport socket,signal,sys,time\n'
+      +'signal.signal(signal.SIGTERM,lambda *a: sys.exit(0))\n'
+      +'s=socket.socket(); s.setsockopt(socket.SOL_SOCKET,socket.SO_REUSEADDR,1)\n'
+      +'s.bind(("127.0.0.1",19443)); s.listen(1); print("fake katd",sys.argv,flush=True)\n'
+      +'while True: time.sleep(1)\n',{mode:0o755});
+    const env={...process.env,KAT_REGTEST_DATADIR:path.join(tmp,'data'),KAT_DAEMON_BIN:fake};
+    const run=(args)=>execFileSync('sh',[path.join(pkg,'linux/start-kat-node.sh'),...args],{encoding:'utf8',env});
+    assert.ok(run(['--dry-run']).includes('Dry run: nothing written'));
+    assert.ok(run(['--check']).includes('ready to start'));
+    let refused=null;
+    try{run(['-printtoconsole']);}catch(e){refused=e.status;}
+    assert.equal(refused,3,'beginner refuses manual flags');
+    refused=null;
+    try{run(['--advanced','--','-rpcbind=0.0.0.0']);}catch(e){refused=e.status;}
+    assert.equal(refused,3,'advanced refuses non-loopback');
+    assert.ok(run([]).includes('RUNNING'),'beginner start runs');
+    const conf=fs.readFileSync(path.join(tmp,'data/kat.conf'),'utf8');
+    assert.ok(conf.includes('listen=0')&&conf.includes('[regtest]')&&conf.includes('rpcallowip=127.0.0.1'));
+    assert.ok(run([]).includes('ALREADY RUNNING'),'second start detects running node');
+    refused=null;
+    try{execFileSync('sh',[path.join(pkg,'linux/reset-kat-node.sh'),'--yes'],{encoding:'utf8',env,stdio:'pipe'});}
+    catch(e){refused=e.status;}
+    assert.equal(refused,2,'reset refuses while running');
+    assert.ok(execFileSync('sh',[path.join(pkg,'linux/status-kat-node.sh')],{encoding:'utf8',env}).includes('RUNNING'));
+    assert.ok(execFileSync('sh',[path.join(pkg,'linux/logs-kat-node.sh')],{encoding:'utf8',env}).includes('fake katd'));
+    assert.ok(execFileSync('sh',[path.join(pkg,'linux/stop-kat-node.sh')],{encoding:'utf8',env}).includes('Stopped'));
+    assert.ok(execFileSync('sh',[path.join(pkg,'linux/reset-kat-node.sh'),'--yes'],{encoding:'utf8',env}).includes('Reset done'));
+    // Missing binary: config written, honest BLOCKED exit 2.
+    let blocked=null;
+    try{execFileSync('sh',[path.join(pkg,'linux/start-kat-node.sh')],
+      {encoding:'utf8',stdio:'pipe',env:{...env,KAT_DAEMON_BIN:'',PATH:'/usr/bin:/bin'}});}
+    catch(e){blocked=e.status; assert.ok(String(e.stdout).includes('BLOCKED'));}
+    assert.equal(blocked,2,'missing binary BLOCKED');
+  } finally { fs.rmSync(tmp,{recursive:true,force:true}); }});
+
 console.log(n+' tests passed');

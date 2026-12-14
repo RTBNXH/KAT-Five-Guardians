@@ -1,0 +1,202 @@
+{
+  "name": "kat-node-starter",
+  "version": "0.1.0",
+  "description": "KAT one-click regtest node starter (separate from the wallet). No binary included.",
+  "network": "regtest",
+  "mainnet": "NO-GO",
+  "binaryIncluded": false,
+  "binaryNote": "Proven katd is AuxPoW-era; regtest/testnet label only under the 2026-12-13 RandomX standalone lock.",
+  "devices": [
+    "windows",
+    "macos",
+    "linux",
+    "raspberry-pi"
+  ],
+  "defaults": {
+    "listen": 0,
+    "rpcBind": "127.0.0.1",
+    "rpcPort": 19443,
+    "p2pPort": 19444,
+    "zmq": [
+      "127.0.0.1:28332",
+      "127.0.0.1:28333",
+      "127.0.0.1:28334"
+    ]
+  },
+  "files": [
+    {
+      "path": "README.md",
+      "bytes": 4921,
+      "sha256": "8ca3a246b2604eaf2ef9ebed602b2d68c2880ac382f9c4c2a865fbbb44037e1e",
+      "exec": false
+    },
+    {
+      "path": "linux/README.md",
+      "bytes": 1639,
+      "sha256": "67cd66926050841df1e00ae2138160f7bbfb745a3bb7e3eae36d4afe37cd1233",
+      "exec": false
+    },
+    {
+      "path": "linux/logs-kat-node.sh",
+      "bytes": 638,
+      "sha256": "e835c1a53831e0c09312afc70279d167c0cffa68f6ea65599094e8323008c305",
+      "exec": true
+    },
+    {
+      "path": "linux/reset-kat-node.sh",
+      "bytes": 1174,
+      "sha256": "d52dd6ff58ef47d824f44510bffd3d01e5c8771d4e0d85fce3ede02cfc17907e",
+      "exec": true
+    },
+    {
+      "path": "linux/start-kat-node.sh",
+      "bytes": 9699,
+      "sha256": "c91964164b69284ff5289cdbdc945886491db2b90be37d83f93b65c23ea23b14",
+      "exec": true
+    },
+    {
+      "path": "linux/status-kat-node.sh",
+      "bytes": 640,
+      "sha256": "8f7e30d04f8d686a02a6659b696c0cbe7d7b2307179d4bf693206682af66e305",
+      "exec": true
+    },
+    {
+      "path": "linux/stop-kat-node.sh",
+      "bytes": 1046,
+      "sha256": "d0ad7d4a0f0ef03529fcc6475852ddb6476de326d1f40670fbfa29a3cdb7e089",
+      "exec": true
+    },
+    {
+      "path": "macos/README.md",
+      "bytes": 1849,
+      "sha256": "e9963d37a44851984d18255ae914cb8ede2cca25845bcac60ed60e7087396054",
+      "exec": false
+    },
+    {
+      "path": "macos/logs-kat-node.command",
+      "bytes": 109,
+      "sha256": "cfc4a7440e6a3ca063d220f21174792265c6e66a54efb43f4ad3a58cc5fda522",
+      "exec": true
+    },
+    {
+      "path": "macos/logs-kat-node.sh",
+      "bytes": 638,
+      "sha256": "e835c1a53831e0c09312afc70279d167c0cffa68f6ea65599094e8323008c305",
+      "exec": true
+    },
+    {
+      "path": "macos/reset-kat-node.sh",
+      "bytes": 1174,
+      "sha256": "d52dd6ff58ef47d824f44510bffd3d01e5c8771d4e0d85fce3ede02cfc17907e",
+      "exec": true
+    },
+    {
+      "path": "macos/start-kat-node.command",
+      "bytes": 111,
+      "sha256": "83a0e2b89cc5e1750b6160c19d7d3191432590d1021c33177cad62552e37989a",
+      "exec": true
+    },
+    {
+      "path": "macos/start-kat-node.sh",
+      "bytes": 9699,
+      "sha256": "c91964164b69284ff5289cdbdc945886491db2b90be37d83f93b65c23ea23b14",
+      "exec": true
+    },
+    {
+      "path": "macos/status-kat-node.command",
+      "bytes": 113,
+      "sha256": "857aa15cabcc7ae831b0cbea567254cacbd02532598f9996f1713c6ab04e397b",
+      "exec": true
+    },
+    {
+      "path": "macos/status-kat-node.sh",
+      "bytes": 640,
+      "sha256": "8f7e30d04f8d686a02a6659b696c0cbe7d7b2307179d4bf693206682af66e305",
+      "exec": true
+    },
+    {
+      "path": "macos/stop-kat-node.command",
+      "bytes": 109,
+      "sha256": "6cd54d36934167cc31d64f60a9d9823f4ae43a171912df9e886dc8561de14ccc",
+      "exec": true
+    },
+    {
+      "path": "macos/stop-kat-node.sh",
+      "bytes": 1046,
+      "sha256": "d0ad7d4a0f0ef03529fcc6475852ddb6476de326d1f40670fbfa29a3cdb7e089",
+      "exec": true
+    },
+    {
+      "path": "raspberry-pi/README.md",
+      "bytes": 2594,
+      "sha256": "4628c81dc90b539809563e78b3de9f954c6aedf2b50fa417f9b52a403cd8a91e",
+      "exec": false
+    },
+    {
+      "path": "raspberry-pi/logs-kat-node.sh",
+      "bytes": 638,
+      "sha256": "e835c1a53831e0c09312afc70279d167c0cffa68f6ea65599094e8323008c305",
+      "exec": true
+    },
+    {
+      "path": "raspberry-pi/reset-kat-node.sh",
+      "bytes": 1174,
+      "sha256": "d52dd6ff58ef47d824f44510bffd3d01e5c8771d4e0d85fce3ede02cfc17907e",
+      "exec": true
+    },
+    {
+      "path": "raspberry-pi/start-kat-node.sh",
+      "bytes": 9699,
+      "sha256": "c91964164b69284ff5289cdbdc945886491db2b90be37d83f93b65c23ea23b14",
+      "exec": true
+    },
+    {
+      "path": "raspberry-pi/status-kat-node.sh",
+      "bytes": 640,
+      "sha256": "8f7e30d04f8d686a02a6659b696c0cbe7d7b2307179d4bf693206682af66e305",
+      "exec": true
+    },
+    {
+      "path": "raspberry-pi/stop-kat-node.sh",
+      "bytes": 1046,
+      "sha256": "d0ad7d4a0f0ef03529fcc6475852ddb6476de326d1f40670fbfa29a3cdb7e089",
+      "exec": true
+    },
+    {
+      "path": "windows/LOGS-KAT-NODE.bat",
+      "bytes": 942,
+      "sha256": "98d81b9c1af43be262cdde458a26e3594820d936161b777fd3b56d457da76231",
+      "exec": false
+    },
+    {
+      "path": "windows/README.md",
+      "bytes": 1819,
+      "sha256": "eb4b01d7ef4fc537d5de6770f708ea06c66d6c7ff49df42ac65ffb041b823aa7",
+      "exec": false
+    },
+    {
+      "path": "windows/RESET-KAT-NODE.bat",
+      "bytes": 1357,
+      "sha256": "5425ac63a88a6ac6459c056192c7108fbf6832a825701f1fe6e70f35745b9283",
+      "exec": false
+    },
+    {
+      "path": "windows/START-KAT-NODE.bat",
+      "bytes": 8926,
+      "sha256": "5cb2ac4de99208438a5e364534a04afc5dc514a31ad4b333dbd970f36c620f1f",
+      "exec": false
+    },
+    {
+      "path": "windows/STATUS-KAT-NODE.bat",
+      "bytes": 790,
+      "sha256": "a15f9197bcc562ce759e55536471676fee1c2123c6d011022fc8c775db16c357",
+      "exec": false
+    },
+    {
+      "path": "windows/STOP-KAT-NODE.bat",
+      "bytes": 1116,
+      "sha256": "3308dfc912db71df8aaa45302e9f7b9551d67023cba893cafc6ea6dcf51d1b40",
+      "exec": false
+    }
+  ]
+}
