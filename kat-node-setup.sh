@@ -1,11 +1,15 @@
 #!/bin/sh
 # KAT node setup — beginner one-command launcher (regtest only).
 #
+# Beginner mode (default, automated): one command, zero decisions.
 #   ./kat-node-setup.sh              configure + launch (if katd found)
 #   ./kat-node-setup.sh --dry-run    print the plan, write/launch nothing
-#   ./kat-node-setup.sh --daemon     pass -daemon through to katd
-#   ./kat-node-setup.sh -- -regtest -printtoconsole
-#                                    extra katd flags after -- (allowlisted)
+#   ./kat-node-setup.sh --daemon     background launch
+# Advanced mode (manual overrides, allowlisted flags only):
+#   ./kat-node-setup.sh --advanced -- -regtest -printtoconsole -rpcport=19443
+#   ./kat-node-setup.sh --manual --daemon -debug=net
+# Beginner mode refuses extra katd flags; advanced mode still refuses
+# mainnet/testnet/signet and every non-loopback bind.
 #
 # What it does, with zero manual file editing:
 #   1. Finds the daemon binary ($KAT_DAEMON_BIN, ./katd, or PATH).
@@ -29,16 +33,33 @@ cd "$(dirname "$0")"
 DATADIR="${KAT_REGTEST_DATADIR:-$HOME/.kat-regtest}"
 DRY_RUN=0
 EXTRA=""
+MODE=beginner
+for arg in "$@"; do
+  case "$arg" in
+    --advanced|--manual|--mode=advanced) MODE=advanced ;;
+    --beginner|--mode=beginner) MODE=beginner ;;
+  esac
+done
 for arg in "$@"; do
   case "$arg" in
     --dry-run) DRY_RUN=1 ;;
+    --beginner|--advanced|--manual|--mode=beginner|--mode=advanced) ;;
     --help|-h)
-      sed -n '2,24p' "$0"; exit 0 ;;
+      sed -n '2,30p' "$0"; exit 0 ;;
     --) ;;
     --daemon) EXTRA="$EXTRA -daemon" ;;
     -regtest|-daemon|-server|-server=1|-printtoconsole|-listen=0|-listen=1)
+      if [ "$MODE" != advanced ] && [ "$arg" != -daemon ]; then
+        echo "REFUSED: $arg is a manual override — re-run with --advanced (beginner mode is automated)." >&2
+        exit 3
+      fi
       EXTRA="$EXTRA $arg" ;;
-    -debug=*|-rpcport=*|-port=*) EXTRA="$EXTRA $arg" ;;
+    -debug=*|-rpcport=*|-port=*)
+      if [ "$MODE" != advanced ]; then
+        echo "REFUSED: $arg is a manual override — re-run with --advanced (beginner mode is automated)." >&2
+        exit 3
+      fi
+      EXTRA="$EXTRA $arg" ;;
     -mainnet*|-testnet*|-signet*|-chain=*|-rpcbind=*|-bind=*|-rpcallowip=*|-externalip=*|-datadir=*)
       echo "REFUSED: $arg — this wrapper is regtest + loopback (127.0.0.1) only." >&2
       exit 3 ;;
@@ -53,6 +74,11 @@ if [ -z "$BIN" ] && [ -x ./katd ]; then BIN="$PWD/katd"; fi
 if [ -z "$BIN" ] && command -v katd >/dev/null 2>&1; then BIN="$(command -v katd)"; fi
 
 echo "KAT regtest node setup"
+if [ "$MODE" = advanced ]; then
+  echo "  mode    : advanced (manual overrides, allowlisted, loopback enforced)"
+else
+  echo "  mode    : beginner (automated regtest startup, zero manual editing)"
+fi
 echo "  datadir : $DATADIR (config + credentials, 0600, outside repo)"
 echo "  network : regtest only, RPC/ZMQ on 127.0.0.1 only"
 echo "  binary  : ${BIN:-NOT FOUND}"

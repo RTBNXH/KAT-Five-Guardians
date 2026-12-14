@@ -419,7 +419,7 @@ t('website lions native inline viewer (single-file mobile preview)',()=>{
   assert.ok(idx.includes('BEGIN GENERATED NATIVE LION VIEWER JS'),'viewer JS generated');
   assert.ok(idx.includes('BEGIN GENERATED INSCRIPTION NATIVE STATUS PANEL'),'inscription native panel generated');
   assert.ok(idx.includes("frame-src 'none'"),'CSP forbids frames outright');
-  assert.ok(Buffer.byteLength(idx)<276000,'index under 276 KB single-file target (post-freeze wallet+faucet+nav+inventory): '+Buffer.byteLength(idx));
+  assert.ok(Buffer.byteLength(idx)<280000,'index under 280 KB single-file target (post-freeze wallet modal+faucet+nav+inventory): '+Buffer.byteLength(idx));
   assert.ok(idx.includes('BEGIN GENERATED KAT EMBLEM BOOT'),'emblem boot generated');
   assert.ok(idx.includes('TAP THE EMBLEM TO ENTER')&&idx.includes('kat-boot-enter'),'tap-to-enter plus fallback');
   assert.equal((idx.match(/data:image\/webp;base64,/g)||[]).length,1,'emblem embedded once');
@@ -1894,6 +1894,19 @@ await ta('kat-node-setup wrappers loopback regtest dry-run refusal flags',async(
   const dry=execFileSync('sh',['kat-node-setup.sh','--dry-run'],
     {cwd:new URL('..',import.meta.url).pathname,encoding:'utf8'});
   assert.ok(dry.includes('Dry run: nothing written'));
+  assert.ok(dry.includes('mode    : beginner'),'default mode beginner automated');
+  const adv=execFileSync('sh',['kat-node-setup.sh','--advanced','--dry-run','--','-printtoconsole'],
+    {cwd:new URL('..',import.meta.url).pathname,encoding:'utf8'});
+  assert.ok(adv.includes('mode    : advanced')&&adv.includes('-printtoconsole'),
+    'advanced manual override flags pass');
+  let beginnerRefused=null;
+  try{execFileSync('sh',['kat-node-setup.sh','-printtoconsole'],
+    {cwd:new URL('..',import.meta.url).pathname,encoding:'utf8',stdio:'pipe'});}
+  catch(e){beginnerRefused=e.status;}
+  assert.equal(beginnerRefused,3,'beginner mode refuses manual override flags');
+  for(const f of ['kat-node-setup.sh','kat-node-setup.bat']){
+    const src=readFileSync(new URL('../'+f,import.meta.url),'utf8');
+    assert.ok(src.includes('--advanced')&&src.includes('beginner'),f+' both modes documented');}
   let refused=null;
   try{execFileSync('sh',['kat-node-setup.sh','-rpcbind=0.0.0.0'],
     {cwd:new URL('..',import.meta.url).pathname,encoding:'utf8',stdio:'pipe'});}

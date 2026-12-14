@@ -1,9 +1,14 @@
 @echo off
 rem KAT node setup - beginner one-click launcher (regtest only).
 rem
+rem Beginner mode (default, automated): one click, zero decisions.
 rem   kat-node-setup.bat            configure + launch (if katd.exe found)
 rem   kat-node-setup.bat --dry-run  print the plan, write/launch nothing
-rem   kat-node-setup.bat --daemon   pass -daemon through to katd
+rem   kat-node-setup.bat --daemon   background launch
+rem Advanced mode (manual overrides, allowlisted flags only):
+rem   kat-node-setup.bat --advanced -- -regtest -printtoconsole
+rem Beginner mode refuses extra katd flags; advanced still refuses
+rem mainnet/testnet/signet and every non-loopback bind.
 rem
 rem Zero manual file editing: generates the loopback-only regtest
 rem config (RPC/ZMQ on 127.0.0.1) and launches katd -regtest.
@@ -18,16 +23,31 @@ if not defined KAT_REGTEST_DATADIR set "KAT_REGTEST_DATADIR=%USERPROFILE%\.kat-r
 set "DATADIR=%KAT_REGTEST_DATADIR%"
 set "DRY_RUN=0"
 set "EXTRA="
+set "MODE=beginner"
+for %%A in (%*) do (
+  if /i "%%~A"=="--advanced" set "MODE=advanced"
+  if /i "%%~A"=="--manual" set "MODE=advanced"
+  if /i "%%~A"=="--mode=advanced" set "MODE=advanced"
+)
 
 :parse
 if "%~1"=="" goto parsed
 if /i "%~1"=="--dry-run" (set "DRY_RUN=1" & shift & goto parse)
 if /i "%~1"=="--help" (type "%~f0" | more & exit /b 0)
 if /i "%~1"=="--" (shift & goto parse)
+if /i "%~1"=="--beginner" (shift & goto parse)
+if /i "%~1"=="--advanced" (shift & goto parse)
+if /i "%~1"=="--manual" (shift & goto parse)
+if /i "%~1"=="--mode=beginner" (shift & goto parse)
+if /i "%~1"=="--mode=advanced" (shift & goto parse)
 if /i "%~1"=="--daemon" (set "EXTRA=%EXTRA% -daemon" & shift & goto parse)
-if /i "%~1"=="-regtest" (set "EXTRA=%EXTRA% -regtest" & shift & goto parse)
+if /i "%~1"=="-regtest" (
+  if /i not "%MODE%"=="advanced" (echo REFUSED: %~1 is a manual override - re-run with --advanced. & exit /b 3)
+  set "EXTRA=%EXTRA% -regtest" & shift & goto parse)
 if /i "%~1"=="-daemon" (set "EXTRA=%EXTRA% -daemon" & shift & goto parse)
-if /i "%~1"=="-printtoconsole" (set "EXTRA=%EXTRA% -printtoconsole" & shift & goto parse)
+if /i "%~1"=="-printtoconsole" (
+  if /i not "%MODE%"=="advanced" (echo REFUSED: %~1 is a manual override - re-run with --advanced. & exit /b 3)
+  set "EXTRA=%EXTRA% -printtoconsole" & shift & goto parse)
 echo REFUSED: %~1 - this wrapper is regtest + loopback (127.0.0.1) only.
 exit /b 3
 :parsed
@@ -37,6 +57,7 @@ if not defined BIN if exist "%~dp0katd.exe" set "BIN=%~dp0katd.exe"
 if not defined BIN for /f "delims=" %%I in ('where katd.exe 2^>nul') do set "BIN=%%I"
 
 echo KAT regtest node setup
+if /i "%MODE%"=="advanced" (echo   mode    : advanced ^(manual overrides, allowlisted, loopback enforced^)) else (echo   mode    : beginner ^(automated regtest startup, zero manual editing^))
 echo   datadir : %DATADIR% (config + credentials, outside repo)
 echo   network : regtest only, RPC/ZMQ on 127.0.0.1 only
 if defined BIN (echo   binary  : %BIN%) else (echo   binary  : NOT FOUND)

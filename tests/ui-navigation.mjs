@@ -190,6 +190,7 @@ export async function runUiNavigationChecks(html) {
     clearTimeout() {}, setInterval: () => 0, clearInterval() {},
     fetch: () => Promise.reject(new Error('no fetch in UI regression')),
     AbortSignal: { timeout: () => ({}) }, URL, TextEncoder, TextDecoder,
+    crypto: globalThis.crypto,
     addEventListener: (ev, fn) => { (winHandlers[ev] ??= []).push(fn); },
     removeEventListener: () => {} };
   sandbox.window = sandbox; sandbox.globalThis = sandbox; sandbox.self = sandbox;
@@ -379,7 +380,26 @@ export async function runUiNavigationChecks(html) {
   const connect = $('hm-connect');
   ok(!!connect, 'connect button present');
   connect.click();
-  ok($('kw') && $('kw').hidden === false, 'connect opens wallet panel');
+  ok($('kw-modal') && $('kw-modal').hidden === false,
+    'connect opens dual-option modal');
+  const extChoice = documentStub.querySelector('[data-kw-choice="ext"]');
+  const webChoice = documentStub.querySelector('[data-kw-choice="web"]');
+  ok(!!extChoice && !!webChoice, 'modal offers extension + web wallet');
+  ok(extChoice.disabled === true,
+    'extension option disabled when window.cat absent (fail closed)');
+  ok(/not detected/i.test($('kw-modal-status').textContent),
+    'modal reports extension not detected');
+  body.dispatch('keydown', { key: 'Escape' });
+  ok($('kw-modal').hidden === true, 'Escape closes modal');
+  connect.click(); webChoice.click();
+  ok($('kw-modal').hidden === true && $('kw').hidden === false,
+    'web wallet choice opens panel');
+  ok(/ephemeral/i.test($('kw-status').textContent),
+    'built-in web wallet labelled ephemeral');
+  documentStub.querySelector('[data-kw="sign"]').click();
+  await new Promise(r => setImmediate(r));
+  ok(/WEB_WALLET_SIGNING_UNAVAILABLE/.test($('kw-status').textContent),
+    'web wallet signing fail-closed, no keys in page');
   for (const action of ['wc', 'reject', 'kill']) {
     const b = documentStub.querySelector('[data-kw="' + action + '"]');
     ok(!!b, 'wallet action ' + action + ' present'); b.click(); }
@@ -389,6 +409,15 @@ export async function runUiNavigationChecks(html) {
   ext.click(); await new Promise(r => setImmediate(r));
   ok(($('kw-status')?.textContent || '').length > 0,
     'extension connect fail-closed status');
+  /* Spoofed window.cat: modal disables extension, sync-break latched. */
+  sandbox.window.cat = { request: async () => ({}) };
+  connect.click();
+  ok(extChoice.disabled === true, 'spoofed window.cat disables extension');
+  ok(/SPOOFED_PROVIDER/.test($('kw-modal-status').textContent),
+    'spoofed provider reported fail-closed');
+  documentStub.querySelector('[data-kw-choice="close"]').click();
+  ok($('kw-modal').hidden === true, 'cancel closes modal');
+  delete sandbox.window.cat;
 
   /* Battle banner must never cover the bottom nav / More tap target. */
   const battle = documentStub.querySelector('[data-kb-mode="on"]');

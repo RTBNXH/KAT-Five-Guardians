@@ -1423,9 +1423,24 @@ const walletCss = `
 .kw-row .btn,.kw-row select{min-height:44px}
 #kw-prompt{white-space:pre-wrap;overflow-wrap:anywhere;background:#050203;border:1px solid #45131a;border-radius:12px;padding:12px;margin-top:10px;font:13px/1.6 ui-monospace,monospace;color:#ffd7da}
 #kw-status{white-space:pre-wrap;overflow-wrap:anywhere;margin-top:10px;color:#ffb3b8;font-weight:700}
+#kw-modal{position:fixed;inset:0;z-index:8800;display:flex;align-items:flex-end;justify-content:center;background:rgba(0,0,0,.72);padding:12px}
+#kw-modal[hidden]{display:none}
+.kw-modal-card{width:min(480px,100%);border:1px solid #5c1a21;border-radius:16px;background:#0d0405;padding:16px;box-shadow:0 18px 50px rgba(0,0,0,.65)}
+.kw-modal-card h3{margin:0 0 6px}.kw-modal-card p{color:#c2a7aa;line-height:1.55;margin:6px 0}
+.kw-choice{display:block;width:100%;min-height:56px;margin-top:10px;text-align:left}
+.kw-choice[disabled]{opacity:.45}
+#kw-modal-status{white-space:pre-wrap;overflow-wrap:anywhere;margin-top:10px;color:#ffb3b8;font-weight:700}
 @media(max-width:560px){.kw-row .btn{flex:1 1 42%}.kw-row select{flex:1 1 100%}}
 `;
-const walletHtml = `<section id="kw" hidden aria-label="KATORDINALS WALLET connect">
+const walletHtml = `<div id="kw-modal" hidden role="dialog" aria-modal="true" aria-labelledby="kw-modal-title">
+<div class="kw-modal-card"><h3 id="kw-modal-title">Connect Wallet</h3>
+<p>Choose how to connect. Testnet/regtest only, no real funds. Never enter a seed phrase.</p>
+<button type="button" class="btn hot kw-choice" data-kw-choice="ext">Browser extension (window.cat) — keys stay in the extension vault</button>
+<button type="button" class="btn kw-choice" data-kw-choice="web">Built-in web wallet — ephemeral session, no keys in this page, signing unavailable</button>
+<div id="kw-modal-status" aria-live="polite"></div>
+<div class="kw-row"><button type="button" class="btn" data-kw-choice="close">Cancel</button></div>
+</div></div>
+<section id="kw" hidden aria-label="KATORDINALS WALLET connect">
 <h3>KATORDINALS WALLET</h3>
 <p>Request-only; keys in vault, never here. Never enter a seed phrase.</p>
 <div class="kw-row"><label>Chain <select id="kw-chain" aria-label="Wallet chain"><option value="kat:regtest">kat:regtest</option><option value="kat:testnet">kat:testnet</option></select></label>
@@ -1441,7 +1456,7 @@ const walletJs = `
 /* KATORDINALS WALLET portal wiring: request-only, fail closed. */
 (function(){
 "use strict";
-var CHAINS=["kat:regtest","kat:testnet"],sessions=new Map(),pending=null,account=null,
+var CHAINS=["kat:regtest","kat:testnet"],sessions=new Map(),pending=null,account=null,mode=null,
 wstate=Object.freeze({state:"UNAUTHORIZED",authorized:false});
 function setState(st){wstate=Object.freeze({state:st,authorized:st==="AUTHORIZED"});return wstate;}
 function syncBreak(reason){window.__katTreasurySyncBreak=Object.freeze(
@@ -1449,7 +1464,9 @@ function syncBreak(reason){window.__katTreasurySyncBreak=Object.freeze(
   consensusTouched:false});setState("UNAUTHORIZED");}
 function $(id){return document.getElementById(id);}
 var panel=$("kw"),statusEl=$("kw-status"),promptEl=$("kw-prompt"),
- approveRow=$("kw-approve"),chainEl=$("kw-chain"),connectBtn=$("hm-connect");
+ approveRow=$("kw-approve"),chainEl=$("kw-chain"),connectBtn=$("hm-connect"),
+ modal=$("kw-modal"),modalStatus=$("kw-modal-status"),
+ extChoice=document.querySelector?document.querySelector('[data-kw-choice="ext"]'):null;
 if(!panel||!statusEl||!promptEl||!chainEl)return;
 function out(m){statusEl.textContent=m;}
 function showPrompt(t,approve){promptEl.textContent=t;promptEl.hidden=false;
@@ -1467,7 +1484,7 @@ function present(){return window.__katordinalsPresent===true||
 function absent(){account=null;setState("UNAUTHORIZED");
  return "WALLET_UNAVAILABLE / UNAUTHORIZED — extension not detected. "+
   "Install or sideload KATORDINALS WALLET, then reload. Fail closed; no request sent.";}
-function chain(){var c=chainEl.value;
+function chain(){var c=chainEl.value||"kat:regtest";
  if(CHAINS.indexOf(c)<0){syncBreak("MAINNET_ATTEMPT");out("MAINNET_REJECTED — chain not allowlisted: "+String(c)+
   "\\nAllowlist: kat:regtest, kat:testnet. No request was sent.");return null;}
  return c;}
@@ -1480,8 +1497,35 @@ function detect(){out(provider()?"Provider detected (authorized). Request-only."
   "Presence is not authorization.":absent());}
 if(typeof window.addEventListener==="function")
  window.addEventListener("katordinals#initialized",detect);
-if(connectBtn)connectBtn.addEventListener("click",()=>{
- panel.hidden=!panel.hidden;if(!panel.hidden)detect();});
+function spoofed(){var ps=[window.cat,window.katordinals].filter(Boolean);
+ return ps.some(p=>!(p.isKatordinalsWallet===true&&typeof p.request==="function"));}
+function openModal(){if(!modal){panel.hidden=false;detect();return;}
+ var bad=spoofed(),here=!bad&&present();
+ if(bad)syncBreak("SPOOFED_PROVIDER");
+ if(extChoice)extChoice.disabled=!here;
+ if(modalStatus)modalStatus.textContent=bad?
+  "SPOOFED_PROVIDER / UNAUTHORIZED — window.cat failed verification. Extension option disabled, fail closed.":
+  here?"Extension detected (window.cat). Presence is not authorization — consent happens in the extension popup.":
+  "Extension not detected. Install or sideload KATORDINALS WALLET, then reload — or use the built-in web wallet.";
+ modal.hidden=false;
+ var first=document.querySelector?document.querySelector('[data-kw-choice="web"]'):null;
+ if(here&&extChoice)extChoice.focus();else if(first)first.focus();}
+function closeModal(){if(modal)modal.hidden=true;
+ if(connectBtn&&connectBtn.focus)connectBtn.focus();}
+function chooseWeb(){var c=chain();if(!c)return;closeModal();panel.hidden=false;
+ mode="web";account="kat1testweb"+nonce().slice(0,12);setState("UNAUTHORIZED");
+ out("Built-in web wallet (ephemeral, session-only) on "+c+"\\nSession id: "+
+  account+"\\nNo keys in this page, nothing stored. Signing is unavailable here — "+
+  "use the browser extension for kat_signPsbt. Testnet/regtest only, no real funds.");}
+function chooseExt(){if(spoofed()||!present()){openModal();out(absent());return;}
+ closeModal();panel.hidden=false;mode="extension";connectExt();}
+document.querySelectorAll("[data-kw-choice]").forEach(b=>{
+ b.addEventListener("click",()=>{var v=b.getAttribute("data-kw-choice");
+  if(v==="ext")chooseExt();else if(v==="web")chooseWeb();else closeModal();});});
+if(modal)modal.addEventListener("click",e=>{if(e.target===modal)closeModal();});
+if(document.addEventListener)document.addEventListener("keydown",e=>{
+ if(e.key==="Escape"&&modal&&!modal.hidden)closeModal();});
+if(connectBtn)connectBtn.addEventListener("click",openModal);
 async function connectExt(){var o=origin(),c=chain();if(!c||!o)return;
  if(!present()){out(absent());return;}
  try{if(typeof window.__katordinalsConnect==="function"){
@@ -1501,7 +1545,10 @@ async function connectExt(){var o=origin(),c=chain();if(!c||!o)return;
  }catch(e){account=null;var code=errCode(e);
   setState(code==="LOCKED"||code==="WALLET_LOCKED"?"LOCKED":"UNAUTHORIZED");
   out(code+" / "+wstate.state+" — connection failed closed, no traces.");}}
-async function sign(){var o=origin(),c=chain();if(!c||!o)return;
+async function sign(){if(mode==="web"){out("WEB_WALLET_SIGNING_UNAVAILABLE / UNAUTHORIZED — "+
+  "the built-in web wallet holds no keys in this page. Connect the "+
+  "browser extension to sign kat_signPsbt. No request sent.");return;}
+ var o=origin(),c=chain();if(!c||!o)return;
  var p=provider();if(!p){detect();return;}
  if(!account){out("WALLET_NOT_CONNECTED — connect the extension first. No request sent.");return;}
  var packet={version:1,chainId:c.replace(":","-"),
@@ -1533,7 +1580,7 @@ function approveWc(){if(!pending){out("WC_NO_PENDING_SESSION — nothing to appr
  out("Simulated WC session: "+id+"\\nActive sessions: "+sessions.size+" · Relay: RELAY_NOT_CONFIGURED");}
 function rejectWc(){pending=null;if(approveRow)approveRow.hidden=true;promptEl.hidden=true;
  out("WC session rejected. Sessions: "+sessions.size);}
-function kill(){var n=sessions.size;sessions.clear();pending=null;account=null;
+function kill(){var n=sessions.size;sessions.clear();pending=null;account=null;mode=null;
  if(approveRow)approveRow.hidden=true;promptEl.hidden=true;
  out("KILL SWITCH — revoked "+n+" session(s), disconnected.");}
 var actions={ext:connectExt,sign:sign,wc:proposeWc,approve:approveWc,reject:rejectWc,kill:kill};
@@ -1542,7 +1589,8 @@ document.querySelectorAll("[data-kw]").forEach(b=>{
   if(f)f();});});
 window.__katWallet={chains:CHAINS.slice(),relay:"RELAY_NOT_CONFIGURED",
  state:()=>wstate,syncBreak:()=>window.__katTreasurySyncBreak||null,
- providerDetected:()=>!!provider(),extensionPresent:present,
+ providerDetected:()=>!!provider(),extensionPresent:present,mode:()=>mode,
+ modalOpen:()=>!!(modal&&!modal.hidden),openModal:openModal,
  sessions:()=>sessions.size,pending:()=>!!pending};
 })();
 `;
@@ -1856,8 +1904,8 @@ if (/<iframe[\s>]/.test(html) || html.includes('srcdoc=')) {
   throw new Error('iframe/srcdoc still present after native viewer splice; refusing to write');
 }
 const bytes = Buffer.byteLength(html);
-if (bytes >= 276000) {
-  throw new Error(`index.html ${bytes} B exceeds 276 KB single-file target (post-freeze wallet+faucet+nav+inventory wiring); refusing to write`);
+if (bytes >= 280000) {
+  throw new Error(`index.html ${bytes} B exceeds 280 KB single-file target (post-freeze wallet modal+faucet+nav+inventory wiring); refusing to write`);
 }
 writeFileSync(indexPath, html);
 /* Lite copy is byte-identical: the single file IS the portal. */

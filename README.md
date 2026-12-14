@@ -83,12 +83,27 @@ re-run `node tools/sovereign-cross-layer-simulation.mjs`. Not pushed.
 
 - [KAT Full Audit 2026-12-14](KAT-FULL-AUDIT-2026-12-14.md) — whole-project audit: GO pre-audit freeze, NO-GO mainnet/live.
 
-## Run a regtest node (beginner one-click, power-user flags kept)
-`./kat-node-setup.sh` (Windows: `kat-node-setup.bat`) — finds katd,
+## Run a regtest node (beginner default, advanced overrides)
+**Beginner mode (default, automated)** — one command, zero decisions:
+`./kat-node-setup.sh` (Windows: `kat-node-setup.bat`) finds katd,
 generates the loopback-only regtest config + credentials (0600,
 outside repo), launches `-regtest -server=1`, RPC/ZMQ on 127.0.0.1
-only, zero manual file editing. `--dry-run` prints the plan;
-`--daemon` and allowlisted flags after `--` pass through; mainnet /
-non-loopback binds are refused. No binary = config written + honest
-BLOCKED exit 2. Regtest only, mainnet NO-GO. See
+only, zero manual file editing. `--dry-run` prints the plan first;
+`--daemon` launches in the background. Extra katd flags are refused
+in beginner mode so nothing is configured by accident.
+**Advanced mode (manual overrides)** —
+`./kat-node-setup.sh --advanced -- -regtest -printtoconsole -rpcport=19443`
+(`--manual` / `--mode=advanced` also work): allowlisted flags pass
+through (`-daemon`, `-printtoconsole`, `-listen=0/1`, `-debug=*`,
+`-rpcport=*`, `-port=*`); mainnet/testnet/signet and every
+non-loopback bind are still refused, exit 3. No binary = config
+written + honest BLOCKED exit 2. Regtest only, mainnet NO-GO. See
 [SANDBOX-AND-NODE-SETUP-2026-12-14.md](SANDBOX-AND-NODE-SETUP-2026-12-14.md).
+
+Portal **Connect Wallet** opens a dual-option modal: browser
+extension (`window.cat`, detected fail-closed — absent or spoofed
+disables the option) or the built-in ephemeral web wallet
+(session-only, no keys in the page, signing unavailable there;
+`kat_signPsbt` stays in the extension).
+
+- [Release asset + modal + node modes 2026-12-14](RELEASE-ASSET-AND-MODAL-2026-12-14.md)
