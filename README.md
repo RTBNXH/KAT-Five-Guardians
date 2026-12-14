@@ -2,6 +2,7 @@
 
 ## Latest — newest first
 
+- **2026-12-14 — faucet/inventory sheets no longer auto-open on launch:** Testnet Faucet and Multi-Chain Inventory open only from More-tab clicks; a persisted/deep-link `#faucet`/`#inventory` hash is stripped to `#overview` and never opens a sheet on refresh/relaunch. UI regression covers hash-alone-never-opens + More-click-opens + Close-hides.
 - **2026-12-14 — window.cat connected-state layer + faucet tkat1 fix:** portal account pill + 280px dropdown (copy address, explorer, UNKNOWN balances, disconnect), live accountsChanged/networkChanged sync with toasts, silent auto-reconnect, network-mismatch banner; testnet faucet validator now accepts kat1/tkat1/bcrt1 bech32m with checksum verification (was kat1/tb1 only, rejecting every real testnet wallet). See WALLET-DAPP-CONNECTION-2026-12-14.md. Pre-audit testnet/regtest only, no real funds.
 
 Five mechanical lions. One ultimate protector. RTBNXH | K.A.T. Blockchain.

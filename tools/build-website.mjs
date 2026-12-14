@@ -2184,9 +2184,10 @@ if(menu&&more){
  document.querySelectorAll("[data-nav]").forEach(function(btn){
   btn.addEventListener("click",function(){setMenu(false);closeFaucet();});});
  window.addEventListener("hashchange",function(){
-  if(location.hash==="#faucet"){openFaucet();return;}
+  /* Sheets open ONLY from More-tab clicks (DeWayn 2026-12-14): a
+     persisted/deep-link #faucet hash must never auto-open on launch. */
   setMenu(false);closeFaucet();});
- if(location.hash==="#faucet")openFaucet();
+ if(location.hash==="#faucet")history.replaceState(null,"","#overview");
 }
 if(l&&p)l.addEventListener("click",function(e){e.preventDefault();openFaucet();});
 if(closeBtn)closeBtn.addEventListener("click",function(){closeFaucet();
@@ -2258,9 +2259,9 @@ if(closeBtn)closeBtn.addEventListener("click",closeView);
 document.addEventListener("keydown",function(e){
  if(e.key==="Escape"&&open)closeView();});
 window.addEventListener("hashchange",function(){
- if(location.hash==="#inventory")openView();
- else if(open){open=false;view.hidden=true;setInert(false);}});
-if(location.hash==="#inventory")openView();
+ /* More-tab click only; #inventory hash never auto-opens on launch. */
+ if(open){open=false;view.hidden=true;setInert(false);}});
+if(location.hash==="#inventory")history.replaceState(null,"","#overview");
 var WORKER_SRC="self.onmessage=function(e){var d=e.data||{};"+
  "var ok=d.type==='inventory-query'&&d.readOnly===true&&d.signing===false&&"+
  "['kat','bitcoin','litecoin','fractal','dogecoin','tezos','robinhood'].indexOf(d.chain)>=0;"+

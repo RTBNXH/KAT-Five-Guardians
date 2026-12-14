@@ -180,7 +180,7 @@ export async function runUiNavigationChecks(html) {
         .forEach(fn => fn({ type: 'hashchange' })); } });
   const sandbox = { console, document: documentStub, location,
     history: { replaceState: (a, b, url) => {
-      if (typeof url === 'string' && url.startsWith('#')) location.hash = url; } },
+      if (typeof url === 'string' && url.startsWith('#')) _hash = url; } },
     navigator: { userAgent: 'ui-regression', maxTouchPoints: 5 },
     devicePixelRatio: 2, innerWidth: 390, innerHeight: 844,
     matchMedia: q => ({ matches: false, media: q, addEventListener() {} }),
@@ -246,6 +246,11 @@ export async function runUiNavigationChecks(html) {
   /* Secondary: More menu toggle / Escape / outside / items. */
   const menu = $('more-menu'), more = $('nav-more');
   ok(menu.hidden === true, 'more menu starts closed');
+  ok($('faucet').hidden === true && $('inventory').hidden === true,
+    'no sheet open at launch');
+  ok(!html.includes('if(location.hash==="#faucet")openFaucet()') &&
+     !html.includes('if(location.hash==="#inventory")openView()'),
+    'no hash auto-open on launch for faucet/inventory');
   ok(more.getAttribute('aria-haspopup') === 'true' &&
      more.getAttribute('aria-controls') === 'more-menu',
     'nav-more static aria wiring');
@@ -288,7 +293,8 @@ export async function runUiNavigationChecks(html) {
   $('faucet-close').click();
   ok($('faucet').hidden === true, 'faucet close button hides panel');
   hashTo('#faucet');
-  ok($('faucet').hidden === false, '#faucet hash opens faucet');
+  ok($('faucet').hidden === true,
+    '#faucet hash alone never opens faucet (More-tab click only)');
   hashTo('#explorer');
   ok($('faucet').hidden === true, 'tab hash closes faucet');
   expectPanel('explorer', 'hash explorer');
@@ -336,7 +342,8 @@ export async function runUiNavigationChecks(html) {
   ok(documentStub.querySelector('main').inert === false,
     'dashboard frame live after inventory close');
   hashTo('#inventory');
-  ok($('inventory').hidden === false, '#inventory hash opens workspace');
+  ok($('inventory').hidden === true,
+    '#inventory hash alone never opens workspace (More-tab click only)');
   hashTo('#explorer');
   ok($('inventory').hidden === true, 'tab hash closes inventory');
   expectPanel('explorer', 'hash explorer after inventory');
