@@ -80,3 +80,5 @@ faucet exhaustion/Sybil, zero live bleed (read-only RPC ledger) —
 screenshots). See
 [SOVEREIGN-CROSS-LAYER-SIMULATION-2026-12-13.md](SOVEREIGN-CROSS-LAYER-SIMULATION-2026-12-13.md);
 re-run `node tools/sovereign-cross-layer-simulation.mjs`. Not pushed.
+
+- [KAT Full Audit 2026-12-14](KAT-FULL-AUDIT-2026-12-14.md) — whole-project audit: GO pre-audit freeze, NO-GO mainnet/live.
