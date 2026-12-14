@@ -1427,7 +1427,7 @@ const walletCss = `
 `;
 const walletHtml = `<section id="kw" hidden aria-label="KATORDINALS WALLET connect">
 <h3>KATORDINALS WALLET</h3>
-<p>Request-only; keys in vault, never here. Handshake + consent before exposure. Never enter a seed phrase.</p>
+<p>Request-only; keys in vault, never here. Never enter a seed phrase.</p>
 <div class="kw-row"><label>Chain <select id="kw-chain" aria-label="Wallet chain"><option value="kat:regtest">kat:regtest</option><option value="kat:testnet">kat:testnet</option></select></label>
 <button type="button" class="btn hot" data-kw="ext">Connect extension</button>
 <button type="button" class="btn" data-kw="sign">Request signature</button>
@@ -1456,11 +1456,17 @@ function showPrompt(t,approve){promptEl.textContent=t;promptEl.hidden=false;
  if(approveRow)approveRow.hidden=!approve;}
 function origin(){var l=window.location;
  if(l.protocol==="https:"&&l.origin&&l.origin!=="null")return l.origin;
- if(l.protocol==="file:")return "file://local-portal";return null;}
-function provider(){var p=window.katordinals;
- if(p&&!(p.isKatordinalsWallet===true&&typeof p.request==="function")){
+ if(l.protocol==="file:")return "file://local-portal";
+ out("ORIGIN_REJECTED — portal origin not verified. Fail closed.");return null;}
+function provider(){var ps=[window.cat,window.katordinals].filter(Boolean);
+ if(ps.some(p=>!(p.isKatordinalsWallet===true&&typeof p.request==="function"))){
   syncBreak("SPOOFED_PROVIDER");return null;}
- return p||null;}
+ return ps[0]||null;}
+function present(){return window.__katordinalsPresent===true||
+ typeof window.__katordinalsConnect==="function"||!!provider();}
+function absent(){account=null;setState("UNAUTHORIZED");
+ return "WALLET_UNAVAILABLE / UNAUTHORIZED — extension not detected. "+
+  "Install or sideload KATORDINALS WALLET, then reload. Fail closed; no request sent.";}
 function chain(){var c=chainEl.value;
  if(CHAINS.indexOf(c)<0){syncBreak("MAINNET_ATTEMPT");out("MAINNET_REJECTED — chain not allowlisted: "+String(c)+
   "\\nAllowlist: kat:regtest, kat:testnet. No request was sent.");return null;}
@@ -1468,17 +1474,21 @@ function chain(){var c=chainEl.value;
 function errCode(e){var m=e&&typeof e.message==="string"?e.message:"";
  return /^[A-Z][A-Z0-9_]{2,60}$/.test(m)?m:"WALLET_REJECTED";}
 function nonce(){var a=new Uint8Array(16);crypto.getRandomValues(a);
- return Array.from(a,function(b){return b.toString(16).padStart(2,"0");}).join("");}
-function detect(){var p=provider();out(p?
- "Provider detected (authorized). Request-only.":
- "WALLET_UNAVAILABLE / UNAUTHORIZED — handshake + consent required.");}
-if(connectBtn)connectBtn.addEventListener("click",function(){
+ return Array.from(a,b=>b.toString(16).padStart(2,"0")).join("");}
+function detect(){out(provider()?"Provider detected (authorized). Request-only.":
+ present()?"Extension detected — Connect extension to authorize. "+
+  "Presence is not authorization.":absent());}
+if(typeof window.addEventListener==="function")
+ window.addEventListener("katordinals#initialized",detect);
+if(connectBtn)connectBtn.addEventListener("click",()=>{
  panel.hidden=!panel.hidden;if(!panel.hidden)detect();});
-async function connectExt(){var o=origin(),c=chain();if(!c)return;
- if(!o){out("ORIGIN_REJECTED — portal origin not verified. Fail closed.");return;}
+async function connectExt(){var o=origin(),c=chain();if(!c||!o)return;
+ if(!present()){out(absent());return;}
  try{if(typeof window.__katordinalsConnect==="function"){
    await window.__katordinalsConnect([c]);setState("AUTHORIZED");}
-  var p=provider();if(!p){detect();return;}
+  var p=provider();if(!p){absent();
+   out("WALLET_UNAVAILABLE / UNAUTHORIZED — detected, but no authorized "+
+    "provider. Reload or reinstall/sideload. Fail closed.");return;}
   var lock=await p.request("kat_lockStatus");
   if(!lock||typeof lock.locked!=="boolean")throw new Error("WALLET_BAD_RESPONSE");
   if(lock.locked){account=null;setState("LOCKED");
@@ -1491,26 +1501,28 @@ async function connectExt(){var o=origin(),c=chain();if(!c)return;
  }catch(e){account=null;var code=errCode(e);
   setState(code==="LOCKED"||code==="WALLET_LOCKED"?"LOCKED":"UNAUTHORIZED");
   out(code+" / "+wstate.state+" — connection failed closed, no traces.");}}
-async function sign(){var o=origin(),c=chain();if(!c)return;
- if(!o){out("ORIGIN_REJECTED — portal origin not verified. Fail closed.");return;}
+async function sign(){var o=origin(),c=chain();if(!c||!o)return;
  var p=provider();if(!p){detect();return;}
  if(!account){out("WALLET_NOT_CONNECTED — connect the extension first. No request sent.");return;}
- var params={domain:"KATORDINALS-WALLET",chainId:c.replace(":","-"),action:"signMessage",
-  summary:"KAT portal test signature on "+c+" — no funds move",
-  recipient:account,amount:"0",nonce:nonce(),expiresAt:Date.now()+300000};
+ var packet={version:1,chainId:c.replace(":","-"),
+  inputs:[{txid:"a".repeat(64),vout:0,amountSat:10000}],
+  outputs:[{address:account,amountSat:9500}],feeSat:500,
+  nonce:nonce(),expiresAt:Date.now()+300000};
  showPrompt("SIGNING REQUEST — confirm in extension UI only.\\n"+
-  "Chains: "+c+"\\nPermissions: kat_signMessage\\nProvenance (origin): "+o+
-  "\\nSummary: "+params.summary+"\\nRecipient: "+params.recipient+
-  "\\nAmount: 0\\nNonce: "+params.nonce+"\\nExpires: "+new Date(params.expiresAt).toISOString(),false);
- try{var r=await p.request("kat_signMessage",params);
-  if(!r||typeof r.signature!=="string"||!r.signature)throw new Error("WALLET_BAD_RESPONSE");
-  out("Signature received: "+r.signature.slice(0,24)+"…\\n");
+  "Chains: "+c+"\\nPermissions: kat_signPsbt\\nProvenance (origin): "+o+
+  "\\nStructured PSBT test packet: in 10000 sat, out 9500 sat to "+
+  account+", fee 500 sat. Test input; no real funds."+
+  "\\nNonce: "+packet.nonce+"\\nExpires: "+new Date(packet.expiresAt).toISOString(),false);
+ try{var r=await p.request("kat_signPsbt",{packet:packet});
+  if(!r||(typeof r.signature!=="string"&&
+   r.status!=="PENDING_USER_CONFIRMATION"))throw new Error("WALLET_BAD_RESPONSE");
+  out(r.signature?"Signature received: "+r.signature.slice(0,24)+"…\\n":
+   "kat_signPsbt pending — confirm in extension UI only.\\n");
  }catch(e){out(errCode(e)+" — signing failed closed; zero signatures from portal.");}}
-function proposeWc(){var o=origin(),c=chain();if(!c)return;
- if(!o){out("ORIGIN_REJECTED — portal origin not verified. Fail closed.");return;}
+function proposeWc(){var o=origin(),c=chain();if(!c||!o)return;
  pending={id:"sim-"+nonce(),chains:[c],
   methods:["kat_signPsbt"],events:["accountsChanged","chainChanged"],origin:o};
- showPrompt("WALLETCONNECT SESSION APPROVAL (SIMULATED)\\nRelay: RELAY_NOT_CONFIGURED — local simulation only.\\n"+
+ showPrompt("WALLETCONNECT SESSION APPROVAL (SIMULATED)\\nRelay: RELAY_NOT_CONFIGURED — local only.\\n"+
   "Chains: "+pending.chains.join(", ")+"\\nPermissions (methods): "+pending.methods.join(", ")+
   "\\nEvents: "+pending.events.join(", ")+"\\nProvenance (origin): "+o+
   "\\nVerify origin before approving.",true);
@@ -1525,15 +1537,13 @@ function kill(){var n=sessions.size;sessions.clear();pending=null;account=null;
  if(approveRow)approveRow.hidden=true;promptEl.hidden=true;
  out("KILL SWITCH — revoked "+n+" session(s), disconnected.");}
 var actions={ext:connectExt,sign:sign,wc:proposeWc,approve:approveWc,reject:rejectWc,kill:kill};
-document.querySelectorAll("[data-kw]").forEach(function(b){
- b.addEventListener("click",function(){var f=actions[b.getAttribute("data-kw")];
+document.querySelectorAll("[data-kw]").forEach(b=>{
+ b.addEventListener("click",()=>{var f=actions[b.getAttribute("data-kw")];
   if(f)f();});});
 window.__katWallet={chains:CHAINS.slice(),relay:"RELAY_NOT_CONFIGURED",
- state:function(){return wstate;},
- syncBreak:function(){return window.__katTreasurySyncBreak||null;},
- providerDetected:function(){return !!provider();},
- sessions:function(){return sessions.size;},
- pending:function(){return !!pending;}};
+ state:()=>wstate,syncBreak:()=>window.__katTreasurySyncBreak||null,
+ providerDetected:()=>!!provider(),extensionPresent:present,
+ sessions:()=>sessions.size,pending:()=>!!pending};
 })();
 `;
 

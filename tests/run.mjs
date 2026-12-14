@@ -1478,6 +1478,12 @@ await ta('portal KATORDINALS WALLET wiring fail-closed (DOM stub)',async()=>{
   const idx=readFileSync(new URL('../website/index.html',import.meta.url),'utf8');
   assert.ok(idx.includes('BEGIN GENERATED KATORDINALS WALLET'),'wallet generated');
   assert.ok(idx.includes('RELAY_NOT_CONFIGURED')&&idx.includes('MAINNET_REJECTED'));
+  assert.ok(idx.includes('window.cat')&&idx.includes('window.katordinals')&&
+    idx.includes('isKatordinalsWallet')&&idx.includes('__katordinalsPresent')&&
+    idx.includes('katordinals#initialized')&&idx.includes('Install or sideload'),
+    'cat/katordinals provider + presence flag/event + install hint');
+  assert.ok(!idx.includes('kat_sign'+'Message')&&
+    !idx.includes('kat_sign'+'Transaction'),'kat_signPsbt only in portal');
   assert.ok(!idx.includes('Wallet connection: UNAVAILABLE / NOT_AUTHORIZED'),
     'old connect stub superseded');
   const script=idx.match(/BEGIN GENERATED KATORDINALS WALLET JS[\s\S]*?<script>([\s\S]*?)<\/script>/)[1];
@@ -1491,12 +1497,16 @@ await ta('portal KATORDINALS WALLET wiring fail-closed (DOM stub)',async()=>{
   const sandbox={console,crypto:globalThis.crypto,
     document:{getElementById:id=>els[id]||null,
       querySelectorAll:sel=>sel==='[data-kw]'?btns:[]}};
-  sandbox.window={location:{protocol:'https:',origin:'https://rtbnxh.github.io'}};
+  sandbox.window={location:{protocol:'https:',origin:'https://rtbnxh.github.io'},
+    _l:{},addEventListener(ev,fn){this._l[ev]=fn;}};
   vm.createContext(sandbox);vm.runInContext(script,sandbox);
   const W=sandbox.window.__katWallet;
   assert.deepEqual(W.chains,['kat:regtest','kat:testnet']);
   assert.equal(W.relay,'RELAY_NOT_CONFIGURED');
   assert.equal(W.providerDetected(),false);
+  assert.equal(W.extensionPresent(),false,'absent extension detected as absent');
+  assert.equal(typeof sandbox.window._l['katordinals#initialized'],'function',
+    'presence event listener registered');
   assert.deepEqual(W.state(),{state:'UNAUTHORIZED',authorized:false});
   assert.ok(Object.isFrozen(W.state()),'fallback immutable, no traces');
   els['hm-connect'].click();
@@ -1505,6 +1515,9 @@ await ta('portal KATORDINALS WALLET wiring fail-closed (DOM stub)',async()=>{
     'no provider fails closed');
   btns[0].click();await new Promise(r=>setImmediate(r));
   assert.ok(els['kw-status'].textContent.includes('WALLET_UNAVAILABLE'));
+  assert.ok(els['kw-status'].textContent.includes('Install or sideload'),
+    'absent extension shows install/sideload hint, fail closed');
+  assert.equal(calls.length,0,'absent extension sends no request');
   btns[2].click();
   assert.ok(els['kw-prompt'].textContent.includes('RELAY_NOT_CONFIGURED'));
   assert.ok(els['kw-prompt'].textContent.includes('Chains: kat:regtest'));
@@ -1526,24 +1539,46 @@ await ta('portal KATORDINALS WALLET wiring fail-closed (DOM stub)',async()=>{
   assert.equal(W.syncBreak().treasuryView,'STASIS_LOCKED');
   assert.equal(sandbox.window.__katTreasurySyncBreak.reason,'MAINNET_ATTEMPT');
   els['kw-chain'].value='kat:regtest';
-  sandbox.window.katordinals={isKatordinalsWallet:true,
+  sandbox.window.__katordinalsPresent=true;
+  sandbox.window._l['katordinals#initialized']();
+  assert.equal(W.extensionPresent(),true,'presence flag detected');
+  assert.equal(W.providerDetected(),false,'presence is not authorization');
+  assert.ok(els['kw-status'].textContent.includes('Presence is not authorization'));
+  const connectCalls=[];
+  sandbox.window.__katordinalsConnect=async chains=>{connectCalls.push(chains);};
+  sandbox.window.cat={isKatordinalsWallet:true,
     request:async(method,params)=>{calls.push([method,params]);
       if(method==='kat_lockStatus')return{locked:false};
       if(method==='kat_getAccounts')return{accounts:['kat1regtestaccount000']};
-      if(method==='kat_signMessage')return{signature:'sig-'+params.nonce};
+      if(method==='kat_signPsbt')return{status:'PENDING_USER_CONFIRMATION',requestId:'req-1'};
       throw new Error('WALLET_UNKNOWN_METHOD');}};
+  assert.equal(W.providerDetected(),true,'window.cat provider detected');
   btns[0].click();await new Promise(r=>setImmediate(r));await new Promise(r=>setImmediate(r));
+  assert.deepEqual(connectCalls,[['kat:regtest']],
+    'present extension connects via __katordinalsConnect');
   assert.ok(els['kw-status'].textContent.includes('Connected (request-only)'),els['kw-status'].textContent);
   btns[1].click();await new Promise(r=>setImmediate(r));await new Promise(r=>setImmediate(r));
-  const sign=calls.find(c=>c[0]==='kat_signMessage');
-  assert.ok(sign,'sign request sent to provider only');
-  assert.equal(sign[1].chainId,'kat-regtest','canonical vault chain id');
-  assert.equal(sign[1].domain,'KATORDINALS-WALLET');
-  assert.ok(sign[1].nonce.length>=16&&sign[1].summary.includes('no funds move'));
-  assert.ok(!('confirmed' in sign[1])&&!('userApproved' in sign[1]),
-    'portal cannot confirm');
+  const sign=calls.find(c=>c[0]==='kat_signPsbt');
+  assert.ok(sign,'kat_signPsbt request sent to provider only');
+  assert.deepEqual(Object.keys(sign[1]),['packet'],'structured packet only');
+  const pkt=sign[1].packet;
+  assert.equal(pkt.version,1);
+  assert.equal(pkt.chainId,'kat-regtest','canonical vault chain id');
+  assert.equal(pkt.inputs.length,1);
+  assert.ok(/^[0-9a-f]{64}$/.test(pkt.inputs[0].txid),'input txid 64hex');
+  assert.equal(pkt.inputs[0].vout,0);
+  assert.equal(pkt.inputs[0].amountSat,10000);
+  assert.deepEqual(pkt.outputs,[{address:'kat1regtestaccount000',amountSat:9500}]);
+  assert.equal(pkt.feeSat,500);
+  assert.equal(pkt.inputs[0].amountSat,
+    pkt.outputs[0].amountSat+pkt.feeSat,'packet amounts balance');
+  assert.ok(pkt.nonce.length>=16&&pkt.expiresAt>Date.now());
+  assert.ok(!('confirmed' in sign[1])&&!('userApproved' in sign[1])&&
+    !('confirmed' in pkt)&&!('userApproved' in pkt),'portal cannot confirm');
   assert.ok(els['kw-prompt'].textContent.includes('confirm in extension UI only'));
-  assert.ok(els['kw-status'].textContent.includes('Signature received'));});
+  assert.ok(els['kw-prompt'].textContent.includes('Permissions: kat_signPsbt'));
+  assert.ok(!els['kw-prompt'].textContent.includes('kat_sign'+'Message'));
+  assert.ok(els['kw-status'].textContent.includes('kat_signPsbt pending'));});
 
 
 t('daemon config loopback regtest only',()=>{

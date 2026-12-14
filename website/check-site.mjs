@@ -278,14 +278,18 @@ const checks=[
    &&idx.includes('writeAccess:"NONE"')
    &&idx.includes('pipeline halted');})()],
  ['katordinals wallet wiring request-only',idx.includes('BEGIN GENERATED KATORDINALS WALLET')
-   &&idx.includes('id="kw"')&&idx.includes('window.katordinals')
+   &&idx.includes('id="kw"')&&idx.includes('window.cat')&&idx.includes('window.katordinals')
+   &&idx.includes('isKatordinalsWallet')&&idx.includes('__katordinalsPresent')
+   &&idx.includes('katordinals#initialized')&&idx.includes('Install or sideload')
    &&idx.includes('RELAY_NOT_CONFIGURED')&&idx.includes('MAINNET_REJECTED')
    &&idx.includes('kat:regtest')&&idx.includes('kat:testnet')
    &&idx.includes('Kill switch')&&idx.includes('Never enter a seed phrase')
    &&idx.includes('__katordinalsConnect')&&idx.includes('NEXUS_TREASURY_SYNC_BREAK')
    &&idx.includes('UNAUTHORIZED')
    &&!idx.includes('Wallet connection: UNAVAILABLE / NOT_AUTHORIZED')],
- ['wallet prompt kat_signPsbt only no personal_sign',idx.includes('kat_signPsbt')&&!idx.includes('personal_sign')],
+ ['wallet prompt kat_signPsbt only no personal_sign',idx.includes('kat_signPsbt')
+   &&idx.includes('Permissions: kat_signPsbt')&&!idx.includes('personal_sign')
+   &&!idx.includes('kat_sign'+'Message')&&!idx.includes('kat_sign'+'Transaction')],
  ['more menu routing hotfix layering',/#more-menu\{[^}]*position:fixed[^}]*z-index:8600/.test(idx)
    &&/#faucet\{[^}]*position:fixed[^}]*z-index:8600/.test(idx)
    &&/#more-menu\[hidden\]\{display:none\}/.test(idx)
