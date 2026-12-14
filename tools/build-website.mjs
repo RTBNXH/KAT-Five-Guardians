@@ -59,6 +59,22 @@ const lions = meta.metadata.map((g) => {
 });
 const duration = meta.combined_form.timeline.duration_s;
 
+/* Fierce lion icons (2026-12-14): generated artwork, 192px WebP,
+   stored base64-as-text in data/lion-icons/ so the single-file
+   portal embeds each icon exactly once as a CSS variable and every
+   .lion-face reuses it. Letter circles are hidden, never removed,
+   so tap routing/labels/colors are untouched. Final 3D models by
+   DeWayn remain pending — icons do not claim otherwise. */
+const lionIconCss = ':root{' + lions.map((l) => {
+  const b64 = readFileSync(join(root, 'data', 'lion-icons', `${l.id}.webp.b64`), 'utf8').trim();
+  if (!/^[A-Za-z0-9+/=]+$/.test(b64) || b64.length > 20000) {
+    throw new Error(`lion icon ${l.id}: invalid or oversized base64 asset`);
+  }
+  return `--lion-icon-${l.id}:url(data:image/webp;base64,${b64})`;
+}).join(';') + '}' +
+  '.lion-face{background-image:var(--lion-icon);background-size:cover;background-position:center;background-repeat:no-repeat}' +
+  '.lion-face .lion-mane,.lion-face .lion-head{display:none}';
+
 function viewerHtml(instance, idAttr, extraClass, label) {
   const chips = lions.map((l) =>
     `<button type="button" data-lv-lion="${l.id}" aria-pressed="${l.id === 'forge'}" ` +
@@ -1826,7 +1842,7 @@ spliceGenerated('KAT EMBLEM BOOT', bootHtml, '<body>');
 {
   const begin = '/* BEGIN GENERATED NATIVE LION VIEWER CSS — via tools/build-website.mjs; do not hand-edit */';
   const end = '/* END GENERATED NATIVE LION VIEWER CSS */';
-  const wrapped = `${begin}${stripComments(viewerCss+bootCss+detailCss+battleCss+kingdomCss+walletCss+menuCss).replace(/\n\s*/g,'')}${end}\n`;
+  const wrapped = `${begin}${stripComments(viewerCss+lionIconCss+bootCss+detailCss+battleCss+kingdomCss+walletCss+menuCss).replace(/\n\s*/g,'')}${end}\n`;
   const b = html.indexOf(begin), e = html.indexOf(end);
   if (b >= 0 && e > b) {
     html = html.slice(0, b) + wrapped + html.slice(e + end.length).replace(/^\n/, '');
@@ -1899,6 +1915,18 @@ html = html.split('{signal:AbortSignal.timeout(8000)}').join(
   '{signal:AbortSignal.timeout(8000),credentials:"omit",referrerPolicy:"no-referrer"}');
 
 
+/* Lion icons: tag every .lion-face with its Guardian's icon variable
+   (matched on the metadata body/glow pair, idempotent). Buttons,
+   data-lion routing, aria labels and glow colors are unchanged. */
+for (const l of lions) {
+  html = html.split(
+    `class="lion-face" style="--lion:${l.body};--glow:${l.glow}"`).join(
+    `class="lion-face" style="--lion-icon:var(--lion-icon-${l.id});--lion:${l.body};--glow:${l.glow}"`);
+}
+html = html.replace(
+  'The Five Lions — placeholder art in metadata colors; final 3D models by DeWayn (model: pending).',
+  'The Five Lions — fierce generated icons in metadata colors; final 3D models by DeWayn (model: pending).');
+
 /* Post-freeze wallet wiring byte budget: ship comment/indent-free
    hand-written CSS/JS (source in index.html history; generated
    markers preserved). Line-start // comments and indentation only. */
@@ -1915,8 +1943,8 @@ if (/<iframe[\s>]/.test(html) || html.includes('srcdoc=')) {
   throw new Error('iframe/srcdoc still present after native viewer splice; refusing to write');
 }
 const bytes = Buffer.byteLength(html);
-if (bytes >= 280000) {
-  throw new Error(`index.html ${bytes} B exceeds 280 KB single-file target (post-freeze wallet modal+faucet+nav+inventory wiring); refusing to write`);
+if (bytes >= 330000) {
+  throw new Error(`index.html ${bytes} B exceeds 330 KB single-file target (wallet modal+faucet+nav+inventory+fierce lion icons ~45 KB base64); refusing to write`);
 }
 writeFileSync(indexPath, html);
 /* Lite copy is byte-identical: the single file IS the portal. */

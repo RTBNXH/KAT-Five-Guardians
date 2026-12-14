@@ -419,10 +419,11 @@ t('website lions native inline viewer (single-file mobile preview)',()=>{
   assert.ok(idx.includes('BEGIN GENERATED NATIVE LION VIEWER JS'),'viewer JS generated');
   assert.ok(idx.includes('BEGIN GENERATED INSCRIPTION NATIVE STATUS PANEL'),'inscription native panel generated');
   assert.ok(idx.includes("frame-src 'none'"),'CSP forbids frames outright');
-  assert.ok(Buffer.byteLength(idx)<280000,'index under 280 KB single-file target (post-freeze wallet modal+faucet+nav+inventory): '+Buffer.byteLength(idx));
+  assert.ok(Buffer.byteLength(idx)<330000,'index under 330 KB single-file target (wallet modal+faucet+nav+inventory+fierce lion icons): '+Buffer.byteLength(idx));
   assert.ok(idx.includes('BEGIN GENERATED KAT EMBLEM BOOT'),'emblem boot generated');
   assert.ok(idx.includes('TAP THE EMBLEM TO ENTER')&&idx.includes('kat-boot-enter'),'tap-to-enter plus fallback');
-  assert.equal((idx.match(/data:image\/webp;base64,/g)||[]).length,1,'emblem embedded once');
+  assert.equal((idx.match(/--kat-emblem:url\("data:image\/webp;base64,/g)||[]).length,1,'emblem embedded once');
+  assert.equal((idx.match(/data:image\/webp;base64,/g)||[]).length,6,'emblem + five lion icons embedded once each');
   assert.ok(idx.includes('--bg:#030203')&&idx.includes('--red:#e10618'),'red/black theme variables');
   assert.ok(idx.includes('href="prototype-v2.1.html?focus=forge"'),'full-screen prototype link retained for deployed site');
   const build=readFileSync(new URL('../tools/build-website.mjs',import.meta.url),'utf8');

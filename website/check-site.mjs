@@ -22,9 +22,9 @@ const checks=[
  ['native viewer lion data from metadata',['"id":"forge"','"id":"sentinel"','"id":"pulse"','"id":"nexus"','"id":"sovereign"',
    '"angle":0','"angle":72','"angle":144','"angle":216','"angle":288',
    '"body":"#9E6633"','"glow":"#FFCC40"','"w0":0.27','"w1":0.83'].every(s=>idx.includes(s))],
- ['index under 280kb single file (post-freeze wallet modal+faucet+nav+inventory)',Buffer.byteLength(idx)<280000],
+ ['index under 330kb single file (wallet modal+faucet+nav+inventory+fierce lion icons)',Buffer.byteLength(idx)<330000],
  ['testnet faucet in More developer tools',!idx.includes('id="dev-footer"')&&idx.includes('id="more-menu"')&&idx.includes('DEVELOPER TOOLS')&&idx.includes('Testnet Faucet (regtest/testnet only, simulation)')&&idx.indexOf('id="more-menu"')<idx.indexOf('id="faucet-link"')&&idx.indexOf('id="faucet-link"')<idx.indexOf('id="faucet"')&&idx.includes('data-more-nav="kingdom"')&&idx.includes('aria-haspopup')&&idx.includes('No real funds, no mainnet, nothing broadcast')&&idx.includes('DISPENSED_SIMULATION')],
- ['kat emblem boot sequence',idx.includes('id="kat-boot"')&&idx.includes('TAP THE EMBLEM TO ENTER')&&idx.includes('8IE8IE <b>ENGINE</b>')&&idx.includes('kat-boot-emblem')&&idx.includes('kat-boot-enter')&&idx.includes('data:image/webp;base64,')&&(idx.match(/data:image\/webp;base64,/g)||[]).length===1],
+ ['kat emblem boot sequence',idx.includes('id="kat-boot"')&&idx.includes('TAP THE EMBLEM TO ENTER')&&idx.includes('8IE8IE <b>ENGINE</b>')&&idx.includes('kat-boot-emblem')&&idx.includes('kat-boot-enter')&&idx.includes('data:image/webp;base64,')&&(idx.match(/--kat-emblem:url\("data:image\/webp;base64,/g)||[]).length===1&&(idx.match(/data:image\/webp;base64,/g)||[]).length===6],
  ['kat boot effects and access',idx.includes('@keyframes kat-glitch-main')&&idx.includes('@keyframes kat-shake')&&idx.includes('kat-rgb-a')&&idx.includes('kat-scanline')&&idx.includes('prefers-reduced-motion')&&idx.includes('e.key==="Enter"')&&idx.includes('TAP THE EMBLEM')],
  ['red black emblem theme',idx.includes('--bg:#030203')&&idx.includes('--red:#e10618')&&idx.includes('--kat-emblem:url("data:image/webp;base64,')&&idx.includes('.bottomnav button[aria-current=true]{color:#ff2a35;')],
  ['kat emblem asset exists',existsSync(new URL('./kat-emblem.webp',import.meta.url))],
@@ -122,6 +122,14 @@ const checks=[
  ['lions metadata colors parts',idx.includes('--lion:#9E6633')&&idx.includes('--glow:#FF801A')
    &&idx.includes('--lion:#212129')&&idx.includes('--glow:#FFCC40')
    &&idx.includes('RIGHT ARM')&&idx.includes('HIPS &amp; LEGS')||idx.includes('HIPS LEGS')],
+ ['fierce lion icons embedded once, faces tagged, letters hidden',
+   ['forge','sentinel','pulse','nexus','sovereign'].every(id=>
+     (idx.match(new RegExp('--lion-icon-'+id+':url\\(data:image/webp;base64,','g'))||[]).length===1
+     &&idx.includes('--lion-icon:var(--lion-icon-'+id+')'))
+   &&(idx.match(/--lion-icon:var\(--lion-icon-/g)||[]).length>=30
+   &&idx.includes('.lion-face{background-image:var(--lion-icon)')
+   &&idx.includes('.lion-face .lion-mane,.lion-face .lion-head{display:none}')
+   &&idx.includes('fierce generated icons in metadata colors')],
  ['lions presence explorer sovereign',(()=>{const p=idx.slice(idx.indexOf('id="panel-explorer"'),idx.indexOf('id="panel-mempool"'));
    return p.includes('g-presence')&&p.includes('SOVEREIGN');})()],
  ['lions presence mempool sentinel',(()=>{const p=idx.slice(idx.indexOf('id="panel-mempool"'),idx.indexOf('id="panel-ordinals"'));
