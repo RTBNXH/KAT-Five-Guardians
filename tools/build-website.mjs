@@ -1435,8 +1435,8 @@ const walletCss = `
 const walletHtml = `<div id="kw-modal" hidden role="dialog" aria-modal="true" aria-labelledby="kw-modal-title">
 <div class="kw-modal-card"><h3 id="kw-modal-title">Connect Wallet</h3>
 <p>Choose how to connect. Testnet/regtest only, no real funds. Never enter a seed phrase.</p>
-<button type="button" class="btn hot kw-choice" data-kw-choice="ext">Browser extension (window.cat) — keys stay in the extension vault</button>
-<button type="button" class="btn kw-choice" data-kw-choice="web">Built-in web wallet — ephemeral session, no keys in this page, signing unavailable</button>
+<button type="button" class="btn hot kw-choice" data-kw-choice="ext">Browser extension (window.cat) — keys in extension vault</button>
+<button type="button" class="btn kw-choice" data-kw-choice="web">Built-in web wallet — ephemeral, no keys here, no signing</button>
 <div id="kw-modal-status" aria-live="polite"></div>
 <div class="kw-row"><button type="button" class="btn" data-kw-choice="close">Cancel</button></div>
 </div></div>
@@ -1456,7 +1456,7 @@ const walletJs = `
 /* KATORDINALS WALLET portal wiring: request-only, fail closed. */
 (function(){
 "use strict";
-var CHAINS=["kat:regtest","kat:testnet"],sessions=new Map(),pending=null,account=null,mode=null,
+var CHAINS=["kat:regtest","kat:testnet"],sessions=new Map(),pending=null,account=null,mode=null,connecting=false,webTimer=null,
 wstate=Object.freeze({state:"UNAUTHORIZED",authorized:false});
 function setState(st){wstate=Object.freeze({state:st,authorized:st==="AUTHORIZED"});return wstate;}
 function syncBreak(reason){window.__katTreasurySyncBreak=Object.freeze(
@@ -1482,8 +1482,8 @@ function provider(){var ps=[window.cat,window.katordinals].filter(Boolean);
 function present(){return window.__katordinalsPresent===true||
  typeof window.__katordinalsConnect==="function"||!!provider();}
 function absent(){account=null;setState("UNAUTHORIZED");
- return "WALLET_UNAVAILABLE / UNAUTHORIZED — extension not detected. "+
-  "Install or sideload KATORDINALS WALLET, then reload. Fail closed; no request sent.";}
+ return "WALLET_UNAVAILABLE / UNAUTHORIZED — not detected. "+
+  "Install or sideload KATORDINALS WALLET, then reload. Fail closed.";}
 function chain(){var c=chainEl.value||"kat:regtest";
  if(CHAINS.indexOf(c)<0){syncBreak("MAINNET_ATTEMPT");out("MAINNET_REJECTED — chain not allowlisted: "+String(c)+
   "\\nAllowlist: kat:regtest, kat:testnet. No request was sent.");return null;}
@@ -1495,8 +1495,15 @@ function nonce(){var a=new Uint8Array(16);crypto.getRandomValues(a);
 function detect(){out(provider()?"Provider detected (authorized). Request-only.":
  present()?"Extension detected — Connect extension to authorize. "+
   "Presence is not authorization.":absent());}
-if(typeof window.addEventListener==="function")
+if(typeof window.addEventListener==="function"){
  window.addEventListener("katordinals#initialized",detect);
+ window.addEventListener("katordinals#lockChanged",function(){
+  account=null;setState("LOCKED");
+  out("WALLET_LOCKED — account cleared; unlock, then reconnect.");});}
+function withTimeout(p,ms){return typeof setTimeout!=="function"?p:
+ Promise.race([p,new Promise(function(_,rej){setTimeout(function(){
+  rej(new Error("WALLET_TIMEOUT"));},ms);})]);}
+function clearWebTimer(){if(webTimer)clearTimeout(webTimer);webTimer=null;}
 function spoofed(){var ps=[window.cat,window.katordinals].filter(Boolean);
  return ps.some(p=>!(p.isKatordinalsWallet===true&&typeof p.request==="function"));}
 function openModal(){if(!modal){panel.hidden=false;detect();return;}
@@ -1505,19 +1512,21 @@ function openModal(){if(!modal){panel.hidden=false;detect();return;}
  if(extChoice)extChoice.disabled=!here;
  if(modalStatus)modalStatus.textContent=bad?
   "SPOOFED_PROVIDER / UNAUTHORIZED — window.cat failed verification. Extension option disabled, fail closed.":
-  here?"Extension detected (window.cat). Presence is not authorization — consent happens in the extension popup.":
-  "Extension not detected. Install or sideload KATORDINALS WALLET, then reload — or use the built-in web wallet.";
+  here?"Extension detected (window.cat). Presence is not authorization.":
+  "Extension not detected. Install or sideload, then reload — or use web wallet.";
  modal.hidden=false;
  var first=document.querySelector?document.querySelector('[data-kw-choice="web"]'):null;
  if(here&&extChoice)extChoice.focus();else if(first)first.focus();}
 function closeModal(){if(modal)modal.hidden=true;
  if(connectBtn&&connectBtn.focus)connectBtn.focus();}
 function chooseWeb(){var c=chain();if(!c)return;closeModal();panel.hidden=false;
- mode="web";account="kat1testweb"+nonce().slice(0,12);setState("UNAUTHORIZED");
- out("Built-in web wallet (ephemeral, session-only) on "+c+"\\nSession id: "+
-  account+"\\nNo keys in this page, nothing stored. Signing is unavailable here — "+
-  "use the browser extension for kat_signPsbt. Testnet/regtest only, no real funds.");}
-function chooseExt(){if(spoofed()||!present()){openModal();out(absent());return;}
+ clearWebTimer();mode="web";account="kat1testweb"+nonce().slice(0,12);setState("UNAUTHORIZED");
+ if(typeof setTimeout==="function")webTimer=setTimeout(function(){
+  if(mode!=="web")return;account=null;mode=null;setState("UNAUTHORIZED");
+  out("WEB_WALLET_SESSION_EXPIRED — auto-expired (5 min).");},3e5);
+ out("Built-in web wallet (ephemeral) on "+c+"\\nSession: "+account+
+  "\\nNo keys here, nothing stored; signing unavailable — use extension.");}
+function chooseExt(){clearWebTimer();if(spoofed()||!present()){openModal();out(absent());return;}
  closeModal();panel.hidden=false;mode="extension";connectExt();}
 document.querySelectorAll("[data-kw-choice]").forEach(b=>{
  b.addEventListener("click",()=>{var v=b.getAttribute("data-kw-choice");
@@ -1526,13 +1535,16 @@ if(modal)modal.addEventListener("click",e=>{if(e.target===modal)closeModal();});
 if(document.addEventListener)document.addEventListener("keydown",e=>{
  if(e.key==="Escape"&&modal&&!modal.hidden)closeModal();});
 if(connectBtn)connectBtn.addEventListener("click",openModal);
-async function connectExt(){var o=origin(),c=chain();if(!c||!o)return;
+async function connectExt(){if(connecting){
+  out("WALLET_CONNECT_PENDING");return;}
+ var o=origin(),c=chain();if(!c||!o)return;
  if(!present()){out(absent());return;}
+ connecting=true;
  try{if(typeof window.__katordinalsConnect==="function"){
-   await window.__katordinalsConnect([c]);setState("AUTHORIZED");}
+   await withTimeout(window.__katordinalsConnect([c]),125000);setState("AUTHORIZED");}
   var p=provider();if(!p){absent();
-   out("WALLET_UNAVAILABLE / UNAUTHORIZED — detected, but no authorized "+
-    "provider. Reload or reinstall/sideload. Fail closed.");return;}
+   out("WALLET_UNAVAILABLE / UNAUTHORIZED — no authorized provider. "+
+    "Reload or reinstall. Fail closed.");return;}
   var lock=await p.request("kat_lockStatus");
   if(!lock||typeof lock.locked!=="boolean")throw new Error("WALLET_BAD_RESPONSE");
   if(lock.locked){account=null;setState("LOCKED");
@@ -1544,10 +1556,10 @@ async function connectExt(){var o=origin(),c=chain();if(!c||!o)return;
   out("Connected (request-only) on "+c+"\\nAccount: "+account.slice(0,18)+"…\\nOrigin: "+o+"\\n");
  }catch(e){account=null;var code=errCode(e);
   setState(code==="LOCKED"||code==="WALLET_LOCKED"?"LOCKED":"UNAUTHORIZED");
-  out(code+" / "+wstate.state+" — connection failed closed, no traces.");}}
-async function sign(){if(mode==="web"){out("WEB_WALLET_SIGNING_UNAVAILABLE / UNAUTHORIZED — "+
-  "the built-in web wallet holds no keys in this page. Connect the "+
-  "browser extension to sign kat_signPsbt. No request sent.");return;}
+  out(code+" / "+wstate.state+" — connection failed closed, no traces.");
+ }finally{connecting=false;}}
+async function sign(){if(mode==="web"){out("WEB_WALLET_SIGNING_UNAVAILABLE — "+
+  "no keys here. Connect extension to sign. No request sent.");return;}
  var o=origin(),c=chain();if(!c||!o)return;
  var p=provider();if(!p){detect();return;}
  if(!account){out("WALLET_NOT_CONNECTED — connect the extension first. No request sent.");return;}
@@ -1555,11 +1567,11 @@ async function sign(){if(mode==="web"){out("WEB_WALLET_SIGNING_UNAVAILABLE / UNA
   inputs:[{txid:"a".repeat(64),vout:0,amountSat:10000}],
   outputs:[{address:account,amountSat:9500}],feeSat:500,
   nonce:nonce(),expiresAt:Date.now()+300000};
- showPrompt("SIGNING REQUEST — confirm in extension UI only.\\n"+
-  "Chains: "+c+"\\nPermissions: kat_signPsbt\\nProvenance (origin): "+o+
-  "\\nStructured PSBT test packet: in 10000 sat, out 9500 sat to "+
-  account+", fee 500 sat. Test input; no real funds."+
-  "\\nNonce: "+packet.nonce+"\\nExpires: "+new Date(packet.expiresAt).toISOString(),false);
+ showPrompt("SIGNING REQUEST — confirm in extension UI only.\\nChains: "+c+
+  "\\nPermissions: kat_signPsbt\\nOrigin: "+o+
+  "\\nPSBT test packet: in 10000, out 9500 sat to "+account+
+  ", fee 500 sat. No real funds.\\nNonce: "+packet.nonce+
+  "\\nExpires: "+new Date(packet.expiresAt).toISOString(),false);
  try{var r=await p.request("kat_signPsbt",{packet:packet});
   if(!r||(typeof r.signature!=="string"&&
    r.status!=="PENDING_USER_CONFIRMATION"))throw new Error("WALLET_BAD_RESPONSE");
@@ -1569,18 +1581,17 @@ async function sign(){if(mode==="web"){out("WEB_WALLET_SIGNING_UNAVAILABLE / UNA
 function proposeWc(){var o=origin(),c=chain();if(!c||!o)return;
  pending={id:"sim-"+nonce(),chains:[c],
   methods:["kat_signPsbt"],events:["accountsChanged","chainChanged"],origin:o};
- showPrompt("WALLETCONNECT SESSION APPROVAL (SIMULATED)\\nRelay: RELAY_NOT_CONFIGURED — local only.\\n"+
+ showPrompt("WALLETCONNECT APPROVAL (SIMULATED)\\nRelay: RELAY_NOT_CONFIGURED\\n"+
   "Chains: "+pending.chains.join(", ")+"\\nPermissions (methods): "+pending.methods.join(", ")+
-  "\\nEvents: "+pending.events.join(", ")+"\\nProvenance (origin): "+o+
-  "\\nVerify origin before approving.",true);
- out("Proposal pending. No relay.");}
+  "\\nEvents: "+pending.events.join(", ")+"\\nOrigin: "+o,true);
+ out("Proposal pending.");}
 function approveWc(){if(!pending){out("WC_NO_PENDING_SESSION — nothing to approve.");return;}
  sessions.set(pending.id,pending);var id=pending.id;pending=null;
  if(approveRow)approveRow.hidden=true;
- out("Simulated WC session: "+id+"\\nActive sessions: "+sessions.size+" · Relay: RELAY_NOT_CONFIGURED");}
+ out("WC session: "+id+"\\nSessions: "+sessions.size+" · RELAY_NOT_CONFIGURED");}
 function rejectWc(){pending=null;if(approveRow)approveRow.hidden=true;promptEl.hidden=true;
  out("WC session rejected. Sessions: "+sessions.size);}
-function kill(){var n=sessions.size;sessions.clear();pending=null;account=null;mode=null;
+function kill(){clearWebTimer();var n=sessions.size;sessions.clear();pending=null;account=null;mode=null;
  if(approveRow)approveRow.hidden=true;promptEl.hidden=true;
  out("KILL SWITCH — revoked "+n+" session(s), disconnected.");}
 var actions={ext:connectExt,sign:sign,wc:proposeWc,approve:approveWc,reject:rejectWc,kill:kill};

@@ -6,6 +6,9 @@ rem   RESET-KAT-NODE.bat --yes    advanced: no prompt
 setlocal EnableDelayedExpansion
 if not defined KAT_REGTEST_DATADIR set "KAT_REGTEST_DATADIR=%USERPROFILE%\.kat-regtest"
 set "DATADIR=%KAT_REGTEST_DATADIR%"
+rem Disaster guard: never move a drive root or the profile root.
+if /i "%DATADIR%"=="%USERPROFILE%" (echo REFUSED: unsafe datadir. & exit /b 2)
+if "%DATADIR:~1,2%"==":\" if "%DATADIR:~3%"=="" (echo REFUSED: unsafe datadir. & exit /b 2)
 if exist "%DATADIR%\katd.pid" (
   set /p PID=<"%DATADIR%\katd.pid"
   tasklist /FI "PID eq !PID!" 2>nul | findstr /c:"!PID!" >nul
@@ -20,6 +23,7 @@ if /i not "%~1"=="--yes" (
   if /i not "!ANSWER!"=="RESET" (echo Cancelled - nothing moved. & pause & exit /b 0))
 for /f %%T in ('powershell -NoProfile -Command "Get-Date -Format yyyyMMdd-HHmmss"') do set "STAMP=%%T"
 set "BACKUP=%DATADIR%.backup-%STAMP%"
+if exist "%BACKUP%" set "BACKUP=%BACKUP%-%RANDOM%"
 move "%DATADIR%" "%BACKUP%" >nul
 if errorlevel 1 (echo FAILED to move datadir. & pause & exit /b 1)
 echo Reset done. Old data kept at: %BACKUP%

@@ -112,6 +112,20 @@ if not defined BIN if exist "%PKG_DIR%katd.exe" set "BIN=%PKG_DIR%katd.exe"
 if not defined BIN if exist "%PKG_DIR%..\katd.exe" set "BIN=%PKG_DIR%..\katd.exe"
 if not defined BIN for /f "delims=" %%I in ('where katd.exe 2^>nul') do if not defined BIN set "BIN=%%I"
 if defined BIN (echo   katd    : %BIN%) else (echo   katd    : NOT FOUND ^(no binary is included in this package^))
+rem Checksum gate before execution: KAT_DAEMON_SHA256 or katd.exe.sha256
+rem sidecar. Mismatch/malformed HALTS. No published hash yet, so absence
+rem is a loud UNVERIFIED warning, never a silent pass.
+if defined BIN (
+  set "EXPECTED=%KAT_DAEMON_SHA256%"
+  if not defined EXPECTED if exist "%BIN%.sha256" set /p EXPECTED=<"%BIN%.sha256"
+  if defined EXPECTED (
+    for /f %%H in ('powershell -NoProfile -Command "(Get-FileHash -Algorithm SHA256 '%BIN%').Hash.ToLower()"') do set "GOT=%%H"
+    for /f "tokens=1" %%E in ("!EXPECTED!") do set "EXPECTED=%%E"
+    powershell -NoProfile -Command "if('!EXPECTED!' -notmatch '^[0-9a-fA-F]{64}$'){exit 2}; if('!GOT!' -ne '!EXPECTED!'.ToLower()){exit 2}" >nul 2>nul
+    if errorlevel 1 (echo BLOCKED: katd.exe SHA-256 mismatch or malformed - not executing it. & exit /b 2)
+    echo   checksum: SHA-256 verified before execution
+  ) else (echo   WARNING : katd.exe checksum UNVERIFIED ^(set KAT_DAEMON_SHA256 or ship katd.exe.sha256^))
+)
 
 if "%CHECK_ONLY%"=="1" (
   if not defined BIN (echo Check result: device OK, katd.exe MISSING ^(BLOCKED to start^). & exit /b 2)
@@ -127,7 +141,9 @@ if not exist "%DATADIR%\regtest" mkdir "%DATADIR%\regtest"
 set "CONF=%DATADIR%\kat.conf"
 if exist "%CONF%" (
   findstr /b /c:"regtest=1" "%CONF%" >nul && findstr /c:"rpcbind=127.0.0.1" "%CONF%" >nul
-  if errorlevel 1 (
+  if errorlevel 1 set "CONF_BAD=1"
+  findstr /r /b /c:"mainnet=1" /c:"testnet=1" /c:"signet=1" /c:"listen=1" /c:"upnp=1" /c:"externalip=" "%CONF%" >nul && set "CONF_BAD=1"
+  if defined CONF_BAD (
     echo BLOCKED: existing %CONF% is not a safe loopback regtest config.
     echo This starter will not overwrite it. Move it aside, or run RESET-KAT-NODE.bat.
     exit /b 2)
@@ -142,10 +158,22 @@ if exist "%CONF%" (
   >>"%CONF%" echo discover=0
   >>"%CONF%" echo dnsseed=0
   >>"%CONF%" echo upnp=0
+  >>"%CONF%" echo natpmp=0
+  >>"%CONF%" echo maxconnections=8
+  >>"%CONF%" echo maxmempool=50
+  >>"%CONF%" echo maxorphantx=20
+  >>"%CONF%" echo maxsendbuffer=1000
+  >>"%CONF%" echo maxreceivebuffer=2000
+  >>"%CONF%" echo mempoolexpiry=24
+  >>"%CONF%" echo rpcworkqueue=8
+  >>"%CONF%" echo rpcthreads=2
+  >>"%CONF%" echo maxuploadtarget=100
+  if /i "%PROCESSOR_ARCHITECTURE%"=="ARM64" (>>"%CONF%" echo dbcache=100& >>"%CONF%" echo par=2)
   >>"%CONF%" echo [regtest]
   >>"%CONF%" echo rpcbind=127.0.0.1
   >>"%CONF%" echo rpcallowip=127.0.0.1
   >>"%CONF%" echo rpcport=%RPC_PORT%
+  >>"%CONF%" echo bind=127.0.0.1:19444
   >>"%CONF%" echo port=19444
   >>"%CONF%" echo zmqpubhashblock=tcp://127.0.0.1:28332
   >>"%CONF%" echo zmqpubhashtx=tcp://127.0.0.1:28333

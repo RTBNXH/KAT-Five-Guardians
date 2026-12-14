@@ -38,10 +38,19 @@ common beginner mistake, and the preflight is there to catch it.
 The starter then, automatically:
 
 - **Preflight:** checks OS/arch, free disk (blocks under 500 MB),
-  whether a node is already running (pidfile), and whether RPC port
-  19443 is already taken on this machine.
+  datadir write access, whether a node is already running (pidfile),
+  and whether RPC port 19443 is already taken on this machine.
+  ARM/SBC devices (Raspberry Pi class) are detected and get
+  low-memory flags (`-dbcache=100 -par=2`, capped peers/mempool).
+- **Checksum gate:** if `KAT_DAEMON_SHA256` is set or a
+  `katd.sha256` sidecar sits next to the binary, the starter verifies
+  SHA-256 before execution and halts on mismatch. No published katd
+  hash/signature exists yet, so without one it warns UNVERIFIED.
 - **Config:** writes `kat.conf` (0600 where the OS supports it) with
-  `regtest=1`, `listen=0` (no inbound peer connections), and RPC/ZMQ
+  `regtest=1`, `listen=0` (no inbound peer connections), `upnp=0`/
+  `natpmp=0` (no port forwarding), DoS caps (`maxconnections=8`,
+  `maxmempool=50`, orphan/buffer/RPC-queue limits), P2P pinned to
+  `bind=127.0.0.1:19444`, and RPC/ZMQ
   bound to **127.0.0.1 only** (`rpcbind` + `rpcallowip` under the
   `[regtest]` section). Cookie auth — no password in the file.
   An existing config is kept only if it is already a safe loopback

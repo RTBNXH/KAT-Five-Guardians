@@ -8,6 +8,7 @@ import { buildDaemonConfig, generateRpcAuth, validateRpcAuthLine,
   createSimulatedDaemonTransport, createBroadcastGate, REGTEST_GENESIS_PARAMS }
   from '../src/daemon-binding.js';
 import { mkdirSync, writeFileSync, existsSync, chmodSync, readFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
 import { spawn } from 'node:child_process';
 import { homedir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
@@ -73,7 +74,7 @@ export async function runDaemonBindingSimulation() {
 // Extra daemon flags from kat-node-setup.sh/.bat: allowlist only, so a
 // wrapper can pass -daemon/-regtest through but can never smuggle a
 // mainnet or non-loopback bind past the provisioning gate.
-const EXTRA_FLAG_OK = /^(-regtest|-daemon|-server(=[01])?|-printtoconsole|-listen=[01]|-debug=[a-z]+|-rpcport=\d{4,5}|-port=\d{4,5})$/;
+const EXTRA_FLAG_OK = /^(-regtest|-daemon|-server(=[01])?|-printtoconsole|-listen=[01]|-debug=[a-z]+|-rpcport=\d{4,5}|-port=\d{4,5}|-dbcache=\d{2,4}|-par=[0-9]|-maxconnections=\d{1,3}|-maxmempool=\d{2,4})$/;
 export function validateExtraDaemonFlags(raw) {
   const flags = String(raw || '').split(/\s+/).filter(Boolean);
   for (const f of flags) {
@@ -82,6 +83,20 @@ export function validateExtraDaemonFlags(raw) {
   return { ok: true, flags };
 }
 
+// Checksum gate before execution: expected hash from
+// KAT_DAEMON_SHA256 or a <binary>.sha256 sidecar. Mismatch or a
+// malformed expected hash HALTS (exit 2, nothing written/launched).
+// No published katd hash exists yet, so absence is a loud UNVERIFIED
+// warning, never a silent pass. No signature scheme exists yet.
+export function verifyDaemonChecksum(bin, expected) {
+  if (!expected) return { ok: true, verified: false };
+  const want = String(expected).trim().split(/\s+/)[0].toLowerCase();
+  if (!/^[0-9a-f]{64}$/.test(want))
+    return { ok: false, verified: false, error: 'DAEMON_SHA256_MALFORMED' };
+  const got = createHash('sha256').update(readFileSync(bin)).digest('hex');
+  return got === want ? { ok: true, verified: true }
+    : { ok: false, verified: false, error: 'DAEMON_SHA256_MISMATCH' };
+}
 async function main() {
   const datadir = process.env.KAT_REGTEST_DATADIR || join(homedir(), '.kat-regtest');
   const bin = process.env.KAT_DAEMON_BIN || null;
@@ -92,6 +107,19 @@ async function main() {
   // loopback only. A named-but-absent/invalid binary is BLOCKED and
   // exits nonzero — never a silent simulation dressed as live.
   let provisioning = null;
+  if (bin && existsSync(bin)) {
+    const sidecar = existsSync(bin + '.sha256')
+      ? readFileSync(bin + '.sha256', 'utf8') : null;
+    const sum = verifyDaemonChecksum(bin,
+      process.env.KAT_DAEMON_SHA256 || sidecar);
+    if (!sum.ok) {
+      console.error(`BLOCKED: ${sum.error} — katd checksum verification failed; not executing it.`);
+      process.exit(2);
+    }
+    console.log(sum.verified
+      ? 'katd checksum: SHA-256 verified before execution.'
+      : 'WARNING: katd checksum UNVERIFIED (set KAT_DAEMON_SHA256 or ship katd.sha256).');
+  }
   if (bin) {
     provisioning = validateDaemonProvisioning({ binaryPath: bin, datadir,
       ports: DEFAULT_PORTS, fsExists: existsSync, repoPath: REPO_PATH });
@@ -119,6 +147,9 @@ async function main() {
     ? readFileSync(confPath, 'utf8') : null;
   const keepExisting = existing !== null
     && existing.includes('rpcbind=127.0.0.1')
+    && !/^(mainnet|testnet|signet|listen|upnp|natpmp)=1$/m.test(existing)
+    && !/^(rpcbind|bind|rpcallowip|externalip)=(?!127\.0\.0\.1)/m.test(existing)
+    && !/zmqpub\w+=tcp:\/\/(?!127\.0\.0\.1)/.test(existing)
     && existing.split('\n').some((l) => validateRpcAuthLine(l).ok);
   if (!keepExisting) {
     writeFileSync(confPath, cfg.config + auth.rpcauthLine + '\n', { mode: 0o600 });

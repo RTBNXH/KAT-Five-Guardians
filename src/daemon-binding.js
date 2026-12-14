@@ -88,7 +88,9 @@ export function buildDaemonArgs({ datadir, ports } = {}) {
   const d = validateDatadir(datadir); if (!d.ok) return d;
   const p = validatePorts(ports); if (!p.ok) return p;
   const args = Object.freeze([
-    '-regtest', '-server=1', `-datadir=${datadir}`,
+    '-regtest', '-server=1', '-listen=0', '-upnp=0', '-natpmp=0',
+    '-discover=0', '-dnsseed=0', '-maxconnections=8', '-maxmempool=50',
+    `-datadir=${datadir}`,
     '-rpcbind=127.0.0.1', `-rpcport=${p.ports.rpc}`,
     '-rpcallowip=127.0.0.1',
     '-bind=127.0.0.1:' + p.ports.p2p, `-port=${p.ports.p2p}`,
@@ -160,7 +162,12 @@ export function buildDaemonConfig({ datadir, ports, network = 'regtest', bind = 
   ports = p.ports;
   const lines = [
     '# KAT regtest daemon — generated locally, loopback only. DO NOT COMMIT auth.',
-    'regtest=1', 'server=1', 'daemon=0', 'listen=1',
+    'regtest=1', 'server=1', 'daemon=0', 'listen=0',
+    'upnp=0', 'natpmp=0', 'discover=0', 'dnsseed=0',
+    // DoS/resource caps (regtest): peer, mempool, orphan, buffer, RPC queue.
+    'maxconnections=8', 'maxmempool=50', 'maxorphantx=20',
+    'maxsendbuffer=1000', 'maxreceivebuffer=2000', 'mempoolexpiry=24',
+    'rpcworkqueue=8', 'rpcthreads=2', 'maxuploadtarget=100',
     `datadir=${datadir}`,
     '[regtest]',
     `rpcbind=${LOOPBACK}`, `rpcport=${ports.rpc}`, 'rpcallowip=127.0.0.1',

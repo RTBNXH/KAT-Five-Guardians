@@ -83,6 +83,15 @@ banner() {
 # ---- preflight: OS / arch / disk / ports / already-running ----
 OS_NAME="$(uname -s 2>/dev/null || echo unknown)"
 ARCH="$(uname -m 2>/dev/null || echo unknown)"
+# SBC/ARM (Raspberry Pi class): low-memory optimized flags. Detected
+# by arch or Pi device-tree model; KAT_SBC=1 forces, =0 disables.
+SBC=0; SBC_FLAGS=""
+case "$ARCH" in arm64|aarch64) SBC=1 ;; esac
+for _m in /proc/device-tree/model /sys/firmware/devicetree/base/model; do
+  if [ -r "$_m" ] && grep -qi 'raspberry' "$_m" 2>/dev/null; then SBC=1; fi
+done
+case "${KAT_SBC:-}" in 1) SBC=1 ;; 0) SBC=0 ;; esac
+if [ "$SBC" = 1 ]; then SBC_FLAGS=" -dbcache=100 -par=2 -maxconnections=8 -maxmempool=50"; fi
 preflight() {
   echo "Preflight:"
   echo "  os/arch : $OS_NAME / $ARCH"
@@ -93,8 +102,11 @@ preflight() {
     *) echo "  WARNING : unrecognised arch $ARCH — binary must match this arch exactly" ;;
   esac
 
-  # Disk: regtest is small, but logs/chain need headroom.
-  FREE_KB="$(df -Pk "$(dirname "$DATADIR")" 2>/dev/null | awk 'NR==2{print $4}')"
+  if [ "$SBC" = 1 ]; then echo "  sbc     : ARM/SBC detected — optimized flags:$SBC_FLAGS"; fi
+  # Disk: regtest is small, but logs/chain need headroom. Walk up to
+  # the nearest existing ancestor (datadir may not exist yet).
+  _anc="$DATADIR"; while [ ! -d "$_anc" ] && [ "$_anc" != "/" ]; do _anc="$(dirname "$_anc")"; done
+  FREE_KB="$(df -Pk "$_anc" 2>/dev/null | awk 'NR==2{print $4}')"
   case "$FREE_KB" in ''|*[!0-9]*) echo "  disk    : could not read free space (continuing)" ;;
     *) FREE_MB=$((FREE_KB / 1024))
        echo "  disk    : ${FREE_MB} MB free"
@@ -104,6 +116,10 @@ preflight() {
          echo "  WARNING : under 2 GB free — regtest fits, but logs will squeeze you"
        fi ;;
   esac
+  # Write access: ancestor must be writable; a real run also does a
+  # create+remove probe in write_config. Dry-run/check write nothing.
+  if [ -w "$_anc" ]; then echo "  write   : $_anc writable"
+  else echo "BLOCKED: $_anc is not writable — pick a datadir you own (KAT_REGTEST_DATADIR)." >&2; exit 2; fi
   # Already running? pidfile first, then RPC port.
   if [ -f "$DATADIR/katd.pid" ]; then
     OLD_PID="$(cat "$DATADIR/katd.pid" 2>/dev/null || echo '')"
@@ -112,8 +128,9 @@ preflight() {
       echo "Use the stop script first if you want to restart it."
       exit 0
     fi
-    echo "  note    : stale pidfile removed"
-    rm -f "$DATADIR/katd.pid"
+    if [ "$DRY_RUN" = 1 ] || [ "$CHECK_ONLY" = 1 ]; then
+      echo "  note    : stale pidfile (left in place: dry-run/check writes nothing)"
+    else echo "  note    : stale pidfile removed"; rm -f "$DATADIR/katd.pid"; fi
   fi
   if port_in_use "$RPC_PORT"; then
     echo "BLOCKED: port $RPC_PORT is already in use on 127.0.0.1." >&2
@@ -150,17 +167,50 @@ find_binary() {
   else
     echo "  katd    : NOT FOUND (no binary is included in this package)"
   fi
+  # Checksum gate BEFORE execution: KAT_DAEMON_SHA256 or katd.sha256
+  # sidecar. Mismatch/malformed HALTS. No published katd hash exists
+  # yet, so absence is a loud UNVERIFIED warning, never silent.
+  if [ -n "$BIN" ]; then
+    EXPECTED="${KAT_DAEMON_SHA256:-}"
+    if [ -z "$EXPECTED" ] && [ -f "$BIN.sha256" ]; then
+      EXPECTED="$(awk 'NR==1{print $1}' "$BIN.sha256")"
+    fi
+    if [ -n "$EXPECTED" ]; then
+      case "$EXPECTED" in *[!0-9a-fA-F]*)
+        echo "BLOCKED: expected katd SHA-256 is malformed — not executing it." >&2; exit 2 ;;
+      esac
+      if [ "${#EXPECTED}" != 64 ]; then
+        echo "BLOCKED: expected katd SHA-256 is malformed — not executing it." >&2; exit 2
+      fi
+      if command -v sha256sum >/dev/null 2>&1; then GOT="$(sha256sum "$BIN" | awk '{print $1}')"
+      elif command -v shasum >/dev/null 2>&1; then GOT="$(shasum -a 256 "$BIN" | awk '{print $1}')"
+      else echo "BLOCKED: no sha256 tool to verify katd — not executing it." >&2; exit 2; fi
+      EXPECTED_LC="$(printf %s "$EXPECTED" | tr 'A-F' 'a-f')"
+      if [ "$GOT" != "$EXPECTED_LC" ]; then
+        echo "BLOCKED: katd SHA-256 MISMATCH — not executing it." >&2; exit 2
+      fi
+      echo "  checksum: SHA-256 verified before execution"
+    else
+      echo "  WARNING : katd checksum UNVERIFIED (set KAT_DAEMON_SHA256 or ship katd.sha256)"
+    fi
+  fi
 }
 
 write_config() {
-  mkdir -p "$DATADIR/regtest"
+  mkdir -p "$DATADIR/regtest" || { echo "BLOCKED: cannot create $DATADIR" >&2; exit 2; }
+  if ! ( : > "$DATADIR/.write-probe" ) 2>/dev/null; then
+    echo "BLOCKED: $DATADIR is not writable." >&2; exit 2
+  fi
+  rm -f "$DATADIR/.write-probe"
   chmod 700 "$DATADIR" "$DATADIR/regtest" 2>/dev/null || true
   CONF="$DATADIR/kat.conf"
   if [ -f "$CONF" ]; then
     # Never silently reuse a config that could point elsewhere.
     if grep -q '^regtest=1' "$CONF" && grep -q 'rpcbind=127.0.0.1' "$CONF" \
-       && ! grep -Eq '^(mainnet|testnet|signet)=1' "$CONF" \
-       && ! grep -Eq 'rpcallowip=(0\.0\.0\.0|::)' "$CONF"; then
+       && ! grep -Eq '^(mainnet|testnet|signet|listen|upnp|natpmp)=1' "$CONF" \
+       && ! grep -Eq '^\[(main|test|signet)\]' "$CONF" \
+       && ! grep -E '^(rpcbind|bind|rpcallowip|externalip)=' "$CONF" | grep -qv '=127\.0\.0\.1' \
+       && ! grep -E '^zmqpub' "$CONF" | grep -qv 'tcp://127\.0\.0\.1'; then
       echo "Config kept (existing safe regtest config): $CONF"
       return
     fi
@@ -178,10 +228,21 @@ listen=0
 discover=0
 dnsseed=0
 upnp=0
+natpmp=0
+maxconnections=8
+maxmempool=50
+maxorphantx=20
+maxsendbuffer=1000
+maxreceivebuffer=2000
+mempoolexpiry=24
+rpcworkqueue=8
+rpcthreads=2
+maxuploadtarget=100
 [regtest]
 rpcbind=127.0.0.1
 rpcallowip=127.0.0.1
 rpcport=$RPC_PORT
+bind=127.0.0.1:19444
 port=19444
 zmqpubhashblock=tcp://127.0.0.1:28332
 zmqpubhashtx=tcp://127.0.0.1:28333
@@ -191,6 +252,9 @@ CONF
   echo "Config written: $CONF (cookie auth; no password in the file)"
 }
 
+redact() {
+  sed -E 's/((rpcauth|rpcpassword|password|passwd|secret|privatekey|private_key|seed|mnemonic|cookie|authorization)[=: ]+)[^ ]+/\1<redacted>/g'
+}
 banner
 preflight
 find_binary
@@ -201,7 +265,7 @@ if [ "$CHECK_ONLY" = 1 ]; then
 fi
 if [ "$DRY_RUN" = 1 ]; then
   echo "Plan: write $DATADIR/kat.conf, then launch:"
-  echo "  ${BIN:-<katd missing>} -regtest -server=1 -listen=0 -datadir=$DATADIR$EXTRA"
+  echo "  ${BIN:-<katd missing>} -regtest -server=1 -listen=0 -datadir=$DATADIR$SBC_FLAGS$EXTRA"
   echo "Dry run: nothing written, nothing launched."
   exit 0
 fi
@@ -215,19 +279,19 @@ fi
 if [ "$FOREGROUND" = 1 ]; then
   echo "Launching katd in foreground (Ctrl-C to stop)…"
   # shellcheck disable=SC2086
-  exec "$BIN" -regtest -server=1 -listen=0 "-datadir=$DATADIR" $EXTRA
+  exec "$BIN" -regtest -server=1 -listen=0 "-datadir=$DATADIR" $SBC_FLAGS $EXTRA
 fi
 LOG="$DATADIR/starter.log"
 echo "Launching katd (background, log: $LOG)…"
 # shellcheck disable=SC2086
-nohup "$BIN" -regtest -server=1 -listen=0 "-datadir=$DATADIR" $EXTRA >>"$LOG" 2>&1 &
+nohup "$BIN" -regtest -server=1 -listen=0 "-datadir=$DATADIR" $SBC_FLAGS $EXTRA >>"$LOG" 2>&1 &
 PID=$!
 echo "$PID" > "$DATADIR/katd.pid"
 i=0
 while [ "$i" -lt 15 ]; do
   if ! kill -0 "$PID" 2>/dev/null; then
     echo "FAILED: katd exited during startup. Last log lines:" >&2
-    tail -n 20 "$LOG" "$DATADIR/regtest/debug.log" 2>/dev/null >&2 || true
+    tail -n 20 "$LOG" "$DATADIR/regtest/debug.log" 2>/dev/null | redact >&2 || true
     rm -f "$DATADIR/katd.pid"
     exit 1
   fi

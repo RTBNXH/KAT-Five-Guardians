@@ -15,6 +15,13 @@ if ! kill -0 "$PID" 2>/dev/null; then
   echo "Node pid $PID is not running; removing stale pidfile."
   rm -f "$PIDFILE"; exit 0
 fi
+# Pid-reuse guard: only signal a process that looks like katd.
+_cmd=""
+if [ -r "/proc/$PID/cmdline" ]; then _cmd="$(tr '\0' ' ' < "/proc/$PID/cmdline")"
+elif command -v ps >/dev/null 2>&1; then _cmd="$(ps -p "$PID" -o command= 2>/dev/null || echo '')"; fi
+case "$_cmd" in *katd*|'') ;;
+  *) echo "REFUSED: pid $PID is not katd (pid reuse?) — not signalling it." >&2; exit 2 ;;
+esac
 echo "Stopping KAT regtest node pid $PID (clean shutdown)…"
 kill -TERM "$PID"
 i=0

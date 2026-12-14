@@ -6,6 +6,10 @@
 #   ./reset-kat-node.sh --yes    advanced: no prompt
 set -eu
 DATADIR="${KAT_REGTEST_DATADIR:-$HOME/.kat-regtest}"
+# Disaster guard: never move a system/home root, whatever the env says.
+case "$DATADIR" in ''|'/'|"$HOME"|/etc|/etc/*|/usr|/usr/*|/var|/home|/root)
+  echo "REFUSED: unsafe datadir '$DATADIR' — reset only moves a KAT datadir." >&2; exit 2 ;;
+esac
 if [ -f "$DATADIR/katd.pid" ]; then
   PID="$(cat "$DATADIR/katd.pid" 2>/dev/null || echo '')"
   if [ -n "$PID" ] && kill -0 "$PID" 2>/dev/null; then
@@ -20,6 +24,7 @@ if [ "${1:-}" != "--yes" ]; then
   if [ "$ANSWER" != "RESET" ]; then echo "Cancelled — nothing moved."; exit 0; fi
 fi
 BACKUP="$DATADIR.backup-$(date +%Y%m%d-%H%M%S)"
+_n=1; while [ -e "$BACKUP" ]; do BACKUP="$DATADIR.backup-$(date +%Y%m%d-%H%M%S)-$_n"; _n=$((_n+1)); done
 mv "$DATADIR" "$BACKUP"
 echo "Reset done. Old data kept at: $BACKUP"
 echo "Run the start script for a fresh regtest node. Delete the backup yourself when sure."

@@ -57,4 +57,7 @@ exists, and says so instead of faking it.
 
 Same allowlist and refusals as every other device: no
 mainnet/testnet/signet, no non-loopback binds, exit 3.
+ARM/SBC detection adds `-dbcache=100 -par=2` plus peer/mempool caps.
 Verify first: `sha256sum -c ../SHA256SUMS.txt` from the package root.
+Set `KAT_DAEMON_SHA256=<hash>` (or ship `katd.sha256`) and the starter
+halts on any binary checksum mismatch before execution.

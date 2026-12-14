@@ -23,7 +23,7 @@ import{runFuzzConcurrencySimulation,renderReport as renderFuzzReport}from'../too
 import{generateAudioSvg,presetNotes,AUDIO_SVG_CAP_BYTES}from'../src/audio-svg.js';
 import{refreshGuardians,sentinelAnomaly}from'../src/guardians.js';
 import{buildDaemonConfig,generateRpcAuth,validateRpcAuthLine,validateDaemonProvisioning,buildDaemonArgs,createDaemonProvisioningPlan,DEFAULT_PORTS,createGuardianIpc,createDaemonHeartbeat,createStasisInterlock,MINISTRIES,createSimulatedDaemonTransport,createBroadcastGate,REGTEST_GENESIS_PARAMS}from'../src/daemon-binding.js';
-import{runDaemonBindingSimulation,validateExtraDaemonFlags}from'../tools/daemon-regtest-init.mjs';
+import{runDaemonBindingSimulation,validateExtraDaemonFlags,verifyDaemonChecksum}from'../tools/daemon-regtest-init.mjs';
 import{execFileSync}from'node:child_process';
 import{GuardianNode,genesisBlock,makeBlock,replayChain}from'../src/state-recovery.js';
 import{runStateRecoveryChaosSimulation,renderReport as renderChaosReport}from'../tools/state-recovery-chaos-simulation.mjs';
@@ -1579,7 +1579,14 @@ await ta('portal KATORDINALS WALLET wiring fail-closed (DOM stub)',async()=>{
   assert.ok(els['kw-prompt'].textContent.includes('confirm in extension UI only'));
   assert.ok(els['kw-prompt'].textContent.includes('Permissions: kat_signPsbt'));
   assert.ok(!els['kw-prompt'].textContent.includes('kat_sign'+'Message'));
-  assert.ok(els['kw-status'].textContent.includes('kat_signPsbt pending'));});
+  assert.ok(els['kw-status'].textContent.includes('kat_signPsbt pending'));
+  assert.ok(idx.includes('katordinals#lockChanged')&&
+    idx.includes('WEB_WALLET_SESSION_EXPIRED')&&
+    idx.includes('WALLET_CONNECT_PENDING')&&idx.includes('WALLET_TIMEOUT'),
+    'lock reactivity + web expiry + connect guard generated');
+  sandbox.window._l['katordinals#lockChanged']();
+  assert.equal(W.state().state,'LOCKED','lock event clears portal state');
+  assert.ok(els['kw-status'].textContent.includes('WALLET_LOCKED'));});
 
 
 t('daemon config loopback regtest only',()=>{
@@ -1587,6 +1594,10 @@ t('daemon config loopback regtest only',()=>{
   assert.equal(c.ok,true);assert.ok(c.config.includes('rpcbind=127.0.0.1'));
   assert.ok(c.config.includes('zmqpubhashblock=tcp://127.0.0.1:'));
   assert.ok(!c.config.includes('0.0.0.0'));
+  for(const k of['listen=0','upnp=0','natpmp=0','discover=0','dnsseed=0',
+    'maxconnections=8','maxmempool=50','maxorphantx=20','rpcworkqueue=8'])
+    assert.ok(c.config.includes(k),'daemon config cap '+k);
+  assert.ok(!c.config.includes('listen=1'),'daemon config never listen=1');
   assert.equal(buildDaemonConfig({datadir:'/tmp/x',network:'mainnet'}).ok,false);
   assert.equal(buildDaemonConfig({datadir:'/tmp/x',bind:'0.0.0.0'}).ok,false);
   assert.equal(REGTEST_GENESIS_PARAMS.genesisHash,KAT_GENESIS_RULES.genesisHash);});
@@ -1649,8 +1660,9 @@ t('daemon provisioning strict paths ports args, absent binary BLOCKED',()=>{
   const ok=validateDaemonProvisioning(base);
   assert.equal(ok.ok,true);assert.equal(ok.live,'READY_TO_BOOT');
   assert.equal(ok.shell,false);
-  assert.deepEqual([...ok.args],['-regtest','-server=1',
-    '-datadir=/var/lib/kat-regtest','-rpcbind=127.0.0.1','-rpcport=19443',
+  assert.deepEqual([...ok.args],['-regtest','-server=1','-listen=0',
+    '-upnp=0','-natpmp=0','-discover=0','-dnsseed=0','-maxconnections=8',
+    '-maxmempool=50','-datadir=/var/lib/kat-regtest','-rpcbind=127.0.0.1','-rpcport=19443',
     '-rpcallowip=127.0.0.1','-bind=127.0.0.1:19444','-port=19444',
     '-zmqpubhashblock=tcp://127.0.0.1:28332',
     '-zmqpubhashtx=tcp://127.0.0.1:28333',
@@ -1988,5 +2000,63 @@ await ta('node-starter package devices preflight lifecycle manifest zip',async()
     catch(e){blocked=e.status; assert.ok(String(e.stdout).includes('BLOCKED'));}
     assert.equal(blocked,2,'missing binary BLOCKED');
   } finally { fs.rmSync(tmp,{recursive:true,force:true}); }});
+
+await ta('node hardening: checksum gate, SBC flags, caps, log redaction, reset guard',async()=>{
+  const fs=await import('node:fs'); const path=await import('node:path');
+  const root=new URL('..',import.meta.url).pathname;
+  const pkg=path.join(root,'node-starter');
+  const start=fs.readFileSync(path.join(pkg,'linux/start-kat-node.sh'),'utf8');
+  for(const k of['upnp=0','natpmp=0','maxconnections=8','maxmempool=50',
+    'KAT_DAEMON_SHA256','SHA-256 MISMATCH','-dbcache=100','-par=2','write-probe'])
+    assert.ok(start.includes(k),'starter hardening '+k);
+  for(const d of['macos','raspberry-pi'])
+    assert.equal(fs.readFileSync(path.join(pkg,d,'start-kat-node.sh'),'utf8'),start,d+' starter in sync');
+  const win=fs.readFileSync(path.join(pkg,'windows/START-KAT-NODE.bat'),'utf8');
+  assert.ok(win.includes('Get-FileHash')&&win.includes('maxmempool=50')&&win.includes('dbcache=100'),'windows checksum+caps+ARM');
+  assert.ok(fs.readFileSync(path.join(pkg,'windows/LOGS-KAT-NODE.bat'),'utf8').includes('<redacted>'),'windows log redaction');
+  const tmp=fs.mkdtempSync(path.join(root,'node-starter/.test-'));
+  try{
+    const fake=path.join(tmp,'katd');
+    fs.writeFileSync(fake,'#!/bin/sh\necho fake\n',{mode:0o755});
+    const hash=createHash('sha256').update(fs.readFileSync(fake)).digest('hex');
+    assert.equal(verifyDaemonChecksum(fake,hash).verified,true);
+    assert.equal(verifyDaemonChecksum(fake,'0'.repeat(64)).ok,false);
+    assert.equal(verifyDaemonChecksum(fake,'xyz').ok,false);
+    assert.equal(verifyDaemonChecksum(fake,null).verified,false);
+    const base={...process.env,KAT_REGTEST_DATADIR:path.join(tmp,'data'),KAT_DAEMON_BIN:fake};
+    const run=(args,env)=>execFileSync('sh',[path.join(pkg,'linux/start-kat-node.sh'),...args],{encoding:'utf8',env});
+    // Mismatch halts before execution AND before config write.
+    let code=null;
+    try{run([],{...base,KAT_DAEMON_SHA256:'0'.repeat(64)});}catch(e){code=e.status;
+      assert.ok(String(e.stderr).includes('MISMATCH'));}
+    assert.equal(code,2,'checksum mismatch exit 2');
+    assert.equal(fs.existsSync(path.join(tmp,'data/kat.conf')),false,'no config on mismatch');
+    assert.ok(run(['--check'],{...base,KAT_DAEMON_SHA256:hash}).includes('SHA-256 verified'));
+    assert.ok(run(['--dry-run'],{...base,KAT_SBC:'1'}).includes('-dbcache=100 -par=2'),'SBC optimized flags');
+    assert.ok(run(['--dry-run'],base).includes('writable'),'write preflight');
+    // Unsafe existing config (listen=1/upnp=1) refused, not reused.
+    fs.mkdirSync(path.join(tmp,'data'),{recursive:true});
+    fs.writeFileSync(path.join(tmp,'data/kat.conf'),
+      'regtest=1\nlisten=1\nupnp=1\n[regtest]\nrpcbind=127.0.0.1\n');
+    code=null;
+    try{run([],base);}catch(e){code=e.status;}
+    assert.equal(code,2,'unsafe existing config blocked');
+    // Log redaction: secret-shaped values never printed.
+    fs.mkdirSync(path.join(tmp,'data/regtest'),{recursive:true});
+    fs.writeFileSync(path.join(tmp,'data/regtest/debug.log'),
+      'rpcpassword=hunter2 rpcauth=kat:salt$hash normal line\n');
+    const logs=execFileSync('sh',[path.join(pkg,'linux/logs-kat-node.sh')],{encoding:'utf8',env:base});
+    assert.ok(!logs.includes('hunter2')&&logs.includes('<redacted>')&&logs.includes('normal line'),'log redaction');
+    // Reset disaster guard + non-destructive backup collision suffix.
+    code=null;
+    try{execFileSync('sh',[path.join(pkg,'linux/reset-kat-node.sh'),'--yes'],
+      {encoding:'utf8',stdio:'pipe',env:{...base,KAT_REGTEST_DATADIR:process.env.HOME}});}
+    catch(e){code=e.status;}
+    assert.equal(code,2,'reset refuses HOME');
+    assert.ok(execFileSync('sh',[path.join(pkg,'linux/reset-kat-node.sh'),'--yes'],
+      {encoding:'utf8',env:base}).includes('Reset done'));
+    assert.ok(fs.readdirSync(tmp).some(f=>f.startsWith('data.backup-')),'backup kept, nothing deleted');
+  } finally { fs.rmSync(tmp,{recursive:true,force:true}); }});
+
 
 console.log(n+' tests passed');
