@@ -315,6 +315,86 @@ window.__katWeapon={id:WEAPON_ASSET.id,name:WEAPON_ASSET.name,asset:WEAPON_ASSET
 window.__katArmory={assetPreloaded:true,boundTo:"katordi.right_hand",modules:WEAPON_ASSET.modules,shieldNormal:"passive",readOnly:true,
  rpc:false,secrets:false,caps:WEAPON_ASSET.caps,emit:simulateAlert,
  state:window.__katWeapon.state};
+/* Relay WebSocket client hardening (simulation): DISCONNECTED by
+   default, no socket on load, placeholder relay.invalid absent
+   from CSP connect-src 'self' so any stray connect fails closed.
+   Auth token required before stream, generated in memory for the
+   simulation, dropped after the auth frame, never stored/logged.
+   Exponential backoff with equal jitter capped at 30s; reconnect
+   resyncs from a snapshot and replayed seqs drop — drops and
+   recovery never fire an alert (no false alarms). Read-only:
+   auth + resync are the only outbound frames that exist. */
+var relay={status:"disconnected",epoch:null,lastSeq:0,attempts:0,
+ accepted:0,duplicates:0,rejected:0,preAuthDropped:0,lastBackoffMs:0,
+ tokenHeld:false,shield:"passive"};
+function relayBackoff(attempt){
+ var capped=Math.min(30000,500*Math.pow(2,Math.max(0,attempt|0)));
+ return Math.round(capped/2+Math.random()*(capped/2));}
+function relayStatus(){
+ var el=document.getElementById?document.getElementById("armory-relay-status"):null;
+ if(el)el.textContent="Relay: "+relay.status.toUpperCase()+
+  " · auth token required before stream · backoff cap 30s jitter · resync snapshot, replay dropped, no false alarms · read-only schema-validated · placeholder wss://relay.invalid not in CSP, fail-closed disconnected by default · no token stored, no RPC, no secrets";
+ return relay.status;}
+function relayFrame(f){
+ if(relay.status==="authenticating"){
+  if(!f||f.type!=="auth-ok"||typeof f.epoch!=="string"){relay.preAuthDropped++;return false;}
+  relay.epoch=f.epoch;relay.status="resyncing";relayStatus();return true;}
+ if(relay.status==="resyncing"){
+  if(!f||f.type!=="snapshot"||f.shield!=="passive"||!Number.isInteger(f.seq)){relay.preAuthDropped++;return false;}
+  if(f.epoch!==relay.epoch){relay.epoch=f.epoch;relay.lastSeq=0;}
+  relay.lastSeq=Math.max(relay.lastSeq,f.seq);relay.shield="passive";
+  relay.attempts=0;relay.status="live";relayStatus();return true;}
+ if(relay.status!=="live"){relay.preAuthDropped++;return false;}
+ if(!f||f.type!=="malicious-traffic"||f.epoch!==relay.epoch||
+    !Number.isInteger(f.seq)||!Number.isInteger(f.count)||
+    f.count<1||f.count>12||JSON.stringify(f).length>512){
+  relay.rejected++;return false;}
+ if(f.seq<=relay.lastSeq){relay.duplicates++;relayStatus();return false;}
+ if(f.seq>relay.lastSeq+1){relay.status="resyncing";relayStatus();return false;}
+ relay.lastSeq=f.seq;relay.accepted++;
+ simulateAlert({type:"malicious-traffic",count:f.count,source:"simulation"});
+ relayStatus();return true;}
+function relaySimulate(){
+ var alertsBefore=state.weapon.alerts;
+ relay.status="connecting";
+ var token="";var buf=new Uint8Array(16);
+ if(window.crypto&&crypto.getRandomValues)crypto.getRandomValues(buf);
+ for(var i=0;i<buf.length;i++)token+=("0"+buf[i].toString(16)).slice(-2);
+ relay.tokenHeld=true;relay.status="authenticating";
+ var authFrame=JSON.stringify({type:"auth",token:token});
+ token=null;relay.tokenHeld=false;
+ if(authFrame.length<20)return{ok:false,code:"AUTH_FRAME"};
+ relayFrame({type:"malicious-traffic",count:6,epoch:"sim-epoch",seq:1});
+ relayFrame({type:"auth-ok",epoch:"sim-epoch"});
+ relayFrame({type:"snapshot",epoch:"sim-epoch",seq:0,shield:"passive"});
+ relayFrame({type:"malicious-traffic",count:6,epoch:"sim-epoch",seq:1});
+ relay.status="backoff";relay.lastBackoffMs=relayBackoff(relay.attempts);
+ relay.attempts++;relay.shield="passive";relayStatus();
+ relay.status="authenticating";relay.tokenHeld=true;relay.tokenHeld=false;
+ relayFrame({type:"auth-ok",epoch:"sim-epoch"});
+ relayFrame({type:"snapshot",epoch:"sim-epoch",seq:1,shield:"passive"});
+ relayFrame({type:"malicious-traffic",count:6,epoch:"sim-epoch",seq:1});
+ alertLog("RELAY recovered after drop: resync snapshot seq "+relay.lastSeq+
+  ", replay dropped, shield passive, no false alarm");
+ relayStatus();
+ return{ok:true,simulation:true,status:relay.status,accepted:relay.accepted,
+  duplicates:relay.duplicates,preAuthDropped:relay.preAuthDropped,
+  lastBackoffMs:relay.lastBackoffMs,tokenHeld:relay.tokenHeld,
+  alertsFired:state.weapon.alerts-alertsBefore,shield:relay.shield,
+  readOnly:true,rpc:false,consensusTouched:false};}
+window.__katRelay={configured:false,placeholderUrl:"wss://relay.invalid/kat-alerts",
+ auth:"token-required-before-stream",tokenStorage:"memory-only-never-persisted",
+ readOnly:true,rpc:false,secrets:false,defaultState:"disconnected",
+ caps:Object.freeze({backoffBaseMs:500,backoffMaxMs:30000,eventBytes:512,
+  alertsPerWindow:6,windowMs:10000,maxReconnectAttempts:8}),
+ backoff:relayBackoff,simulate:relaySimulate,frame:relayFrame,
+ send:function(){return{ok:false,code:"READ_ONLY",simulation:true};},
+ state:function(){return{status:relay.status,epoch:relay.epoch,
+  lastSeq:relay.lastSeq,attempts:relay.attempts,accepted:relay.accepted,
+  duplicates:relay.duplicates,rejected:relay.rejected,
+  preAuthDropped:relay.preAuthDropped,lastBackoffMs:relay.lastBackoffMs,
+  tokenHeld:relay.tokenHeld,shield:relay.shield,readOnly:true,rpc:false};}};
+relayStatus();
 
 function drawModules(x,cx,ground,scale,t,qs){
   var w=state.weapon,active=w.shield>0||w.beacon>0;
@@ -1638,13 +1718,15 @@ const armoryHtml = `<section class="panel" role="tabpanel" id="panel-armory" ari
 <h2>The <span>Armory</span></h2>
 <p class="sub">Jaguar Blaze Blade pre-loaded in this file, bound to Katordi's right hand. Inspect the weapon alongside the Five Lions. Genesis mint: NOT MINTED — simulation only, no mainnet, nothing broadcast.</p>
 ${viewerHtml('armory', ' id="armory-viewer"', 'lv-home', 'Armory weapon and Five Guardians lion viewer')}
-<div class="armory-actions"><button type="button" class="btn hot" id="armory-alert">Simulate node alert</button><button type="button" class="btn" id="armory-fuse">Fuse / summon sword</button></div>
+<div class="armory-actions"><button type="button" class="btn hot" id="armory-alert">Simulate node alert</button><button type="button" class="btn" id="armory-fuse">Fuse / summon sword</button><button type="button" class="btn" id="armory-relay">Simulate relay drop / recover</button></div>
 <div class="mono" id="armory-status" aria-live="polite">Armory listener: READ-ONLY SIMULATION · phase standby · shield passive · alerts 0 · shattered 0 · rejected 0 · rate-limited 0 · no RPC, no secrets</div>
+<div class="mono" id="armory-relay-status" aria-live="polite">Relay: DISCONNECTED · auth token required before stream · backoff cap 30s jitter · resync snapshot, replay dropped, no false alarms · read-only schema-validated · placeholder wss://relay.invalid not in CSP, fail-closed disconnected by default · no token stored, no RPC, no secrets</div>
 <div class="armory-grid">
 <div class="armory-card"><h3>Jaguar Blaze Blade</h3><div class="role">KATORDI.RIGHT_HAND · PRE-LOADED</div><p>Jaguar emblem guard, blazing blade, seer-eye pommel. Original RTBNXH design; procedural mesh, final 3D model by DeWayn pending.</p></div>
 ${lions.map((l) => `<div class="armory-card"><h3 style="color:${l.glow}">${l.name}</h3><div class="role">${l.part.toUpperCase()} · ${ARMORY_MODULE_CARDS[l.id][0]}</div><p><b>${ARMORY_MODULE_CARDS[l.id][1]}</b> — ${ARMORY_MODULE_CARDS[l.id][2]}. Guardian state key: guardian.${l.id}; visual only, no authority.</p></div>`).join('')}
 <div class="armory-card"><h3>Executive access</h3><div class="role">VISUALIZE ONLY</div><p>Scopes: guardian-state:read, alert:visualize, counter-sweep:animate. Denied: consensus, treasury, signing, mainnet mint.</p></div>
 <div class="armory-card"><h3>Alert listener</h3><div class="role">READ-ONLY · SIMULATION</div><p>Schema-validated, 512-byte cap, max 12 sprites, 6 alerts / 10s, text-only log. No direct RPC, no sockets, no secrets. Live feed only via outbound authenticated relay.</p></div>
+<div class="armory-card"><h3>Relay client</h3><div class="role">AUTH FIRST · DISCONNECTED DEFAULT</div><p>Token required before stream, memory-only, never stored. Exponential backoff with jitter capped 30s, resync snapshot on reconnect, replay dropped, drops never fire alerts. Placeholder relay.invalid stays out of CSP until an exact relay origin is configured deliberately.</p></div>
 </div>
 <h2>Alert <span>Log</span></h2>
 <div class="mono" id="armory-log" aria-live="polite">Shield passive. No alerts yet. Simulate node alert: beacon flare, shield raises, sword summon, counter-sweep shatters attack sprites.</div>
@@ -1656,12 +1738,15 @@ const armoryJs = `
 "use strict";
 var btn=document.getElementById("armory-alert");
 var fuse=document.getElementById("armory-fuse");
+var relayBtn=document.getElementById("armory-relay");
 if(btn)btn.addEventListener("click",function(){
  if(window.__katArmory)window.__katArmory.emit(
   {type:"malicious-traffic",count:6,source:"simulation"});});
 if(fuse)fuse.addEventListener("click",function(){
  var v=document.querySelector('#armory-viewer [data-lv="fuse"]');
  if(v)v.click();});
+if(relayBtn)relayBtn.addEventListener("click",function(){
+ if(window.__katRelay)window.__katRelay.simulate();});
 })();
 `;
 
@@ -2198,8 +2283,8 @@ if (/<iframe[\s>]/.test(html) || html.includes('srcdoc=')) {
   throw new Error('iframe/srcdoc still present after native viewer splice; refusing to write');
 }
 const bytes = Buffer.byteLength(html);
-if (bytes >= 350000) {
-  throw new Error(`index.html ${bytes} B exceeds 350 KB single-file target (wallet modal+faucet+nav+inventory+fierce lion icons ~45 KB base64+composite weapon scene+armory tab+armory modules/shield); refusing to write`);
+if (bytes >= 360000) {
+  throw new Error(`index.html ${bytes} B exceeds 360 KB single-file target (wallet modal+faucet+nav+inventory+fierce lion icons ~45 KB base64+composite weapon scene+armory tab+armory modules/shield+relay client hardening); refusing to write`);
 }
 writeFileSync(indexPath, html);
 /* Lite copy is byte-identical: the single file IS the portal. */

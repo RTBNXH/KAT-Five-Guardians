@@ -484,6 +484,26 @@ export async function runUiNavigationChecks(html) {
     'armory log text-only beacon sequence');
   ok($('armory-status').textContent.includes('READ-ONLY SIMULATION'),
     'armory status read-only simulation');
+  ok(sandbox.__katRelay.configured===false
+     && sandbox.__katRelay.defaultState==='disconnected'
+     && sandbox.__katRelay.state().status==='disconnected'
+     && sandbox.__katRelay.readOnly===true && sandbox.__katRelay.rpc===false,
+    'relay disconnected by default, read-only, no RPC');
+  ok(sandbox.__katRelay.backoff(0)>=250 && sandbox.__katRelay.backoff(0)<=500
+     && sandbox.__katRelay.backoff(99)<=30000,
+    'relay backoff jitter bounded and capped');
+  ok(sandbox.__katRelay.send().code==='READ_ONLY','relay has no general send');
+  $('armory-relay').click();
+  ok(sandbox.__katRelay.state().status==='live'
+     && sandbox.__katRelay.state().accepted===1
+     && sandbox.__katRelay.state().duplicates===1
+     && sandbox.__katRelay.state().preAuthDropped===1
+     && sandbox.__katRelay.state().tokenHeld===false
+     && sandbox.__katRelay.state().shield==='passive',
+    'relay auth/resync/replay-drop recovery, token not held');
+  ok($('armory-relay-status').textContent.includes('no false alarms')
+     && $('armory-relay-status').textContent.includes('fail-closed'),
+    'relay status text-only fail-closed labels');
   const bad=sandbox.__katArmory.emit({type:'malicious-traffic',count:6,html:'<img src=x>'});
   ok(bad.ok===false && bad.code==='EVENT_SCHEMA','armory extra-key event rejected');
   const big=sandbox.__katArmory.emit({type:'malicious-traffic',count:6,source:'x'.repeat(600)});

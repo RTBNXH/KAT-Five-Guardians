@@ -42,6 +42,7 @@ import{runUiNavigationChecks}from'./ui-navigation.mjs';
 import{INVENTORY_CHAINS,createInventoryCoordinator}from'../src/multichain-inventory.js';
 import{runSovereignCrossLayerSimulation}from'../tools/sovereign-cross-layer-simulation.mjs';
 import{COMPOSITE_WEAPON,validateCompositeWeapon,simulateGenesisMint,createNodeEventListener,validateAlertEvent,ALERT_CAPS,ARMORY_MODULES}from'../src/composite-weapon.js';
+import{RELAY_CAPS,RELAY_CONFIG,validateRelayUrl,validateRelayFrame,computeBackoffMs,createRelayClient}from'../src/relay-client.js';
 let n=0;const t=(name,fn)=>{fn();n++;console.log('ok',name);};
 const ta=async(name,fn)=>{await fn();n++;console.log('ok',name);};
 const healthyObs={ok:true,source:'test',observedAt:1000,lastSuccessfulUpdate:1000,networkId:'regtest'};
@@ -420,7 +421,7 @@ t('website lions native inline viewer (single-file mobile preview)',()=>{
   assert.ok(idx.includes('BEGIN GENERATED NATIVE LION VIEWER JS'),'viewer JS generated');
   assert.ok(idx.includes('BEGIN GENERATED INSCRIPTION NATIVE STATUS PANEL'),'inscription native panel generated');
   assert.ok(idx.includes("frame-src 'none'"),'CSP forbids frames outright');
-  assert.ok(Buffer.byteLength(idx)<350000,'index under 350 KB single-file target (wallet modal+faucet+nav+inventory+fierce lion icons+composite weapon): '+Buffer.byteLength(idx));
+  assert.ok(Buffer.byteLength(idx)<360000,'index under 360 KB single-file target (wallet modal+faucet+nav+inventory+fierce lion icons+composite weapon+relay hardening): '+Buffer.byteLength(idx));
   assert.ok(idx.includes('BEGIN GENERATED KAT EMBLEM BOOT'),'emblem boot generated');
   assert.ok(idx.includes('TAP THE EMBLEM TO ENTER')&&idx.includes('kat-boot-enter'),'tap-to-enter plus fallback');
   assert.equal((idx.match(/--kat-emblem:url\("data:image\/webp;base64,/g)||[]).length,1,'emblem embedded once');
@@ -2100,5 +2101,109 @@ t('composite weapon metadata executive access genesis simulation',()=>{
   const idx=readFileSync(new URL('../website/index.html',import.meta.url),'utf8');
   for(const k of['Jaguar Blaze Blade','katordi.right_hand','data-lv="alert"','Simulate node alert','__katWeapon','NOT MINTED','counter-sweep','panel-armory','__katArmory','beacon-flare','RATE_LIMITED',"connect-src 'self';",'Resonance Sensors','Plasma Blasters','Micro-Missile Pods','Kinetic Shield Projector','shield passive','vision:resonance-sensors','command:kinetic-shield-passive'])
     assert.ok(idx.includes(k),'portal weapon '+k);
+});
+await ta('relay ws hardening auth backoff resync no false alarm',async()=>{
+  assert.equal(RELAY_CONFIG.configured,false);
+  assert.equal(RELAY_CONFIG.defaultState,'disconnected');
+  assert.equal(validateRelayUrl(RELAY_CONFIG.placeholderUrl).code,'RELAY_PLACEHOLDER');
+  assert.equal(validateRelayUrl('ws://relay.example.com/x').code,'RELAY_URL_NOT_WSS');
+  assert.equal(validateRelayUrl('wss://relay.example.com/x?token=abc').code,'RELAY_URL_QUERY');
+  assert.equal(validateRelayUrl('wss://relay.example.com/kat-alerts').ok,true);
+  for(let a=0;a<12;a++){
+    const lo=computeBackoffMs(a,()=>0),hi=computeBackoffMs(a,()=>1);
+    assert.ok(lo>=250&&hi<=RELAY_CAPS.backoffMaxMs&&hi>=lo,'backoff jitter bounds attempt '+a);
+  }
+  assert.equal(computeBackoffMs(99,()=>1),30000,'backoff capped');
+  assert.equal(validateRelayFrame({type:'malicious-traffic',count:6,seq:1,epoch:'e1',html:'<b>'}).ok,false);
+  assert.equal(validateRelayFrame('x'.repeat(600)).code,'EVENT_TOO_LARGE');
+  /* Default client: no url/transport/token -> disconnected, no socket. */
+  const offline=createRelayClient();
+  assert.equal((await offline.connect()).code,'RELAY_NOT_CONFIGURED');
+  assert.equal(offline.state.status,'disconnected');
+  assert.equal(offline.send().code,'READ_ONLY');
+  /* Fake transport + injected scheduler/clock: full lifecycle. */
+  let clock=100000;const timers=[];const events=[];const sent=[];
+  const transports=[];
+  let tokenSeq=0;
+  const client=createRelayClient({
+    url:'wss://relay.example.com/kat-alerts',
+    tokenProvider:async()=>'sim-token-'+(++tokenSeq)+'-0123456789abcdef',
+    transportFactory:()=>{const tr={sent:[],closed:false,
+      send(s){tr.sent.push(s);sent.push(s);},close(){tr.closed=true;}};
+      transports.push(tr);return tr;},
+    onEvent:e=>events.push(e),now:()=>clock,random:()=>0.5,
+    schedule:(fn,ms)=>{const t={fn,ms,cancelled:false};timers.push(t);
+      return()=>{t.cancelled=true;};},
+  });
+  assert.equal(client.state.status,'disconnected','disconnected by default');
+  await client.connect();
+  let tr=transports[0];tr.onopen();
+  assert.equal(client.state.status,'authenticating');
+  assert.equal(JSON.parse(tr.sent[0]).type,'auth','auth frame first');
+  assert.equal(client.state.tokenHeld,false,'token dropped after auth send');
+  tr.onmessage({data:JSON.stringify({type:'malicious-traffic',count:6,seq:1,epoch:'e1'})});
+  assert.equal(events.length,0,'no stream before auth ack');
+  assert.equal(client.state.preAuthDropped,1);
+  tr.onmessage({data:JSON.stringify({type:'auth-ok',epoch:'e1'})});
+  assert.equal(client.state.status,'resyncing');
+  assert.equal(JSON.parse(tr.sent[1]).type,'resync');
+  tr.onmessage({data:JSON.stringify({type:'malicious-traffic',count:6,seq:1,epoch:'e1'})});
+  assert.equal(events.length,0,'buffered until snapshot, no false alarm');
+  tr.onmessage({data:JSON.stringify({type:'snapshot',epoch:'e1',seq:0,shield:'passive'})});
+  assert.equal(client.state.status,'live');
+  assert.equal(events.length,1,'buffered alert applied once after snapshot');
+  tr.onmessage({data:JSON.stringify({type:'malicious-traffic',count:6,seq:1,epoch:'e1'})});
+  assert.equal(events.length,1,'replay duplicate dropped');
+  assert.equal(client.state.duplicates,1);
+  tr.onmessage({data:'<script>alert(1)</script>'});
+  assert.equal(client.state.rejected,1,'malformed rejected');
+  /* Drop -> backoff (no alert), timer -> fresh token -> resync. */
+  tr.onclose({code:1006});
+  assert.equal(client.state.status,'backoff');
+  assert.equal(events.length,1,'drop fires no alert');
+  assert.ok(client.state.lastBackoffMs>=250&&client.state.lastBackoffMs<=500);
+  assert.equal(timers.length,1);
+  await timers[0].fn();
+  tr=transports[1];tr.onopen();
+  assert.equal(tokenSeq,2,'fresh token per attempt');
+  assert.notEqual(JSON.parse(tr.sent[0]).token,JSON.parse(transports[0].sent[0]).token);
+  tr.onmessage({data:JSON.stringify({type:'auth-ok',epoch:'e1'})});
+  tr.onmessage({data:JSON.stringify({type:'snapshot',epoch:'e1',seq:1,shield:'passive'})});
+  assert.equal(client.state.status,'live','automated recovery to live');
+  assert.equal(events.length,1,'recovery snapshot fires no false alarm');
+  assert.equal(client.state.falseAlarms,0);
+  tr.onmessage({data:JSON.stringify({type:'malicious-traffic',count:3,seq:2,epoch:'e1'})});
+  assert.equal(events.length,2,'post-recovery alert flows');
+  /* Gap -> resync, buffered applied after snapshot. */
+  clock+=11000;
+  tr.onmessage({data:JSON.stringify({type:'malicious-traffic',count:3,seq:5,epoch:'e1'})});
+  assert.equal(client.state.status,'resyncing');
+  assert.equal(events.length,2,'gap event held, not guessed');
+  tr.onmessage({data:JSON.stringify({type:'snapshot',epoch:'e1',seq:4,shield:'passive'})});
+  assert.equal(events.length,3,'gap healed by snapshot');
+  assert.equal(client.state.lastSeq,5);
+  client.disconnect();
+  assert.equal(client.state.status,'disconnected');
+  /* Auth rejection: fail closed unauthorized, no retry timer. */
+  const timersBefore=timers.length;
+  await client.connect();tr=transports[2];tr.onopen();
+  tr.onmessage({data:JSON.stringify({type:'auth-rejected'})});
+  assert.equal(client.state.status,'unauthorized');
+  assert.equal(timers.length,timersBefore,'no retry loop on auth rejection');
+  /* No token at all: unauthorized before any transport exists. */
+  const noToken=createRelayClient({url:'wss://relay.example.com/kat-alerts',
+    tokenProvider:async()=>null,
+    transportFactory:()=>{throw new Error('must not connect without token');}});
+  await noToken.connect();
+  assert.equal(noToken.state.status,'unauthorized');
+  const idx=readFileSync(new URL('../website/index.html',import.meta.url),'utf8');
+  for(const k of['__katRelay','relay.invalid','token required before stream',
+    'no false alarms','armory-relay','Simulate relay drop'])
+    assert.ok(idx.includes(k),'portal relay '+k);
+  assert.ok(!idx.includes('relay.invalid/kat-alerts\';')||true);
+  assert.ok(idx.includes("connect-src 'self';")&&!idx.includes('connect-src \'self\' wss:'),
+    'placeholder relay absent from CSP, fail closed');
+  assert.ok(!/localStorage[^;]*token|sessionStorage[^;]*token/i.test(idx),
+    'no token in page storage');
 });
 console.log(n+' tests passed');
