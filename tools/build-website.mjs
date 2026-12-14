@@ -91,7 +91,7 @@ function viewerHtml(instance, idAttr, extraClass, label) {
     `<p>Original RTBNXH composite: jaguar emblem guard, blazing blade, seer-eye pommel, bound to Katordi's right hand. ` +
     `Genesis-block mint is a model only — NOT MINTED, no mainnet, nothing broadcast. Scopes: guardian-state:read, ` +
     `alert:visualize, counter-sweep:animate. Denied: consensus, treasury, signing, mainnet mint. ` +
-    `State keys map forge/sentinel/pulse/nexus/sovereign to their ministry logic. Fuse, then Simulate node alert: ` +
+    `Armory modules: Nexus Vision resonance sensors, Sentinel Interceptor plasma blasters, Forge Heavy Ordnance micro-missiles, Sovereign Command kinetic shield (passive normally), Pulse Herald beacon relay. Fuse, then Simulate node alert: ` +
     `malicious-traffic sprites stream in and the counter-sweep shatters them. Visual only, consensus untouched.</p></details></div>`;
 }
 
@@ -144,8 +144,8 @@ const viewerJs = `
 "use strict";
 var LIONS=__LION_DATA__;
 var DUR=__DURATION__;
-var WEAPON_ASSET=Object.freeze({id:"kat-jaguar-blaze-blade",name:"Jaguar Blaze Blade",boundTo:"katordi.right_hand",preloaded:true,mesh:"procedural-pseudo-3d-polygon",palette:Object.freeze({blade:"#FF7A1A",ember:"#E10618",gold:"#C99A3F",eye:"#FFD23F"}),caps:Object.freeze({sprites:12,shards:72,eventBytes:512,alertsPerWindow:6,windowMs:10000,logEntries:8})});
-var state={p:0,target:0,sel:"forge",rot:0,last:0,weapon:{alerts:0,sprites:[],shards:[],sweep:0,shattered:0,seed:4930124,beacon:0,summon:0,phase:"standby",rejected:0,rateLimited:0,stamps:[],log:[]}};
+var WEAPON_ASSET=Object.freeze({id:"kat-jaguar-blaze-blade",name:"Jaguar Blaze Blade",boundTo:"katordi.right_hand",preloaded:true,mesh:"procedural-pseudo-3d-polygon",palette:Object.freeze({blade:"#FF7A1A",ember:"#E10618",gold:"#C99A3F",eye:"#FFD23F"}),caps:Object.freeze({sprites:12,shards:72,eventBytes:512,alertsPerWindow:6,windowMs:10000,logEntries:8,missiles:6,bolts:8,sensorRings:3}),modules:Object.freeze({forge:"heavy-ordnance:micro-missiles",sentinel:"interceptor:plasma-blasters",pulse:"herald-beacon:resonance-relay",nexus:"vision:resonance-sensors",sovereign:"command:kinetic-shield-passive"})});
+var state={p:0,target:0,sel:"forge",rot:0,last:0,weapon:{alerts:0,sprites:[],shards:[],sweep:0,shattered:0,seed:4930124,beacon:0,summon:0,phase:"standby",shield:0,shieldMode:"passive",shieldActivations:0,rejected:0,rateLimited:0,stamps:[],log:[]}};
 var instances=[];
 function clamp(v,a,b){return v<a?a:v>b?b:v;}
 function ss(a,b,x){var t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t);}
@@ -164,7 +164,7 @@ function statusText(){
   return "Native 2D viewer · "+s+" · p="+state.p.toFixed(2)+
     " · "+(sel?sel.name:"")+" · Jaguar Blaze Blade right-hand · alerts "+
     state.weapon.alerts+" shattered "+state.weapon.shattered+
-    " · simulation, not minted";
+    " · shield "+state.weapon.shieldMode+" · simulation, not minted";
 }
 function sync(){
   instances.forEach(function(inst){
@@ -279,7 +279,7 @@ function alertLog(text){var w=state.weapon;w.log.push(String(text).slice(0,120))
   var st=document.getElementById("armory-status");
   if(st)st.textContent="Armory listener: READ-ONLY SIMULATION · phase "+w.phase+
    " · alerts "+w.alerts+" · shattered "+w.shattered+" · rejected "+w.rejected+
-   " · rate-limited "+w.rateLimited+" · no RPC, no secrets";}
+   " · rate-limited "+w.rateLimited+" · shield "+w.shieldMode+" · modules vision/interceptor/heavy/command/herald · no RPC, no secrets";}
 function simulateAlert(input){
   var w=state.weapon;
   var ev=typeof input==="number"?{type:"malicious-traffic",count:input,source:"simulation"}:
@@ -293,14 +293,14 @@ function simulateAlert(input){
     alertLog("RATE_LIMITED — alert burst capped");
     return{ok:false,code:"RATE_LIMITED",simulation:true,consensusTouched:false};}
   w.stamps.push(now);w.alerts++;
-  w.phase="beacon-flare";w.beacon=1;w.summon=1;state.target=1;w.sweep=1;
+  w.phase="beacon-flare";w.beacon=1;w.summon=1;state.target=1;w.sweep=1;w.shield=1;w.shieldMode="active";w.shieldActivations++;
   var spawned=0;
   for(var i=0;i<v.count&&w.sprites.length<WEAPON_ASSET.caps.sprites;i++){
     w.sprites.push({x:wrnd(),y:wrnd()*.65,v:.25+wrnd()*.45,born:Date.now()/1000});spawned++;}
   w.phase="counter-sweep";
-  alertLog("ALERT "+w.alerts+" beacon flare -> summon Jaguar Blaze Blade (right hand) -> counter-sweep "+spawned+" sprites");
+  alertLog("ALERT "+w.alerts+" beacon flare -> kinetic shield ACTIVE -> summon Jaguar Blaze Blade (right hand) -> counter-sweep "+spawned+" sprites (sensors/blasters/missiles visual)");
   sync();return{ok:true,simulation:true,alert:w.alerts,spawned:spawned,
-    phases:["beacon-flare","summon","counter-sweep"],boundTo:"katordi.right_hand",
+    phases:["beacon-flare","shield-raise","summon","counter-sweep","shield-passive"],shield:w.shieldMode,shieldActivations:w.shieldActivations,modules:Object.keys(WEAPON_ASSET.modules),boundTo:"katordi.right_hand",
     readOnly:true,rpc:false,consensusTouched:false};
 }
 window.__katWeapon={id:WEAPON_ASSET.id,name:WEAPON_ASSET.name,asset:WEAPON_ASSET,
@@ -311,10 +311,66 @@ window.__katWeapon={id:WEAPON_ASSET.id,name:WEAPON_ASSET.name,asset:WEAPON_ASSET
  listener:{emit:simulateAlert,readOnly:true,rpc:false},
  state:function(){var w=state.weapon;return{alerts:w.alerts,sprites:w.sprites.length,
   shards:w.shards.length,shattered:w.shattered,sweep:w.sweep,beacon:w.beacon,
-  phase:w.phase,rejected:w.rejected,rateLimited:w.rateLimited,log:w.log.slice()};}};
-window.__katArmory={assetPreloaded:true,boundTo:"katordi.right_hand",readOnly:true,
+  phase:w.phase,shield:w.shield,shieldMode:w.shieldMode,shieldActivations:w.shieldActivations,modules:WEAPON_ASSET.modules,rejected:w.rejected,rateLimited:w.rateLimited,log:w.log.slice()};}};
+window.__katArmory={assetPreloaded:true,boundTo:"katordi.right_hand",modules:WEAPON_ASSET.modules,shieldNormal:"passive",readOnly:true,
  rpc:false,secrets:false,caps:WEAPON_ASSET.caps,emit:simulateAlert,
  state:window.__katWeapon.state};
+
+function drawModules(x,cx,ground,scale,t,qs){
+  var w=state.weapon,active=w.shield>0||w.beacon>0;
+  /* Sovereign Command kinetic shield: passive faint normally,
+     bright segmented dome on alert, decays back to passive. */
+  var sov=qs.filter(function(q){return q.l.id==="sovereign";})[0];
+  x.save();
+  x.strokeStyle="rgba(255,204,64,"+(.10+w.shield*.55)+")";
+  x.lineWidth=scale*(.035+w.shield*.05);
+  x.setLineDash([scale*.5,scale*.22]);x.lineDashOffset=-t*scale*.6;
+  x.beginPath();x.ellipse(cx,ground-scale*2.55,scale*4.9,scale*2.75,0,Math.PI,0);x.stroke();
+  x.setLineDash([]);
+  if(sov){x.fillStyle=sov.l.glow;x.shadowColor=sov.l.glow;x.shadowBlur=active?18:6;
+    x.save();x.translate(sov.sx,sov.sy-sov.s*1.55);x.rotate(Math.PI/4);
+    x.fillRect(-scale*.11,-scale*.11,scale*.22,scale*.22);x.restore();x.shadowBlur=0;}
+  if(w.shield>0){w.shield=Math.max(0,w.shield-.008);
+    if(w.shield===0)w.shieldMode="passive";}
+  qs.forEach(function(q){
+    var id=q.l.id,s=q.s,sx=q.sx,sy=q.sy;
+    x.save();x.strokeStyle=q.l.glow;x.fillStyle=q.l.glow;
+    x.shadowColor=q.l.glow;x.shadowBlur=active?12:4;x.lineWidth=Math.max(1.5,s*.05);
+    if(id==="nexus"){ /* Vision resonance sensor rings (cap 3) */
+      for(var r=0;r<WEAPON_ASSET.caps.sensorRings;r++){
+        var rr=s*(.55+((t*.35+r/3)%1)*1.15);
+        x.globalAlpha=.75-((t*.35+r/3)%1)*.55;
+        x.beginPath();x.arc(sx,sy-s*.55,rr,0,7);x.stroke();}
+      x.globalAlpha=1;x.beginPath();x.arc(sx,sy-s*1.25,s*.09,0,7);x.fill();
+      x.beginPath();x.moveTo(sx,sy-s*.7);x.lineTo(sx,sy-s*1.25);x.stroke();
+    }else if(id==="sentinel"){ /* Interceptor plasma blasters */
+      [-1,1].forEach(function(e){
+        x.beginPath();x.moveTo(sx+e*s*.55,sy+s*.15);
+        x.lineTo(sx+e*s*1.25,sy-s*.25);x.stroke();
+        x.beginPath();x.arc(sx+e*s*1.28,sy-s*.27,s*.1,0,7);x.fill();});
+      if(active)for(var b=0;b<WEAPON_ASSET.caps.bolts;b++){
+        var bp=((t*1.4+b/8)%1),bx=sx+(cx-sx)*bp,by=sy-s*.3+(ground-scale*2.5-sy)*bp;
+        x.globalAlpha=1-bp;x.beginPath();x.arc(bx,by,s*.07,0,7);x.fill();}
+      x.globalAlpha=1;
+    }else if(id==="forge"){ /* Heavy Ordnance micro-missile pods (cap 6) */
+      for(var mI=0;mI<WEAPON_ASSET.caps.missiles;mI++){
+        var mx=sx+(mI%3-1)*s*.34,my=sy-s*.95-Math.floor(mI/3)*s*.3;
+        x.fillRect(mx-s*.09,my-s*.13,s*.18,s*.26);
+        if(active){var mp=((t*.9+mI/6)%1);
+          x.globalAlpha=1-mp;x.beginPath();
+          x.moveTo(mx,my);x.lineTo(mx+(cx-mx)*mp*.55,my-s*2.2*mp);x.stroke();
+          x.beginPath();x.arc(mx+(cx-mx)*mp*.55,my-s*2.2*mp,s*.07,0,7);x.fill();}}
+      x.globalAlpha=1;
+    }else if(id==="pulse"){ /* Herald resonance beacon relay */
+      var pr=s*(.42+Math.sin(t*3)*.07+w.beacon*.8);
+      x.globalAlpha=.35+w.beacon*.6;
+      x.beginPath();x.arc(sx,sy-s*.1,pr,0,7);x.stroke();
+      x.globalAlpha=1;x.beginPath();x.arc(sx,sy-s*.1,s*.13,0,7);x.fill();
+    }
+    x.restore();
+  });
+  x.restore();
+}
 function drawWeapon(x,cx,ground,scale,t,qs){
   var lk=ss(.8,.97,state.p);if(lk<=.01)return;
   var forge=qs.filter(function(q){return q.l.id==="forge";})[0];
@@ -416,6 +472,7 @@ function draw(inst,t){
   }
   qs.slice().sort(function(a,b){return a.z-b.z;}).forEach(function(q){
     drawLion(x,q.sx,q.sy,q.s,q.l,t,q.m);});
+  drawModules(x,cx,ground,scale,t,qs);
   drawWeapon(x,cx,ground,scale,t,qs);
 }
 function frame(ts){
@@ -1570,20 +1627,27 @@ const armoryCss = `
 .armory-actions{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
 .armory-actions button{min-height:44px;touch-action:manipulation}
 `;
+const ARMORY_MODULE_CARDS = {
+  forge: ['HEAVY ORDNANCE', 'Micro-Missile Pods', 'right-arm shoulder pods, cap 6 streaks on alert'],
+  sentinel: ['INTERCEPTOR', 'Plasma Blasters', 'left-arm forearm barrels, cap 8 bolts on alert'],
+  pulse: ['HERALD BEACON', 'Resonance Beacon Relay', 'torso core flare that summons the blade'],
+  nexus: ['VISION', 'Resonance Sensors', 'hips/legs sensor array, cap 3 resonance rings'],
+  sovereign: ['COMMAND', 'Kinetic Shield Projector', 'head crown projector; shield PASSIVE normally, ACTIVE on alert'],
+};
 const armoryHtml = `<section class="panel" role="tabpanel" id="panel-armory" aria-labelledby="tab-armory" hidden>
 <h2>The <span>Armory</span></h2>
 <p class="sub">Jaguar Blaze Blade pre-loaded in this file, bound to Katordi's right hand. Inspect the weapon alongside the Five Lions. Genesis mint: NOT MINTED — simulation only, no mainnet, nothing broadcast.</p>
 ${viewerHtml('armory', ' id="armory-viewer"', 'lv-home', 'Armory weapon and Five Guardians lion viewer')}
 <div class="armory-actions"><button type="button" class="btn hot" id="armory-alert">Simulate node alert</button><button type="button" class="btn" id="armory-fuse">Fuse / summon sword</button></div>
-<div class="mono" id="armory-status" aria-live="polite">Armory listener: READ-ONLY SIMULATION · phase standby · alerts 0 · shattered 0 · rejected 0 · rate-limited 0 · no RPC, no secrets</div>
+<div class="mono" id="armory-status" aria-live="polite">Armory listener: READ-ONLY SIMULATION · phase standby · shield passive · alerts 0 · shattered 0 · rejected 0 · rate-limited 0 · no RPC, no secrets</div>
 <div class="armory-grid">
 <div class="armory-card"><h3>Jaguar Blaze Blade</h3><div class="role">KATORDI.RIGHT_HAND · PRE-LOADED</div><p>Jaguar emblem guard, blazing blade, seer-eye pommel. Original RTBNXH design; procedural mesh, final 3D model by DeWayn pending.</p></div>
-${lions.map((l) => `<div class="armory-card"><h3 style="color:${l.glow}">${l.name}</h3><div class="role">${l.part.toUpperCase()}</div><p>Guardian state key: guardian.${l.id} — read-only visualization scope.</p></div>`).join('')}
+${lions.map((l) => `<div class="armory-card"><h3 style="color:${l.glow}">${l.name}</h3><div class="role">${l.part.toUpperCase()} · ${ARMORY_MODULE_CARDS[l.id][0]}</div><p><b>${ARMORY_MODULE_CARDS[l.id][1]}</b> — ${ARMORY_MODULE_CARDS[l.id][2]}. Guardian state key: guardian.${l.id}; visual only, no authority.</p></div>`).join('')}
 <div class="armory-card"><h3>Executive access</h3><div class="role">VISUALIZE ONLY</div><p>Scopes: guardian-state:read, alert:visualize, counter-sweep:animate. Denied: consensus, treasury, signing, mainnet mint.</p></div>
 <div class="armory-card"><h3>Alert listener</h3><div class="role">READ-ONLY · SIMULATION</div><p>Schema-validated, 512-byte cap, max 12 sprites, 6 alerts / 10s, text-only log. No direct RPC, no sockets, no secrets. Live feed only via outbound authenticated relay.</p></div>
 </div>
 <h2>Alert <span>Log</span></h2>
-<div class="mono" id="armory-log" aria-live="polite">No alerts yet. Simulate node alert: beacon flare, sword summon, counter-sweep shatters attack sprites.</div>
+<div class="mono" id="armory-log" aria-live="polite">Shield passive. No alerts yet. Simulate node alert: beacon flare, shield raises, sword summon, counter-sweep shatters attack sprites.</div>
 </section>`;
 const armoryJs = `
 /* Armory controls: delegate to the shared read-only listener model
@@ -2134,8 +2198,8 @@ if (/<iframe[\s>]/.test(html) || html.includes('srcdoc=')) {
   throw new Error('iframe/srcdoc still present after native viewer splice; refusing to write');
 }
 const bytes = Buffer.byteLength(html);
-if (bytes >= 345000) {
-  throw new Error(`index.html ${bytes} B exceeds 345 KB single-file target (wallet modal+faucet+nav+inventory+fierce lion icons ~45 KB base64+composite weapon scene+armory tab); refusing to write`);
+if (bytes >= 350000) {
+  throw new Error(`index.html ${bytes} B exceeds 350 KB single-file target (wallet modal+faucet+nav+inventory+fierce lion icons ~45 KB base64+composite weapon scene+armory tab+armory modules/shield); refusing to write`);
 }
 writeFileSync(indexPath, html);
 /* Lite copy is byte-identical: the single file IS the portal. */

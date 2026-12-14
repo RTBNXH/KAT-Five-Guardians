@@ -4,6 +4,29 @@
 // no consensus, treasury, signing, or mainnet authority. Genesis
 // mint below is a deterministic SIMULATION model — nothing is minted,
 // inscribed, or broadcast, and mainnet stays NO-GO pending audit.
+// Armory modules bound to each Guardian rig (original RTBNXH,
+// visual only — no consensus/treasury/signing authority). Mapping:
+// Nexus=Vision, Sentinel=Interceptor, Forge=Heavy Ordnance,
+// Sovereign=Command, Pulse=Herald beacon relay supporting the flare.
+export const ARMORY_MODULES = Object.freeze({
+  forge: Object.freeze({ rig: 'forge', role: 'heavy-ordnance',
+    name: 'Micro-Missile Pods', mount: 'right-arm shoulder pods',
+    cap: 6, visual_only: true, authority: 'none' }),
+  sentinel: Object.freeze({ rig: 'sentinel', role: 'interceptor',
+    name: 'Plasma Blasters', mount: 'left-arm forearm barrels',
+    cap: 8, visual_only: true, authority: 'none' }),
+  pulse: Object.freeze({ rig: 'pulse', role: 'herald-beacon',
+    name: 'Resonance Beacon Relay', mount: 'torso core',
+    cap: 1, visual_only: true, authority: 'none' }),
+  nexus: Object.freeze({ rig: 'nexus', role: 'vision',
+    name: 'Resonance Sensors', mount: 'hips/legs sensor array',
+    cap: 3, visual_only: true, authority: 'none' }),
+  sovereign: Object.freeze({ rig: 'sovereign', role: 'command',
+    name: 'Kinetic Shield Projector', mount: 'head crown projector',
+    cap: 1, visual_only: true, authority: 'none',
+    normal_state: 'passive', alert_state: 'active' }),
+});
+
 export const COMPOSITE_WEAPON = Object.freeze({
   schema: 'kat-composite-weapon/1',
   id: 'kat-jaguar-blaze-blade',
@@ -33,6 +56,7 @@ export const COMPOSITE_WEAPON = Object.freeze({
     nexus: 'guardian.nexus.sorceress.state_proof',
     sovereign: 'guardian.sovereign.monarch.bridge_verdict',
   }),
+  armory_modules: ARMORY_MODULES,
   genesis_mint_model: Object.freeze({
     status: 'NOT_MINTED_SIMULATION',
     network: 'regtest-simulation',
@@ -60,6 +84,19 @@ export function validateCompositeWeapon(m = COMPOSITE_WEAPON) {
   const keys = m.guardian_state_keys || {};
   for (const g of ['forge', 'sentinel', 'pulse', 'nexus', 'sovereign'])
     if (!String(keys[g] || '').startsWith(`guardian.${g}.`)) errors.push(`guardian_state_keys.${g}`);
+  const mods = m.armory_modules || {};
+  const wantRoles = { forge: 'heavy-ordnance', sentinel: 'interceptor',
+    pulse: 'herald-beacon', nexus: 'vision', sovereign: 'command' };
+  for (const g of Object.keys(wantRoles)) {
+    const mod = mods[g] || {};
+    if (mod.rig !== g || mod.role !== wantRoles[g] || !mod.name || !mod.mount ||
+        mod.visual_only !== true || mod.authority !== 'none' ||
+        !Number.isInteger(mod.cap) || mod.cap < 1 || mod.cap > 12)
+      errors.push(`armory_modules.${g}`);
+  }
+  if ((mods.sovereign || {}).normal_state !== 'passive' ||
+      (mods.sovereign || {}).alert_state !== 'active')
+    errors.push('armory_modules.sovereign shield must be passive normal / active alert');
   const gm = m.genesis_mint_model || {};
   if (gm.status !== 'NOT_MINTED_SIMULATION' || gm.mainnet !== false || gm.broadcast !== false)
     errors.push('genesis mint must stay NOT_MINTED_SIMULATION, no mainnet/broadcast');
@@ -87,6 +124,7 @@ export function simulateGenesisMint(m = COMPOSITE_WEAPON) {
 export const ALERT_CAPS = Object.freeze({
   maxSprites: 12, maxShards: 72, maxEventBytes: 512,
   maxAlertsPerWindow: 6, windowMs: 10000, maxLogEntries: 8,
+  maxMissiles: 6, maxBolts: 8, maxSensorRings: 3,
 });
 export function validateAlertEvent(event) {
   if (!event || typeof event !== 'object' || Array.isArray(event))
@@ -112,7 +150,8 @@ export function createNodeEventListener({
   now = () => Date.now(),
 } = {}) {
   const state = { alerts: 0, sprites: [], shattered: 0, sweeps: 0,
-    rejected: 0, rateLimited: 0, phase: 'standby', readOnly: true,
+    rejected: 0, rateLimited: 0, phase: 'standby', shield: 'passive',
+    shieldActivations: 0, modulesActive: [], readOnly: true,
     rpc: false, secrets: false };
   const stamps = [];
   let seed = 0x4b4154;
@@ -133,8 +172,11 @@ export function createNodeEventListener({
       }
       stamps.push(t);
       state.alerts++;
-      // Sequence: beacon flare -> sword summon -> counter-sweep.
+      // Sequence: beacon flare -> shield raise -> sword summon ->
+      // counter-sweep -> shield back to passive. Modules visual only.
       state.phase = 'beacon-flare';
+      state.shield = 'active'; state.shieldActivations++;
+      state.modulesActive = Object.keys(ARMORY_MODULES);
       const spawned = [];
       for (let i = 0; i < v.count && state.sprites.length < maxSprites; i++) {
         const s = { id: `atk-${state.alerts}-${i}`, x: rnd(), y: rnd() * 0.7,
@@ -145,10 +187,14 @@ export function createNodeEventListener({
       state.sweeps++;
       for (const s of state.sprites) if (!s.shattered) { s.shattered = true; state.shattered++; }
       state.sprites = state.sprites.filter((s) => !s.shattered);
-      state.phase = 'standby';
+      state.phase = 'standby'; state.shield = 'passive';
+      state.modulesActive = [];
       return Object.freeze({ ok: true, simulation: true, alert: state.alerts,
         spawned: spawned.length, shattered: spawned.length,
-        sweep: state.sweeps, phases: Object.freeze(['beacon-flare', 'summon', 'counter-sweep']),
+        sweep: state.sweeps, phases: Object.freeze(['beacon-flare', 'shield-raise', 'summon',
+          'counter-sweep', 'shield-passive']),
+        shield: state.shield, shieldActivations: state.shieldActivations,
+        modules: Object.freeze(Object.keys(ARMORY_MODULES)),
         boundTo: 'katordi.right_hand', readOnly: true, rpc: false,
         consensusTouched: false });
     },

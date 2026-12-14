@@ -41,7 +41,7 @@ import{runFaucetStress}from'../tools/faucet-stress.mjs';
 import{runUiNavigationChecks}from'./ui-navigation.mjs';
 import{INVENTORY_CHAINS,createInventoryCoordinator}from'../src/multichain-inventory.js';
 import{runSovereignCrossLayerSimulation}from'../tools/sovereign-cross-layer-simulation.mjs';
-import{COMPOSITE_WEAPON,validateCompositeWeapon,simulateGenesisMint,createNodeEventListener,validateAlertEvent,ALERT_CAPS}from'../src/composite-weapon.js';
+import{COMPOSITE_WEAPON,validateCompositeWeapon,simulateGenesisMint,createNodeEventListener,validateAlertEvent,ALERT_CAPS,ARMORY_MODULES}from'../src/composite-weapon.js';
 let n=0;const t=(name,fn)=>{fn();n++;console.log('ok',name);};
 const ta=async(name,fn)=>{await fn();n++;console.log('ok',name);};
 const healthyObs={ok:true,source:'test',observedAt:1000,lastSuccessfulUpdate:1000,networkId:'regtest'};
@@ -420,7 +420,7 @@ t('website lions native inline viewer (single-file mobile preview)',()=>{
   assert.ok(idx.includes('BEGIN GENERATED NATIVE LION VIEWER JS'),'viewer JS generated');
   assert.ok(idx.includes('BEGIN GENERATED INSCRIPTION NATIVE STATUS PANEL'),'inscription native panel generated');
   assert.ok(idx.includes("frame-src 'none'"),'CSP forbids frames outright');
-  assert.ok(Buffer.byteLength(idx)<345000,'index under 345 KB single-file target (wallet modal+faucet+nav+inventory+fierce lion icons+composite weapon): '+Buffer.byteLength(idx));
+  assert.ok(Buffer.byteLength(idx)<350000,'index under 350 KB single-file target (wallet modal+faucet+nav+inventory+fierce lion icons+composite weapon): '+Buffer.byteLength(idx));
   assert.ok(idx.includes('BEGIN GENERATED KAT EMBLEM BOOT'),'emblem boot generated');
   assert.ok(idx.includes('TAP THE EMBLEM TO ENTER')&&idx.includes('kat-boot-enter'),'tap-to-enter plus fallback');
   assert.equal((idx.match(/--kat-emblem:url\("data:image\/webp;base64,/g)||[]).length,1,'emblem embedded once');
@@ -2075,7 +2075,18 @@ t('composite weapon metadata executive access genesis simulation',()=>{
   const l=createNodeEventListener({now:()=>clock});
   const r=l.emit({type:'malicious-traffic',count:6,source:'simulation'});
   assert.deepEqual([r.spawned,r.shattered,r.consensusTouched],[6,6,false]);
-  assert.deepEqual(r.phases,['beacon-flare','summon','counter-sweep']);
+  assert.deepEqual(r.phases,['beacon-flare','shield-raise','summon','counter-sweep','shield-passive']);
+  assert.equal(ARMORY_MODULES.nexus.role,'vision');
+  assert.equal(ARMORY_MODULES.sentinel.role,'interceptor');
+  assert.equal(ARMORY_MODULES.forge.role,'heavy-ordnance');
+  assert.equal(ARMORY_MODULES.sovereign.role,'command');
+  assert.equal(ARMORY_MODULES.pulse.role,'herald-beacon');
+  assert.ok(Object.values(ARMORY_MODULES).every(m=>m.visual_only&&m.authority==='none'));
+  assert.equal(l.state.shield,'passive','shield passive in normal state');
+  assert.equal(r.shield,'passive');assert.equal(r.shieldActivations,1);
+  const badMod=structuredClone(COMPOSITE_WEAPON);
+  badMod.armory_modules.sovereign.normal_state='active';
+  assert.equal(validateCompositeWeapon(badMod).valid,false,'always-active shield rejected');
   assert.equal(r.readOnly,true);assert.equal(r.rpc,false);
   assert.equal(l.emit({type:'malicious-traffic',count:999}).ok,false,'oversize count rejected');
   assert.equal(l.emit(null).ok,false,'malformed rejected');
@@ -2087,7 +2098,7 @@ t('composite weapon metadata executive access genesis simulation',()=>{
   clock+=10001;
   assert.equal(l.emit({type:'malicious-traffic',count:1}).ok,true,'window resets');
   const idx=readFileSync(new URL('../website/index.html',import.meta.url),'utf8');
-  for(const k of['Jaguar Blaze Blade','katordi.right_hand','data-lv="alert"','Simulate node alert','__katWeapon','NOT MINTED','counter-sweep','panel-armory','__katArmory','beacon-flare','RATE_LIMITED',"connect-src 'self';"])
+  for(const k of['Jaguar Blaze Blade','katordi.right_hand','data-lv="alert"','Simulate node alert','__katWeapon','NOT MINTED','counter-sweep','panel-armory','__katArmory','beacon-flare','RATE_LIMITED',"connect-src 'self';",'Resonance Sensors','Plasma Blasters','Micro-Missile Pods','Kinetic Shield Projector','shield passive','vision:resonance-sensors','command:kinetic-shield-passive'])
     assert.ok(idx.includes(k),'portal weapon '+k);
 });
 console.log(n+' tests passed');

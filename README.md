@@ -86,6 +86,7 @@ re-run `node tools/sovereign-cross-layer-simulation.mjs`. Not pushed.
 - [25-Point Launch Audit 2026-12-14](25-POINT-LAUNCH-AUDIT-2026-12-14.md) — PASS 10 / PARTIAL 12 / FAIL 3; .cat covenant + treasury fee not built; easy gaps fixed.
 - [Composite Weapon 2026-12-14](COMPOSITE-WEAPON-2026-12-14.md) — Jaguar Blaze Blade executive-access metadata, genesis mint simulation only (not minted), right-hand scene + node-alert counter-sweep.
 - [Armory 2026-12-14](ARMORY-2026-12-14.md) — Armory tab, weapon inspect alongside lions, read-only schema-validated alert listener simulation, beacon/summon/counter-sweep, tight CSP `connect-src 'self'`.
+- [Armory Modules 2026-12-14](ARMORY-MODULES-2026-12-14.md) — per-Guardian rig modules: Nexus Vision sensors, Sentinel Interceptor blasters, Forge Heavy micro-missiles, Sovereign Command kinetic shield (passive normal), Pulse Herald beacon; alert beacon/shield-raise/summon/counter-sweep.
 
 ## One-click node starter (separate from the wallet)
 [`node-starter/`](node-starter/README.md) is the downloadable

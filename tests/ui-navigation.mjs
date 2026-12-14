@@ -459,8 +459,24 @@ export async function runUiNavigationChecks(html) {
      && sandbox.__katArmory.caps.sprites===12
      && sandbox.__katArmory.caps.eventBytes===512,
     'armory read-only no-RPC no-secrets caps');
+  ok(sandbox.__katArmory.modules.nexus==='vision:resonance-sensors'
+     && sandbox.__katArmory.modules.sentinel==='interceptor:plasma-blasters'
+     && sandbox.__katArmory.modules.forge==='heavy-ordnance:micro-missiles'
+     && sandbox.__katArmory.modules.sovereign==='command:kinetic-shield-passive'
+     && sandbox.__katArmory.shieldNormal==='passive',
+    'armory modules mapped vision/interceptor/heavy/command, shield passive normal');
+  ok($('panel-armory').textContent.includes('Resonance Sensors')
+     && $('panel-armory').textContent.includes('Plasma Blasters')
+     && $('panel-armory').textContent.includes('Micro-Missile Pods')
+     && $('panel-armory').textContent.includes('Kinetic Shield Projector')
+     && $('panel-armory').textContent.includes('PASSIVE normally'),
+    'armory cards inspect each guardian module');
   const alertsBefore=sandbox.__katWeapon.state().alerts;
+  const shieldBefore=sandbox.__katWeapon.state().shieldActivations;
   $('armory-alert').click();
+  ok(sandbox.__katWeapon.state().shieldMode==='active'
+     && sandbox.__katWeapon.state().shieldActivations===shieldBefore+1,
+    'alert raises kinetic shield, beacon/summon/sweep sequence');
   ok(sandbox.__katWeapon.state().alerts===alertsBefore+1,
     'armory simulate alert fires beacon/summon/sweep');
   ok(sandbox.__katWeapon.state().sprites<=12,'armory sprite cap held');

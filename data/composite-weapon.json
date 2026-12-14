@@ -40,6 +40,55 @@
     "nexus": "guardian.nexus.sorceress.state_proof",
     "sovereign": "guardian.sovereign.monarch.bridge_verdict"
   },
+  "armory_modules": {
+    "forge": {
+      "rig": "forge",
+      "role": "heavy-ordnance",
+      "name": "Micro-Missile Pods",
+      "mount": "right-arm shoulder pods",
+      "cap": 6,
+      "visual_only": true,
+      "authority": "none"
+    },
+    "sentinel": {
+      "rig": "sentinel",
+      "role": "interceptor",
+      "name": "Plasma Blasters",
+      "mount": "left-arm forearm barrels",
+      "cap": 8,
+      "visual_only": true,
+      "authority": "none"
+    },
+    "pulse": {
+      "rig": "pulse",
+      "role": "herald-beacon",
+      "name": "Resonance Beacon Relay",
+      "mount": "torso core",
+      "cap": 1,
+      "visual_only": true,
+      "authority": "none"
+    },
+    "nexus": {
+      "rig": "nexus",
+      "role": "vision",
+      "name": "Resonance Sensors",
+      "mount": "hips/legs sensor array",
+      "cap": 3,
+      "visual_only": true,
+      "authority": "none"
+    },
+    "sovereign": {
+      "rig": "sovereign",
+      "role": "command",
+      "name": "Kinetic Shield Projector",
+      "mount": "head crown projector",
+      "cap": 1,
+      "visual_only": true,
+      "authority": "none",
+      "normal_state": "passive",
+      "alert_state": "active"
+    }
+  },
   "genesis_mint_model": {
     "status": "NOT_MINTED_SIMULATION",
     "network": "regtest-simulation",
