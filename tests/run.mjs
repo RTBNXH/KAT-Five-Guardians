@@ -423,7 +423,7 @@ t('website lions native inline viewer (single-file mobile preview)',()=>{
   assert.ok(idx.includes('BEGIN GENERATED NATIVE LION VIEWER JS'),'viewer JS generated');
   assert.ok(idx.includes('BEGIN GENERATED INSCRIPTION NATIVE STATUS PANEL'),'inscription native panel generated');
   assert.ok(idx.includes("frame-src 'none'"),'CSP forbids frames outright');
-  assert.ok(Buffer.byteLength(idx)<368500,'index under 368.5 KB single-file target (wallet modal+connected pill/dropdown+faucet+nav+inventory+fierce lion icons+composite weapon+relay hardening+downloads): '+Buffer.byteLength(idx));
+  assert.ok(Buffer.byteLength(idx)<374000,'index under 374 KB single-file target (wallet modal+connected pill/dropdown+faucet+nav+inventory+fierce lion icons+composite weapon+relay hardening+downloads+embedded wallet drawer): '+Buffer.byteLength(idx));
   assert.ok(idx.includes('BEGIN GENERATED KAT EMBLEM BOOT'),'emblem boot generated');
   assert.ok(idx.includes('BEGIN GENERATED DOWNLOADS')&&idx.includes('id="downloads"')&&idx.includes('id="downloads-link"'),'downloads section + More link generated');
   assert.ok(idx.includes('https://github.com/RTBNXH/KATORDINALS-WALLET/releases')&&idx.includes('Release page'),'downloads link Release page, no fake direct binary');

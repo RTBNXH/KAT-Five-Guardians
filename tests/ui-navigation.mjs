@@ -534,5 +534,20 @@ export async function runUiNavigationChecks(html) {
   ok(/touch-action:manipulation/.test(html),
     'tap targets manipulation (no double-tap delay)');
 
+  /* Embedded wallet drawer: hidden on launch, More-click opens, tabs +
+     cardinal-protection badge, simulation-labelled confirmation. */
+  ok(html.includes('id="kw-drawer" hidden') && html.includes('id="kw-drawer-link"'),
+    'wallet drawer hidden on launch, More link present');
+  ok(html.includes('Cardinal UTXOs Protected — 0 Inscriptions at Risk'),
+    'drawer cardinal-protection badge');
+  ok(sandbox.__katDrawer && sandbox.__katDrawer.isOpen()===false,
+    'drawer closed at launch');
+  $('kw-drawer-link').click();
+  ok(sandbox.__katDrawer.isOpen()===true,'drawer opens from More');
+  ok($('kw-drawer-pill').textContent.includes('UNKNOWN'),
+    'drawer pill honest UNKNOWN balance');
+  $('kw-drawer-close').click();
+  ok(sandbox.__katDrawer.isOpen()===false,'drawer closes');
+
   return checks;
 }
