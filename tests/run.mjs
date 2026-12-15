@@ -423,7 +423,7 @@ t('website lions native inline viewer (single-file mobile preview)',()=>{
   assert.ok(idx.includes('BEGIN GENERATED NATIVE LION VIEWER JS'),'viewer JS generated');
   assert.ok(idx.includes('BEGIN GENERATED INSCRIPTION NATIVE STATUS PANEL'),'inscription native panel generated');
   assert.ok(idx.includes("frame-src 'none'"),'CSP forbids frames outright');
-  assert.ok(Buffer.byteLength(idx)<374000,'index under 374 KB single-file target (wallet modal+connected pill/dropdown+faucet+nav+inventory+fierce lion icons+composite weapon+relay hardening+downloads+embedded wallet drawer): '+Buffer.byteLength(idx));
+  assert.ok(Buffer.byteLength(idx)<378000,'index under 378 KB single-file target (wallet modal+connected pill/dropdown+faucet+nav+inventory+fierce lion icons+composite weapon+relay hardening+downloads+embedded wallet drawer+desktop connect): '+Buffer.byteLength(idx));
   assert.ok(idx.includes('BEGIN GENERATED KAT EMBLEM BOOT'),'emblem boot generated');
   assert.ok(idx.includes('BEGIN GENERATED DOWNLOADS')&&idx.includes('id="downloads"')&&idx.includes('id="downloads-link"'),'downloads section + More link generated');
   assert.ok(idx.includes('https://github.com/RTBNXH/KATORDINALS-WALLET/releases')&&idx.includes('Release page'),'downloads link Release page, no fake direct binary');
@@ -1493,6 +1493,10 @@ await ta('portal KATORDINALS WALLET wiring fail-closed (DOM stub)',async()=>{
     idx.includes('isKatordinalsWallet')&&idx.includes('__katordinalsPresent')&&
     idx.includes('katordinals#initialized')&&idx.includes('Install or sideload'),
     'cat/katordinals provider + presence flag/event + install hint');
+  assert.ok(idx.includes('data-kw-choice="desktop"')&&idx.includes('katordinals://connect?origin=')&&
+    idx.includes('http://127.0.0.1:17331/callback?nonce=')&&idx.includes('kw-desktop-code')&&
+    idx.includes('DESKTOP_MISMATCH')&&idx.includes('DESKTOP_EXPIRED'),
+    'desktop deep-link + loopback callback + paste-code fallback, nonce/origin/expiry checked');
   assert.ok(!idx.includes('kat_sign'+'Message')&&
     !idx.includes('kat_sign'+'Transaction'),'kat_signPsbt only in portal');
   assert.ok(!idx.includes('Wallet connection: UNAVAILABLE / NOT_AUTHORIZED'),

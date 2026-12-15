@@ -544,8 +544,8 @@ export async function runUiNavigationChecks(html) {
     'drawer closed at launch');
   $('kw-drawer-link').click();
   ok(sandbox.__katDrawer.isOpen()===true,'drawer opens from More');
-  ok($('kw-drawer-pill').textContent.includes('UNKNOWN'),
-    'drawer pill honest UNKNOWN balance');
+  ok($('kw-drawer-pill').textContent.includes('0.00000000 KAT testnet'),
+    'drawer pill 0 KAT starting balance');
   $('kw-drawer-close').click();
   ok(sandbox.__katDrawer.isOpen()===false,'drawer closes');
 
