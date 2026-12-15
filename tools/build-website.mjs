@@ -1917,7 +1917,7 @@ function attachListeners(p){if(listening||!p||typeof p.on!=="function")return;
  p.on("networkChanged",function(n){onNetworkChanged(n,false);});}
 async function refreshNet(p){try{if(p&&typeof p.getNetwork==="function")net=await p.getNetwork();}catch(e){}
  renderPill();}
-async function autoReconnect(){var p=provider();if(!p)return;
+async function autoReconnect(){if(connecting||account)return;var p=provider();if(!p)return;
  attachListeners(p);
  if(connectBtn&&!account)connectBtn.textContent="Checking…";
  try{var list=typeof p.getAccounts==="function"?await p.getAccounts():[];
@@ -2003,7 +2003,7 @@ if(connectBtn)connectBtn.addEventListener("click",function(){
  if(account&&mode==="extension"&&pop){pop.hidden=!pop.hidden;renderPill();}
  else openModal();});
 if(document.addEventListener)document.addEventListener("click",function(e){
- if(pop&&!pop.hidden&&e.target!==connectBtn&&!pop.contains(e.target))pop.hidden=true;});
+ if(pop&&!pop.hidden&&!(connectBtn&&connectBtn.contains&&connectBtn.contains(e.target))&&!pop.contains(e.target))pop.hidden=true;});
 document.querySelectorAll("[data-kw-pop]").forEach(function(b){
  b.addEventListener("click",async function(){
   var v=b.getAttribute("data-kw-pop"),note=$("kw-pop-note");
@@ -2042,6 +2042,9 @@ async function connectExt(){if(connecting){
  var o=origin(),c=chain();if(!c||!o)return;
  if(!present()){out(absent());return;}
  connecting=true;
+ if(connectBtn)connectBtn.textContent="Connecting…";
+ toast("Approve in the KATORDINALS WALLET popup window");
+ out("Connecting — approve in the KATORDINALS WALLET popup window. If no window opened, click the extension icon.");
  try{var p=provider();
   if(!p&&typeof window.__katordinalsConnect==="function"){
    await withTimeout(window.__katordinalsConnect([c]),125000);p=provider();}
@@ -2070,7 +2073,7 @@ Account: "+trunc(account)+"
 Origin: "+o+"
 Balance: UNKNOWN — no gateway connected.");
   toast("Connected "+trunc(account));
- }catch(e){account=null;renderPill();var code=errCode(e);
+ }catch(e){account=null;mode=null;renderPill();var code=errCode(e);
   setState(code==="LOCKED"||code==="WALLET_LOCKED"?"LOCKED":"UNAUTHORIZED");
   out(code+" / "+wstate.state+" — connection failed closed, no traces.");
  }finally{connecting=false;}}
@@ -2116,6 +2119,10 @@ var actions={ext:connectExt,sign:sign,wc:proposeWc,approve:approveWc,reject:reje
 document.querySelectorAll("[data-kw]").forEach(b=>{
  b.addEventListener("click",()=>{var f=actions[b.getAttribute("data-kw")];
   if(f)f();});});
+autoReconnect();
+(function(){if(typeof setInterval!=="function")return;var tries=0;var iv=setInterval(function(){tries++;
+ if(account||tries>=10){clearInterval(iv);return;}
+ if(present())autoReconnect();},600);})();
 window.__katWallet={chains:CHAINS.slice(),relay:"RELAY_NOT_CONFIGURED",
  state:()=>wstate,syncBreak:()=>window.__katTreasurySyncBreak||null,
  providerDetected:()=>!!provider(),extensionPresent:present,mode:()=>mode,
