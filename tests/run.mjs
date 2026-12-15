@@ -426,9 +426,9 @@ t('website lions native inline viewer (single-file mobile preview)',()=>{
   assert.ok(Buffer.byteLength(idx)<378000,'index under 378 KB single-file target (wallet modal+connected pill/dropdown+faucet+nav+inventory+fierce lion icons+composite weapon+relay hardening+downloads+embedded wallet drawer+desktop connect): '+Buffer.byteLength(idx));
   assert.ok(idx.includes('BEGIN GENERATED KAT EMBLEM BOOT'),'emblem boot generated');
   assert.ok(idx.includes('BEGIN GENERATED DOWNLOADS')&&idx.includes('id="downloads"')&&idx.includes('id="downloads-link"'),'downloads section + More link generated');
-  assert.ok(idx.includes('https://github.com/RTBNXH/KATORDINALS-WALLET/releases')&&idx.includes('Release page'),'downloads link Release page, no fake direct binary');
-  assert.ok(!/releases\/download\//.test(idx),'no direct release-asset links until assets uploaded');
-  for(const frag of['4411266f','5bf420e6','fcf59708','Pre-audit, testnet/regtest only','SmartScreen','debug APK','tree/main/desktop','tree/main/android','tree/main/browser-extension','desktop/RELEASE-MANIFEST.md','android/RELEASE-MANIFEST.md'])
+  assert.ok(idx.includes('https://github.com/RTBNXH/KATORDINALS-WALLET/releases/download/v0.4.3/katordinals-wallet-0.4.3-windows.zip')&&idx.includes('https://github.com/RTBNXH/KATORDINALS-WALLET/releases/download/v0.4.3/katordinals-wallet-extension-v0.4.2.zip')&&idx.includes('https://github.com/RTBNXH/KATORDINALS-WALLET/releases/download/v0.4.3/katordinals-wallet-0.4.0-debug.apk'),'downloads direct v0.4.3 release links');
+  assert.ok(!idx.includes('4411266f'),'stale v0.4.0 exe hash removed');
+  for(const frag of['d4d2d0b7','26958374','5bf420e6','fcf59708','Pre-audit, testnet/regtest only','SmartScreen','debug APK','tree/main/desktop','tree/main/android','tree/main/browser-extension','desktop/RELEASE-MANIFEST.md','android/RELEASE-MANIFEST.md'])
     assert.ok(idx.includes(frag),'downloads includes '+frag);
   assert.ok(idx.includes('TAP THE EMBLEM TO ENTER')&&idx.includes('kat-boot-enter'),'tap-to-enter plus fallback');
   assert.equal((idx.match(/--kat-emblem:url\("data:image\/webp;base64,/g)||[]).length,1,'emblem embedded once');
