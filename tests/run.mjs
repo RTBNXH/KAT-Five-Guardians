@@ -1504,10 +1504,10 @@ await ta('portal KATORDINALS WALLET wiring fail-closed (DOM stub)',async()=>{
   for(const frag of['kw-pop','Copy Address','View on Explorer','Connected to',
     'Switch Address Format','Verify Ownership','kw-toast','kw-banner',
     'SIMULATION — dev only','accountsChanged','networkChanged',
-    'requestAccounts','Wallet disconnected','Network mismatch'])
+    'requestAccounts','Wallet disconnected','Network rejected'])
     assert.ok(idx.includes(frag),'connected-state layer: '+frag);
   const script=idx.match(/BEGIN GENERATED KATORDINALS WALLET JS[\s\S]*?<script>([\s\S]*?)<\/script>/)[1];
-  const mk=(attrs={})=>({hidden:true,textContent:'',value:'kat:regtest',
+  const mk=(attrs={})=>({hidden:true,textContent:'',value:'kat:testnet',
     _l:{},_a:attrs,addEventListener(ev,fn){this._l[ev]=fn;},
     getAttribute(k){return this._a[k];},click(){return this._l.click&&this._l.click();}});
   const els={};for(const id of['kw','kw-status','kw-prompt','kw-approve','kw-chain','hm-connect'])els[id]=mk();
@@ -1521,7 +1521,10 @@ await ta('portal KATORDINALS WALLET wiring fail-closed (DOM stub)',async()=>{
     _l:{},addEventListener(ev,fn){this._l[ev]=fn;}};
   vm.createContext(sandbox);vm.runInContext(script,sandbox);
   const W=sandbox.window.__katWallet;
-  assert.deepEqual(W.chains,['kat:regtest','kat:testnet']);
+  assert.deepEqual(W.chains,['kat:testnet'],'portal locked to KAT Testnet only');
+  assert.ok(idx.includes('id="kw-testnet-banner"')&&idx.includes('TESTNET · KAT Testnet (kat:testnet) locked'),'visible TESTNET banner');
+  assert.ok(idx.includes('<option value="kat:testnet" selected>')&&!idx.includes('<option value="kat:regtest"')&&!idx.includes('<option value="kat:mainnet"'),'chain select only kat:testnet default');
+  assert.ok(idx.includes('tkat1testweb')&&!idx.includes('"kat1testweb"'),'web ephemeral account tkat1 prefix');
   assert.equal(W.relay,'RELAY_NOT_CONFIGURED');
   assert.equal(W.providerDetected(),false);
   assert.equal(W.extensionPresent(),false,'absent extension detected as absent');
@@ -1540,7 +1543,7 @@ await ta('portal KATORDINALS WALLET wiring fail-closed (DOM stub)',async()=>{
   assert.equal(calls.length,0,'absent extension sends no request');
   btns[2].click();
   assert.ok(els['kw-prompt'].textContent.includes('RELAY_NOT_CONFIGURED'));
-  assert.ok(els['kw-prompt'].textContent.includes('Chains: kat:regtest'));
+  assert.ok(els['kw-prompt'].textContent.includes('Chains: kat:testnet'));
   assert.ok(els['kw-prompt'].textContent.includes('kat_signPsbt'));
   assert.ok(!els['kw-prompt'].textContent.includes('personal_sign'),
     'kat_signPsbt only, no personal_sign');
@@ -1559,6 +1562,9 @@ await ta('portal KATORDINALS WALLET wiring fail-closed (DOM stub)',async()=>{
   assert.equal(W.syncBreak().treasuryView,'STASIS_LOCKED');
   assert.equal(sandbox.window.__katTreasurySyncBreak.reason,'MAINNET_ATTEMPT');
   els['kw-chain'].value='kat:regtest';
+  btns[1].click();await new Promise(r=>setImmediate(r));
+  assert.ok(els['kw-status'].textContent.includes('MAINNET_REJECTED'),'regtest also rejected: portal locked testnet');
+  els['kw-chain'].value='kat:testnet';
   sandbox.window.__katordinalsPresent=true;
   sandbox.window._l['katordinals#initialized']();
   assert.equal(W.extensionPresent(),true,'presence flag detected');
@@ -1569,12 +1575,12 @@ await ta('portal KATORDINALS WALLET wiring fail-closed (DOM stub)',async()=>{
   sandbox.window.cat={isKatordinalsWallet:true,
     request:async(method,params)=>{calls.push([method,params]);
       if(method==='kat_lockStatus')return{locked:false};
-      if(method==='kat_getAccounts')return{accounts:['kat1regtestaccount000']};
+      if(method==='kat_getAccounts')return{accounts:['tkat1testnetaccount000']};
       if(method==='kat_signPsbt')return{status:'PENDING_USER_CONFIRMATION',requestId:'req-1'};
       throw new Error('WALLET_UNKNOWN_METHOD');}};
   assert.equal(W.providerDetected(),true,'window.cat provider detected');
   btns[0].click();await new Promise(r=>setImmediate(r));await new Promise(r=>setImmediate(r));
-  assert.deepEqual(connectCalls,[['kat:regtest']],
+  assert.deepEqual(connectCalls,[['kat:testnet']],
     'present extension connects via __katordinalsConnect');
   assert.ok(els['kw-status'].textContent.includes('Connected (request-only)'),els['kw-status'].textContent);
   btns[1].click();await new Promise(r=>setImmediate(r));await new Promise(r=>setImmediate(r));
@@ -1583,12 +1589,12 @@ await ta('portal KATORDINALS WALLET wiring fail-closed (DOM stub)',async()=>{
   assert.deepEqual(Object.keys(sign[1]),['packet'],'structured packet only');
   const pkt=sign[1].packet;
   assert.equal(pkt.version,1);
-  assert.equal(pkt.chainId,'kat-regtest','canonical vault chain id');
+  assert.equal(pkt.chainId,'kat-testnet','canonical vault chain id');
   assert.equal(pkt.inputs.length,1);
   assert.ok(/^[0-9a-f]{64}$/.test(pkt.inputs[0].txid),'input txid 64hex');
   assert.equal(pkt.inputs[0].vout,0);
   assert.equal(pkt.inputs[0].amountSat,10000);
-  assert.deepEqual(pkt.outputs,[{address:'kat1regtestaccount000',amountSat:9500}]);
+  assert.deepEqual(pkt.outputs,[{address:'tkat1testnetaccount000',amountSat:9500}]);
   assert.equal(pkt.feeSat,500);
   assert.equal(pkt.inputs[0].amountSat,
     pkt.outputs[0].amountSat+pkt.feeSat,'packet amounts balance');
