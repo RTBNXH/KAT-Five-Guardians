@@ -1817,15 +1817,15 @@ const walletHtml = `<div id="kw-testnet-banner" role="note">TESTNET · KAT Testn
 <div class="kw-modal-card"><h3 id="kw-modal-title">Connect Wallet</h3>
 <p>Choose how to connect. KAT Testnet only (tkat1…), no mainnet, no real funds. Never enter a seed phrase.</p>
 <button type="button" class="btn hot kw-choice" data-kw-choice="ext">Browser extension (window.cat) — keys in extension vault</button>
-<button type="button" class="btn kw-choice" data-kw-choice="desktop">Desktop wallet app — approve in KATORDINALS desktop</button>
-<div id="kw-desktop" hidden><p id="kw-desktop-status" aria-live="polite">Opening desktop wallet… approve there, keep it open.</p><label style="display:block;margin:8px 0">No auto-connect? Paste the code from the desktop app:<textarea id="kw-desktop-code" rows="3" style="width:100%;margin-top:6px;background:#0a0a0a;color:#fff;border:1px solid #333;border-radius:10px;padding:8px;font-family:monospace;font-size:11px" placeholder="Paste desktop connect code"></textarea></label><button type="button" class="btn hot" data-kw-choice="desktop-code">Connect with code</button></div>
-<button type="button" class="btn kw-choice" data-kw-choice="web">Built-in web wallet — ephemeral, no keys here, no signing</button>
+<button type="button" class="btn kw-choice" data-kw-choice="desktop">Desktop wallet app — approve there</button>
+<div id="kw-desktop" hidden><p id="kw-desktop-status" aria-live="polite">Opening desktop wallet… approve there.</p><label style="display:block;margin:8px 0">Paste the code from the desktop app:<textarea id="kw-desktop-code" rows="3" style="width:100%;margin-top:6px;background:#0a0a0a;color:#fff;border:1px solid #333;border-radius:10px;padding:8px;font-family:monospace;font-size:11px" placeholder="Paste desktop connect code"></textarea></label><button type="button" class="btn hot" data-kw-choice="desktop-code">Connect with code</button></div>
+<button type="button" class="btn kw-choice" data-kw-choice="web">Built-in web wallet — ephemeral, no signing</button>
 <div id="kw-modal-status" aria-live="polite"></div>
 <div class="kw-row"><button type="button" class="btn" data-kw-choice="close">Cancel</button></div>
 </div></div>
 <section id="kw" hidden aria-label="KATORDINALS WALLET connect">
 <h3>KATORDINALS WALLET</h3>
-<p>Request-only; keys in vault, never here. Never enter a seed phrase.</p>
+<p>Request-only; keys stay in vault. Never enter a seed phrase.</p>
 <div class="kw-row"><label>Chain <select id="kw-chain" aria-label="Wallet chain (locked to KAT Testnet)"><option value="kat:testnet" selected>kat:testnet — KAT Testnet (locked)</option></select></label><span class="kw-badge">TESTNET</span>
 <button type="button" class="btn hot" data-kw="ext">Connect extension</button>
 <button type="button" class="btn" data-kw="sign">Request signature</button>
@@ -1839,7 +1839,7 @@ const walletHtml = `<div id="kw-testnet-banner" role="note">TESTNET · KAT Testn
 <p id="kw-pop-addr" class="kw-mono"></p>
 <button type="button" data-kw-pop="copy">Copy Address</button>
 <button type="button" data-kw-pop="explorer">View on Explorer</button>
-<div class="kw-pop-row"><span>Balance</span><b>0.00000000 KAT testnet</b></div><p style="font-size:11px;color:#a3a3a3;margin:4px 0">Starting balance — gateway not connected, no amount beyond zero claimed.</p>
+<div class="kw-pop-row"><span>Balance</span><b>0.00000000 KAT testnet</b></div><p style="font-size:11px;color:#a3a3a3;margin:4px 0">Starting balance — gateway not connected.</p>
 <div class="kw-pop-row"><span>Collectibles</span><b>UNKNOWN</b></div>
 <div class="kw-pop-row"><span>Tokens</span><b>UNKNOWN</b></div>
 <div class="kw-pop-row"><span>Connected to</span><b>8IE8IE Engine</b></div>
@@ -1850,14 +1850,14 @@ const walletHtml = `<div id="kw-testnet-banner" role="note">TESTNET · KAT Testn
 </div>
 <div id="kw-banner" hidden role="alert"></div>
 <div id="kw-toast" hidden aria-live="polite"></div>
-<div id="kw-sim" hidden><b>SIMULATION — dev only.</b> UI events only; cannot connect or sign.
+<div id="kw-sim" hidden><b>SIMULATION — dev only.</b> Cannot connect or sign.
 <div><button type="button" data-kw-sim="switch">Simulate account switch</button><button type="button" data-kw-sim="network">Simulate network change</button><button type="button" data-kw-sim="disconnect">Simulate disconnect</button></div></div>
 `;
 const walletJs = `
 /* KATORDINALS WALLET portal wiring: request-only, fail closed. */
 (function(){
 "use strict";
-var CHAINS=["kat:testnet"],sessions=new Map(),pending=null,account=null,mode=null,connecting=false,webTimer=null,net="testnet",listening=false,toastTimer=null,
+var CHAINS=["kat:testnet"],sessions=new Map(),pending=null,account=null,mode=null,connecting=false,webTimer=null,net="testnet",listening=false,toastTimer=null,noAuto=false,
 wstate=Object.freeze({state:"UNAUTHORIZED",authorized:false});
 function setState(st){wstate=Object.freeze({state:st,authorized:st==="AUTHORIZED"});return wstate;}
 function syncBreak(reason){window.__katTreasurySyncBreak=Object.freeze(
@@ -1902,7 +1902,7 @@ function renderPill(){checkBanner();if(!connectBtn)return;
 function clearSession(msg){account=null;mode=null;net="testnet";setState("UNAUTHORIZED");
  renderPill();if(msg)toast(msg);}
 function onAccountsChanged(list,simulated){
- if(!Array.isArray(list)||!list.length){clearSession(simulated?
+ if(!Array.isArray(list)||!list.length){noAuto=true;clearSession(simulated?
   "SIMULATION: wallet disconnected":"Wallet disconnected");
   out("Wallet disconnected. Session cleared.");return;}
  var next=list[0];
@@ -1920,7 +1920,7 @@ function attachListeners(p){if(listening||!p||typeof p.on!=="function")return;
  p.on("networkChanged",function(n){onNetworkChanged(n,false);});}
 async function refreshNet(p){try{if(p&&typeof p.getNetwork==="function"){var n=await withTimeout(p.getNetwork(),8000);if(n!=="testnet"){onNetworkChanged(n,false);return;}net="testnet";}}catch(e){}
  renderPill();}
-async function autoReconnect(){if(connecting||account)return;var p=provider();if(!p)return;
+async function autoReconnect(){if(noAuto||connecting||account)return;var p=provider();if(!p)return;
  attachListeners(p);
  if(connectBtn&&!account)connectBtn.textContent="Checking…";
  try{var list=typeof p.getAccounts==="function"?await withTimeout(p.getAccounts(),8000):[];
@@ -1931,10 +1931,14 @@ async function autoReconnect(){if(connecting||account)return;var p=provider();if
    return;}
  }catch(e){}
  if(!account&&connectBtn)connectBtn.textContent="Connect";}
-async function disconnectWallet(){if(mode==="desktop"){clearSession("Wallet disconnected");out("Disconnected. Desktop session cleared here.");return;}var p=provider();
- try{if(p&&typeof p.disconnect==="function")await p.disconnect();}catch(e){}
+async function disconnectWallet(){noAuto=true;
+ if(mode==="desktop"){deskPending=null;if(deskTimer)clearInterval(deskTimer);
+  clearSession("Wallet disconnected");out("Disconnected. Desktop session cleared.");return;}
+ var p=provider(),ok=false;
+ try{if(p&&typeof p.disconnect==="function"){await p.disconnect();ok=true;}}catch(e){}
  clearSession("Wallet disconnected");
- out("Disconnected. Site session revoked in the extension.");}
+ out(ok?"Disconnected. Site revoked. Reconnect needs fresh approval.":
+  "Disconnected here. Extension revoke failed — disconnect in extension Settings > Connected sites.");}
 function showPrompt(t,approve){promptEl.textContent=t;promptEl.hidden=false;
  if(approveRow)approveRow.hidden=!approve;}
 function origin(){var l=window.location;
@@ -1949,7 +1953,7 @@ function present(){return window.__katordinalsPresent===true||
  typeof window.__katordinalsConnect==="function"||!!provider();}
 function absent(){account=null;setState("UNAUTHORIZED");
  return "WALLET_UNAVAILABLE / UNAUTHORIZED — not detected. "+
-  "Install or sideload KATORDINALS WALLET, then reload. Fail closed.";}
+  "Install or sideload KATORDINALS WALLET, reload. Fail closed.";}
 function chain(){var c=chainEl.value||"kat:testnet";
  if(CHAINS.indexOf(c)<0){syncBreak("MAINNET_ATTEMPT");out("MAINNET_REJECTED — chain not allowlisted: "+String(c)+
   "\\nPortal locked to kat:testnet only. No request was sent.");return null;}
@@ -1964,7 +1968,7 @@ function detect(){out(provider()?"Provider detected (authorized). Request-only."
 if(typeof window.addEventListener==="function"){
  window.addEventListener("katordinals#initialized",detect);
  window.addEventListener("katordinals#lockChanged",function(){
-  clearSession("Wallet disconnected");
+  noAuto=true;clearSession("Wallet disconnected");
   setState("LOCKED");
   out("WALLET_LOCKED — account cleared; unlock, then reconnect.");});
  window.addEventListener("katordinals#initialized",function(){detect();autoReconnect();});}
@@ -1981,7 +1985,7 @@ function openModal(){if(!modal){panel.hidden=false;detect();return;}
  if(modalStatus)modalStatus.textContent=bad?
   "SPOOFED_PROVIDER / UNAUTHORIZED — window.cat failed verification. Extension option disabled, fail closed.":
   here?"Extension detected (window.cat). Presence is not authorization.":
-  "Extension not detected. Install or sideload, then reload — or use web wallet.";
+  "Not detected. Install or sideload, then reload — or use web wallet.";
  modal.hidden=false;
  var first=document.querySelector?document.querySelector('[data-kw-choice="web"]'):null;
  if(here&&extChoice)extChoice.focus();else if(first)first.focus();}
@@ -1999,9 +2003,9 @@ function applyDesktopResult(r){
  account=r.account;mode="desktop";net=r.network;setState("AUTHORIZED");
  deskPending=null;if(deskTimer)clearInterval(deskTimer);
  closeModal();panel.hidden=false;renderPill();
- out("Connected via desktop wallet on "+r.chain+"\nAccount: "+trunc(account)+"\nOrigin: "+r.origin+"\nBalance: 0.00000000 KAT testnet (starting balance — gateway not connected).");
+ out("Connected via desktop wallet on "+r.chain+"\nAccount: "+trunc(account)+"\nOrigin: "+r.origin+"\nBalance: 0 KAT testnet (starting, gateway not connected).");
  toast("Connected "+trunc(account));}
-function chooseDesktop(){var c=chain(),o=origin();if(!c||!o)return;
+function chooseDesktop(){noAuto=false;var c=chain(),o=origin();if(!c||!o)return;
  if(o!=="https://8ie8ieengine.xyz"&&o!=="https://rtbnxh.github.io"){
   var ms=$("kw-modal-status");if(ms)ms.textContent="Desktop connect only from 8ie8ieengine.xyz or rtbnxh.github.io — fail closed.";return;}
  clearWebTimer();
@@ -2019,7 +2023,7 @@ function chooseDesktop(){var c=chain(),o=origin();if(!c||!o)return;
 function chooseDesktopCode(){var ta=$("kw-desktop-code");
  try{applyDesktopResult(JSON.parse(b64urlDecode((ta&&ta.value||"").trim())));}
  catch(e){var st=$("kw-desktop-status");if(st)st.textContent=errCode(e)+" — code rejected, fail closed. Check it matches this request and has not expired.";}}
-function chooseWeb(){var c=chain();if(!c)return;closeModal();panel.hidden=false;
+function chooseWeb(){noAuto=false;var c=chain();if(!c)return;closeModal();panel.hidden=false;
  clearWebTimer();mode="web";net="testnet";account="tkat1testweb"+nonce().slice(0,12);setState("UNAUTHORIZED");
  if(typeof setTimeout==="function")webTimer=setTimeout(function(){
   if(mode!=="web")return;account=null;mode=null;setState("UNAUTHORIZED");
@@ -2050,9 +2054,9 @@ document.querySelectorAll("[data-kw-pop]").forEach(function(b){
    var tab=$("tab-explorer");if(tab)tab.click();
    toast("Explorer — 0 KAT starting balance until gateway connects");}
   else if(v==="format"){if(note){note.hidden=false;
-   note.textContent="Current: Taproot (P2TR). Native SegWit / Nested SegWit / Legacy are unavailable for KAT until derivation and signing are audited.";}}
+   note.textContent="Current: Taproot (P2TR). Other formats unavailable until audited.";}}
   else if(v==="verify"){if(note){note.hidden=false;
-   note.textContent="Verify Ownership is locked: message signing (signMessage) is disabled by design as a blind-signing risk until external audit. No signature was requested.";}}
+   note.textContent="Verify Ownership locked: message signing disabled until audit. Nothing requested.";}}
   else if(v==="disconnect"){if(pop)pop.hidden=true;disconnectWallet();}
  });});
 if(chainEl&&chainEl.addEventListener)chainEl.addEventListener("change",checkBanner);
@@ -2072,14 +2076,14 @@ if(chainEl&&chainEl.addEventListener)chainEl.addEventListener("change",checkBann
    else if(v==="switch")onAccountsChanged([account.slice(0,-4)+"sim1"],true);
    else if(v==="network")onNetworkChanged("mainnet-address-only",true);
   });});})();
-async function connectExt(){if(connecting){
+async function connectExt(){noAuto=false;if(connecting){
   out("WALLET_CONNECT_PENDING");return;}
  var o=origin(),c=chain();if(!c||!o)return;
  if(!present()){out(absent());return;}
  connecting=true;
  if(connectBtn)connectBtn.textContent="Connecting…";
- toast("Approve in the KATORDINALS WALLET popup window");
- out("Connecting — approve in the KATORDINALS WALLET popup window. If no window opened, click the extension icon.");
+ toast("Approve in the wallet popup");
+ out("Connecting — approve in the wallet popup. No window? Click the extension icon.");
  try{var p=provider();
   if(!p&&typeof window.__katordinalsConnect==="function"){
    await withTimeout(window.__katordinalsConnect([c]),125000);p=provider();}
@@ -2106,7 +2110,7 @@ async function connectExt(){if(connecting){
   out("Connected (request-only) on "+c+"
 Account: "+trunc(account)+"
 Origin: "+o+"
-Balance: 0.00000000 KAT testnet (starting balance — gateway not connected).");
+Balance: 0 KAT testnet (starting, gateway not connected).");
   toast("Connected "+trunc(account));
  }catch(e){account=null;mode=null;renderPill();var code=errCode(e);
   setState(code==="LOCKED"||code==="WALLET_LOCKED"?"LOCKED":"UNAUTHORIZED");
@@ -2145,7 +2149,8 @@ function approveWc(){if(!pending){out("WC_NO_PENDING_SESSION — nothing to appr
  out("WC session: "+id+"\\nSessions: "+sessions.size+" · RELAY_NOT_CONFIGURED");}
 function rejectWc(){pending=null;if(approveRow)approveRow.hidden=true;promptEl.hidden=true;
  out("WC session rejected. Sessions: "+sessions.size);}
-function kill(){clearWebTimer();var n=sessions.size;sessions.clear();pending=null;
+function kill(){noAuto=true;deskPending=null;if(deskTimer)clearInterval(deskTimer);
+ clearWebTimer();var n=sessions.size;sessions.clear();pending=null;
  var p=provider();if(p&&typeof p.disconnect==="function")p.disconnect().catch(function(){});
  clearSession(null);
  if(approveRow)approveRow.hidden=true;promptEl.hidden=true;
@@ -2163,7 +2168,7 @@ window.__katWallet={chains:CHAINS.slice(),relay:"RELAY_NOT_CONFIGURED",
  providerDetected:()=>!!provider(),extensionPresent:present,mode:()=>mode,
  modalOpen:()=>!!(modal&&!modal.hidden),openModal:openModal,
  sessions:()=>sessions.size,pending:()=>!!pending,
- account:()=>account,network:()=>net,autoReconnect:autoReconnect};
+ account:()=>account,network:()=>net,autoReconnect:autoReconnect,disconnect:disconnectWallet,disconnected:()=>noAuto};
 })();
 `;
 
@@ -2195,7 +2200,7 @@ const menuCss = `
 .inv-card h4{margin:0 0 4px;font-size:15px}
 .inv-card p{margin:2px 0;font-size:13px}
 `
-const faucetHtml = `<div id="more-menu" hidden role="menu" aria-label="More sections and developer tools"><h3 style="margin:4px 0 8px;font-size:13px;letter-spacing:.08em">DOWNLOADS</h3><p style="margin:0 0 6px;font-size:13px"><a href="#downloads" id="downloads-link" role="menuitem" style="display:inline-flex;align-items:center;min-height:44px">Download KATORDINALS Wallet (desktop / Android / extension)</a></p><h3 style="margin:4px 0 8px;font-size:13px;letter-spacing:.08em">MORE</h3><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px">${moreNav}</div><h3 style="margin:14px 0 8px;font-size:13px;letter-spacing:.08em">ASSETS</h3><p style="margin:0;font-size:13px"><a href="#inventory" id="inventory-link" role="menuitem">Multi-Chain Inventory (read-only)</a></p><p style="margin:0;font-size:13px"><a href="#kw-drawer" id="kw-drawer-link" role="menuitem">KAT Wallet Drawer (Runes / Inscriptions)</a></p><h3 style="margin:14px 0 8px;font-size:13px;letter-spacing:.08em">DEVELOPER TOOLS</h3><p style="margin:0;font-size:13px"><a href="#faucet" id="faucet-link" role="menuitem">Testnet Faucet (KAT Testnet only, simulation)</a></p></div><section id="faucet" hidden aria-label="Testnet faucet"><h3>Testnet Faucet — developer</h3><p>Deterministic simulation. No real funds, no mainnet, nothing broadcast. Dedicated multi-input vault model, supply-capped, rate-limited, fail-closed on exhaustion.</p><div class="kw-row"><label>Address <input id="faucet-addr" autocomplete="off" placeholder="tkat1..."></label><button type="button" class="btn hot" id="faucet-btn">Request test drip</button><button type="button" class="btn" id="faucet-close">Close</button></div><div id="faucet-status" aria-live="polite">Faucet: SIMULATION — vault 1,000,000 sat cap, drip 10,000 sat.</div></section>`;
+const faucetHtml = `<div id="more-menu" hidden role="menu" aria-label="More sections and developer tools"><h3 style="margin:4px 0 8px;font-size:13px;letter-spacing:.08em">DOWNLOADS</h3><p style="margin:0 0 6px;font-size:13px"><a href="#downloads" id="downloads-link" role="menuitem" style="display:inline-flex;align-items:center;min-height:44px">Download KATORDINALS Wallet (desktop / Android / extension)</a></p><h3 style="margin:4px 0 8px;font-size:13px;letter-spacing:.08em">MORE</h3><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px">${moreNav}</div><h3 style="margin:14px 0 8px;font-size:13px;letter-spacing:.08em">ASSETS</h3><p style="margin:0;font-size:13px"><a href="#inventory" id="inventory-link" role="menuitem">Multi-Chain Inventory (read-only)</a></p><p style="margin:0;font-size:13px"><a href="#kw-drawer" id="kw-drawer-link" role="menuitem">KAT Wallet Drawer (Runes / Inscriptions)</a></p><h3 style="margin:14px 0 8px;font-size:13px;letter-spacing:.08em">DEVELOPER TOOLS</h3><p style="margin:0;font-size:13px"><a href="#faucet" id="faucet-link" role="menuitem">Testnet Faucet (KAT Testnet only, simulation)</a></p></div><section id="faucet" hidden aria-label="Testnet faucet"><h3>Testnet Faucet</h3><p>Simulation. No real funds, no mainnet, nothing broadcast.</p><div class="kw-row"><label>Address <input id="faucet-addr" autocomplete="off" placeholder="tkat1..."></label><button type="button" class="btn hot" id="faucet-btn">Request drip</button><button type="button" class="btn" id="faucet-close">Close</button></div><div id="faucet-status" aria-live="polite">SIMULATION — drip 10,000 sat.</div></section>`;
 
 const downloadsHtml = `<section id="downloads" hidden aria-label="Download KATORDINALS Wallet"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><h3 style="margin:0">Download KATORDINALS Wallet</h3><button type="button" class="btn" id="downloads-close">Close</button></div><p><b>Pre-audit, testnet/regtest only — no real money.</b> Builds are unsigned: Windows SmartScreen will warn, Android is a debug APK (not on Google Play). Only download from the official RTBNXH GitHub, and check the SHA-256 checksum matches before installing. Nobody from RTBNXH will ever ask for your recovery words.</p><p>Direct downloads from release <b>v0.4.3</b>:</p><p><a class="btn" href="https://github.com/RTBNXH/KATORDINALS-WALLET/releases/tag/v0.4.3" target="_blank" rel="noopener noreferrer">Release page v0.4.3</a></p><div class="dl-card"><h4>Desktop — Windows</h4><p>katordinals-wallet-0.4.3-windows.zip · 4.8 MB · unsigned, needs WebView2 — unzip, keep exe + WebView2Loader.dll together</p><p>SHA-256: d4d2d0b7…b889e</p><a class="btn hot" href="https://github.com/RTBNXH/KATORDINALS-WALLET/releases/download/v0.4.3/katordinals-wallet-0.4.3-windows.zip">Download Windows zip</a><a class="btn" href="https://github.com/RTBNXH/KATORDINALS-WALLET/tree/main/desktop" target="_blank" rel="noopener noreferrer">Desktop guide</a><a class="btn" href="https://github.com/RTBNXH/KATORDINALS-WALLET/blob/main/desktop/RELEASE-MANIFEST.md" target="_blank" rel="noopener noreferrer">Manifest + checksum</a></div><div class="dl-card"><h4>Desktop — Linux</h4><p>katordinals-wallet-0.4.0-linux-x86_64 · 7.3 MB · unsigned · not attached to v0.4.3 release yet</p><p>SHA-256: 5bf420e6…04418</p><a class="btn" href="https://github.com/RTBNXH/KATORDINALS-WALLET/tree/main/desktop" target="_blank" rel="noopener noreferrer">Desktop guide</a></div><div class="dl-card"><h4>Android APK</h4><p>katordinals-wallet-0.4.0-debug.apk · 138 KB · debug-signed, not Play Store</p><p>SHA-256: fcf59708…cd583</p><a class="btn hot" href="https://github.com/RTBNXH/KATORDINALS-WALLET/releases/download/v0.4.3/katordinals-wallet-0.4.0-debug.apk">Download Android APK</a><a class="btn" href="https://github.com/RTBNXH/KATORDINALS-WALLET/tree/main/android" target="_blank" rel="noopener noreferrer">Android guide</a><a class="btn" href="https://github.com/RTBNXH/KATORDINALS-WALLET/blob/main/android/RELEASE-MANIFEST.md" target="_blank" rel="noopener noreferrer">Manifest + checksum</a></div><div class="dl-card"><h4>Browser extension</h4><p>katordinals-wallet-extension-v0.4.2.zip · 177 KB · load unpacked in Chrome/Edge/Opera/Brave. window.cat connects to this portal.</p><p>SHA-256: 26958374…422cf</p><a class="btn hot" href="https://github.com/RTBNXH/KATORDINALS-WALLET/releases/download/v0.4.3/katordinals-wallet-extension-v0.4.2.zip">Download extension zip</a><a class="btn" href="https://github.com/RTBNXH/KATORDINALS-WALLET/tree/main/browser-extension" target="_blank" rel="noopener noreferrer">Extension install guide</a></div></section>`;
 const downloadsJs = `(function(){"use strict";var l=document.getElementById("downloads-link"),p=document.getElementById("downloads"),c=document.getElementById("downloads-close"),menu=document.getElementById("more-menu"),more=document.getElementById("nav-more");function close(){if(p)p.hidden=true;}function open(){if(menu)menu.hidden=true;if(more)more.setAttribute("aria-expanded","false");if(!p)return;p.hidden=false;if(location.hash!=="#downloads")history.replaceState(null,"","#downloads");}if(l&&p)l.addEventListener("click",function(e){e.preventDefault();open();});if(c)c.addEventListener("click",function(){close();var sel=document.querySelector("[role=tab][aria-selected=true]");history.replaceState(null,"","#"+(sel?sel.id.replace("tab-",""):"overview"));if(more&&more.focus)more.focus({preventScroll:true});});document.addEventListener("keydown",function(e){if(e.key==="Escape")close();});document.querySelectorAll("[data-nav]").forEach(function(b){b.addEventListener("click",close);});window.addEventListener("hashchange",close);if(location.hash==="#downloads")history.replaceState(null,"","#overview");window.__katDownloads={open:open,close:close,releases:"https://github.com/RTBNXH/KATORDINALS-WALLET/releases"};})();`;
@@ -2260,7 +2265,7 @@ if(closeBtn)closeBtn.addEventListener("click",function(){closeFaucet();
  var sel=document.querySelector("[role=tab][aria-selected=true]");
  history.replaceState(null,"","#"+(sel?sel.id.replace("tab-",""):"overview"));
  if(more&&more.focus)more.focus({preventScroll:true});});
-function validKatAddr(v){var m=/^(tkat)1p([ac-hj-np-z02-9]{58})$/.exec(v||"");
+function validKatAddr(v){var m=/^(kat|tkat|bcrt)1p([ac-hj-np-z02-9]{58})$/.exec(v||"");
  if(!m)return false;var cs="qpzry9x8gf2tvdw0s3jn54khce6mua7l",chk=1,
  GEN=[0x3b6a57b2,0x26508e6d,0x1ea119fa,0x3d4233dd,0x2a1462b3],vals=[],i,j;
  for(i=0;i<m[1].length;i++)vals.push(m[1].charCodeAt(i)>>5);
@@ -2271,15 +2276,26 @@ function validKatAddr(v){var m=/^(tkat)1p([ac-hj-np-z02-9]{58})$/.exec(v||"");
  for(i=0;i<vals.length;i++){var top=chk>>25;chk=((chk&0x1ffffff)<<5)^vals[i];
   for(j=0;j<5;j++)if((top>>j)&1)chk^=GEN[j];}
  return chk===0x2bc830a3;}
-if(b&&a&&s)b.addEventListener("click",function(){var now=Date.now();
+var FAUCET_SERVICE="";/*alpha: faucet base URL; ""=simulation*/
+if(b&&a&&s&&FAUCET_SERVICE)b.addEventListener("click",function(){var addr=a.value.trim();
+if(!validKatAddr(addr)){s.textContent="ADDRESS_INVALID — nothing sent.";return;}
+s.textContent="Broadcasting…";
+fetch(FAUCET_SERVICE+"/api/faucet/claim",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({address:addr})})
+.then(function(r){return r.json();}).then(function(d){
+if(!d.ok){s.textContent="REFUSED "+d.reason+" — "+d.detail;return;}
+return fetch(FAUCET_SERVICE+"/api/address/"+addr+"/balance").then(function(r){return r.json();})
+.then(function(bal){s.textContent="DRIP SENT txid "+d.txid+" height "+d.height+" conf "+d.confirmations+" balance "+(bal.ok?bal.balanceKat:"UNKNOWN")+" KAT ("+d.network+")";
+window.__katFaucet={simulation:false,txid:d.txid,height:d.height};});})
+.catch(function(){s.textContent="FAUCET UNREACHABLE — nothing sent.";});});
+if(b&&a&&s&&!FAUCET_SERVICE)b.addEventListener("click",function(){var now=Date.now();
  if(!validKatAddr(a.value.trim())){
-  s.textContent="ADDRESS_INVALID — enter a valid tkat1 KAT Testnet Taproot address. Fail closed, nothing sent.";return;}
+  s.textContent="ADDRESS_INVALID — valid tkat1/bcrt1 only. Nothing sent.";return;}
  if(now-last<86400000){
-  s.textContent="ADDRESS_COOLDOWN — rate limit, fail closed.";return;}
+  s.textContent="ADDRESS_COOLDOWN — fail closed.";return;}
  if(used>=9){
-  s.textContent="WINDOW_CAP — faucet fail-closed, no exception, wallet state untouched.";return;}
+  s.textContent="WINDOW_CAP — fail closed.";return;}
  used++;last=now;
- s.textContent="DISPENSED_SIMULATION — 10,000 test sat modeled, no real funds, nothing broadcast.";
+ s.textContent="DISPENSED_SIMULATION — modeled, nothing broadcast.";
  window.__katFaucet={simulation:true,realFunds:false,mainnet:false,used:used};});
 window.__katMoreMenu={open:function(){return !!menu&&!menu.hidden;},
  faucetOpen:function(){return !!p&&!p.hidden;},
