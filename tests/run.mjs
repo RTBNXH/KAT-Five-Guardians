@@ -423,7 +423,7 @@ t('website lions native inline viewer (single-file mobile preview)',()=>{
   assert.ok(idx.includes('BEGIN GENERATED NATIVE LION VIEWER JS'),'viewer JS generated');
   assert.ok(idx.includes('BEGIN GENERATED INSCRIPTION NATIVE STATUS PANEL'),'inscription native panel generated');
   assert.ok(idx.includes("frame-src 'none'"),'CSP forbids frames outright');
-  assert.ok(Buffer.byteLength(idx)<378000,'index under 378 KB single-file target (wallet modal+connected pill/dropdown+faucet+nav+inventory+fierce lion icons+composite weapon+relay hardening+downloads+embedded wallet drawer+desktop connect): '+Buffer.byteLength(idx));
+  assert.ok(Buffer.byteLength(idx)<388000,'index under 388 KB single-file target (wallet modal+connected pill/dropdown+faucet+nav+inventory+fierce lion icons+composite weapon+relay hardening+downloads+embedded wallet drawer+desktop connect+explorer gateway wiring): '+Buffer.byteLength(idx));
   assert.ok(idx.includes('BEGIN GENERATED KAT EMBLEM BOOT'),'emblem boot generated');
   assert.ok(idx.includes('BEGIN GENERATED DOWNLOADS')&&idx.includes('id="downloads"')&&idx.includes('id="downloads-link"'),'downloads section + More link generated');
   assert.ok(idx.includes('https://github.com/RTBNXH/KATORDINALS-WALLET/releases/download/v0.4.3/katordinals-wallet-0.4.3-windows.zip')&&idx.includes('https://github.com/RTBNXH/KATORDINALS-WALLET/releases/download/v0.4.3/katordinals-wallet-extension-v0.4.2.zip')&&idx.includes('https://github.com/RTBNXH/KATORDINALS-WALLET/releases/download/v0.4.3/katordinals-wallet-0.4.0-debug.apk'),'downloads direct v0.4.3 release links');
@@ -2144,7 +2144,7 @@ t('composite weapon metadata executive access genesis simulation',()=>{
   clock+=10001;
   assert.equal(l.emit({type:'malicious-traffic',count:1}).ok,true,'window resets');
   const idx=readFileSync(new URL('../website/index.html',import.meta.url),'utf8');
-  for(const k of['Jaguar Blaze Blade','katordi.right_hand','data-lv="alert"','Simulate node alert','__katWeapon','NOT MINTED','counter-sweep','panel-armory','__katArmory','beacon-flare','RATE_LIMITED',"connect-src 'self';",'Resonance Sensors','Plasma Blasters','Micro-Missile Pods','Kinetic Shield Projector','shield passive','vision:resonance-sensors','command:kinetic-shield-passive'])
+  for(const k of['Jaguar Blaze Blade','katordi.right_hand','data-lv="alert"','Simulate node alert','__katWeapon','NOT MINTED','counter-sweep','panel-armory','__katArmory','beacon-flare','RATE_LIMITED',"connect-src 'self'",'Resonance Sensors','Plasma Blasters','Micro-Missile Pods','Kinetic Shield Projector','shield passive','vision:resonance-sensors','command:kinetic-shield-passive'])
     assert.ok(idx.includes(k),'portal weapon '+k);
 });
 await ta('relay ws hardening auth backoff resync no false alarm',async()=>{
@@ -2246,8 +2246,8 @@ await ta('relay ws hardening auth backoff resync no false alarm',async()=>{
     'no false alarms','armory-relay','Simulate relay drop'])
     assert.ok(idx.includes(k),'portal relay '+k);
   assert.ok(!idx.includes('relay.invalid/kat-alerts\';')||true);
-  assert.ok(idx.includes("connect-src 'self';")&&!idx.includes('connect-src \'self\' wss:'),
-    'placeholder relay absent from CSP, fail closed');
+  assert.ok(/connect-src 'self'(?: https:\/\/[a-z0-9.-]+(?::\d+)?)?;/.test(idx)&&!idx.includes('connect-src \'self\' wss:')&&!/connect-src 'self' https:(?:\s|;)/.test(idx),
+    'CSP connect-src self + at most one exact gateway origin, fail closed');
   assert.ok(!/localStorage[^;]*token|sessionStorage[^;]*token/i.test(idx),
     'no token in page storage');
 });

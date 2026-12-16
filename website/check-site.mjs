@@ -4,6 +4,12 @@ const idx=readFileSync(new URL('./index.html',import.meta.url),'utf8');
    no srcdoc, no sibling file — lions must render in the single-file
    mobile preview. Generated blocks are checked in place below. */
 const lite=readFileSync(new URL('../../8ie8ie-portal-lite.html',import.meta.url),'utf8');
+/* KAT_GATEWAY ships null; when the operator sets the tunnel URL
+   (one line + rebuild) checks accept that exact https origin and
+   require CSP connect-src to match it. */
+const gwMatch=idx.match(/var KAT_GATEWAY=(null|"(https:\/\/[a-z0-9.-]+)");/);
+const gwOrigin=gwMatch&&gwMatch[2]?gwMatch[2]:null;
+const gwConfigOk=!!gwMatch&&(!gwOrigin||idx.includes("connect-src 'self' "+gwOrigin+";"));
 const tabs=['overview','guardians','katordi','explorer','mempool','ordinals','runes','inscriptions','forge','marketplace','command','kingdom','armory'];
 const checks=[
  ['index exists',true],
@@ -22,11 +28,11 @@ const checks=[
  ['native viewer lion data from metadata',['"id":"forge"','"id":"sentinel"','"id":"pulse"','"id":"nexus"','"id":"sovereign"',
    '"angle":0','"angle":72','"angle":144','"angle":216','"angle":288',
    '"body":"#9E6633"','"glow":"#FFCC40"','"w0":0.27','"w1":0.83'].every(s=>idx.includes(s))],
- ['index under 378kb single file (wallet modal+connected pill/dropdown+faucet+nav+inventory+fierce lion icons+composite weapon+relay hardening+downloads+embedded wallet drawer+desktop connect)',Buffer.byteLength(idx)<378000],
+ ['index under 388kb single file (wallet modal+connected pill/dropdown+faucet+nav+inventory+fierce lion icons+composite weapon+relay hardening+downloads+embedded wallet drawer+desktop connect+explorer gateway wiring)',Buffer.byteLength(idx)<388000],
  ['composite weapon right-hand alert simulation',idx.includes('Jaguar Blaze Blade')&&idx.includes('katordi.right_hand')&&idx.includes('data-lv="alert"')&&idx.includes('__katWeapon')&&idx.includes('NOT MINTED')&&idx.includes('counter-sweep')],
  ['armory modules per guardian rig shield passive',idx.includes('vision:resonance-sensors')&&idx.includes('interceptor:plasma-blasters')&&idx.includes('heavy-ordnance:micro-missiles')&&idx.includes('command:kinetic-shield-passive')&&idx.includes('Resonance Sensors')&&idx.includes('Kinetic Shield Projector')&&idx.includes('shield passive')&&idx.includes('drawModules')],
- ['armory tab read-only listener tight CSP',idx.includes('["armory","Armory"]')&&idx.includes('data-more-nav="armory"')&&idx.includes('id="armory-alert"')&&idx.includes('__katArmory')&&idx.includes('beacon-flare')&&idx.includes('RATE_LIMITED')&&idx.includes('EVENT_SCHEMA')&&idx.includes("connect-src 'self';")&&!idx.includes("connect-src 'self' https:")&&idx.includes('No direct RPC, no sockets, no secrets')],
- ['relay ws hardening auth backoff resync fail-closed',idx.includes('__katRelay')&&idx.includes('id="armory-relay"')&&idx.includes('relay.invalid')&&idx.includes('token required before stream')&&idx.includes('no false alarms')&&idx.includes('memory-only-never-persisted')&&idx.includes("connect-src 'self';")&&!idx.includes("connect-src 'self' wss:")&&!/localStorage[^;]*token|sessionStorage[^;]*token/i.test(idx)],
+ ['armory tab read-only listener tight CSP',idx.includes('["armory","Armory"]')&&idx.includes('data-more-nav="armory"')&&idx.includes('id="armory-alert"')&&idx.includes('__katArmory')&&idx.includes('beacon-flare')&&idx.includes('RATE_LIMITED')&&idx.includes('EVENT_SCHEMA')&&/connect-src 'self'(?: https:\/\/[a-z0-9.-]+(?::\d+)?)?;/.test(idx)&&!/connect-src 'self' https:(?:\s|;)/.test(idx)&&idx.includes('No direct RPC, no sockets, no secrets')],
+ ['relay ws hardening auth backoff resync fail-closed',idx.includes('__katRelay')&&idx.includes('id="armory-relay"')&&idx.includes('relay.invalid')&&idx.includes('token required before stream')&&idx.includes('no false alarms')&&idx.includes('memory-only-never-persisted')&&/connect-src 'self'(?: https:\/\/[a-z0-9.-]+(?::\d+)?)?;/.test(idx)&&!idx.includes("connect-src 'self' wss:")&&!/localStorage[^;]*token|sessionStorage[^;]*token/i.test(idx)],
  ['telemetry exporter read-only allowlist',idx.includes('__katTelemetry')&&idx.includes('kat-telemetry/1')&&idx.includes('Telemetry exporter')&&idx.includes('ALLOWLIST JSON')&&idx.includes('heavy-ordnance:micro-missile-pods')&&idx.includes('command:kinetic-shield-projector')],
  ['testnet faucet in More developer tools',!idx.includes('id="dev-footer"')&&idx.includes('id="more-menu"')&&idx.includes('DEVELOPER TOOLS')&&idx.includes('Testnet Faucet (KAT Testnet only, simulation)')&&idx.indexOf('id="more-menu"')<idx.indexOf('id="faucet-link"')&&idx.indexOf('id="faucet-link"')<idx.indexOf('id="faucet"')&&idx.includes('data-more-nav="kingdom"')&&idx.includes('aria-haspopup')&&idx.includes('No real funds, no mainnet, nothing broadcast')&&idx.includes('DISPENSED_SIMULATION')],
  ['downloads section More release page checksums warnings',idx.includes('id="downloads"')&&idx.includes('id="downloads-link"')&&idx.includes('https://github.com/RTBNXH/KATORDINALS-WALLET/releases/download/v0.4.3/katordinals-wallet-0.4.3-windows.zip')&&idx.includes('releases/download/v0.4.3/katordinals-wallet-extension-v0.4.2.zip')&&idx.includes('releases/download/v0.4.3/katordinals-wallet-0.4.0-debug.apk')&&idx.includes('d4d2d0b7')&&idx.includes('26958374')&&idx.includes('fcf59708')&&idx.includes('Pre-audit, testnet/regtest only')],
@@ -37,11 +43,11 @@ const checks=[
  ['lite copy identical to index',lite===idx],
  ['connect wallet dual-option modal window.cat + web wallet',idx.includes('id="kw-modal"')&&idx.includes('data-kw-choice="ext"')&&idx.includes('data-kw-choice="web"')&&idx.includes('window.cat')&&idx.includes('Built-in web wallet')&&idx.includes('WEB_WALLET_SIGNING_UNAVAILABLE')&&idx.includes('SPOOFED_PROVIDER')],
  ['CSP meta',idx.includes('Content-Security-Policy')],
- ['gateway null default',idx.includes('KAT_GATEWAY=null')],
+ ['gateway null default or exact https origin in CSP',gwConfigOk],
  ['princess reserved',idx.includes('RESERVED')],
  ['no mainnet claim',idx.includes('Mainnet not live')],
  ['inscription full-screen link retained',idx.includes('href="inscription.html"')],
- ['external refs only github (+svg xmlns, exact portal origins, loopback callback)',[...idx.matchAll(/https?:\/\/[^"' ]+/g)].every(m=>m[0].startsWith('https://github.com/RTBNXH')||m[0]==='http://www.w3.org/2000/svg'||m[0]==='https://8ie8ieengine.xyz'||m[0]==='https://rtbnxh.github.io'||m[0]==='http://127.0.0.1:17331/callback?nonce=')],
+ ['external refs only github (+svg xmlns, exact portal origins, loopback callback)',[...idx.matchAll(/https?:\/\/[^"' ]+/g)].every(m=>m[0].startsWith('https://github.com/RTBNXH')||m[0]==='http://www.w3.org/2000/svg'||m[0]==='https://8ie8ieengine.xyz'||m[0]==='https://rtbnxh.github.io'||m[0]==='http://127.0.0.1:17331/callback?nonce='||(gwOrigin&&m[0]===gwOrigin))],
  ['tablist role',idx.includes('role="tablist"')],
  ['all tabs defined',tabs.every(t=>idx.includes('"'+t+'"'))],
  ['all panels present',tabs.every(t=>idx.includes('id="panel-'+t+'"'))],
@@ -245,7 +251,7 @@ const checks=[
    &&idx.includes('data-detail-view')],
  ['detail safe dom no innerhtml',(()=>{const d=idx.slice(idx.indexOf('BEGIN GENERATED INSCRIPTION RUNE DETAIL JS'));
    return d.includes('createElement')&&d.includes('textContent')&&!d.includes('innerHTML');})()],
- ['security csp lockdown',idx.includes("connect-src 'self';")&&!idx.includes("connect-src 'self' https:")&&idx.includes("object-src 'none'")&&idx.includes("form-action 'self'")&&idx.includes("frame-src 'none'")&&idx.includes("base-uri 'none'")],
+ ['security csp lockdown',/connect-src 'self'(?: https:\/\/[a-z0-9.-]+(?::\d+)?)?;/.test(idx)&&!/connect-src 'self' https:(?:\s|;)/.test(idx)&&idx.includes("object-src 'none'")&&idx.includes("form-action 'self'")&&idx.includes("frame-src 'none'")&&idx.includes("base-uri 'none'")],
  ['security gateway private reject + omit',idx.includes('credentials:"omit"')&&idx.includes('referrerPolicy:"no-referrer"')&&idx.includes('192\\.168')],
  ['security no eval/write/trackers',!idx.includes('eval(')&&!idx.includes('document.write')&&!idx.includes('google-analytics')&&!idx.includes('gtag')],
  ['security no secrets',!/ghp_[A-Za-z0-9]|github_pat_|AKIA[0-9A-Z]{16}|-----BEGIN/.test(idx)],
@@ -255,7 +261,13 @@ const checks=[
    &&idx.includes('thresholds regtest-calibrated')&&idx.includes('manual override wins')],
  ['gateway polling stale demotion',idx.includes('/api/mempool?chain=markets')
    &&idx.includes('LIVE-UNVERIFIED')&&idx.includes('STALE')
-   &&idx.includes('KAT_GATEWAY=null')&&idx.includes('credentials:"omit"')],
+   &&gwConfigOk&&idx.includes('credentials:"omit"')],
+ ['explorer gateway wiring lookup+status',idx.includes('BEGIN GENERATED EXPLORER GATEWAY JS')
+   &&idx.includes('__katGateway')&&idx.includes('"/block/"')&&idx.includes('"/tx/"')
+   &&idx.includes('"/address/"')&&idx.includes('"/status"')&&idx.includes('"/block/0"')
+   &&idx.includes('NOT FOUND on this chain')&&idx.includes('Indexer syncing')
+   &&idx.includes('Gateway unreachable')&&idx.includes('ex-live-status')
+   &&gwConfigOk&&!idx.includes('innerHTML')],
  ['audio svg generator forge',idx.includes('Generate audio SVG')
    &&idx.includes('kat-audio-svg/1')&&idx.includes('65 KB cap')
    &&idx.includes('Download .svg')&&idx.includes('Preview play')

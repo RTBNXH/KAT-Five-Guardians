@@ -519,8 +519,8 @@ export async function runUiNavigationChecks(html) {
   let last=null;
   for(let i=0;i<8;i++)last=sandbox.__katArmory.emit({type:'malicious-traffic',count:1,source:'simulation'});
   ok(last.ok===false && last.code==='RATE_LIMITED','armory alert burst rate-limited');
-  ok(html.includes("connect-src 'self';") && !html.includes("connect-src 'self' https:"),
-    'CSP connect-src tight self only');
+  ok(/connect-src 'self'(?: https:\/\/[a-z0-9.-]+(?::\d+)?)?;/.test(html) && !/connect-src 'self' https:(?:\s|;)/.test(html),
+    'CSP connect-src tight: self + at most one exact gateway origin');
 
   /* Layering contract (static): menu/faucet sheets above bottom nav,
      below detail/boot modals; hidden always wins. */

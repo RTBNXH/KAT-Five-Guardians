@@ -2381,6 +2381,196 @@ window.__katInventory={open:function(){return open;},readOnly:true,
  signing:false,chains:CHAINS.slice(),refresh:refresh,
  sign:function(){return{ok:false,code:"READ_ONLY_NO_SIGNING"};}};
 })();`;
+/* Explorer + Mempool search and live chain status, wired to the
+   operator-configured read-only gateway (KAT_GATEWAY). Null or
+   invalid gateway: this block does nothing and the hand-written
+   handlers keep their honest UNAVAILABLE wording; no fetch fires.
+   Configured HTTPS non-private gateway: the submit listeners below
+   register after the hand-written ones and overwrite their output
+   with real gateway data, rendered via textContent only. Identity
+   stays LIVE-UNVERIFIED unless /block/0 matches a genesis hash
+   pinned here from the project record (mainnet + regtest; the
+   testnet genesis is not pinned in the portal yet, so a testnet
+   gateway honestly stays LIVE-UNVERIFIED with its genesis shown).
+   No price, volume, signing, or broadcast: read-only GETs only. */
+const explorerGatewayJs = `
+(function(){"use strict";
+var gw=null;
+try{if(typeof KAT_GATEWAY!=="undefined"&&KAT_GATEWAY){
+ var u=new URL(KAT_GATEWAY);
+ if(u.protocol==="https:"&&!/^(localhost|127\\.|10\\.|192\\.168\\.|172\\.(1[6-9]|2\\d|3[01])\\.|\\[?::1)/.test(u.hostname))
+  gw=KAT_GATEWAY.replace(/\\/$/,"");}}catch(e){gw=null;}
+var GENESIS_MAIN="00000000099973128de7aa365e79c0ef1493fd8f1e7ece02b0d7e3ed18f4d878";
+var GENESIS_REGTEST="52244effc0295b498697a67ca9fae4d9834f5100933cef4c43a66499a08ccce4";
+var identity="LIVE-UNVERIFIED",genesisNote="";
+function short(h){return typeof h==="string"&&h.length>20?
+ h.slice(0,12)+"\\u2026"+h.slice(-6):String(h);}
+function num(v){return typeof v==="number"&&isFinite(v)?String(v):"UNKNOWN";}
+function str(v){return typeof v==="string"&&v?v:"UNKNOWN";}
+function classify(q){
+ if(/^\\d{1,10}$/.test(q))return{kind:"height",value:q};
+ if(/^[0-9a-fA-F]{64}$/.test(q))return{kind:"hex",value:q.toLowerCase()};
+ if(/^(tkat1|kat1)[a-zA-Z0-9]{8,84}$/.test(q))return{kind:"address",value:q};
+ return{kind:"invalid",value:q};}
+function get(path){
+ return fetch(gw+path,{signal:AbortSignal.timeout(8000),
+  credentials:"omit",referrerPolicy:"no-referrer"})
+ .then(function(r){return r.json().catch(function(){return null;})
+  .then(function(d){return{status:r.status,data:d};});});}
+function head(label){return label+" lookup \\u2014 KAT testnet gateway ("+
+ identity+")\\n";}
+function errText(label,q,res){
+ var code=res.data&&typeof res.data.error==="string"?res.data.error:"";
+ if(res.status===404||code==="BLOCK_NOT_FOUND"||code==="TX_NOT_FOUND")
+  return head(label)+"NOT FOUND on this chain.\\nQuery: "+q+
+   "\\nThe gateway answered; this chain holds no such block, "+
+   "transaction, or address record. Nothing is invented.";
+ if(code==="INDEXER_NOT_SYNCED")
+  return head(label)+"Indexer syncing \\u2014 gateway is connected "+
+   "but its index is not synced yet.\\nQuery: "+q+
+   "\\nTry again shortly; no partial answer is shown as truth.";
+ return head(label)+"Gateway error (HTTP "+res.status+
+  (code?", "+code:"")+").\\nQuery: "+q+
+  "\\nNo result is invented.";}
+function unreachable(label,q){
+ return head(label)+"Gateway unreachable \\u2014 the configured "+
+  "gateway did not answer (node or tunnel may be down).\\nQuery: "+
+  q+"\\nNo result is invented.";}
+function blockText(label,b){
+ var lines=[head(label)+"Block found",
+  "Height: "+num(b.height),"Hash: "+str(b.hash),
+  "Confirmations: "+num(b.confirmations),
+  "Transactions: "+num(b.nTx)];
+ if(typeof b.time==="number"&&isFinite(b.time))
+  lines.push("Time: "+new Date(b.time*1000).toISOString());
+ if(b.previousblockhash)lines.push("Previous: "+str(b.previousblockhash));
+ if(Array.isArray(b.txids)&&b.txids.length){
+  lines.push("Txids:");
+  b.txids.slice(0,10).forEach(function(t){lines.push("  "+str(t));});
+  if(b.txids.length>10)
+   lines.push("  \\u2026and "+(b.txids.length-10)+" more");}
+ return lines.join("\\n");}
+function txText(label,t){
+ var lines=[head(label)+"Transaction found",
+  "Txid: "+str(t.txid),"Height: "+num(t.height),
+  "Block: "+str(t.blockHash),
+  "Confirmations: "+num(t.confirmations),
+  "Coinbase: "+(t.coinbase?"yes":"no"),
+  "Inputs: "+(Array.isArray(t.vin)?t.vin.length:"UNKNOWN"),
+  "Outputs:"];
+ if(Array.isArray(t.vout))t.vout.slice(0,20).forEach(function(o){
+  lines.push("  #"+num(o.n)+" "+num(o.valueSat)+" sat -> "+
+   str(o.address)+(o.type?" ("+str(o.type)+")":""));});
+ return lines.join("\\n");}
+function addressText(label,d){
+ var lines=[head(label)+"Address",
+  "Address: "+str(d.address),
+  "Balance: "+num(d.balanceSat)+" sat ("+num(d.balanceKat)+" KAT)",
+  "Spendable: "+num(d.spendableSat)+" sat",
+  "UTXOs: "+num(d.utxoCount),
+  "Indexer height: "+num(d.indexerHeight)];
+ if(d.found===false)
+  lines.push("No UTXOs for this address on this chain.");
+ if(Array.isArray(d.utxos)&&d.utxos.length){
+  lines.push("UTXO list:");
+  d.utxos.slice(0,10).forEach(function(x){
+   lines.push("  "+str(x.txid)+":"+num(x.vout)+" "+
+    num(x.valueSat)+" sat @ height "+num(x.height)+
+    " ("+num(x.confirmations)+" conf)");});
+  if(d.utxosTruncated)lines.push("  \\u2026list truncated by gateway");}
+ return lines.join("\\n");}
+function lookup(q,out,label){
+ if(!gw||!out||!q)return false;
+ var c=classify(q);
+ if(c.kind==="invalid"){
+  out.textContent=head(label)+"Unrecognized query: "+q+
+   "\\nEnter a block height (digits), a 64-hex block hash or "+
+   "txid, or a tkat1\\u2026 testnet address. No lookup was sent.";
+  return true;}
+ out.textContent=label+" lookup: searching gateway\\u2026";
+ var done=function(text){out.textContent=text;};
+ var fail=function(){done(unreachable(label,q));};
+ if(c.kind==="height"){
+  get("/block/"+c.value).then(function(res){
+   if(res.status===200&&res.data&&res.data.block)
+    done(blockText(label,res.data.block));
+   else done(errText(label,q,res));}).catch(fail);
+ }else if(c.kind==="address"){
+  get("/address/"+encodeURIComponent(c.value)).then(function(res){
+   if(res.status===200&&res.data){
+    var note=c.value.indexOf("kat1")===0?
+     "\\nNote: kat1 is mainnet-style; this gateway serves the "+
+     "testnet chain (tkat1), so this result is for that chain only.":"";
+    done(addressText(label,res.data)+note);}
+   else done(errText(label,q,res));}).catch(fail);
+ }else{
+  get("/tx/"+c.value).then(function(res){
+   if(res.status===200&&res.data&&res.data.tx){
+    done(txText(label,res.data.tx));return null;}
+   if(res.status!==404){done(errText(label,q,res));return null;}
+   return get("/block/"+c.value).then(function(res2){
+    if(res2.status===200&&res2.data&&res2.data.block)
+     done(blockText(label,res2.data.block));
+    else done(errText(label,q,res2));});
+  }).catch(fail);}
+ return true;}
+window.__katGateway={configured:!!gw,classify:classify,lookup:lookup,
+ identity:function(){return identity;}};
+if(!gw)return;
+[["#panel-explorer form[data-lookup]","ex-search-out","Explorer"],
+ ["#panel-mempool form[data-lookup]","mp-search-out","Mempool"]]
+.forEach(function(cfg){
+ var form=document.querySelector(cfg[0]);
+ if(!form)return;
+ form.addEventListener("submit",function(){
+  var input=form.querySelector("input[name=q]");
+  var q=input?input.value.trim():"";
+  if(q)lookup(q,document.getElementById(cfg[1]),cfg[2]);});});
+var anchor=document.getElementById("ex-search-out");
+var statusEl=null;
+if(anchor&&anchor.parentNode){
+ statusEl=document.createElement("div");
+ statusEl.className="out";statusEl.id="ex-live-status";
+ statusEl.setAttribute("aria-live","polite");
+ statusEl.style.marginTop="12px";
+ statusEl.textContent="Live chain status: connecting to gateway"+
+  "\\u2026 (testnet, LIVE-UNVERIFIED)";
+ anchor.parentNode.insertBefore(statusEl,anchor.nextSibling);}
+get("/block/0").then(function(res){
+ var h=res.data&&res.data.block?res.data.block.hash:null;
+ if(h===GENESIS_MAIN)identity="GENESIS-VERIFIED (mainnet record)";
+ else if(h===GENESIS_REGTEST)identity="GENESIS-VERIFIED (regtest record)";
+ else if(typeof h==="string")
+  genesisNote="genesis "+short(h)+" not pinned in portal "+
+   "(testnet genesis unpinned) \\u2014 LIVE-UNVERIFIED";
+}).catch(function(){});
+var statusFails=0;
+function pollStatus(){
+ get("/status").then(function(res){
+  if(res.status!==200||!res.data)throw new Error("http "+res.status);
+  var d=res.data;statusFails=0;
+  if(statusEl)statusEl.textContent=
+   "Live chain status \\u2014 chain: "+str(d.chain)+
+   (d.chain==="test"?"":" (expected test)")+
+   " \\u00b7 height "+num(d.height)+
+   " \\u00b7 best "+short(str(d.bestHash))+
+   " \\u00b7 peers "+num(d.peers)+
+   " \\u00b7 mempool "+num(d.mempoolTx)+" tx"+
+   " \\u00b7 indexer "+str(d.indexerState)+" @ "+num(d.indexerHeight)+
+   "\\nSource: operator-configured read-only gateway, "+identity+
+   (genesisNote?"; "+genesisNote:"")+
+   ". Testnet coins have no value; no price or market data.";
+  setTimeout(pollStatus,15000);
+ }).catch(function(){
+  statusFails++;
+  if(statusEl)statusEl.textContent=
+   "Live chain status: gateway unreachable \\u2014 live height "+
+   "UNKNOWN, proof labels below stand. Retrying\\u2026";
+  setTimeout(pollStatus,
+   Math.min(15000*Math.pow(2,Math.min(statusFails,3)),120000));});}
+pollStatus();
+})();
+`;
 /* Generated output ships comment-free: single-file byte budget.
    Source comments above stay in this script for reviewers. */
 const stripComments = (code) => code.replace(/\/\*[\s\S]*?\*\//g, '');
@@ -2469,6 +2659,7 @@ spliceGenerated('INSCRIPTION RUNE DETAIL', detailHtml, '</body>');
 spliceGenerated('INSCRIPTION RUNE DETAIL JS', `<script>${stripComments(detailJs).replace(/\n\s*/g,'')}</script>`, '</body>');
 spliceGenerated('KAT BATTLE STATE', battleHtml, '</body>');
 spliceGenerated('KAT BATTLE STATE JS', `<script>${stripComments(battleJs).replace(/\n\s*/g,'')}</script>`, '</body>');
+spliceGenerated('EXPLORER GATEWAY JS', `<script>${stripComments(explorerGatewayJs).replace(/\n\s*/g,'')}</script>`, '</body>');
 spliceGenerated('KINGDOM MINISTRY TELEMETRY', kingdomHtml, '</main>');
 spliceGenerated('ARMORY', armoryHtml, '</main>');
 spliceGenerated('KATORDINALS WALLET', walletHtml, '<div class="hm-hero">');
@@ -2531,6 +2722,25 @@ html = html.split('{signal:AbortSignal.timeout(8000)}').join(
   '{signal:AbortSignal.timeout(8000),credentials:"omit",referrerPolicy:"no-referrer"}');
 
 
+/* Gateway CSP: connect-src follows KAT_GATEWAY exactly. Setting
+   var KAT_GATEWAY="https://<tunnel-host>"; in index.html and
+   rebuilding allowlists that one exact origin (never https:
+   wholesale); null/invalid/private restores connect-src 'self';.
+   Without this the browser would CSP-block every gateway fetch. */
+{
+  const gm = html.match(/var KAT_GATEWAY=(null|"(https:\/\/[^"]+)");/);
+  let gwOrigin = null;
+  if (gm && gm[2]) {
+    try {
+      const gu = new URL(gm[2]);
+      if (gu.protocol === 'https:' && !/^(localhost|127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|\[?::1)/.test(gu.hostname))
+        gwOrigin = gu.origin;
+    } catch { gwOrigin = null; }
+  }
+  html = html.replace(/connect-src 'self'(?: https:\/\/[a-z0-9.-]+(?::\d+)?)?;/,
+    gwOrigin ? `connect-src 'self' ${gwOrigin};` : "connect-src 'self';");
+}
+
 /* Lion icons: tag every .lion-face with its Guardian's icon variable
    (matched on the metadata body/glow pair, idempotent). Buttons,
    data-lion routing, aria labels and glow colors are unchanged. */
@@ -2559,8 +2769,8 @@ if (/<iframe[\s>]/.test(html) || html.includes('srcdoc=')) {
   throw new Error('iframe/srcdoc still present after native viewer splice; refusing to write');
 }
 const bytes = Buffer.byteLength(html);
-if (bytes >= 378000) {
-  throw new Error(`index.html ${bytes} B exceeds 378 KB single-file target (wallet modal+connected pill/dropdown+faucet+nav+inventory+fierce lion icons ~45 KB base64+composite weapon scene+armory tab+armory modules/shield+relay client hardening+downloads section+embedded wallet drawer+desktop connect); refusing to write`);
+if (bytes >= 388000) {
+  throw new Error(`index.html ${bytes} B exceeds 388 KB single-file target (wallet modal+connected pill/dropdown+faucet+nav+inventory+fierce lion icons ~45 KB base64+composite weapon scene+armory tab+armory modules/shield+relay client hardening+downloads section+embedded wallet drawer+desktop connect+explorer gateway wiring; raised 378->388 KB 2026-12-16 for explorer/mempool gateway lookup + live status, portal was at 377,992 B); refusing to write`);
 }
 writeFileSync(indexPath, html);
 /* Lite copy is byte-identical: the single file IS the portal. */

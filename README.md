@@ -2,6 +2,8 @@
 
 ## Latest — newest first
 
+- **2026-12-16 — explorer/mempool gateway wiring (dormant):** explorer + mempool search wired to gateway /block, /tx, /address, live /status line (height, peers, mempool), CSP derives exact gateway origin at build time, honest NOT FOUND / indexer-syncing / unreachable states, testnet labelled LIVE-UNVERIFIED. KAT_GATEWAY still null — nothing connects until the desktop tunnel URL is set. Tests: explorer-gateway 12/12, check-site 156, run 134.
+
 - **2026-12-16 — disconnect + lifecycle:** portal Disconnect revokes site session, explicit-disconnect guard blocks auto-reconnect resurrection, reconnect needs fresh approval; kill switch disconnects provider. Tests: disconnect 9/9, portal 134. Faucet remains simulation-labelled until real testnet broadcast lands.
 
 - **2026-12-14 — KAT Wallet Drawer (DoggyMarket-style, built for KAT):** More → KAT Wallet Drawer slide-over with Runes/Inscriptions/Collections/Activity tabs, UNKNOWN balances, cardinal-vs-protected UTXO badge; keys stay in extension vault, kat_signPsbt only. Simulation/audit-gated, nothing broadcast, no real funds.
