@@ -5,13 +5,17 @@
  * (regtest in the proof run). It is NOT a public testnet gateway:
  * public deployment still needs a host, TLS termination, auth /
  * abuse controls beyond loopback, a persistent indexer, and the
- * outside audit. Nothing here signs, broadcasts, or writes.
+ * outside audit. Nothing here signs or holds keys. The ONE write
+ * is POST /api/tx/broadcast (FORGE testnet signing, authorized
+ * 2026-12-17): it relays an already wallet-signed raw tx to the
+ * node, and ONLY when the node reports chain=test — a mainnet or
+ * regtest node refuses, so this can never broadcast real funds.
  *
  * Security posture (fail-closed):
  *  - binds 127.0.0.1 only (hardcoded, not configurable);
- *  - GET only — every other method is refused (405). Simple CORS
- *    GETs need no preflight; do not add custom request headers
- *    from the portal or preflight support must be designed first;
+ *  - GET for reads; the only POSTs are the faucet claim proxy and
+ *    /api/tx/broadcast, both exact-Origin gated with preflight.
+ *    Every other method/route combination is refused (405);
  *  - exact Origin allowlist. A present-but-unlisted Origin is
  *    refused (403) and never receives CORS headers. No Origin
  *    (curl / health checks) is allowed because loopback bind is
@@ -48,14 +52,21 @@
  *  KAT_GATEWAY_RATE_LIMIT    requests/min/IP, default 120
  *  KAT_GATEWAY_POLL_MS       indexer poll, default 2000
  *  KAT_GATEWAY_MAX_BLOCKS    scan cap, default 20000
+ *  KAT_TX_BROADCAST_PUBLIC=0 kill switch for /api/tx/broadcast
+ *                            (default on, testnet chain only)
+ *  KAT_TX_BROADCAST_RATE     broadcasts/min/IP, default 5
  *
  * Endpoints (all GET, JSON):
  *  /health            liveness + indexer height + rpc reachability
  *  /status            chain, height, best hash, peers, mempool,
  *                     indexer state, honest environment label
  *  /block/<height|hash>
- *  /tx/<txid>
+ *  /tx/<txid>         confirmed (indexer) or mempool (RPC,
+ *                     confirmations 0) — confirmation polling
  *  /address/<address> balance (sat + KAT) and UTXO list (capped)
+ *  POST /api/tx/broadcast {txHex} -> {ok,txid,network:'testnet'}
+ *                     exact https portal Origin required, JSON
+ *                     only, chain=test verified before relay
  */
 import { createServer } from 'node:http';
 import { readFileSync } from 'node:fs';
@@ -79,8 +90,11 @@ const LOOPBACK_HOSTS = new Set(['127.0.0.1', 'localhost', '::1', '[::1]']);
 const RPC_READ_METHODS = new Set([
   'getblockchaininfo', 'getblockcount', 'getbestblockhash',
   'getblockhash', 'getblock', 'getrawtransaction',
-  'getmempoolinfo', 'getnetworkinfo',
+  'getmempoolinfo', 'getnetworkinfo', 'estimatesmartfee',
 ]);
+// The single write method, reachable only from the broadcast route
+// after its Origin/chain/rate gates. Never exposed as raw RPC.
+const RPC_WRITE_METHODS = new Set(['sendrawtransaction']);
 const COINBASE_MATURITY = 100;
 const UTXO_LIST_CAP = 100;
 
@@ -130,7 +144,9 @@ export function createRpcClient(cfg, fetchImpl = fetch) {
   const url = validateRpcUrl(cfg.rpcUrl);
   let id = 0;
   return async function rpc(method, params = []) {
-    if (!RPC_READ_METHODS.has(method)) throw new Error('RPC_METHOD_REFUSED');
+    if (!RPC_READ_METHODS.has(method) && !RPC_WRITE_METHODS.has(method)) {
+      throw new Error('RPC_METHOD_REFUSED');
+    }
     const headers = { 'content-type': 'application/json' };
     const auth = rpcAuthHeader(cfg); // re-read: cookie rotates on restart
     if (auth) headers.authorization = auth;
@@ -154,6 +170,7 @@ export class BlockIndexer {
   constructor(rpc, { maxBlocks = 20000 } = {}) {
     this.rpc = rpc;
     this.maxBlocks = maxBlocks;
+    this._syncInFlight = null; // F-2: syncOnce re-entrancy guard
     this.reset();
   }
   reset() {
@@ -170,6 +187,17 @@ export class BlockIndexer {
   }
   applyBlock(block) {
     const h = block.height;
+    // F-2: prevhash continuity. A block that does not extend the
+    // indexed tip exactly (height+1, previousblockhash == our tip
+    // hash) is refused before any UTXO/tx mutation, so a reorg
+    // racing the scan can never splice two forks into one UTXO set.
+    // Genesis (h=0) must be applied to an empty indexer.
+    if (h === 0) {
+      if (this.height !== -1) throw new Error('HEIGHT_MISMATCH');
+    } else if (h !== this.height + 1
+        || block.previousblockhash !== this.hashByHeight.get(h - 1)) {
+      throw new Error('PREVHASH_MISMATCH');
+    }
     for (const tx of block.tx) {
       for (const vin of tx.vin) {
         if (vin.txid) this.utxos.delete(vin.txid + ':' + vin.vout);
@@ -195,7 +223,16 @@ export class BlockIndexer {
     this.height = h;
     this.bestHash = block.hash;
   }
-  async syncOnce() {
+  // F-2: in-flight guard. The 2s poll can fire during a long scan;
+  // overlapping syncs double-applied blocks and raced height/reset.
+  // Concurrent callers share the one in-flight sync instead.
+  syncOnce() {
+    if (this._syncInFlight) return this._syncInFlight;
+    this._syncInFlight = this._syncOnceInner()
+      .finally(() => { this._syncInFlight = null; });
+    return this._syncInFlight;
+  }
+  async _syncOnceInner() {
     try {
       const info = await this.rpc('getblockchaininfo');
       this.chain = info.chain;
@@ -205,6 +242,13 @@ export class BlockIndexer {
         this.lastError = 'SCAN_CAP_EXCEEDED';
         return this.state;
       }
+      // F-2: chain shrink (invalidateblock / rollback / reorg to a
+      // shorter tip). The probe below compares at min(height,tip),
+      // which MATCHES when the new tip is an ancestor we already
+      // have — orphan blocks above the tip then stayed in
+      // utxos/txs forever, served as 'synced'. Any shrink forces a
+      // full rebuild, rolling back every orphan UTXO/tx/block.
+      if (tip < this.height) this.reset();
       // Reorg check: our hash at min(height,tip) must still be canonical.
       if (this.height >= 0) {
         const probe = Math.min(this.height, tip);
@@ -274,6 +318,8 @@ export function configFromEnv(env = process.env) {
     faucetUrl: env.KAT_FAUCET_URL || 'http://127.0.0.1:18781',
     faucetEnabled: env.KAT_FAUCET_PUBLIC !== '0',
     faucetClaimRate: Number(env.KAT_FAUCET_CLAIM_RATE || 5),
+    broadcastEnabled: env.KAT_TX_BROADCAST_PUBLIC !== '0',
+    broadcastRate: Number(env.KAT_TX_BROADCAST_RATE || 5),
     pollMs: Number(env.KAT_GATEWAY_POLL_MS || 2000),
     maxBlocks: Number(env.KAT_GATEWAY_MAX_BLOCKS || 20000),
   };
@@ -291,8 +337,10 @@ export function createGateway(cfg, deps = {}) {
     warning: 'Live read-only view of the operator desktop testnet '
       + 'node via tunnel. Testnet coins have NO value. Desktop '
       + 'uptime = gateway uptime. Explorer read-only; faucet '
-      + 'claim proxied with caps/cooldown. No RPC, no signing, '
-      + 'no wallet/admin methods. Outside audit still pending.',
+      + 'claim proxied with caps/cooldown. Broadcast relays '
+      + 'wallet-signed testnet txs only (chain=test verified). '
+      + 'No RPC, no signing, no keys, no wallet/admin methods. '
+      + 'Outside audit still pending.',
   }) : ({
     environment: 'local-read-only-gateway',
     network: indexer.chain || 'UNKNOWN',
@@ -371,6 +419,82 @@ export function createGateway(cfg, deps = {}) {
     } catch { return fail(req, res, 502, 'FAUCET_UNAVAILABLE'); }
   }
 
+  const broadcastBuckets = new Map();
+  function broadcastRateOk(ip) {
+    const now = Date.now();
+    const b = broadcastBuckets.get(ip);
+    if (!b || now - b.windowStart >= 60000) {
+      broadcastBuckets.set(ip, { windowStart: now, count: 1 }); return true;
+    }
+    b.count++; return b.count <= (cfg.broadcastRate || 5);
+  }
+  // Broadcast is state-changing: stricter than reads. Exact https
+  // portal origins from the allowlist only (the interim http portal
+  // entries never qualify); local dev origin only when opted in.
+  function broadcastOriginAllowed(origin) {
+    if (!origin) return false;
+    if (cfg.origins.exact.has(origin) && origin.startsWith('https://')) {
+      return true;
+    }
+    return cfg.origins.allowLocal && LOCAL_ORIGIN_RE.test(origin);
+  }
+  async function broadcastTx(req, res, clientIp) {
+    if (req.method !== 'POST') return fail(req, res, 405, 'METHOD_NOT_ALLOWED');
+    if (!broadcastOriginAllowed(req.headers.origin)) {
+      return fail(req, res, 403, 'ORIGIN_NOT_ALLOWED');
+    }
+    if (!rateOk(clientIp) || !broadcastRateOk(clientIp)) {
+      return fail(req, res, 429, 'RATE_LIMITED');
+    }
+    if (!/^application\/json\b/.test(req.headers['content-type'] || '')) {
+      return fail(req, res, 415, 'JSON_ONLY');
+    }
+    // 65 KB inscription reveal tx is ~131k hex chars; cap with room
+    // for commit/reveal overhead, refuse anything larger unread.
+    let raw = '';
+    for await (const chunk of req) {
+      raw += chunk;
+      if (raw.length > 270000) return fail(req, res, 413, 'BODY_TOO_LARGE');
+    }
+    let body; try { body = JSON.parse(raw); } catch { body = null; }
+    if (!body || typeof body !== 'object' || Array.isArray(body)
+        || Object.keys(body).length !== 1 || typeof body.txHex !== 'string') {
+      return fail(req, res, 400, 'BAD_TX_HEX');
+    }
+    const txHex = body.txHex.trim().toLowerCase();
+    if (txHex.length < 120 || txHex.length > 262144
+        || txHex.length % 2 !== 0 || !/^[0-9a-f]+$/.test(txHex)) {
+      return fail(req, res, 400, 'BAD_TX_HEX');
+    }
+    // TESTNET ONLY, verified against the node itself on every call:
+    // a mainnet/regtest node behind this gateway refuses outright.
+    let info;
+    try { info = await rpc('getblockchaininfo'); }
+    catch { return fail(req, res, 502, 'UPSTREAM_UNAVAILABLE'); }
+    if (!info || info.chain !== 'test') {
+      return send(req, res, 403, { ok: false,
+        error: 'CHAIN_NOT_TESTNET', ...label(),
+        detail: 'broadcast refused: node chain is '
+          + (info && info.chain ? String(info.chain) : 'UNKNOWN')
+          + ', not test — nothing broadcast' });
+    }
+    try {
+      const txid = await rpc('sendrawtransaction', [txHex]);
+      if (typeof txid !== 'string' || !HEX64.test(txid)) {
+        return fail(req, res, 502, 'UPSTREAM_UNAVAILABLE');
+      }
+      return send(req, res, 200, { ok: true, ...label(), txid,
+        network: 'testnet', chain: 'test' });
+    } catch (e) {
+      // Node rejected the tx (bad signature, fee, dust, ...). Relay
+      // only the RPC code — never upstream message detail.
+      return send(req, res, 400, { ok: false,
+        error: 'BROADCAST_REJECTED', ...label(),
+        rpcCode: e && Number.isInteger(e.rpcCode) ? e.rpcCode : null,
+        detail: 'node rejected the signed tx — nothing broadcast' });
+    }
+  }
+
   async function handle(req, res) {
     if ((req.url || '').length > 512) return fail(req, res, 414, 'URI_TOO_LONG');
     let path;
@@ -384,6 +508,15 @@ export function createGateway(cfg, deps = {}) {
     const faucetRoute = path === '/api/faucet/claim'
       || path === '/api/faucet/status'
       || /^\/api\/address\/tkat1[a-z0-9]+\/balance$/.test(path);
+    if (path === '/api/tx/broadcast' && cfg.broadcastEnabled !== false) {
+      if (req.method === 'OPTIONS') {
+        if (!broadcastOriginAllowed(req.headers.origin)) {
+          return fail(req, res, 403, 'ORIGIN_NOT_ALLOWED');
+        }
+        return send(req, res, 204, {});
+      }
+      return broadcastTx(req, res, clientIp);
+    }
     if (req.method === 'OPTIONS' && faucetRoute) {
       if (!req.headers.origin || !originAllowed(req.headers.origin, cfg.origins)) {
         return fail(req, res, 403, 'ORIGIN_NOT_ALLOWED');
@@ -412,7 +545,10 @@ export function createGateway(cfg, deps = {}) {
         let body; try { body = JSON.parse(raw); } catch { body = null; }
         const address = body && typeof body.address === 'string'
           ? body.address.trim() : '';
-        if (!/^tkat1p[ac-hj-np-z02-9]{58}$/.test(address)) {
+        // tkat1p taproot (64 chars) or tkat1q segwit v0 P2WPKH
+        // (44) / P2WSH (64) — shape gate only; the faucet does the
+        // real bech32/bech32m checksum validation (F-5).
+        if (!/^tkat1(?:p[ac-hj-np-z02-9]{58}|q(?:[ac-hj-np-z02-9]{38}|[ac-hj-np-z02-9]{58}))$/.test(address)) {
           return send(req, res, 400, { ok: false, reason: 'bad-address',
             detail: 'tkat1 testnet address only — nothing sent' });
         }
@@ -437,21 +573,31 @@ export function createGateway(cfg, deps = {}) {
           indexerState: indexer.state, indexerHeight: indexer.height,
           bestHash: indexer.bestHash, updatedAt: indexer.updatedAt,
           chains: indexer.chain ? [indexer.chain] : [],
-          readOnly: true, faucetClaim: cfg.faucetEnabled !== false,
+          readOnly: cfg.broadcastEnabled === false,
+          txBroadcast: cfg.broadcastEnabled !== false,
+          faucetClaim: cfg.faucetEnabled !== false,
         });
       }
       if (path === '/api/mempool') {
         const mempool = await rpc('getmempoolinfo');
         return send(req, res, 200, {
           ok: true, ...label(), total: mempool.size,
-          bytes: mempool.bytes, readOnly: true,
+          bytes: mempool.bytes,
+          readOnly: cfg.broadcastEnabled === false,
+          txBroadcast: cfg.broadcastEnabled !== false,
         });
       }
       if (path === '/status' || path === '/api/status') {
-        const [info, mempool, net] = await Promise.all([
+        const [info, mempool, net, fee] = await Promise.all([
           rpc('getblockchaininfo'), rpc('getmempoolinfo'),
           rpc('getnetworkinfo').catch(() => null),
+          rpc('estimatesmartfee', [6]).catch(() => null),
         ]);
+        // feerate is KAT/kvB; sat/vB = feerate * 1e5. Null when the
+        // node has no estimate (quiet testnet) — never invented.
+        const feeRateSatPerVb = fee && typeof fee.feerate === 'number'
+          && fee.feerate > 0 ? Math.ceil(fee.feerate * 1e5 * 100) / 100
+          : null;
         return send(req, res, 200, {
           ok: true, ...label(), chain: info.chain,
           height: info.blocks, headers: info.headers,
@@ -461,12 +607,15 @@ export function createGateway(cfg, deps = {}) {
           mempoolTx: mempool.size,
           indexerState: indexer.state, indexerHeight: indexer.height,
           indexerUpdatedAt: indexer.updatedAt,
-          readOnly: true, faucetClaim: cfg.faucetEnabled !== false,
+          feeRateSatPerVb,
+          readOnly: cfg.broadcastEnabled === false,
+          txBroadcast: cfg.broadcastEnabled !== false,
+          faucetClaim: cfg.faucetEnabled !== false,
         });
       }
       // Data endpoints refuse unless the indexer is synced: stale
       // or partial answers dressed as truth are worse than a 502.
-      const dataRoute = ['block', 'tx', 'address'].includes(parts[0]);
+      const dataRoute = ['block', 'address'].includes(parts[0]);
       if (dataRoute && indexer.state !== 'synced') {
         return fail(req, res, 502, 'INDEXER_NOT_SYNCED');
       }
@@ -488,14 +637,43 @@ export function createGateway(cfg, deps = {}) {
       if (parts[0] === 'tx' && parts.length === 2) {
         const txid = parts[1].toLowerCase();
         if (!HEX64.test(txid)) return fail(req, res, 400, 'BAD_TXID');
-        const hit = indexer.txs.get(txid);
-        if (!hit) return fail(req, res, 404, 'TX_NOT_FOUND');
+        const hit = indexer.state === 'synced'
+          ? indexer.txs.get(txid) : null;
+        if (!hit) {
+          // Confirmation polling: a just-broadcast tx lives in the
+          // mempool before the indexer sees it in a block. Ask the
+          // node directly; 0 confirmations is the honest answer.
+          let rawTx = null;
+          try { rawTx = await rpc('getrawtransaction', [txid, true]); }
+          catch { rawTx = null; }
+          if (!rawTx || rawTx.txid !== txid) {
+            return fail(req, res, 404, 'TX_NOT_FOUND');
+          }
+          const conf = Number.isInteger(rawTx.confirmations)
+            ? rawTx.confirmations : 0;
+          return send(req, res, 200, {
+            ok: true, ...label(),
+            tx: {
+              txid, height: null, blockHash: rawTx.blockhash || null,
+              confirmations: conf, inMempool: conf === 0,
+              coinbase: !!(rawTx.vin[0] && rawTx.vin[0].coinbase),
+              vin: rawTx.vin.map((v) => v.coinbase
+                ? { coinbase: true } : { txid: v.txid, vout: v.vout }),
+              vout: rawTx.vout.map((o, i) => ({
+                n: i, valueSat: Math.round(o.value * 1e8),
+                address: (o.scriptPubKey || {}).address || null,
+                type: (o.scriptPubKey || {}).type || null,
+              })),
+            },
+          });
+        }
         const tx = hit.tx;
         return send(req, res, 200, {
           ok: true, ...label(),
           tx: {
             txid, height: hit.height, blockHash: hit.blockHash,
             confirmations: indexer.height - hit.height + 1,
+            inMempool: false,
             coinbase: !!(tx.vin[0] && tx.vin[0].coinbase),
             vin: tx.vin.map((v) => v.coinbase
               ? { coinbase: true } : { txid: v.txid, vout: v.vout }),

@@ -90,7 +90,8 @@ test('gateway: status/block/tx/address happy paths, regtest labelled', async () 
       headers: { origin: 'https://rtbnxh.github.io' } })).json();
     assert.equal(status.chain, 'regtest');
     assert.equal(status.height, 1);
-    assert.equal(status.readOnly, true);
+    assert.equal(status.readOnly, false); // broadcast on by default (testnet only)
+    assert.equal(status.txBroadcast, true);
     const block = await (await fetch(base + '/block/1')).json();
     assert.equal(block.block.hash, HASH1);
     const tx = await (await fetch(base + '/tx/' + TX1)).json();
@@ -125,4 +126,285 @@ test('gateway: rate limit 429', async () => {
     for (let i = 0; i < 4; i++) last = await fetch(base + '/health');
     assert.equal(last.status, 429);
   }, { rateLimit: 3 });
+});
+
+/* ---- F-2 regression tests (Phase 6-8, 2026-12-17) ---- */
+const HASH2 = 'e'.repeat(64);
+const HASH1FORK = 'f'.repeat(64);
+const TX2 = '1'.repeat(64);
+const TXFORK = '2'.repeat(64);
+function coinbaseBlock(height, hash, prev, txid, addr, value) {
+  return { height, hash, previousblockhash: prev, time: height + 1, size: 200,
+    tx: [{ txid, vin: [{ coinbase: 'aa' }],
+      vout: [{ value, scriptPubKey: { address: addr, type: 'witness_v1_taproot' } }] }] };
+}
+// Mutable mock chain: test rewrites state.tip / state.byHeight to
+// simulate shrink and reorg between syncs.
+function mutableRpc(state) {
+  return async (method, params = []) => {
+    if (method === 'getblockchaininfo') return { chain: 'test',
+      blocks: state.tip, headers: state.tip,
+      bestblockhash: state.byHeight[state.tip].hash,
+      initialblockdownload: false };
+    if (method === 'getblockhash') {
+      const b = state.byHeight[params[0]];
+      if (!b) throw new Error('height out of range');
+      return b.hash;
+    }
+    if (method === 'getblock') {
+      const b = Object.values(state.byHeight).find((x) => x.hash === params[0])
+        || state.extra?.[params[0]];
+      if (!b) throw new Error('block not found');
+      if (state.delayMs) await new Promise((r) => setTimeout(r, state.delayMs));
+      state.getblockCalls = (state.getblockCalls || 0) + 1;
+      return b;
+    }
+    if (method === 'getmempoolinfo') return { size: 0 };
+    if (method === 'getnetworkinfo') return { connections: 0 };
+    throw new Error('unexpected ' + method);
+  };
+}
+function chainState() {
+  const b0 = coinbaseBlock(0, HASH0, undefined, TX0, ADDR, 12.375);
+  const b1 = coinbaseBlock(1, HASH1, HASH0, TX1, ADDR, 12.375);
+  const b2 = coinbaseBlock(2, HASH2, HASH1, TX2, ADDR, 12.375);
+  return { tip: 2, byHeight: { 0: b0, 1: b1, 2: b2 } };
+}
+
+test('F-2: chain shrink rolls back orphan UTXOs/txs/blocks', async () => {
+  const state = chainState();
+  const idx = new BlockIndexer(mutableRpc(state));
+  assert.equal(await idx.syncOnce(), 'synced');
+  assert.equal(idx.height, 2);
+  assert.equal(idx.addressView(ADDR).balanceSat, 3712500000);
+  // Shrink tip 2 -> 1 (ancestor hash at probe height still matches:
+  // the exact case the old probe missed).
+  state.tip = 1;
+  assert.equal(await idx.syncOnce(), 'synced');
+  assert.equal(idx.height, 1);
+  assert.equal(idx.bestHash, HASH1);
+  assert.equal(idx.addressView(ADDR).balanceSat, 2475000000);
+  assert.equal(idx.addressView(ADDR).utxoCount, 2);
+  assert.equal(idx.txs.has(TX2), false);
+  assert.equal(idx.blocks.has(HASH2), false);
+  assert.equal(idx.hashByHeight.has(2), false);
+  // Grow again on the same chain: re-applies cleanly.
+  state.tip = 2;
+  assert.equal(await idx.syncOnce(), 'synced');
+  assert.equal(idx.addressView(ADDR).balanceSat, 3712500000);
+});
+
+test('F-2: reorg to a fork at same height rebuilds, orphan coin gone', async () => {
+  const state = chainState();
+  const idx = new BlockIndexer(mutableRpc(state));
+  await idx.syncOnce();
+  const fork1 = coinbaseBlock(1, HASH1FORK, HASH0, TXFORK, ADDR, 1);
+  state.byHeight = { 0: state.byHeight[0], 1: fork1 };
+  state.tip = 1; // shrink + fork together
+  assert.equal(await idx.syncOnce(), 'synced');
+  assert.equal(idx.height, 1);
+  assert.equal(idx.bestHash, HASH1FORK);
+  assert.equal(idx.addressView(ADDR).balanceSat, 1237500000 + 100000000);
+  assert.equal(idx.txs.has(TX1), false);
+  assert.equal(idx.txs.has(TX2), false);
+});
+
+test('F-2: applyBlock refuses prevhash discontinuity without mutating', async () => {
+  const state = chainState();
+  const idx = new BlockIndexer(mutableRpc(state));
+  await idx.syncOnce();
+  const bad = coinbaseBlock(3, '3'.repeat(64), HASH0, '4'.repeat(64), ADDR, 99);
+  assert.throws(() => idx.applyBlock(bad), /PREVHASH_MISMATCH/);
+  assert.equal(idx.height, 2);
+  assert.equal(idx.addressView(ADDR).balanceSat, 3712500000);
+  const skip = coinbaseBlock(5, '5'.repeat(64), HASH2, '6'.repeat(64), ADDR, 99);
+  assert.throws(() => idx.applyBlock(skip), /PREVHASH_MISMATCH/);
+  assert.equal(idx.height, 2);
+});
+
+test('F-2: overlapping syncOnce calls share one in-flight sync', async () => {
+  const state = chainState();
+  state.delayMs = 40; // long scan: poll would overlap without the guard
+  const idx = new BlockIndexer(mutableRpc(state));
+  const [a, b, c] = await Promise.all(
+    [idx.syncOnce(), idx.syncOnce(), idx.syncOnce()]);
+  assert.deepEqual([a, b, c], ['synced', 'synced', 'synced']);
+  assert.equal(state.getblockCalls, 3); // blocks 0,1,2 fetched once each
+  assert.equal(idx.height, 2);
+  assert.equal(idx.addressView(ADDR).utxoCount, 3);
+  // Guard releases after completion: a later sync runs again.
+  state.delayMs = 0;
+  assert.equal(await idx.syncOnce(), 'synced');
+});
+
+test('F-5: gateway claim shape accepts tkat1q (44/64) and tkat1p, rejects kat1q', async () => {
+  const cfg = {
+    port: 0, rpcUrl: 'http://127.0.0.1:18443', cookieFile: null,
+    rpcUser: null, rpcPass: null, origins: parseOrigins(null, true),
+    rateLimit: 120, pollMs: 60000, maxBlocks: 20000,
+    faucetEnabled: true, faucetUrl: 'http://127.0.0.1:18781',
+    faucetClaimRate: 50,
+  };
+  const proxied = [];
+  const fetchImpl = async (url, opts) => {
+    proxied.push(JSON.parse(opts.body).address);
+    return { status: 200, text: async () => JSON.stringify({ ok: true }) };
+  };
+  const gw = createGateway(cfg, { rpc: mockRpc(), fetchImpl });
+  const addr = await gw.start();
+  const base = 'http://127.0.0.1:' + addr.port;
+  const claim = (address) => fetch(base + '/api/faucet/claim', {
+    method: 'POST',
+    headers: { origin: 'https://8ie8ieengine.xyz',
+      'content-type': 'application/json' },
+    body: JSON.stringify({ address }) });
+  try {
+    const q44 = 'tkat1qqqqsyqcyq5rqwzqfpg9scrgwpugpzysna3hmww';
+    const q64 = 'tkat1qqqqsyqcyq5rqwzqfpg9scrgwpugpzysnzs23v9ccrydpk8qarc0sc526gu';
+    const p64 = 'tkat1pqqqsyqcyq5rqwzqfpg9scrgwpugpzysnzs23v9ccrydpk8qarc0sjr2nsq';
+    assert.equal((await claim(q44)).status, 200);
+    assert.equal((await claim(q64)).status, 200);
+    assert.equal((await claim(p64)).status, 200);
+    assert.deepEqual(proxied, [q44, q64, p64]);
+    assert.equal((await claim('kat1' + q44.slice(5))).status, 400);
+    assert.equal((await claim(q44.slice(0, -1))).status, 400);
+    assert.equal(proxied.length, 3); // rejects never reached the faucet
+  } finally { await gw.stop(); }
+});
+
+/* ---- FORGE broadcast (testnet signing, 2026-12-17) ---- */
+function broadcastRpc(chain = 'test', sent = []) {
+  const base = mockRpc();
+  return async (method, params = []) => {
+    if (method === 'getblockchaininfo') return {
+      chain, blocks: 1, headers: 1, bestblockhash: HASH1,
+      initialblockdownload: false };
+    if (method === 'sendrawtransaction') {
+      sent.push(params[0]);
+      if (params[0].startsWith('dead')) {
+        const e = new Error('RPC_FAILED'); e.rpcCode = -26; throw e;
+      }
+      return TX1;
+    }
+    if (method === 'getrawtransaction') {
+      if (params[0] === TX1) return { txid: TX1, confirmations: 0,
+        vin: [{ txid: TX0, vout: 0 }],
+        vout: [{ value: 0.00001, scriptPubKey: { address: ADDR, type: 'witness_v1_taproot' } }] };
+      throw new Error('not found');
+    }
+    if (method === 'estimatesmartfee') return { feerate: 0.00001, blocks: 6 };
+    return base(method, params);
+  };
+}
+const TXHEX = 'ab'.repeat(100);
+async function withBroadcastGateway(fn, cfgExtra = {}, rpc) {
+  const cfg = {
+    port: 0, rpcUrl: 'http://127.0.0.1:18443', cookieFile: null,
+    rpcUser: null, rpcPass: null, origins: parseOrigins(null, true),
+    rateLimit: 120, pollMs: 60000, maxBlocks: 20000,
+    broadcastEnabled: true, broadcastRate: 5, ...cfgExtra,
+  };
+  const gw = createGateway(cfg, { rpc: rpc || broadcastRpc() });
+  const addr = await gw.start();
+  try { await fn('http://127.0.0.1:' + addr.port, gw); }
+  finally { await gw.stop(); }
+}
+const postTx = (base, txHex, origin = 'https://8ie8ieengine.xyz') =>
+  fetch(base + '/api/tx/broadcast', { method: 'POST',
+    headers: { origin, 'content-type': 'application/json' },
+    body: JSON.stringify({ txHex }) });
+
+test('broadcast: exact https portal origin relays signed tx on chain=test', async () => {
+  const sent = [];
+  await withBroadcastGateway(async (base) => {
+    const r = await postTx(base, TXHEX);
+    assert.equal(r.status, 200);
+    assert.equal(r.headers.get('access-control-allow-origin'),
+      'https://8ie8ieengine.xyz');
+    const j = await r.json();
+    assert.deepEqual([j.ok, j.txid, j.network, j.chain],
+      [true, TX1, 'testnet', 'test']);
+    assert.deepEqual(sent, [TXHEX]);
+    const pre = await fetch(base + '/api/tx/broadcast', { method: 'OPTIONS',
+      headers: { origin: 'https://rtbnxh.github.io' } });
+    assert.equal(pre.status, 204);
+    const status = await (await fetch(base + '/status')).json();
+    assert.equal(status.txBroadcast, true);
+    assert.equal(status.readOnly, false);
+    assert.equal(status.feeRateSatPerVb, 1);
+  }, {}, broadcastRpc('test', sent));
+});
+
+test('broadcast: evil/http/no origin refused, nothing relayed', async () => {
+  const sent = [];
+  await withBroadcastGateway(async (base) => {
+    assert.equal((await postTx(base, TXHEX, 'https://evil.example')).status, 403);
+    assert.equal((await postTx(base, TXHEX, 'http://8ie8ieengine.xyz')).status, 403);
+    const noOrigin = await fetch(base + '/api/tx/broadcast', { method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ txHex: TXHEX }) });
+    assert.equal(noOrigin.status, 403);
+    assert.deepEqual(sent, []);
+  }, {}, broadcastRpc('test', sent));
+});
+
+test('broadcast: mainnet/regtest node chain refused before relay', async () => {
+  for (const chain of ['main', 'regtest']) {
+    const sent = [];
+    await withBroadcastGateway(async (base) => {
+      const r = await postTx(base, TXHEX);
+      assert.equal(r.status, 403, chain);
+      assert.equal((await r.json()).error, 'CHAIN_NOT_TESTNET');
+      assert.deepEqual(sent, [], chain + ' never relayed');
+    }, {}, broadcastRpc(chain, sent));
+  }
+});
+
+test('broadcast: bad txHex shapes 400, node reject 400 with code only', async () => {
+  await withBroadcastGateway(async (base) => {
+    for (const bad of ['zz'.repeat(100), 'ab'.repeat(10), 'abc'.repeat(41),
+      '', 42, null]) {
+      assert.equal((await postTx(base, bad)).status, 400, String(bad).slice(0, 20));
+    }
+    const extra = await fetch(base + '/api/tx/broadcast', { method: 'POST',
+      headers: { origin: 'https://8ie8ieengine.xyz',
+        'content-type': 'application/json' },
+      body: JSON.stringify({ txHex: TXHEX, address: 'kat1x' }) });
+    assert.equal(extra.status, 400);
+    const rej = await postTx(base, 'dead' + 'ab'.repeat(98));
+    assert.equal(rej.status, 400);
+    const j = await rej.json();
+    assert.equal(j.error, 'BROADCAST_REJECTED');
+    assert.equal(j.rpcCode, -26);
+  }, { broadcastRate: 50 });
+});
+
+test('broadcast: kill switch and rate limit', async () => {
+  await withBroadcastGateway(async (base) => {
+    assert.equal((await postTx(base, TXHEX)).status, 405);
+    const status = await (await fetch(base + '/status')).json();
+    assert.equal(status.txBroadcast, false);
+    assert.equal(status.readOnly, true);
+  }, { broadcastEnabled: false });
+  await withBroadcastGateway(async (base) => {
+    assert.equal((await postTx(base, TXHEX)).status, 200);
+    assert.equal((await postTx(base, TXHEX)).status, 200);
+    assert.equal((await postTx(base, TXHEX)).status, 429);
+  }, { broadcastRate: 2 });
+});
+
+test('tx polling: mempool tx returns 0 confirmations, unknown 404', async () => {
+  await withBroadcastGateway(async (base, gw) => {
+    const tx = await (await fetch(base + '/tx/' + TX1)).json();
+    assert.equal(tx.tx.confirmations, 1);
+    assert.equal(tx.tx.inMempool, false);
+    assert.equal((await fetch(base + '/tx/' + '9'.repeat(64))).status, 404);
+    // Indexer not synced (just-broadcast window): RPC mempool
+    // fallback answers 0 confirmations instead of 502/404.
+    gw.indexer.state = 'syncing';
+    const mem = await (await fetch(base + '/tx/' + TX1)).json();
+    assert.equal(mem.tx.confirmations, 0);
+    assert.equal(mem.tx.inMempool, true);
+    assert.equal(mem.tx.height, null);
+  });
 });

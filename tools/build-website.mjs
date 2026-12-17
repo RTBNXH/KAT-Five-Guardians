@@ -2298,6 +2298,257 @@ window.__katMoreMenu={open:function(){return !!menu&&!menu.hidden;},
  close:function(){setMenu(false);closeFaucet();},devTools:true};
 })();`;
 
+/* FORGE signing workflow (TESTNET ONLY, authorized by DeWayn
+   2026-12-17) — ONE reconciled contract, wallet packet v2
+   (KATORDINALS WALLET psbt-packet.js is authoritative):
+   prepare inscribe payload locally (65,536 B cap, SHA-256 shown)
+   -> packet {version:2, chainId:'kat-testnet', sighashType:0,
+   forge:{action:'inscribe',contentType,contentHash,name?,
+   destination}, inputs:[{txid,vout,amountSat,address}],
+   outputs:[{role:'destination'|'change',address,amountSat}],
+   feeSat, nonce, expiresAt} -> window.cat kat_signPsbt approval
+   in the wallet popup (exact portal origin, checksum-valid
+   tkat1p only, kat1/mainnet rejected, keys never in portal)
+   -> wallet returns {signedPsbtHex, txHex, txid, chainId,
+   testnetOnly, sighashType} -> portal POSTs {txHex} to gateway
+   /api/tx/broadcast (exact portal Origin) -> poll /tx/<txid>.
+   The legacy v1 packet and {signedTxHex}/{signedTxs} returns are
+   retired: they yield WALLET_NO_SIGNED_TX, nothing broadcast.
+   HONEST LIMIT: inscription reveal/envelope is NOT IMPLEMENTED
+   in portal or wallet, and no runestone encoder/commitment
+   exists for etch/mint. The inscribe tx therefore only funds a
+   commit/reveal reserve output back to the signer's own tkat1p
+   (330 sat postage + estimated reveal fee); the payload bytes
+   are NOT in the tx, only their SHA-256 is bound in the packet
+   the wallet approves. Etch/mint refuse before any wallet
+   request. See FORGE-SIGNING-2026-12-17.md. */
+const forgeSigningJs = `(function(){"use strict";
+var ORIGINS=["https://8ie8ieengine.xyz","https://rtbnxh.github.io"];
+var CAP=65536,GENESIS="00000000099973128de7aa365e79c0ef1493fd8f1e7ece02b0d7e3ed18f4d878";
+var pending=null,state={stage:"IDLE"};
+function outEl(){return document.getElementById?document.getElementById("fg-out"):null;}
+function render(lines){var el=outEl();if(el)el.textContent=lines.join("\\n");}
+function setStage(stage,lines){state={stage:stage,lines:lines};render(lines);return state;}
+function fail(code,detail){var e=new Error(code);e.code=code;e.detail=detail||"";return e;}
+function isTkat(a){return typeof a==="string"&&/^tkat1p[ac-hj-np-z02-9]{58}$/.test(a);}
+function gateway(){try{if(typeof KAT_GATEWAY==="undefined"||!KAT_GATEWAY)return null;
+var u=new URL(KAT_GATEWAY);if(u.protocol!=="https:"||/^(localhost|127\\.|10\\.|192\\.168\\.|172\\.(1[6-9]|2\\d|3[01])\\.|\\[?::1)/.test(u.hostname))return null;
+return KAT_GATEWAY.replace(/\\/$/,"");}catch(e){return null;}}
+function nonce(){var a=new Uint8Array(16);crypto.getRandomValues(a);
+return Array.from(a,function(b){return b.toString(16).padStart(2,"0");}).join("");}
+function sha256Hex(bytes){return crypto.subtle.digest("SHA-256",bytes).then(function(d){
+return Array.from(new Uint8Array(d),function(b){return b.toString(16).padStart(2,"0");}).join("");});}
+function getJson(url){return fetch(url,{signal:AbortSignal.timeout(10000),credentials:"omit",cache:"no-store",referrerPolicy:"no-referrer"})
+.then(function(r){return r.json().catch(function(){return null;}).then(function(d){return{status:r.status,data:d};});});}
+function cleanContentType(ct){var base=String(ct||"").split(";")[0].trim().toLowerCase();
+return /^[\\w.+-]+\\/[\\w.+-]+$/.test(base)&&base.length<=64?base:"application/octet-stream";}
+function cleanName(t){var s=String(t||"").replace(/[^\\x20-\\x7e]/g,"").replace(/[<>"'\`\\\\]/g,"").trim().slice(0,64);
+return s||null;}
+function prepare(spec){
+if(!spec||["inscribe-text","inscribe-file","audio-svg","rune-etch","rune-mint"].indexOf(spec.kind)<0)
+return Promise.reject(fail("FORGE_KIND_UNSUPPORTED","etch/inscribe only; nothing prepared"));
+var bytes=spec.payloadBytes;
+if(!(bytes instanceof Uint8Array)||bytes.length===0)
+return Promise.reject(fail("PAYLOAD_EMPTY","nothing to etch/inscribe"));
+if(bytes.length>CAP)return Promise.reject(fail("PAYLOAD_TOO_LARGE",
+bytes.length+" bytes exceeds the 65,536-byte KAT cap — nothing prepared, nothing signed"));
+return sha256Hex(bytes).then(function(hash){
+pending={kind:spec.kind,contentType:cleanContentType(spec.contentType),
+payloadBytes:bytes,payloadSha256:hash,params:spec.params||null,title:spec.title||spec.kind};
+var lines=["PREPARED (testnet only — not signed, not broadcast)",
+"Kind: "+pending.kind+(pending.title!==pending.kind?" · "+pending.title:""),
+"Payload: "+bytes.length.toLocaleString()+" bytes (cap 65,536) · "+pending.contentType,
+"SHA-256: "+hash];
+if(pending.kind==="rune-etch")lines.push("RUNESTONE_NOT_IMPLEMENTED — no runestone encoder/indexer yet; signing will refuse.");
+else if(pending.kind==="rune-mint")lines.push("MINT_NOT_IMPLEMENTED — wallet FORGE is etch/inscribe only; signing will refuse.");
+else lines.push("REVEAL_NOT_IMPLEMENTED — signing only funds a commit/reveal reserve to your own tkat1p; payload not in tx, no inscription yet.",
+"Next: connect KATORDINALS extension (tkat1p), request signature. Keys stay in wallet; approve in popup only.");
+setStage("PREPARED",lines);showSignButton();return pending;});}
+function showSignButton(){var el=outEl();if(!el||!el.parentNode||!document.createElement)return;
+var btn=document.getElementById("fg-sign-btn");
+if(!btn){btn=document.createElement("button");btn.id="fg-sign-btn";btn.type="button";
+btn.className="fg-next";btn.addEventListener("click",function(){signAndBroadcast();});
+el.parentNode.insertBefore(btn,el.nextSibling);}
+btn.textContent="Request wallet signature — KAT testnet (tkat1p only)";btn.hidden=false;}
+function reserveSat(feeRate){return 330+Math.ceil((Math.ceil(pending.payloadBytes.length/4)+250)*feeRate);}
+function buildPacket(account,utxos,feeRate,now){
+if(pending.kind==="rune-etch")throw fail("RUNESTONE_NOT_IMPLEMENTED","no runestone encoder/commitment or rune indexer — nothing signed, no rune etched");
+if(pending.kind==="rune-mint")throw fail("MINT_NOT_IMPLEMENTED","wallet FORGE actions are etch/inscribe only — nothing signed");
+var sorted=utxos.filter(function(u){return u&&/^[0-9a-f]{64}$/.test(u.txid||"")
+&&Number.isInteger(u.vout)&&u.vout>=0&&Number.isSafeInteger(u.valueSat)&&u.valueSat>0
+&&(!u.coinbase||(u.confirmations||0)>100);})
+.sort(function(a,b){return b.valueSat-a.valueSat;});
+var reserve=reserveSat(feeRate),inputs=[],inSum=0,feeSat=0,i;
+for(i=0;i<sorted.length;i++){inputs.push(sorted[i]);inSum+=sorted[i].valueSat;
+var vsize=Math.ceil(10.5+57.5*inputs.length+43*2);
+feeSat=Math.max(500,Math.ceil(vsize*feeRate));
+if(inSum>=reserve+feeSat)break;}
+if(inSum<reserve+feeSat)throw fail("INSUFFICIENT_TESTNET_FUNDS",
+"spendable "+inSum+" sat, need "+(reserve+feeSat)+" ("+reserve+" reserve + "+feeSat+" fee) — nothing signed");
+var outputs=[{role:"destination",address:account,amountSat:reserve}];
+var change=inSum-reserve-feeSat;
+if(change>=330)outputs.push({role:"change",address:account,amountSat:change});
+else feeSat=inSum-reserve;
+if(feeSat>1000000)throw fail("FEE_TOO_HIGH","fee "+feeSat+" sat exceeds the wallet FORGE cap — nothing signed");
+var forge={action:"inscribe",contentType:pending.contentType,
+contentHash:pending.payloadSha256,destination:account};
+var name=cleanName(pending.title);if(name)forge.name=name;
+return{version:2,chainId:"kat-testnet",forge:forge,sighashType:0,
+inputs:inputs.map(function(u){return{txid:u.txid,vout:u.vout,amountSat:u.valueSat,address:account};}),
+outputs:outputs,feeSat:feeSat,nonce:nonce(),expiresAt:now+300000};}
+function poll(txid,opts){opts=opts||{};var interval=opts.intervalMs||15000,
+max=opts.maxTries||40,gw=gateway(),tries=0;
+function once(){tries++;return getJson(gw+"/tx/"+txid).then(function(res){
+var tx=res.data&&res.data.tx;
+if(res.status===200&&tx&&tx.confirmations>=1){
+setStage("CONFIRMED",["CONFIRMED on KAT testnet — commit/reveal funding only",
+"Txid: "+txid,
+"Height: "+(tx.height===null||tx.height===undefined?"UNKNOWN":tx.height),
+"Confirmations: "+tx.confirmations,
+"REVEAL_NOT_IMPLEMENTED — no inscription yet; payload not on-chain."]);return state;}
+if(tries>=max){setStage("BROADCAST_UNCONFIRMED",
+["BROADCAST — not yet confirmed after "+max+" checks (UNKNOWN, not failed)",
+"Txid: "+txid,"Check it in the Explorer tab. Nothing is claimed confirmed."]);return state;}
+setStage("CONFIRMATION_PENDING",["BROADCAST to KAT testnet — waiting for confirmation",
+"Txid: "+txid,"Status: "+(tx?"in mempool, 0 confirmations":"not seen by gateway yet"),
+"Check "+tries+"/"+max+" — polling every "+Math.round(interval/1000)+"s"]);
+return new Promise(function(r){setTimeout(r,interval);}).then(once);})
+.catch(function(){if(tries>=max){setStage("BROADCAST_UNCONFIRMED",
+["BROADCAST — confirmation UNKNOWN (gateway unreachable)","Txid: "+txid]);return state;}
+return new Promise(function(r){setTimeout(r,interval);}).then(once);});}
+return once();}
+function signAndBroadcast(opts){opts=opts||{};var broadcastTxid=null;
+function stageErr(e){var code=(e&&e.code)||(e&&/^[A-Z][A-Z0-9_]{2,60}$/.test(e.message||"")?e.message:"FORGE_FAILED");
+setStage(code,[code+(e&&e.detail?" — "+e.detail:""),
+broadcastTxid?"Txid: "+broadcastTxid:"Nothing was broadcast."]);return state;}
+if(!pending)return Promise.resolve(stageErr(fail("NOT_PREPARED","prepare an inscription first")));
+if(pending.kind==="rune-etch"||pending.kind==="rune-mint")
+return Promise.resolve(stageErr(fail(pending.kind==="rune-etch"?"RUNESTONE_NOT_IMPLEMENTED":"MINT_NOT_IMPLEMENTED",
+"prepared only — no wallet request sent, nothing signed or broadcast")));
+var origin=window.location&&window.location.origin;
+if(ORIGINS.indexOf(origin)<0)return Promise.resolve(stageErr(fail("ORIGIN_REJECTED",
+"signing only from https://8ie8ieengine.xyz or https://rtbnxh.github.io — fail closed")));
+var wallet=window.__katWallet,account=wallet&&wallet.account?wallet.account():null,
+mode=wallet&&wallet.mode?wallet.mode():null;
+if(typeof account==="string"&&account.indexOf("kat1")===0)
+return Promise.resolve(stageErr(fail("MAINNET_REJECTED","kat1 mainnet address — portal is tkat1p testnet only")));
+if(mode!=="extension"||typeof account!=="string")
+return Promise.resolve(stageErr(fail("WALLET_NOT_CONNECTED",
+"connect the KATORDINALS extension with a tkat1p testnet account first — no request sent")));
+if(!isTkat(account))
+return Promise.resolve(stageErr(fail("WALLET_ADDRESS_NOT_TAPROOT",
+"FORGE v2 needs a tkat1p Taproot account — no request sent")));
+var ps=[window.cat,window.katordinals].filter(Boolean);
+if(ps.some(function(p){return !(p.isKatordinalsWallet===true&&typeof p.request==="function");}))
+return Promise.resolve(stageErr(fail("SPOOFED_PROVIDER","window.cat failed verification — fail closed")));
+var provider=ps[0];
+if(!provider)return Promise.resolve(stageErr(fail("WALLET_UNAVAILABLE","extension not detected — no request sent")));
+var gw=gateway();
+if(!gw)return Promise.resolve(stageErr(fail("GATEWAY_UNAVAILABLE",
+"no testnet gateway configured — not signing a tx that cannot broadcast")));
+setStage("VERIFYING_GATEWAY",["Verifying testnet gateway identity before signing…"]);
+return Promise.all([getJson(gw+"/status"),getJson(gw+"/block/0")]).then(function(rs){
+var st=rs[0].data,gen=rs[1].data&&rs[1].data.block&&rs[1].data.block.hash;
+if(rs[0].status!==200||!st)throw fail("GATEWAY_UNREACHABLE","status check failed — nothing signed");
+if(st.chain!=="test")throw fail("CHAIN_NOT_TESTNET",
+"gateway chain is "+(st.chain||"UNKNOWN")+", not test — nothing signed");
+if(gen!==GENESIS)throw fail("GENESIS_UNVERIFIED",
+"gateway genesis does not match the pinned KAT testnet genesis — nothing signed");
+if(st.broadcast===false||st.txBroadcast===false)throw fail("BROADCAST_DISABLED",
+"gateway broadcast is disabled — nothing signed");
+var feeRate=(typeof st.feeRateSatPerVb==="number"&&st.feeRateSatPerVb>0)?st.feeRateSatPerVb:1;
+return getJson(gw+"/address/"+encodeURIComponent(account)).then(function(res){
+if(res.status!==200||!res.data||!Array.isArray(res.data.utxos))
+throw fail("UTXO_LOOKUP_FAILED","gateway returned no UTXO list — nothing signed");
+var packet=buildPacket(account,res.data.utxos,feeRate,Date.now());
+setStage("WALLET_APPROVAL_PENDING",
+["SIGNING REQUEST — approve in the wallet popup only",
+"Kind: "+pending.kind+" · "+pending.payloadBytes.length.toLocaleString()+" bytes · SHA-256 "+pending.payloadSha256,
+"REVEAL_NOT_IMPLEMENTED — reserve funding only; payload not in tx, no inscription yet",
+"Chain: kat:testnet · Origin: "+origin,
+"Inputs: "+packet.inputs.length+" · Destination reserve: "+packet.outputs[0].amountSat+" sat to "+account,
+"Fee: "+packet.feeSat+" sat ("+feeRate+" sat/vB"+(st.feeRateSatPerVb?" node estimate":" floor — node estimate unavailable")+")",
+"Expires: "+new Date(packet.expiresAt).toISOString()]);
+return provider.request("kat_signPsbt",{packet:packet});});})
+.then(function(r){
+if(r&&r.status==="PENDING_USER_CONFIRMATION")
+throw fail("SIGNING_PENDING_IN_WALLET",
+"approve in the wallet; it must return the signed txHex to this page — portal broadcast nothing");
+if(!r||typeof r.txHex!=="string")
+throw fail("WALLET_NO_SIGNED_TX",
+"wallet returned no txHex — nothing broadcast");
+if((r.chainId&&r.chainId!=="kat-testnet")||r.testnetOnly===false
+||!/^[0-9a-fA-F]+$/.test(r.txHex)||r.txHex.length%2!==0
+||r.txHex.length<120||r.txHex.length>262144)
+throw fail("WALLET_BAD_SIGNED_TX","signed tx failed shape/chain validation — nothing broadcast");
+setStage("BROADCAST_PENDING",["Wallet signed — broadcasting commit/reveal funding tx to KAT testnet via gateway…"]);
+return fetch(gw+"/api/tx/broadcast",{method:"POST",
+headers:{"Content-Type":"application/json"},credentials:"omit",referrerPolicy:"no-referrer",
+signal:AbortSignal.timeout(20000),body:JSON.stringify({txHex:r.txHex.toLowerCase()})})
+.then(function(res){return res.json().catch(function(){return null;})
+.then(function(d){if(res.status!==200||!d||d.ok!==true||!/^[0-9a-f]{64}$/.test(d.txid||""))
+throw fail("BROADCAST_REJECTED","gateway/node refused ("+(d&&d.error?d.error:"HTTP "+res.status)+")");
+broadcastTxid=d.txid;return d.txid;});});})
+.then(function(txid){return poll(txid,opts.poll);})
+.catch(stageErr);}
+function field(form,name){var el=form.querySelector?form.querySelector('[name="'+name+'"]'):null;
+return el?el.value:"";}
+function checked(form,name){var el=form.querySelector?form.querySelector('[name="'+name+'"]'):null;
+return !!(el&&el.checked);}
+function specFromForm(form){
+var ord=form.getAttribute("data-ordpanel"),runes=form.getAttribute("data-runespanel"),
+kind=form.getAttribute("data-kind")||"";
+if(ord==="text"){if(field(form,"bulk")==="bulk")
+return Promise.reject(fail("BULK_NOT_SUPPORTED","single inscription only in this workflow"));
+var text=field(form,"text");if(!text.trim())return Promise.reject(fail("PAYLOAD_EMPTY","enter inscription text"));
+return Promise.resolve({kind:"inscribe-text",contentType:"text/plain;charset=utf-8",
+payloadBytes:new TextEncoder().encode(text),title:"Ordinal text inscription"});}
+if(ord==="files"||kind.indexOf("Audio SVG")===0){
+var input=form.querySelector?form.querySelector('input[type="file"]'):null;
+var file=input&&input.files&&input.files[0];
+var isAudio=kind.indexOf("Audio SVG")===0;
+var params=isAudio?{title:field(form,"title"),artist:field(form,"artist")}:null;
+if(isAudio&&!params.title.trim())return Promise.reject(fail("PAYLOAD_EMPTY","session title required"));
+if(!file){if(!isAudio)return Promise.reject(fail("PAYLOAD_EMPTY","choose a file"));
+return Promise.resolve({kind:"audio-svg",contentType:"application/json",
+payloadBytes:new TextEncoder().encode(JSON.stringify({kind:"audio-svg-session",
+title:params.title,artist:params.artist})),params:params,title:params.title});}
+return file.arrayBuffer().then(function(buf){return{
+kind:isAudio?"audio-svg":"inscribe-file",
+contentType:file.type||"application/octet-stream",
+payloadBytes:new Uint8Array(buf),params:params,
+title:(isAudio?params.title:file.name)||file.name};});}
+if(runes==="etch"){var name=field(form,"name").trim().toUpperCase();
+if(!/^[A-Z\\u2022 ]+$/.test(name))return Promise.reject(fail("BAD_RUNE_NAME","letters, spaces and \\u2022 only"));
+var params={name:name,symbol:field(form,"symbol"),premine:Number(field(form,"premine"))||0,
+mintable:checked(form,"mintable"),amount:Number(field(form,"amount"))||0,
+cap:Number(field(form,"cap"))||0,alloc:field(form,"alloc")||"fair",logo:field(form,"logo")||"none"};
+return Promise.resolve({kind:"rune-etch",contentType:"application/json",
+payloadBytes:new TextEncoder().encode(JSON.stringify(params)),params:params,title:"Etch "+name});}
+if(runes==="mint"){if((Number(field(form,"repeat"))||1)!==1)
+return Promise.reject(fail("REPEAT_NOT_SUPPORTED","one mint tx per approval"));
+var rune=field(form,"rune").trim();if(!rune)return Promise.reject(fail("PAYLOAD_EMPTY","enter a rune"));
+var mp={rune:rune,repeat:1};
+return Promise.resolve({kind:"rune-mint",contentType:"application/json",
+payloadBytes:new TextEncoder().encode(JSON.stringify(mp)),params:mp,title:"Mint "+rune});}
+return null;}
+var panel=document.getElementById?document.getElementById("panel-forge"):null;
+if(panel&&panel.addEventListener)panel.addEventListener("submit",function(e){
+var form=e.target;if(!form||!form.getAttribute)return;
+var specP;try{specP=specFromForm(form);}catch(err){specP=Promise.reject(err);}
+if(!specP)return;
+e.preventDefault();e.stopPropagation();
+specP.then(prepare).catch(function(err){
+setStage(err&&err.code?err.code:"PREPARE_FAILED",
+[(err&&err.code?err.code:"PREPARE_FAILED")+(err&&err.detail?" — "+err.detail:""),
+"Nothing was signed or broadcast."]);});},true);
+window.__katForge={prepare:prepare,signAndBroadcast:signAndBroadcast,
+buildPacket:function(a,u,f){return buildPacket(a,u,f,Date.now());},
+poll:poll,state:function(){return state;},pending:function(){return pending;},
+origins:ORIGINS.slice(),cap:CAP,isTkat:isTkat};
+})();`;
+
+
 /* Multi-chain inventory workspace (More > Assets): isolated full view,
    read-only, zero signing. Each chain queries in its own Blob worker
    thread (domain-separated); no RPC is configured in this build, so
@@ -2686,6 +2937,7 @@ if (!html.includes('id="nav-more" aria-haspopup')) {
     'id="nav-more" aria-haspopup="true" aria-expanded="false" aria-controls="more-menu"');
 }
 spliceGenerated('TESTNET FAUCET JS', `<script>${faucetJs}</script>`, '</body>');
+spliceGenerated('FORGE SIGNING JS', `<script>${stripComments(forgeSigningJs).replace(/\n\s*/g,'')}</script>`, '</body>');
 spliceGenerated('DOWNLOADS', downloadsHtml, '<nav class="bottomnav"');
 spliceGenerated('DOWNLOADS JS', `<script>${stripComments(downloadsJs).replace(/\n\s*/g,'')}</script>`, '</body>');
 spliceGenerated('MULTICHAIN INVENTORY', inventoryHtml, '<nav class="bottomnav"');
@@ -2799,8 +3051,8 @@ if (/<iframe[\s>]/.test(html) || html.includes('srcdoc=')) {
   throw new Error('iframe/srcdoc still present after native viewer splice; refusing to write');
 }
 const bytes = Buffer.byteLength(html);
-if (bytes >= 404000) {
-  throw new Error(`index.html ${bytes} B exceeds 404 KB single-file target (wallet modal+connected pill/dropdown+faucet+nav+inventory+fierce lion icons ~45 KB base64+composite weapon scene+armory tab+armory modules/shield+relay client hardening+downloads section+embedded wallet drawer+desktop connect+explorer gateway wiring; raised 378->388 KB 2026-12-16 for explorer/mempool gateway lookup + live status, portal was at 377,992 B; raised 388->404 KB 2026-12-17 for six-chain RTBNXH Gallery (32 on-chain links) + home faucet/gallery strip, portal was at 387,503 B); refusing to write`);
+if (bytes >= 420000) {
+  throw new Error(`index.html ${bytes} B exceeds 420 KB single-file target (wallet modal+connected pill/dropdown+faucet+nav+inventory+fierce lion icons ~45 KB base64+composite weapon scene+armory tab+armory modules/shield+relay client hardening+downloads section+embedded wallet drawer+desktop connect+explorer gateway wiring; raised 378->388 KB 2026-12-16 for explorer/mempool gateway lookup + live status, portal was at 377,992 B; raised 388->404 KB 2026-12-17 for six-chain RTBNXH Gallery (32 on-chain links) + home faucet/gallery strip, portal was at 387,503 B; raised 404->420 KB 2026-12-17 for FORGE testnet signing workflow (prepare/wallet approval/broadcast/confirmation polling), portal was at 402,909 B); refusing to write`);
 }
 writeFileSync(indexPath, html);
 /* Lite copy is byte-identical: the single file IS the portal. */
