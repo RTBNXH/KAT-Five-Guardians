@@ -32,6 +32,7 @@
 import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { galleryCss, galleryHtml, galleryJs, homeStripHtml } from './gallery.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const arg = (name, fallback) => {
@@ -2172,7 +2173,7 @@ window.__katWallet={chains:CHAINS.slice(),relay:"RELAY_NOT_CONFIGURED",
 })();
 `;
 
-const moreNav=[["guardians","Guardians"],["katordi","Katordi"],["explorer","Explorer"],["mempool","Mempool"],["inscriptions","Inscriptions"],["marketplace","Marketplace"],["command","Command"],["kingdom","Kingdom"],["armory","Armory"]]
+const moreNav=[["guardians","Guardians"],["katordi","Katordi"],["explorer","Explorer"],["mempool","Mempool"],["inscriptions","Inscriptions"],["marketplace","Marketplace"],["command","Command"],["kingdom","Kingdom"],["armory","Armory"],["gallery","Gallery"]]
   .map(([id,label])=>`<button type="button" data-more-nav="${id}" style="min-height:44px">${label}</button>`).join('');
 const menuCss = `
 /* More menu + faucet: fixed sheets ABOVE the bottom nav (never in-flow,
@@ -2631,7 +2632,7 @@ spliceGenerated('KAT EMBLEM BOOT', bootHtml, '<body>');
 {
   const begin = '/* BEGIN GENERATED NATIVE LION VIEWER CSS — via tools/build-website.mjs; do not hand-edit */';
   const end = '/* END GENERATED NATIVE LION VIEWER CSS */';
-  const wrapped = `${begin}${stripComments(viewerCss+lionIconCss+bootCss+detailCss+battleCss+kingdomCss+armoryCss+walletCss+menuCss).replace(/\n\s*/g,'')}${end}\n`;
+  const wrapped = `${begin}${stripComments(viewerCss+lionIconCss+bootCss+detailCss+battleCss+kingdomCss+armoryCss+walletCss+menuCss+galleryCss).replace(/\n\s*/g,'')}${end}\n`;
   const b = html.indexOf(begin), e = html.indexOf(end);
   if (b >= 0 && e > b) {
     html = html.slice(0, b) + wrapped + html.slice(e + end.length).replace(/^\n/, '');
@@ -2664,10 +2665,13 @@ spliceGenerated('KAT BATTLE STATE JS', `<script>${stripComments(battleJs).replac
 spliceGenerated('EXPLORER GATEWAY JS', `<script>${stripComments(explorerGatewayJs).replace(/\n\s*/g,'')}</script>`, '</body>');
 spliceGenerated('KINGDOM MINISTRY TELEMETRY', kingdomHtml, '</main>');
 spliceGenerated('ARMORY', armoryHtml, '</main>');
+spliceGenerated('RTBNXH GALLERY', galleryHtml, '</main>');
+spliceGenerated('HOME FAUCET GALLERY STRIP', homeStripHtml, '<div class="hm-hero">');
 spliceGenerated('KATORDINALS WALLET', walletHtml, '<div class="hm-hero">');
 spliceGenerated('KATORDINALS WALLET JS', `<script>${stripComments(walletJs).replace(/\n\s*/g,'')}</script>`, '</body>');
 spliceGenerated('KINGDOM MINISTRY TELEMETRY JS', `<script>${stripComments(kingdomJs).replace(/\n\s*/g,'')}</script>`, '</body>');
 spliceGenerated('ARMORY JS', `<script>${stripComments(armoryJs).replace(/\n\s*/g,'')}</script>`, '</body>');
+spliceGenerated('RTBNXH GALLERY JS', `<script>${stripComments(galleryJs).replace(/\n\s*/g,'')}</script>`, '</body>');
 spliceGenerated('TESTNET FAUCET', faucetHtml, '<nav class="bottomnav"');
 /* More sub-menu owns #nav-more (generated TESTNET FAUCET JS below);
    retire the legacy scroll-to-tablist handler exactly once. */
@@ -2699,6 +2703,15 @@ if (!html.includes('["armory","Armory"]')) {
   }
   html = html.replace('["kingdom","Kingdom"]]',
     '["kingdom","Kingdom"],["armory","Armory"]]');
+}
+
+/* Gallery tab registration (idempotent, DeWayn 2026-12-17). */
+if (!html.includes('["gallery","Gallery"]')) {
+  if (!html.includes('["armory","Armory"]]')) {
+    throw new Error('TABS table anchor not found for gallery tab');
+  }
+  html = html.replace('["armory","Armory"]]',
+    '["armory","Armory"],["gallery","Gallery"]]');
 }
 
 /* No frames at all now: CSP forbids them outright. */
@@ -2781,8 +2794,8 @@ if (/<iframe[\s>]/.test(html) || html.includes('srcdoc=')) {
   throw new Error('iframe/srcdoc still present after native viewer splice; refusing to write');
 }
 const bytes = Buffer.byteLength(html);
-if (bytes >= 388000) {
-  throw new Error(`index.html ${bytes} B exceeds 388 KB single-file target (wallet modal+connected pill/dropdown+faucet+nav+inventory+fierce lion icons ~45 KB base64+composite weapon scene+armory tab+armory modules/shield+relay client hardening+downloads section+embedded wallet drawer+desktop connect+explorer gateway wiring; raised 378->388 KB 2026-12-16 for explorer/mempool gateway lookup + live status, portal was at 377,992 B); refusing to write`);
+if (bytes >= 404000) {
+  throw new Error(`index.html ${bytes} B exceeds 404 KB single-file target (wallet modal+connected pill/dropdown+faucet+nav+inventory+fierce lion icons ~45 KB base64+composite weapon scene+armory tab+armory modules/shield+relay client hardening+downloads section+embedded wallet drawer+desktop connect+explorer gateway wiring; raised 378->388 KB 2026-12-16 for explorer/mempool gateway lookup + live status, portal was at 377,992 B; raised 388->404 KB 2026-12-17 for six-chain RTBNXH Gallery (32 on-chain links) + home faucet/gallery strip, portal was at 387,503 B); refusing to write`);
 }
 writeFileSync(indexPath, html);
 /* Lite copy is byte-identical: the single file IS the portal. */

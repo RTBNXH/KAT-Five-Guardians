@@ -10,7 +10,7 @@ const lite=readFileSync(new URL('../../8ie8ie-portal-lite.html',import.meta.url)
 const gwMatch=idx.match(/var KAT_GATEWAY=(null|"(https:\/\/[a-z0-9.-]+)");/);
 const gwOrigin=gwMatch&&gwMatch[2]?gwMatch[2]:null;
 const gwConfigOk=!!gwMatch&&(!gwOrigin||idx.includes("connect-src 'self' "+gwOrigin+";"));
-const tabs=['overview','guardians','katordi','explorer','mempool','ordinals','runes','inscriptions','forge','marketplace','command','kingdom','armory'];
+const tabs=['overview','guardians','katordi','explorer','mempool','ordinals','runes','inscriptions','forge','marketplace','command','kingdom','armory','gallery'];
 const checks=[
  ['index exists',true],
  ['inscription exists',existsSync(new URL('./inscription.html',import.meta.url))],
@@ -28,13 +28,14 @@ const checks=[
  ['native viewer lion data from metadata',['"id":"forge"','"id":"sentinel"','"id":"pulse"','"id":"nexus"','"id":"sovereign"',
    '"angle":0','"angle":72','"angle":144','"angle":216','"angle":288',
    '"body":"#9E6633"','"glow":"#FFCC40"','"w0":0.27','"w1":0.83'].every(s=>idx.includes(s))],
- ['index under 388kb single file (wallet modal+connected pill/dropdown+faucet+nav+inventory+fierce lion icons+composite weapon+relay hardening+downloads+embedded wallet drawer+desktop connect+explorer gateway wiring)',Buffer.byteLength(idx)<388000],
+ ['index under 404kb single file (wallet modal+connected pill/dropdown+faucet+nav+inventory+fierce lion icons+composite weapon+relay hardening+downloads+embedded wallet drawer+desktop connect+explorer gateway wiring)',Buffer.byteLength(idx)<404000],
  ['composite weapon right-hand alert simulation',idx.includes('Jaguar Blaze Blade')&&idx.includes('katordi.right_hand')&&idx.includes('data-lv="alert"')&&idx.includes('__katWeapon')&&idx.includes('NOT MINTED')&&idx.includes('counter-sweep')],
  ['armory modules per guardian rig shield passive',idx.includes('vision:resonance-sensors')&&idx.includes('interceptor:plasma-blasters')&&idx.includes('heavy-ordnance:micro-missiles')&&idx.includes('command:kinetic-shield-passive')&&idx.includes('Resonance Sensors')&&idx.includes('Kinetic Shield Projector')&&idx.includes('shield passive')&&idx.includes('drawModules')],
  ['armory tab read-only listener tight CSP',idx.includes('["armory","Armory"]')&&idx.includes('data-more-nav="armory"')&&idx.includes('id="armory-alert"')&&idx.includes('__katArmory')&&idx.includes('beacon-flare')&&idx.includes('RATE_LIMITED')&&idx.includes('EVENT_SCHEMA')&&/connect-src 'self'(?: https:\/\/[a-z0-9.-]+(?::\d+)?)?;/.test(idx)&&!/connect-src 'self' https:(?:\s|;)/.test(idx)&&idx.includes('No direct RPC, no sockets, no secrets')],
+ ['rtbnxh gallery six chains 32 links honest',idx.includes('["gallery","Gallery"]')&&idx.includes('data-more-nav="gallery"')&&idx.includes('id="panel-gallery"')&&idx.includes('__katGallery')&&(idx.match(/\["F","/g)||[]).length===17&&(idx.match(/\["B","/g)||[]).length===3&&(idx.match(/\["L","/g)||[]).length===7&&(idx.match(/\["Z","/g)||[]).length===5&&idx.includes('Doginals')&&idx.includes('exploration only, not deployed')&&idx.includes('Ethereum/EVM')&&idx.includes('Buy / Open on-chain')&&idx.includes('Listing/price: UNKNOWN')&&idx.includes('Not a marketplace')&&!idx.includes('gallery-detail-open" href="http')],
  ['relay ws hardening auth backoff resync fail-closed',idx.includes('__katRelay')&&idx.includes('id="armory-relay"')&&idx.includes('relay.invalid')&&idx.includes('token required before stream')&&idx.includes('no false alarms')&&idx.includes('memory-only-never-persisted')&&/connect-src 'self'(?: https:\/\/[a-z0-9.-]+(?::\d+)?)?;/.test(idx)&&!idx.includes("connect-src 'self' wss:")&&!/localStorage[^;]*token|sessionStorage[^;]*token/i.test(idx)],
  ['telemetry exporter read-only allowlist',idx.includes('__katTelemetry')&&idx.includes('kat-telemetry/1')&&idx.includes('Telemetry exporter')&&idx.includes('ALLOWLIST JSON')&&idx.includes('heavy-ordnance:micro-missile-pods')&&idx.includes('command:kinetic-shield-projector')],
- ['testnet faucet main in More, github secondary, gateway live claim simulation honest',!idx.includes('id="dev-footer"')&&idx.includes('id="more-menu"')&&idx.includes('DEVELOPER TOOLS')&&idx.includes('Testnet Faucet (KAT Testnet only, simulation)')&&idx.indexOf('id="more-menu"')<idx.indexOf('id="faucet-link"')&&idx.indexOf('id="faucet-link"')<idx.indexOf('id="faucet"')&&idx.includes('data-more-nav="kingdom"')&&idx.includes('aria-haspopup')&&idx.includes('No real funds, no mainnet, nothing broadcast')&&idx.includes('DISPENSED_SIMULATION')&&idx.indexOf('id="faucet-link"')<idx.indexOf('id="downloads-link"')&&idx.includes('class="faucet-main"')&&idx.includes('GitHub repo (secondary option)')&&idx.includes('Operator gateway tunnel is connected')&&idx.includes('faucet claim itself stays simulation')],
+ ['testnet faucet main in More + home strip, github secondary, real gateway claim honest',!idx.includes('id="dev-footer"')&&idx.includes('id="more-menu"')&&idx.includes('Testnet Faucet (KAT Testnet only) — main option')&&idx.indexOf('id="more-menu"')<idx.indexOf('id="faucet-link"')&&idx.indexOf('id="faucet-link"')<idx.indexOf('id="faucet"')&&idx.includes('data-more-nav="kingdom"')&&idx.includes('aria-haspopup')&&idx.includes('Real claim broadcasts on KAT testnet via gateway')&&idx.includes('FAUCET OFFLINE')&&idx.indexOf('id="faucet-link"')<idx.indexOf('id="downloads-link"')&&idx.includes('class="faucet-main"')&&idx.includes('GitHub repo (secondary option)')&&idx.includes('Claim 10 KAT testnet')&&idx.includes('data-open-faucet')&&idx.indexOf('HOME FAUCET GALLERY STRIP')<idx.indexOf('<div class="hm-hero">')],
  ['downloads section More release page checksums warnings',idx.includes('id="downloads"')&&idx.includes('id="downloads-link"')&&idx.includes('https://github.com/RTBNXH/KATORDINALS-WALLET/releases/download/v0.4.3/katordinals-wallet-0.4.3-windows.zip')&&idx.includes('releases/download/v0.4.3/katordinals-wallet-extension-v0.4.2.zip')&&idx.includes('releases/download/v0.4.3/katordinals-wallet-0.4.0-debug.apk')&&idx.includes('d4d2d0b7')&&idx.includes('26958374')&&idx.includes('fcf59708')&&idx.includes('Pre-audit, testnet/regtest only')],
  ['kat emblem boot sequence',idx.includes('id="kat-boot"')&&idx.includes('TAP THE EMBLEM TO ENTER')&&idx.includes('8IE8IE <b>ENGINE</b>')&&idx.includes('kat-boot-emblem')&&idx.includes('kat-boot-enter')&&idx.includes('data:image/webp;base64,')&&(idx.match(/--kat-emblem:url\("data:image\/webp;base64,/g)||[]).length===1&&(idx.match(/data:image\/webp;base64,/g)||[]).length===6],
  ['kat boot effects and access',idx.includes('@keyframes kat-glitch-main')&&idx.includes('@keyframes kat-shake')&&idx.includes('kat-rgb-a')&&idx.includes('kat-scanline')&&idx.includes('prefers-reduced-motion')&&idx.includes('e.key==="Enter"')&&idx.includes('TAP THE EMBLEM')],
@@ -47,7 +48,7 @@ const checks=[
  ['princess reserved',idx.includes('RESERVED')],
  ['no mainnet claim',idx.includes('Mainnet not live')],
  ['inscription full-screen link retained',idx.includes('href="inscription.html"')],
- ['external refs only github (+svg xmlns, exact portal/gateway origins, loopback callback)',[...idx.matchAll(/https?:\/\/[^"' ]+/g)].every(m=>m[0].startsWith('https://github.com/RTBNXH')||m[0]==='http://www.w3.org/2000/svg'||m[0]==='https://8ie8ieengine.xyz'||m[0]==='https://rtbnxh.github.io'||m[0]==='http://127.0.0.1:17331/callback?nonce='||(gwOrigin&&(m[0]===gwOrigin||m[0]===gwOrigin+';')))],
+ ['external refs only github (+svg xmlns, exact portal/gateway origins, loopback callback)',[...idx.matchAll(/https?:\/\/[^"' ]+/g)].every(m=>m[0].startsWith('https://github.com/RTBNXH')||['https://fractal-static.unisat.space/preview/','https://static.unisat.space/preview/','https://ord.chikun.market/content/','https://objkt.com/','https://uniscan.cc/inscription/'].some(h=>m[0].startsWith(h))||m[0]==='http://www.w3.org/2000/svg'||m[0]==='https://8ie8ieengine.xyz'||m[0]==='https://rtbnxh.github.io'||m[0]==='http://127.0.0.1:17331/callback?nonce='||(gwOrigin&&(m[0]===gwOrigin||m[0]===gwOrigin+';')))],
  ['tablist role',idx.includes('role="tablist"')],
  ['all tabs defined',tabs.every(t=>idx.includes('"'+t+'"'))],
  ['all panels present',tabs.every(t=>idx.includes('id="panel-'+t+'"'))],
@@ -86,7 +87,7 @@ const checks=[
  ['home markets no fake volume',idx.includes('UNKNOWN</b><div class="l">Volume')&&idx.includes('NOT LISTED')],
  ['home runes markets honest',idx.includes('Runes Markets')&&idx.includes('Search by name')&&idx.includes('View All')],
  ['home bottom nav',idx.includes('bottomnav')&&idx.includes('data-nav="forge"')&&idx.includes('nav-more')],
- ['home no copied brand refs',!idx.toLowerCase().includes('unisat')],
+ ['home no copied brand refs',!idx.toLowerCase().replace(/unisat\.space/g,'').includes('unisat')],
  ['forge banner activate honest',idx.includes('Activate FORGE tracking')&&idx.includes('Activate Now')],
  ['forge subtabs', ['ordinals','runes','audio','multi'].every(m=>idx.includes('data-fgmode="'+m+'"'))],
  ['forge ordinal chips', ['text','files','names','delegate','gallery'].every(m=>idx.includes('data-ordmode="'+m+'"'))],
@@ -101,7 +102,7 @@ const checks=[
  ['forge audio svg',idx.includes('Audio SVG session file')],
  ['forge multi mint',idx.includes('Runes + Inscriptions')&&idx.includes('Multi-Mint')],
  ['forge order history honest',idx.includes('Order History')&&idx.includes('no orders are created')],
- ['forge no copied brand refs',!idx.toLowerCase().includes('unisat')],
+ ['forge no copied brand refs',!idx.toLowerCase().replace(/unisat\.space/g,'').includes('unisat')],
  ['runes markets layout',idx.includes('Runes Markets')&&idx.includes('List Assets')&&idx.includes('data-mk-range')],
  ['runes rank badge avatar verified',idx.includes('mk-rank gold')&&idx.includes('mk-ava')&&idx.includes('mk-check')&&idx.includes('RTBNXH•GENESIS')],
  ['runes volume honest',idx.includes('NOT LISTED · no market')&&idx.includes('Empty state is honest')],
@@ -113,7 +114,7 @@ const checks=[
  ['ordinals rankings honest empty',idx.includes('Ordinals Markets')&&idx.includes('0 inscriptions')&&idx.includes('No collections exist to rank')],
  ['market actions honest',idx.includes('data-mk-note')&&idx.includes('List Assets: NOT_AUTHORIZED')&&idx.includes('No volume is invented')],
  ['market 8ie8ie naming',idx.includes('8IE8IE Engine')&&!idx.includes('A.I.E.')],
- ['market no copied brand refs',!idx.toLowerCase().includes('unisat')],
+ ['market no copied brand refs',!idx.toLowerCase().replace(/unisat\.space/g,'').includes('unisat')],
  ['indexer katordinals beta header',idx.includes('KATORDINALS<sup>beta</sup>')&&idx.includes('ix-icons')],
  ['indexer icon row routes tabs',['inscriptions','explorer','ordinals','runes','mempool','marketplace','overview'].every(t=>idx.includes('data-goto="'+t+'"'))],
  ['indexer social github discord',idx.includes('https://github.com/RTBNXH/KAT-Five-Guardians')&&idx.includes('Discord: DeWaynBlaze')],

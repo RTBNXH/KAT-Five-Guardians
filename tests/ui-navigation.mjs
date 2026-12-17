@@ -64,6 +64,8 @@ class El {
     const i = this.children.indexOf(ref);
     i < 0 ? this.children.push(c) : this.children.splice(i, 0, c); return c; }
   replaceChildren(...cs) { this.children = []; this.append(...cs); }
+  removeChild(c) { this.children = this.children.filter(x => x !== c);
+    if (c) c.parent = null; return c; }
   remove() { if (this.parent)
     this.parent.children = this.parent.children.filter(c => c !== this); }
   addEventListener(ev, fn) { (this.handlers[ev] ??= []).push(fn); }
@@ -222,7 +224,7 @@ export async function runUiNavigationChecks(html) {
   ok($('more-menu').inert === false, 'more menu live after enter');
 
   const TABS = ['overview','guardians','katordi','explorer','mempool',
-    'ordinals','runes','inscriptions','forge','marketplace','command','kingdom','armory'];
+    'ordinals','runes','inscriptions','forge','marketplace','command','kingdom','armory','gallery'];
   const visiblePanels = () => documentStub.querySelectorAll('.panel')
     .filter(p => !p.hidden).map(p => p.id);
   const expectPanel = (id, why) => {
@@ -268,7 +270,7 @@ export async function runUiNavigationChecks(html) {
   $('panel-overview').click();
   ok(menu.hidden === true, 'outside tap closes menu');
   const moreItems = documentStub.querySelectorAll('[data-more-nav]');
-  ok(moreItems.length === 9, 'more menu lists 9 sections');
+  ok(moreItems.length === 10, 'more menu lists 10 sections');
   for (const b of moreItems) {
     more.click(); ok(menu.hidden === false, 'menu reopened');
     b.click();
@@ -547,6 +549,41 @@ export async function runUiNavigationChecks(html) {
     'drawer pill 0 KAT starting balance');
   $('kw-drawer-close').click();
   ok(sandbox.__katDrawer.isOpen()===false,'drawer closes');
+
+  /* RTBNXH Gallery: 32 pieces, chain filter, detail sheet, faucet strip. */
+  ok(sandbox.__katGallery && sandbox.__katGallery.count === 32,
+    'gallery carries 32 on-chain links');
+  ok(sandbox.__katGallery.byChain('F') === 17 &&
+     sandbox.__katGallery.byChain('B') === 3 &&
+     sandbox.__katGallery.byChain('L') === 7 &&
+     sandbox.__katGallery.byChain('Z') === 5,
+    'gallery chain split 17 Fractal / 3 BTC / 7 LTC / 5 Tezos');
+  $('tab-gallery').click(); expectPanel('gallery', 'gallery tab');
+  ok($('gallery-grid').children.length === 34,
+    'gallery All = 32 cards + Doge/Robinhood honest empties');
+  documentStub.querySelectorAll('[data-gal-filter]')
+    .find(b => b.getAttribute('data-gal-filter') === 'F').click();
+  ok($('gallery-grid').children.length === 17, 'gallery Fractal filter = 17');
+  documentStub.querySelectorAll('[data-gal-filter]')
+    .find(b => b.getAttribute('data-gal-filter') === 'D').click();
+  ok($('gallery-grid').children.length === 1 &&
+     $('gallery-grid').textContent.includes('not on file'),
+    'gallery Dogecoin honest links-pending');
+  documentStub.querySelectorAll('[data-gal-filter]')
+    .find(b => b.getAttribute('data-gal-filter') === 'all').click();
+  $('gallery-grid').children[0].click();
+  ok(sandbox.__katGallery.detailOpen() === true &&
+     $('gallery-detail-name').textContent.includes('BAW') &&
+     $('gallery-detail-open').href.startsWith('https://static.unisat.space/preview/d31ff065') &&
+     $('gallery-detail-info').hidden === false,
+    'gallery detail opens with description + buy/open + info links');
+  $('gallery-detail-close').click();
+  ok(sandbox.__katGallery.detailOpen() === false, 'gallery detail closes');
+  ok(documentStub.querySelectorAll('[data-open-faucet]').length === 2,
+    'faucet claim prominent on home strip + gallery');
+  documentStub.querySelectorAll('[data-open-faucet]')[0].click();
+  ok($('faucet').hidden === false, 'home faucet strip opens claim sheet');
+  $('faucet-close').click();
 
   return checks;
 }
