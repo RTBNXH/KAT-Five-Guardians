@@ -2,6 +2,8 @@
 
 ## Latest — newest first
 
+- **2026-12-17 — gateway tunnel re-wired:** quick-tunnel restarted, portal `KAT_GATEWAY` updated to `https://used-phrase-encyclopedia-src.trycloudflare.com` (CSP derives exact origin); gateway verified chain `test`, height 83, peers 0 at wiring. Faucet claim route not served by this gateway (`/api/faucet/status` 404) — claims refuse honestly until faucet-aware gateway runs. Testnet coins have no value; mainnet is not live.
+
 - **2026-12-16 — testnet identity + stale-copy fix:** KAT main/test/testnet4/signet share one genesis hash, so explorer identity now requires chain+genesis pair: chain `test` + shared genesis = `GENESIS-VERIFIED (testnet)`, never "mainnet record"; chain `main` is never verified in this testnet-locked portal. Removed stale "public gateway not deployed yet" copy; rune/inscription/collection indexes honestly say not served by gateway yet. Tests: explorer-gateway 14/14, check-site 156/156, run 134, ui-navigation pass; website/docs/lite byte-identical.
 
 - **2026-12-16 — live KAT testnet gateway connected:** portal `KAT_GATEWAY` set to the operator desktop tunnel `https://eng-glance-beliefs-provisions.trycloudflare.com` (CSP `connect-src` derives that exact origin at build time); explorer/mempool/status now read the live testnet node (chain `test`, height 29 at wiring, genesis `0000000009997312…f4d878` verified before wiring). Quick-tunnel URL changes on tunnel restart — update `KAT_GATEWAY` in `website/index.html` and rebuild when it does. Testnet coins have no value; mainnet is not live. Tests: check-site 156/156, explorer-gateway 12/12, run 134, ui-navigation pass.
