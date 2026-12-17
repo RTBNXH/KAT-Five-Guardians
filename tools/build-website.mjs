@@ -1428,7 +1428,7 @@ var failures=0;
 function poll(){
  if(!gw){markStale(Date.now());return;}
  fetch(gw+"/api/mempool?chain=markets",{signal:AbortSignal.timeout(8000),
-  credentials:"omit",referrerPolicy:"no-referrer"})
+  credentials:"omit",cache:"no-store",referrerPolicy:"no-referrer"})
  .then(function(r){if(!r.ok)throw new Error("http "+r.status);return r.json();})
  .then(function(d){
   var total=typeof d.total==="number"?d.total:
@@ -2420,7 +2420,7 @@ function classify(q){
  return{kind:"invalid",value:q};}
 function get(path){
  return fetch(gw+path,{signal:AbortSignal.timeout(8000),
-  credentials:"omit",referrerPolicy:"no-referrer"})
+  credentials:"omit",cache:"no-store",referrerPolicy:"no-referrer"})
  .then(function(r){return r.json().catch(function(){return null;})
   .then(function(d){return{status:r.status,data:d};});});}
 function head(label){return label+" lookup \\u2014 KAT testnet gateway ("+
@@ -2564,13 +2564,18 @@ function pollStatus(){
    (genesisNote?"; "+genesisNote:"")+
    ". Testnet coins have no value; no price or market data.";
   setTimeout(pollStatus,15000);
- }).catch(function(){
+ }).catch(function(e){
   statusFails++;
   if(statusEl)statusEl.textContent=
    "Live chain status: gateway unreachable \\u2014 live height "+
-   "UNKNOWN, proof labels below stand. Retrying\\u2026";
-  setTimeout(pollStatus,
-   Math.min(15000*Math.pow(2,Math.min(statusFails,3)),120000));});}
+   "UNKNOWN, proof labels below stand. Gateway: "+gw+
+   " \\u00b7 error: "+(e&&e.name?e.name:"fetch")+
+   (e&&e.message?" "+String(e.message).slice(0,80):"")+
+   " \\u00b7 try "+statusFails+" \\u00b7 "+
+   new Date().toLocaleTimeString()+". Retrying in 15s\\u2026 "+
+   "If this persists, the desktop app/tunnel is down or its "+
+   "public link changed.";
+  setTimeout(pollStatus,15000);});}
 pollStatus();
 })();
 `;
