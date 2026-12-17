@@ -2,6 +2,8 @@
 
 ## Latest — newest first
 
+- **2026-12-17 — gateway tunnel re-wired (height 101):** quick-tunnel restarted, portal `KAT_GATEWAY` updated to `https://corporations-portion-folk-specialized.trycloudflare.com` (CSP derives exact origin); gateway verified chain `test`, height 101, headers 101, peers 0, mempool 1 tx, indexer synced @101, genesis `0000000009997312…f4d878`, block 101 `c6e903a9…389580`, `faucetClaim:true` at wiring. Faucet claim route is POST `/api/faucet/claim` (portal); no claim sent in verification. Testnet coins have no value; mainnet is not live.
+
 - **2026-12-17 — gateway tunnel re-wired:** quick-tunnel restarted, portal `KAT_GATEWAY` updated to `https://used-phrase-encyclopedia-src.trycloudflare.com` (CSP derives exact origin); gateway verified chain `test`, height 83, peers 0 at wiring. Faucet claim route not served by this gateway (`/api/faucet/status` 404) — claims refuse honestly until faucet-aware gateway runs. Testnet coins have no value; mainnet is not live.
 
 - **2026-12-16 — testnet identity + stale-copy fix:** KAT main/test/testnet4/signet share one genesis hash, so explorer identity now requires chain+genesis pair: chain `test` + shared genesis = `GENESIS-VERIFIED (testnet)`, never "mainnet record"; chain `main` is never verified in this testnet-locked portal. Removed stale "public gateway not deployed yet" copy; rune/inscription/collection indexes honestly say not served by gateway yet. Tests: explorer-gateway 14/14, check-site 156/156, run 134, ui-navigation pass; website/docs/lite byte-identical.
