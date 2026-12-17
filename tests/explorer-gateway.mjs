@@ -139,7 +139,7 @@ const ADDR = 'tkat1qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq';
   assert.match(parent.inserted[0].textContent, /height 6/);
   assert.match(parent.inserted[0].textContent, /peers 1/);
   assert.match(parent.inserted[0].textContent, /LIVE-UNVERIFIED/);
-  assert.match(parent.inserted[0].textContent, /genesis .* not pinned/);
+  assert.match(parent.inserted[0].textContent, /not a pinned testnet pair/);
   ok('configured: /status + /block/0 poll, LIVE-UNVERIFIED testnet status');
 
   forms['#panel-explorer form[data-lookup]'].submit('6');
@@ -232,8 +232,25 @@ const ADDR = 'tkat1qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq';
           peers: 0, mempoolTx: 0, indexerState: 'synced', indexerHeight: 3 }),
   });
   await settle();
-  assert.match(p.sandbox.window.__katGateway.identity(), /GENESIS-VERIFIED \(regtest record\)/);
+  assert.match(p.sandbox.window.__katGateway.identity(), /GENESIS-VERIFIED \(regtest\)/);
   ok('genesis match -> GENESIS-VERIFIED label');
 }
 
+/* shared genesis + chain=test -> testnet verified, never mainnet */
+{
+  const SHARED='00000000099973128de7aa365e79c0ef1493fd8f1e7ece02b0d7e3ed18f4d878';
+  const mk=(chain)=>runPortal({gateway:'https://gw.example.test',
+    fetchImpl:(url)=>url.endsWith('/block/0')
+      ?jsonRes(200,{ok:true,block:{height:0,hash:SHARED}})
+      :jsonRes(200,{ok:true,chain,height:29,bestHash:'b'.repeat(64),
+        peers:0,mempoolTx:0,indexerState:'synced',indexerHeight:29})});
+  let p=mk('test'); await settle();
+  assert.equal(p.sandbox.window.__katGateway.identity(),'GENESIS-VERIFIED (testnet)');
+  assert.match(p.parent.inserted[0].textContent,/GENESIS-VERIFIED \(testnet\)/);
+  assert.doesNotMatch(p.parent.inserted[0].textContent,/mainnet record/);
+  ok('shared genesis + chain=test -> GENESIS-VERIFIED (testnet), not mainnet');
+  p=mk('main'); await settle();
+  assert.equal(p.sandbox.window.__katGateway.identity(),'LIVE-UNVERIFIED');
+  ok('shared genesis + chain=main -> never verified in testnet-locked portal');
+}
 console.log(`explorer-gateway: ${passed}/${passed} passed`);

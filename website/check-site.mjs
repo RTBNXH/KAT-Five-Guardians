@@ -277,7 +277,7 @@ const checks=[
    &&idx.includes('["kingdom","Kingdom"]')
    &&['ARMORER','WARDEN','HERALD','SORCERESS','MONARCH'].every(m=>p.includes(m))
    &&p.includes('Telemetry')&&p.includes('id="km-mesh"')
-   &&p.includes('UNKNOWN — not deployed yet')
+   &&p.includes('testnet tunnel connected (read-only)')
    &&p.includes('never consensus or treasury')
    &&p.includes('Princess: reserved, inactive');})()],
  ['kingdom treasury design only + coop formation',(()=>{const p=idx.slice(idx.indexOf('id="panel-kingdom"'));

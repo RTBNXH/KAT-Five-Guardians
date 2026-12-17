@@ -61,6 +61,14 @@ import { fileURLToPath } from 'node:url';
 export const DEFAULT_ORIGINS = [
   'https://rtbnxh.github.io',
   'https://8ie8ieengine.xyz',
+  'https://www.8ie8ieengine.xyz',
+  // Interim while the custom-domain HTTPS cert provisions: the
+  // portal may be served over http, and its exact Origin must be
+  // allowlisted or every browser fetch is CORS-blocked (gateway
+  // unreachable). Read-only GET gateway only; exact origins,
+  // never wildcards. Drop the http entries once HTTPS is enforced.
+  'http://8ie8ieengine.xyz',
+  'http://www.8ie8ieengine.xyz',
 ];
 const LOCAL_ORIGIN_RE = /^http:\/\/127\.0\.0\.1:\d{1,5}$/;
 const LOOPBACK_HOSTS = new Set(['127.0.0.1', 'localhost', '::1', '[::1]']);

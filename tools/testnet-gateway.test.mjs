@@ -56,6 +56,10 @@ test('origin policy: exact allowlist, local opt-in, no wildcards', () => {
   const p = parseOrigins(null, false);
   assert.equal(originAllowed('https://rtbnxh.github.io', p), true);
   assert.equal(originAllowed('https://8ie8ieengine.xyz', p), true);
+  assert.equal(originAllowed('http://8ie8ieengine.xyz', p), true);
+  assert.equal(originAllowed('http://www.8ie8ieengine.xyz', p), true);
+  assert.equal(originAllowed('https://www.8ie8ieengine.xyz', p), true);
+  assert.equal(originAllowed('http://8ie8ieengine.xyz.evil.example', p), false);
   assert.equal(originAllowed('https://evil.example', p), false);
   assert.equal(originAllowed('https://rtbnxh.github.io.evil.example', p), false);
   assert.equal(originAllowed('http://127.0.0.1:8080', p), false);

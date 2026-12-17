@@ -1571,7 +1571,7 @@ const kingdomHtml = `<section class="panel" role="tabpanel" id="panel-kingdom" a
 <button type="button" class="card km-card" data-goto="explorer" aria-label="SOVEREIGN — open explorer"><h3>SOVEREIGN</h3><div class="role">MONARCH · HEAD</div><p>Bridge verification; reports to King.</p><div class="km-status" id="km-sovereign">STATUS: UNKNOWN</div></button>
 </div>
 <h2>Telemetry <span>Mesh</span></h2>
-<div class="mono" id="km-mesh" aria-live="polite">Gateway: UNKNOWN — not deployed yet.
+<div class="mono" id="km-mesh" aria-live="polite">Gateway: testnet tunnel connected (read-only) — live status in Explorer.
 Node stress: UNKNOWN · Defense state: UNKNOWN
 Consensus untouched — visual only.</div>
 <h2>Nexus <span>Magic Mirror</span></h2>
@@ -2391,10 +2391,12 @@ window.__katInventory={open:function(){return open;},readOnly:true,
    Configured HTTPS non-private gateway: the submit listeners below
    register after the hand-written ones and overwrite their output
    with real gateway data, rendered via textContent only. Identity
-   stays LIVE-UNVERIFIED unless /block/0 matches a genesis hash
-   pinned here from the project record (mainnet + regtest; the
-   testnet genesis is not pinned in the portal yet, so a testnet
-   gateway honestly stays LIVE-UNVERIFIED with its genesis shown).
+   stays LIVE-UNVERIFIED unless /status chain AND /block/0 genesis
+   both match a pinned pair. KAT main/test/testnet4/signet share one
+   genesis hash (chainparams.cpp), so genesis alone must never label
+   a testnet gateway as mainnet: chain=test + shared genesis is
+   GENESIS-VERIFIED (testnet); chain=main is unexpected here because
+   this portal is testnet-locked and is never verified as mainnet.
    No price, volume, signing, or broadcast: read-only GETs only. */
 const explorerGatewayJs = `
 (function(){"use strict";
@@ -2403,9 +2405,18 @@ try{if(typeof KAT_GATEWAY!=="undefined"&&KAT_GATEWAY){
  var u=new URL(KAT_GATEWAY);
  if(u.protocol==="https:"&&!/^(localhost|127\\.|10\\.|192\\.168\\.|172\\.(1[6-9]|2\\d|3[01])\\.|\\[?::1)/.test(u.hostname))
   gw=KAT_GATEWAY.replace(/\\/$/,"");}}catch(e){gw=null;}
-var GENESIS_MAIN="00000000099973128de7aa365e79c0ef1493fd8f1e7ece02b0d7e3ed18f4d878";
+var GENESIS_SHARED="00000000099973128de7aa365e79c0ef1493fd8f1e7ece02b0d7e3ed18f4d878";
 var GENESIS_REGTEST="52244effc0295b498697a67ca9fae4d9834f5100933cef4c43a66499a08ccce4";
-var identity="LIVE-UNVERIFIED",genesisNote="";
+var identity="LIVE-UNVERIFIED",genesisNote="",chainName="",genesisHash="";
+function updateIdentity(){
+ if(chainName==="test"&&genesisHash===GENESIS_SHARED){
+  identity="GENESIS-VERIFIED (testnet)";genesisNote="";}
+ else if(chainName==="regtest"&&genesisHash===GENESIS_REGTEST){
+  identity="GENESIS-VERIFIED (regtest)";genesisNote="";}
+ else{identity="LIVE-UNVERIFIED";
+  genesisNote=genesisHash?
+   "chain "+(chainName||"UNKNOWN")+" + genesis "+short(genesisHash)+
+   " is not a pinned testnet pair \u2014 LIVE-UNVERIFIED":"";}}
 function short(h){return typeof h==="string"&&h.length>20?
  h.slice(0,12)+"\\u2026"+h.slice(-6):String(h);}
 function num(v){return typeof v==="number"&&isFinite(v)?String(v):"UNKNOWN";}
@@ -2537,21 +2548,18 @@ if(anchor&&anchor.parentNode){
  statusEl.setAttribute("aria-live","polite");
  statusEl.style.marginTop="12px";
  statusEl.textContent="Live chain status: connecting to gateway"+
-  "\\u2026 (testnet, LIVE-UNVERIFIED)";
+  "\\u2026 (testnet)";
  anchor.parentNode.insertBefore(statusEl,anchor.nextSibling);}
 get("/block/0").then(function(res){
  var h=res.data&&res.data.block?res.data.block.hash:null;
- if(h===GENESIS_MAIN)identity="GENESIS-VERIFIED (mainnet record)";
- else if(h===GENESIS_REGTEST)identity="GENESIS-VERIFIED (regtest record)";
- else if(typeof h==="string")
-  genesisNote="genesis "+short(h)+" not pinned in portal "+
-   "(testnet genesis unpinned) \\u2014 LIVE-UNVERIFIED";
+ if(typeof h==="string"){genesisHash=h;updateIdentity();}
 }).catch(function(){});
 var statusFails=0;
 function pollStatus(){
  get("/status").then(function(res){
   if(res.status!==200||!res.data)throw new Error("http "+res.status);
   var d=res.data;statusFails=0;
+  chainName=typeof d.chain==="string"?d.chain:"";updateIdentity();
   if(statusEl)statusEl.textContent=
    "Live chain status \\u2014 chain: "+str(d.chain)+
    (d.chain==="test"?"":" (expected test)")+
@@ -2742,6 +2750,16 @@ html = html.split('{signal:AbortSignal.timeout(8000)}').join(
   }
   html = html.replace(/connect-src 'self'(?: https:\/\/[a-z0-9.-]+(?::\d+)?)?;/,
     gwOrigin ? `connect-src 'self' ${gwOrigin};` : "connect-src 'self';");
+}
+/* Stale-copy guard: with a gateway configured, hand-written
+   "gateway not deployed" copy is false and must not ship. The
+   dated regtest proof cubes stay labeled as proof; only the
+   deployment claim changes. Null gateway keeps honest wording. */
+if (html.includes('var KAT_GATEWAY="https://')) {
+  html = html.split('Public gateway not deployed yet — lookups return honest UNKNOWN, never invented data.')
+    .join('Read-only testnet gateway connected — lookups return live chain data or honest UNKNOWN, never invented data.');
+  html = html.split('Data source: dated regtest proof 2026-12-12 — not a live feed. Public gateway not deployed yet.')
+    .join('Data source: cubes are the dated regtest proof 2026-12-12; live mempool depth + lookup come from the connected read-only testnet gateway.');
 }
 
 /* Lion icons: tag every .lion-face with its Guardian's icon variable

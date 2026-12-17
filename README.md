@@ -2,6 +2,8 @@
 
 ## Latest — newest first
 
+- **2026-12-16 — testnet identity + stale-copy fix (local, awaiting push):** KAT main/test/testnet4/signet share one genesis hash, so explorer identity now requires chain+genesis pair: chain `test` + shared genesis = `GENESIS-VERIFIED (testnet)`, never "mainnet record"; chain `main` is never verified in this testnet-locked portal. Removed stale "public gateway not deployed yet" copy; rune/inscription/collection indexes honestly say not served by gateway yet. Tests: explorer-gateway 14/14, check-site 156/156, run 134, ui-navigation pass; website/docs/lite byte-identical.
+
 - **2026-12-16 — live KAT testnet gateway connected:** portal `KAT_GATEWAY` set to the operator desktop tunnel `https://eng-glance-beliefs-provisions.trycloudflare.com` (CSP `connect-src` derives that exact origin at build time); explorer/mempool/status now read the live testnet node (chain `test`, height 29 at wiring, genesis `0000000009997312…f4d878` verified before wiring). Quick-tunnel URL changes on tunnel restart — update `KAT_GATEWAY` in `website/index.html` and rebuild when it does. Testnet coins have no value; mainnet is not live. Tests: check-site 156/156, explorer-gateway 12/12, run 134, ui-navigation pass.
 
 - **2026-12-16 — explorer/mempool gateway wiring (dormant):** explorer + mempool search wired to gateway /block, /tx, /address, live /status line (height, peers, mempool), CSP derives exact gateway origin at build time, honest NOT FOUND / indexer-syncing / unreachable states, testnet labelled LIVE-UNVERIFIED. KAT_GATEWAY still null — nothing connects until the desktop tunnel URL is set. Tests: explorer-gateway 12/12, check-site 156, run 134.
