@@ -32,7 +32,11 @@
  * "too_large" and refuses data endpoints rather than lying.
  *
  * Config (env):
- *  KAT_GATEWAY_PORT          default 18787
+ *  KAT_GATEWAY_PORT          default 19887 (18787 was held by an
+ *                            unknown program on the desktop;
+ *                            if busy, tries next ports up to +9
+ *                            and prints the chosen port - it
+ *                            never kills the holder)
  *  KAT_RPC_URL               default http://127.0.0.1:18443
  *  KAT_RPC_COOKIE_FILE       path to katd .cookie (preferred), or
  *  KAT_RPC_USER + KAT_RPC_PASSWORD
@@ -258,6 +262,18 @@ export function configFromEnv(env = process.env) {
     origins: parseOrigins(env.KAT_GATEWAY_ORIGINS,
       env.KAT_GATEWAY_ALLOW_LOCAL_ORIGIN === '1'),
     rateLimit: Number(env.KAT_GATEWAY_RATE_LIMIT || 120),
+    // Tunnel mode (v7): gateway still binds loopback; cloudflared
+    // is the only ingress. CF-Connecting-IP is set by Cloudflare
+    // edge, so per-IP rate buckets work behind the tunnel instead
+    // of one shared 127.0.0.1 bucket. Only enable behind tunnel.
+    trustCfIp: env.KAT_GATEWAY_TRUST_CF_IP === '1',
+    publicTunnel: env.KAT_GATEWAY_PUBLIC_TUNNEL === '1',
+    // Public faucet (approved 2026-12-16): gateway proxies ONLY
+    // claim/status/balance to the loopback faucet service. RPC
+    // is never exposed; faucet caps/cooldown enforce server-side.
+    faucetUrl: env.KAT_FAUCET_URL || 'http://127.0.0.1:18781',
+    faucetEnabled: env.KAT_FAUCET_PUBLIC !== '0',
+    faucetClaimRate: Number(env.KAT_FAUCET_CLAIM_RATE || 5),
     pollMs: Number(env.KAT_GATEWAY_POLL_MS || 2000),
     maxBlocks: Number(env.KAT_GATEWAY_MAX_BLOCKS || 20000),
   };
@@ -269,7 +285,15 @@ export function createGateway(cfg, deps = {}) {
   const buckets = new Map(); // ip -> {windowStart, count}
   let timer = null;
 
-  const label = () => ({
+  const label = () => cfg.publicTunnel ? ({
+    environment: 'desktop-testnet-read-only-gateway-tunnel',
+    network: indexer.chain || 'UNKNOWN',
+    warning: 'Live read-only view of the operator desktop testnet '
+      + 'node via tunnel. Testnet coins have NO value. Desktop '
+      + 'uptime = gateway uptime. Explorer read-only; faucet '
+      + 'claim proxied with caps/cooldown. No RPC, no signing, '
+      + 'no wallet/admin methods. Outside audit still pending.',
+  }) : ({
     environment: 'local-read-only-gateway',
     network: indexer.chain || 'UNKNOWN',
     warning: 'Local proof only. Public use needs host, TLS, auth, '
@@ -279,6 +303,11 @@ export function createGateway(cfg, deps = {}) {
 
   function rateOk(ip) {
     const now = Date.now();
+    if (buckets.size > 10000) {
+      for (const [k, b] of buckets) {
+        if (now - b.windowStart >= 60000) buckets.delete(k);
+      }
+    }
     const b = buckets.get(ip);
     if (!b || now - b.windowStart >= 60000) {
       buckets.set(ip, { windowStart: now, count: 1 });
@@ -300,7 +329,8 @@ export function createGateway(cfg, deps = {}) {
     const origin = req.headers.origin;
     if (origin && originAllowed(origin, cfg.origins)) {
       headers['access-control-allow-origin'] = origin; // exact echo, never *
-      headers['access-control-allow-methods'] = 'GET';
+      headers['access-control-allow-methods'] = 'GET, POST, OPTIONS';
+      headers['access-control-allow-headers'] = 'Content-Type';
     }
     res.writeHead(status, headers);
     res.end(body);
@@ -308,18 +338,96 @@ export function createGateway(cfg, deps = {}) {
   const fail = (req, res, status, code) =>
     send(req, res, status, { ok: false, error: code, ...label() });
 
+  const claimBuckets = new Map();
+  function claimRateOk(ip) {
+    const now = Date.now();
+    const b = claimBuckets.get(ip);
+    if (!b || now - b.windowStart >= 60000) {
+      claimBuckets.set(ip, { windowStart: now, count: 1 }); return true;
+    }
+    b.count++; return b.count <= (cfg.faucetClaimRate || 5);
+  }
+  function faucetBase() {
+    const u = new URL(cfg.faucetUrl || 'http://127.0.0.1:18781');
+    if (u.protocol !== 'http:' || !LOOPBACK_HOSTS.has(u.hostname)
+        || u.username || u.password) throw new Error('FAUCET_URL_MUST_BE_LOOPBACK');
+    return u.origin;
+  }
+  async function faucetProxy(req, res, path, clientIp, bodyObj) {
+    let base;
+    try { base = faucetBase(); } catch { return fail(req, res, 502, 'FAUCET_UNAVAILABLE'); }
+    try {
+      const r = await (deps.fetchImpl || fetch)(base + path, {
+        method: bodyObj ? 'POST' : 'GET',
+        headers: { 'content-type': 'application/json',
+          'x-kat-client-ip': clientIp },
+        body: bodyObj ? JSON.stringify(bodyObj) : undefined,
+        signal: AbortSignal.timeout(20000),
+      });
+      const text = (await r.text()).slice(0, 65536);
+      let obj; try { obj = JSON.parse(text); } catch { obj = null; }
+      if (!obj || typeof obj !== 'object') return fail(req, res, 502, 'FAUCET_UNAVAILABLE');
+      return send(req, res, r.status, obj);
+    } catch { return fail(req, res, 502, 'FAUCET_UNAVAILABLE'); }
+  }
+
   async function handle(req, res) {
-    if (req.method !== 'GET') return fail(req, res, 405, 'METHOD_NOT_ALLOWED');
-    if (!originAllowed(req.headers.origin, cfg.origins)) {
-      return fail(req, res, 403, 'ORIGIN_NOT_ALLOWED');
-    }
-    if (!rateOk(req.socket.remoteAddress || 'unknown')) {
-      return fail(req, res, 429, 'RATE_LIMITED');
-    }
     if ((req.url || '').length > 512) return fail(req, res, 414, 'URI_TOO_LONG');
     let path;
     try { path = new URL(req.url, 'http://127.0.0.1').pathname; }
     catch { return fail(req, res, 400, 'BAD_URL'); }
+    const clientIp = (cfg.trustCfIp
+      && typeof req.headers['cf-connecting-ip'] === 'string'
+      && /^[0-9a-fA-F.:]{3,45}$/.test(req.headers['cf-connecting-ip']))
+      ? req.headers['cf-connecting-ip']
+      : (req.socket.remoteAddress || 'unknown');
+    const faucetRoute = path === '/api/faucet/claim'
+      || path === '/api/faucet/status'
+      || /^\/api\/address\/tkat1[a-z0-9]+\/balance$/.test(path);
+    if (req.method === 'OPTIONS' && faucetRoute) {
+      if (!req.headers.origin || !originAllowed(req.headers.origin, cfg.origins)) {
+        return fail(req, res, 403, 'ORIGIN_NOT_ALLOWED');
+      }
+      return send(req, res, 204, {});
+    }
+    if (faucetRoute && cfg.faucetEnabled !== false) {
+      // Claim is state-changing: exact allowlisted Origin required
+      // (CSRF gate), tkat1 only, strict claim rate, caps/cooldown
+      // enforced by the faucet service itself.
+      if (!req.headers.origin || !originAllowed(req.headers.origin, cfg.origins)) {
+        return fail(req, res, 403, 'ORIGIN_NOT_ALLOWED');
+      }
+      if (!rateOk(clientIp)) return fail(req, res, 429, 'RATE_LIMITED');
+      if (path === '/api/faucet/claim') {
+        if (req.method !== 'POST') return fail(req, res, 405, 'METHOD_NOT_ALLOWED');
+        if (!claimRateOk(clientIp)) return fail(req, res, 429, 'RATE_LIMITED');
+        if (!/^application\/json\b/.test(req.headers['content-type'] || '')) {
+          return fail(req, res, 415, 'JSON_ONLY');
+        }
+        let raw = '';
+        for await (const chunk of req) {
+          raw += chunk;
+          if (raw.length > 1024) return fail(req, res, 413, 'BODY_TOO_LARGE');
+        }
+        let body; try { body = JSON.parse(raw); } catch { body = null; }
+        const address = body && typeof body.address === 'string'
+          ? body.address.trim() : '';
+        if (!/^tkat1p[ac-hj-np-z02-9]{58}$/.test(address)) {
+          return send(req, res, 400, { ok: false, reason: 'bad-address',
+            detail: 'tkat1 testnet address only — nothing sent' });
+        }
+        return faucetProxy(req, res, path, clientIp, { address });
+      }
+      if (req.method !== 'GET') return fail(req, res, 405, 'METHOD_NOT_ALLOWED');
+      return faucetProxy(req, res, path, clientIp, null);
+    }
+    if (req.method !== 'GET') return fail(req, res, 405, 'METHOD_NOT_ALLOWED');
+    if (!originAllowed(req.headers.origin, cfg.origins)) {
+      return fail(req, res, 403, 'ORIGIN_NOT_ALLOWED');
+    }
+    if (!rateOk(clientIp)) {
+      return fail(req, res, 429, 'RATE_LIMITED');
+    }
     const parts = path.split('/').filter(Boolean).map(decodeURIComponent);
 
     try {
@@ -328,9 +436,18 @@ export function createGateway(cfg, deps = {}) {
           ok: indexer.state === 'synced', ...label(),
           indexerState: indexer.state, indexerHeight: indexer.height,
           bestHash: indexer.bestHash, updatedAt: indexer.updatedAt,
+          chains: indexer.chain ? [indexer.chain] : [],
+          readOnly: true, faucetClaim: cfg.faucetEnabled !== false,
         });
       }
-      if (path === '/status') {
+      if (path === '/api/mempool') {
+        const mempool = await rpc('getmempoolinfo');
+        return send(req, res, 200, {
+          ok: true, ...label(), total: mempool.size,
+          bytes: mempool.bytes, readOnly: true,
+        });
+      }
+      if (path === '/status' || path === '/api/status') {
         const [info, mempool, net] = await Promise.all([
           rpc('getblockchaininfo'), rpc('getmempoolinfo'),
           rpc('getnetworkinfo').catch(() => null),
@@ -344,7 +461,7 @@ export function createGateway(cfg, deps = {}) {
           mempoolTx: mempool.size,
           indexerState: indexer.state, indexerHeight: indexer.height,
           indexerUpdatedAt: indexer.updatedAt,
-          readOnly: true,
+          readOnly: true, faucetClaim: cfg.faucetEnabled !== false,
         });
       }
       // Data endpoints refuse unless the indexer is synced: stale
@@ -418,8 +535,36 @@ export function createGateway(cfg, deps = {}) {
       await indexer.syncOnce();
       timer = setInterval(() => { indexer.syncOnce(); }, cfg.pollMs);
       timer.unref();
-      await new Promise((res2) => server.listen(cfg.port, '127.0.0.1', res2));
-      return server.address();
+      // Port auto-detect: if the chosen port is held by another
+      // program (e.g. superbot.exe held 18787), try the next ports
+      // instead of failing - and NEVER kill the holder. Port 0
+      // (tests) keeps single-try ephemeral behaviour.
+      const firstPort = cfg.port;
+      const attempts = firstPort === 0 ? 1 : 10;
+      let lastErr = null;
+      for (let i = 0; i < attempts; i++) {
+        const tryPort = firstPort === 0 ? 0 : firstPort + i;
+        try {
+          await new Promise((res2, rej) => {
+            const onErr = (e) => { server.removeListener('listening', onOk); rej(e); };
+            const onOk = () => { server.removeListener('error', onErr); res2(); };
+            server.once('error', onErr);
+            server.once('listening', onOk);
+            server.listen(tryPort, '127.0.0.1');
+          });
+          cfg.port = server.address().port;
+          if (cfg.port !== firstPort) {
+            console.log(`gateway port ${firstPort} was busy - using ${cfg.port} instead `
+              + '(holder left untouched)');
+          }
+          return server.address();
+        } catch (e) {
+          lastErr = e;
+          if (e.code !== 'EADDRINUSE') throw e;
+          console.log(`gateway port ${tryPort} is held by another program - trying next`);
+        }
+      }
+      throw lastErr;
     },
     async stop() {
       if (timer) clearInterval(timer);

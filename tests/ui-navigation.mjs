@@ -285,11 +285,10 @@ export async function runUiNavigationChecks(html) {
   ok($('faucet-status').textContent.includes('ADDRESS_INVALID'),
     'faucet invalid address fail-closed');
   $('faucet-addr').value = 'tkat1p7tcc4f0hgaxnta4c2lhmp44azwjerzcu9cnmzyxu0cmedwgcv7qqsmnajj'; $('faucet-btn').click(); // live regression address 2026-12-14
-  ok($('faucet-status').textContent.includes('DISPENSED_SIMULATION'),
-    'faucet simulation drip');
-  $('faucet-btn').click();
-  ok($('faucet-status').textContent.includes('ADDRESS_COOLDOWN'),
-    'faucet cooldown fail-closed');
+  ok($('faucet-status').textContent.includes('Broadcasting'),
+    'faucet real claim via gateway (no simulation)');
+  ok(html.includes('/api/faucet/claim') && !html.includes('DISPENSED_SIMULATION — modeled'),
+    'faucet claim endpoint wired, simulation copy gone');
   $('faucet-close').click();
   ok($('faucet').hidden === true, 'faucet close button hides panel');
   hashTo('#faucet');
