@@ -18,7 +18,10 @@ const b = idx.indexOf(begin), e = idx.indexOf(end);
 assert.ok(b >= 0 && e > b, 'generated explorer gateway block present in built index.html');
 const code = idx.slice(b + begin.length, e).replace(/^\s*<script>/, '').replace(/<\/script>\s*$/, '');
 assert.ok(!code.includes('innerHTML'), 'gateway block never uses innerHTML');
-assert.ok(idx.includes('KAT_GATEWAY=null'), 'shipped file keeps KAT_GATEWAY=null');
+const shippedGw = idx.match(/var KAT_GATEWAY="(https:\/\/[a-z0-9.-]+)";/);
+assert.ok(shippedGw, 'shipped file sets KAT_GATEWAY to an exact https origin (live testnet tunnel, 2026-12-16)');
+assert.ok(idx.includes("connect-src 'self' " + shippedGw[1] + ';'),
+  'CSP connect-src matches shipped KAT_GATEWAY origin exactly');
 
 let passed = 0;
 const ok = (name) => { passed++; console.log('ok ' + name); };

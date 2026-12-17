@@ -4,7 +4,7 @@ const idx=readFileSync(new URL('./index.html',import.meta.url),'utf8');
    no srcdoc, no sibling file — lions must render in the single-file
    mobile preview. Generated blocks are checked in place below. */
 const lite=readFileSync(new URL('../../8ie8ie-portal-lite.html',import.meta.url),'utf8');
-/* KAT_GATEWAY ships null; when the operator sets the tunnel URL
+/* KAT_GATEWAY: operator tunnel URL set 2026-12-16; checks accept
    (one line + rebuild) checks accept that exact https origin and
    require CSP connect-src to match it. */
 const gwMatch=idx.match(/var KAT_GATEWAY=(null|"(https:\/\/[a-z0-9.-]+)");/);
@@ -47,7 +47,7 @@ const checks=[
  ['princess reserved',idx.includes('RESERVED')],
  ['no mainnet claim',idx.includes('Mainnet not live')],
  ['inscription full-screen link retained',idx.includes('href="inscription.html"')],
- ['external refs only github (+svg xmlns, exact portal origins, loopback callback)',[...idx.matchAll(/https?:\/\/[^"' ]+/g)].every(m=>m[0].startsWith('https://github.com/RTBNXH')||m[0]==='http://www.w3.org/2000/svg'||m[0]==='https://8ie8ieengine.xyz'||m[0]==='https://rtbnxh.github.io'||m[0]==='http://127.0.0.1:17331/callback?nonce='||(gwOrigin&&m[0]===gwOrigin))],
+ ['external refs only github (+svg xmlns, exact portal/gateway origins, loopback callback)',[...idx.matchAll(/https?:\/\/[^"' ]+/g)].every(m=>m[0].startsWith('https://github.com/RTBNXH')||m[0]==='http://www.w3.org/2000/svg'||m[0]==='https://8ie8ieengine.xyz'||m[0]==='https://rtbnxh.github.io'||m[0]==='http://127.0.0.1:17331/callback?nonce='||(gwOrigin&&(m[0]===gwOrigin||m[0]===gwOrigin+';')))],
  ['tablist role',idx.includes('role="tablist"')],
  ['all tabs defined',tabs.every(t=>idx.includes('"'+t+'"'))],
  ['all panels present',tabs.every(t=>idx.includes('id="panel-'+t+'"'))],
