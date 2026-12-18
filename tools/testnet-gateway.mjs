@@ -52,6 +52,9 @@
  *  KAT_GATEWAY_RATE_LIMIT    requests/min/IP, default 120
  *  KAT_GATEWAY_POLL_MS       indexer poll, default 2000
  *  KAT_GATEWAY_MAX_BLOCKS    scan cap, default 20000
+ *  KAT_RUNE_INDEX_PATH       rune journal JSONL (default
+ *                            ./rune-index.jsonl beside gateway;
+ *                            'off' = in-memory only)
  *  KAT_TX_BROADCAST_PUBLIC=0 kill switch for /api/tx/broadcast
  *                            (default on, testnet chain only)
  *  KAT_TX_BROADCAST_RATE     broadcasts/min/IP, default 5
@@ -63,15 +66,31 @@
  *  /block/<height|hash>
  *  /tx/<txid>         confirmed (indexer) or mempool (RPC,
  *                     confirmations 0) — confirmation polling
- *  /address/<address> balance (sat + KAT) and UTXO list (capped)
+ *  /address/<address> balance (sat + KAT), UTXOs, inscriptions,
+ *                     runeBalances, etchedRunes (runes etched by
+ *                     this address, incl. premine-0), activity[]
+ *                     typed coinbase|etch|mint|inscribe|transfer|
+ *                     burn|faucet (faucet only when the sender is
+ *                     the configured KAT_FAUCET_ADDRESS; a bare
+ *                     10 KAT receive is possibleFaucetClaim only)
+ *  /address/<address>/inscriptions  owned inscriptions
+ *  /runes             all etched runes (rune indexer)
+ *  /rune/<id-or-name> one rune, e.g. /rune/101:1 or /rune/KILLAH
+ *  /address/<address>/runes  rune balances + outpoints + etchedRunes
+ *  /inscriptions      all indexed inscriptions, latest first (cap 100)
+ *  /inscription/<txid>i<n>  metadata + contentBase64
+ *  /inscription/<txid>i<n>/content  raw inscribed bytes
  *  POST /api/tx/broadcast {txHex} -> {ok,txid,network:'testnet'}
  *                     exact https portal Origin required, JSON
  *                     only, chain=test verified before relay
  */
 import { createServer } from 'node:http';
-import { readFileSync } from 'node:fs';
+import { readFileSync, appendFileSync, writeFileSync, existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { createHash } from 'node:crypto';
+import { RuneIndexer } from '../src/rune-indexer.js';
+export { RuneIndexer };
 
 export const DEFAULT_ORIGINS = [
   'https://rtbnxh.github.io',
@@ -86,6 +105,21 @@ export const DEFAULT_ORIGINS = [
   'http://www.8ie8ieengine.xyz',
 ];
 const LOCAL_ORIGIN_RE = /^http:\/\/127\.0\.0\.1:\d{1,5}$/;
+// Wallet shells (extension/desktop/Android) may READ portfolio
+// data and relay an already wallet-signed tx (broadcast). They
+// may never claim the faucet. Mirrors the desktop app gateway.
+const EXTENSION_ORIGIN_RE =
+  /^(?:chrome-extension|moz-extension|safari-web-extension):\/\/[a-z0-9][a-z0-9-]{2,127}$/;
+export function isExtensionOrigin(origin) {
+  return typeof origin === 'string' && EXTENSION_ORIGIN_RE.test(origin);
+}
+export const WALLET_APP_ORIGINS = new Set([
+  'tauri://localhost', 'http://tauri.localhost',
+  'https://tauri.localhost', 'https://localhost', 'http://localhost',
+]);
+export function isWalletAppOrigin(origin) {
+  return typeof origin === 'string' && WALLET_APP_ORIGINS.has(origin);
+}
 const LOOPBACK_HOSTS = new Set(['127.0.0.1', 'localhost', '::1', '[::1]']);
 const RPC_READ_METHODS = new Set([
   'getblockchaininfo', 'getblockcount', 'getbestblockhash',
@@ -114,7 +148,12 @@ export function parseOrigins(raw, allowLocal) {
 export function originAllowed(origin, policy) {
   if (!origin) return true; // non-browser; loopback is the boundary
   if (policy.exact.has(origin)) return true;
+  if (isExtensionOrigin(origin) || isWalletAppOrigin(origin)) return true;
   return policy.allowLocal && LOCAL_ORIGIN_RE.test(origin);
+}
+// Faucet claim stays exact-portal-origin only.
+export function claimOriginAllowed(origin, policy) {
+  return !!origin && policy.exact.has(origin);
 }
 
 export function validateRpcUrl(raw) {
@@ -165,11 +204,133 @@ export function createRpcClient(cfg, fetchImpl = fetch) {
   };
 }
 
+/* ---------------- inscription indexer (ord envelope) ----------------
+ * Parses taproot reveal envelopes from witness scripts in blocks
+ * the indexer already scans (getblock verbosity 2 txinwitness).
+ * No ord binary, no --index-sats: this is KAT's own read-back.
+ * Envelope: OP_FALSE OP_IF "ord" <tag> <value> ... OP_0 <body
+ * chunks...> OP_ENDIF. Tag 1 = content-type, OP_0 starts the body.
+ * Inscription id = <reveal txid>i<index within tx>. The inscribed
+ * sat is the first sat of the reveal input; owner/location then
+ * follow that sat through later spends by sat-offset accounting
+ * over input/output values (no-address/OP_RETURN output = burned,
+ * offset past total output value = paid to fee; owner null both).
+ * Only witness_v1_taproot prevouts count (ord rule): envelope
+ * bytes in a P2WSH witness script are not an inscription. Content
+ * is held in memory with the rest of the alpha indexer; bodies
+ * over the cap keep metadata only (contentOversized, no bytes).
+ * Routes: GET /inscription/<id> (JSON + contentBase64),
+ * GET /inscription/<id>/content (raw bytes, CSP sandbox),
+ * GET /address/<address>/inscriptions. Read-only, same Origin
+ * gate as /block|/tx|/address; 502 until indexer synced.
+ */
+export const INSCRIPTION_CONTENT_CAP = 1048576;
+const INSCRIPTION_ID_RE = /^[0-9a-f]{64}i\d{1,6}$/;
+export function isInscriptionId(s) {
+  return typeof s === 'string' && INSCRIPTION_ID_RE.test(s);
+}
+function scriptTokens(buf) {
+  const tokens = [];
+  let i = 0;
+  while (i < buf.length) {
+    const op = buf[i++];
+    if (op === 0) { tokens.push({ op, data: Buffer.alloc(0) }); continue; }
+    if (op < 0x4c) {
+      if (i + op > buf.length) return null;
+      tokens.push({ op, data: buf.subarray(i, i + op) }); i += op; continue;
+    }
+    if (op === 0x4c || op === 0x4d || op === 0x4e) {
+      const lenBytes = op === 0x4c ? 1 : op === 0x4d ? 2 : 4;
+      if (i + lenBytes > buf.length) return null;
+      const len = lenBytes === 1 ? buf[i]
+        : lenBytes === 2 ? buf.readUInt16LE(i) : buf.readUInt32LE(i);
+      i += lenBytes;
+      if (i + len > buf.length) return null;
+      tokens.push({ op, data: buf.subarray(i, i + len) }); i += len; continue;
+    }
+    tokens.push({ op, data: null });
+  }
+  return tokens;
+}
+// Returns [{contentType, content:Buffer, fields:Map<int,Buffer>}].
+// Malformed/truncated envelopes are skipped, never half-indexed.
+export function parseInscriptionEnvelopes(scriptHex) {
+  if (typeof scriptHex !== 'string' || scriptHex.length % 2 !== 0
+      || !/^[0-9a-fA-F]*$/.test(scriptHex)) return [];
+  const tokens = scriptTokens(Buffer.from(scriptHex, 'hex'));
+  if (!tokens) return [];
+  const out = [];
+  for (let i = 0; i + 2 < tokens.length; i++) {
+    if (tokens[i].op !== 0 || tokens[i + 1].op !== 0x63
+        || !tokens[i + 2].data
+        || tokens[i + 2].data.toString('utf8') !== 'ord') continue;
+    const fields = new Map();
+    const chunks = [];
+    let inBody = false, ok = false, j = i + 3;
+    while (j < tokens.length) {
+      const t = tokens[j];
+      if (t.op === 0x68) { ok = true; j++; break; } // OP_ENDIF
+      if (inBody) {
+        if (!t.data) break;
+        chunks.push(t.data); j++; continue;
+      }
+      if (t.op === 0) { inBody = true; j++; continue; } // OP_0: body
+      const tag = t.data && t.data.length === 1 ? t.data[0]
+        : (t.op >= 0x51 && t.op <= 0x60 ? t.op - 0x50 : null);
+      const v = tokens[j + 1];
+      if (tag === null || !v || !v.data) break;
+      if (!fields.has(tag)) fields.set(tag, v.data);
+      j += 2;
+    }
+    if (ok) {
+      const ct = fields.get(1);
+      out.push({
+        contentType: ct ? ct.toString('utf8') : null,
+        content: Buffer.concat(chunks),
+        fields,
+      });
+      i = j - 1;
+    }
+  }
+  return out;
+}
+
 /* ---------------- in-memory block-scan indexer ---------------- */
+/* Rune index persistence: JSONL journal of per-height snapshots
+ * (KAT_RUNE_INDEX_PATH; 'off' disables). Restart rescan skips
+ * journal heights with matching hash; mismatch truncates the
+ * journal to height-1 (reorg rollback) and re-applies. Write
+ * failures fail soft: in-memory state stays authoritative and
+ * runeIndexer.persistenceError reports the journal problem. */
+export function runeJournalPersist(path) {
+  if (!path || path === 'off') return null;
+  return {
+    load() {
+      if (!existsSync(path)) return [];
+      return readFileSync(path, 'utf8').split('\n').filter(Boolean)
+        .map((line) => { try { return JSON.parse(line); } catch { return null; } })
+        .filter(Boolean);
+    },
+    append(entry) { appendFileSync(path, JSON.stringify(entry) + '\n'); },
+    truncate(height) {
+      const keep = this.load().filter((e) => e.height <= height);
+      writeFileSync(path, keep.map((e) => JSON.stringify(e)).join('\n')
+        + (keep.length ? '\n' : ''));
+    },
+  };
+}
+
 export class BlockIndexer {
-  constructor(rpc, { maxBlocks = 20000 } = {}) {
+  constructor(rpc, { maxBlocks = 20000, runeIndexPath = null,
+      faucetAddress = null } = {}) {
     this.rpc = rpc;
     this.maxBlocks = maxBlocks;
+    // Operator faucet wallet address (KAT_FAUCET_ADDRESS), used
+    // ONLY to label activity type 'faucet' when a tx's sender is
+    // exactly this address. Unset = never labelled faucet.
+    this.faucetAddress = faucetAddress || null;
+    this.runeIndexer = new RuneIndexer(
+      { persist: runeJournalPersist(runeIndexPath) });
     this._syncInFlight = null; // F-2: syncOnce re-entrancy guard
     this.reset();
   }
@@ -179,6 +340,9 @@ export class BlockIndexer {
     this.blocks = new Map();   // hash -> summary
     this.txs = new Map();      // txid -> {height, blockHash, tx}
     this.utxos = new Map();    // "txid:vout" -> {txid,vout,address,valueSat,height,coinbase}
+    this.inscriptions = new Map(); // id -> inscription record (content Buffer|null)
+    this.inscriptionLocations = new Map(); // "txid:vout" -> Set of inscription ids
+    if (this.runeIndexer) this.runeIndexer.reset();
     this.state = 'empty';      // empty|syncing|synced|too_large|error
     this.chain = null;
     this.bestHash = null;
@@ -198,19 +362,134 @@ export class BlockIndexer {
         || block.previousblockhash !== this.hashByHeight.get(h - 1)) {
       throw new Error('PREVHASH_MISMATCH');
     }
+    // Prevout addresses per tx for etcher/minter derivation
+    // (rune-indexer header): from the tx index plus earlier txs
+    // in this same block. Address only, no values/keys.
+    const blockOutAddr = new Map();
     for (const tx of block.tx) {
-      for (const vin of tx.vin) {
-        if (vin.txid) this.utxos.delete(vin.txid + ':' + vin.vout);
-      }
+      blockOutAddr.set(tx.txid, tx.vout.map((o) => {
+        const spk = o.scriptPubKey || {};
+        return spk.address || (spk.addresses && spk.addresses[0]) || null;
+      }));
+    }
+    const inputAddresses = {};
+    for (const tx of block.tx) {
+      inputAddresses[tx.txid] = (tx.vin || []).map((vin) => {
+        if (!vin.txid) return null; // coinbase
+        const inBlock = blockOutAddr.get(vin.txid);
+        if (inBlock) return inBlock[vin.vout] || null;
+        const prev = this.txs.get(vin.txid);
+        const po = prev && prev.tx.vout[vin.vout];
+        if (!po) return null;
+        const spk = po.scriptPubKey || {};
+        return spk.address || (spk.addresses && spk.addresses[0]) || null;
+      });
+    }
+    this.runeIndexer.applyBlock(block, { inputAddresses });
+    for (const tx of block.tx) {
+      const outSat = tx.vout.map((o) => Math.round(o.value * 1e8));
+      const outAddr = tx.vout.map((o) => {
+        const spk = o.scriptPubKey || {};
+        return spk.address || (spk.addresses && spk.addresses[0]) || null;
+      });
+      // Output containing sat offset `pos` in this tx (ord sat
+      // accounting): no-address output burns it, past-the-end
+      // means the sat was paid to the miner as fee.
+      const locate = (pos) => {
+        let cum = 0;
+        for (let vout = 0; vout < outSat.length; vout++) {
+          if (pos < cum + outSat[vout]) {
+            return outAddr[vout]
+              ? { owner: outAddr[vout], burned: false, lostToFee: false,
+                  location: { txid: tx.txid, vout, offset: pos - cum } }
+              : { owner: null, location: null, burned: true, lostToFee: false };
+          }
+          cum += outSat[vout];
+        }
+        return { owner: null, location: null, burned: false, lostToFee: true };
+      };
+      const place = (insc, placed) => {
+        if (insc.location) {
+          const k = insc.location.txid + ':' + insc.location.vout;
+          const s = this.inscriptionLocations.get(k);
+          if (s) { s.delete(insc.id); if (!s.size) this.inscriptionLocations.delete(k); }
+        }
+        insc.owner = placed.owner; insc.location = placed.location;
+        insc.burned = placed.burned; insc.lostToFee = placed.lostToFee;
+        if (placed.location) {
+          const k = placed.location.txid + ':' + placed.location.vout;
+          if (!this.inscriptionLocations.has(k)) {
+            this.inscriptionLocations.set(k, new Set());
+          }
+          this.inscriptionLocations.get(k).add(insc.id);
+        }
+      };
+      let inputOffset = 0;
+      const inputInfo = tx.vin.map((vin) => {
+        if (!vin.txid) return { valueSat: null, type: null, offset: 0 };
+        const prev = this.utxos.get(vin.txid + ':' + vin.vout);
+        const info = {
+          valueSat: prev ? prev.valueSat : null,
+          type: prev ? prev.type : null,
+          offset: inputOffset,
+        };
+        const sitting = this.inscriptionLocations.get(vin.txid + ':' + vin.vout);
+        if (sitting) {
+          for (const id of [...sitting]) {
+            const insc = this.inscriptions.get(id);
+            if (insc && insc.location) {
+              place(insc, locate(inputOffset + insc.location.offset));
+            }
+          }
+        }
+        this.utxos.delete(vin.txid + ':' + vin.vout);
+        if (prev) inputOffset += prev.valueSat;
+        return info;
+      });
       tx.vout.forEach((out, vout) => {
         const spk = out.scriptPubKey || {};
         const address = spk.address || (spk.addresses && spk.addresses[0]);
         if (!address) return; // OP_RETURN etc: not spendable to an address
         this.utxos.set(tx.txid + ':' + vout, {
-          txid: tx.txid, vout, address,
+          txid: tx.txid, vout, address, type: spk.type || null,
           valueSat: Math.round(out.value * 1e8),
           height: h, coinbase: !!(tx.vin[0] && tx.vin[0].coinbase),
         });
+      });
+      // New inscriptions: ord envelopes in taproot script-path
+      // witnesses. Witness is [..., script, controlBlock]; an
+      // annex (last item starts 0x50) shifts the script by one.
+      let inscIndex = 0;
+      tx.vin.forEach((vin, vinIdx) => {
+        const wit = vin.txinwitness;
+        if (!Array.isArray(wit) || wit.length < 2) return;
+        if (inputInfo[vinIdx].type !== 'witness_v1_taproot') return;
+        let scriptHex = wit[wit.length - 2];
+        if (wit.length >= 3 && typeof wit[wit.length - 1] === 'string'
+            && wit[wit.length - 1].startsWith('50')) {
+          scriptHex = wit[wit.length - 3];
+        }
+        for (const env of parseInscriptionEnvelopes(scriptHex)) {
+          const index = inscIndex++;
+          const id = tx.txid + 'i' + index;
+          const oversized = env.content.length > INSCRIPTION_CONTENT_CAP;
+          const insc = {
+            id, txid: tx.txid, index, height: h, blockHash: block.hash,
+            contentType: env.contentType, size: env.content.length,
+            sha256: createHash('sha256').update(env.content).digest('hex'),
+            content: oversized ? null : env.content,
+            contentOversized: oversized,
+            owner: null, location: null, burned: false, lostToFee: false,
+            creator: null,
+          };
+          this.inscriptions.set(id, insc);
+          // Inscribed sat = first sat of the reveal input.
+          place(insc, locate(inputInfo[vinIdx].offset));
+          // Creator = initial owner (reveal destination); owner
+          // moves with later transfers, creator does not. Used
+          // to label the reveal tx 'inscribe' in activity.
+          insc.creator = insc.owner;
+        }
       });
       this.txs.set(tx.txid, { height: h, blockHash: block.hash, tx });
     }
@@ -263,6 +542,9 @@ export class BlockIndexer {
         if (block.height !== next) throw new Error('HEIGHT_MISMATCH');
         this.applyBlock(block);
       }
+      if (this.runeIndexer.height > this.height) {
+        this.runeIndexer.rollbackTo(this.height);
+      }
       this.state = 'synced';
       this.lastError = null;
       this.updatedAt = new Date().toISOString();
@@ -275,19 +557,193 @@ export class BlockIndexer {
   addressView(address) {
     const mine = [...this.utxos.values()].filter((u) => u.address === address);
     const balanceSat = mine.reduce((s, u) => s + u.valueSat, 0);
-    const spendableSat = mine
-      .filter((u) => !u.coinbase || (this.height - u.height) >= COINBASE_MATURITY)
+    const insc = this.addressInscriptions(address);
+    const runes = this.runeIndexer.addressRunes(address);
+    // Protected UTXOs carry an inscription or rune balance and
+    // must NEVER be selected as plain KAT by Send/FORGE coin
+    // selection. Mark them here, at the indexer, so every wallet
+    // (portal/extension/desktop/Android) sees the same truth.
+    const runeOutpoints = new Set((runes.runeOutpoints || [])
+      .map((o) => o.txid + ':' + o.vout));
+    const isProtected = (u) => {
+      const k = u.txid + ':' + u.vout;
+      return runeOutpoints.has(k)
+        || (this.inscriptionLocations
+          && this.inscriptionLocations.has(k));
+    };
+    const isSpendable = (u) => !isProtected(u)
+      && (!u.coinbase || (this.height - u.height) >= COINBASE_MATURITY);
+    const spendableSat = mine.filter(isSpendable)
       .reduce((s, u) => s + u.valueSat, 0);
     return {
-      address, found: mine.length > 0,
+      address,
+      found: mine.length > 0 || (runes.etchedRunes || []).length > 0,
+      runeBalances: runes.runeBalances,
+      runeOutpoints: runes.runeOutpoints,
+      etchedRunes: runes.etchedRunes || [],
+      inscriptionCount: insc.inscriptionCount,
+      inscriptions: insc.inscriptions,
       balanceSat, balanceKat: balanceSat / 1e8,
       spendableSat, utxoCount: mine.length,
+      protectedUtxoCount: mine.filter(isProtected).length,
       utxos: mine.slice(0, UTXO_LIST_CAP).map((u) => ({
         txid: u.txid, vout: u.vout, valueSat: u.valueSat,
         height: u.height, coinbase: u.coinbase,
         confirmations: this.height - u.height + 1,
+        protected: isProtected(u),
+        spendable: isSpendable(u),
       })),
       utxosTruncated: mine.length > UTXO_LIST_CAP,
+      activity: this.addressActivity(address),
+    };
+  }
+  // Confirmed activity for the wallet portfolio: net delta per
+  // tx touching the address, newest first, capped. Derived only
+  // from indexed blocks — mempool txs are not invented here.
+  // Each entry is typed, honestly derived:
+  //  coinbase  coinbase tx paying this address
+  //  etch      rune indexer recorded a successful etching by
+  //            this address in this tx (incl. premine-0)
+  //  mint      successful rune mint by this address (over-cap /
+  //            closed-window mint attempts are NOT labelled mint)
+  //  inscribe  inscription reveal tx whose initial owner
+  //            (creator) is this address
+  //  burn      rune balance carried in by this address burned
+  //            (cenotaph / OP_RETURN pointer), no transfer out
+  //  faucet    sender is the configured KAT_FAUCET_ADDRESS
+  //            (operator-set; unset = never used)
+  //  transfer  everything else touching the address, incl.
+  //            rune transfers (runeEvents carries the detail)
+  // A bare 10 KAT receive with no sends is only flagged
+  // possibleFaucetClaim:true — the sender is not verified as
+  // the faucet, so type stays 'transfer'. Priority when a tx
+  // does several things: coinbase > etch > mint > inscribe >
+  // burn > faucet > transfer; runeEvents[] / inscriptionId
+  // still carry every sub-action. Entries also include txs
+  // where this address etched/minted/inscribed even if its
+  // net KAT delta is zero.
+  addressActivity(address, cap = 50) {
+    const out = [];
+    const runeEventsByTx = new Map();
+    for (const ev of this.runeIndexer.events()) {
+      if (!runeEventsByTx.has(ev.txid)) runeEventsByTx.set(ev.txid, []);
+      runeEventsByTx.get(ev.txid).push(ev);
+    }
+    const inscByTx = new Map();
+    for (const insc of this.inscriptions.values()) {
+      if (!inscByTx.has(insc.txid)) inscByTx.set(insc.txid, []);
+      inscByTx.get(insc.txid).push(insc);
+    }
+    const entries = [...this.txs.values()]
+      .sort((a, b) => b.height - a.height);
+    for (const { height, tx } of entries) {
+      let received = 0, sent = 0;
+      const senders = new Set();
+      for (const o of tx.vout) {
+        const spk = o.scriptPubKey || {};
+        const a = spk.address || (spk.addresses && spk.addresses[0]);
+        if (a === address) received += Math.round(o.value * 1e8);
+      }
+      for (const vin of tx.vin) {
+        if (!vin.txid) continue;
+        const prev = this.txs.get(vin.txid);
+        const po = prev && prev.tx.vout[vin.vout];
+        if (!po) continue;
+        const spk = po.scriptPubKey || {};
+        const a = spk.address || (spk.addresses && spk.addresses[0]);
+        if (a) senders.add(a);
+        if (a === address) sent += Math.round(po.value * 1e8);
+      }
+      const coinbase = !!(tx.vin[0] && tx.vin[0].coinbase);
+      const txRuneEvents = runeEventsByTx.get(tx.txid) || [];
+      const myRuneEvents = txRuneEvents.filter(
+        (ev) => ev.address === address);
+      const myInscriptions = (inscByTx.get(tx.txid) || [])
+        .filter((i) => i.creator === address);
+      const touched = received > 0 || sent > 0
+        || myRuneEvents.length > 0 || myInscriptions.length > 0;
+      if (!touched) continue;
+      const has = (t) => myRuneEvents.some((ev) => ev.type === t);
+      const fromFaucet = !!this.faucetAddress
+        && senders.has(this.faucetAddress) && received > 0;
+      let type = 'transfer';
+      if (coinbase) type = 'coinbase';
+      else if (has('etch')) type = 'etch';
+      else if (has('mint')) type = 'mint';
+      else if (myInscriptions.length) type = 'inscribe';
+      else if (has('burn') && !has('transfer')) type = 'burn';
+      else if (fromFaucet) type = 'faucet';
+      const primary = myRuneEvents.find((ev) => ev.type === type)
+        || myRuneEvents[0] || null;
+      const possibleFaucetClaim = !coinbase && !fromFaucet
+        && received === 1000000000 && sent === 0;
+      const label = {
+        coinbase: 'Coinbase (mined)',
+        etch: 'Etched ' + (primary?.spacedName || 'rune'),
+        mint: 'Minted ' + (primary?.spacedName || 'rune'),
+        inscribe: 'Inscribed ' + (myInscriptions[0]?.id || ''),
+        burn: 'Burned ' + (primary?.spacedName || 'rune'),
+        faucet: 'Faucet claim',
+        transfer: possibleFaucetClaim
+          ? 'Received 10 KAT (possible faucet claim — sender not verified)'
+          : (received && sent ? 'Transfer'
+            : received ? 'Received' : 'Sent'),
+      }[type];
+      out.push({ txid: tx.txid, height,
+        confirmations: this.height - height + 1,
+        type, label,
+        receivedSat: received, sentSat: sent,
+        deltaSat: received - sent, coinbase,
+        ...(primary ? { runeId: primary.runeId,
+          runeName: primary.runeName, spacedName: primary.spacedName,
+          runeAmount: primary.amount } : {}),
+        ...(myRuneEvents.length ? { runeEvents: myRuneEvents } : {}),
+        ...(myInscriptions.length
+          ? { inscriptionId: myInscriptions[0].id,
+              inscriptionIds: myInscriptions.map((i) => i.id) } : {}),
+        ...(possibleFaucetClaim ? { possibleFaucetClaim: true } : {}),
+      });
+      if (out.length >= cap) break;
+    }
+    return out;
+  }
+  inscriptionView(insc, { withContent = false } = {}) {
+    return {
+      id: insc.id, txid: insc.txid, index: insc.index,
+      contentType: insc.contentType, size: insc.size,
+      sha256: insc.sha256, height: insc.height,
+      blockHash: insc.blockHash,
+      confirmations: this.height - insc.height + 1,
+      owner: insc.owner, creator: insc.creator ?? null,
+      location: insc.location,
+      burned: insc.burned, lostToFee: insc.lostToFee,
+      contentOversized: insc.contentOversized,
+      contentUrl: '/inscription/' + insc.id + '/content',
+      ...(withContent && insc.content
+        ? { contentBase64: insc.content.toString('base64') } : {}),
+    };
+  }
+  allInscriptions(cap = UTXO_LIST_CAP) {
+    const all = [...this.inscriptions.values()]
+      .sort((a, b) => b.height - a.height
+        || (b.index || 0) - (a.index || 0)
+        || (a.id < b.id ? 1 : a.id > b.id ? -1 : 0));
+    return {
+      inscriptionCount: all.length,
+      inscriptions: all.slice(0, cap)
+        .map((i) => this.inscriptionView(i)),
+      inscriptionsTruncated: all.length > cap,
+    };
+  }
+  addressInscriptions(address) {
+    const mine = [...this.inscriptions.values()]
+      .filter((i) => i.owner === address)
+      .sort((a, b) => a.height - b.height || (a.id < b.id ? -1 : 1));
+    return {
+      address, inscriptionCount: mine.length,
+      inscriptions: mine.slice(0, UTXO_LIST_CAP)
+        .map((i) => this.inscriptionView(i)),
+      inscriptionsTruncated: mine.length > UTXO_LIST_CAP,
     };
   }
 }
@@ -312,6 +768,7 @@ export function configFromEnv(env = process.env) {
     // of one shared 127.0.0.1 bucket. Only enable behind tunnel.
     trustCfIp: env.KAT_GATEWAY_TRUST_CF_IP === '1',
     publicTunnel: env.KAT_GATEWAY_PUBLIC_TUNNEL === '1',
+    publicAnchor: env.KAT_GATEWAY_PUBLIC_ANCHOR === '1',
     // Public faucet (approved 2026-12-16): gateway proxies ONLY
     // claim/status/balance to the loopback faucet service. RPC
     // is never exposed; faucet caps/cooldown enforce server-side.
@@ -320,18 +777,42 @@ export function configFromEnv(env = process.env) {
     faucetClaimRate: Number(env.KAT_FAUCET_CLAIM_RATE || 5),
     broadcastEnabled: env.KAT_TX_BROADCAST_PUBLIC !== '0',
     broadcastRate: Number(env.KAT_TX_BROADCAST_RATE || 5),
+    // FORGE service fee recipient (locked 2026-12-17: inscribe
+    // 0.05 KAT/KB + network, etch 25 KAT flat + network). Operator
+    // sets KAT_FORGE_FEE_RECIPIENT to a tkat1p address; unset/invalid
+    // reports null and the portal refuses to sign (fail closed).
+    forgeFeeRecipient: /^tkat1p[ac-hj-np-z02-9]{58}$/.test(env.KAT_FORGE_FEE_RECIPIENT || '')
+      ? env.KAT_FORGE_FEE_RECIPIENT : null,
+    // Operator faucet wallet address, activity labelling only
+    // (type 'faucet' when sender matches exactly). Unset/invalid
+    // = null = faucet type never used, honest transfer label.
+    faucetAddress: /^tkat1[ac-hj-np-z02-9]{38,59}$/.test(env.KAT_FAUCET_ADDRESS || '')
+      ? env.KAT_FAUCET_ADDRESS : null,
     pollMs: Number(env.KAT_GATEWAY_POLL_MS || 2000),
     maxBlocks: Number(env.KAT_GATEWAY_MAX_BLOCKS || 20000),
+    // Rune journal beside this gateway file unless overridden;
+    // KAT_RUNE_INDEX_PATH=off disables persistence.
+    runeIndexPath: env.KAT_RUNE_INDEX_PATH
+      || fileURLToPath(new URL('./rune-index.jsonl', import.meta.url)),
   };
 }
 
 export function createGateway(cfg, deps = {}) {
   const rpc = deps.rpc || createRpcClient(cfg);
-  const indexer = deps.indexer || new BlockIndexer(rpc, { maxBlocks: cfg.maxBlocks });
+  const indexer = deps.indexer || new BlockIndexer(rpc, { maxBlocks: cfg.maxBlocks, runeIndexPath: cfg.runeIndexPath, faucetAddress: cfg.faucetAddress || null });
   const buckets = new Map(); // ip -> {windowStart, count}
   let timer = null;
 
-  const label = () => cfg.publicTunnel ? ({
+  const label = () => cfg.publicAnchor ? ({
+    environment: 'aws-anchor-testnet-gateway',
+    network: indexer.chain || 'UNKNOWN',
+    warning: 'Live read-only view of the KAT testnet AWS anchor '
+      + 'node via TLS gateway. Testnet coins have NO value. '
+      + 'Explorer read-only; faucet claim proxied with '
+      + 'caps/cooldown. Broadcast relays wallet-signed testnet '
+      + 'txs only (chain=test verified). No RPC, no signing, '
+      + 'no keys, no wallet/admin methods. Outside audit pending.',
+  }) : cfg.publicTunnel ? ({
     environment: 'desktop-testnet-read-only-gateway-tunnel',
     network: indexer.chain || 'UNKNOWN',
     warning: 'Live read-only view of the operator desktop testnet '
@@ -436,6 +917,10 @@ export function createGateway(cfg, deps = {}) {
     if (cfg.origins.exact.has(origin) && origin.startsWith('https://')) {
       return true;
     }
+    // Wallet shells relay their own already-signed Send tx.
+    // Broadcast cannot sign or move funds by itself; chain=test
+    // + rate limits still gate every relay.
+    if (isExtensionOrigin(origin) || isWalletAppOrigin(origin)) return true;
     return cfg.origins.allowLocal && LOCAL_ORIGIN_RE.test(origin);
   }
   async function broadcastTx(req, res, clientIp) {
@@ -532,6 +1017,9 @@ export function createGateway(cfg, deps = {}) {
       }
       if (!rateOk(clientIp)) return fail(req, res, 429, 'RATE_LIMITED');
       if (path === '/api/faucet/claim') {
+        if (!claimOriginAllowed(req.headers.origin, cfg.origins)) {
+          return fail(req, res, 403, 'ORIGIN_NOT_ALLOWED');
+        }
         if (req.method !== 'POST') return fail(req, res, 405, 'METHOD_NOT_ALLOWED');
         if (!claimRateOk(clientIp)) return fail(req, res, 429, 'RATE_LIMITED');
         if (!/^application\/json\b/.test(req.headers['content-type'] || '')) {
@@ -605,9 +1093,15 @@ export function createGateway(cfg, deps = {}) {
           initialBlockDownload: info.initialblockdownload,
           peers: net ? net.connections : null,
           mempoolTx: mempool.size,
+          // Global indexed inscription count (Explorer card);
+          // 0 is honest when none indexed yet.
+          inscriptionCount: indexer.inscriptions
+            ? indexer.inscriptions.size : 0,
           indexerState: indexer.state, indexerHeight: indexer.height,
           indexerUpdatedAt: indexer.updatedAt,
           feeRateSatPerVb,
+          forgeFeeRecipient: cfg.forgeFeeRecipient || null,
+          forgeFeeModel: 'inscribe 0.05 KAT/KB + network sat/vB; etch 25 KAT flat + network',
           readOnly: cfg.broadcastEnabled === false,
           txBroadcast: cfg.broadcastEnabled !== false,
           faucetClaim: cfg.faucetEnabled !== false,
@@ -615,7 +1109,7 @@ export function createGateway(cfg, deps = {}) {
       }
       // Data endpoints refuse unless the indexer is synced: stale
       // or partial answers dressed as truth are worse than a 502.
-      const dataRoute = ['block', 'address'].includes(parts[0]);
+      const dataRoute = ['block', 'address', 'inscription', 'inscriptions', 'runes', 'rune'].includes(parts[0]);
       if (dataRoute && indexer.state !== 'synced') {
         return fail(req, res, 502, 'INDEXER_NOT_SYNCED');
       }
@@ -691,6 +1185,96 @@ export function createGateway(cfg, deps = {}) {
         return send(req, res, 200, {
           ok: true, ...label(), indexerHeight: indexer.height,
           ...indexer.addressView(address),
+        });
+      }
+      if (parts[0] === 'inscription'
+          && (parts.length === 2
+            || (parts.length === 3 && parts[2] === 'content'))) {
+        const id = parts[1].toLowerCase();
+        if (!isInscriptionId(id)) {
+          return fail(req, res, 400, 'BAD_INSCRIPTION_ID');
+        }
+        const insc = indexer.inscriptions
+          ? indexer.inscriptions.get(id) : null;
+        if (!insc) return fail(req, res, 404, 'INSCRIPTION_NOT_FOUND');
+        if (parts.length === 3) {
+          if (!insc.content) {
+            return fail(req, res, 413, 'CONTENT_OVERSIZED_NOT_STORED');
+          }
+          // Raw inscribed bytes: exact content-type only when it is
+          // a bare type/subtype, CSP sandbox so inscribed HTML can
+          // never run in the gateway/portal origin.
+          const ct = /^[a-z0-9!#$&^_.+-]+\/[a-z0-9!#$&^_.+-]+$/i
+            .test(insc.contentType || '')
+            ? insc.contentType : 'application/octet-stream';
+          const headers = {
+            'content-type': ct, 'content-length': insc.content.length,
+            'x-content-type-options': 'nosniff',
+            'cache-control': 'no-store',
+            'content-security-policy': 'sandbox', vary: 'Origin',
+            'x-kat-inscription-id': id,
+            'x-kat-content-sha256': insc.sha256,
+          };
+          const origin = req.headers.origin;
+          if (origin && originAllowed(origin, cfg.origins)) {
+            headers['access-control-allow-origin'] = origin;
+            headers['access-control-allow-methods'] = 'GET, OPTIONS';
+            headers['access-control-allow-headers'] = 'Content-Type';
+          }
+          res.writeHead(200, headers);
+          return res.end(insc.content);
+        }
+        return send(req, res, 200, {
+          ok: true, ...label(), indexerHeight: indexer.height,
+          inscription: indexer.inscriptionView(insc, { withContent: true }),
+        });
+      }
+      if (parts[0] === 'inscriptions' && parts.length === 1) {
+        return send(req, res, 200, {
+          ok: true, ...label(), indexerHeight: indexer.height,
+          ...(indexer.allInscriptions
+            ? indexer.allInscriptions()
+            : { inscriptionCount: 0, inscriptions: [],
+                inscriptionsTruncated: false }),
+        });
+      }
+      if (parts[0] === 'runes' && parts.length === 1) {
+        const runes = indexer.runeIndexer.listRunes();
+        return send(req, res, 200, {
+          ok: true, ...label(), indexerHeight: indexer.height,
+          runeCount: runes.length, runes,
+        });
+      }
+      if (parts[0] === 'rune' && parts.length === 2) {
+        const rune = indexer.runeIndexer.getRune(parts[1]);
+        if (!rune) return fail(req, res, 404, 'RUNE_NOT_FOUND');
+        return send(req, res, 200, {
+          ok: true, ...label(), indexerHeight: indexer.height, rune,
+        });
+      }
+      if (parts[0] === 'address' && parts.length === 3
+          && parts[2] === 'runes') {
+        const address = parts[1];
+        if (!ADDRESS_RE.test(address)) {
+          return fail(req, res, 400, 'BAD_ADDRESS');
+        }
+        return send(req, res, 200, {
+          ok: true, ...label(), indexerHeight: indexer.height,
+          ...indexer.runeIndexer.addressRunes(address),
+        });
+      }
+      if (parts[0] === 'address' && parts.length === 3
+          && parts[2] === 'inscriptions') {
+        const address = parts[1];
+        if (!ADDRESS_RE.test(address)) {
+          return fail(req, res, 400, 'BAD_ADDRESS');
+        }
+        return send(req, res, 200, {
+          ok: true, ...label(), indexerHeight: indexer.height,
+          ...(indexer.addressInscriptions
+            ? indexer.addressInscriptions(address)
+            : { address, inscriptionCount: 0, inscriptions: [],
+                inscriptionsTruncated: false }),
         });
       }
       return fail(req, res, 404, 'NOT_FOUND');

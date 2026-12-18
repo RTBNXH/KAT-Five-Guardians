@@ -2404,7 +2404,11 @@ if(fc)fc.addEventListener("click",async function(){var out=$("kw-drawer-faucet-o
  out.textContent="Claiming…";
  try{var r=await fetch(g+"/api/faucet/claim",{method:"POST",headers:{"Content-Type":"application/json"},credentials:"omit",referrerPolicy:"no-referrer",body:JSON.stringify({address:a})});
   var j=await r.json().catch(function(){return null;});
-  out.textContent=j&&j.ok?("DRIP SENT txid "+j.txid+" height "+j.height):("REFUSED "+((j&&(j.reason||j.error))||r.status)+" — "+((j&&j.detail)||"nothing sent"));
+  var rsn=(j&&(j.reason||j.error))||"unknown";
+  out.textContent=j&&j.ok?("DRIP SENT txid "+j.txid+" height "+j.height):
+   ("REFUSED "+rsn+" — "+((j&&j.detail)||"no detail from gateway")+
+    (/^(internal|unknown)$/i.test(String(rsn))?
+     " — nothing sent, try again in a moment.":""));
   refresh();}catch(e){out.textContent="FAUCET UNREACHABLE — nothing sent.";}});
 function parseAmount(t){var m=/^(\\d+)(?:\\.(\\d{1,8}))?$/.exec(String(t||"").trim());if(!m)return null;
  var sat=BigInt(m[1])*100000000n+BigInt(((m[2]||"").padEnd(8,"0"))||"0");
@@ -2530,7 +2534,10 @@ if(!/^tkat1/.test(addr)||!validKatAddr(addr)){s.textContent="ADDRESS_INVALID —
 s.textContent="Broadcasting…";
 fetch(FAUCET_SERVICE+"/api/faucet/claim",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({address:addr})})
 .then(function(r){return r.json();}).then(function(d){
-if(!d.ok){s.textContent="REFUSED "+d.reason+" — "+d.detail;return;}
+if(!d.ok){var rsn=d.reason||d.error||"unknown";
+s.textContent="REFUSED "+rsn+" — "+(d.detail||"no detail from gateway")+
+(/^(internal|unknown)$/i.test(String(rsn))?
+" — nothing sent, try again in a moment.":"");return;}
 return fetch(FAUCET_SERVICE+"/api/address/"+addr+"/balance").then(function(r){return r.json();})
 .then(function(bal){s.textContent="DRIP SENT txid "+d.txid+" height "+d.height+" conf "+d.confirmations+" balance "+(bal.ok?bal.balanceKat:"UNKNOWN")+" KAT ("+d.network+")";
 window.__katFaucet={simulation:false,txid:d.txid,height:d.height};});})
@@ -3524,15 +3531,60 @@ function renderRunes(rr){var e=document.getElementById("live-runes");if(!e)retur
   vol.appendChild(b);vol.appendChild(sm);row.appendChild(vol);
   e.appendChild(row);});}
 function renderInsc(n){var ord=document.getElementById("live-insc-ord");
- var note=document.getElementById("live-insc-note");
+ var notes=document.querySelectorAll(".live-insc-note");
  if(n===null){if(ord)ord.textContent="Gateway unreachable \u2014 live inscriptions UNKNOWN.";
-  if(note)note.textContent="gateway unreachable \u2014 UNKNOWN";return;}
+  notes.forEach(function(note){note.textContent="gateway unreachable \u2014 UNKNOWN";});return;}
  var t=n===0?"0 inscriptions on KAT testnet yet \u2014 honest empty. No collections to rank; floor/volume UNKNOWN, never invented. Inscribe the first in Forge.":
   n+" inscription"+(n===1?"":"s")+" indexed on KAT testnet. Floor/volume UNKNOWN \u2014 never invented.";
  if(ord)ord.textContent=t;
- if(note)note.textContent=n===0?"0 inscriptions on KAT testnet yet \u2014 honest empty":
-  n+" inscription"+(n===1?"":"s")+" indexed on KAT testnet";}
-function homeUnknown(){renderRunes(null);renderInsc(null);["hm-h","hm-m","hm-r","hm-eco-h","hm-eco-m","hm-eco-i","hm-eco-fee","ex-height","ex-mempool","ex-insc","ex-runes"].forEach(function(id){setHome(id,"UNKNOWN");});
+ notes.forEach(function(note){note.textContent=n===0?
+  "0 inscriptions on KAT testnet yet \u2014 honest empty":
+  n+" inscription"+(n===1?"":"s")+" indexed on KAT testnet";});}
+function inscBox(t){document.querySelectorAll(".live-insc-list").forEach(function(e){
+ e.textContent="";var d=document.createElement("div");d.className="mk-empty";
+ d.style.gridColumn="1/-1";d.textContent=t;e.appendChild(d);});}
+function inscUrl(i){var u=i&&typeof i.contentUrl==="string"?i.contentUrl:"";
+ if(/^\\/inscription\\/[0-9a-fA-F]{64}i\\d+\\/content$/.test(u))return gw+u;
+ if(i&&/^[0-9a-fA-F]{64}i\\d+$/.test(String(i.id||"")))
+  return gw+"/inscription/"+i.id+"/content";return null;}
+function renderInscTiles(res){
+ if(!res||res.status!==200||!res.data||!Array.isArray(res.data.inscriptions)){
+  inscBox("Live inscription tiles UNKNOWN \u2014 gateway did not serve the inscription list. Nothing is invented.");return;}
+ var list=res.data.inscriptions;
+ var total=typeof res.data.inscriptionCount==="number"?res.data.inscriptionCount:list.length;
+ if(!list.length){inscBox("0 inscriptions on KAT testnet yet \u2014 honest empty. Inscribe the first in Forge.");return;}
+ document.querySelectorAll(".live-insc-list").forEach(function(e){
+  e.textContent="";
+  list.slice(0,24).forEach(function(i){
+   var url=inscUrl(i),tile=document.createElement(url?"a":"div");
+   tile.className="ix-tile";
+   if(url){tile.href=url;tile.target="_blank";tile.rel="noopener noreferrer";
+    tile.setAttribute("aria-label","Open inscription content "+str(i.id));}
+   var ct=str(i.contentType);
+   if(url&&/^image\\//i.test(ct)){var img=document.createElement("img");
+    img.src=url;img.alt="Inscription "+short(str(i.id));img.loading="lazy";
+    img.style.cssText="width:100%;height:100%;object-fit:cover;display:block";
+    tile.appendChild(img);}
+   else{var g=document.createElement("span");g.className="ix-glyph";
+    g.setAttribute("aria-hidden","true");
+    g.textContent=ct==="UNKNOWN"?"?":ct.charAt(0).toUpperCase();tile.appendChild(g);}
+   var tag=document.createElement("span");tag.className="ix-tag";
+   tag.textContent="LIVE \u00b7 h"+num(i.height);tile.appendChild(tag);
+   var cap=document.createElement("span");cap.className="ix-cap";
+   cap.textContent=ct;
+   var s1=document.createElement("small");
+   s1.textContent=(typeof i.size==="number"?i.size+" B":"size UNKNOWN")+
+    " \u00b7 height "+num(i.height)+" \u00b7 "+num(i.confirmations)+" conf";
+   cap.appendChild(s1);
+   var s2=document.createElement("small");
+   s2.textContent=short(str(i.id))+" \u00b7 owner "+
+    (typeof i.owner==="string"&&i.owner?short(i.owner):"UNKNOWN");
+   cap.appendChild(s2);tile.appendChild(cap);e.appendChild(tile);});
+  if(total>24||list.length>24){var m=document.createElement("div");
+   m.className="mk-empty";m.style.gridColumn="1/-1";
+   m.textContent="Showing latest "+Math.min(24,list.length)+" of "+total+" inscriptions.";
+   e.appendChild(m);}});}
+function homeUnknown(){renderRunes(null);renderInsc(null);renderInscTiles(null);["hm-h","hm-m","hm-r","hm-eco-h","hm-eco-m","hm-eco-i","hm-eco-fee","ex-height","ex-mempool","ex-insc","ex-runes"].forEach(function(id){setHome(id,"UNKNOWN");});
  setHome("ex-height-sub","(gateway offline \u2014 UNKNOWN)");
  setHome("hm-s","Gateway unreachable \u2014 UNKNOWN \u00b7 Mainnet not live");}
 function setNet(text,off,title){if(!netEl)return;netEl.textContent=text;
@@ -3588,6 +3640,14 @@ function pollStatus(){
   setHome("hm-eco-fee",typeof d.feeRateSatPerVb==="number"&&d.feeRateSatPerVb>0?"~"+d.feeRateSatPerVb+" sat/vB":"UNKNOWN");
   setHome("hm-s","Live testnet \u00b7 indexer "+str(d.indexerState)+" @ "+num(d.indexerHeight)+" \u00b7 Mainnet not live");
   renderInsc(insc);
+  get("/inscriptions").then(function(ir){
+   if(ir.status===200&&ir.data&&Array.isArray(ir.data.inscriptions)&&
+    typeof ir.data.inscriptionCount==="number"){
+    setHome("ex-insc",String(ir.data.inscriptionCount));
+    setHome("hm-eco-i",String(ir.data.inscriptionCount));
+    renderInsc(ir.data.inscriptionCount);}
+   renderInscTiles(ir);
+  }).catch(function(){renderInscTiles(null);});
   get("/runes").then(function(rr){
    var rc=rr.status===200&&rr.data&&typeof rr.data.runeCount==="number"?String(rr.data.runeCount):"UNKNOWN";
    setHome("hm-r",rc);setHome("ex-runes",rc);renderRunes(rr);
@@ -3833,7 +3893,16 @@ html = html
   .join('<b>Live indexer state:</b> <span id="live-insc-note" aria-live="polite">connecting\u2026 UNKNOWN until the gateway answers</span>. Tiles below are local builds and placeholder art — not on-chain inscriptions, and no ownership or listing is claimed. 8IE8IE Engine.');
 html = html.replace(/<div class="fg-rune-row"><div class="fg-rune-ic"[^>]*>R<\/div><div><strong>RTBNXH[\s\S]*?Only verified proof runes are listed — no invented market\.<\/p>/,
   '<div id="live-runes-forge" aria-live="polite"><p class="fg-help">Live testnet runes connecting\u2026 UNKNOWN until the gateway answers.</p></div>');
+/* Latest Inscriptions live tiles (2026-12-18): live container above
+   the local-build/placeholder grid, relabeled so placeholders are
+   never presented as the latest on-chain inscriptions. Idempotent
+   exact-fragment split/join; the anchor vanishes after first build. */
+html = html.split('<span id="live-insc-note" aria-live="polite">connecting\u2026 UNKNOWN until the gateway answers</span>. Tiles below are local builds and placeholder art \u2014 not on-chain inscriptions, and no ownership or listing is claimed. 8IE8IE Engine.</p><div class="ix-grid">')
+  .join('<span class="live-insc-note" aria-live="polite">connecting\u2026 UNKNOWN until the gateway answers</span>. Live tiles below come from the gateway indexer, latest first. 8IE8IE Engine.</p>' +
+    '<div class="ix-grid live-insc-list" aria-live="polite"><div class="mk-empty" style="grid-column:1/-1">Live inscriptions connecting\u2026 UNKNOWN until the gateway answers.</div></div>' +
+    '<p class="ix-note" style="margin-top:14px"><b>Local builds &amp; placeholder art</b> \u2014 not on-chain inscriptions, and no ownership or listing is claimed.</p><div class="ix-grid">');
 if (!html.includes('id="live-runes"') || !html.includes('id="live-insc-ord"')
+    || !html.includes('live-insc-list')
     || html.includes('Only verified proof runes') || html.includes('0 inscriptions</b> in the regtest'))
   throw new Error('runes/inscriptions live transform failed');
 spliceGenerated('KATORDINALS WALLET JS', `<script>${stripComments(walletJs).replace(/\n\s*/g,'')}</script>`, '</body>');
@@ -3924,6 +3993,10 @@ html = html.split('{signal:AbortSignal.timeout(8000)}').join(
   }
   html = html.replace(/connect-src 'self'(?: https:\/\/[a-z0-9.-]+(?::\d+)?)?;/,
     gwOrigin ? `connect-src 'self' ${gwOrigin};` : "connect-src 'self';");
+  /* Inscription image tiles load from that same exact gateway
+     origin only; null/invalid gateway restores 'self' data:. */
+  html = html.replace(/img-src 'self' data:(?: https:\/\/[a-z0-9.-]+(?::\d+)?)?;/,
+    gwOrigin ? `img-src 'self' data: ${gwOrigin};` : "img-src 'self' data:;");
 }
 /* Stale-copy guard: with a gateway configured, hand-written
    "gateway not deployed" copy is false and must not ship. The
@@ -3999,8 +4072,8 @@ if (/<iframe[\s>]/.test(html) || html.includes('srcdoc=')) {
   throw new Error('iframe/srcdoc still present after native viewer splice; refusing to write');
 }
 const bytes = Buffer.byteLength(html);
-if (bytes >= 489000) {
-  throw new Error(`index.html ${bytes} B exceeds 489 KB single-file target (wallet modal+connected pill/dropdown+faucet+nav+inventory+fierce lion icons ~45 KB base64+composite weapon scene+armory tab+armory modules/shield+relay client hardening+downloads section+embedded wallet drawer+desktop connect+explorer gateway wiring; raised 378->388 KB 2026-12-16 for explorer/mempool gateway lookup + live status, portal was at 377,992 B; raised 388->404 KB 2026-12-17 for six-chain RTBNXH Gallery (32 on-chain links) + home faucet/gallery strip, portal was at 387,503 B; raised 404->420 KB 2026-12-17 for FORGE testnet signing workflow (prepare/wallet approval/broadcast/confirmation polling), portal was at 402,909 B; raised 420->430 KB 2026-12-17 for FORGE fair size-based fee model (tier UI + vB breakdown, src/forge-fees.js embedded), portal was at 419,686 B; raised 430->435 KB 2026-12-17 for FORGE real commit/reveal portal flow (payload packet, commit poll, reveal sign/broadcast/poll, resume), portal was at 426,928 B before fee-model embed; raised 435->437 KB 2026-12-17 for locked FORGE service fee 0.05 KAT/KB + etch 25 flat, portal 435,743 B; raised 437->455 KB 2026-12-17 for FORGE rune etch/mint live (runestone encoder, etch/mint forms, coin selection, indexer lookup/read-back), portal 452,231 B; raised 455->480 KB 2026-12-17 for wallet portfolio profile + ephemeral web wallet + Send, src/web-wallet.js embedded; raised 480->482 KB 2026-12-18 for Home live gateway stats, portal 480,816 B; raised 482->489 KB 2026-12-18 for rich wallet portfolio drawer (etchedRunes + balances, assets counts, activity types, 15s auto-refresh, UNKNOWN offline), portal 485,107 B; raised 487->489 KB 2026-12-18 for live Runes/Inscriptions pages, portal 487,720 B); refusing to write`);
+if (bytes >= 493000) {
+  throw new Error(`index.html ${bytes} B exceeds 493 KB single-file target (wallet modal+connected pill/dropdown+faucet+nav+inventory+fierce lion icons ~45 KB base64+composite weapon scene+armory tab+armory modules/shield+relay client hardening+downloads section+embedded wallet drawer+desktop connect+explorer gateway wiring; raised 378->388 KB 2026-12-16 for explorer/mempool gateway lookup + live status, portal was at 377,992 B; raised 388->404 KB 2026-12-17 for six-chain RTBNXH Gallery (32 on-chain links) + home faucet/gallery strip, portal was at 387,503 B; raised 404->420 KB 2026-12-17 for FORGE testnet signing workflow (prepare/wallet approval/broadcast/confirmation polling), portal was at 402,909 B; raised 420->430 KB 2026-12-17 for FORGE fair size-based fee model (tier UI + vB breakdown, src/forge-fees.js embedded), portal was at 419,686 B; raised 430->435 KB 2026-12-17 for FORGE real commit/reveal portal flow (payload packet, commit poll, reveal sign/broadcast/poll, resume), portal was at 426,928 B before fee-model embed; raised 435->437 KB 2026-12-17 for locked FORGE service fee 0.05 KAT/KB + etch 25 flat, portal 435,743 B; raised 437->455 KB 2026-12-17 for FORGE rune etch/mint live (runestone encoder, etch/mint forms, coin selection, indexer lookup/read-back), portal 452,231 B; raised 455->480 KB 2026-12-17 for wallet portfolio profile + ephemeral web wallet + Send, src/web-wallet.js embedded; raised 480->482 KB 2026-12-18 for Home live gateway stats, portal 480,816 B; raised 482->489 KB 2026-12-18 for rich wallet portfolio drawer (etchedRunes + balances, assets counts, activity types, 15s auto-refresh, UNKNOWN offline), portal 485,107 B; raised 487->489 KB 2026-12-18 for live Runes/Inscriptions pages, portal 487,720 B; raised 489->493 KB 2026-12-18 for live Latest Inscriptions tiles from gateway /inscriptions + img-src gateway origin + faucet internal-retry wording, portal 491,797 B); refusing to write`);
 }
 writeFileSync(indexPath, html);
 /* Lite copy is byte-identical: the single file IS the portal. */

@@ -408,3 +408,60 @@ test('tx polling: mempool tx returns 0 confirmations, unknown 404', async () => 
     assert.equal(mem.tx.height, null);
   });
 });
+
+/* ---- GET /inscriptions (2026-12-18, first live inscription) ---- */
+function fakeInscription(n, height) {
+  const txid = n.toString(16).padStart(64, '0');
+  return { id: txid + 'i0', txid, index: 0, height,
+    blockHash: HASH1, contentType: 'image/jpeg', size: 123,
+    sha256: 'a'.repeat(64), content: Buffer.from([1, 2, 3]),
+    contentOversized: false, owner: ADDR, creator: ADDR,
+    location: { txid, vout: 0, offset: 0 },
+    burned: false, lostToFee: false };
+}
+test('inscriptions: empty list is honest 200, not 404', async () => {
+  await withGateway(async (base) => {
+    const r = await fetch(base + '/inscriptions');
+    assert.equal(r.status, 200);
+    const j = await r.json();
+    assert.equal(j.ok, true);
+    assert.equal(j.indexerHeight, 1);
+    assert.equal(j.inscriptionCount, 0);
+    assert.deepEqual(j.inscriptions, []);
+    assert.equal(j.inscriptionsTruncated, false);
+    assert.ok(j.environment); // label present
+  });
+});
+test('inscriptions: latest-first, inscriptionView shape, cap 100 + truncated', async () => {
+  await withGateway(async (base, gw) => {
+    for (let n = 1; n <= 101; n++) {
+      const insc = fakeInscription(n, n); // height = n
+      gw.indexer.inscriptions.set(insc.id, insc);
+    }
+    gw.indexer.height = 101;
+    const r = await fetch(base + '/inscriptions', {
+      headers: { origin: 'https://8ie8ieengine.xyz' } });
+    assert.equal(r.status, 200);
+    assert.equal(r.headers.get('access-control-allow-origin'),
+      'https://8ie8ieengine.xyz');
+    const j = await r.json();
+    assert.equal(j.inscriptionCount, 101);
+    assert.equal(j.inscriptions.length, 100);
+    assert.equal(j.inscriptionsTruncated, true);
+    assert.equal(j.inscriptions[0].height, 101); // latest first
+    assert.equal(j.inscriptions[99].height, 2);
+    const first = j.inscriptions[0];
+    assert.equal(first.contentType, 'image/jpeg');
+    assert.equal(first.confirmations, 1);
+    assert.equal(first.contentUrl, '/inscription/' + first.id + '/content');
+    assert.equal(first.contentBase64, undefined); // list carries no bytes
+  });
+});
+test('inscriptions: synced gate 502 when indexer not synced', async () => {
+  await withGateway(async (base, gw) => {
+    gw.indexer.state = 'syncing';
+    const r = await fetch(base + '/inscriptions');
+    assert.equal(r.status, 502);
+    assert.equal((await r.json()).error, 'INDEXER_NOT_SYNCED');
+  });
+});
