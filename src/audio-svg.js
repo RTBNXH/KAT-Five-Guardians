@@ -1,8 +1,9 @@
 // Self-contained audio SVG generator (locked sequence step 5).
 // Produces a standalone SVG: embedded metadata, waveform art, and a
 // Web Audio note sequence that plays on click when opened as a document.
-// No external references. Signing/broadcast NOT_AUTHORIZED — this only
-// prepares a local file. Size checked against the 65 KB cap.
+// No external references. This generator only prepares a local file;
+// inscribing it goes through the authorized FORGE testnet workflow
+// (wallet approval, tkat1 only). Size checked against the 65 KB cap.
 export const AUDIO_SVG_CAP_BYTES=65000; // 65 KB cap, conservative reading
 const esc=s=>String(s??'').replace(/&/g,'&amp;').replace(/</g,'&lt;')
   .replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&apos;');
@@ -29,7 +30,7 @@ export function generateAudioSvg({title='Untitled session',artist='',
     .sort((a,b)=>a.s-b.s);
   const meta={standard:'kat-audio-svg/1',title:String(title).slice(0,120),
     artist:String(artist).slice(0,120),bpm:tempo,waveform:wave,
-    noteCount:clean.length,chain:'KAT',signing:'NOT_AUTHORIZED',
+    noteCount:clean.length,chain:'KAT',signing:'AUTHORIZED_TESTNET',
     ...Object.fromEntries(Object.entries(metadata||{})
       .filter(([k,val])=>/^[a-zA-Z0-9_-]{1,40}$/.test(k)&&
         ['string','number','boolean'].includes(typeof val))
@@ -48,7 +49,7 @@ export function generateAudioSvg({title='Untitled session',artist='',
 <text x="48" y="84" font-family="system-ui,sans-serif" font-size="34" font-weight="800" fill="#f4f4f6">${esc(meta.title)}</text>
 <text x="48" y="118" font-family="system-ui,sans-serif" font-size="19" fill="#b9b9c4">${esc(meta.artist||'KAT audio SVG')} · ${tempo} BPM · ${clean.length} notes · tap to play</text>
 ${bars}
-<text x="48" y="372" font-family="system-ui,sans-serif" font-size="16" fill="#8a8a96">KAT · RTBNXH · self-contained audio SVG · signing NOT_AUTHORIZED</text>
+<text x="48" y="372" font-family="system-ui,sans-serif" font-size="16" fill="#8a8a96">KAT · RTBNXH · self-contained audio SVG · testnet signing authorized via FORGE</text>
 <script><![CDATA[
 var D=${data};var ctx=null;
 document.documentElement.addEventListener('click',function(){

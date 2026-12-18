@@ -106,8 +106,8 @@ await ta('refresh guardians mock-labeled',async()=>{const e=new GuardianStateEng
   await refreshGuardians(e,mock);
   assert.equal(e.get('pulse').healthStatus,'HEALTHY');
   assert.equal(e.get('forge').subsystemHealth,'HEALTHY'); // infra reachable...
-  assert.equal(e.get('forge').capabilityReadiness,'UNAVAILABLE'); // ...but signing capability unavailable
-  assert.equal(e.get('forge').authorization,'NOT_AUTHORIZED');
+  assert.equal(e.get('forge').capabilityReadiness,'AVAILABLE'); // testnet signing authorized 2026-12-17
+  assert.equal(e.get('forge').authorization,'AUTHORIZED');
   assert.equal(e.get('sentinel').healthStatus,'HEALTHY');});
 
 t('governance invariants hold',()=>{assert.equal(allInvariantsHold(),true);
@@ -788,7 +788,7 @@ t('audio svg generator self-contained, cap, metadata, escaping',()=>{
   assert.ok(g.svg.startsWith('<svg xmlns="http://www.w3.org/2000/svg"'));
   assert.ok(g.svg.includes('kat-audio-svg/1'));
   assert.ok(g.svg.includes('AudioContext'),'Web Audio playback in SVG');
-  assert.ok(g.svg.includes('signing')&&g.svg.includes('NOT_AUTHORIZED'));
+  assert.ok(g.svg.includes('AUTHORIZED_TESTNET')&&g.svg.includes('testnet signing authorized via FORGE'));
   assert.ok(!g.svg.includes('<session>'),'title escaped');
   assert.ok(!/href=|src=|url\(http/.test(g.svg),'no external references');
   assert.equal(g.metadata.noteCount,16);
@@ -866,7 +866,7 @@ t('portal battle+audio generated JS (DOM stub)',()=>{
   assert.equal(dl.hidden,false,'download offered');
   const out=panel.children[panel.children.length-1];
   assert.ok(out.textContent.includes('WITHIN CAP'));
-  assert.ok(out.textContent.includes('NOT_AUTHORIZED'));});
+  assert.ok(out.textContent.includes('inscribe via FORGE testnet signing'));});
 
 // --- Gated items closed locally 2026-12-13: bridge provenance + calibration ---
 await ta('bridge provenance handler fixture parents+mint+transfer',async()=>{

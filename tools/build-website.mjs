@@ -1349,7 +1349,7 @@ const battleHtml = `<section id="kat-battle" hidden aria-live="polite" aria-labe
 const battleJs = `
 /* Battle visualizer + gateway polling + audio SVG generator.
    DECISIONS-2026-12-13: non-consensus visual only; read-only gateway;
-   signing NOT_AUTHORIZED. Mirrors src/reflex.js, src/gateway.js,
+   testnet signing authorized 2026-12-17. Mirrors src/reflex.js, src/gateway.js,
    src/audio-svg.js. */
 (function(){
 "use strict";
@@ -1451,7 +1451,8 @@ function poll(){
   setTimeout(poll,Math.min(CFG.pollMs*Math.pow(2,Math.min(failures,3)),240000));});}
 render();poll();
 /* Audio SVG generator behind the Forge form (src/audio-svg.js mirror).
-   Local file only; signing NOT_AUTHORIZED; 65 KB cap checked. */
+   Local file only; inscribing goes through authorized FORGE testnet
+   workflow (wallet approval, tkat1 only); 65 KB cap checked. */
 var form=document.querySelector('form[data-kind="Audio SVG session inscription"]');
 if(form){
  var CAP=65000,PRESETS={
@@ -1490,7 +1491,7 @@ if(form){
    {sourceFile:file.files[0].name.slice(0,120),sourceBytes:file.files[0].size}:{};
   var ns=notes(),meta={standard:"kat-audio-svg/1",title:title,artist:artist,
    bpm:120,waveform:"sawtooth",noteCount:ns.length,chain:"KAT",
-   signing:"NOT_AUTHORIZED",preset:sel.value};
+   signing:"AUTHORIZED_TESTNET",preset:sel.value};
   for(var fk in fileMeta)meta[fk]=fileMeta[fk];
   var bars=ns.map(function(n,i){var x=40+(n.s/8)*720,h=30+((n.m-36)/60)*180;
    return '<rect x="'+x.toFixed(1)+'" y="'+(300-h).toFixed(1)+'" width="6" height="'+h.toFixed(1)+'" rx="3" fill="'+(i%5===0?"#e8323a":"#f5a623")+'"/>';}).join("");
@@ -1503,7 +1504,7 @@ if(form){
    +'<text x="48" y="84" font-family="system-ui,sans-serif" font-size="34" font-weight="800" fill="#f4f4f6">'+esc(title)+"</text>"
    +'<text x="48" y="118" font-family="system-ui,sans-serif" font-size="19" fill="#b9b9c4">'+esc(artist||"KAT audio SVG")+" · 120 BPM · "+ns.length+" notes · tap to play</text>"
    +bars
-   +'<text x="48" y="372" font-family="system-ui,sans-serif" font-size="16" fill="#8a8a96">KAT · RTBNXH · self-contained audio SVG · signing NOT_AUTHORIZED</text>'
+   +'<text x="48" y="372" font-family="system-ui,sans-serif" font-size="16" fill="#8a8a96">KAT · RTBNXH · self-contained audio SVG · testnet signing authorized via FORGE</text>'
    +"<script><![CDATA[var D="+data+";var ctx=null;"
    +"document.documentElement.addEventListener('click',function(){"
    +"if(!ctx)ctx=new (window.AudioContext||window.webkitAudioContext)();"
@@ -1530,7 +1531,7 @@ if(form){
    CAP.toLocaleString()+" B): "+(bytes<=CAP?"WITHIN CAP":"OVER CAP — do not inscribe")+
    "\\nPreset "+sel.value+" · "+ns.length+" notes · embedded metadata · no external references"+
    (fileMeta.sourceFile?"\\nSource file name/size recorded in metadata only; audio bytes not embedded":"")+
-   "\\nSigning NOT_AUTHORIZED — download/preview only, nothing broadcast.";
+   "\\nDownload/preview only here — inscribe via FORGE testnet signing (authorized 2026-12-17, wallet approval). Nothing broadcast yet.";
   window.__katAudioSvg={bytes:bytes,withinCap:bytes<=CAP,noteCount:ns.length};});
  play.addEventListener("click",function(){
   if(!current)return;

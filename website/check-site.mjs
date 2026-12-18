@@ -57,7 +57,9 @@ const checks=[
  ['panels are tabpanels',tabs.every(t=>idx.includes('role="tabpanel" id="panel-'+t+'"'))],
  ['hash routing',idx.includes('hashchange')&&idx.includes('location.hash')],
  ['keyboard tabs',idx.includes('ArrowRight')&&idx.includes('ArrowLeft')],
- ['forge testnet signing authorized, marketplace still not',idx.includes('Testnet signing authorized 2026-12-17')&&idx.includes('List Assets: NOT_AUTHORIZED')],
+ ['forge testnet signing authorized, marketplace still not',idx.includes('Testnet signing authorized 2026-12-17')&&idx.includes('List Assets: NOT_AUTHORIZED')
+   &&!idx.includes('Signing: NOT_AUTHORIZED until')&&!idx.includes('signing stays NOT_AUTHORIZED')
+   &&!idx.includes('signing NOT_AUTHORIZED')&&!idx.includes('REVEAL_NOT_IMPLEMENTED')],
  ['forge signing workflow wired',idx.includes('BEGIN GENERATED FORGE SIGNING JS')&&idx.includes('/api/tx/broadcast')&&idx.includes('kat_signPsbt')&&idx.includes('MAINNET_REJECTED')&&idx.includes('WALLET_NO_SIGNED_TX')&&idx.includes('CONFIRMATION_PENDING')&&idx.includes('INSCRIBED_CONFIRMED')&&idx.includes('COMMIT_UNCONFIRMED_REVEAL_PENDING')&&idx.includes('payloadBase64')&&idx.includes('ETCH_CONFIRMED')&&idx.includes('MINT_CONFIRMED')&&idx.includes('RUNE_NAME_TAKEN')&&idx.includes('MINT_NOT_OPEN')&&idx.includes('name="divisibility"')&&idx.includes('name="offsetStart"')&&idx.includes('name="offsetEnd"')&&!idx.includes('RUNESTONE_NOT_IMPLEMENTED')&&!idx.includes('MINT_NOT_IMPLEMENTED')&&!idx.includes('NOT IMPLEMENTED')&&idx.includes('version:2')&&idx.includes('txHex')&&!idx.includes('REVEAL_NOT_IMPLEMENTED')&&!idx.includes('signedTxs')],
  ['forge fair size-based fees',idx.includes('id="fg-fee-ui"')&&idx.includes('Economy 1 sat/vB')&&idx.includes('Normal 2 sat/vB')&&idx.includes('Fast 5 sat/vB')&&idx.includes('id="fg-fee-custom"')&&idx.includes('0.05 KAT/KB')&&idx.includes('etch 25 KAT flat')&&idx.includes('no USD price')&&idx.includes('forgeEstimateInscribe')&&idx.includes('forgeEstimateEtch')&&!idx.includes('Math.max(500')],
  ['forge order history honest no orders',idx.includes('no order service')],
@@ -277,7 +279,7 @@ const checks=[
  ['audio svg generator forge',idx.includes('Generate audio SVG')
    &&idx.includes('kat-audio-svg/1')&&idx.includes('65 KB cap')
    &&idx.includes('Download .svg')&&idx.includes('Preview play')
-   &&idx.includes('signing NOT_AUTHORIZED')],
+   &&idx.includes('testnet signing authorized via FORGE')],
  ['kingdom ministry telemetry view',(()=>{const p=idx.slice(idx.indexOf('id="panel-kingdom"'));
    return idx.includes('BEGIN GENERATED KINGDOM MINISTRY TELEMETRY')
    &&idx.includes('["kingdom","Kingdom"]')

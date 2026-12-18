@@ -41,11 +41,13 @@ export async function refreshGuardians(engine,adapter){
   engine.update('nexus',obs(ch,'indexer/chain registry reported'));
   engine.update('sovereign',obs(st,'explorer status reported'));
   // FORGE: subsystem health, capability readiness, and authorization are three facts.
-  // Signing is not authorized in the portal, so capability is UNAVAILABLE — never fake etch success.
-  const forge=obs(st,st.ok?'creation infrastructure reachable; signing workflow not authorized in portal'
+  // Testnet signing authorized by DeWayn 2026-12-17 (inscribe commit/reveal +
+  // rune etch/mint, tkat1 only, wallet approval). Capability is AVAILABLE only
+  // when creation infrastructure is reachable — never fake etch success.
+  // Mainnet, marketplace listing, and message signing remain unauthorized.
+  const forge=obs(st,st.ok?'creation infrastructure reachable; testnet signing authorized 2026-12-17 (wallet approval, tkat1 only)'
     :'creation infrastructure unavailable');
-  forge.capabilityReadiness='UNAVAILABLE';forge.authorization='NOT_AUTHORIZED';
-  if(st.ok)forge.errors=['signing workflow not authorized in portal'];
+  forge.capabilityReadiness=st.ok?'AVAILABLE':'UNAVAILABLE';forge.authorization='AUTHORIZED';
   engine.update('forge',forge);
   return{engine,anomaly};}
 export{GuardianStateEngine};
