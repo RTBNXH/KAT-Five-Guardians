@@ -84,13 +84,13 @@ function viewerHtml(instance, idAttr, extraClass, label) {
     `<canvas class="lv-canvas" width="720" height="520" aria-label="Five guardian lions viewer"></canvas>` +
     `<div class="lv-bar"><button type="button" class="btn hot" data-lv="fuse">Fuse into Katordi</button>` +
     `<button type="button" class="btn" data-lv="reverse">Reverse</button>` +
-    `<button type="button" class="btn" data-lv="alert">Simulate node alert</button>` +
+    `<button type="button" class="btn" data-lv="alert">Test node alert</button>` +
     `<input type="range" data-lv="slider" min="0" max="1000" value="0" aria-label="Fusion progress">` +
     `<span class="lv-status" data-lv="status" aria-live="polite">SEPARATE · p=0.00 · FORGE</span></div>` +
     `<div class="lv-chips" role="group" aria-label="Focus a lion">${chips}</div>` +
-    `<details class="lv-weapon"><summary>Jaguar Blaze Blade — executive access token (simulation)</summary>` +
+    `<details class="lv-weapon"><summary>Jaguar Blaze Blade — executive access token (visual only · NOT MINTED)</summary>` +
     `<p>Original RTBNXH composite: jaguar emblem guard, blazing blade, seer-eye pommel, bound to Katordi's right hand. ` +
-    `Genesis-block mint is a model only — NOT MINTED, no mainnet, nothing broadcast. Scopes: guardian-state:read, ` +
+    `Genesis-block mint has not happened — NOT MINTED, no mainnet, nothing broadcast. Scopes: guardian-state:read, ` +
     `alert:visualize, counter-sweep:animate. Denied: consensus, treasury, signing, mainnet mint. ` +
     `Armory modules: Nexus Vision resonance sensors, Sentinel Interceptor plasma blasters, Forge Heavy Ordnance micro-missiles, Sovereign Command kinetic shield (passive normally), Pulse Herald beacon relay. Fuse, then Simulate node alert: ` +
     `malicious-traffic sprites stream in and the counter-sweep shatters them. Visual only, consensus untouched.</p></details></div>`;
@@ -102,13 +102,13 @@ function viewerHtml(instance, idAttr, extraClass, label) {
 const inscriptionPanel =
   `<div class="insc-native" role="group" aria-label="Inscription viewer status">` +
   `<div class="insc-native-head"><b>Five Guardians — Tier A inscription viewer</b>` +
-  `<span class="hg-tag">PLACEHOLDER · MODEL PENDING</span></div>` +
+  `<span class="hg-tag">NOT INSCRIBED YET · FINAL 3D PENDING</span></div>` +
   `<p>Native status panel (single-file portal — no embedded frame). ` +
   `The Tier A standalone viewer build is 4,529 bytes with zero external dependencies; ` +
-  `placeholder lions, final 3D models by DeWayn. It is a local build, ` +
-  `<b>not inscribed</b> on the regtest proof chain (0 inscriptions, 2026-12-12). ` +
-  `Operational state: <b>UNKNOWN</b> without a verified gateway — no ownership, ` +
-  `listing, or live claim is made.</p>` +
+  `generated lion art, final 3D models by DeWayn. The viewer itself is ` +
+  `<b>not inscribed yet</b> on KAT testnet. Live testnet inscriptions indexed: ` +
+  `<b id="insc-live-count">UNKNOWN — connecting to gateway…</b> ` +
+  `Tap any live tile above for its full inscription ID and owner.</p>` +
   `<div class="lv-chips" role="group" aria-label="Lion inscription slots">` +
   lions.map((l) =>
     `<button type="button" data-goto="guardians" data-lion="${l.id}" style="--glow:${l.glow}" ` +
@@ -165,7 +165,7 @@ function statusText(){
   return "Native 2D viewer · "+s+" · p="+state.p.toFixed(2)+
     " · "+(sel?sel.name:"")+" · Jaguar Blaze Blade right-hand · alerts "+
     state.weapon.alerts+" shattered "+state.weapon.shattered+
-    " · shield "+state.weapon.shieldMode+" · simulation, not minted";
+    " · shield "+state.weapon.shieldMode+" · visual only, not minted";
 }
 function sync(){
   instances.forEach(function(inst){
@@ -269,7 +269,7 @@ function validateAlertEvent(ev){
   var keys=Object.keys(ev).sort().join(",");
   if(keys!=="count,type"&&keys!=="count,source,type")return{ok:false,code:"EVENT_SCHEMA"};
   if(ev.type!=="malicious-traffic")return{ok:false,code:"EVENT_SCHEMA"};
-  if(ev.source!==undefined&&ev.source!=="simulation")return{ok:false,code:"EVENT_SCHEMA"};
+  if(ev.source!==undefined&&ev.source!=="gateway"&&ev.source!=="test")return{ok:false,code:"EVENT_SCHEMA"};
   if(!Number.isInteger(ev.count)||ev.count<1||ev.count>WEAPON_ASSET.caps.sprites)return{ok:false,code:"EVENT_SCHEMA"};
   return{ok:true,count:ev.count};
 }
@@ -278,21 +278,21 @@ function alertLog(text){var w=state.weapon;w.log.push(String(text).slice(0,120))
   var el=document.getElementById("armory-log");
   if(el)el.textContent=w.log.join("\\n");
   var st=document.getElementById("armory-status");
-  if(st)st.textContent="Armory listener: READ-ONLY SIMULATION · phase "+w.phase+
+  if(st)st.textContent="Armory listener: LIVE GATEWAY WATCH · phase "+w.phase+
    " · alerts "+w.alerts+" · shattered "+w.shattered+" · rejected "+w.rejected+
    " · rate-limited "+w.rateLimited+" · shield "+w.shieldMode+" · modules vision/interceptor/heavy/command/herald · no RPC, no secrets";}
 function simulateAlert(input){
   var w=state.weapon;
-  var ev=typeof input==="number"?{type:"malicious-traffic",count:input,source:"simulation"}:
-    input===undefined?{type:"malicious-traffic",count:6,source:"simulation"}:input;
+  var ev=typeof input==="number"?{type:"malicious-traffic",count:input,source:"test"}:
+    input===undefined?{type:"malicious-traffic",count:6,source:"test"}:input;
   var v=validateAlertEvent(ev);
   if(!v.ok){w.rejected++;alertLog("REJECTED "+v.code+" — fail closed, text only");
-    return{ok:false,code:v.code,simulation:true,consensusTouched:false};}
+    return{ok:false,code:v.code,consensusTouched:false};}
   var now=Date.now();
   w.stamps=w.stamps.filter(function(t){return now-t<WEAPON_ASSET.caps.windowMs;});
   if(w.stamps.length>=WEAPON_ASSET.caps.alertsPerWindow){w.rateLimited++;
     alertLog("RATE_LIMITED — alert burst capped");
-    return{ok:false,code:"RATE_LIMITED",simulation:true,consensusTouched:false};}
+    return{ok:false,code:"RATE_LIMITED",consensusTouched:false};}
   w.stamps.push(now);w.alerts++;
   w.phase="beacon-flare";w.beacon=1;w.summon=1;state.target=1;w.sweep=1;w.shield=1;w.shieldMode="active";w.shieldActivations++;
   var spawned=0;
@@ -300,12 +300,12 @@ function simulateAlert(input){
     w.sprites.push({x:wrnd(),y:wrnd()*.65,v:.25+wrnd()*.45,born:Date.now()/1000});spawned++;}
   w.phase="counter-sweep";
   alertLog("ALERT "+w.alerts+" beacon flare -> kinetic shield ACTIVE -> summon Jaguar Blaze Blade (right hand) -> counter-sweep "+spawned+" sprites (sensors/blasters/missiles visual)");
-  sync();return{ok:true,simulation:true,alert:w.alerts,spawned:spawned,
+  sync();return{ok:true,alert:w.alerts,spawned:spawned,
     phases:["beacon-flare","shield-raise","summon","counter-sweep","shield-passive"],shield:w.shieldMode,shieldActivations:w.shieldActivations,modules:Object.keys(WEAPON_ASSET.modules),boundTo:"katordi.right_hand",
     readOnly:true,rpc:false,consensusTouched:false};
 }
 window.__katWeapon={id:WEAPON_ASSET.id,name:WEAPON_ASSET.name,asset:WEAPON_ASSET,
- boundTo:"katordi.right_hand",minted:false,mainnet:false,simulation:true,
+ boundTo:"katordi.right_hand",minted:false,mainnet:false,visualOnly:true,
  readOnly:true,rpc:false,secrets:false,
  scopes:["guardian-state:read","alert:visualize","counter-sweep:animate"],
  validateAlertEvent:validateAlertEvent,simulateAlert:simulateAlert,
@@ -316,86 +316,53 @@ window.__katWeapon={id:WEAPON_ASSET.id,name:WEAPON_ASSET.name,asset:WEAPON_ASSET
 window.__katArmory={assetPreloaded:true,boundTo:"katordi.right_hand",modules:WEAPON_ASSET.modules,shieldNormal:"passive",readOnly:true,
  rpc:false,secrets:false,caps:WEAPON_ASSET.caps,emit:simulateAlert,
  state:window.__katWeapon.state};
-/* Relay WebSocket client hardening (simulation): DISCONNECTED by
-   default, no socket on load, placeholder relay.invalid absent
-   from CSP connect-src 'self' so any stray connect fails closed.
-   Auth token required before stream, generated in memory for the
-   simulation, dropped after the auth frame, never stored/logged.
-   Exponential backoff with equal jitter capped at 30s; reconnect
-   resyncs from a snapshot and replayed seqs drop — drops and
-   recovery never fire an alert (no false alarms). Read-only:
-   auth + resync are the only outbound frames that exist. */
-var relay={status:"disconnected",epoch:null,lastSeq:0,attempts:0,
- accepted:0,duplicates:0,rejected:0,preAuthDropped:0,lastBackoffMs:0,
- tokenHeld:false,shield:"passive"};
-function relayBackoff(attempt){
- var capped=Math.min(30000,500*Math.pow(2,Math.max(0,attempt|0)));
- return Math.round(capped/2+Math.random()*(capped/2));}
-function relayStatus(){
+/* Live gateway poller (2026-12-18): the Armory watches the real
+   KAT testnet gateway over HTTPS — no relay socket, no token, no
+   RPC, read-only GETs to the exact KAT_GATEWAY origin in CSP.
+   Alerts fire only on measured chain state (mempool congestion,
+   zero peers, indexer lag); a manual test alert is labelled test.
+   Offline = honest UNKNOWN, never a fabricated alert. */
+var poller={status:"connecting",height:null,peers:null,mempoolTx:null,
+ indexerHeight:null,lastPollAt:null,latencyMs:null,alertsFired:0,shield:"passive"};
+function pollerStatus(){
  var el=document.getElementById?document.getElementById("armory-relay-status"):null;
- if(el)el.textContent="Relay: "+relay.status.toUpperCase()+
-  " · auth token required before stream · backoff cap 30s jitter · resync snapshot, replay dropped, no false alarms · read-only schema-validated · placeholder wss://relay.invalid not in CSP, fail-closed disconnected by default · no token stored, no RPC, no secrets";
- return relay.status;}
-function relayFrame(f){
- if(relay.status==="authenticating"){
-  if(!f||f.type!=="auth-ok"||typeof f.epoch!=="string"){relay.preAuthDropped++;return false;}
-  relay.epoch=f.epoch;relay.status="resyncing";relayStatus();return true;}
- if(relay.status==="resyncing"){
-  if(!f||f.type!=="snapshot"||f.shield!=="passive"||!Number.isInteger(f.seq)){relay.preAuthDropped++;return false;}
-  if(f.epoch!==relay.epoch){relay.epoch=f.epoch;relay.lastSeq=0;}
-  relay.lastSeq=Math.max(relay.lastSeq,f.seq);relay.shield="passive";
-  relay.attempts=0;relay.status="live";relayStatus();return true;}
- if(relay.status!=="live"){relay.preAuthDropped++;return false;}
- if(!f||f.type!=="malicious-traffic"||f.epoch!==relay.epoch||
-    !Number.isInteger(f.seq)||!Number.isInteger(f.count)||
-    f.count<1||f.count>12||JSON.stringify(f).length>512){
-  relay.rejected++;return false;}
- if(f.seq<=relay.lastSeq){relay.duplicates++;relayStatus();return false;}
- if(f.seq>relay.lastSeq+1){relay.status="resyncing";relayStatus();return false;}
- relay.lastSeq=f.seq;relay.accepted++;
- simulateAlert({type:"malicious-traffic",count:f.count,source:"simulation"});
- relayStatus();return true;}
-function relaySimulate(){
- var alertsBefore=state.weapon.alerts;
- relay.status="connecting";
- var token="";var buf=new Uint8Array(16);
- if(window.crypto&&crypto.getRandomValues)crypto.getRandomValues(buf);
- for(var i=0;i<buf.length;i++)token+=("0"+buf[i].toString(16)).slice(-2);
- relay.tokenHeld=true;relay.status="authenticating";
- var authFrame=JSON.stringify({type:"auth",token:token});
- token=null;relay.tokenHeld=false;
- if(authFrame.length<20)return{ok:false,code:"AUTH_FRAME"};
- relayFrame({type:"malicious-traffic",count:6,epoch:"sim-epoch",seq:1});
- relayFrame({type:"auth-ok",epoch:"sim-epoch"});
- relayFrame({type:"snapshot",epoch:"sim-epoch",seq:0,shield:"passive"});
- relayFrame({type:"malicious-traffic",count:6,epoch:"sim-epoch",seq:1});
- relay.status="backoff";relay.lastBackoffMs=relayBackoff(relay.attempts);
- relay.attempts++;relay.shield="passive";relayStatus();
- relay.status="authenticating";relay.tokenHeld=true;relay.tokenHeld=false;
- relayFrame({type:"auth-ok",epoch:"sim-epoch"});
- relayFrame({type:"snapshot",epoch:"sim-epoch",seq:1,shield:"passive"});
- relayFrame({type:"malicious-traffic",count:6,epoch:"sim-epoch",seq:1});
- alertLog("RELAY recovered after drop: resync snapshot seq "+relay.lastSeq+
-  ", replay dropped, shield passive, no false alarm");
- relayStatus();
- return{ok:true,simulation:true,status:relay.status,accepted:relay.accepted,
-  duplicates:relay.duplicates,preAuthDropped:relay.preAuthDropped,
-  lastBackoffMs:relay.lastBackoffMs,tokenHeld:relay.tokenHeld,
-  alertsFired:state.weapon.alerts-alertsBefore,shield:relay.shield,
-  readOnly:true,rpc:false,consensusTouched:false};}
-window.__katRelay={configured:false,placeholderUrl:"wss://relay.invalid/kat-alerts",
- auth:"token-required-before-stream",tokenStorage:"memory-only-never-persisted",
- readOnly:true,rpc:false,secrets:false,defaultState:"disconnected",
- caps:Object.freeze({backoffBaseMs:500,backoffMaxMs:30000,eventBytes:512,
-  alertsPerWindow:6,windowMs:10000,maxReconnectAttempts:8}),
- backoff:relayBackoff,simulate:relaySimulate,frame:relayFrame,
- send:function(){return{ok:false,code:"READ_ONLY",simulation:true};},
- state:function(){return{status:relay.status,epoch:relay.epoch,
-  lastSeq:relay.lastSeq,attempts:relay.attempts,accepted:relay.accepted,
-  duplicates:relay.duplicates,rejected:relay.rejected,
-  preAuthDropped:relay.preAuthDropped,lastBackoffMs:relay.lastBackoffMs,
-  tokenHeld:relay.tokenHeld,shield:relay.shield,readOnly:true,rpc:false};}};
-relayStatus();
+ if(el)el.textContent=poller.status==="live"
+  ?"Gateway watch: LIVE · height "+poller.height+" · peers "+poller.peers+
+   " · mempool "+poller.mempoolTx+" txs · indexer @ "+poller.indexerHeight+
+   " · poll "+poller.latencyMs+"ms · alerts on congestion / zero peers / indexer lag · read-only, no RPC, no secrets"
+  :"Gateway watch: UNKNOWN — gateway unreachable, no alert invented · read-only, no RPC, no secrets";
+ return poller.status;}
+function pollerPoll(){
+ var gw=null;try{gw=(typeof KAT_GATEWAY!=="undefined"&&KAT_GATEWAY)||"https://gateway.8ie8ieengine.xyz";}catch(e){}
+ if(!gw||typeof fetch==="undefined"){poller.status="unknown";pollerStatus();
+  return Promise.resolve({ok:false,code:"UNKNOWN_OFFLINE",readOnly:true,rpc:false});}
+ var t0=Date.now();
+ return fetch(gw.replace(/\\/$/,"")+"/status",{signal:AbortSignal.timeout(8000),credentials:"omit",referrerPolicy:"no-referrer"})
+ .then(function(r){if(!r.ok)throw new Error("http "+r.status);return r.json();})
+ .then(function(d){
+  poller.latencyMs=Date.now()-t0;poller.lastPollAt=new Date().toISOString();
+  poller.height=d.height;poller.peers=d.peers;poller.mempoolTx=d.mempoolTx;
+  poller.indexerHeight=d.indexerHeight;poller.status="live";
+  var lag=(typeof d.height==="number"&&typeof d.indexerHeight==="number")?d.height-d.indexerHeight:null;
+  var danger=(typeof d.mempoolTx==="number"&&d.mempoolTx>=50)||d.peers===0||(lag!==null&&lag>2);
+  if(danger&&window.__katArmory){
+   var res=window.__katArmory.emit({type:"malicious-traffic",
+    count:Math.min(12,Math.max(1,d.mempoolTx||6)),source:"gateway"});
+   if(res&&res.ok)poller.alertsFired++;}
+  pollerStatus();
+  return{ok:true,status:"live",height:d.height,peers:d.peers,
+   mempoolTx:d.mempoolTx,indexerHeight:d.indexerHeight,lag:lag,
+   alertsFired:poller.alertsFired,readOnly:true,rpc:false,consensusTouched:false};})
+ .catch(function(){poller.status="unknown";pollerStatus();
+  return{ok:false,code:"UNKNOWN_OFFLINE",readOnly:true,rpc:false};});}
+window.__katGatewayPoll={readOnly:true,rpc:false,secrets:false,
+ poll:pollerPoll,state:function(){return{status:poller.status,height:poller.height,
+  peers:poller.peers,mempoolTx:poller.mempoolTx,indexerHeight:poller.indexerHeight,
+  lastPollAt:poller.lastPollAt,latencyMs:poller.latencyMs,
+  alertsFired:poller.alertsFired,shield:poller.shield,readOnly:true,rpc:false};},
+ send:function(){return{ok:false,code:"READ_ONLY"};}};
+window.__katRelay=window.__katGatewayPoll;
+pollerStatus();pollerPoll();if(typeof setInterval==="function")setInterval(pollerPoll,15000);
 /* Threat-matrix telemetry exporter (read-only): allowlist-only JSON
    of authorized public state — guardian status, weapon loadout
    identifiers, sanitized traffic vectors. Built field-by-field,
@@ -407,7 +374,7 @@ var TELEMETRY_LOADOUT={forge:"heavy-ordnance:micro-missile-pods",
 function telemetryExport(){
  var w=state.weapon;
  var phase=["standby","beacon-flare","shield-raise","summon","counter-sweep","shield-passive"].indexOf(w.phase)>=0?w.phase:"standby";
- return{schema:"kat-telemetry/1",simulation:true,readOnly:true,rpc:false,signing:false,
+ return{schema:"kat-telemetry/1",readOnly:true,rpc:false,signing:false,
   director:{phase:phase,shield:w.shieldMode==="active"&&phase!=="standby"?"active":"passive",
    alerts:Math.max(0,w.alerts|0)},
   weapon:{id:"kat-jaguar-blaze-blade",boundTo:"katordi.right_hand",minted:false},
@@ -664,7 +631,7 @@ const bootHtml = `<div id="kat-boot" role="dialog" aria-modal="true" aria-labell
 <div class="kat-boot-progress" aria-hidden="true"><i id="kat-boot-bar"></i></div>
 <div id="kat-boot-status" aria-live="polite">BOOTING KAT EMBLEM…</div>
 <button id="kat-boot-enter" type="button">Enter</button>
-<div class="kat-boot-note">TESTNET · MAINNET NOT LIVE · PLACEHOLDER LIONS · MODEL PENDING</div>
+<div class="kat-boot-note">TESTNET · MAINNET NOT LIVE · GENERATED LIONS · FINAL 3D PENDING</div>
 </div></div>`;
 const bootCss = `
 /* Boot + red/black theme (generated). */
@@ -836,7 +803,7 @@ const detailEntries = [
   {
     id: 'five-guardians-viewer', kind: 'inscription',
     name: 'Five Guardians viewer', art: 'guardians', glyph: '5',
-    status: 'PLACEHOLDER · LOCAL BUILD · NOT INSCRIBED',
+    status: 'LOCAL BUILD · NOT INSCRIBED YET',
     parents: [],
     metadata: [
       ['license', 'UNKNOWN'], ['project', 'KAT Five Guardians'],
@@ -852,28 +819,14 @@ const detailEntries = [
       'standalone viewer\ncontent length: 4,529 bytes\ncontent type: ' +
       'text/html\nexternal dependencies: 0\ninscription_id: null\n\n' +
       'The raw HTML source is the local inscription.html build in ' +
-      'this repo. It is not on-chain: the regtest proof chain held ' +
-      '0 inscriptions on 2026-12-12 (height 121). No ownership or ' +
-      'listing is claimed.',
-  },
-  {
-    id: 'guardians-viewer-size', kind: 'inscription',
-    name: 'Guardians viewer — 4.5kB size tile', art: 'gold', bar: '4.5kB',
-    status: 'PLACEHOLDER · SIZE REFERENCE · NOT INSCRIBED', parents: [],
-    metadata: [['license', 'UNKNOWN'], ['project', 'KAT Five Guardians'],
-      ['creator', 'DeWayn Blaze — Pioneer & Creator, RTBNXH'],
-      ['traits', [['size_reference', '4.5kB'], ['actual_build_bytes', '4,529'],
-        ['inscription_id', 'null']]]],
-    fields: { id: 'null — NOT INSCRIBED', contentLength: '4,529 bytes',
-      contentType: 'text/html' },
-    contentText: 'NOT INSCRIBED — SIZE REFERENCE TILE\n\nThis gold-bar ' +
-      'tile references the 4,529-byte Tier A viewer build. It is not ' +
-      'a separate on-chain inscription.',
+      'this repo. It is not inscribed on KAT testnet yet. Live ' +
+      'inscriptions are listed from the gateway indexer above. ' +
+      'No ownership or listing is claimed for this viewer.',
   },
   {
     id: 'katordi-fusion', kind: 'inscription', name: 'Katordi fusion',
     art: 'katordi', glyph: 'K',
-    status: 'PLACEHOLDER · COMBINED FORM · NOT INSCRIBED', parents: [],
+    status: 'COMBINED FORM · NOT INSCRIBED YET', parents: [],
     metadata: [
       ['license', 'UNKNOWN'], ['project', 'KAT Five Guardians'],
       ['creator', 'DeWayn Blaze — Pioneer & Creator, RTBNXH'],
@@ -897,7 +850,7 @@ const detailEntries = [
       ['inscription_id', 'null'],
     ],
     fields: { id: 'null — NOT INSCRIBED', contentLength: 'UNKNOWN',
-      contentType: 'UNKNOWN — combined-form placeholder, model pending' },
+      contentType: 'UNKNOWN — combined form, final 3D model pending' },
     contentText: 'NOT INSCRIBED\n\nKatordi combined form record from ' +
       'data/guardians.json (schema ' + meta.schema_version + ').\n' +
       'formed_from: ' + cf.formed_from.join(', ') +
@@ -907,7 +860,7 @@ const detailEntries = [
   {
     id: 'kat-emblem', kind: 'inscription', name: 'KAT emblem',
     art: 'emblem', glyph: 'K',
-    status: 'PLACEHOLDER · LOCAL ASSET · NOT INSCRIBED', parents: [],
+    status: 'LOCAL ASSET · NOT INSCRIBED YET', parents: [],
     metadata: [['license', 'UNKNOWN'], ['project', 'KAT / RTBNXH'],
       ['creator', 'DeWayn Blaze — Pioneer & Creator, RTBNXH'],
       ['traits', [['asset', 'kat-emblem.webp (optimized local asset)'],
@@ -919,96 +872,7 @@ const detailEntries = [
       'content type: image/webp\ninscription_id: null\n\nThe preview ' +
       'shows the emblem artwork. No on-chain content exists yet.',
   },
-  ...[
-    ['procedural-pixel', 'Procedural pixel tile', 'pixel', ''],
-    ['audio-waveform', 'Audio waveform', 'wave', ''],
-    ['procedural-spiral', 'Procedural spiral', 'spiral', ''],
-    ['procedural-stripes', 'Procedural stripes', 'stripes', ''],
-    ['procedural-checker', 'Procedural checker', 'checker', ''],
-  ].map(([id, name, art, glyph]) => ({
-    id, kind: 'inscription', name, art, glyph,
-    status: 'PLACEHOLDER · PROCEDURAL ART · NOT INSCRIBED', parents: [],
-    metadata: [['license', 'UNKNOWN'], ['project', '8IE8IE Engine indexer'],
-      ['creator', 'UNKNOWN'],
-      ['traits', [['artwork_type', 'procedural placeholder'],
-        ['inscription_id', 'null']]]],
-    fields: { id: 'null — NOT INSCRIBED', contentLength: 'UNKNOWN',
-      contentType: 'UNKNOWN — procedural placeholder art' },
-    contentText: 'NOT INSCRIBED — PLACEHOLDER\n\n' + name +
-      ' is procedural placeholder art in the indexer grid. The ' +
-      'regtest proof chain held 0 inscriptions on 2026-12-12. ' +
-      'No raw on-chain content, owner, or listing exists.',
-  })),
-  {
-    id: 'lean-inscription-16kb', kind: 'inscription',
-    name: 'Lean inscription — 16kB', art: 'gold', bar: '16kB',
-    status: 'PLACEHOLDER · SIZE REFERENCE · NOT INSCRIBED', parents: [],
-    metadata: [['license', 'UNKNOWN'], ['project', '8IE8IE Engine indexer'],
-      ['creator', 'UNKNOWN'],
-      ['traits', [['size_reference', '16kB'], ['inscription_id', 'null']]]],
-    fields: { id: 'null — NOT INSCRIBED',
-      contentLength: 'UNKNOWN — 16kB is a size reference, not a measured file',
-      contentType: 'UNKNOWN' },
-    contentText: 'NOT INSCRIBED — SIZE REFERENCE TILE\n\n16kB is a ' +
-      'layout/size reference only. No inscription content exists.',
-  },
-  {
-    id: 'cap-65kb', kind: 'inscription', name: '65 KB cap',
-    art: 'gold', bar: '65KB',
-    status: 'PLACEHOLDER · PROTOCOL CONSTRAINT · NOT INSCRIBED', parents: [],
-    metadata: [['license', 'UNKNOWN'], ['project', 'KAT protocol'],
-      ['creator', 'DeWayn Blaze — Pioneer & Creator, RTBNXH'],
-      ['traits', [['constraint', '65 KB inscription cap'],
-        ['inscription_id', 'null']]]],
-    fields: { id: 'null — NOT INSCRIBED',
-      contentLength: 'UNKNOWN — 65KB is the cap, not a measured file',
-      contentType: 'UNKNOWN' },
-    contentText: 'NOT INSCRIBED — PROTOCOL CONSTRAINT TILE\n\nThe ' +
-      '65 KB cap is the KAT inscription size constraint. This tile ' +
-      'is not an inscription.',
-  },
-  {
-    id: 'audio-svg-session', kind: 'inscription',
-    name: 'Audio SVG session', art: 'audio', glyph: '♪',
-    status: 'PLACEHOLDER · TEMPLATE · NOT INSCRIBED', parents: [],
-    metadata: [['license', 'UNKNOWN'], ['project', 'KAT audio SVG'],
-      ['creator', 'UNKNOWN'],
-      ['traits', [['template', 'audio SVG session mint template'],
-        ['inscription_id', 'null']]]],
-    fields: { id: 'null — NOT INSCRIBED', contentLength: 'UNKNOWN',
-      contentType: 'image/svg+xml (template)' },
-    contentText: 'NOT INSCRIBED — TEMPLATE PLACEHOLDER\n\nAudio SVG ' +
-      'session mint template placeholder. No session has been ' +
-      'inscribed; raw on-chain content does not exist yet.',
-  },
   ...lionDetailEntries,
-  {
-    id: 'rtbnxh-genesis', kind: 'rune', name: 'RTBNXH•GENESIS',
-    art: 'rune', glyph: 'RG',
-    status: 'PROOF · REGTEST 2026-12-12 · NOT LISTED · NO MARKET',
-    parents: [],
-    metadata: [
-      ['license', 'UNKNOWN'], ['project', 'RTBNXH / KAT'],
-      ['creator', 'DeWayn Blaze — Pioneer & Creator, RTBNXH'],
-      ['rune_id', '1:0'], ['environment', 'regtest'],
-      ['proof_date', '2026-12-12'],
-      ['volume', 'UNKNOWN'], ['listing', 'NOT LISTED · no market'],
-      ['traits', [['genesis_rune', 'RTBNXH•GENESIS'],
-        ['mainnet', 'not live'], ['live_index', 'UNAVAILABLE']]],
-    ],
-    fields: {
-      id: '1:0', contentLength: 'UNKNOWN',
-      contentType: 'Rune etching record (regtest proof)',
-      timestamp: 'UNKNOWN — observed in regtest proof 2026-12-12',
-      height: '121 (regtest proof context; etching height UNKNOWN)',
-    },
-    contentText: 'RTBNXH•GENESIS\nrune_id: 1:0\nenvironment: regtest' +
-      '\nproof_date: 2026-12-12\nproof_height_context: 121' +
-      '\nvolume: UNKNOWN\nlisting: NOT LISTED · no market' +
-      '\nmainnet: not live\n\nThis is the dated regtest proof ' +
-      'record, not a live feed. Etching transaction, address, ' +
-      'supply, and mint state are UNKNOWN here — nothing invented.',
-  },
 ];
 const detailCss = `
 /* Inscription / rune detail + full-screen preview/content. */
@@ -1087,7 +951,7 @@ function parseHash(){
 /* Live gateway entries (inscription <txid>i<n>, rune <height>:<tx>)
    register here from the explorer poller before navigation, so the
    same overlay shows full ID + number for live testnet records.
-   Static placeholder entries above are untouched. */
+   Static not-inscribed slot records stay labelled as such. */
 window.__katLiveDetail=function(entry){
   if(entry&&typeof entry.id==="string"&&entry.id)byId[entry.id]=entry;
 };
@@ -1104,7 +968,7 @@ function artNode(e,fullScreen){
     var c=document.createElement("canvas");
     c.width=720;c.height=720;
     c.setAttribute("role","img");
-    c.setAttribute("aria-label",e.name+" placeholder lion artwork");
+    c.setAttribute("aria-label",e.name+" generated lion artwork");
     art.appendChild(c);
     var x=null;try{x=c.getContext("2d");}catch(err){x=null;}
     if(x){
@@ -1192,9 +1056,10 @@ function headerNode(e){
   form.appendChild(input);form.appendChild(go);form.appendChild(out);
   form.addEventListener("submit",function(ev){
     ev.preventDefault();
-    out.textContent=input.value.trim()
-      ? "Lookup: UNAVAILABLE — not deployed yet. No result is invented."
-      : "Enter a value to look up.";
+    var q=input.value.trim();
+    if(!q){out.textContent="Enter a value to look up.";return;}
+    if(window.__katLiveSearch)window.__katLiveSearch(q,out,"Indexer");
+    else out.textContent="Lookup: UNKNOWN — gateway offline. No result is invented.";
   });
   wrap.appendChild(form);
   return wrap;
@@ -1207,7 +1072,7 @@ function renderDetail(route){
     var t=el("h3","ix-title detail-title","Inscription UNKNOWN...");
     t.id="detail-title";root.appendChild(t);
     root.appendChild(el("p","ix-note",
-      "Detail not found in the local index. No inscription, rune, owner, or chain record is invented."));
+      "Detail not in the live index yet — search above queries the gateway. No inscription, rune, owner, or chain record is invented."));
     return;
   }
   root.appendChild(headerNode(e));
@@ -1376,7 +1241,7 @@ const battleHtml = `<section id="kat-battle" hidden aria-live="polite" aria-labe
 <button type="button" data-kb-mode="on" aria-pressed="false">Battle on</button>
 <button type="button" data-kb-mode="off" aria-pressed="false">Battle off</button>
 </div>
-<div class="kb-status">SENTINEL thresholds regtest-calibrated · manual override wins · visualizer only, no difficulty/finality/consensus change</div>
+<div class="kb-status">SENTINEL locked thresholds · manual override wins · visualizer only, no difficulty/finality/consensus change</div>
 </section>`;
 const battleJs = `
 /* Battle visualizer + gateway polling + audio SVG generator.
@@ -1430,7 +1295,7 @@ function update(level,depth,now){
  var hot=level==="WARNING"||level==="CRITICAL";
  if(!R.battle){R.hot=hot?R.hot+1:0;
   if(hot&&R.hot>=CFG.confirmSamples&&now>=R.cooldownUntil)
-   enter("autonomic","SENTINEL "+level+" confirmed (regtest-calibrated thresholds)",now);
+   enter("autonomic","SENTINEL "+level+" confirmed (locked thresholds)",now);
   else if(hot&&now<R.cooldownUntil)R.reason="SENTINEL "+level+" during cooldown";
  }else{
   var held=now-(R.since||now)>=CFG.minDurationMs;
@@ -1602,25 +1467,24 @@ const kingdomHtml = `<section class="panel" role="tabpanel" id="panel-kingdom" a
 <button type="button" class="card km-card" data-goto="mempool" aria-label="SENTINEL — open mempool"><h3>SENTINEL</h3><div class="role">WARDEN · LEFT ARM</div><p>Mempool depth/fees/anomaly. Visual only.</p><div class="km-status" id="km-sentinel">STATUS: UNKNOWN</div></button>
 <button type="button" class="card km-card" data-goto="overview" aria-label="PULSE — open overview"><h3>PULSE</h3><div class="role">HERALD · TORSO</div><p>Height, interval, tip freshness.</p><div class="km-status" id="km-pulse">STATUS: UNKNOWN</div></button>
 <button type="button" class="card km-card" data-goto="ordinals" aria-label="NEXUS — open ordinals"><h3>NEXUS</h3><div class="role">SORCERESS · HIPS &amp; LEGS</div><p>Beacon of truth — state proofs. Executes nothing.</p><div class="km-status" id="km-nexus">STATUS: UNKNOWN</div></button>
-<button type="button" class="card km-card" data-goto="explorer" aria-label="SOVEREIGN — open explorer"><h3>SOVEREIGN</h3><div class="role">MONARCH · HEAD</div><p>Bridge verification; reports to King.</p><div class="km-status" id="km-sovereign">STATUS: UNKNOWN</div></button>
+<button type="button" class="card km-card" data-goto="explorer" aria-label="SOVEREIGN — open explorer"><h3>SOVEREIGN</h3><div class="role">MONARCH · HEAD</div><p>Gateway + explorer verification; reports to King.</p><div class="km-status" id="km-sovereign">STATUS: UNKNOWN</div></button>
 </div>
 <h2>Telemetry <span>Mesh</span></h2>
-<div class="mono" id="km-mesh" aria-live="polite">Gateway: testnet tunnel connected (read-only) — live status in Explorer.
-Node stress: UNKNOWN · Defense state: UNKNOWN
+<div class="mono" id="km-mesh" aria-live="polite">Gateway: connecting to live KAT testnet gateway… UNKNOWN until it answers.
 Consensus untouched — visual only.</div>
 <h2>Nexus <span>Magic Mirror</span></h2>
 <canvas class="km-mirror" id="km-mirror" width="640" height="300" role="img" aria-label="Nexus magic mirror telemetry visualization"></canvas>
-<div class="mono" id="km-proof" aria-live="polite">State proofs: UNKNOWN — never fabricated.</div>
-<h2>Sovereign <span>Bridge</span></h2>
-<canvas class="km-mirror" id="km-bridge" width="640" height="180" role="img" aria-label="Sovereign bridge telemetry visualization"></canvas>
-<div class="mono" id="km-bridge-status" aria-live="polite">Bridge: UNKNOWN — no live bridge; metrics UNKNOWN, never fabricated. Zero-trust: unverified never parity.</div>
-<h2>Dual-Tier <span>Treasury</span></h2>
-<p class="sub">Design only — no transfers.</p>
+<div class="mono" id="km-proof" aria-live="polite">Indexer state: UNKNOWN — connecting to gateway…</div>
+<h2>Sovereign <span>Gateway Link</span></h2>
+<canvas class="km-mirror" id="km-bridge" width="640" height="180" role="img" aria-label="Sovereign gateway link telemetry visualization"></canvas>
+<div class="mono" id="km-bridge-status" aria-live="polite">Gateway link: UNKNOWN — connecting…</div>
+<h2>Fees <span>&amp; Treasury</span></h2>
+<p class="sub">Live fee recipient + marketplace counters from the gateway. No transfers happen here.</p>
 <div class="grid">
-<div class="card km-stasis" id="km-tier1"><h3>TIER 1 · CORE VAULT</h3><div class="role">CENTRAL MULTI-SIG · DESIGN ONLY</div><p>Core funds; human multi-sig required.</p></div>
-<div class="card km-stasis" id="km-tier2"><h3>TIER 2 · ALLOWANCE</h3><div class="role">OPERATIONAL WALLET · DESIGN ONLY</div><p>Bounded drips, drip limits. Never Core.</p></div>
-<div class="card"><h3>CO-OP FORMATION</h3><div class="role">BACK-TO-BACK SYNC</div><p>Guardians + Scribes both green = Sync; else stasis-locked.</p><div class="km-status" id="km-sync">CO-OP SYNC: UNKNOWN</div></div>
-<div class="card"><h3>THREE-TIER VAULT</h3><div class="role">CONSENSUS · SCRYING · TREASURY</div><p>Bedrock · one-way glass · design-only.</p></div>
+<div class="card km-stasis" id="km-tier1"><h3>FORGE FEE RECIPIENT</h3><div class="role">LIVE FROM GATEWAY</div><p id="km-fee-recipient">UNKNOWN — connecting…</p></div>
+<div class="card km-stasis" id="km-tier2"><h3>MARKETPLACE</h3><div class="role">LIVE FROM GATEWAY</div><p id="km-market-counts">UNKNOWN — connecting…</p></div>
+<div class="card"><h3>CO-OP FORMATION</h3><div class="role">BACK-TO-BACK SYNC</div><p>Gateway live + indexer synced + mempool nominal = Sync; else stasis.</p><div class="km-status" id="km-sync">CO-OP SYNC: UNKNOWN</div></div>
+<div class="card"><h3>FAUCET</h3><div class="role">LIVE FROM GATEWAY</div><p id="km-faucet-state">UNKNOWN — connecting…</p></div>
 </div>
 <p class="sub">Native UTXO only. Specs in repo.</p>
 </section>`;
@@ -1635,7 +1499,7 @@ function render(){
  var b=window.__katBattle||{battle:false,level:"UNKNOWN",depth:null,
   gateway:"UNKNOWN",source:"none",reason:"init"};
  mesh.textContent="Gateway: "+b.gateway+
-  (b.gateway==="UNKNOWN"?" — not deployed yet.":"")+
+  (b.gateway==="UNKNOWN"?" — UNKNOWN offline, nothing invented.":"")+
   "\\nNode stress: SENTINEL "+b.level+
   (b.depth!==null?" · mempool depth "+b.depth:" · depth UNKNOWN")+
   "\\nDefense state: "+(b.battle?"KATORDI BATTLE STATE (visual)":"standby")+
@@ -1647,13 +1511,14 @@ function render(){
   "pulse:herald","nexus:sorceress","sovereign:monarch"],
   treasury:"DESIGN_ONLY",childhoodConcept:"COOP_FORMATION",
   consensusTouched:false,visualOnly:true};
- var gG=b.level==="NOMINAL"&&!b.battle&&b.gateway==="LIVE-UNVERIFIED";
- var sG=window.__katProofParity===true&&!window.__katTreasurySyncBreak;
+ var live=window.__katLiveState||null;
+ var gG=!!(live&&live.ok&&live.indexerState==="synced"&&live.height===live.indexerHeight);
+ var sG=gG&&b.level!=="CRITICAL"&&!window.__katTreasurySyncBreak;
  var sync=window.__katTreasurySyncBreak?"STASIS":gG&&sG?"SYNC":(b.level==="UNKNOWN"||b.gateway!=="LIVE-UNVERIFIED")?"UNKNOWN":"STASIS";
  var se=document.getElementById("km-sync");
  if(se)se.textContent="CO-OP SYNC: "+sync+" — Guardians "+(gG?"GREEN":b.level)+
-  " · Scribes "+(window.__katTreasurySyncBreak?"SYNC BREAK — wallet bypass probe":sG?"GREEN":"proof parity UNKNOWN")+
-  (sync==="SYNC"?" · blueprint illuminated":" · treasury stasis-locked");
+  " · Indexer "+(window.__katTreasurySyncBreak?"SYNC BREAK — wallet bypass probe":sG?"SYNCED":"UNKNOWN")+
+  (sync==="SYNC"?" · all ministries reporting live":" · stasis until gateway + indexer agree");
  ["km-tier1","km-tier2"].forEach(function(id){var el=document.getElementById(id);
   if(el&&el.classList){el.classList.toggle("km-stasis",sync!=="SYNC");
    el.classList.toggle("km-lit",sync==="SYNC");}});
@@ -1675,9 +1540,9 @@ function drawMirror(t){
   b.level==="WARNING"?[38,60,1.4,"WARNING"]:
   b.level==="NOMINAL"?[120,36,.7,"NOMINAL"]:[174,14,.3,"UNKNOWN"];
  var unknown=b.gateway==="UNKNOWN"||b.gateway==="STALE";
- if(pf)pf.textContent="State proofs: "+(unknown?
-  "UNKNOWN — no live gateway; proofs are never fabricated":
-  b.gateway+" — identity unverified")+
+ if(pf)pf.textContent="Indexer state: "+(unknown?
+  "UNKNOWN — gateway offline; nothing fabricated":
+  b.gateway+" — live gateway state")+
   "\\nTelemetry: "+(b.depth!==null?"depth "+b.depth:"UNKNOWN")+
   " · defense "+(b.battle?"BATTLE (visual)":m[3])+" · visualization only.";
  window.__katNexusMirror={title:"sorceress",state:m[3],particles:m[1],cap:90,
@@ -1715,13 +1580,12 @@ function drawBridge(t){
  var hue=st==="SYNC"?187:st==="PARITY"?45:st==="CONGESTED"?38:
   st==="HALTED"?352:174;
  var m=st==="PARITY"||st==="SYNC"||st==="CONGESTED"?br.metrics:null;
- if(bs)bs.textContent="Bridge: "+st+" — "+
-  (st==="HALTED"?"pipeline halted; consensus untouched":
-   m?"liquidity "+(m.liquidity==null?"UNKNOWN":m.liquidity)+
-    " · latency "+(m.latencyMs==null?"UNKNOWN":m.latencyMs+"ms")+
-    " · congestion "+(m.congestion==null?"UNKNOWN":m.congestion):
-   "no live bridge; metrics UNKNOWN, never fabricated")+
-  "\nZero-trust: unverified never parity · read-only.";
+ var lv=window.__katLiveState||null;
+ if(bs)bs.textContent=lv&&lv.ok
+  ?"Gateway link: LIVE · height "+lv.height+" · peers "+lv.peers+
+   " · indexer "+lv.indexerState+" @ "+lv.indexerHeight+
+   " · mempool "+lv.mempoolTx+" txs · poll "+lv.latencyMs+"ms\nRead-only HTTPS · no RPC · consensus untouched."
+  :"Gateway link: UNKNOWN — gateway offline, metrics never fabricated.\nRead-only HTTPS · no RPC · consensus untouched.";
  window.__katSovereignBridge={state:st,hue:hue,metrics:m,cap:60,
   consensusTouched:false,visualOnly:true,writeAccess:"NONE"};
  if(!bx)return;
@@ -1740,7 +1604,7 @@ function drawBridge(t){
   bx.beginPath();bx.arc(x,H/2+Math.sin(q[0]*9+j)*40,q[2],0,7);bx.fill();}
  bx.fillStyle="hsla("+hue+",95%,80%,.9)";
  bx.font="700 15px ui-monospace,monospace";bx.textAlign="center";
- bx.fillText("SOVEREIGN · BRIDGE · "+st,W/2,H-12);}
+ bx.fillText("SOVEREIGN · GATEWAY · "+((window.__katLiveState&&window.__katLiveState.ok)?"LIVE":"UNKNOWN"),W/2,H-12);}
 drawBridge(0);
 if(!reduced&&window.requestAnimationFrame)
  (function bridgeLoop(t){var panel=document.getElementById("panel-kingdom");
@@ -1773,21 +1637,21 @@ const ARMORY_MODULE_CARDS = {
 };
 const armoryHtml = `<section class="panel" role="tabpanel" id="panel-armory" aria-labelledby="tab-armory" hidden>
 <h2>The <span>Armory</span></h2>
-<p class="sub">Jaguar Blaze Blade pre-loaded in this file, bound to Katordi's right hand. Inspect the weapon alongside the Five Lions. Genesis mint: NOT MINTED — simulation only, no mainnet, nothing broadcast.</p>
+<p class="sub">Jaguar Blaze Blade pre-loaded in this file, bound to Katordi's right hand. Inspect the weapon alongside the Five Lions. Genesis mint: NOT MINTED — visual only, no mainnet, nothing broadcast. Alerts below watch the live testnet gateway.</p>
 ${viewerHtml('armory', ' id="armory-viewer"', 'lv-home', 'Armory weapon and Five Guardians lion viewer')}
-<div class="armory-actions"><button type="button" class="btn hot" id="armory-alert">Simulate node alert</button><button type="button" class="btn" id="armory-fuse">Fuse / summon sword</button><button type="button" class="btn" id="armory-relay">Simulate relay drop / recover</button></div>
-<div class="mono" id="armory-status" aria-live="polite">Armory listener: READ-ONLY SIMULATION · phase standby · shield passive · alerts 0 · shattered 0 · rejected 0 · rate-limited 0 · no RPC, no secrets</div>
-<div class="mono" id="armory-relay-status" aria-live="polite">Relay: DISCONNECTED · auth token required before stream · backoff cap 30s jitter · resync snapshot, replay dropped, no false alarms · read-only schema-validated · placeholder wss://relay.invalid not in CSP, fail-closed disconnected by default · no token stored, no RPC, no secrets</div>
+<div class="armory-actions"><button type="button" class="btn hot" id="armory-alert">Test node alert</button><button type="button" class="btn" id="armory-fuse">Fuse / summon sword</button><button type="button" class="btn" id="armory-relay">Poll gateway now</button></div>
+<div class="mono" id="armory-status" aria-live="polite">Armory listener: LIVE GATEWAY WATCH · phase standby · shield passive · alerts 0 · shattered 0 · rejected 0 · rate-limited 0 · no RPC, no secrets</div>
+<div class="mono" id="armory-relay-status" aria-live="polite">Gateway watch: UNKNOWN — connecting to live KAT testnet gateway…</div>
 <div class="armory-grid">
 <div class="armory-card"><h3>Jaguar Blaze Blade</h3><div class="role">KATORDI.RIGHT_HAND · PRE-LOADED</div><p>Jaguar emblem guard, blazing blade, seer-eye pommel. Original RTBNXH design; procedural mesh, final 3D model by DeWayn pending.</p></div>
 ${lions.map((l) => `<div class="armory-card"><h3 style="color:${l.glow}">${l.name}</h3><div class="role">${l.part.toUpperCase()} · ${ARMORY_MODULE_CARDS[l.id][0]}</div><p><b>${ARMORY_MODULE_CARDS[l.id][1]}</b> — ${ARMORY_MODULE_CARDS[l.id][2]}. Guardian state key: guardian.${l.id}; visual only, no authority.</p></div>`).join('')}
 <div class="armory-card"><h3>Executive access</h3><div class="role">VISUALIZE ONLY</div><p>Scopes: guardian-state:read, alert:visualize, counter-sweep:animate. Denied: consensus, treasury, signing, mainnet mint.</p></div>
-<div class="armory-card"><h3>Alert listener</h3><div class="role">READ-ONLY · SIMULATION</div><p>Schema-validated, 512-byte cap, max 12 sprites, 6 alerts / 10s, text-only log. No direct RPC, no sockets, no secrets. Live feed only via outbound authenticated relay.</p></div>
+<div class="armory-card"><h3>Alert listener</h3><div class="role">READ-ONLY · LIVE GATEWAY</div><p>Polls the live testnet gateway every 15s; alerts fire on mempool congestion, zero peers, or indexer lag. Schema-validated, 512-byte cap, max 12 sprites, 6 alerts / 10s, text-only log. No RPC, no secrets.</p></div>
 <div class="armory-card"><h3>Telemetry exporter</h3><div class="role">READ-ONLY · ALLOWLIST JSON</div><p>Director state machine exports authorized public state only: guardian status, weapon loadout identifiers, sanitized traffic vectors. Zero secrets, device info, or memory data. No RPC, no signing keys — ever.</p></div>
-<div class="armory-card"><h3>Relay client</h3><div class="role">AUTH FIRST · DISCONNECTED DEFAULT</div><p>Token required before stream, memory-only, never stored. Exponential backoff with jitter capped 30s, resync snapshot on reconnect, replay dropped, drops never fire alerts. Placeholder relay.invalid stays out of CSP until an exact relay origin is configured deliberately.</p></div>
+<div class="armory-card"><h3>Gateway watch</h3><div class="role">LIVE · READ-ONLY HTTPS</div><p>Exact gateway origin only (CSP connect-src). Height, peers, mempool and indexer state measured every poll; offline reads UNKNOWN and no alert is invented.</p></div>
 </div>
 <h2>Alert <span>Log</span></h2>
-<div class="mono" id="armory-log" aria-live="polite">Shield passive. No alerts yet. Simulate node alert: beacon flare, shield raises, sword summon, counter-sweep shatters attack sprites.</div>
+<div class="mono" id="armory-log" aria-live="polite">Shield passive. No alerts yet. Live gateway congestion, zero peers, or indexer lag fires the beacon flare, shield raise, sword summon, and counter-sweep. Test node alert runs the same sequence on demand.</div>
 </section>`;
 const armoryJs = `
 /* Armory controls: delegate to the shared read-only listener model
@@ -1799,12 +1663,12 @@ var fuse=document.getElementById("armory-fuse");
 var relayBtn=document.getElementById("armory-relay");
 if(btn)btn.addEventListener("click",function(){
  if(window.__katArmory)window.__katArmory.emit(
-  {type:"malicious-traffic",count:6,source:"simulation"});});
+  {type:"malicious-traffic",count:6,source:"test"});});
 if(fuse)fuse.addEventListener("click",function(){
  var v=document.querySelector('#armory-viewer [data-lv="fuse"]');
  if(v)v.click();});
 if(relayBtn)relayBtn.addEventListener("click",function(){
- if(window.__katRelay)window.__katRelay.simulate();});
+ if(window.__katGatewayPoll)window.__katGatewayPoll.poll();});
 })();
 `;
 
@@ -1909,8 +1773,7 @@ const walletHtml = `<div id="kw-modal" hidden role="dialog" aria-modal="true" ar
 </div>
 <div id="kw-banner" hidden role="alert"></div>
 <div id="kw-toast" hidden aria-live="polite"></div>
-<div id="kw-sim" hidden><b>SIMULATION — dev only.</b> Cannot connect or sign.
-<div><button type="button" data-kw-sim="switch">Simulate account switch</button><button type="button" data-kw-sim="network">Simulate network change</button><button type="button" data-kw-sim="disconnect">Simulate disconnect</button></div></div>
+
 `;
 const webWalletJs = readFileSync(join(root, 'src', 'web-wallet.js'), 'utf8')
   .replace(/^export /gm, '');
@@ -1932,7 +1795,7 @@ function $(id){return document.getElementById(id);}
 var panel=$("kw"),statusEl=$("kw-status"),promptEl=$("kw-prompt"),
  approveRow=$("kw-approve"),chainEl=$("kw-chain"),connectBtn=$("hm-connect"),
  modal=$("kw-modal"),modalStatus=$("kw-modal-status"),pop=$("kw-pop"),
- toastEl=$("kw-toast"),bannerEl=$("kw-banner"),simEl=$("kw-sim"),
+ toastEl=$("kw-toast"),bannerEl=$("kw-banner"),
  extChoice=document.querySelector?document.querySelector('[data-kw-choice="ext"]'):null;
 if(!panel||!statusEl||!promptEl||!chainEl)return;
 function out(m){statusEl.textContent=m;}
@@ -1989,18 +1852,17 @@ async function refreshBalance(){var gw=gatewayBase(),acct=account;
   runeCount=Array.isArray(d.runeBalances)?d.runeBalances.length:null;
   renderPill();return d;}catch(e){return null;}}
 function onAccountsChanged(list,simulated){
- if(!Array.isArray(list)||!list.length){noAuto=true;clearSession(simulated?
-  "SIMULATION: wallet disconnected":"Wallet disconnected");
+ if(!Array.isArray(list)||!list.length){noAuto=true;clearSession("Wallet disconnected");
   out("Wallet disconnected. Session cleared.");return;}
  var next=list[0];
  if(!isTkat(next)){clearSession("MAINNET_REJECTED — portal is locked to KAT Testnet (tkat1…)");out("MAINNET_REJECTED — account is not a tkat1 testnet address. Session cleared, nothing sent.");return;}
  var changed=account&&next!==account;
  account=next;mode="extension";connecting=false;locked=false;setState("AUTHORIZED");renderPill();refreshBalance();
- if(changed||simulated)toast((simulated?"SIMULATION: switched to ":"Switched to ")+trunc(next));}
+ if(changed||simulated)toast("Switched to "+trunc(next));}
 function onNetworkChanged(n,simulated){
  if(n!=="testnet"){var was=account;clearSession("MAINNET_REJECTED — portal locked to KAT Testnet");out("MAINNET_REJECTED — network "+String(n)+" rejected; portal is locked to kat:testnet (tkat1…)."+(was?" Session cleared.":"")+" Nothing was sent.");return;}
  net="testnet";renderPill();
- toast((simulated?"SIMULATION: network ":"Network ")+netLabel());}
+ toast("Network "+netLabel());}
 function attachListeners(p){if(listening||!p||typeof p.on!=="function")return;
  listening=true;
  p.on("accountsChanged",function(a){onAccountsChanged(a,false);});
@@ -2224,22 +2086,6 @@ document.querySelectorAll("[data-kw-pop]").forEach(function(b){
   else if(v==="disconnect"){if(pop)pop.hidden=true;disconnectWallet();}
  });});
 if(chainEl&&chainEl.addEventListener)chainEl.addEventListener("change",checkBanner);
-/* Simulate Wallet Events: dev-only UI harness (?sim=1, localhost, file).
-   It drives the same UI handlers with a SIMULATION label and can never
-   create a connection, session, or signature. */
-(function(){var dev=false;
- try{dev=/[?&]sim=1/.test(window.location.search||"")||
-  /^(localhost|127\\.0\\.0\\.1)$/.test(window.location.hostname||"")||
-  window.location.protocol==="file:";}catch(e){}
- if(!dev||!simEl)return;simEl.hidden=false;
- document.querySelectorAll("[data-kw-sim]").forEach(function(b){
-  b.addEventListener("click",function(){
-   var v=b.getAttribute("data-kw-sim");
-   if(!account){toast("SIMULATION: connect first — simulation cannot create a connection");return;}
-   if(v==="disconnect")onAccountsChanged([],true);
-   else if(v==="switch")onAccountsChanged([account.slice(0,-4)+"sim1"],true);
-   else if(v==="network")onNetworkChanged("mainnet-address-only",true);
-  });});})();
 async function connectExt(){noAuto=false;if(connecting){
   out("WALLET_CONNECT_PENDING");return;}
  var o=origin(),c=chain();if(!c||!o)return;
@@ -2337,13 +2183,56 @@ async function requestSign(packet){
  if(mode==="desktop")throw new Error("SEND_IN_DESKTOP_APP");
  var p=provider();if(!p)throw new Error("WALLET_UNAVAILABLE");
  return p.request("kat_signPsbt",{packet:packet});}
+async function signMarketDesktop(params){
+ /* Desktop wallet market signing (testnet only): deep link carries
+    the exact market params to the desktop app, which shows its own
+    approval (asset/price/1.5% fee) and signs there — keys never
+    leave the app. Signed result returns via the same single-use
+    127.0.0.1 callback as desktop connect, bound to origin+nonce+
+    chain+expiry+account; anything else fails closed. */
+ var o=origin(),c=chain();
+ if(!o||c!=="kat:testnet"||!account||!isTkat(account))
+  throw new Error("DESKTOP_MARKET_UNAVAILABLE — reconnect the desktop wallet on kat:testnet first. Nothing signed.");
+ if(o!=="https://8ie8ieengine.xyz"&&o!=="https://rtbnxh.github.io")
+  throw new Error("DESKTOP_MARKET_ORIGIN — desktop signing only from 8ie8ieengine.xyz or rtbnxh.github.io. Nothing signed.");
+ var p=Object.assign({},params);
+ if(!p.nonce)p.nonce=nonce();
+ if(!p.expiresAt)p.expiresAt=Date.now()+300000;
+ var payload=btoa(JSON.stringify(p)).split("+").join("-").split("/").join("_").split("=").join("");
+ if(payload.length>8192)
+  throw new Error("DESKTOP_MARKET_TOO_LARGE — market request too large for desktop deep link. Nothing signed.");
+ var req={origin:o,nonce:nonce(),chain:c,exp:Date.now()+300000,account:account};
+ var link="katordinals://sign-market?origin="+encodeURIComponent(o)
+  +"&nonce="+req.nonce+"&chain="+encodeURIComponent(c)
+  +"&exp="+req.exp+"&payload="+payload;
+ toast("Opening desktop wallet — approve the MARKET "+String(p.action||"").toUpperCase()+" there (testnet).");
+ try{window.location.href=link;}catch(e){}
+ var deadline=Date.now()+300000;
+ while(Date.now()<deadline){
+  await new Promise(function(r){setTimeout(r,3000);});
+  try{
+   var res=await fetch("http://127.0.0.1:17331/callback?nonce="+req.nonce,{cache:"no-store"});
+   if(!res.ok)continue;
+   var r=await res.json();
+   if(!r||r.v!==1||r.type!=="katordinals-desktop-market"
+    ||r.origin!==req.origin||r.nonce!==req.nonce||r.chain!==req.chain
+    ||r.exp!==req.exp||!(r.exp>Date.now())||r.account!==req.account
+    ||r.network!=="testnet"||!r.result||typeof r.result!=="object")
+    throw new Error("DESKTOP_MARKET_BAD_RESULT — desktop result did not match this request; nothing broadcast or listed.");
+   return r.result;
+  }catch(e){
+   if(e&&/^DESKTOP_MARKET_/.test(e.message||""))throw e;
+   /* desktop not approved yet / app closed: keep waiting till expiry */
+  }
+ }
+ throw new Error("DESKTOP_MARKET_TIMEOUT — no approval returned from the desktop wallet in 5 minutes. Nothing signed, listed, bought, cancelled, or broadcast.");}
 async function signMarket(params){
  if(mode==="web"){
   if(!webSigner)throw new Error("WEB_WALLET_LOCKED — unlock the built-in web wallet first. Nothing signed.");
   var summary="Approve MARKET "+String(params&&params.action||"?").toUpperCase()+" on KAT TESTNET?\\nAsset: "+(params.asset?params.asset.kind+" "+params.asset.id:"UNKNOWN")+"\\nPrice (seller set): "+params.priceSat+" sat · Marketplace fee 1.5% buyer side: "+params.marketFeeSat+" sat\\nSeller: "+params.seller+(params.buyer?"\\nBuyer: "+params.buyer+" (you)":"")+"\\nTestnet coins have no value.";
   if(!window.confirm(summary))throw new Error("USER_REJECTED — nothing signed, listed, bought, or cancelled.");
   return signWebMarket(params,webSigner);}
- if(mode==="desktop")throw new Error("MARKET_IN_DESKTOP_APP — use extension or built-in web wallet for markets. Nothing signed.");
+ if(mode==="desktop")return signMarketDesktop(params);
  var p=provider();
  if(p&&typeof p.signMarketPsbt==="function")return p.signMarketPsbt(params);
  throw new Error("WALLET_UNAVAILABLE — connect extension or built-in web wallet first. Nothing signed.");}
@@ -2389,7 +2278,7 @@ const menuCss = `
 .inv-card h4{margin:0 0 4px;font-size:15px}
 .inv-card p{margin:2px 0;font-size:13px}
 `
-const faucetHtml = `<div id="more-menu" hidden role="menu" aria-label="More sections and developer tools"><h3 style="margin:4px 0 8px;font-size:13px;letter-spacing:.08em">TESTNET FAUCET · DEVELOPER TOOLS</h3><p style="margin:0"><a href="#faucet" id="faucet-link" class="faucet-main" role="menuitem">Testnet Faucet (KAT Testnet only) — main option</a></p><p class="faucet-note">Main faucet page on this portal. Real claim via gateway tunnel: 10 KAT, tkat1 only, 24h cooldown, IP+daily caps. Spendable at height 101. No real funds/mainnet.</p><p style="margin:0"><a class="faucet-repo" href="https://github.com/RTBNXH/KAT-Five-Guardians" target="_blank" rel="noopener noreferrer" role="menuitem">GitHub repo (secondary option)</a></p><h3 style="margin:14px 0 8px;font-size:13px;letter-spacing:.08em">DOWNLOADS</h3><p style="margin:0 0 6px;font-size:13px"><a href="#downloads" id="downloads-link" role="menuitem" style="display:inline-flex;align-items:center;min-height:44px">Download KATORDINALS Wallet (desktop / Android / extension)</a></p><h3 style="margin:4px 0 8px;font-size:13px;letter-spacing:.08em">MORE</h3><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px">${moreNav}</div><h3 style="margin:14px 0 8px;font-size:13px;letter-spacing:.08em">ASSETS</h3><p style="margin:0;font-size:13px"><a href="#inventory" id="inventory-link" role="menuitem">Multi-Chain Inventory (read-only)</a></p><p style="margin:0;font-size:13px"><a href="#kw-drawer" id="kw-drawer-link" role="menuitem">Wallet Portfolio (assets / receive / send)</a></p></div><section id="faucet" hidden aria-label="Testnet faucet"><h3>Testnet Faucet — main page</h3><p>Real claim broadcasts on KAT testnet via gateway (caps, 24h cooldown, tkat1 only). Immature until height 101 — claims refuse honestly. No real funds/mainnet.</p><div class="kw-row"><label>Address <input id="faucet-addr" autocomplete="off" placeholder="tkat1..."></label><button type="button" class="btn hot" id="faucet-btn">Request drip</button><button type="button" class="btn" id="faucet-close">Close</button></div><div id="faucet-status" aria-live="polite">Drip 10 KAT testnet · 24h cooldown · caps apply.</div><p style="margin:8px 0 0"><a class="faucet-repo" href="https://github.com/RTBNXH/KAT-Five-Guardians" target="_blank" rel="noopener noreferrer">GitHub repo (secondary option)</a></p></section>`;
+const faucetHtml = `<div id="more-menu" hidden role="menu" aria-label="More sections and developer tools"><h3 style="margin:4px 0 8px;font-size:13px;letter-spacing:.08em">TESTNET FAUCET · DEVELOPER TOOLS</h3><p style="margin:0"><a href="#faucet" id="faucet-link" class="faucet-main" role="menuitem">Testnet Faucet (KAT Testnet only) — main option</a></p><p class="faucet-note">Main faucet page on this portal. LIVE on KAT testnet via the stable gateway (gateway.8ie8ieengine.xyz): real 10 KAT drip, tkat1 only, 24h cooldown, IP+daily caps. No real funds/mainnet.</p><p style="margin:0"><a class="faucet-repo" href="https://github.com/RTBNXH/KAT-Five-Guardians" target="_blank" rel="noopener noreferrer" role="menuitem">GitHub repo (secondary option)</a></p><h3 style="margin:14px 0 8px;font-size:13px;letter-spacing:.08em">DOWNLOADS</h3><p style="margin:0 0 6px;font-size:13px"><a href="#downloads" id="downloads-link" role="menuitem" style="display:inline-flex;align-items:center;min-height:44px">Download KATORDINALS Wallet (desktop / Android / extension)</a></p><h3 style="margin:4px 0 8px;font-size:13px;letter-spacing:.08em">MORE</h3><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px">${moreNav}</div><h3 style="margin:14px 0 8px;font-size:13px;letter-spacing:.08em">ASSETS</h3><p style="margin:0;font-size:13px"><a href="#inventory" id="inventory-link" role="menuitem">Multi-Chain Inventory (read-only)</a></p><p style="margin:0;font-size:13px"><a href="#kw-drawer" id="kw-drawer-link" role="menuitem">Wallet Portfolio (assets / receive / send)</a></p></div><section id="faucet" hidden aria-label="Testnet faucet"><h3>Testnet Faucet — main page</h3><p>LIVE — real claim broadcasts on KAT testnet via the stable gateway (10 KAT, caps, 24h cooldown, tkat1 only). If the faucet's funds are immature coinbase (under 101 confirmations) the claim refuses honestly and nothing is sent. No real funds/mainnet.</p><div class="kw-row"><label>Address <input id="faucet-addr" autocomplete="off" placeholder="tkat1..."></label><button type="button" class="btn hot" id="faucet-btn">Request drip</button><button type="button" class="btn" id="faucet-close">Close</button></div><div id="faucet-status" aria-live="polite">LIVE on KAT testnet · drip 10 KAT · 24h cooldown · caps apply.</div><p style="margin:8px 0 0"><a class="faucet-repo" href="https://github.com/RTBNXH/KAT-Five-Guardians" target="_blank" rel="noopener noreferrer">GitHub repo (secondary option)</a></p></section>`;
 
 const downloadsHtml = `<section id="downloads" hidden aria-label="Download KATORDINALS Wallet"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><h3 style="margin:0">Download KATORDINALS Wallet</h3><button type="button" class="btn" id="downloads-close">Close</button></div><p><b>Pre-audit, testnet/regtest only — no real money.</b> Builds are unsigned: Windows SmartScreen will warn, Android is a debug APK (not on Google Play). Only download from the official RTBNXH GitHub, and check the SHA-256 checksum matches before installing. Nobody from RTBNXH will ever ask for your recovery words.</p><p>Direct downloads from release <b>v0.4.3</b>:</p><p><a class="btn" href="https://github.com/RTBNXH/KATORDINALS-WALLET/releases/tag/v0.4.3" target="_blank" rel="noopener noreferrer">Release page v0.4.3</a></p><div class="dl-card"><h4>Desktop — Windows</h4><p>katordinals-wallet-0.4.3-windows.zip · 4.8 MB · unsigned, needs WebView2 — unzip, keep exe + WebView2Loader.dll together</p><p>SHA-256: d4d2d0b7…b889e</p><a class="btn hot" href="https://github.com/RTBNXH/KATORDINALS-WALLET/releases/download/v0.4.3/katordinals-wallet-0.4.3-windows.zip">Download Windows zip</a><a class="btn" href="https://github.com/RTBNXH/KATORDINALS-WALLET/tree/main/desktop" target="_blank" rel="noopener noreferrer">Desktop guide</a><a class="btn" href="https://github.com/RTBNXH/KATORDINALS-WALLET/blob/main/desktop/RELEASE-MANIFEST.md" target="_blank" rel="noopener noreferrer">Manifest + checksum</a></div><div class="dl-card"><h4>Desktop — Linux</h4><p>katordinals-wallet-0.4.0-linux-x86_64 · 7.3 MB · unsigned · not attached to v0.4.3 release yet</p><p>SHA-256: 5bf420e6…04418</p><a class="btn" href="https://github.com/RTBNXH/KATORDINALS-WALLET/tree/main/desktop" target="_blank" rel="noopener noreferrer">Desktop guide</a></div><div class="dl-card"><h4>Android APK</h4><p>katordinals-wallet-0.4.0-debug.apk · 138 KB · debug-signed, not Play Store</p><p>SHA-256: fcf59708…cd583</p><a class="btn hot" href="https://github.com/RTBNXH/KATORDINALS-WALLET/releases/download/v0.4.3/katordinals-wallet-0.4.0-debug.apk">Download Android APK</a><a class="btn" href="https://github.com/RTBNXH/KATORDINALS-WALLET/tree/main/android" target="_blank" rel="noopener noreferrer">Android guide</a><a class="btn" href="https://github.com/RTBNXH/KATORDINALS-WALLET/blob/main/android/RELEASE-MANIFEST.md" target="_blank" rel="noopener noreferrer">Manifest + checksum</a></div><div class="dl-card"><h4>Browser extension</h4><p>katordinals-wallet-extension-v0.4.2.zip · 177 KB · load unpacked in Chrome/Edge/Opera/Brave. window.cat connects to this portal.</p><p>SHA-256: 26958374…422cf</p><a class="btn hot" href="https://github.com/RTBNXH/KATORDINALS-WALLET/releases/download/v0.4.3/katordinals-wallet-extension-v0.4.2.zip">Download extension zip</a><a class="btn" href="https://github.com/RTBNXH/KATORDINALS-WALLET/tree/main/browser-extension" target="_blank" rel="noopener noreferrer">Extension install guide</a></div></section>`;
 const downloadsJs = `(function(){"use strict";var l=document.getElementById("downloads-link"),p=document.getElementById("downloads"),c=document.getElementById("downloads-close"),menu=document.getElementById("more-menu"),more=document.getElementById("nav-more");function close(){if(p)p.hidden=true;}function open(){if(menu)menu.hidden=true;if(more)more.setAttribute("aria-expanded","false");if(!p)return;p.hidden=false;if(location.hash!=="#downloads")history.replaceState(null,"","#downloads");}if(l&&p)l.addEventListener("click",function(e){e.preventDefault();open();});if(c)c.addEventListener("click",function(){close();var sel=document.querySelector("[role=tab][aria-selected=true]");history.replaceState(null,"","#"+(sel?sel.id.replace("tab-",""):"overview"));if(more&&more.focus)more.focus({preventScroll:true});});document.addEventListener("keydown",function(e){if(e.key==="Escape")close();});document.querySelectorAll("[data-nav]").forEach(function(b){b.addEventListener("click",close);});window.addEventListener("hashchange",close);if(location.hash==="#downloads")history.replaceState(null,"","#overview");window.__katDownloads={open:open,close:close,releases:"https://github.com/RTBNXH/KATORDINALS-WALLET/releases"};})();`;
@@ -2645,7 +2534,7 @@ function validKatAddr(v){var m=/^(kat|tkat|bcrt)1p([ac-hj-np-z02-9]{58})$/.exec(
  for(i=0;i<vals.length;i++){var top=chk>>25;chk=((chk&0x1ffffff)<<5)^vals[i];
   for(j=0;j<5;j++)if((top>>j)&1)chk^=GEN[j];}
  return chk===0x2bc830a3;}
-var FAUCET_SERVICE=(typeof KAT_GATEWAY!=="undefined"&&KAT_GATEWAY)?(KAT_GATEWAY.slice(-1)==="/" ? KAT_GATEWAY.slice(0,-1) : KAT_GATEWAY):"";/*faucet claim proxied by gateway tunnel; ""=offline*/
+var FAUCET_SERVICE=(typeof KAT_GATEWAY!=="undefined"&&KAT_GATEWAY)?(KAT_GATEWAY.slice(-1)==="/" ? KAT_GATEWAY.slice(0,-1) : KAT_GATEWAY):"";/*faucet claim proxied by the stable gateway; ""=offline*/
 if(b&&a&&s&&FAUCET_SERVICE)b.addEventListener("click",function(){var addr=a.value.trim();
 if(!/^tkat1/.test(addr)||!validKatAddr(addr)){s.textContent="ADDRESS_INVALID — tkat1 testnet only, nothing sent.";return;}
 s.textContent="Broadcasting…";
@@ -3417,7 +3306,7 @@ const inventoryChains = [
   ['dogecoin','Dogecoin','DOGE','Doginals'],
   ['tezos','Tezos','XTZ','Objkt NFTs'],
   ['robinhood','Robinhood Chain','EXPLORATION ONLY','NFT collections · not deployed']];
-const inventoryHtml = `<section id="inventory" hidden aria-label="Multi-chain asset inventory"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><h3 style="margin:0">Multi-Chain Inventory</h3><span><button type="button" class="btn" id="inventory-refresh">Refresh (read-only)</button> <button type="button" class="btn hot" id="inventory-close">Back</button></span></div><p>READ-ONLY · ZERO SIGNING in this view. Each chain queries in an isolated worker thread; no RPC configured, no keys, balances UNKNOWN until a verified source is connected.</p><div class="inv-grid">${inventoryChains.map(([id,name,sym,proto])=>`<article class="inv-card" data-inv-chain="${id}"><h4>${name} (${sym})</h4><p>${proto}</p><p>Balance: UNKNOWN</p><p>Assets: UNKNOWN</p><p id="inv-status-${id}" aria-live="polite">Status: UNKNOWN — no RPC configured</p></article>`).join('')}</div></section>`;
+const inventoryHtml = `<section id="inventory" hidden aria-label="Multi-chain asset inventory"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><h3 style="margin:0">Multi-Chain Inventory</h3><span><button type="button" class="btn" id="inventory-refresh">Refresh (read-only)</button> <button type="button" class="btn hot" id="inventory-close">Back</button></span></div><p>READ-ONLY · ZERO SIGNING in this view. KAT reads live from the testnet gateway (balance/assets when a wallet is connected). Other chains: UNKNOWN until a verified source is connected — balances are never invented. No keys here.</p><div class="inv-grid">${inventoryChains.map(([id,name,sym,proto])=>`<article class="inv-card" data-inv-chain="${id}"><h4>${name} (${sym})</h4><p>${proto}</p><p>Balance: UNKNOWN</p><p>Assets: UNKNOWN</p><p id="inv-status-${id}" aria-live="polite">Status: UNKNOWN — connecting…</p></article>`).join('')}</div></section>`;
 const inventoryJs = `(function(){"use strict";
 var view=document.getElementById("inventory"),link=document.getElementById("inventory-link"),
  closeBtn=document.getElementById("inventory-close"),refreshBtn=document.getElementById("inventory-refresh"),
@@ -3445,37 +3334,35 @@ window.addEventListener("hashchange",function(){
  /* More-tab click only; #inventory hash never auto-opens on launch. */
  if(open){open=false;view.hidden=true;setInert(false);}});
 if(location.hash==="#inventory")history.replaceState(null,"","#overview");
-var WORKER_SRC="self.onmessage=function(e){var d=e.data||{};"+
- "var ok=d.type==='inventory-query'&&d.readOnly===true&&d.signing===false&&"+
- "['kat','bitcoin','litecoin','fractal','dogecoin','tezos','robinhood'].indexOf(d.chain)>=0;"+
- "self.postMessage({type:'inventory-result',chain:ok?d.chain:null,"+
- "requestId:ok?d.requestId:null,status:'UNKNOWN',source:'simulation',"+
- "reason:ok?(d.chain==='robinhood'?'EXPLORATION_ONLY_NO_RPC':'NO_RPC_CONFIGURED'):'QUERY_REJECTED',readOnly:true,signing:false});};";
 function setStatus(chain,text){var el=document.getElementById("inv-status-"+chain);
  if(el)el.textContent=text;}
-function queryChain(chain){var requestId="inv-"+(++seq)+"-"+chain;
- return new Promise(function(resolve){var done=false,worker=null,url=null;
-  function finish(reason){if(done)return;done=true;
-   setStatus(chain,"Status: UNKNOWN — "+reason);
-   try{if(worker)worker.terminate();}catch(e){}
-   try{if(url&&URL.revokeObjectURL)URL.revokeObjectURL(url);}catch(e){}
-   resolve({chain:chain,status:"UNKNOWN",reason:reason,readOnly:true,signing:false});}
-  if(typeof Worker==="undefined"||typeof Blob==="undefined"||
-     !URL.createObjectURL)return finish("WORKER_UNAVAILABLE");
-  try{url=URL.createObjectURL(new Blob([WORKER_SRC],{type:"text/javascript"}));
-   worker=new Worker(url);}catch(e){return finish("WORKER_UNAVAILABLE");}
-  var timer=setTimeout(function(){finish("WORKER_TIMEOUT");},4000);
-  worker.onmessage=function(e){clearTimeout(timer);var d=e.data||{};
-   if(d.type!=="inventory-result"||d.chain!==chain||
-      d.requestId!==requestId||d.readOnly!==true||d.signing!==false)
-    return finish("RESPONSE_REJECTED");
-   if(d.status!=="UNKNOWN"||d.source!=="simulation")
-    return finish("UNVERIFIED_SOURCE");
-   finish(d.reason||"NO_RPC_CONFIGURED");};
-  worker.onerror=function(){clearTimeout(timer);finish("WORKER_ERROR");};
-  try{worker.postMessage({type:"inventory-query",chain:chain,
-   requestId:requestId,readOnly:true,signing:false});}
-  catch(e){clearTimeout(timer);finish("WORKER_ERROR");}});}
+function setCard(chain,bal,assets){var card=document.querySelector('[data-inv-chain="'+chain+'"]');
+ if(!card)return;var ps=card.querySelectorAll("p");
+ if(ps[1])ps[1].textContent="Balance: "+bal;
+ if(ps[2])ps[2].textContent="Assets: "+assets;}
+function queryChain(chain){
+ if(chain!=="kat"){
+  var reason=chain==="robinhood"?"EXPLORATION_ONLY — Robinhood Chain not deployed; no balance invented"
+   :"UNKNOWN — no verified "+chain+" source connected in this portal; balance never invented";
+  setStatus(chain,"Status: "+reason);
+  return Promise.resolve({chain:chain,status:"UNKNOWN",reason:reason,readOnly:true,signing:false});}
+ var gw=null;try{gw=(typeof KAT_GATEWAY!=="undefined"&&KAT_GATEWAY)||"https://gateway.8ie8ieengine.xyz";}catch(e){}
+ if(!gw||typeof fetch==="undefined"){setStatus("kat","Status: UNKNOWN — gateway offline");
+  return Promise.resolve({chain:"kat",status:"UNKNOWN",reason:"GATEWAY_OFFLINE",readOnly:true,signing:false});}
+ return fetch(gw.replace(/\\/$/,"")+"/status",{signal:AbortSignal.timeout(8000),credentials:"omit",referrerPolicy:"no-referrer"})
+ .then(function(r){if(!r.ok)throw new Error("http "+r.status);return r.json();})
+ .then(function(d){
+  setStatus("kat","Status: LIVE KAT testnet · height "+d.height+" · peers "+d.peers+
+   " · indexer "+d.indexerState+" @ "+d.indexerHeight+" · mempool "+d.mempoolTx+" txs");
+  var pf=window.__katDrawer&&window.__katDrawer.portfolio?window.__katDrawer.portfolio():null;
+  if(pf&&pf.address){
+   setCard("kat",(pf.balanceKat!=null?pf.balanceKat+" KAT testnet":"UNKNOWN"),
+    (pf.inscriptionCount!=null?pf.inscriptionCount+" inscriptions":"UNKNOWN")+" · "+
+    (Array.isArray(pf.runeBalances)?pf.runeBalances.length+" rune balances":"UNKNOWN"));}
+  else setCard("kat","UNKNOWN — connect a wallet","UNKNOWN — connect a wallet");
+  return{chain:"kat",status:"LIVE",height:d.height,readOnly:true,signing:false};})
+ .catch(function(){setStatus("kat","Status: UNKNOWN — gateway offline, nothing invented");
+  return{chain:"kat",status:"UNKNOWN",reason:"GATEWAY_OFFLINE",readOnly:true,signing:false};});}
 function refresh(){return Promise.all(CHAINS.map(queryChain));}
 if(refreshBtn)refreshBtn.addEventListener("click",function(){refresh();});
 window.__katInventory={open:function(){return open;},readOnly:true,
@@ -4820,6 +4707,470 @@ if (!html.includes('id="kmkt"')) {
     marketsUiJs + '</script><!-- END GENERATED KAT MARKETS JS --></body>');
 }
 
+/* Live sweep transforms (2026-12-18): remove every regtest-proof /
+   UNAVAILABLE / placeholder stale panel and replace with live
+   gateway containers (filled by the live sweep JS below; honest
+   UNKNOWN offline). Idempotent: anchors vanish after first build. */
+html = html.split(' Inscribe in Forge when ready.').join('');
+html = html.split('b.setAttribute("data-rune-name",n);').join('');
+html = html
+  .split('placeholder lions until DeWayn\'s final 3D models land (model: pending)')
+    .join('generated lions until DeWayn\'s final 3D models land')
+  .split('Placeholder lion — model pending').join('Generated lion — final 3D model by DeWayn pending')
+  .split('Placeholder art in metadata colors — model: pending for every lion.')
+    .join('Generated lion icons in metadata colors — final 3D models by DeWayn pending.')
+  .split('Placeholder lions — final 3D models by DeWayn replace them later.')
+    .join('Generated lions — final 3D models by DeWayn replace them later.')
+  .split('Placeholder art — models pending.').join('Generated art — final 3D models pending.')
+  .split('placeholder art').join('generated art')
+  .split('PLACEHOLDER · MODEL PENDING').join('GENERATED ART · FINAL 3D PENDING')
+  .split('model: pending').join('final 3D pending')
+  .split('MODEL: PENDING').join('FINAL 3D: PENDING')
+  .split('model pending').join('final 3D pending')
+  /* home markets + runes live */
+  .replace('<div><b>UNKNOWN</b><div class="l">Volume (no public market)</div></div>',
+    '<div><b data-live-volume>UNKNOWN</b><div class="l" data-live-volume-label>Active listings (live testnet)</div></div>')
+  .replace('<tbody><tr><td>1</td><td>RTBNXH•GENESIS <span class="badge">1:0</span></td><td>UNKNOWN</td></tr></tbody>',
+    '<tbody><tr><td>1</td><td><span id="hm-rune-name">Loading live runes… </span><span class="badge" id="hm-rune-id">UNKNOWN</span></td><td id="hm-rune-vol">UNKNOWN</td></tr></tbody>')
+  .replace('<p class="hm-src">Regtest proof 2026-12-12 · no market volume exists to report.</p>',
+    '<p class="hm-src" id="hm-rune-src">Live KAT testnet rune index connecting… UNKNOWN offline.</p>')
+  /* katordi fusion live */
+  .replace('<div class="mono">Fusion state: LOCKED (live claim)\nReason: subsystems proven healthy on local regtest 2026-12-12, but ownership verification source is not deployed. Health alone never reads as fusion.\nVisual assembly: try it in the Inscriptions tab viewer.</div>',
+    '<div class="mono" id="fusion-reason">Fusion state: UNKNOWN — connecting to live KAT testnet gateway… Health alone never reads as fusion. Visual assembly: try it in the Guardians viewer.</div>')
+  /* explorer avg block live */
+  .replace('<div class="ex-big"><b style="font-size:clamp(24px,6vw,36px)">UNKNOWN</b><span class="ago">(not reported by gateway)</span></div>',
+    '<div class="ex-big"><b id="ex-avg-block" style="font-size:clamp(24px,6vw,36px)">UNKNOWN</b><span class="ago" id="ex-avg-block-sub">(live from gateway blocks)</span></div>')
+  /* mempool live */
+  .replace('Data source: cubes are the dated regtest proof 2026-12-12; live mempool depth + lookup come from the connected read-only testnet gateway.',
+    'Data source: live KAT testnet gateway mempool — connecting… UNKNOWN offline.')
+  .replace('<div class="fee" id="mp-cube-fee">~1.3 sat/vB avg</div><div class="range">fee range UNKNOWN</div><div class="total">0.00130321 KAT</div><div class="txs">11 transactions</div>',
+    '<div class="fee" id="mp-cube-fee">UNKNOWN sat/vB</div><div class="range">fee range UNKNOWN</div><div class="total">— KAT</div><div class="txs">transactions UNKNOWN</div>')
+  .replace('Cube 1 aggregates the full proof mempool (11 txs · 130,321 sats · 100,957 bytes, 2026-12-12). Per-block projection needs a live gateway.',
+    'Projected blocks fill from the live gateway mempool in ancestor-feerate order. UNKNOWN offline.')
+  .replace('Average derived from proof totals (130,321 sats / 100,957 bytes). Priority tiers need live fee estimation — not invented.',
+    'Priority tiers are live projected-block cutoff estimates from the actual mempool — UNKNOWN offline, never invented.')
+  .replace('Visualization of the 11 proof transactions as equal-area squares. Per-transaction size, fee, and category were not in the proof record — categories are unclassified, colors are illustrative only.',
+    'Live mempool transactions as squares, colored by fee rate (green under 2, amber 2–5, red 5+ sat/vB). Filter by fee band below.')
+  .replace('<b>UNKNOWN</b> <small>sat/vB</small></div><div><div class="lab">Unconfirmed</div><b id="mp-unconfirmed">11</b> <small>TXs (proof)</small>',
+    '<b id="mp-min-fee">UNKNOWN</b> <small>sat/vB</small></div><div><div class="lab">Unconfirmed</div><b id="mp-unconfirmed">UNKNOWN</b> <small>TXs (live)</small>')
+  .replace('<div class="mp-bar"><i style="width:33%"></i></div><p class="mp-note">100,957 bytes in proof mempool · node limit UNKNOWN — bar is illustrative, not a measured ratio.</p>',
+    '<div class="mp-bar"><i id="mp-mem-bar" style="width:0%"></i></div><p class="mp-note" id="mp-mem-note">Memory usage UNKNOWN — connecting to gateway…</p>')
+  .replace('Single proof snapshot (11 txs, 2026-12-12). No time series is invented; the line appears when a gateway feeds real observations.',
+    'Transactions per block, last 20 blocks, live from the gateway. UNKNOWN offline.')
+  .replace('<div class="mp-h">RECENT REPLACEMENTS</div><div class="mp-card"><table><tr><th>TXID</th><th>New fee</th><th>Status</th></tr><tr><td class="tx" colspan="3">UNAVAILABLE — no replacement data in proof record; live feed needs gateway.</td></tr></table></div>',
+    '<div class="mp-h">FEE BANDS (LIVE)</div><div class="mp-card"><div id="mp-fee-bands" aria-live="polite">UNKNOWN — connecting to gateway…</div></div>')
+  .replace('<div class="mp-h">RECENT TRANSACTIONS</div><div class="mp-card"><table><tr><th>TXID</th><th>Fee</th></tr><tr><td class="tx" colspan="2">UNAVAILABLE — proof record holds totals only (11 txs · 130,321 sats, 2026-12-12). No txids presented as current.</td></tr></table></div>',
+    '<div class="mp-h">RECENT MEMPOOL TRANSACTIONS (LIVE)</div><div class="mp-card"><div id="mp-recent-txs" aria-live="polite">UNKNOWN — connecting to gateway…</div></div>')
+  .replace('<span id="mp-sentinel">NOMINAL on regtest proof 2026-12-12 · depth 11 within thresholds · live state UNKNOWN here — monitoring, not consensus security.</span>',
+    '<span id="mp-sentinel">UNKNOWN — connecting to live gateway… monitoring, not consensus security.</span>')
+  /* ordinals / runes footers + proof record */
+  .split('states are VERIFIED, UNVERIFIED, UNAVAILABLE, STALE, or CONFLICTING')
+    .join('states are VERIFIED, UNVERIFIED, UNKNOWN, STALE, or CONFLICTING')
+  .split('8IE8IE Engine · regtest proof 2026-12-12 · Mainnet not live.')
+    .join('8IE8IE Engine · live KAT testnet · Mainnet not live.')
+  .replace(/<p class="ix-note" style="margin-top:14px">Regtest proof record \(not a live testnet rune\): RTBNXH•GENESIS · 1:0 · regtest proof 2026-12-12\. <button type="button" class="detail-link" data-detail-kind="rune" data-detail-id="rtbnxh-genesis">View proof detail<\/button><\/p>/,
+    '<p class="ix-note" style="margin-top:14px">Every rune above is etched live on KAT testnet and read back from the gateway indexer. Etch yours in Forge — 0.001 KAT flat + network.</p>')
+  .replace('Regtest proof record (not a live testnet rune): RTBNXH•GENESIS · 1:0 · regtest proof 2026-12-12.',
+    'Every rune above is etched live on KAT testnet and read back from the gateway indexer.')
+  /* inscriptions */
+  .replace('Tier A standalone viewer build — 4,529 bytes, zero external dependencies, placeholder lions. Status panel below; operational state shown honestly as UNKNOWN without a verified gateway.',
+    'Tier A standalone viewer build — 4,529 bytes, zero external dependencies, generated lions, not inscribed yet. Live inscriptions above come from the gateway indexer.')
+  .replace('One inscription-ready slot per lion (metadata slot names below). NOT yet inscribed — inscription_id is null for every lion, final 3D pending, generated art.',
+    'One inscription-ready slot per lion (metadata slot names below). NOT yet inscribed — inscription_id is null for every lion, final 3D pending, generated art. Inscribe in Forge when ready.')
+  .split('Ownership is verified through an authoritative source or labeled UNVERIFIED / UNAVAILABLE — never assumed.')
+    .join('Ownership is read from the live gateway indexer or labeled UNVERIFIED / UNKNOWN — never assumed.')
+  .replace('<b>No new collections.</b><br>The Five Guardians Tier A viewer is a local build in the Inscriptions tab — not inscribed on KAT testnet yet, so it is not listed here as a collection.',
+    '<b>Newest live inscriptions</b> are in the Latest Inscriptions grid below, straight from the gateway indexer. The Five Guardians Tier A viewer is not inscribed on KAT testnet yet, so it is not listed here as a collection.')
+  /* forge */
+  .replace('<p class="fg-help">Name availability: UNKNOWN — no public gateway. Cards are preparation shortcuts, not ownership claims.</p>',
+    '<p class="fg-help" id="fg-names-note">Name availability checked live against the gateway rune index. Cards are shortcuts, not ownership claims.</p>')
+  .replace('Fee: 25 KAT flat + network + 330 sat postage.',
+    'Fee: 0.001 KAT flat + network + 330 sat postage.')
+  .replace('<p>Rune ID: <strong style="float:right">1:0</strong></p><p>Mint Progress: <strong style="float:right">UNKNOWN</strong></p>',
+    '<p id="fg-mm-rune">Latest live rune connecting… UNKNOWN offline</p>')
+  .replace('<p>Inscription ID: <strong style="float:right">UNAVAILABLE</strong></p><p>Mint Progress: <strong style="float:right">UNKNOWN</strong></p>',
+    '<p id="fg-mm-insc">Live inscriptions connecting… UNKNOWN offline</p>')
+  /* marketplace fees + collectibles */
+  .replace('Fees <span>regtest approved</span>', 'Fees <span>live on testnet</span>')
+  .replace('Etch 0.001 KAT · inscribe 5 KAT · launchpad collection 50 KAT (regtest schedule; etch re-locked 2026-12-18).',
+    'Etch 0.001 KAT flat · inscribe 0.05 KAT/KB · mint network fee only · plus 330 sat postage. Live on KAT testnet.')
+  .replace('<div class="card"><h3>AMM swap</h3><p>0.3% — 0.25% to LPs, 0.05% treasury (regtest schedule, mechanism not live).</p></div>',
+    '<div class="card"><h3>Faucet</h3><p>10 KAT testnet drip · tkat1 only · 24h cooldown · caps apply. Testnet coins have no value.</p></div>')
+  /* command live */
+  .replace('<p>0 pending in regtest proof 2026-12-12. No approval workflow is live here.</p>',
+    '<p id="pending-decisions">UNKNOWN — connecting to live gateway… Approvals happen in your wallet, never here.</p>')
+  .replace(/<div class="mono" style="margin-top:16px">King view \(regtest proof 2026-12-12\):[^<]*<\/div>/,
+    '<div class="mono" id="king-view" style="margin-top:16px">King view: UNKNOWN — connecting to live KAT testnet gateway…</div>')
+  .split('Pre-audit, testnet/regtest only — no real money.')
+    .join('Pre-audit, KAT testnet only — mainnet NO-GO, no real money.');
+/* marketplace placeholder rows -> live containers */
+html = html.replace(/<div class="mk-row detail-row"[^>]*data-detail-id="five-guardians-viewer"[\s\S]*?marketplace data source is not publicly deployed yet\.<\/div>/,
+  '<div id="mk-live-rankings" aria-live="polite"><div class="mk-empty">Live listings connecting… UNKNOWN until the gateway answers.</div></div>');
+html = html.replace(/<div class="mk-empty"[^>]*><b>Nothing newly listed\.<\/b>[\s\S]*?<\/div>/,
+  '<div class="mk-empty" id="mk-live-new" aria-live="polite">Live listings connecting… UNKNOWN until the gateway answers.</div>');
+html = html.split('Pagination: only one page — placeholder rows only.')
+  .join('Pagination: live listings above — one page.');
+/* dead buttons -> live actions */
+html = html
+  .replace(/data-mk-note="Apply filters:[^"]*"/g, 'data-live-action="apply"')
+  .replace(/data-mk-note="Activity:[^"]*"/g, 'data-live-action="activity"')
+  .replace(/data-mk-note="List[^"]*NOT_AUTHORIZED[^"]*"/g, 'data-live-action="list"')
+  .replace(/data-mk-note="Name: ([a-z0-9]+) —[^"]*"/g,
+    'data-live-action="name" data-rune-name="$1"')
+  .replace(/data-fg-note="FORGE tracking:[^"]*"/g, 'data-live-action="tracking"')
+  .replace(/data-fg-note="Order History:[^"]*"/g, 'data-live-action="orders"');
+/* forge name cards get rune-name hooks */
+html = html.replace(/<button class="fg-name" type="button" data-live-action="name" data-rune-name="([a-z0-9]+)"><b>([a-z0-9]+)<\/b><span>View details<\/span><\/button>/g,
+  '<button class="fg-name" type="button" data-live-action="name" data-rune-name="$1"><b>$2</b><span>Checking live index…</span></button>');
+/* mempool goggles -> fee bands */
+html = html
+  .replace('<button type="button" data-g="all" aria-pressed="true">All</button>',
+    '<button type="button" data-mp-band="all" aria-pressed="true">All</button>')
+  .replace('<button type="button" data-g="consolidation" aria-pressed="false">Consolidation</button>',
+    '<button type="button" data-mp-band="low" aria-pressed="false">Under 2 sat/vB</button>')
+  .replace('<button type="button" data-g="coinjoin" aria-pressed="false">Coinjoin</button>',
+    '<button type="button" data-mp-band="med" aria-pressed="false">2-5 sat/vB</button>')
+  .replace('<button type="button" data-g="data" aria-pressed="false">Data</button>',
+    '<button type="button" data-mp-band="high" aria-pressed="false">5+ sat/vB</button>');
+/* dead hand handlers -> live gateway search */
+html = html
+  .split('out.textContent=f.getAttribute("data-lookup")+" lookup: UNAVAILABLE\\nQuery: "+q+"\\nReason: public read-only gateway not deployed yet. No result is invented. Local regtest proof 2026-12-12 is in the repo.";')
+    .join('if(window.__katLiveSearch)window.__katLiveSearch(q,out,f.getAttribute("data-lookup")+" lookup");else out.textContent="Lookup: UNKNOWN — gateway offline. No result is invented.";')
+  .split('note("Filter: "+b.textContent+" — list shows verified proof runes only; live filtering UNAVAILABLE without a gateway.");')
+    .join('note("Filter: "+b.textContent+" — live rune list above refreshes from the gateway indexer every 15s.");')
+  .split('note("Rune search: UNAVAILABLE\\nQuery: "+search.value.trim()+"\\nNo result is invented. Verified proof: RTBNXH\\u2022GENESIS 1:0 (regtest 2026-12-12).");')
+    .join('if(window.__katLiveSearch&&search.value.trim())window.__katLiveSearch(search.value.trim(),out,"Rune search");else note("Enter a rune name or id to search the live index.");')
+  .split('note("Name: "+n+"\\nAvailability: UNKNOWN — no public gateway.\\nName claiming is not built yet. No claim was made.");')
+    .join('if(window.__katLiveSearch)window.__katLiveSearch(n,out,"Rune name "+n);else note("Name: "+n+" — UNKNOWN, gateway offline. No claim was made.");')
+  .split('var b=document.createElement("button");b.type="button";b.className="fg-name"+(i===0?" sel":"");')
+    .join('var b=document.createElement("button");b.type="button";b.className="fg-name"+(i===0?" sel":"");b.setAttribute("data-rune-name",n);')
+  .split('d.textContent="\\u{1F310} View details";')
+    .join('d.textContent="Checking live index…";')
+  .split('<select name="multiRune"><option>RTBNXH•GENESIS</option></select>')
+    .join('<select name="multiRune"><option>Latest live rune (below)</option></select>')
+  .split('<select name="multiInscription"><option>Five Guardians viewer (4,529 B)</option></select>')
+    .join('<select name="multiInscription"><option>Latest live inscriptions (below)</option></select>');
+/* home runes + mempool lookup hand handlers */
+html = html.replace(/document\.getElementById\("hm-runes-out"\)\.textContent=q\?\s*"Runes search: UNAVAILABLE[^;]*;/,
+  'var _o=document.getElementById("hm-runes-out");if(q&&window.__katLiveSearch)window.__katLiveSearch(q,_o,"Runes search");else _o.textContent="Enter a rune name to search.";');
+html = html.replace(/document\.getElementById\("mp-search-out"\)\.textContent=q\?\s*"Mempool lookup: UNAVAILABLE[^;]*;/,
+  'var _o2=document.getElementById("mp-search-out");if(q&&window.__katLiveSearch)window.__katLiveSearch(q,_o2,"Mempool lookup");else _o2.textContent="Enter a txid, block, or address to explore.";');
+html = html.replace(/document\.getElementById\("ex-search-out"\)\.textContent=q\?\s*"Explorer lookup: UNAVAILABLE[^;]*;/,
+  'var _o3=document.getElementById("ex-search-out");if(q&&window.__katLiveSearch)window.__katLiveSearch(q,_o3,"Explorer lookup");else _o3.textContent="Enter a block, txid, or address to explore.";');
+/* proof charts: sweep redraws live; initial draw must not claim proof */
+html = html
+  .split('c.fillText("11 TXs · proof 2026-12-12",px-190,py-14);')
+    .join('c.fillText("live mempool loading…",px-190,py-14);')
+  .split('c.fillText("121 blocks · proof 2026-12-12",px-250,py-16);')
+    .join('c.fillText("live blocks loading…",px-250,py-16);')
+  .split('ctx.fillText("Category data unavailable in proof record.",W/2,H/2+22);')
+    .join('ctx.fillText("Live mempool loading…",W/2,H/2+22);');
+
+html = html
+  .split('placeholder="RTBNXH•GENESIS or 1:0"').join('placeholder="KILLAH•TOOLS•TEST or 240:1"')
+  .split('verified, unverified, unavailable, stale, conflicting').join('verified, unverified, unknown, stale, conflicting')
+  .split('Floor: UNKNOWN · placeholder, not listed').join('Floor: NOT LISTED · not inscribed yet');
+const liveSweepJs = `/* Live sweep (2026-12-18): every panel that used to show regtest
+   proof / UNAVAILABLE / placeholder copy now renders live KAT
+   testnet gateway data. Offline = honest UNKNOWN only, nothing
+   invented. Read-only GETs to the exact gateway origin. */
+(function(){"use strict";
+var GW=null;try{GW=(typeof KAT_GATEWAY!=="undefined"&&KAT_GATEWAY)||"https://gateway.8ie8ieengine.xyz";}catch(e){GW="https://gateway.8ie8ieengine.xyz";}
+GW=GW.replace(/\\/$/,"");
+function $(id){return document.getElementById(id);}
+function set(id,text){var e=$(id);if(e)e.textContent=text;}
+function esc(s){return String(s==null?"UNKNOWN":s);}
+function kat(sat){return (Number(sat||0)/1e8).toFixed(8).replace(/0+$/,"").replace(/\.$/,".0")+" KAT";}
+function get(path){return fetch(GW+path,{signal:AbortSignal.timeout(8000),credentials:"omit",referrerPolicy:"no-referrer"})
+ .then(function(r){return r.json().catch(function(){return null;}).then(function(d){return{status:r.status,data:d};});});}
+var state={ok:false};window.__katLiveState=state;
+
+/* ---- live search: block / tx / address / inscription / rune ---- */
+window.__katLiveSearch=function(q,out,label){
+ q=String(q||"").trim();if(!out)return Promise.resolve(false);
+ if(!q){out.textContent="Enter a value to look up.";return Promise.resolve(false);}
+ out.textContent=(label||"Lookup")+": searching live KAT testnet gateway…";
+ var runeLike=/^[0-9]+:[0-9]+$/.test(q)||/^[A-Za-z•·. -]{2,40}$/.test(q)&&!/^(tkat1|kat1)/.test(q)&&!/^[0-9a-f]{64}/i.test(q);
+ var path=runeLike?"/rune/"+encodeURIComponent(q.replace(/[•·. -]/g,"").toUpperCase())
+  :"/search/"+encodeURIComponent(q);
+ return get(path).then(function(res){
+  var d=res.data;
+  if(res.status!==200||!d||d.ok===false){
+   out.textContent=(label||"Lookup")+": NOT FOUND on KAT testnet\\nQuery: "+q+
+    "\\nGateway answered "+res.status+(d&&d.error?" ("+d.error+")":"")+". Nothing invented.";
+   return false;}
+  if(d.rune){var r=d.rune;
+   out.textContent="Rune "+(r.spacedName||r.name)+" · id "+r.id+" · #"+r.number+
+    "\\nSupply "+r.supply+" / "+r.maxSupply+" · mints "+r.mints+
+    " · mintable "+(r.terms&&r.terms.mintable?"yes":"no")+
+    "\\nEtched at height "+r.height+" · txid "+r.etchingTxid+
+    "\\nIndexer height "+d.indexerHeight+" · KAT testnet, mainnet not live.";
+   return true;}
+  if(d.kind==="block"&&d.block){var b=d.block;
+   out.textContent="Block "+b.height+"\\nHash: "+b.hash+"\\nTransactions: "+b.nTx+
+    " · confirmations "+b.confirmations+"\\nMiner: "+esc(b.miner)+
+    "\\nKAT testnet · mainnet not live.";return true;}
+  if(d.kind==="tx"&&d.tx){var t=d.tx;
+   out.textContent="Transaction "+t.txid+"\\nHeight: "+esc(t.height)+
+    " · confirmations "+esc(t.confirmations)+"\\nFee: "+(t.feeSat!=null?kat(t.feeSat):"UNKNOWN")+
+    "\\nKAT testnet · mainnet not live.";return true;}
+  if(d.kind==="inscription"&&d.inscription){var i=d.inscription;
+   out.textContent="Inscription #"+i.number+"\\nID: "+i.id+"\\nType: "+i.contentType+
+    " · "+i.size+" bytes · height "+i.height+"\\nOwner: "+esc(i.owner)+
+    "\\nKAT testnet · mainnet not live.";return true;}
+  if(d.kind==="address"){
+   out.textContent="Address "+q+"\\nBalance: "+(d.balanceKat!=null?d.balanceKat+" KAT testnet":"UNKNOWN")+
+    "\\nInscriptions: "+esc(d.inscriptionCount)+" · rune balances: "+
+    (Array.isArray(d.runeBalances)?d.runeBalances.length:"UNKNOWN")+
+    "\\nIndexer height "+esc(d.indexerHeight)+" · KAT testnet, mainnet not live.";
+   return true;}
+  out.textContent=(label||"Lookup")+": gateway answered, shape UNKNOWN for query "+q+". Nothing invented.";
+  return false;
+ }).catch(function(){
+  out.textContent=(label||"Lookup")+": UNKNOWN — gateway offline. No result is invented.";
+  return false;});
+};
+
+/* ---- charts from live blocks / mempool ---- */
+function drawBars(cv,values,label,color){
+ if(!cv||!cv.getContext)return;var x=null;try{x=cv.getContext("2d");}catch(e){}
+ if(!x)return;var W=cv.width,H=cv.height;
+ x.fillStyle="rgba(0,0,0,.35)";x.fillRect(0,0,W,H);
+ x.strokeStyle="#26304a";x.fillStyle="#9aa5bb";x.font="14px system-ui";
+ for(var g=0;g<4;g++){var gy=34+g*(H-80)/3;x.beginPath();x.moveTo(56,gy);x.lineTo(W-20,gy);x.stroke();}
+ if(!values.length){x.fillText("UNKNOWN — gateway offline",70,H/2);return;}
+ var max=Math.max.apply(null,values.concat([1])),bw=(W-90)/values.length;
+ x.fillStyle=color;
+ values.forEach(function(v,i){var h=Math.max(3,(v/max)*(H-110));
+  x.fillRect(60+i*bw+2,H-46-h,Math.max(3,bw-5),h);});
+ x.fillStyle="#eef1f8";x.font="700 15px system-ui";x.fillText(label,60,26);}
+function drawTreemap(txs,band){
+ var cv=$("mp-treemap");if(!cv||!cv.getContext)return;
+ var x=null;try{x=cv.getContext("2d");}catch(e){}if(!x)return;
+ var W=cv.width,H=cv.height;x.fillStyle="#0b0e14";x.fillRect(0,0,W,H);
+ var list=(txs||[]).filter(function(t){
+  var r=t.ancestorFeeRate!=null?t.ancestorFeeRate:(t.feeRate!=null?t.feeRate:(t.vsize?t.feeSat/t.vsize:null));
+  if(band==="low")return r!==null&&r<2;if(band==="med")return r!==null&&r>=2&&r<5;
+  if(band==="high")return r!==null&&r>=5;return true;}).slice(0,48);
+ x.fillStyle="#9aa5bb";x.font="14px system-ui";
+ if(!list.length){x.fillText(txs&&txs.length?"No mempool txs in this fee band right now.":"Mempool empty — honest empty. Squares appear when txs wait for a block.",24,H/2);return;}
+ var cols=Math.ceil(Math.sqrt(list.length*W/H)),rows=Math.ceil(list.length/cols);
+ var cw=W/cols,ch=H/rows;
+ list.forEach(function(t,i){
+  var r=t.ancestorFeeRate!=null?t.ancestorFeeRate:(t.feeRate!=null?t.feeRate:1);
+  x.fillStyle=r>=5?"#e8323a":r>=2?"#f5a623":"#2fbf8f";
+  x.fillRect((i%cols)*cw+2,Math.floor(i/cols)*ch+2,cw-4,ch-4);});}
+
+/* ---- marketplace live rows ---- */
+function listingLine(l){
+ return (l.assetType==="rune"?"Rune ":"Inscription ")+l.assetId+
+  " · "+kat(l.priceSat)+" + 1.5% fee · seller "+String(l.sellerAddress||"UNKNOWN").slice(0,18)+"…";}
+function renderMarket(listings,trades){
+ var rank=$("mk-live-rankings"),nw=$("mk-live-new");
+ if(rank){rank.textContent="";
+  if(!listings.length)rank.textContent="No active listings on KAT testnet right now — honest empty. List yours above with wallet approval.";
+  listings.slice(0,10).forEach(function(l,i){
+   var d=document.createElement("div");d.className="mk-row";
+   d.textContent=(i+1)+". "+listingLine(l);rank.appendChild(d);});}
+ if(nw){nw.textContent=listings.length
+  ?"Latest live listing: "+listingLine(listings[0])+" · "+listings.length+" active · "+trades+" trades total on testnet."
+  :"Nothing newly listed — "+trades+" trades total on KAT testnet. New listings appear here live.";}
+ var vol=document.querySelector("[data-live-volume]");
+ if(vol)vol.textContent=String(listings.length);
+ var volLab=document.querySelector("[data-live-volume-label]");
+ if(volLab)volLab.textContent="Active listings (live testnet) · "+trades+" trades";}
+
+/* ---- name availability from live rune index ---- */
+function renderNames(runes){
+ var taken={};(runes||[]).forEach(function(r){
+  taken[String(r.name||"").toUpperCase()]=r;});
+ document.querySelectorAll("[data-rune-name]").forEach(function(el){
+  var name=el.getAttribute("data-rune-name").toUpperCase();
+  var hit=taken[name],span=el.querySelector("span");
+  if(span)span.textContent=hit?("ETCHED · id "+hit.id+" · tap for detail")
+   :"AVAILABLE to etch on testnet · tap for detail";
+  el.setAttribute("data-rune-state",hit?"etched":"available");});
+ var note=$("fg-names-note");
+ if(note)note.textContent="Name availability checked live against the gateway rune index ("+
+  (runes?runes.length:0)+" runes etched). Etching is single-tx: first confirmed etch wins. Cards are shortcuts, not ownership claims.";}
+
+/* ---- main poll ---- */
+var lastMempool=null;
+function poll(){
+ var t0=Date.now();
+ return Promise.all([
+  get("/status").catch(function(){return{status:0,data:null};}),
+  get("/api/mempool").catch(function(){return{status:0,data:null};}),
+  get("/blocks?limit=20").catch(function(){return{status:0,data:null};}),
+  get("/runes").catch(function(){return{status:0,data:null};}),
+  get("/markets/listings").catch(function(){return{status:0,data:null};}),
+  get("/markets/trades").catch(function(){return{status:0,data:null};})
+ ]).then(function(rs){
+  var st=rs[0].data,mp=rs[1].data,bl=rs[2].data,ru=rs[3].data,li=rs[4].data,tr=rs[5].data;
+  if(!st||st.ok===false||typeof st.height!=="number"){
+   state={ok:false};window.__katLiveState=state;
+   set("insc-live-count","UNKNOWN — gateway offline");
+   set("fusion-reason","Fusion state: UNKNOWN — gateway offline. Health alone never reads as fusion. Visual assembly: try it in the Guardians viewer.");
+   set("king-view","King view: UNKNOWN — gateway offline. Nothing invented.");
+   return state;}
+  var latency=Date.now()-t0;
+  state={ok:true,height:st.height,peers:st.peers,mempoolTx:st.mempoolTx,
+   indexerState:st.indexerState,indexerHeight:st.indexerHeight,
+   inscriptionCount:st.inscriptionCount,latencyMs:latency,
+   markets:st.markets||null,forgeFeeRecipient:st.forgeFeeRecipient||null,
+   faucetClaim:st.faucetClaim};
+  window.__katLiveState=state;
+  var lag=st.height-st.indexerHeight;
+  set("insc-live-count",String(st.inscriptionCount)+" at height "+st.height);
+  set("fusion-reason","Fusion state: "+(st.indexerState==="synced"&&lag===0?"READY — all five subsystems reporting":"LOCKED")+
+   " · live KAT testnet height "+st.height+" · peers "+st.peers+" · indexer "+st.indexerState+
+   " @ "+st.indexerHeight+" · mempool "+st.mempoolTx+" txs. Visual assembly: try it in the Guardians viewer. Mainnet not live.");
+  set("king-view","King view (live KAT testnet): height "+st.height+" · peers "+st.peers+
+   " · indexer "+st.indexerState+" @ "+st.indexerHeight+" · mempool "+st.mempoolTx+
+   " txs · inscriptions "+st.inscriptionCount+" · markets "+
+   (st.markets?st.markets.activeListings+" listings / "+st.markets.trades+" trades":"UNKNOWN")+
+   " · mainnet NO-GO pending outside audit.");
+  set("pending-decisions","Live: mempool "+st.mempoolTx+" tx(s) awaiting a block · indexer lag "+lag+
+   " · faucet "+(st.faucetClaim?"open (10 KAT, caps)":"closed")+". Approvals happen in your wallet, never here.");
+  /* kingdom ministries */
+  set("km-forge","STATUS: LIVE · etch 0.001 KAT / inscribe 0.05 KAT/KB · fee recipient pinned");
+  set("km-sentinel","STATUS: "+(st.mempoolTx>=50?"CONGESTED":st.mempoolTx>0?"WATCHING":"NOMINAL")+" · mempool "+st.mempoolTx+" txs");
+  set("km-pulse","STATUS: LIVE · height "+st.height+" · peers "+st.peers);
+  set("km-nexus","STATUS: "+String(st.indexerState).toUpperCase()+" · indexer @ "+st.indexerHeight+" · "+st.inscriptionCount+" inscriptions");
+  set("km-sovereign","STATUS: LIVE · gateway "+latency+"ms · chain test · mainnet NO-GO");
+  set("km-fee-recipient",esc(st.forgeFeeRecipient)+" · etch 0.001 KAT flat · inscribe 0.05 KAT/KB");
+  set("km-market-counts",st.markets?(st.markets.activeListings+" active listings · "+st.markets.trades+" trades · 1.5% buyer fee"):"UNKNOWN");
+  set("km-faucet-state",st.faucetClaim?"OPEN · 10 KAT drip · tkat1 only · 24h cooldown · caps apply":"CLOSED right now — claim refuses honestly");
+  /* home rune row + chart */
+  var runes=ru&&Array.isArray(ru.runes)?ru.runes:[];
+  if(runes.length){var top=runes[0];
+   set("hm-rune-name",(top.spacedName||top.name)+" ");
+   set("hm-rune-id",top.id);
+   set("hm-rune-vol","supply "+top.supply);
+   set("hm-rune-src","Live KAT testnet rune index · "+runes.length+" runes etched · NOT LISTED, no price invented.");}
+  renderNames(runes);
+  var blocks=bl&&Array.isArray(bl.blocks)?bl.blocks.slice().reverse():[];
+  drawBars($("hm-chart"),blocks.map(function(b){return b.nTx;}),
+   "Tx per block · last "+blocks.length+" blocks · height "+st.height,"#a855f7");
+  drawBars($("mp-incoming"),blocks.map(function(b){return b.nTx;}),
+   "Incoming: txs in last "+blocks.length+" blocks (live)","#84cc16");
+  var avg=$("ex-avg-block");
+  if(avg&&blocks.length>1){
+   var span=blocks[blocks.length-1].time-blocks[0].time;
+   avg.textContent=span>0?Math.round(span/(blocks.length-1))+"s":"UNKNOWN";
+   set("ex-avg-block-sub","(live, last "+blocks.length+" blocks)");}
+  /* mempool tables */
+  if(mp&&typeof mp.total==="number"){
+   lastMempool=mp;
+   set("mp-source","Data source: live KAT testnet gateway mempool · "+mp.total+
+    " txs · "+mp.totalVsize+" vB · fees "+kat(mp.totalFeeSat)+" · updates every 15s.");
+   set("mp-unconfirmed",String(mp.total));
+   set("mp-min-fee",mp.minRelayFeeSatPerVb!=null?String(mp.minRelayFeeSatPerVb):"UNKNOWN");
+   set("mp-mem-note",mp.bytes!=null?mp.bytes+" bytes in mempool · node limit "+
+    (mp.maxMempool!=null?mp.maxMempool+" bytes":"UNKNOWN")+" · live from gateway."
+    :"Memory usage UNKNOWN — gateway did not report it.");
+   var bar=$("mp-mem-bar");
+   if(bar&&mp.bytes!=null&&mp.maxMempool)bar.style.width=Math.min(100,Math.round(mp.bytes/mp.maxMempool*100))+"%";
+   var txs=Array.isArray(mp.txs)?mp.txs:[];
+   var rt=$("mp-recent-txs");
+   if(rt){rt.textContent="";
+    if(!txs.length)rt.textContent="Mempool empty — no waiting transactions right now.";
+    txs.slice(0,10).forEach(function(t){
+     var d=document.createElement("div");
+     d.textContent=String(t.txid||"").slice(0,24)+"… · fee "+kat(t.feeSat)+
+      " · "+t.vsize+" vB";rt.appendChild(d);});}
+   var fb=$("mp-fee-bands");
+   if(fb){var buckets=Array.isArray(mp.buckets)?mp.buckets:[];
+    fb.textContent=buckets.length?buckets.map(function(b){
+     return (b.minFeeRate!=null?b.minFeeRate:"?")+"–"+(b.maxFeeRate!=null?b.maxFeeRate:"?")+
+      " sat/vB: "+b.txCount+" txs";}).join(" · ")
+     :"No fee bands — mempool empty. Relay floor "+
+      (mp.minRelayFeeSatPerVb!=null?mp.minRelayFeeSatPerVb+" sat/vB":"UNKNOWN")+".";}
+   set("mp-sentinel",(st.mempoolTx>=50?"CONGESTED":st.mempoolTx>0?"WATCHING":"NOMINAL")+
+    " on live KAT testnet · depth "+st.mempoolTx+" · height "+st.height+
+    " · monitoring, not consensus security.");
+   drawTreemap(txs,window.__katMpBand||"all");}
+  /* markets */
+  var listings=li&&Array.isArray(li.listings)?li.listings:[];
+  var trades=tr&&typeof tr.tradeCount==="number"?tr.tradeCount
+   :(st.markets?st.markets.trades:0);
+  renderMarket(listings,trades);
+  /* forge multi-mint live cards */
+  if(runes.length)set("fg-mm-rune",(runes[0].spacedName||runes[0].name)+" · id "+runes[0].id+
+   " · supply "+runes[0].supply+" · mints "+runes[0].mints);
+  set("fg-mm-insc",st.inscriptionCount+" inscriptions indexed · latest tiles in Inscriptions tab · height "+st.height);
+  return state;
+ }).catch(function(){state={ok:false};window.__katLiveState=state;return state;});
+}
+window.__katLiveSweep={poll:poll,state:function(){return state;},readOnly:true};
+
+/* ---- wire formerly-dead buttons ---- */
+function outNear(el){var scope=el.closest?el.closest(".mk-panel,.mk,section"):null;
+ return scope?scope.querySelector(".mk-out,.out"):null;}
+document.querySelectorAll("[data-live-action]").forEach(function(b){
+ b.addEventListener("click",function(){
+  var act=b.getAttribute("data-live-action"),out=outNear(b);
+  function say(t){if(out)out.textContent=t;}
+  if(act==="activity"){
+   say("Loading live marketplace activity…");
+   get("/markets/trades").then(function(res){
+    var d=res.data;
+    if(!d||d.ok===false){say("Activity: UNKNOWN — gateway offline. No trades invented.");return;}
+    var list=Array.isArray(d.trades)?d.trades:[];
+    say("Live KAT testnet marketplace: "+(d.tradeCount!=null?d.tradeCount:list.length)+
+     " trades total"+(list.length?". Latest: "+list.slice(0,3).map(function(t){
+      return (t.assetType||"asset")+" "+String(t.assetId||"").slice(0,16)+"… "+kat(t.priceSat);}).join(" · "):"")+
+     ". No floors or volumes invented.");})
+   .catch(function(){say("Activity: UNKNOWN — gateway offline. No trades invented.");});}
+  else if(act==="apply"){
+   var panel=b.closest?b.closest(".mk-panel"):null;
+   var input=panel?panel.querySelector("input[name=q]"):null;
+   var q=input?input.value.trim().toLowerCase():"";
+   var rows=panel?panel.querySelectorAll(".mk-row,[data-live-row]"):[];
+   var shown=0;
+   rows.forEach(function(r){var hit=!q||r.textContent.toLowerCase().indexOf(q)>=0;
+    r.hidden=!hit;if(hit)shown++;});
+   say(q?("Filter applied live: "+shown+" row(s) match "+q+".")
+        :"Filter cleared — showing all live rows.");}
+  else if(act==="list"){
+   var tab=$("tab-marketplace");if(tab)tab.click();
+   var form=$("kmkt");if(form&&form.scrollIntoView)form.scrollIntoView({block:"start"});
+   say("List in the live Markets form above — wallet approval, tkat1 only, 1.5% buyer fee.");}
+  else if(act==="name"){
+   var name=b.getAttribute("data-rune-name")||"";
+   if(out)window.__katLiveSearch(name,out,"Rune name "+name);}
+  else if(act==="tracking"){
+   say("FORGE tracking (live): height "+(state.ok?state.height:"UNKNOWN")+
+    " · indexer "+(state.ok?state.indexerState+" @ "+state.indexerHeight:"UNKNOWN")+
+    " · mempool "+(state.ok?state.mempoolTx+" txs":"UNKNOWN")+
+    ". Your broadcast txid + confirmations show in the signing flow; look any txid up in Explorer.");}
+  else if(act==="orders"){
+   var pf=window.__katDrawer&&window.__katDrawer.portfolio?window.__katDrawer.portfolio():null;
+   if(pf&&pf.address){
+    say("Loading your live testnet activity…");
+    get("/address/"+encodeURIComponent(pf.address)).then(function(res){
+     var d=res.data;
+     if(!d||d.ok===false){say("Order history: UNKNOWN — gateway offline.");return;}
+     var act2=Array.isArray(d.activity)?d.activity:[];
+     say("Your KAT testnet activity ("+pf.address.slice(0,14)+"…): "+
+      act2.length+" entries · balance "+(d.balanceKat!=null?d.balanceKat+" KAT":"UNKNOWN")+
+      (act2.length?". Latest: "+act2.slice(0,3).map(function(a){
+       return (a.type||"tx")+" @ "+(a.height!=null?a.height:"mempool");}).join(" · "):""));})
+    .catch(function(){say("Order history: UNKNOWN — gateway offline.");});}
+   else say("Order history: UNKNOWN — connect a wallet to load your live testnet activity. Nothing invented.");}
+ });});
+/* mempool goggles fee bands */
+document.querySelectorAll("[data-mp-band]").forEach(function(b){
+ b.addEventListener("click",function(){
+  window.__katMpBand=b.getAttribute("data-mp-band");
+  document.querySelectorAll("[data-mp-band]").forEach(function(x){
+   x.setAttribute("aria-pressed",x===b?"true":"false");});
+  if(lastMempool)drawTreemap(lastMempool.txs||[],window.__katMpBand);});});
+poll();if(typeof setInterval==="function")setInterval(poll,15000);
+})();
+`;
+html = html.replace(/<!-- BEGIN GENERATED LIVE SWEEP JS[\s\S]*?<!-- END GENERATED LIVE SWEEP JS -->/, '');
+html = html.replace('</body>', '<!-- BEGIN GENERATED LIVE SWEEP JS — via tools/build-website.mjs; do not hand-edit --><script>' + liveSweepJs + '</script><!-- END GENERATED LIVE SWEEP JS --></body>');
 /* Post-freeze wallet wiring byte budget: ship comment/indent-free
    hand-written CSS/JS (source in index.html history; generated
    markers preserved). Line-start // comments and indentation only. */

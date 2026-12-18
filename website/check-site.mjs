@@ -23,7 +23,7 @@ const checks=[
    &&idx.includes('BEGIN GENERATED NATIVE LION VIEWER JS')],
  ['inscription native status panel honest',idx.includes('BEGIN GENERATED INSCRIPTION NATIVE STATUS PANEL')
    &&idx.includes('insc-native')&&idx.includes('not inscribed')
-   &&idx.includes('Operational state: <b>UNKNOWN</b>')],
+   &&idx.includes('id="insc-live-count"')&&idx.includes('Live testnet inscriptions indexed')],
  ['no sibling-file viewer src',!idx.includes('src="prototype-v2.1.html"')&&!idx.includes('src="inscription.html"')
    &&idx.includes("frame-src 'none'")],
  ['native viewer lion data from metadata',['"id":"forge"','"id":"sentinel"','"id":"pulse"','"id":"nexus"','"id":"sovereign"',
@@ -32,12 +32,12 @@ const checks=[
  ['index under 592kb single file (wallet modal+connected pill/dropdown+faucet+nav+inventory+fierce lion icons+composite weapon+relay hardening+downloads+embedded wallet drawer+desktop connect+explorer gateway wiring +FORGE testnet signing+fair fee model+rune etch/mint live)',Buffer.byteLength(idx)<592000],
  ['composite weapon right-hand alert simulation',idx.includes('Jaguar Blaze Blade')&&idx.includes('katordi.right_hand')&&idx.includes('data-lv="alert"')&&idx.includes('__katWeapon')&&idx.includes('NOT MINTED')&&idx.includes('counter-sweep')],
  ['armory modules per guardian rig shield passive',idx.includes('vision:resonance-sensors')&&idx.includes('interceptor:plasma-blasters')&&idx.includes('heavy-ordnance:micro-missiles')&&idx.includes('command:kinetic-shield-passive')&&idx.includes('Resonance Sensors')&&idx.includes('Kinetic Shield Projector')&&idx.includes('shield passive')&&idx.includes('drawModules')],
- ['armory tab read-only listener tight CSP',idx.includes('["armory","Armory"]')&&idx.includes('data-more-nav="armory"')&&idx.includes('id="armory-alert"')&&idx.includes('__katArmory')&&idx.includes('beacon-flare')&&idx.includes('RATE_LIMITED')&&idx.includes('EVENT_SCHEMA')&&/connect-src 'self'(?: https:\/\/[a-z0-9.-]+(?::\d+)?)?;/.test(idx)&&!/connect-src 'self' https:(?:\s|;)/.test(idx)&&idx.includes('No direct RPC, no sockets, no secrets')],
+ ['armory tab read-only listener tight CSP',idx.includes('["armory","Armory"]')&&idx.includes('data-more-nav="armory"')&&idx.includes('id="armory-alert"')&&idx.includes('__katArmory')&&idx.includes('beacon-flare')&&idx.includes('RATE_LIMITED')&&idx.includes('EVENT_SCHEMA')&&/connect-src 'self'(?: https:\/\/[a-z0-9.-]+(?::\d+)?)?;/.test(idx)&&!/connect-src 'self' https:(?:\s|;)/.test(idx)&&idx.includes('No RPC, no secrets')&&idx.includes('LIVE GATEWAY WATCH')],
  ['rtbnxh gallery six chains 32 links honest',idx.includes('["gallery","Gallery"]')&&idx.includes('data-more-nav="gallery"')&&idx.includes('id="panel-gallery"')&&idx.includes('__katGallery')&&(idx.match(/\["F","/g)||[]).length===17&&(idx.match(/\["B","/g)||[]).length===3&&(idx.match(/\["L","/g)||[]).length===7&&(idx.match(/\["Z","/g)||[]).length===5&&idx.includes('Doginals')&&idx.includes('exploration only, not deployed')&&idx.includes('Ethereum/EVM')&&idx.includes('Buy / Open on-chain')&&idx.includes('Listing/price: UNKNOWN')&&idx.includes('Not a marketplace')&&!idx.includes('gallery-detail-open" href="http')],
- ['relay ws hardening auth backoff resync fail-closed',idx.includes('__katRelay')&&idx.includes('id="armory-relay"')&&idx.includes('relay.invalid')&&idx.includes('token required before stream')&&idx.includes('no false alarms')&&idx.includes('memory-only-never-persisted')&&/connect-src 'self'(?: https:\/\/[a-z0-9.-]+(?::\d+)?)?;/.test(idx)&&!idx.includes("connect-src 'self' wss:")&&!/localStorage[^;]*token|sessionStorage[^;]*token/i.test(idx)],
+ ['armory live gateway watch poller',idx.includes('__katGatewayPoll')&&idx.includes('id="armory-relay"')&&!idx.includes('relay.invalid')&&idx.includes('Gateway watch')&&idx.includes('alerts on congestion')&&/connect-src 'self'(?: https:\/\/[a-z0-9.-]+(?::\d+)?)?;/.test(idx)&&!idx.includes("connect-src 'self' wss:")&&!/localStorage[^;]*token|sessionStorage[^;]*token/i.test(idx)],
  ['telemetry exporter read-only allowlist',idx.includes('__katTelemetry')&&idx.includes('kat-telemetry/1')&&idx.includes('Telemetry exporter')&&idx.includes('ALLOWLIST JSON')&&idx.includes('heavy-ordnance:micro-missile-pods')&&idx.includes('command:kinetic-shield-projector')],
- ['testnet faucet main in More + home strip, github secondary, real gateway claim honest',!idx.includes('id="dev-footer"')&&idx.includes('id="more-menu"')&&idx.includes('Testnet Faucet (KAT Testnet only) — main option')&&idx.indexOf('id="more-menu"')<idx.indexOf('id="faucet-link"')&&idx.indexOf('id="faucet-link"')<idx.indexOf('id="faucet"')&&idx.includes('data-more-nav="kingdom"')&&idx.includes('aria-haspopup')&&idx.includes('Real claim broadcasts on KAT testnet via gateway')&&idx.includes('FAUCET OFFLINE')&&idx.indexOf('id="faucet-link"')<idx.indexOf('id="downloads-link"')&&idx.includes('class="faucet-main"')&&idx.includes('GitHub repo (secondary option)')&&idx.includes('Claim 10 KAT testnet')&&idx.includes('data-open-faucet')&&idx.indexOf('HOME FAUCET GALLERY STRIP')<idx.indexOf('<div class="hm-hero">')],
- ['downloads section More release page checksums warnings',idx.includes('id="downloads"')&&idx.includes('id="downloads-link"')&&idx.includes('https://github.com/RTBNXH/KATORDINALS-WALLET/releases/download/v0.4.3/katordinals-wallet-0.4.3-windows.zip')&&idx.includes('releases/download/v0.4.3/katordinals-wallet-extension-v0.4.2.zip')&&idx.includes('releases/download/v0.4.3/katordinals-wallet-0.4.0-debug.apk')&&idx.includes('d4d2d0b7')&&idx.includes('26958374')&&idx.includes('fcf59708')&&idx.includes('Pre-audit, testnet/regtest only')],
+ ['testnet faucet main in More + home strip, github secondary, real gateway claim honest',!idx.includes('id="dev-footer"')&&idx.includes('id="more-menu"')&&idx.includes('Testnet Faucet (KAT Testnet only) — main option')&&idx.indexOf('id="more-menu"')<idx.indexOf('id="faucet-link"')&&idx.indexOf('id="faucet-link"')<idx.indexOf('id="faucet"')&&idx.includes('data-more-nav="kingdom"')&&idx.includes('aria-haspopup')&&idx.includes('real claim broadcasts on KAT testnet via the stable gateway')&&idx.includes('FAUCET OFFLINE')&&idx.indexOf('id="faucet-link"')<idx.indexOf('id="downloads-link"')&&idx.includes('class="faucet-main"')&&idx.includes('GitHub repo (secondary option)')&&idx.includes('Claim 10 KAT testnet')&&idx.includes('data-open-faucet')&&idx.indexOf('HOME FAUCET GALLERY STRIP')<idx.indexOf('<div class="hm-hero">')],
+ ['downloads section More release page checksums warnings',idx.includes('id="downloads"')&&idx.includes('id="downloads-link"')&&idx.includes('https://github.com/RTBNXH/KATORDINALS-WALLET/releases/download/v0.4.3/katordinals-wallet-0.4.3-windows.zip')&&idx.includes('releases/download/v0.4.3/katordinals-wallet-extension-v0.4.2.zip')&&idx.includes('releases/download/v0.4.3/katordinals-wallet-0.4.0-debug.apk')&&idx.includes('d4d2d0b7')&&idx.includes('26958374')&&idx.includes('fcf59708')&&idx.includes('Pre-audit, KAT testnet only')],
  ['kat emblem boot sequence',idx.includes('id="kat-boot"')&&idx.includes('TAP THE EMBLEM TO ENTER')&&idx.includes('8IE8IE <b>ENGINE</b>')&&idx.includes('kat-boot-emblem')&&idx.includes('kat-boot-enter')&&idx.includes('data:image/webp;base64,')&&(idx.match(/--kat-emblem:url\("data:image\/webp;base64,/g)||[]).length===1&&(idx.match(/data:image\/webp;base64,/g)||[]).length===6],
  ['kat boot effects and access',idx.includes('@keyframes kat-glitch-main')&&idx.includes('@keyframes kat-shake')&&idx.includes('kat-rgb-a')&&idx.includes('kat-scanline')&&idx.includes('prefers-reduced-motion')&&idx.includes('e.key==="Enter"')&&idx.includes('TAP THE EMBLEM')],
  ['red black emblem theme',idx.includes('--bg:#030203')&&idx.includes('--red:#e10618')&&idx.includes('--kat-emblem:url("data:image/webp;base64,')&&idx.includes('.bottomnav button[aria-current=true]{color:#fff;background:#4a060d;text-shadow:none}')&&idx.includes('[role=tab]{color:#f3e3e5;background:#1a070a')&&idx.includes('[role=tab][aria-selected=true]{background:#4a060d;color:#fff')],
@@ -61,23 +61,23 @@ const checks=[
  ['panels are tabpanels',tabs.every(t=>idx.includes('role="tabpanel" id="panel-'+t+'"'))],
  ['hash routing',idx.includes('hashchange')&&idx.includes('location.hash')],
  ['keyboard tabs',idx.includes('ArrowRight')&&idx.includes('ArrowLeft')],
- ['forge testnet signing authorized, marketplace still not',idx.includes('Testnet signing authorized 2026-12-17')&&idx.includes('List Assets: NOT_AUTHORIZED')
+ ['forge testnet signing + marketplace live',idx.includes('Testnet signing authorized 2026-12-17')&&idx.includes('data-live-action="list"')&&!idx.includes('NOT_AUTHORIZED')
    &&!idx.includes('Signing: NOT_AUTHORIZED until')&&!idx.includes('signing stays NOT_AUTHORIZED')
    &&!idx.includes('signing NOT_AUTHORIZED')&&!idx.includes('REVEAL_NOT_IMPLEMENTED')],
  ['forge signing workflow wired',idx.includes('BEGIN GENERATED FORGE SIGNING JS')&&idx.includes('/api/tx/broadcast')&&idx.includes('kat_signPsbt')&&idx.includes('MAINNET_REJECTED')&&idx.includes('WALLET_NO_SIGNED_TX')&&idx.includes('CONFIRMATION_PENDING')&&idx.includes('INSCRIBED_CONFIRMED')&&idx.includes('COMMIT_UNCONFIRMED_REVEAL_PENDING')&&idx.includes('payloadBase64')&&idx.includes('ETCH_CONFIRMED')&&idx.includes('MINT_CONFIRMED')&&idx.includes('RUNE_NAME_TAKEN')&&idx.includes('MINT_NOT_OPEN')&&idx.includes('name="divisibility"')&&idx.includes('name="offsetStart"')&&idx.includes('name="offsetEnd"')&&!idx.includes('RUNESTONE_NOT_IMPLEMENTED')&&!idx.includes('MINT_NOT_IMPLEMENTED')&&!idx.includes('NOT IMPLEMENTED')&&idx.includes('version:2')&&idx.includes('txHex')&&!idx.includes('REVEAL_NOT_IMPLEMENTED')&&!idx.includes('signedTxs')],
  ['forge fair size-based fees',idx.includes('id="fg-fee-ui"')&&idx.includes('fg-tier-economy')&&idx.includes('live estimates from the actual mempool')&&idx.includes('forgeSetLiveFeeTiers')&&!idx.includes('Economy 1 sat/vB')&&idx.includes('id="fg-fee-custom"')&&idx.includes('0.05 KAT/KB')&&idx.includes('etch 0.001 KAT flat')&&!idx.toLowerCase().includes('etch 25')&&idx.includes('no USD price')&&idx.includes('forgeEstimateInscribe')&&idx.includes('forgeEstimateEtch')&&!idx.includes('Math.max(500')],
- ['forge order history honest no orders',idx.includes('no order service')],
+ ['forge order history live activity',idx.includes('data-live-action="orders"')],
  ['forge allocation choice',idx.includes('value="fair"')&&idx.includes('value="premine"')],
- ['honest lookup unavailable',idx.includes('UNAVAILABLE')],
- ['runes genesis proof labeled',idx.includes('RTBNXH•GENESIS')&&idx.includes('regtest proof 2026-12-12')],
+ ['live lookup wired, UNKNOWN offline only',idx.includes('__katLiveSearch')&&idx.includes('UNKNOWN — gateway offline')&&!idx.includes('lookup: UNAVAILABLE')],
+ ['runes live index, no regtest proof',idx.includes('id="hm-rune-name"')&&!idx.includes('regtest proof')&&!idx.includes('RTBNXH•GENESIS')],
  ['mempool search bar',idx.includes('Explore the KAT ecosystem')],
  ['mempool block cubes',idx.includes('mp-cubes')&&idx.includes('class="cube"')],
- ['mempool proof values labeled',idx.includes('130,321 sats')&&idx.includes('not a live feed')],
+ ['mempool live values, no proof totals',idx.includes('id="mp-recent-txs"')&&!idx.includes('130,321')],
  ['mempool fees card',idx.includes('TRANSACTION FEES')&&idx.includes('Low Priority')&&idx.includes('High Priority')],
  ['mempool difficulty digishield',idx.includes('DIFFICULTY ADJUSTMENT')&&idx.includes('DigiShield')],
- ['mempool goggles treemap',idx.includes('mp-treemap')&&idx.includes('Consolidation')&&idx.includes('Coinjoin')],
+ ['mempool goggles fee bands live',idx.includes('mp-treemap')&&idx.includes('data-mp-band="low"')&&idx.includes('5+ sat/vB')],
  ['mempool stats',idx.includes('Minimum fee')&&idx.includes('Unconfirmed')&&idx.includes('Memory Usage')&&idx.includes('mp-incoming')],
- ['mempool tables honest',idx.includes('RECENT REPLACEMENTS')&&idx.includes('RECENT TRANSACTIONS')&&idx.includes('No txids presented as current')],
+ ['mempool tables live',idx.includes('FEE BANDS (LIVE)')&&idx.includes('RECENT MEMPOOL TRANSACTIONS (LIVE)')&&idx.includes('id="mp-fee-bands"')],
  ['mempool sentinel strip',idx.includes('sentinel-strip')&&idx.includes('SENTINEL')],
  ['mempool no fake live',!idx.includes('mempool.space')],
  ['explorer search pill',idx.includes('ex-search')&&idx.includes('ex-round')],
@@ -85,17 +85,17 @@ const checks=[
  ['explorer price not listed',idx.includes('KAT PRICE')&&idx.includes('NOT LISTED')&&idx.includes('NO MARKET DATA')],
  ['explorer no fake price line',idx.includes('No price line is drawn')&&idx.includes('ex-chart')],
  ['explorer latest block live',idx.includes('LATEST BLOCK')&&idx.includes('id="ex-height">UNKNOWN')&&idx.includes('live testnet')&&!idx.includes('<b>121</b>')&&idx.includes('ex-arrow')],
- ['explorer avg block time honest',idx.includes('AVERAGE TIME BETWEEN BLOCKS')&&idx.includes('not reported by gateway')],
+ ['explorer avg block time live',idx.includes('AVERAGE TIME BETWEEN BLOCKS')&&idx.includes('id="ex-avg-block"')],
  ['explorer stat cards live testnet',idx.includes('20,999,987.541 KAT')&&!idx.includes('21,000,000 KAT')&&idx.includes('12.375 KAT')&&idx.includes('840,000 blocks')&&idx.includes('ENVIRONMENT</div><div class="v">TESTNET')&&idx.includes('id="ex-mempool">UNKNOWN')&&idx.includes('id="ex-insc">UNKNOWN')&&idx.includes('id="ex-runes">UNKNOWN')&&idx.includes('id="hm-eco-h">UNKNOWN')],
  ['explorer sovereign strip',idx.includes('sovereign-strip')&&idx.includes('reports to the King')],
  ['explorer no copied brand refs',!idx.toLowerCase().includes('blockchair')],
- ['home top bar connect honest',idx.includes('hm-connect')&&idx.includes('NOT_AUTHORIZED')&&idx.includes('seed/private key stays in this browser')],
+ ['home top bar connect honest',idx.includes('hm-connect')&&!idx.includes('NOT_AUTHORIZED')&&idx.includes('seed/private key stays in this browser')],
  ['home gold hero',idx.includes('8IE8IE Engine')&&!idx.includes('A.I.E.')&&idx.includes('Home for your KAT assets')],
  ['home checkmarks',idx.includes('Ordinals, Runes &amp; Inscriptions support')&&idx.includes('Five Guardians watching the chain')],
  ['home live gateway stats honest UNKNOWN',idx.includes('id="hm-h">UNKNOWN')&&idx.includes('id="hm-m">UNKNOWN')&&idx.includes('id="hm-r">UNKNOWN')&&!idx.includes('>121</div><div class="l">Block Height')],
  ['home big buttons route tabs',idx.includes('Open Inscription Viewer')&&idx.includes('Open Forge')],
  ['home ecosystem cards',idx.includes('Explore the KAT Ecosystem')&&idx.includes('KAT Explorer')&&idx.includes('KAT Markets')&&idx.includes('UTXO Management')],
- ['home markets no fake volume',idx.includes('UNKNOWN</b><div class="l">Volume')&&idx.includes('NOT LISTED')],
+ ['home markets live listings count',idx.includes('data-live-volume')&&idx.includes('Active listings (live testnet)')&&idx.includes('NOT LISTED')],
  ['home runes markets honest',idx.includes('Runes Markets')&&idx.includes('Search by name')&&idx.includes('View All')],
  ['home bottom nav',idx.includes('bottomnav')&&idx.includes('data-nav="forge"')&&idx.includes('nav-more')],
  ['home no copied brand refs',!idx.toLowerCase().replace(/unisat\.space/g,'').includes('unisat')],
@@ -104,7 +104,7 @@ const checks=[
  ['forge ordinal chips', ['text','files','names','delegate','gallery'].every(m=>idx.includes('data-ordmode="'+m+'"'))],
  ['forge text single bulk',idx.includes('If single, we will inscribe exactly')&&idx.includes('any text here')],
  ['forge files drop 65kb',idx.includes('Drag and drop your files here')&&idx.includes('65,536')&&idx.includes('.wav')],
- ['forge names cards',idx.includes('fg-names')&&idx.includes('"katordi"')&&idx.includes('View details')],
+ ['forge names cards live availability',idx.includes('fg-names')&&idx.includes('"katordi"')&&idx.includes('data-rune-name')&&idx.includes('fg-names-note')],
  ['forge delegate slider',idx.includes('Set Inscription ID')&&idx.includes('Repeat Mint')&&idx.includes('data-slider')],
  ['forge gallery steps',idx.includes('Add Gallery Data')&&idx.includes('Continue to Review')&&idx.includes('Paste Inscription IDs')],
  ['forge runes mint etch',idx.includes('data-runesmode="mint"')&&idx.includes('data-runesmode="etch"')&&idx.includes('Max supply')],
@@ -112,20 +112,20 @@ const checks=[
  ['forge runes list honest',idx.includes('live-runes-forge')&&idx.includes('Live testnet runes')&&idx.includes('UNKNOWN until the gateway answers')],
  ['forge audio svg',idx.includes('Audio SVG session file')],
  ['forge multi mint',idx.includes('Runes + Inscriptions')&&idx.includes('Multi-Mint')],
- ['forge order history honest',idx.includes('Order History')&&idx.includes('no order service')],
+ ['forge order history live',idx.includes('Order History')&&idx.includes('data-live-action="orders"')],
  ['forge no copied brand refs',!idx.toLowerCase().replace(/unisat\.space/g,'').includes('unisat')],
  ['runes markets layout',idx.includes('Runes Markets')&&idx.includes('List Assets')&&idx.includes('data-mk-range')],
- ['runes rank badge avatar verified',idx.includes('mk-rank gold')&&idx.includes('mk-ava')&&idx.includes('mk-check')&&idx.includes('RTBNXH•GENESIS')],
+ ['runes live list rows',idx.includes('live-runes')&&idx.includes('Live testnet runes')&&!idx.includes('RTBNXH•GENESIS')],
  ['runes volume honest',idx.includes('NOT LISTED')&&idx.includes('No prices or volumes are invented')],
- ['marketplace new cards placeholders',idx.includes('mk-newrow')&&idx.includes('Floor: NOT LISTED')&&idx.includes('placeholder art')],
+ ['marketplace new cards live',idx.includes('mk-newrow')&&idx.includes('Floor: NOT LISTED')&&idx.includes('id="mk-live-new"')&&!idx.includes('placeholder art')],
  ['marketplace rankings subtabs',idx.includes('data-mksub="rankings"')&&idx.includes('data-mksub="new"')&&idx.includes('data-mksub="names"')],
- ['marketplace rank badges',idx.includes('mk-rank silver')&&idx.includes('mk-rank bronze')&&idx.includes('Floor: UNKNOWN')],
+ ['marketplace rankings live listings',idx.includes('id="mk-live-rankings"')&&idx.includes('Live listings connecting')],
  ['kat markets live listings honest',idx.includes('id="kmkt"')&&idx.includes('/markets/listings?status=active')&&idx.includes('1.5% buyer side')&&idx.includes('testnet coins have no value')],
  ['kat markets signMarketPsbt reconciled',idx.includes('signMarketPsbt')&&idx.includes('dummy-placeholder')&&idx.includes('sellerSigHex')&&idx.includes('/markets/list')&&idx.includes('/markets/cancel')&&idx.includes('/api/tx/broadcast')&&idx.includes('tkat1p7tcc4f0hgaxnta4c2lhmp44azwjerzcu9cnmzyxu0cmedwgcv7qqsmnajj')],
- ['marketplace fees retained',idx.includes('1.5% buyer side')&&idx.includes('Etch 0.001 KAT')&&idx.includes('regtest approved')],
- ['marketplace no fake data',idx.includes('No fake collections, floors, prices, or volumes')],
+ ['marketplace fees retained',idx.includes('1.5% buyer side')&&idx.includes('Etch 0.001 KAT')&&idx.includes('live on testnet')],
+ ['marketplace no fake data',idx.includes('honest empty')&&!idx.includes('Placeholder rows')],
  ['ordinals rankings honest empty',idx.includes('Ordinals Markets')&&idx.includes('live-insc-ord')&&idx.includes('Floor/volume UNKNOWN')],
- ['market actions honest',idx.includes('data-mk-note')&&idx.includes('List Assets: NOT_AUTHORIZED')&&idx.includes('No volume is invented')],
+ ['market actions live',idx.includes('data-live-action="activity"')&&idx.includes('data-live-action="apply"')&&idx.includes('/markets/trades')],
  ['market 8ie8ie naming',idx.includes('8IE8IE Engine')&&!idx.includes('A.I.E.')],
  ['market no copied brand refs',!idx.toLowerCase().replace(/unisat\.space/g,'').includes('unisat')],
  ['indexer katordinals beta header',idx.includes('KATORDINALS<sup>beta</sup>')&&idx.includes('ix-icons')],
@@ -134,19 +134,19 @@ const checks=[
  ['indexer wide light search',idx.includes('ix-search')&&idx.includes('Search inscription ID, sat, rune, or address')],
  ['indexer latest inscriptions grid',idx.includes('Latest Inscriptions')&&idx.includes('ix-grid')&&idx.includes('grid-template-columns:repeat(4,1fr)')],
  ['indexer local builds section removed',!idx.includes('Local builds &amp; placeholder art')&&idx.includes('live-insc-list')&&idx.includes('Latest Inscriptions')],
- ['indexer gold bar size tiles',idx.includes('ix-bar')&&idx.includes('4.5kB')&&idx.includes('16kB')&&idx.includes('65KB')],
+ ['indexer no fake size tiles',!idx.includes('16kB')&&idx.includes('65 KB')],
  ['indexer guardian katordi emblem tiles',idx.includes('Five Guardians viewer')&&idx.includes('Katordi fusion')&&idx.includes('KAT emblem')],
  ['indexer live inscriptions honest',idx.includes('"/inscriptions"')&&idx.includes('honest empty')&&idx.includes('Live tiles below come from the gateway indexer')&&(!gwOrigin||idx.includes("img-src 'self' data: "+gwOrigin+';'))],
  ['indexer empty placeholder tiles removed',!idx.includes('ix-tile empty')],
  ['runes latest indexer section',idx.includes('Latest Runes')&&idx.includes('KAT Runes<sup>beta</sup>')&&idx.includes('ix-rune-tile')],
- ['runes indexer genesis proof record labeled',idx.includes('RTBNXH•GENESIS')&&idx.includes('1:0 · regtest proof 2026-12-12')&&idx.includes('not a live testnet rune')&&!idx.includes('Empty tiles are placeholders')],
+ ['runes indexer live only',!idx.includes('RTBNXH•GENESIS')&&!idx.includes('regtest proof')&&idx.includes('etched live on KAT testnet')],
  ['runes latest live tiles rows sorted fields',idx.includes('id="live-rune-tiles"')&&idx.includes('id="live-runes-note"')&&idx.includes('sortLatest')&&idx.includes('etching txid')&&idx.includes('rune number')&&idx.includes('latest first')],
  ['inscriptions number id detail live',idx.includes('inscriptionNumber')&&idx.includes('inscription number')&&idx.includes('detail-live-id')&&idx.includes('__katLiveDetail')&&idx.includes('Inscription ID: ')],
  ['indexer nexus strip',idx.includes('NEXUS INDEXER')&&idx.includes('not consensus security')],
  ['indexer no copied brand refs',!idx.toLowerCase().includes('ordinals.com')],
  ['lions home hero strip',(()=>{const p=idx.slice(idx.indexOf('id="panel-overview"'),idx.indexOf('id="panel-guardians"'));
    return p.includes('lion-strip')&&['FORGE','SENTINEL','PULSE','NEXUS','SOVEREIGN'].every(n=>p.includes('<b>'+n+'</b>'))
-   &&p.includes('data-goto="guardians"')&&p.includes('model: pending');})()],
+   &&p.includes('data-goto="guardians"')&&p.includes('final 3D pending');})()],
  ['lions metadata colors parts',idx.includes('--lion:#9E6633')&&idx.includes('--glow:#FF801A')
    &&idx.includes('--lion:#212129')&&idx.includes('--glow:#FFCC40')
    &&idx.includes('RIGHT ARM')&&idx.includes('HIPS &amp; LEGS')||idx.includes('HIPS LEGS')],
@@ -226,7 +226,7 @@ const checks=[
 ['marketplace five lion collectibles',(()=>{const p=idx.slice(idx.indexOf('id="panel-marketplace"'),idx.indexOf('id="panel-command"'));
    return p.includes('Five Lions — collectibles')&&(p.match(/INSCRIPTION-READY/g)||[]).length>=5
    &&(p.match(/NOT INSCRIBED/g)||[]).length>=5&&(p.match(/FLOOR: NOT LISTED/g)||[]).length>=5
-   &&(p.match(/MODEL: PENDING/g)||[]).length>=5;})()],
+   &&(p.match(/FINAL 3D: PENDING/g)||[]).length>=5;})()],
  ['inscriptions per-lion slots',(()=>{const p=idx.slice(idx.indexOf('id="panel-inscriptions"'),idx.indexOf('id="panel-forge"'));
    return p.includes('Five Lions — inscription')&&['slot: forge','slot: sentinel','slot: pulse','slot: nexus','slot: sovereign'].every(s=>p.includes(s))
    &&p.includes('inscription_id is null');})()],
@@ -249,19 +249,18 @@ const checks=[
 ['home guardians open button hint honest label',(()=>{const p=idx.slice(idx.indexOf('id="panel-overview"'),idx.indexOf('id="panel-guardians"'));
    return p.includes('data-goto="guardians">Open Guardians</button>')
    &&p.includes('tap a lion to select it')&&p.includes('drag to rotate the ring')
-   &&p.includes('placeholder lions until DeWayn')&&p.includes('model: pending')
-   &&p.includes('PLACEHOLDER · MODEL PENDING');})()],
- ['detail tiles cards clickable',(()=>{const ids=['five-guardians-viewer','katordi-fusion','kat-emblem','lion-forge','lion-sentinel','lion-pulse','lion-nexus','lion-sovereign','rtbnxh-genesis'];
-   return ids.every(id=>idx.includes('data-detail-id="'+id+'"'))&&(idx.match(/data-detail-id=/g)||[]).length>=18;})()],
+   &&p.includes('generated lions until DeWayn')&&p.includes('GENERATED ART · FINAL 3D PENDING');})()],
+ ['detail tiles cards clickable',(()=>{const ids=['five-guardians-viewer','katordi-fusion','kat-emblem','lion-forge','lion-sentinel','lion-pulse','lion-nexus','lion-sovereign'];
+   return ids.every(id=>idx.includes('data-detail-id="'+id+'"'))&&(idx.match(/data-detail-id=/g)||[]).length>=12;})()],
  ['detail generated overlay routes',idx.includes('BEGIN GENERATED INSCRIPTION RUNE DETAIL')
    &&idx.includes('id="detail-overlay"')&&idx.includes('id="detail-full"')
    &&idx.includes('(ordinals|inscriptions|runes|marketplace)')&&idx.includes('/detail/')
    &&idx.includes('preview|content')&&idx.includes('Back to index')],
  ['detail ordinals layout fields',idx.includes('KATORDINALS')&&idx.includes('detail-title')
    &&['parents','metadata','address','value','sat name','content length','content type','timestamp','height','fee','reveal transaction','location','output','offset'].every(t=>idx.includes('"'+t+'"'))],
- ['detail honest placeholder data',idx.includes('NOT INSCRIBED')&&idx.includes('inscription_id')
-   &&idx.includes('4,529 bytes')&&idx.includes('RTBNXH•GENESIS')&&idx.includes('1:0')
-   &&idx.includes('121 (regtest proof context')&&idx.includes('NOT LISTED · no market')],
+ ['detail honest not-inscribed data',idx.includes('NOT INSCRIBED')&&idx.includes('inscription_id')
+   &&idx.includes('4,529 bytes')&&!idx.includes('RTBNXH•GENESIS')
+   &&!idx.includes('regtest proof')&&idx.includes('__katLiveSearch')],
  ['detail preview content fullscreen',idx.includes('detail-full-art')&&idx.includes('detail-content')
    &&idx.includes('rendered artwork preview')&&idx.includes('raw content / honest status')
    &&idx.includes('data-detail-view')],
@@ -274,7 +273,7 @@ const checks=[
  ['battle state visualizer generated',idx.includes('BEGIN GENERATED KAT BATTLE STATE')
    &&idx.includes('id="kat-battle"')&&idx.includes('KATORDI BATTLE STATE')
    &&idx.includes('data-kb-mode="auto"')&&idx.includes('consensus untouched')
-   &&idx.includes('thresholds regtest-calibrated')&&idx.includes('manual override wins')],
+   &&idx.includes('SENTINEL locked thresholds')&&idx.includes('manual override wins')],
  ['gateway polling stale demotion',idx.includes('/api/mempool?chain=markets')
    &&idx.includes('LIVE-UNVERIFIED')&&idx.includes('STALE')
    &&gwConfigOk&&idx.includes('credentials:"omit"')],
@@ -293,33 +292,30 @@ const checks=[
    &&idx.includes('["kingdom","Kingdom"]')
    &&['ARMORER','WARDEN','HERALD','SORCERESS','MONARCH'].every(m=>p.includes(m))
    &&p.includes('Telemetry')&&p.includes('id="km-mesh"')
-   &&p.includes('testnet tunnel connected (read-only)')
+   &&p.includes('connecting to live KAT testnet gateway')
    &&p.includes('never consensus or treasury')
    &&p.includes('Princess: reserved, inactive');})()],
- ['kingdom treasury design only + coop formation',(()=>{const p=idx.slice(idx.indexOf('id="panel-kingdom"'));
-   return p.includes('TIER 1 · CORE VAULT')&&p.includes('TIER 2 · ALLOWANCE')
-   &&p.includes('Design only')
-   &&p.includes('human multi-sig')&&p.includes('drip limits')
-   &&p.includes('CO-OP FORMATION')&&p.includes('THREE-TIER VAULT')
-   &&p.includes('id="km-sync"')&&p.includes('km-stasis')
-   &&idx.includes('treasury:"DESIGN_ONLY"')
+ ['kingdom live fees treasury + coop formation',(()=>{const p=idx.slice(idx.indexOf('id="panel-kingdom"'));
+   return p.includes('FORGE FEE RECIPIENT')&&p.includes('id="km-fee-recipient"')
+   &&p.includes('id="km-market-counts"')&&p.includes('id="km-faucet-state"')
+   &&p.includes('CO-OP FORMATION')&&p.includes('id="km-sync"')
    &&idx.includes('childhoodConcept:"COOP_FORMATION"')
    &&!p.includes('ARCHIVIST');})()],
- ['nexus sorceress magic mirror',(()=>{const p=idx.slice(idx.indexOf('id="panel-kingdom"'));
+ ['nexus sorceress magic mirror live',(()=>{const p=idx.slice(idx.indexOf('id="panel-kingdom"'));
    return p.includes('Magic Mirror')&&p.includes('id="km-mirror"')
-   &&p.includes('id="km-proof"')
-   &&p.includes('State proofs: UNKNOWN')
-   &&p.includes('never fabricated')
+   &&p.includes('id="km-proof"')&&p.includes('Indexer state: UNKNOWN')
    &&idx.includes('__katNexusMirror')&&idx.includes('__katCoopSync')
    &&idx.includes('nexus:sorceress');})()],
- ['sovereign bridge zero-trust visual',(()=>{const p=idx.slice(idx.indexOf('id="panel-kingdom"'));
-   return p.includes('Sovereign')&&p.includes('id="km-bridge"')
-   &&p.includes('id="km-bridge-status"')
-   &&p.includes('metrics UNKNOWN')
-   &&p.includes('unverified never parity')
-   &&idx.includes('__katSovereignBridge')
-   &&idx.includes('writeAccess:"NONE"')
-   &&idx.includes('pipeline halted');})()],
+ ['sovereign gateway link live visual',(()=>{const p=idx.slice(idx.indexOf('id="panel-kingdom"'));
+   return p.includes('Gateway Link')&&p.includes('id="km-bridge"')
+   &&p.includes('id="km-bridge-status"')&&p.includes('Gateway link: UNKNOWN')
+   &&idx.includes('__katLiveState')&&idx.includes('consensus untouched');})()],
+ ['live sweep no stale copy anywhere',idx.includes('BEGIN GENERATED LIVE SWEEP JS')
+   &&idx.includes('__katLiveSweep')&&idx.includes('__katLiveSearch')
+   &&!idx.includes('regtest proof')&&!idx.includes('NOT_AUTHORIZED')
+   &&!idx.includes('relay.invalid')&&!idx.includes('no public gateway')
+   &&!idx.includes('Placeholder rows')&&!idx.includes('placeholder art')
+   &&!idx.includes('READ-ONLY SIMULATION')&&!idx.includes('SIMULATION — dev only')],
  ['katordinals wallet wiring request-only',idx.includes('BEGIN GENERATED KATORDINALS WALLET')
    &&idx.includes('id="kw"')&&idx.includes('window.cat')&&idx.includes('window.katordinals')
    &&idx.includes('isKatordinalsWallet')&&idx.includes('__katordinalsPresent')

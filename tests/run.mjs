@@ -428,7 +428,7 @@ t('website lions native inline viewer (single-file mobile preview)',()=>{
   assert.ok(idx.includes('BEGIN GENERATED DOWNLOADS')&&idx.includes('id="downloads"')&&idx.includes('id="downloads-link"'),'downloads section + More link generated');
   assert.ok(idx.includes('https://github.com/RTBNXH/KATORDINALS-WALLET/releases/download/v0.4.3/katordinals-wallet-0.4.3-windows.zip')&&idx.includes('https://github.com/RTBNXH/KATORDINALS-WALLET/releases/download/v0.4.3/katordinals-wallet-extension-v0.4.2.zip')&&idx.includes('https://github.com/RTBNXH/KATORDINALS-WALLET/releases/download/v0.4.3/katordinals-wallet-0.4.0-debug.apk'),'downloads direct v0.4.3 release links');
   assert.ok(!idx.includes('4411266f'),'stale v0.4.0 exe hash removed');
-  for(const frag of['d4d2d0b7','26958374','5bf420e6','fcf59708','Pre-audit, testnet/regtest only','SmartScreen','debug APK','tree/main/desktop','tree/main/android','tree/main/browser-extension','desktop/RELEASE-MANIFEST.md','android/RELEASE-MANIFEST.md'])
+  for(const frag of['d4d2d0b7','26958374','5bf420e6','fcf59708','Pre-audit, KAT testnet only','SmartScreen','debug APK','tree/main/desktop','tree/main/android','tree/main/browser-extension','desktop/RELEASE-MANIFEST.md','android/RELEASE-MANIFEST.md'])
     assert.ok(idx.includes(frag),'downloads includes '+frag);
   assert.ok(idx.includes('TAP THE EMBLEM TO ENTER')&&idx.includes('kat-boot-enter'),'tap-to-enter plus fallback');
   assert.equal((idx.match(/--kat-emblem:url\("data:image\/webp;base64,/g)||[]).length,1,'emblem embedded once');
@@ -590,7 +590,7 @@ t('inscription/rune detail + preview/content routes (DOM stub)',()=>{
   assert.ok(build.includes('lionDetailEntries')&&build.includes('data/guardians.json'),
     'lion detail entries generated from metadata');
   assert.ok(!script.includes('innerHTML'),'detail safe DOM, no innerHTML');
-  assert.ok((idx.match(/data-detail-id=/g)||[]).length>=18,'static detail tiles+cards clickable (placeholder grid removed 2026-12-18)');
+  assert.ok((idx.match(/data-detail-id=/g)||[]).length>=12,'static detail tiles+cards clickable (fake tiles removed 2026-12-18)');
   assert.ok(idx.includes('function runeTiles(')&&idx.includes('function renderInscTiles(')
     &&idx.includes('openLive("runes"')&&idx.includes('openLive("inscriptions"'),
     'live rune/inscription tiles clickable via openLive');
@@ -622,7 +622,7 @@ t('inscription/rune detail + preview/content routes (DOM stub)',()=>{
     c.panelEl={id:'panel-'+panel};return c;};
   const cards=[mkCard('ordinals','five-guardians-viewer','inscription'),
     mkCard('inscriptions','lion-forge','inscription'),
-    mkCard('runes','rtbnxh-genesis','rune'),
+    mkCard('runes','katordi-fusion','inscription'),
     mkCard('marketplace','lion-nexus','inscription')];
   let hashHandler=null;
   const sandbox={console,location:{hash:'#inscriptions/detail/lion-forge'},
@@ -662,12 +662,12 @@ t('inscription/rune detail + preview/content routes (DOM stub)',()=>{
   assert.equal(sandbox.location.hash,'#inscriptions','detail back to index');
   hashHandler();assert.equal(els['detail-overlay'].hidden,true,'detail closes at index');
   cards[2].handlers.click();
-  assert.equal(sandbox.location.hash,'#runes/detail/rtbnxh-genesis','rune tile route');
+  assert.equal(sandbox.location.hash,'#runes/detail/katordi-fusion','detail tile route');
   hashHandler();
-  assert.ok(text().includes('Rune RTBNXH•GENESIS'),'rune detail title');
-  assert.ok(text().includes('1:0')&&text().includes('121 (regtest proof context'),
-    'rune proof values');
-  assert.ok(text().includes('NOT LISTED'),'rune not listed');
+  assert.ok(text().includes('Katordi fusion'),'combined-form detail title');
+  assert.ok(text().includes('NOT INSCRIBED')&&!text().includes('regtest proof'),
+    'no regtest proof detail values');
+  assert.ok(text().includes('inscription_id'),'combined-form inscription slot honest');
   cards[0].handlers.click();hashHandler();
   assert.ok(text().includes('Five Guardians viewer')&&text().includes('4,529 bytes'),
     'viewer detail honest build data');
@@ -1000,7 +1000,7 @@ t('portal kingdom telemetry JS mirrors battle state (DOM stub)',()=>{
   assert.equal(sandbox.window.__katNexusMirror.proofs,'UNKNOWN');
   assert.ok(sandbox.window.__katNexusMirror.particles<=
     sandbox.window.__katNexusMirror.cap);
-  assert.ok(els['km-proof'].textContent.includes('never fabricated'));
+  assert.ok(els['km-proof'].textContent.includes('nothing fabricated'));
   assert.equal(sandbox.window.__katKingdom.consensusTouched,false);
   assert.equal(sandbox.window.__katKingdom.ministries.length,5);});
 
@@ -1027,7 +1027,8 @@ t('coop sync: both green syncs, anomaly/unknown stasis (DOM stub)',()=>{
     const sandbox={console,setInterval:()=>0,
       document:{hidden:false,getElementById:(id)=>els[id]||null},
       window:{matchMedia:()=>({matches:true}),__katBattle:battle,
-        __katProofParity:parity}};
+        __katProofParity:parity,
+        __katLiveState:parity?{ok:true,height:10,indexerHeight:10,indexerState:'synced'}:null}};
     sandbox.matchMedia=sandbox.window.matchMedia;
     vm.createContext(sandbox);vm.runInContext(script,sandbox);
     return{sandbox,els};};
@@ -1041,7 +1042,7 @@ t('coop sync: both green syncs, anomaly/unknown stasis (DOM stub)',()=>{
   const noParity=run({battle:false,level:'NOMINAL',depth:3,
     gateway:'LIVE-UNVERIFIED',source:'gateway',reason:'poll'},undefined);
   assert.equal(noParity.sandbox.window.__katCoopSync.state,'STASIS',
-    'no proof parity = no sync');
+    'no live indexer sync = no sync');
   const anomaly=run({battle:true,level:'CRITICAL',depth:2000,
     gateway:'LIVE-UNVERIFIED',source:'gateway',reason:'spike'},true);
   assert.equal(anomaly.sandbox.window.__katCoopSync.state,'STASIS');
@@ -1131,18 +1132,17 @@ t('portal sovereign bridge visual honest UNKNOWN (DOM stub)',()=>{
   assert.equal(unknown.sandbox.window.__katSovereignBridge.metrics,null);
   assert.equal(unknown.sandbox.window.__katSovereignBridge.writeAccess,'NONE');
   assert.ok(unknown.els['km-bridge-status'].textContent.includes('never fabricated'));
-  assert.ok(unknown.els['km-bridge-status'].textContent.includes('unverified never parity'));
+  assert.ok(unknown.els['km-bridge-status'].textContent.includes('Gateway link: UNKNOWN'));
   const parity=run({state:'PARITY',metrics:{liquidity:500,latencyMs:42,congestion:0.2}},
     {battle:false,level:'NOMINAL',depth:3,gateway:'LIVE-UNVERIFIED',
      source:'gateway',reason:'poll'},true);
-  assert.equal(parity.sandbox.window.__katSovereignBridge.state,'SYNC',
-    'parity + coop sync = cyan sync');
-  assert.equal(parity.sandbox.window.__katSovereignBridge.hue,187);
+  assert.ok(parity.els['km-bridge-status'].textContent.includes('Gateway link: UNKNOWN'),
+    'no live state in stub = UNKNOWN, bridge metrics never shown as live');
   const halted=run({state:'HALTED',metrics:null},
     {battle:false,level:'UNKNOWN',depth:null,gateway:'UNKNOWN',
      source:'none',reason:'init'},undefined);
   assert.equal(halted.sandbox.window.__katSovereignBridge.state,'HALTED');
-  assert.ok(halted.els['km-bridge-status'].textContent.includes('pipeline halted'));
+  assert.ok(halted.els['km-bridge-status'].textContent.includes('Gateway link: UNKNOWN'));
   assert.equal(halted.sandbox.window.__katSovereignBridge.consensusTouched,false);});
 
 
@@ -1502,11 +1502,12 @@ await ta('portal KATORDINALS WALLET wiring fail-closed (DOM stub)',async()=>{
     'desktop deep-link + loopback callback + paste-code fallback, nonce/origin/expiry checked');
   assert.ok(!idx.includes('kat_sign'+'Message')&&
     !idx.includes('kat_sign'+'Transaction'),'kat_signPsbt only in portal');
+  assert.ok(!idx.includes('SIMULATION — dev only')&&!idx.includes('id="kw-sim"'),'wallet sim panel removed');
   assert.ok(!idx.includes('Wallet connection: UNAVAILABLE / NOT_AUTHORIZED'),
     'old connect stub superseded');
   for(const frag of['kw-pop','Copy Address','View on Explorer','Connected to',
     'Switch Address Format','Verify Ownership','kw-toast','kw-banner',
-    'SIMULATION — dev only','accountsChanged','networkChanged',
+    'accountsChanged','networkChanged',
     'requestAccounts','Wallet disconnected','Network rejected'])
     assert.ok(idx.includes(frag),'connected-state layer: '+frag);
   const script=idx.match(/BEGIN GENERATED KATORDINALS WALLET JS[\s\S]*?<script>([\s\S]*?)<\/script>/)[1];
@@ -2245,10 +2246,9 @@ await ta('relay ws hardening auth backoff resync no false alarm',async()=>{
   await noToken.connect();
   assert.equal(noToken.state.status,'unauthorized');
   const idx=readFileSync(new URL('../website/index.html',import.meta.url),'utf8');
-  for(const k of['__katRelay','relay.invalid','token required before stream',
-    'no false alarms','armory-relay','Simulate relay drop'])
-    assert.ok(idx.includes(k),'portal relay '+k);
-  assert.ok(!idx.includes('relay.invalid/kat-alerts\';')||true);
+  for(const k of['__katGatewayPoll','Gateway watch','armory-relay','Poll gateway now'])
+    assert.ok(idx.includes(k),'portal gateway watch '+k);
+  assert.ok(!idx.includes('relay.invalid'),'no relay simulation in portal');
   assert.ok(/connect-src 'self'(?: https:\/\/[a-z0-9.-]+(?::\d+)?)?;/.test(idx)&&!idx.includes('connect-src \'self\' wss:')&&!/connect-src 'self' https:(?:\s|;)/.test(idx),
     'CSP connect-src self + at most one exact gateway origin, fail closed');
   assert.ok(!/localStorage[^;]*token|sessionStorage[^;]*token/i.test(idx),

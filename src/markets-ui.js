@@ -44,7 +44,7 @@ signMarketPsbt:function(params){return w.signMarket(params);}};
 return null;}
 function out(m){var o=el("kmkt-out");if(o)o.textContent=m;}
 function status(m){var o=el("kmkt-status");if(o)o.textContent=m;}
-var NO_WALLET="WALLET_UNAVAILABLE — connect the KATORDINALS extension or unlock the built-in web wallet first. Nothing was signed, listed, bought, cancelled, or broadcast.";
+var NO_WALLET="WALLET_UNAVAILABLE — connect the KATORDINALS extension, desktop wallet, or unlock the built-in web wallet first. Nothing was signed, listed, bought, cancelled, or broadcast.";
 function req(method,path,body){var g=gateway();if(!g)return Promise.reject(new Error("GATEWAY_UNAVAILABLE — no https KAT gateway configured; nothing was signed or sent."));
 return fetch(g+path,{method:method,headers:body?{"Content-Type":"application/json"}:{},
 body:body?JSON.stringify(body):undefined,signal:AbortSignal.timeout(12000),
@@ -229,7 +229,7 @@ cancel.addEventListener("click",function(){cancelListing(l);});row.appendChild(c
 card.appendChild(row);box.appendChild(card);});}
 function load(){status("Loading live listings from gateway /markets/listings …");
 return req("GET","/markets/listings?status=active").then(function(r){
-if(r.status===404){status("NOT_AVAILABLE — gateway /markets/listings returned 404: the markets API is not deployed on the KAT testnet gateway yet. No listings are invented.");render([]);return;}
+if(r.status===404){status("UNKNOWN — gateway /markets/listings answered 404. Listings UNKNOWN, nothing invented.");render([]);return;}
 if(r.status!==200||!r.data||r.data.ok===false){status("UNKNOWN — gateway /markets/listings answered HTTP "+r.status+
 (r.data&&r.data.error?" ("+r.data.error+")":"")+". Listings UNKNOWN, nothing invented.");render([]);return;}
 var listings=Array.isArray(r.data)?r.data:(r.data.listings||[]);
@@ -306,7 +306,7 @@ function init(){var r=el("kmkt-refresh");if(r)r.addEventListener("click",load);
 var lb=el("kmkt-list-btn");if(lb)lb.addEventListener("click",listAsset);
 var pr=el("kmkt-price");if(pr)pr.addEventListener("input",preview);
 var note=el("kmkt-gap");if(note)note.textContent=
-"List/buy/cancel sign through your KATORDINALS extension or built-in web wallet (testnet only) with approval showing asset, seller-set price and 1.5% buyer fee. The seller signature commits only the price output while the asset UTXO is unspent; listing expiry is portal policy.";
+"List/buy/cancel sign through your KATORDINALS extension, desktop wallet, or built-in web wallet (testnet only) with approval showing asset, seller-set price and 1.5% buyer fee. The seller signature commits only the price output while the asset UTXO is unspent; listing expiry is portal policy.";
 load();}
 window.__katMarkets={feeSat:feeSat,breakdown:breakdown,load:load,
 marketSigner:marketSigner,account:account,buildListParams:buildListParams,

@@ -340,7 +340,7 @@ export async function runUiNavigationChecks(html) {
   const invResults = await sandbox.__katInventory.refresh();
   ok(invResults.length === 7 &&
      invResults.every(r => r.status === 'UNKNOWN'),
-    'inventory refresh all UNKNOWN without RPC');
+    'inventory refresh UNKNOWN offline (KAT live when gateway answers)');
   ok($('inv-status-bitcoin').textContent.includes('UNKNOWN'),
     'inventory per-chain status rendered');
   $('inventory-close').click();
@@ -556,9 +556,9 @@ export async function runUiNavigationChecks(html) {
   ok(alertBtns.length===3,'weapon alert button all three viewers');
   ok(sandbox.__katWeapon && sandbox.__katWeapon.boundTo==='katordi.right_hand'
      && sandbox.__katWeapon.minted===false && sandbox.__katWeapon.mainnet===false,
-    'weapon executive token simulation labels');
+    'weapon executive token visual-only labels');
   alertBtns[0].click();
-  ok(sandbox.__katWeapon.state().alerts===1,'node alert simulation fired');
+  ok(sandbox.__katWeapon.state().alerts===1,'node test alert fired');
   ok(sandbox.__katWeapon.state().sprites===6,'malicious sprites streaming');
   ok(sandbox.__lionViewer.state.target===1,'alert assembles Katordi');
   ok(html.includes('Jaguar Blaze Blade')&&html.includes('NOT MINTED'),
@@ -598,39 +598,30 @@ export async function runUiNavigationChecks(html) {
      && sandbox.__katWeapon.state().shieldActivations===shieldBefore+1,
     'alert raises kinetic shield, beacon/summon/sweep sequence');
   ok(sandbox.__katWeapon.state().alerts===alertsBefore+1,
-    'armory simulate alert fires beacon/summon/sweep');
+    'armory test alert fires beacon/summon/sweep');
   ok(sandbox.__katWeapon.state().sprites<=12,'armory sprite cap held');
   ok($('armory-log').textContent.includes('beacon flare'),
     'armory log text-only beacon sequence');
-  ok($('armory-status').textContent.includes('READ-ONLY SIMULATION'),
-    'armory status read-only simulation');
-  ok(sandbox.__katRelay.configured===false
-     && sandbox.__katRelay.defaultState==='disconnected'
-     && sandbox.__katRelay.state().status==='disconnected'
-     && sandbox.__katRelay.readOnly===true && sandbox.__katRelay.rpc===false,
-    'relay disconnected by default, read-only, no RPC');
-  ok(sandbox.__katRelay.backoff(0)>=250 && sandbox.__katRelay.backoff(0)<=500
-     && sandbox.__katRelay.backoff(99)<=30000,
-    'relay backoff jitter bounded and capped');
-  ok(sandbox.__katRelay.send().code==='READ_ONLY','relay has no general send');
+  ok($('armory-status').textContent.includes('LIVE GATEWAY WATCH'),
+    'armory status live gateway watch');
+  ok(sandbox.__katGatewayPoll && sandbox.__katGatewayPoll.readOnly===true
+     && sandbox.__katGatewayPoll.rpc===false
+     && sandbox.__katGatewayPoll.secrets===false,
+    'gateway watch read-only, no RPC, no secrets');
+  ok(sandbox.__katGatewayPoll.send().code==='READ_ONLY','gateway watch has no send');
   $('armory-relay').click();
-  ok(sandbox.__katRelay.state().status==='live'
-     && sandbox.__katRelay.state().accepted===1
-     && sandbox.__katRelay.state().duplicates===1
-     && sandbox.__katRelay.state().preAuthDropped===1
-     && sandbox.__katRelay.state().tokenHeld===false
-     && sandbox.__katRelay.state().shield==='passive',
-    'relay auth/resync/replay-drop recovery, token not held');
-  ok($('armory-relay-status').textContent.includes('no false alarms')
-     && $('armory-relay-status').textContent.includes('fail-closed'),
-    'relay status text-only fail-closed labels');
+  await new Promise(r=>setTimeout(r,10));
+  ok(sandbox.__katGatewayPoll.state().status==='unknown',
+    'gateway watch UNKNOWN offline in stub, no alert invented');
+  ok($('armory-relay-status').textContent.includes('UNKNOWN'),
+    'gateway watch status honest UNKNOWN offline');
   const bad=sandbox.__katArmory.emit({type:'malicious-traffic',count:6,html:'<img src=x>'});
   ok(bad.ok===false && bad.code==='EVENT_SCHEMA','armory extra-key event rejected');
   const big=sandbox.__katArmory.emit({type:'malicious-traffic',count:6,source:'x'.repeat(600)});
   ok(big.ok===false,'armory oversize/schema event rejected');
   ok(!$('armory-log').innerHTML.includes('<img'),'armory log never renders event HTML');
   let last=null;
-  for(let i=0;i<8;i++)last=sandbox.__katArmory.emit({type:'malicious-traffic',count:1,source:'simulation'});
+  for(let i=0;i<8;i++)last=sandbox.__katArmory.emit({type:'malicious-traffic',count:1,source:'test'});
   ok(last.ok===false && last.code==='RATE_LIMITED','armory alert burst rate-limited');
   ok(/connect-src 'self'(?: https:\/\/[a-z0-9.-]+(?::\d+)?)?;/.test(html) && !/connect-src 'self' https:(?:\s|;)/.test(html),
     'CSP connect-src tight: self + at most one exact gateway origin');
