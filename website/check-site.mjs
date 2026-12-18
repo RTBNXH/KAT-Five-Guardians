@@ -29,7 +29,7 @@ const checks=[
  ['native viewer lion data from metadata',['"id":"forge"','"id":"sentinel"','"id":"pulse"','"id":"nexus"','"id":"sovereign"',
    '"angle":0','"angle":72','"angle":144','"angle":216','"angle":288',
    '"body":"#9E6633"','"glow":"#FFCC40"','"w0":0.27','"w1":0.83'].every(s=>idx.includes(s))],
- ['index under 560kb single file (wallet modal+connected pill/dropdown+faucet+nav+inventory+fierce lion icons+composite weapon+relay hardening+downloads+embedded wallet drawer+desktop connect+explorer gateway wiring +FORGE testnet signing+fair fee model+rune etch/mint live)',Buffer.byteLength(idx)<560000],
+ ['index under 578kb single file (wallet modal+connected pill/dropdown+faucet+nav+inventory+fierce lion icons+composite weapon+relay hardening+downloads+embedded wallet drawer+desktop connect+explorer gateway wiring +FORGE testnet signing+fair fee model+rune etch/mint live)',Buffer.byteLength(idx)<578000],
  ['composite weapon right-hand alert simulation',idx.includes('Jaguar Blaze Blade')&&idx.includes('katordi.right_hand')&&idx.includes('data-lv="alert"')&&idx.includes('__katWeapon')&&idx.includes('NOT MINTED')&&idx.includes('counter-sweep')],
  ['armory modules per guardian rig shield passive',idx.includes('vision:resonance-sensors')&&idx.includes('interceptor:plasma-blasters')&&idx.includes('heavy-ordnance:micro-missiles')&&idx.includes('command:kinetic-shield-passive')&&idx.includes('Resonance Sensors')&&idx.includes('Kinetic Shield Projector')&&idx.includes('shield passive')&&idx.includes('drawModules')],
  ['armory tab read-only listener tight CSP',idx.includes('["armory","Armory"]')&&idx.includes('data-more-nav="armory"')&&idx.includes('id="armory-alert"')&&idx.includes('__katArmory')&&idx.includes('beacon-flare')&&idx.includes('RATE_LIMITED')&&idx.includes('EVENT_SCHEMA')&&/connect-src 'self'(?: https:\/\/[a-z0-9.-]+(?::\d+)?)?;/.test(idx)&&!/connect-src 'self' https:(?:\s|;)/.test(idx)&&idx.includes('No direct RPC, no sockets, no secrets')],
@@ -350,6 +350,7 @@ const checks=[
    &&/#inventory\{[^}]*position:fixed[^}]*inset:0[^}]*z-index:8700/.test(idx)
    &&/#inventory\[hidden\]\{display:none\}/.test(idx)
    &&idx.includes('__katInventory')&&idx.includes('READ_ONLY_NO_SIGNING')],
+ ['live mempool cubes',idx.includes('pollMempool')&&idx.includes('/api/mempool')&&idx.includes('NEXT BLOCK')&&idx.includes('Mempool empty')&&idx.includes('ancestor-feerate')],
  ['no doom scroll layout',idx.includes('overflow:hidden')&&idx.includes('.panel[hidden]')],
 ];
 let fail=0;for(const[n,ok]of checks){console.log((ok?'ok ':'FAIL ')+n);if(!ok)fail++}

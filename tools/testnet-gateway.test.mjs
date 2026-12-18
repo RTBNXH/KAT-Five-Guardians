@@ -470,3 +470,59 @@ test('inscriptions: synced gate 502 when indexer not synced', async () => {
     assert.equal((await r.json()).error, 'INDEXER_NOT_SYNCED');
   });
 });
+
+import { buildMempoolView } from './testnet-gateway.mjs';
+test('mempool view: buckets, projection, honest empty', () => {
+  const empty = buildMempoolView({}, { size: 0, bytes: 0 });
+  assert.equal(empty.total, 0);
+  assert.equal(empty.buckets.length, 0);
+  assert.equal(empty.projectedBlocks.length, 3);
+  assert.equal(empty.projectedBlocks[0].txCount, 0);
+  assert.equal(empty.feeRate, null);
+  const raw = {
+    ['a'.repeat(64)]: { vsize: 200, fees: { base: 0.00002, ancestor: 0.00002 },
+      ancestorsize: 200, ancestorcount: 1, descendantcount: 1, time: 1 },
+    ['b'.repeat(64)]: { vsize: 100, fees: { base: 0.000001, ancestor: 0.000001 },
+      ancestorsize: 100, ancestorcount: 1, descendantcount: 1, time: 2 },
+  };
+  const v = buildMempoolView(raw, { size: 2, bytes: 300, maxmempool: 33554432,
+    mempoolminfee: 0.00001, minrelaytxfee: 0.00001 });
+  assert.equal(v.txs[0].ancestorFeeRate, 10);
+  assert.equal(v.projectedBlocks[0].txCount, 2);
+  assert.equal(v.projectedBlocks[0].totalFeeSat, 2100);
+  assert.ok(v.buckets.some((b) => b.minFeeRate === 10 && b.txCount === 1));
+  assert.equal(v.mempoolMinFeeSatPerVb, 1);
+});
+
+test('explorer: blocks/txs/search + enriched block/tx detail', async () => {
+  await withGateway(async (base) => {
+    const blocks = await (await fetch(base + '/blocks?limit=10')).json();
+    assert.equal(blocks.blocks.length, 2);
+    assert.equal(blocks.blocks[0].height, 1);
+    assert.equal(blocks.blocks[0].confirmations, 1);
+    assert.equal(blocks.blocks[1].miner, ADDR);
+    const txs = await (await fetch(base + '/txs?limit=10')).json();
+    assert.equal(txs.txs[0].txid, TX1);
+    assert.equal(txs.txs[0].feeSat, 100000); // 12.375 - 5 - 7.374
+    const block = await (await fetch(base + '/block/1')).json();
+    assert.equal(block.block.totalFeesSat, 100000);
+    assert.equal(block.block.txs.length, 1);
+    assert.equal(block.block.previousblockhash, HASH0);
+    const tx = await (await fetch(base + '/tx/' + TX1)).json();
+    assert.equal(tx.tx.feeSat, 100000);
+    assert.equal(tx.tx.totalInSat, 1237500000);
+    assert.equal(tx.tx.vin[0].address, ADDR);
+    assert.equal(tx.tx.vin[0].valueSat, 1237500000);
+    assert.equal(tx.tx.confirmations, 1);
+    const sH = await (await fetch(base + '/search/1')).json();
+    assert.equal(sH.kind, 'block');
+    const sTx = await (await fetch(base + '/search/' + TX1)).json();
+    assert.equal(sTx.kind, 'tx');
+    const sHash = await (await fetch(base + '/search/' + HASH0)).json();
+    assert.equal(sHash.kind, 'block');
+    assert.equal((await fetch(base + '/search/' + '9'.repeat(64))).status, 404);
+    assert.equal((await fetch(base + '/search/hello!')).status, 400);
+    const lim = await (await fetch(base + '/blocks?limit=999')).json();
+    assert.ok(lim.blocks.length <= 50);
+  });
+});

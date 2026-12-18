@@ -3521,83 +3521,182 @@ function unreachable(label,q){
  return head(label)+"Gateway unreachable \\u2014 the configured "+
   "gateway did not answer (node or tunnel may be down).\\nQuery: "+
   q+"\\nNo result is invented.";}
-function blockText(label,b){
- var lines=[head(label)+"Block found",
-  "Height: "+num(b.height),"Hash: "+str(b.hash),
-  "Confirmations: "+num(b.confirmations),
-  "Transactions: "+num(b.nTx)];
- if(typeof b.time==="number"&&isFinite(b.time))
-  lines.push("Time: "+new Date(b.time*1000).toISOString());
- if(b.previousblockhash)lines.push("Previous: "+str(b.previousblockhash));
- if(Array.isArray(b.txids)&&b.txids.length){
-  lines.push("Txids:");
-  b.txids.slice(0,10).forEach(function(t){lines.push("  "+str(t));});
-  if(b.txids.length>10)
-   lines.push("  \\u2026and "+(b.txids.length-10)+" more");}
- return lines.join("\\n");}
-function txText(label,t){
- var lines=[head(label)+"Transaction found",
-  "Txid: "+str(t.txid),"Height: "+num(t.height),
-  "Block: "+str(t.blockHash),
-  "Confirmations: "+num(t.confirmations),
-  "Coinbase: "+(t.coinbase?"yes":"no"),
-  "Inputs: "+(Array.isArray(t.vin)?t.vin.length:"UNKNOWN"),
-  "Outputs:"];
- if(Array.isArray(t.vout))t.vout.slice(0,20).forEach(function(o){
-  lines.push("  #"+num(o.n)+" "+num(o.valueSat)+" sat -> "+
-   str(o.address)+(o.type?" ("+str(o.type)+")":""));});
- return lines.join("\\n");}
-function addressText(label,d){
- var lines=[head(label)+"Address",
-  "Address: "+str(d.address),
-  "Balance: "+num(d.balanceSat)+" sat ("+num(d.balanceKat)+" KAT)",
-  "Spendable: "+num(d.spendableSat)+" sat",
-  "UTXOs: "+num(d.utxoCount),
-  "Indexer height: "+num(d.indexerHeight)];
- if(d.found===false)
-  lines.push("No UTXOs for this address on this chain.");
- if(Array.isArray(d.utxos)&&d.utxos.length){
-  lines.push("UTXO list:");
-  d.utxos.slice(0,10).forEach(function(x){
-   lines.push("  "+str(x.txid)+":"+num(x.vout)+" "+
-    num(x.valueSat)+" sat @ height "+num(x.height)+
-    " ("+num(x.confirmations)+" conf)");});
-  if(d.utxosTruncated)lines.push("  \\u2026list truncated by gateway");}
- return lines.join("\\n");}
+function katS(sat){return typeof sat==="number"&&isFinite(sat)?
+ (sat/1e8).toFixed(8)+" KAT ("+sat+" sat)":"UNKNOWN";}
+function when(t){return typeof t==="number"&&isFinite(t)?
+ new Date(t*1000).toLocaleString():"UNKNOWN";}
+function ago(t){if(typeof t!=="number"||!isFinite(t))return "";
+ var s=Math.max(0,Math.floor(Date.now()/1000)-t);
+ return s<90?s+"s ago":s<5400?Math.round(s/60)+"m ago":
+  s<172800?Math.round(s/3600)+"h ago":Math.round(s/86400)+"d ago";}
+function el(tag,cls,text){var e=document.createElement(tag);
+ if(cls)e.className=cls;if(text!==undefined)e.textContent=text;return e;}
+var detailOut=null,detailLabel="Explorer";
+function navBtn(text,q,title){var b=el("button","ex-nav",text);
+ b.type="button";if(title)b.title=title;
+ b.style.cssText="background:none;border:none;color:#7ee2a8;cursor:pointer;padding:0;font:inherit;text-align:left;overflow-wrap:anywhere";
+ b.addEventListener("click",function(){
+  if(detailOut)lookup(q,detailOut,detailLabel);});
+ return b;}
+function row(parent,label,value,q){
+ var r=el("div");r.style.cssText=
+  "display:flex;gap:10px;padding:5px 0;border-bottom:1px solid rgba(255,255,255,.07);flex-wrap:wrap";
+ var l=el("span",null,label);
+ l.style.cssText="min-width:130px;color:#9fb3c8;font-size:12px;text-transform:uppercase;letter-spacing:.04em";
+ r.appendChild(l);
+ if(q)r.appendChild(navBtn(String(value),q,String(value)));
+ else{var v=el("span",null,String(value));
+  v.style.cssText="overflow-wrap:anywhere";r.appendChild(v);}
+ parent.appendChild(r);}
+function card(out,label,title){
+ detailOut=out;detailLabel=label;out.textContent="";
+ var h=el("div",null,head(label)+title);
+ h.style.cssText="font-weight:700;margin-bottom:6px;white-space:pre-line";
+ out.appendChild(h);return out;}
+function ioList(out,title,items,render){
+ if(!items||!items.length)return;
+ var h=el("div",null,title+" ("+items.length+")");
+ h.style.cssText="font-weight:700;margin:10px 0 4px";out.appendChild(h);
+ items.slice(0,50).forEach(function(it){render(it);});
+ if(items.length>50)out.appendChild(el("div",null,
+  "\u2026and "+(items.length-50)+" more"));}
+function renderBlock(out,label,b){
+ card(out,label,"Block found \u2014 height "+num(b.height));
+ row(out,"Height",num(b.height));
+ row(out,"Hash",str(b.hash));
+ row(out,"Confirmations",num(b.confirmations));
+ row(out,"Time",when(b.time)+" ("+ago(b.time)+")");
+ row(out,"Transactions",num(b.nTx));
+ row(out,"Size / weight",num(b.size)+" B / "+num(b.weight)+" WU");
+ row(out,"Miner",str(b.miner),b.miner||null);
+ row(out,"Coinbase reward",katS(b.coinbaseOutSat));
+ row(out,"Total fees",katS(b.totalFeesSat));
+ row(out,"Subsidy",katS(b.subsidySat));
+ if(b.previousblockhash)row(out,"Previous block",
+  short(b.previousblockhash),b.previousblockhash);
+ if(b.nextblockhash)row(out,"Next block",
+  short(b.nextblockhash),b.nextblockhash);
+ var txs=Array.isArray(b.txs)?b.txs:[];
+ ioList(out,"Transactions in block",txs,function(t){
+  var r=el("div");r.style.cssText=
+   "padding:5px 0;border-bottom:1px solid rgba(255,255,255,.07);overflow-wrap:anywhere";
+  r.appendChild(navBtn(short(str(t.txid)),t.txid,t.txid));
+  r.appendChild(el("span",null,(t.coinbase?" coinbase":"")+
+   " \u00b7 out "+katS(t.totalOutSat)+
+   (t.coinbase?"":" \u00b7 fee "+katS(t.feeSat)+
+    " \u00b7 "+num(t.feeRateSatPerVb)+" sat/vB")+
+   " \u00b7 "+num(t.vsize)+" vB"));
+  out.appendChild(r);});
+ if(!txs.length&&Array.isArray(b.txids))
+  ioList(out,"Txids",b.txids,function(t){
+   var r=el("div");r.appendChild(navBtn(str(t),t,t));
+   out.appendChild(r);});}
+function renderTx(out,label,t){
+ card(out,label,"Transaction found \u2014 "+
+  (t.inMempool?"in mempool, 0 confirmations":
+   num(t.confirmations)+" confirmations"));
+ row(out,"Txid",str(t.txid));
+ row(out,"Status",t.inMempool?"Unconfirmed (mempool)":
+  "Confirmed at height "+num(t.height),
+  t.inMempool?null:(typeof t.height==="number"?String(t.height):null));
+ if(t.blockHash)row(out,"Block",short(t.blockHash),t.blockHash);
+ row(out,"Time",when(t.blockTime||t.mempoolTime));
+ row(out,"Coinbase",t.coinbase?"yes":"no");
+ row(out,"Size / vsize",num(t.size)+" B / "+num(t.vsize)+" vB");
+ row(out,"Total in",katS(t.totalInSat));
+ row(out,"Total out",katS(t.totalOutSat));
+ if(!t.coinbase){row(out,"Fee",katS(t.feeSat));
+  row(out,"Fee rate",num(t.feeRateSatPerVb)+" sat/vB");}
+ ioList(out,"Inputs",Array.isArray(t.vin)?t.vin:[],function(v){
+  var r=el("div");r.style.cssText=
+   "padding:5px 0;border-bottom:1px solid rgba(255,255,255,.07);overflow-wrap:anywhere";
+  if(v.coinbase)r.appendChild(el("span",null,"Coinbase (new KAT)"));
+  else{r.appendChild(navBtn(short(str(v.address||v.txid)),
+    v.address||v.txid,v.address||v.txid));
+   r.appendChild(el("span",null," \u00b7 "+katS(v.valueSat)+
+    " \u00b7 from "));r.appendChild(navBtn(short(str(v.txid))+":"+
+    num(v.vout),v.txid,v.txid));}
+  out.appendChild(r);});
+ ioList(out,"Outputs",Array.isArray(t.vout)?t.vout:[],function(o){
+  var r=el("div");r.style.cssText=
+   "padding:5px 0;border-bottom:1px solid rgba(255,255,255,.07);overflow-wrap:anywhere";
+  r.appendChild(el("span",null,"#"+num(o.n)+" "));
+  if(o.address)r.appendChild(navBtn(short(o.address),o.address,o.address));
+  else r.appendChild(el("span",null,str(o.type)));
+  r.appendChild(el("span",null," \u00b7 "+katS(o.valueSat)+
+   (o.type?" \u00b7 "+o.type:"")+(o.spent?" \u00b7 spent":"")));
+  out.appendChild(r);});}
+function renderAddress(out,label,d){
+ card(out,label,"Address found");
+ row(out,"Address",str(d.address));
+ row(out,"Balance",katS(d.balanceSat));
+ row(out,"Spendable",katS(d.spendableSat));
+ row(out,"UTXOs",num(d.utxoCount));
+ row(out,"Inscriptions",num(d.inscriptionCount));
+ row(out,"Runes held",Array.isArray(d.runeBalances)?
+  d.runeBalances.length:"UNKNOWN");
+ row(out,"Indexer height",num(d.indexerHeight));
+ if(d.found===false)out.appendChild(el("div",null,
+  "No UTXOs for this address on this chain yet."));
+ ioList(out,"UTXOs",Array.isArray(d.utxos)?d.utxos:[],function(x){
+  var r=el("div");r.style.cssText=
+   "padding:5px 0;border-bottom:1px solid rgba(255,255,255,.07);overflow-wrap:anywhere";
+  r.appendChild(navBtn(short(str(x.txid))+":"+num(x.vout),x.txid,x.txid));
+  r.appendChild(el("span",null," \u00b7 "+katS(x.valueSat)+
+   " @ height "+num(x.height)+" ("+num(x.confirmations)+" conf)"+
+   (x.protected?" \u00b7 protected asset":"")));
+  out.appendChild(r);});
+ ioList(out,"Activity",Array.isArray(d.activity)?d.activity:[],
+  function(a){
+  var r=el("div");r.style.cssText=
+   "padding:5px 0;border-bottom:1px solid rgba(255,255,255,.07);overflow-wrap:anywhere";
+  r.appendChild(el("span",null,str(a.type)+" \u00b7 h"+num(a.height)+
+   " \u00b7 "+katS(a.amountSat)+" \u00b7 "));
+  if(a.txid)r.appendChild(navBtn(short(a.txid),a.txid,a.txid));
+  out.appendChild(r);});}
+function classify2(q){
+ if(/^[0-9a-fA-F]{64}i\d{1,6}$/.test(q))
+  return{kind:"inscription",value:q.toLowerCase()};
+ return classify(q);}
 function lookup(q,out,label){
  if(!gw||!out||!q)return false;
- var c=classify(q);
+ var c=classify2(q);
  if(c.kind==="invalid"){
   out.textContent=head(label)+"Unrecognized query: "+q+
-   "\\nEnter a block height (digits), a 64-hex block hash or "+
-   "txid, or a tkat1\\u2026 testnet address. No lookup was sent.";
+   "\nEnter a block height (digits), a 64-hex block hash or "+
+   "txid, an inscription id, or a tkat1\u2026 testnet address. No lookup was sent.";
   return true;}
- out.textContent=label+" lookup: searching gateway\\u2026";
- var done=function(text){out.textContent=text;};
- var fail=function(){done(unreachable(label,q));};
- if(c.kind==="height"){
-  get("/block/"+c.value).then(function(res){
-   if(res.status===200&&res.data&&res.data.block)
-    done(blockText(label,res.data.block));
-   else done(errText(label,q,res));}).catch(fail);
- }else if(c.kind==="address"){
-  get("/address/"+encodeURIComponent(c.value)).then(function(res){
-   if(res.status===200&&res.data){
-    var note=c.value.indexOf("kat1")===0?
-     "\\nNote: kat1 is mainnet-style; this gateway serves the "+
-     "testnet chain (tkat1), so this result is for that chain only.":"";
-    done(addressText(label,res.data)+note);}
-   else done(errText(label,q,res));}).catch(fail);
- }else{
-  get("/tx/"+c.value).then(function(res){
-   if(res.status===200&&res.data&&res.data.tx){
-    done(txText(label,res.data.tx));return null;}
-   if(res.status!==404){done(errText(label,q,res));return null;}
+ out.textContent=label+" lookup: searching gateway\u2026";
+ var fail=function(){out.textContent=unreachable(label,q);};
+ var path=c.kind==="height"?"/block/"+c.value:
+  c.kind==="address"?"/address/"+encodeURIComponent(c.value):
+  c.kind==="inscription"?"/inscription/"+c.value:"/tx/"+c.value;
+ get(path).then(function(res){
+  if(res.status===200&&res.data){
+   if(c.kind==="height"&&res.data.block)
+    return renderBlock(out,label,res.data.block);
+   if(c.kind==="address"){
+    renderAddress(out,label,res.data);
+    if(c.value.indexOf("kat1")===0)out.appendChild(el("div",null,
+     "Note: kat1 is mainnet-style; this gateway serves testnet (tkat1)."));
+    return;}
+   if(c.kind==="inscription"&&res.data.inscription){
+    var i=res.data.inscription;
+    card(out,label,"Inscription found");
+    row(out,"ID",str(i.id));row(out,"Number",num(i.number));
+    row(out,"Owner",str(i.owner),i.owner||null);
+    row(out,"Height",num(i.height),
+     typeof i.height==="number"?String(i.height):null);
+    row(out,"Content type",str(i.contentType));
+    row(out,"Size",num(i.size)+" B");return;}
+   if(res.data.tx)return renderTx(out,label,res.data.tx);}
+  if(c.kind==="hex"&&res.status===404){
    return get("/block/"+c.value).then(function(res2){
     if(res2.status===200&&res2.data&&res2.data.block)
-     done(blockText(label,res2.data.block));
-    else done(errText(label,q,res2));});
-  }).catch(fail);}
+     renderBlock(out,label,res2.data.block);
+    else out.textContent=errText(label,q,res2);});}
+  out.textContent=errText(label,q,res);
+ }).catch(fail);
  return true;}
 window.__katGateway={configured:!!gw,classify:classify,lookup:lookup,
  identity:function(){return identity;}};
@@ -3986,6 +4085,191 @@ function pollStatus(){
    "If this persists, the desktop app/tunnel is down or its "+
    "public link changed.";
   setTimeout(pollStatus,15000);});}
+/* Live mempool cubes: fee-band buckets + projected blocks from
+   gateway /api/mempool (ancestor feerate, CPFP-aware). Honest
+   empty/offline states; textContent only for gateway data. */
+var mpPanel=document.getElementById("panel-mempool");
+function mpEl(tag,cls,text){var e=document.createElement(tag);
+ if(cls)e.className=cls;if(text!==undefined)e.textContent=text;return e;}
+function fmtRate(r){return typeof r==="number"&&isFinite(r)?
+ (r>=100?Math.round(r):Math.round(r*10)/10):"UNKNOWN";}
+function drawCubes(cv,buckets,next){
+ var dpr=window.devicePixelRatio||1;
+ var w=cv.clientWidth||320,h=210;
+ cv.width=w*dpr;cv.height=h*dpr;
+ var x=cv.getContext("2d");x.scale(dpr,dpr);x.clearRect(0,0,w,h);
+ x.fillStyle="#0b1220";x.fillRect(0,0,w,h);
+ var items=buckets.map(function(b){return{label:(b.maxFeeRate===null?
+   b.minFeeRate+"+":b.minFeeRate+"-"+b.maxFeeRate)+" sat/vB",
+  sub:b.txCount+" tx \\u00b7 "+b.totalVsize+" vB",v:b.totalVsize,
+  rate:b.minFeeRate};});
+ if(next)items.push({label:"NEXT BLOCK",sub:next.txCount+" tx \\u00b7 "+
+  next.fillPct+"% full",v:Math.max(next.totalVsize,1),rate:999,next:true});
+ if(!items.length){x.fillStyle="#9fb3c8";x.font="14px system-ui";
+  x.textAlign="center";x.fillText("Mempool empty \\u2014 no cubes",w/2,h/2);
+  x.font="12px system-ui";
+  x.fillText("Unconfirmed txs will stack here by fee rate",w/2,h/2+20);return;}
+ var maxV=Math.max.apply(null,items.map(function(i){return i.v;}));
+ var slot=w/items.length,bw=Math.min(74,slot*0.58),depth=14,base=h-42;
+ items.forEach(function(it,i){
+  var bh=26+Math.sqrt(it.v/maxV)*108;
+  var cx=slot*i+slot/2-bw/2,top=base-bh;
+  var hue=it.next?45:Math.max(0,140-Math.min(it.rate,50)*2.8);
+  x.fillStyle="hsl("+hue+",75%,"+(it.next?32:30)+"%)";
+  x.fillRect(cx,top,bw,bh);
+  x.fillStyle="hsl("+hue+",85%,48%)";
+  x.beginPath();x.moveTo(cx,top);x.lineTo(cx+depth,top-depth);
+  x.lineTo(cx+bw+depth,top-depth);x.lineTo(cx+bw,top);x.closePath();x.fill();
+  x.fillStyle="hsl("+hue+",70%,20%)";
+  x.beginPath();x.moveTo(cx+bw,top);x.lineTo(cx+bw+depth,top-depth);
+  x.lineTo(cx+bw+depth,base-depth);x.lineTo(cx+bw,base);x.closePath();x.fill();
+  x.strokeStyle="rgba(255,255,255,.35)";x.strokeRect(cx,top,bw,bh);
+  x.fillStyle="#fff";x.textAlign="center";x.font="bold 11px system-ui";
+  x.fillText(it.label,slot*i+slot/2,base+16);
+  x.fillStyle="#9fb3c8";x.font="10px system-ui";
+  x.fillText(it.sub,slot*i+slot/2,base+30);});
+ x.fillStyle="#9fb3c8";x.font="10px system-ui";x.textAlign="left";
+ x.fillText("low fee \\u2192",6,14);x.textAlign="right";
+ x.fillText("\\u2192 high fee / next block",w-6,14);}
+function renderMempool(d){
+ if(!mpPanel)return;
+ var net=mpPanel.querySelector(".mp-net");
+ if(net)net.textContent="KAT \\u00b7 TESTNET LIVE";
+ var src=document.getElementById("mp-source");
+ var cubes=mpPanel.querySelector(".mp-cubes");
+ var wrap=document.getElementById("mp-live");
+ if(!wrap&&cubes){wrap=mpEl("div");wrap.id="mp-live";
+  cubes.parentNode.insertBefore(wrap,cubes);}
+ if(!wrap)return;
+ wrap.textContent="";
+ if(!d){if(src)src.textContent="Data source: gateway unreachable \\u2014 mempool UNKNOWN, nothing invented.";
+  wrap.appendChild(mpEl("p","mp-note","Mempool UNKNOWN \\u2014 gateway offline. Retrying\\u2026"));
+  if(cubes)cubes.style.display="none";return;}
+ if(src)src.textContent="Live KAT testnet mempool from the anchor node \\u00b7 "+
+  num(d.total)+" unconfirmed tx \\u00b7 "+num(d.totalVsize)+" vB \\u00b7 min relay "+
+  fmtRate(d.minRelayFeeSatPerVb)+" sat/vB \\u00b7 updates every 15s. Each node has its own mempool.";
+ var cv=document.createElement("canvas");
+ cv.style.cssText="width:100%;height:210px;display:block;border-radius:10px";
+ cv.setAttribute("aria-label","Mempool fee-band cubes");
+ wrap.appendChild(cv);
+ var buckets=Array.isArray(d.buckets)?d.buckets:[];
+ var blocks=Array.isArray(d.projectedBlocks)?d.projectedBlocks:[];
+ drawCubes(cv,buckets,blocks[0]&&blocks[0].txCount?blocks[0]:null);
+ if(cubes){cubes.style.display="";cubes.textContent="";
+  blocks.slice(0,3).forEach(function(b){
+   var c=mpEl("div","cube"+(b.txCount?"":" dim"));
+   c.appendChild(mpEl("div","fee",b.txCount?
+    "~"+fmtRate(b.medianFeeRate)+" sat/vB":"empty"));
+   c.appendChild(mpEl("div","range",b.txCount?
+    fmtRate(b.minFeeRate)+" \\u2013 "+fmtRate(b.maxFeeRate)+" sat/vB":"no txs projected"));
+   c.appendChild(mpEl("div","total",(b.totalFeeSat/1e8).toFixed(8)+" KAT fees"));
+   c.appendChild(mpEl("div","txs",b.txCount+" transactions \\u00b7 "+b.totalVsize+" vB"));
+   c.appendChild(mpEl("div","eta",b.label+" \\u00b7 "+b.fillPct+"% full"));
+   cubes.appendChild(c);});}
+ var note=mpPanel.querySelector(".mp-note");
+ if(note)note.textContent=d.total===0?
+  "Mempool is empty right now \\u2014 honest empty. Send a tx, etch, inscribe or claim the faucet and watch it stack by fee rate before the next block.":
+  "Projected blocks fill 1,000,000 vB in ancestor-feerate order (CPFP-aware), like a miner picking highest fee first."+
+  (d.truncated?" Tx list truncated to highest-feerate 500.":"");
+ var fees=mpPanel.querySelector(".mp-fees");
+ if(fees&&d.feeRate){fees.textContent="";
+  [["Low",d.feeRate.min],["Medium",d.feeRate.median],["High",d.feeRate.max]]
+  .forEach(function(p){var cell=mpEl("div");
+   var b=mpEl("b",null,fmtRate(p[1]));cell.appendChild(b);
+   cell.appendChild(mpEl("small",null," sat/vB"));
+   cell.appendChild(mpEl("span","u",p[0]+" \\u00b7 live mempool"));
+   fees.appendChild(cell);});}
+ if(Array.isArray(d.txs)&&d.txs.length){
+  wrap.appendChild(mpEl("div","mp-h","UNCONFIRMED TRANSACTIONS \\u00b7 HIGHEST FEE FIRST"));
+  var list=mpEl("div","mp-card");
+  d.txs.slice(0,20).forEach(function(t){
+   var row=mpEl("div",null,fmtRate(t.ancestorFeeRate)+" sat/vB \\u00b7 "+
+    num(t.vsize)+" vB \\u00b7 "+num(t.feeSat)+" sat fee \\u00b7 "+short(str(t.txid))+
+    (t.depends?" \\u00b7 depends on "+t.depends:""));
+   row.style.cssText="padding:6px 2px;border-bottom:1px solid rgba(255,255,255,.08);font-size:13px;overflow-wrap:anywhere";
+   list.appendChild(row);});
+  wrap.appendChild(list);}}
+function pollMempool(){
+ get("/api/mempool").then(function(res){
+  renderMempool(res.status===200&&res.data&&res.data.ok?res.data:null);
+ }).catch(function(){renderMempool(null);})
+ .then(function(){setTimeout(pollMempool,15000);});}
+/* Latest blocks + txs + mempool summary (Bitcoin-explorer
+   style), live from gateway, click-through to detail. */
+var exLive=null;
+var exParent=statusEl&&(statusEl.parentNode||
+ (anchor&&anchor.parentNode));
+if(exParent&&document.createElement){
+ exLive=document.createElement("div");exLive.className="out";
+ exLive.id="ex-live-lists";exLive.style.marginTop="12px";
+ exLive.textContent="Latest blocks / transactions: loading\u2026";
+ exParent.insertBefore(exLive,statusEl.nextSibling);}
+function exSection(title){
+ var h=el("div",null,title);
+ h.style.cssText="font-weight:700;margin:12px 0 4px";return h;}
+function exRow(){var r=el("div");r.style.cssText=
+ "padding:5px 0;border-bottom:1px solid rgba(255,255,255,.07);overflow-wrap:anywhere";
+ return r;}
+function renderLatest(blocks,txs,mp){
+ if(!exLive)return;exLive.textContent="";
+ detailOut=document.getElementById("ex-search-out")||detailOut;
+ detailLabel="Explorer";
+ exLive.appendChild(exSection("MEMPOOL"));
+ var mr=exRow();
+ if(mp&&mp.ok){mr.appendChild(el("span",null,
+  num(mp.total)+" unconfirmed tx \u00b7 "+num(mp.totalVsize)+
+  " vB \u00b7 fees "+katS(mp.totalFeeSat)+
+  (mp.feeRate?" \u00b7 "+num(mp.feeRate.min)+"\u2013"+
+   num(mp.feeRate.max)+" sat/vB":"")+
+  " \u00b7 see Mempool tab for cubes"));}
+ else mr.appendChild(el("span",null,"Mempool UNKNOWN \u2014 gateway offline."));
+ exLive.appendChild(mr);
+ if(mp&&Array.isArray(mp.txs))mp.txs.slice(0,5).forEach(function(t){
+  var r=exRow();r.appendChild(navBtn(short(str(t.txid)),t.txid,t.txid));
+  r.appendChild(el("span",null," unconfirmed \u00b7 "+
+   num(t.ancestorFeeRate)+" sat/vB \u00b7 "+num(t.vsize)+" vB"));
+  exLive.appendChild(r);});
+ exLive.appendChild(exSection("LATEST BLOCKS"));
+ if(!blocks)exLive.appendChild(el("div",null,
+  "Latest blocks UNKNOWN \u2014 gateway offline."));
+ else if(!blocks.length)exLive.appendChild(el("div",null,"No blocks yet."));
+ else blocks.forEach(function(b){
+  var r=exRow();
+  r.appendChild(navBtn("#"+num(b.height),String(b.height),
+   str(b.hash)));
+  r.appendChild(el("span",null," \u00b7 "+ago(b.time)+
+   " \u00b7 "+num(b.nTx)+" tx \u00b7 "+num(b.size)+" B \u00b7 fees "+
+   katS(b.totalFeesSat)+" \u00b7 miner "));
+  if(b.miner)r.appendChild(navBtn(short(b.miner),b.miner,b.miner));
+  else r.appendChild(el("span",null,"UNKNOWN"));
+  exLive.appendChild(r);});
+ exLive.appendChild(exSection("LATEST TRANSACTIONS"));
+ if(!txs)exLive.appendChild(el("div",null,
+  "Latest transactions UNKNOWN \u2014 gateway offline."));
+ else if(!txs.length)exLive.appendChild(el("div",null,"No transactions yet."));
+ else txs.forEach(function(t){
+  var r=exRow();r.appendChild(navBtn(short(str(t.txid)),t.txid,t.txid));
+  r.appendChild(el("span",null," \u00b7 h"+num(t.height)+
+   (t.coinbase?" coinbase":"")+" \u00b7 out "+katS(t.totalOutSat)+
+   (t.coinbase?"":" \u00b7 fee "+num(t.feeRateSatPerVb)+" sat/vB")+
+   " \u00b7 "+num(t.confirmations)+" conf"));
+  exLive.appendChild(r);});}
+function pollExplorer(){
+ if(!exLive)return;
+ Promise.all([
+  get("/blocks?limit=10").then(function(r){
+   return r.status===200&&r.data&&Array.isArray(r.data.blocks)?
+    r.data.blocks:null;}).catch(function(){return null;}),
+  get("/txs?limit=10").then(function(r){
+   return r.status===200&&r.data&&Array.isArray(r.data.txs)?
+    r.data.txs:null;}).catch(function(){return null;}),
+  get("/api/mempool").then(function(r){
+   return r.status===200&&r.data&&r.data.ok?r.data:null;})
+   .catch(function(){return null;})
+ ]).then(function(a){renderLatest(a[0],a[1],a[2]);})
+ .then(function(){setTimeout(pollExplorer,15000);});}
+pollExplorer();
+pollMempool();
 pollStatus();
 })();
 `;
@@ -4502,8 +4786,8 @@ if (/<iframe[\s>]/.test(html) || html.includes('srcdoc=')) {
   throw new Error('iframe/srcdoc still present after native viewer splice; refusing to write');
 }
 const bytes = Buffer.byteLength(html);
-if (bytes >= 560000) {
-  throw new Error(`index.html ${bytes} B exceeds 493 KB single-file target (wallet modal+connected pill/dropdown+faucet+nav+inventory+fierce lion icons ~45 KB base64+composite weapon scene+armory tab+armory modules/shield+relay client hardening+downloads section+embedded wallet drawer+desktop connect+explorer gateway wiring; raised 378->388 KB 2026-12-16 for explorer/mempool gateway lookup + live status, portal was at 377,992 B; raised 388->404 KB 2026-12-17 for six-chain RTBNXH Gallery (32 on-chain links) + home faucet/gallery strip, portal was at 387,503 B; raised 404->420 KB 2026-12-17 for FORGE testnet signing workflow (prepare/wallet approval/broadcast/confirmation polling), portal was at 402,909 B; raised 420->430 KB 2026-12-17 for FORGE fair size-based fee model (tier UI + vB breakdown, src/forge-fees.js embedded), portal was at 419,686 B; raised 430->435 KB 2026-12-17 for FORGE real commit/reveal portal flow (payload packet, commit poll, reveal sign/broadcast/poll, resume), portal was at 426,928 B before fee-model embed; raised 435->437 KB 2026-12-17 for locked FORGE service fee 0.05 KAT/KB + etch 25 flat, portal 435,743 B; raised 437->455 KB 2026-12-17 for FORGE rune etch/mint live (runestone encoder, etch/mint forms, coin selection, indexer lookup/read-back), portal 452,231 B; raised 455->480 KB 2026-12-17 for wallet portfolio profile + ephemeral web wallet + Send, src/web-wallet.js embedded; raised 480->482 KB 2026-12-18 for Home live gateway stats, portal 480,816 B; raised 482->489 KB 2026-12-18 for rich wallet portfolio drawer (etchedRunes + balances, assets counts, activity types, 15s auto-refresh, UNKNOWN offline), portal 485,107 B; raised 487->489 KB 2026-12-18 for live Runes/Inscriptions pages, portal 487,720 B; raised 489->493 KB 2026-12-18 for live Latest Inscriptions tiles from gateway /inscriptions + img-src gateway origin + faucet internal-retry wording, portal 491,797 B; raised 493->506 KB 2026-12-18 for KAT Markets UI (live /markets/listings, list/buy/cancel fail-closed wallet gap, src/markets-ui.js embedded), portal was 491,797 B; raised 506->516 KB 2026-12-18 for markets reconciliation (real signMarketPsbt list/buy/cancel construction: dummy+payment coin selection, runestone, broadcast, src/markets-ui.js), portal was 504,489 B; raised 516->524 KB 2026-12-18 for live inscription number/ID tiles + detail and latest-first Runes rows/tiles with etching txid/mints/supply, portal was 514,105 B; raised 524->560 KB 2026-12-18 for built-in web wallet create/import/unlock (BIP39 wordlist + encrypted vault + FORGE packet signing in src/web-wallet.js)); refusing to write`);
+if (bytes >= 578000) {
+  throw new Error(`index.html ${bytes} B exceeds 493 KB single-file target (wallet modal+connected pill/dropdown+faucet+nav+inventory+fierce lion icons ~45 KB base64+composite weapon scene+armory tab+armory modules/shield+relay client hardening+downloads section+embedded wallet drawer+desktop connect+explorer gateway wiring; raised 378->388 KB 2026-12-16 for explorer/mempool gateway lookup + live status, portal was at 377,992 B; raised 388->404 KB 2026-12-17 for six-chain RTBNXH Gallery (32 on-chain links) + home faucet/gallery strip, portal was at 387,503 B; raised 404->420 KB 2026-12-17 for FORGE testnet signing workflow (prepare/wallet approval/broadcast/confirmation polling), portal was at 402,909 B; raised 420->430 KB 2026-12-17 for FORGE fair size-based fee model (tier UI + vB breakdown, src/forge-fees.js embedded), portal was at 419,686 B; raised 430->435 KB 2026-12-17 for FORGE real commit/reveal portal flow (payload packet, commit poll, reveal sign/broadcast/poll, resume), portal was at 426,928 B before fee-model embed; raised 435->437 KB 2026-12-17 for locked FORGE service fee 0.05 KAT/KB + etch 25 flat, portal 435,743 B; raised 437->455 KB 2026-12-17 for FORGE rune etch/mint live (runestone encoder, etch/mint forms, coin selection, indexer lookup/read-back), portal 452,231 B; raised 455->480 KB 2026-12-17 for wallet portfolio profile + ephemeral web wallet + Send, src/web-wallet.js embedded; raised 480->482 KB 2026-12-18 for Home live gateway stats, portal 480,816 B; raised 482->489 KB 2026-12-18 for rich wallet portfolio drawer (etchedRunes + balances, assets counts, activity types, 15s auto-refresh, UNKNOWN offline), portal 485,107 B; raised 487->489 KB 2026-12-18 for live Runes/Inscriptions pages, portal 487,720 B; raised 489->493 KB 2026-12-18 for live Latest Inscriptions tiles from gateway /inscriptions + img-src gateway origin + faucet internal-retry wording, portal 491,797 B; raised 493->506 KB 2026-12-18 for KAT Markets UI (live /markets/listings, list/buy/cancel fail-closed wallet gap, src/markets-ui.js embedded), portal was 491,797 B; raised 506->516 KB 2026-12-18 for markets reconciliation (real signMarketPsbt list/buy/cancel construction: dummy+payment coin selection, runestone, broadcast, src/markets-ui.js), portal was 504,489 B; raised 516->524 KB 2026-12-18 for live inscription number/ID tiles + detail and latest-first Runes rows/tiles with etching txid/mints/supply, portal was 514,105 B; raised 524->560 KB 2026-12-18 for built-in web wallet create/import/unlock (BIP39 wordlist + encrypted vault + FORGE packet signing in src/web-wallet.js); raised 560->578 KB 2026-12-18 for Bitcoin-style explorer (search/detail/latest blocks+txs/mempool in explorer gateway JS), portal was 559,253 B); refusing to write`);
 }
 writeFileSync(indexPath, html);
 /* Lite copy is byte-identical: the single file IS the portal. */

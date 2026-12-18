@@ -67,8 +67,17 @@
  *  /health            liveness + indexer height + rpc reachability
  *  /status            chain, height, best hash, peers, mempool,
  *                     indexer state, honest environment label
- *  /block/<height|hash>
- *  /tx/<txid>         confirmed (indexer) or mempool (RPC,
+ *  /block/<height|hash>  detail: confirmations, miner, fees,
+ *                     subsidy, prev/next, tx summaries[]
+ *  /blocks?limit=N    latest blocks (max 50)
+ *  /txs?limit=N       latest confirmed txs (max 50)
+ *  /search/<q>        height | txid | block hash | address |
+ *                     inscription id -> {kind, ...detail}
+ *  /api/mempool       fee-band buckets + projected blocks +
+ *                     unconfirmed tx list (mempool cubes)
+ *  /tx/<txid>         confirmed (indexer: inputs w/ prevout
+ *                     address+value, fee, fee rate, size/vsize)
+ *                     or mempool (RPC + getmempoolentry fee,
  *                     confirmations 0) — confirmation polling
  *  /address/<address> balance (sat + KAT), UTXOs, inscriptions,
  *                     runeBalances, etchedRunes (runes etched by
@@ -150,7 +159,8 @@ const LOOPBACK_HOSTS = new Set(['127.0.0.1', 'localhost', '::1', '[::1]']);
 const RPC_READ_METHODS = new Set([
   'getblockchaininfo', 'getblockcount', 'getbestblockhash',
   'getblockhash', 'getblock', 'getrawtransaction',
-  'getmempoolinfo', 'getnetworkinfo', 'estimatesmartfee',
+  'getmempoolinfo', 'getrawmempool', 'getmempoolentry',
+  'getnetworkinfo', 'estimatesmartfee',
 ]);
 // The single write method, reachable only from the broadcast route
 // after its Origin/chain/rate gates. Never exposed as raw RPC.
@@ -203,6 +213,109 @@ function rpcAuthHeader(cfg) {
       .toString('base64');
   }
   return null;
+}
+
+
+/* Mempool cubes view (mempool.space-style, KAT-native): bucket
+   unconfirmed txs by ancestor fee rate (CPFP-aware), project the
+   next blocks by filling 1,000,000 vB (4M weight units) in
+   ancestor-feerate order. Pure function over getrawmempool(true)
+   + getmempoolinfo so it is unit-testable without a node. Caps:
+   tx list 500 (highest ancestor feerate first), truncated flag
+   honest. Empty mempool returns empty buckets/projected blocks
+   with zero counts — never invented congestion. */
+export const MEMPOOL_TX_CAP = 500;
+export const BLOCK_VSIZE_CAP = 1000000;
+const FEE_BANDS = [[0,1],[1,2],[2,5],[5,10],[10,20],[20,50],[50,Infinity]];
+export function buildMempoolView(raw, info) {
+  const entries = raw && typeof raw === 'object' ? Object.entries(raw) : [];
+  const txs = [];
+  for (const [txid, e] of entries) {
+    if (!e || typeof e !== 'object') continue;
+    const vsize = Number(e.vsize) > 0 ? Number(e.vsize) : null;
+    const feeSat = e.fees && typeof e.fees.base === 'number'
+      ? Math.round(e.fees.base * 1e8) : null;
+    const ancFeeSat = e.fees && typeof e.fees.ancestor === 'number'
+      ? Math.round(e.fees.ancestor * 1e8) : feeSat;
+    const ancVsize = Number(e.ancestorsize) > 0 ? Number(e.ancestorsize) : vsize;
+    txs.push({
+      txid, vsize, feeSat,
+      feeRate: vsize && feeSat !== null ? feeSat / vsize : null,
+      ancestorFeeRate: ancVsize && ancFeeSat !== null
+        ? ancFeeSat / ancVsize : null,
+      ancestorCount: Number(e.ancestorcount) || 1,
+      descendantCount: Number(e.descendantcount) || 1,
+      depends: Array.isArray(e.depends) ? e.depends.length : 0,
+      time: typeof e.time === 'number' ? e.time : null,
+      bip125Replaceable: e['bip125-replaceable'] === true,
+    });
+  }
+  const rate = (t) => t.ancestorFeeRate ?? t.feeRate ?? 0;
+  txs.sort((a, b) => rate(b) - rate(a));
+  const buckets = FEE_BANDS.map(([lo, hi]) => {
+    const inBand = txs.filter((t) => rate(t) >= lo && rate(t) < hi);
+    return {
+      minFeeRate: lo, maxFeeRate: hi === Infinity ? null : hi,
+      txCount: inBand.length,
+      totalVsize: inBand.reduce((n, t) => n + (t.vsize || 0), 0),
+      totalFeeSat: inBand.reduce((n, t) => n + (t.feeSat || 0), 0),
+    };
+  }).filter((b) => b.txCount > 0);
+  const projectedBlocks = [];
+  let rest = txs.slice();
+  for (let i = 0; i < 3; i++) {
+    const picked = []; let v = 0;
+    for (const t of rest) {
+      const tv = t.vsize || 0;
+      if (v + tv > BLOCK_VSIZE_CAP && picked.length) continue;
+      picked.push(t); v += tv;
+      if (v >= BLOCK_VSIZE_CAP) break;
+    }
+    const pickedIds = new Set(picked.map((t) => t.txid));
+    rest = rest.filter((t) => !pickedIds.has(t.txid));
+    const rates = picked.map(rate);
+    projectedBlocks.push({
+      index: i, label: i === 0 ? 'Next block' : 'Block +' + i,
+      txCount: picked.length, totalVsize: v,
+      totalFeeSat: picked.reduce((n, t) => n + (t.feeSat || 0), 0),
+      minFeeRate: rates.length ? Math.min(...rates) : null,
+      maxFeeRate: rates.length ? Math.max(...rates) : null,
+      medianFeeRate: rates.length
+        ? rates.slice().sort((a, b) => a - b)[Math.floor(rates.length / 2)]
+        : null,
+      fillPct: Math.min(100, Math.round(v / BLOCK_VSIZE_CAP * 1000) / 10),
+    });
+    if (!rest.length) break;
+  }
+  while (projectedBlocks.length < 3) {
+    const i = projectedBlocks.length;
+    projectedBlocks.push({ index: i,
+      label: i === 0 ? 'Next block' : 'Block +' + i, txCount: 0,
+      totalVsize: 0, totalFeeSat: 0, minFeeRate: null,
+      maxFeeRate: null, medianFeeRate: null, fillPct: 0 });
+  }
+  const allRates = txs.map(rate).filter((r) => r > 0);
+  return {
+    total: info && typeof info.size === 'number' ? info.size : txs.length,
+    bytes: info && typeof info.bytes === 'number' ? info.bytes : null,
+    usage: info && typeof info.usage === 'number' ? info.usage : null,
+    maxMempool: info && typeof info.maxmempool === 'number'
+      ? info.maxmempool : null,
+    mempoolMinFeeSatPerVb: info && typeof info.mempoolminfee === 'number'
+      ? info.mempoolminfee * 1e5 : null,
+    minRelayFeeSatPerVb: info && typeof info.minrelaytxfee === 'number'
+      ? info.minrelaytxfee * 1e5 : null,
+    totalVsize: txs.reduce((n, t) => n + (t.vsize || 0), 0),
+    totalFeeSat: txs.reduce((n, t) => n + (t.feeSat || 0), 0),
+    feeRate: allRates.length ? {
+      min: Math.min(...allRates), max: Math.max(...allRates),
+      median: allRates.slice().sort((a, b) => a - b)[
+        Math.floor(allRates.length / 2)],
+    } : null,
+    buckets, projectedBlocks,
+    txs: txs.slice(0, MEMPOOL_TX_CAP),
+    truncated: txs.length > MEMPOOL_TX_CAP,
+  };
 }
 
 export function createRpcClient(cfg, fetchImpl = fetch) {
@@ -530,8 +643,16 @@ export class BlockIndexer {
     this.hashByHeight.set(h, block.hash);
     this.blocks.set(block.hash, {
       height: h, hash: block.hash, previousblockhash: block.previousblockhash || null,
-      time: block.time, nTx: block.tx.length,
+      time: block.time, mediantime: block.mediantime || null,
+      nTx: block.tx.length,
       txids: block.tx.map((t) => t.txid), size: block.size || null,
+      weight: block.weight || null,
+      difficulty: typeof block.difficulty === 'number' ? block.difficulty : null,
+      nonce: typeof block.nonce === 'number' ? block.nonce : null,
+      version: typeof block.version === 'number' ? block.version : null,
+      merkleroot: block.merkleroot || null,
+      chainwork: block.chainwork || null,
+      bits: block.bits || null,
     });
     this.height = h;
     this.bestHash = block.hash;
@@ -791,6 +912,140 @@ export class BlockIndexer {
         .map((i) => this.inscriptionView(i)),
       inscriptionsTruncated: mine.length > UTXO_LIST_CAP,
     };
+  }
+  /* ---- Bitcoin-style explorer views (2026-12-18) ----
+   * Derived only from indexed blocks: input values/addresses
+   * from prevouts in the tx index, fee = inputs - outputs
+   * (null for coinbase or when a prevout is unknown — never
+   * invented). */
+  prevOut(txid, vout) {
+    const prev = this.txs.get(txid);
+    const o = prev && prev.tx.vout[vout];
+    if (!o) return null;
+    const spk = o.scriptPubKey || {};
+    return {
+      address: spk.address || (spk.addresses && spk.addresses[0]) || null,
+      type: spk.type || null,
+      valueSat: Math.round(o.value * 1e8),
+    };
+  }
+  txView(txid) {
+    const hit = this.txs.get(txid);
+    if (!hit) return null;
+    const tx = hit.tx;
+    const coinbase = !!(tx.vin[0] && tx.vin[0].coinbase);
+    let totalInSat = coinbase ? null : 0;
+    const vin = tx.vin.map((v) => {
+      if (v.coinbase) return { coinbase: true };
+      const prev = this.prevOut(v.txid, v.vout);
+      if (prev) totalInSat += prev.valueSat;
+      else totalInSat = null;
+      return {
+        txid: v.txid, vout: v.vout,
+        address: prev ? prev.address : null,
+        type: prev ? prev.type : null,
+        valueSat: prev ? prev.valueSat : null,
+        sequence: typeof v.sequence === 'number' ? v.sequence : null,
+      };
+    });
+    const vout = tx.vout.map((o, i) => {
+      const spk = o.scriptPubKey || {};
+      return {
+        n: i, valueSat: Math.round(o.value * 1e8),
+        address: spk.address || (spk.addresses && spk.addresses[0]) || null,
+        type: spk.type || null,
+        spent: !this.utxos.has(txid + ':' + i)
+          && !!(spk.address || (spk.addresses && spk.addresses[0])),
+      };
+    });
+    const totalOutSat = vout.reduce((s, o) => s + o.valueSat, 0);
+    const feeSat = !coinbase && totalInSat !== null
+      ? totalInSat - totalOutSat : null;
+    const vsize = typeof tx.vsize === 'number' ? tx.vsize : null;
+    const summary = this.blocks.get(hit.blockHash);
+    return {
+      txid, height: hit.height, blockHash: hit.blockHash,
+      blockTime: summary ? summary.time : null,
+      confirmations: this.height - hit.height + 1,
+      inMempool: false, coinbase,
+      size: typeof tx.size === 'number' ? tx.size : null,
+      vsize, weight: typeof tx.weight === 'number' ? tx.weight : null,
+      version: typeof tx.version === 'number' ? tx.version : null,
+      locktime: typeof tx.locktime === 'number' ? tx.locktime : null,
+      totalInSat, totalOutSat, feeSat,
+      feeRateSatPerVb: feeSat !== null && vsize
+        ? Math.round(feeSat / vsize * 100) / 100 : null,
+      vin, vout,
+    };
+  }
+  txSummary(txid) {
+    const v = this.txView(txid);
+    if (!v) return null;
+    return {
+      txid: v.txid, height: v.height, blockHash: v.blockHash,
+      blockTime: v.blockTime, confirmations: v.confirmations,
+      coinbase: v.coinbase, vsize: v.vsize,
+      totalOutSat: v.totalOutSat, feeSat: v.feeSat,
+      feeRateSatPerVb: v.feeRateSatPerVb,
+      inputCount: v.vin.length, outputCount: v.vout.length,
+    };
+  }
+  blockView(hash) {
+    const s = this.blocks.get(hash);
+    if (!s) return null;
+    const txs = s.txids.map((id) => this.txSummary(id)).filter(Boolean);
+    const totalFeesSat = txs.reduce(
+      (n, t) => n + (t.feeSat || 0), 0);
+    const coinbaseTx = txs.find((t) => t.coinbase) || null;
+    const nextHash = this.hashByHeight.get(s.height + 1) || null;
+    return {
+      ...s,
+      confirmations: this.height - s.height + 1,
+      nextblockhash: nextHash,
+      miner: coinbaseTx ? (() => {
+        const cb = this.txs.get(coinbaseTx.txid);
+        const o = cb && cb.tx.vout[0];
+        const spk = (o && o.scriptPubKey) || {};
+        return spk.address || (spk.addresses && spk.addresses[0]) || null;
+      })() : null,
+      coinbaseTxid: coinbaseTx ? coinbaseTx.txid : null,
+      coinbaseOutSat: coinbaseTx ? coinbaseTx.totalOutSat : null,
+      totalFeesSat,
+      subsidySat: coinbaseTx
+        ? coinbaseTx.totalOutSat - totalFeesSat : null,
+      totalOutSat: txs.reduce((n, t) => n + t.totalOutSat, 0),
+      txs,
+    };
+  }
+  latestBlocks(limit = 10) {
+    const out = [];
+    for (let h = this.height; h >= 0 && out.length < limit; h--) {
+      const hash = this.hashByHeight.get(h);
+      const s = hash && this.blocks.get(hash);
+      if (!s) continue;
+      const view = this.blockView(hash);
+      out.push({
+        height: s.height, hash: s.hash, time: s.time, nTx: s.nTx,
+        size: s.size, weight: s.weight,
+        confirmations: this.height - s.height + 1,
+        miner: view.miner, totalFeesSat: view.totalFeesSat,
+        coinbaseOutSat: view.coinbaseOutSat,
+      });
+    }
+    return out;
+  }
+  latestTxs(limit = 10) {
+    const out = [];
+    for (let h = this.height; h >= 0 && out.length < limit; h--) {
+      const hash = this.hashByHeight.get(h);
+      const s = hash && this.blocks.get(hash);
+      if (!s) continue;
+      for (let i = s.txids.length - 1; i >= 0 && out.length < limit; i--) {
+        const sum = this.txSummary(s.txids[i]);
+        if (sum) out.push(sum);
+      }
+    }
+    return out;
   }
 }
 
@@ -1155,10 +1410,12 @@ export function createGateway(cfg, deps = {}) {
         });
       }
       if (path === '/api/mempool') {
-        const mempool = await rpc('getmempoolinfo');
+        const [mempool, raw] = await Promise.all([
+          rpc('getmempoolinfo'),
+          rpc('getrawmempool', [true]).catch(() => ({})),
+        ]);
         return send(req, res, 200, {
-          ok: true, ...label(), total: mempool.size,
-          bytes: mempool.bytes,
+          ok: true, ...label(), ...buildMempoolView(raw, mempool),
           readOnly: cfg.broadcastEnabled === false,
           txBroadcast: cfg.broadcastEnabled !== false,
         });
@@ -1198,9 +1455,65 @@ export function createGateway(cfg, deps = {}) {
       }
       // Data endpoints refuse unless the indexer is synced: stale
       // or partial answers dressed as truth are worse than a 502.
-      const dataRoute = ['block', 'address', 'inscription', 'inscriptions', 'runes', 'rune'].includes(parts[0]);
+      const dataRoute = ['block', 'blocks', 'txs', 'search', 'address', 'inscription', 'inscriptions', 'runes', 'rune'].includes(parts[0]);
       if (dataRoute && indexer.state !== 'synced') {
         return fail(req, res, 502, 'INDEXER_NOT_SYNCED');
+      }
+      const limitParam = () => {
+        let n = 10;
+        try {
+          const raw = new URL(req.url, 'http://127.0.0.1')
+            .searchParams.get('limit');
+          if (raw !== null && /^\d{1,3}$/.test(raw)) n = Number(raw);
+        } catch { /* default */ }
+        return Math.min(50, Math.max(1, n));
+      };
+      if (parts[0] === 'blocks' && parts.length === 1) {
+        return send(req, res, 200, {
+          ok: true, ...label(), indexerHeight: indexer.height,
+          blocks: indexer.latestBlocks(limitParam()),
+        });
+      }
+      if (parts[0] === 'txs' && parts.length === 1) {
+        return send(req, res, 200, {
+          ok: true, ...label(), indexerHeight: indexer.height,
+          txs: indexer.latestTxs(limitParam()),
+        });
+      }
+      if (parts[0] === 'search' && parts.length === 2) {
+        const q = parts[1].trim();
+        if (/^\d{1,10}$/.test(q)) {
+          const hash = indexer.hashByHeight.get(Number(q));
+          if (!hash) return fail(req, res, 404, 'BLOCK_NOT_FOUND');
+          return send(req, res, 200, { ok: true, ...label(),
+            kind: 'block', block: indexer.blockView(hash) });
+        }
+        if (isInscriptionId(q.toLowerCase())) {
+          const insc = indexer.inscriptions
+            ? indexer.inscriptions.get(q.toLowerCase()) : null;
+          if (!insc) return fail(req, res, 404, 'INSCRIPTION_NOT_FOUND');
+          return send(req, res, 200, { ok: true, ...label(),
+            kind: 'inscription', indexerHeight: indexer.height,
+            inscription: indexer.inscriptionView(insc) });
+        }
+        if (HEX64.test(q.toLowerCase())) {
+          const hex = q.toLowerCase();
+          if (indexer.txs.has(hex)) {
+            return send(req, res, 200, { ok: true, ...label(),
+              kind: 'tx', tx: indexer.txView(hex) });
+          }
+          if (indexer.blocks.has(hex)) {
+            return send(req, res, 200, { ok: true, ...label(),
+              kind: 'block', block: indexer.blockView(hex) });
+          }
+          return fail(req, res, 404, 'NOT_FOUND');
+        }
+        if (/^(tkat1|kat1)[a-zA-Z0-9]{8,84}$/.test(q)) {
+          return send(req, res, 200, { ok: true, ...label(),
+            kind: 'address', indexerHeight: indexer.height,
+            ...indexer.addressView(q) });
+        }
+        return fail(req, res, 400, 'BAD_SEARCH_QUERY');
       }
       if (parts[0] === 'block' && parts.length === 2) {
         const q = parts[1];
@@ -1208,13 +1521,10 @@ export function createGateway(cfg, deps = {}) {
         if (/^\d{1,10}$/.test(q)) hash = indexer.hashByHeight.get(Number(q));
         else if (HEX64.test(q)) hash = q;
         else return fail(req, res, 400, 'BAD_BLOCK_REF');
-        const summary = hash && indexer.blocks.get(hash);
-        if (!summary) return fail(req, res, 404, 'BLOCK_NOT_FOUND');
+        const view = hash && indexer.blockView(hash);
+        if (!view) return fail(req, res, 404, 'BLOCK_NOT_FOUND');
         return send(req, res, 200, {
-          ok: true, ...label(), block: {
-            ...summary,
-            confirmations: indexer.height - summary.height + 1,
-          },
+          ok: true, ...label(), block: view,
         });
       }
       if (parts[0] === 'tx' && parts.length === 2) {
@@ -1234,38 +1544,64 @@ export function createGateway(cfg, deps = {}) {
           }
           const conf = Number.isInteger(rawTx.confirmations)
             ? rawTx.confirmations : 0;
+          let entry = null;
+          if (conf === 0) {
+            try { entry = await rpc('getmempoolentry', [txid]); }
+            catch { entry = null; }
+          }
+          const vin = rawTx.vin.map((v) => {
+            if (v.coinbase) return { coinbase: true };
+            const prev = indexer.prevOut
+              ? indexer.prevOut(v.txid, v.vout) : null;
+            return { txid: v.txid, vout: v.vout,
+              address: prev ? prev.address : null,
+              type: prev ? prev.type : null,
+              valueSat: prev ? prev.valueSat : null };
+          });
+          const vout = rawTx.vout.map((o, i) => ({
+            n: i, valueSat: Math.round(o.value * 1e8),
+            address: (o.scriptPubKey || {}).address
+              || ((o.scriptPubKey || {}).addresses || [])[0] || null,
+            type: (o.scriptPubKey || {}).type || null,
+          }));
+          const totalOutSat = vout.reduce((s, o) => s + o.valueSat, 0);
+          const feeSat = entry && entry.fees
+            && typeof entry.fees.base === 'number'
+            ? Math.round(entry.fees.base * 1e8) : null;
+          const vsize = typeof rawTx.vsize === 'number'
+            ? rawTx.vsize
+            : (entry && typeof entry.vsize === 'number'
+              ? entry.vsize : null);
           return send(req, res, 200, {
             ok: true, ...label(),
             tx: {
               txid, height: null, blockHash: rawTx.blockhash || null,
+              blockTime: rawTx.blocktime || null,
               confirmations: conf, inMempool: conf === 0,
               coinbase: !!(rawTx.vin[0] && rawTx.vin[0].coinbase),
-              vin: rawTx.vin.map((v) => v.coinbase
-                ? { coinbase: true } : { txid: v.txid, vout: v.vout }),
-              vout: rawTx.vout.map((o, i) => ({
-                n: i, valueSat: Math.round(o.value * 1e8),
-                address: (o.scriptPubKey || {}).address || null,
-                type: (o.scriptPubKey || {}).type || null,
-              })),
+              size: typeof rawTx.size === 'number' ? rawTx.size : null,
+              vsize,
+              weight: typeof rawTx.weight === 'number'
+                ? rawTx.weight : null,
+              totalInSat: feeSat !== null ? totalOutSat + feeSat : null,
+              totalOutSat, feeSat,
+              feeRateSatPerVb: feeSat !== null && vsize
+                ? Math.round(feeSat / vsize * 100) / 100 : null,
+              ancestorFeeRateSatPerVb: entry && entry.fees
+                && typeof entry.fees.ancestor === 'number'
+                && entry.ancestorsize
+                ? Math.round(entry.fees.ancestor * 1e8
+                  / entry.ancestorsize * 100) / 100 : null,
+              mempoolTime: entry && typeof entry.time === 'number'
+                ? entry.time : null,
+              bip125Replaceable: entry
+                ? entry['bip125-replaceable'] === true : null,
+              vin, vout,
             },
           });
         }
-        const tx = hit.tx;
         return send(req, res, 200, {
-          ok: true, ...label(),
-          tx: {
-            txid, height: hit.height, blockHash: hit.blockHash,
-            confirmations: indexer.height - hit.height + 1,
-            inMempool: false,
-            coinbase: !!(tx.vin[0] && tx.vin[0].coinbase),
-            vin: tx.vin.map((v) => v.coinbase
-              ? { coinbase: true } : { txid: v.txid, vout: v.vout }),
-            vout: tx.vout.map((o, i) => ({
-              n: i, valueSat: Math.round(o.value * 1e8),
-              address: (o.scriptPubKey || {}).address || null,
-              type: (o.scriptPubKey || {}).type || null,
-            })),
-          },
+          ok: true, ...label(), tx: indexer.txView(txid),
         });
       }
       if (parts[0] === 'address' && parts.length === 2) {
