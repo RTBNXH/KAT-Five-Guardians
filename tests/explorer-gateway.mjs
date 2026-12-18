@@ -140,6 +140,13 @@ const ADDR = 'tkat1qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq';
     ['/tx/' + HEX]: jsonRes(404, { ok: false, error: 'TX_NOT_FOUND' }),
     ['/block/' + HEX]: jsonRes(200, { ok: true, block: { height: 6, hash: HEX,
       confirmations: 1, nTx: 1, txids: [] } }),
+    ['/blocks?limit=10']: jsonRes(200, { ok: true, blocks: [
+      { height: 6, hash: HEX, time: 1, nTx: 1, size: 200, totalFeesSat: 0, miner: ADDR }] }),
+    ['/txs?limit=10']: jsonRes(200, { ok: true, txs: [
+      { txid: HEX, height: 6, coinbase: true, totalOutSat: 1237500000, confirmations: 1 }] }),
+    ['/api/mempool']: jsonRes(200, { ok: true, total: 1, totalVsize: 141,
+      totalFeeSat: 141, feeRate: { min: 1, max: 1, median: 1 },
+      txs: [{ txid: HEX, ancestorFeeRate: 1, vsize: 141 }] }),
     ['/address/' + ADDR]: jsonRes(200, { ok: true, address: ADDR, found: true,
       balanceSat: 1000000000, balanceKat: 10, spendableSat: 0, utxoCount: 1,
       indexerHeight: 6, utxos: [{ txid: HEX, vout: 0, valueSat: 1000000000,
@@ -156,19 +163,24 @@ const ADDR = 'tkat1qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq';
   await settle();
   assert.ok(calls.includes('https://gw.example.test/status'), 'status poll fired');
   assert.ok(calls.includes('https://gw.example.test/block/0'), 'genesis check fired');
-  assert.equal(parent.inserted.length, 1, 'live status element inserted');
+  assert.equal(parent.inserted.length, 2, 'live status + latest lists inserted');
   assert.match(parent.inserted[0].textContent, /chain: test/);
   assert.match(parent.inserted[0].textContent, /height 6/);
   assert.match(parent.inserted[0].textContent, /peers 1/);
   assert.match(parent.inserted[0].textContent, /LIVE-UNVERIFIED/);
   assert.match(parent.inserted[0].textContent, /not a pinned testnet pair/);
   ok('configured: /status + /block/0 poll, LIVE-UNVERIFIED testnet status');
+  assert.match(parent.inserted[1].textContent, /LATEST BLOCKS/);
+  assert.match(parent.inserted[1].textContent, /LATEST TRANSACTIONS/);
+  assert.match(parent.inserted[1].textContent, /MEMPOOL/);
+  assert.match(parent.inserted[1].textContent, /1 unconfirmed tx/);
+  ok('latest blocks/txs/mempool lists rendered');
 
   forms['#panel-explorer form[data-lookup]'].submit('6');
   await settle();
   assert.ok(calls.includes('https://gw.example.test/block/6'));
   assert.match(outs['ex-search-out'].textContent, /Block found/);
-  assert.match(outs['ex-search-out'].textContent, /Height: 6/);
+  assert.match(outs['ex-search-out'].textContent, /Block found — height 6/);
   ok('digits -> /block/N, block rendered');
 
   forms['#panel-mempool form[data-lookup]'].submit(HEX);
@@ -182,7 +194,7 @@ const ADDR = 'tkat1qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq';
   forms['#panel-explorer form[data-lookup]'].submit(ADDR);
   await settle();
   assert.ok(calls.includes('https://gw.example.test/address/' + ADDR));
-  assert.match(outs['ex-search-out'].textContent, /Balance: 1000000000 sat \(10 KAT\)/);
+  assert.match(outs['ex-search-out'].textContent, /Balance10\.00000000 KAT \(1000000000 sat\)/);
   ok('tkat1 address -> /address/<addr>, balance rendered');
 
   const before = calls.length;
