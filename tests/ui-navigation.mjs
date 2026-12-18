@@ -594,6 +594,67 @@ export async function runUiNavigationChecks(html) {
     'portfolio pill testnet label');
   $('kw-drawer-close').click();
   ok(sandbox.__katDrawer.isOpen()===false,'drawer closes');
+  ok(sandbox.__katDrawer.autoRefreshMs===15000 && html.includes('etchedRunes'),
+    'portfolio auto-refresh 15s + etchedRunes wired');
+  /* Rich portfolio: etched premine-0 rune shows with 0 balance,
+     assets counts, activity type label, absent-field tolerance,
+     honest UNKNOWN offline. */
+  {
+    const origWallet = sandbox.__katWallet, origFetch = sandbox.fetch;
+    const addr = 'tkat1ptestportfolio';
+    let payload = { ok: true, address: addr, balanceSat: 2000000000,
+      balanceKat: 20, spendableSat: 2000000000, utxoCount: 2,
+      protectedUtxoCount: 0, utxos: [], inscriptionCount: 1,
+      inscriptions: [{ id: 'abc123i0', contentType: 'text/html', size: 62248,
+        height: 240, confirmations: 3 }],
+      runeBalances: [],
+      etchedRunes: [{ id: '240:1', spacedName: 'KILLAH•TOOLS•TEST',
+        premine: '0', mints: '0', supply: '0', height: 240,
+        terms: { amount: '1', cap: '999999999', mintable: true } }],
+      activity: [{ type: 'rune-etch', deltaSat: -2500000000, height: 240,
+        confirmations: 3, receivedSat: 0, sentSat: 2500000000,
+        txid: 'a'.repeat(64) }] };
+    sandbox.__katWallet = { account: () => addr, mode: () => 'extension',
+      gateway: () => 'https://gateway.example', refreshBalance() {} };
+    sandbox.fetch = url => Promise.resolve({ status: 200,
+      json: async () => String(url).endsWith('/status')
+        ? { ok: true, height: 242 } : payload });
+    const tick = async () => { for (let i = 0; i < 5; i++)
+      await new Promise(r => setTimeout(r, 0)); };
+    const drawerTab = t => documentStub
+      .querySelectorAll('[data-kw-drawer-tab]')
+      .find(b => b.getAttribute('data-kw-drawer-tab') === t).click();
+    sandbox.__katDrawer.open(); await tick();
+    ok(sandbox.__katDrawer.state() === 'live', 'portfolio live from gateway');
+    drawerTab('runes');
+    ok($('kw-drawer-body').textContent.includes('KILLAH•TOOLS•TEST') &&
+       $('kw-drawer-body').textContent
+         .includes('Etched by you · 0 balance · mintable'),
+      'etched premine-0 rune shows 0 balance mintable');
+    drawerTab('assets');
+    ok($('kw-drawer-body').textContent.includes('Inscriptions: 1') &&
+       $('kw-drawer-body').textContent.includes('Rune balances: 0') &&
+       $('kw-drawer-body').textContent
+         .includes('Runes etched by you: 1'),
+      'assets summary counts inscriptions/runes/etched');
+    drawerTab('activity');
+    ok($('kw-drawer-body').textContent.includes('RUNE-ETCH'),
+      'activity shows type label');
+    payload = { ...payload }; delete payload.etchedRunes;
+    await sandbox.__katDrawer.refresh(); await tick();
+    drawerTab('runes');
+    ok($('kw-drawer-body').textContent
+        .includes('UNKNOWN — gateway does not report etchedRunes yet'),
+      'absent etchedRunes tolerated as UNKNOWN');
+    sandbox.fetch = () => Promise.reject(new Error('offline'));
+    await sandbox.__katDrawer.refresh(); await tick();
+    ok(sandbox.__katDrawer.state() === 'offline' &&
+       $('kw-drawer-balance').textContent === 'UNKNOWN' &&
+       $('kw-drawer-body').textContent.includes('UNKNOWN — gateway offline'),
+      'gateway offline = honest UNKNOWN, nothing invented');
+    sandbox.__katDrawer.close();
+    sandbox.__katWallet = origWallet; sandbox.fetch = origFetch;
+  }
 
   /* RTBNXH Gallery: 32 pieces, chain filter, detail sheet, faucet strip. */
   ok(sandbox.__katGallery && sandbox.__katGallery.count === 32,
