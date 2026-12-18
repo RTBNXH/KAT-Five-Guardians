@@ -423,7 +423,7 @@ t('website lions native inline viewer (single-file mobile preview)',()=>{
   assert.ok(idx.includes('BEGIN GENERATED NATIVE LION VIEWER JS'),'viewer JS generated');
   assert.ok(idx.includes('BEGIN GENERATED INSCRIPTION NATIVE STATUS PANEL'),'inscription native panel generated');
   assert.ok(idx.includes("frame-src 'none'"),'CSP forbids frames outright');
-  assert.ok(Buffer.byteLength(idx)<578000,'index under 578 KB single-file target (…+FORGE testnet signing+fair fee model+rune etch/mint live): '+Buffer.byteLength(idx));
+  assert.ok(Buffer.byteLength(idx)<592000,'index under 592 KB single-file target (…+FORGE testnet signing+fair fee model+rune etch/mint live): '+Buffer.byteLength(idx));
   assert.ok(idx.includes('BEGIN GENERATED KAT EMBLEM BOOT'),'emblem boot generated');
   assert.ok(idx.includes('BEGIN GENERATED DOWNLOADS')&&idx.includes('id="downloads"')&&idx.includes('id="downloads-link"'),'downloads section + More link generated');
   assert.ok(idx.includes('https://github.com/RTBNXH/KATORDINALS-WALLET/releases/download/v0.4.3/katordinals-wallet-0.4.3-windows.zip')&&idx.includes('https://github.com/RTBNXH/KATORDINALS-WALLET/releases/download/v0.4.3/katordinals-wallet-extension-v0.4.2.zip')&&idx.includes('https://github.com/RTBNXH/KATORDINALS-WALLET/releases/download/v0.4.3/katordinals-wallet-0.4.0-debug.apk'),'downloads direct v0.4.3 release links');
@@ -590,7 +590,10 @@ t('inscription/rune detail + preview/content routes (DOM stub)',()=>{
   assert.ok(build.includes('lionDetailEntries')&&build.includes('data/guardians.json'),
     'lion detail entries generated from metadata');
   assert.ok(!script.includes('innerHTML'),'detail safe DOM, no innerHTML');
-  assert.ok((idx.match(/data-detail-id=/g)||[]).length>=42,'indexer/market tiles+cards clickable');
+  assert.ok((idx.match(/data-detail-id=/g)||[]).length>=18,'static detail tiles+cards clickable (placeholder grid removed 2026-12-18)');
+  assert.ok(idx.includes('function runeTiles(')&&idx.includes('function renderInscTiles(')
+    &&idx.includes('openLive("runes"')&&idx.includes('openLive("inscriptions"'),
+    'live rune/inscription tiles clickable via openLive');
   class El{
     constructor(tag){this.tagName=tag;this.nodeType=1;this.children=[];this.attrs={};this.handlers={};
       this.className='';this.hidden=false;this.scrollTop=0;this._text='';

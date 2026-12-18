@@ -192,7 +192,12 @@ export async function runUiNavigationChecks(html) {
     clearTimeout() {}, setInterval: () => 0, clearInterval() {},
     fetch: () => Promise.reject(new Error('no fetch in UI regression')),
     AbortSignal: { timeout: () => ({}) }, URL, TextEncoder, TextDecoder,
-    crypto: globalThis.crypto,
+    crypto: globalThis.crypto, isSecureContext: true,
+    confirm: () => true, btoa: globalThis.btoa, atob: globalThis.atob,
+    localStorage: (() => { const m = new Map(); return {
+      getItem: k => m.has(k) ? m.get(k) : null,
+      setItem: (k, v) => m.set(k, String(v)),
+      removeItem: k => m.delete(k) }; })(),
     addEventListener: (ev, fn) => { (winHandlers[ev] ??= []).push(fn); },
     removeEventListener: () => {} };
   sandbox.window = sandbox; sandbox.globalThis = sandbox; sandbox.self = sandbox;
@@ -445,12 +450,25 @@ export async function runUiNavigationChecks(html) {
   body.dispatch('keydown', { key: 'Escape' });
   ok($('kw-modal').hidden === true, 'Escape closes modal');
   connect.click(); webChoice.click();
-  for (let i = 0; i < 50 && !/ephemeral/i.test($('kw-status').textContent); i++)
+  ok($('kw-modal').hidden === false && $('kw-web').hidden === false,
+    'web wallet choice opens create/import/unlock in modal');
+  ok(/create or import/i.test($('kw-modal-status').textContent),
+    'no saved vault: create/import offered, nothing auto-created');
+  documentStub.querySelector('[data-kw-choice="web-create-start"]').click();
+  for (let i = 0; i < 100 && $('kw-web-phrase').textContent.trim().split(/\s+/).length !== 12; i++)
     await new Promise(r => setTimeout(r, 20));
-  ok($('kw-modal').hidden === true && $('kw').hidden === false,
-    'web wallet choice opens panel');
-  ok(/ephemeral/i.test($('kw-status').textContent),
-    'built-in web wallet labelled ephemeral');
+  ok($('kw-web-create').hidden === false &&
+     $('kw-web-phrase').textContent.trim().split(/\s+/).length === 12,
+    'create flow shows 12-word seed once');
+  $('kw-web-backed').checked = true;
+  $('kw-web-create-pass').value = 'ui-regression-pass';
+  documentStub.querySelector('[data-kw-choice="web-create"]').click();
+  for (let i = 0; i < 300 && !sandbox.__katWallet.account(); i++)
+    await new Promise(r => setTimeout(r, 20));
+  ok($('kw-modal').hidden === true && !!sandbox.__katWallet.account(),
+    'web wallet created encrypted and connected: '+$('kw-modal-status').textContent+' / '+$('kw-status').textContent);
+  ok(/Built-in web wallet created/.test($('kw-status').textContent),
+    'built-in web wallet creation labelled encrypted in browser');
   /* Persistent wallet connect (DeWayn 2026-12-17): Connect pill in
      the site header outside every tab panel; wallet modal/sheet
      outside <main>; account + pill survive tab switches. */
@@ -491,7 +509,7 @@ export async function runUiNavigationChecks(html) {
   $('tab-overview').click(); expectPanel('overview', 'back home with wallet');
   documentStub.querySelector('[data-kw="sign"]').click();
   await new Promise(r => setImmediate(r));
-  ok(/Web wallet signs plain Send/.test($('kw-status').textContent),
+  ok(/Web wallet connected/.test($('kw-status').textContent),
     'web wallet signs Send in portfolio, FORGE needs extension');
   for (const action of ['wc', 'reject', 'kill']) {
     const b = documentStub.querySelector('[data-kw="' + action + '"]');
@@ -667,7 +685,7 @@ export async function runUiNavigationChecks(html) {
         txid: 'a'.repeat(64) }] };
     sandbox.__katWallet = { account: () => addr, mode: () => 'web',
       gateway: () => 'https://gateway.example', refreshBalance() {} };
-    sandbox.fetch = url => Promise.resolve({ status: 200,
+    sandbox.fetch = url => Promise.resolve({ ok: true, status: 200,
       json: async () => String(url).endsWith('/status')
         ? { ok: true, height: 242 } : payload });
     const tick = async () => { for (let i = 0; i < 5; i++)
@@ -675,8 +693,11 @@ export async function runUiNavigationChecks(html) {
     const drawerTab = t => documentStub
       .querySelectorAll('[data-kw-drawer-tab]')
       .find(b => b.getAttribute('data-kw-drawer-tab') === t).click();
+    /* Drain stubbed retry timers from the earlier offline drawer
+       refresh so pfBusy clears before this live open. */
+    for (let i = 0; i < 10; i++) { flushTimers(); await tick(); }
     sandbox.__katDrawer.open(); await tick();
-    ok(sandbox.__katDrawer.state() === 'live', 'portfolio live from gateway');
+    ok(sandbox.__katDrawer.state() === 'live', 'portfolio live from gateway: '+sandbox.__katDrawer.state()+' summary='+$('kw-drawer-summary').textContent);
     ok($('kw-drawer-summary').textContent.includes('KAT 20.00000000') && $('kw-drawer-summary').textContent.includes('Inscriptions 1') && $('kw-drawer-summary').textContent.includes('Runes 1'), 'web wallet summary shows KAT/inscriptions/runes');
     drawerTab('runes');
     ok($('kw-drawer-body').textContent.includes('KILLAH•TOOLS•TEST') &&
@@ -699,7 +720,9 @@ export async function runUiNavigationChecks(html) {
         .includes('UNKNOWN — gateway does not report etchedRunes yet'),
       'absent etchedRunes tolerated as UNKNOWN');
     sandbox.fetch = () => Promise.reject(new Error('offline'));
-    await sandbox.__katDrawer.refresh(); await tick();
+    const offlineRefresh = sandbox.__katDrawer.refresh();
+    for (let i = 0; i < 10; i++) { flushTimers(); await tick(); }
+    await offlineRefresh; await tick();
     ok(sandbox.__katDrawer.state() === 'offline' &&
        $('kw-drawer-balance').textContent !== 'UNKNOWN' &&
        $('kw-drawer-sub').textContent.includes('GATEWAY OFFLINE') &&

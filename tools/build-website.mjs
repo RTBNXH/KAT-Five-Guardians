@@ -4165,7 +4165,7 @@ function renderMempool(d){
  var src=document.getElementById("mp-source");
  var cubes=mpPanel.querySelector(".mp-cubes");
  var wrap=document.getElementById("mp-live");
- if(!wrap&&cubes){wrap=mpEl("div");wrap.id="mp-live";
+ if(!wrap&&cubes&&cubes.parentNode){wrap=mpEl("div");wrap.id="mp-live";
   cubes.parentNode.insertBefore(wrap,cubes);}
  if(!wrap)return;
  wrap.textContent="";
