@@ -272,7 +272,7 @@ const B58 = '123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz';
 export async function parsePrivateKeyInput(text) {
   const t = String(text || '').trim();
   if (/^[0-9a-fA-F]{64}$/.test(t)) return bytesOfHex(t.toLowerCase());
-  // WIF (base58check): prefix byte + 32-byte key + optional 01.
+  /* WIF (base58check): prefix byte + 32-byte key + optional 01. */
   if (/^[1-9A-HJ-NP-Za-km-z]{50,52}$/.test(t)) {
     let n = 0n;
     for (const c of t) n = n * 58n + BigInt(B58.indexOf(c));

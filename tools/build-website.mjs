@@ -1823,9 +1823,10 @@ const walletCss = `
 .kw-row .btn,.kw-row select{min-height:44px}
 #kw-prompt{white-space:pre-wrap;overflow-wrap:anywhere;background:#050203;border:1px solid #45131a;border-radius:12px;padding:12px;margin-top:10px;font:13px/1.6 ui-monospace,monospace;color:#ffd7da}
 #kw-status{white-space:pre-wrap;overflow-wrap:anywhere;margin-top:10px;color:#ffb3b8;font-weight:700}
+#kw-web input,#kw-web textarea{font-size:16px}#kw-web .btn{min-height:48px;touch-action:manipulation}
 #kw-modal{position:fixed;inset:0;z-index:9500;display:flex;align-items:flex-end;justify-content:center;background:rgba(0,0,0,.72);padding:12px 12px calc(12px + env(safe-area-inset-bottom));touch-action:manipulation}
 #kw-modal[hidden]{display:none}
-.kw-modal-card{width:min(480px,100%);max-height:92vh;overflow-y:auto;border:1px solid #5c1a21;border-radius:16px;background:#0d0405;padding:16px;box-shadow:0 18px 50px rgba(0,0,0,.65)}
+.kw-modal-card{width:min(480px,100%);max-height:92vh;max-height:92dvh;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;touch-action:pan-y;border:1px solid #5c1a21;border-radius:16px;background:#0d0405;padding:16px;box-shadow:0 18px 50px rgba(0,0,0,.65)}
 .kw-modal-card h3{margin:0 0 6px}.kw-modal-card p{color:#c2a7aa;line-height:1.55;margin:6px 0}
 .kw-choice{display:block;width:100%;min-height:56px;margin-top:10px;text-align:left}
 .kw-choice[disabled]{opacity:.45}
@@ -2119,8 +2120,12 @@ function chooseDesktopCode(){var ta=$("kw-desktop-code");
  catch(e){var st=$("kw-desktop-status");if(st)st.textContent=errCode(e)+" — code rejected, fail closed. Check it matches this request and has not expired.";}}
 var WEB_VAULT_KEY="kat-web-wallet-v1",webDraftPhrase=null;
 function webVault(){try{var v=localStorage.getItem(WEB_VAULT_KEY);return v?JSON.parse(v):null;}catch(e){return null;}}
-function webStatus(m){var ms=$("kw-modal-status");if(ms)ms.textContent=m;}
-function showWeb(){var box=$("kw-web");if(box)box.hidden=false;
+function revealEl(el){if(!el)return;el.hidden=false;
+ try{el.scrollIntoView({block:"nearest",behavior:"smooth"});}catch(e){
+  try{el.scrollIntoView();}catch(e2){}}}
+function webStatus(m){var ms=$("kw-modal-status");if(!ms)return;ms.textContent=m;
+ try{ms.scrollIntoView({block:"nearest"});}catch(e){}}
+function showWeb(){revealEl($("kw-web"));
  var u=$("kw-web-unlock");if(u)u.hidden=!webVault();
  webStatus(webVault()?"Saved web wallet found in this browser — unlock, or create/import to replace it.":"No saved web wallet in this browser yet — create or import.");}
 async function connectWebSigner(signer,label){mode="web";net="testnet";locked=false;account=signer.address;setState("AUTHORIZED");
@@ -2133,12 +2138,17 @@ async function saveWebVault(password,material,signer){
  var blob=await encryptWebVault(password,material);blob.address=signer.address;blob.kind=material.kind;
  localStorage.setItem(WEB_VAULT_KEY,JSON.stringify(blob));}
 async function chooseWeb(){noAuto=false;var c=chain();if(!c)return;showWeb();}
-async function chooseWebCreateStart(){try{webDraftPhrase=await generateMnemonic(128);
+async function chooseWebCreateStart(){try{
+ if(!window.isSecureContext||!(window.crypto&&crypto.subtle))
+  throw new Error("WEB_INSECURE_CONTEXT");
+ webDraftPhrase=await generateMnemonic(128);
  var el=$("kw-web-phrase");if(el)el.textContent=webDraftPhrase;
- var box=$("kw-web-create");if(box)box.hidden=false;
  var imp=$("kw-web-import");if(imp)imp.hidden=true;
+ revealEl($("kw-web-create"));
  webStatus("New testnet seed generated in this browser. Write it down, set a password.");}
- catch(e){webStatus("WEB_WALLET_FAILED — could not generate seed. Nothing stored.");}}
+ catch(e){webStatus(errCode(e)==="WEB_INSECURE_CONTEXT"?
+  "WEB_INSECURE_CONTEXT — open https://8ie8ieengine.xyz (no www) in a current browser; seed generation needs secure crypto. Nothing stored.":
+  "WEB_WALLET_FAILED — could not generate seed. Nothing stored. Try reopening https://8ie8ieengine.xyz (no www).");}}
 async function chooseWebCreate(){try{
  if(!webDraftPhrase)throw new Error("WEB_NO_DRAFT_SEED");
  if(!($("kw-web-backed")&&$("kw-web-backed").checked)){webStatus("Confirm you wrote the seed down offline first.");return;}
@@ -2182,7 +2192,7 @@ function chooseExt(){clearWebTimer();if(spoofed()||!present()){openModal();out(a
  closeModal();panel.hidden=false;mode="extension";connectExt();}
 document.querySelectorAll("[data-kw-choice]").forEach(b=>{
  b.addEventListener("click",()=>{var v=b.getAttribute("data-kw-choice");
-  if(v==="ext")chooseExt();else if(v==="desktop")chooseDesktop();else if(v==="desktop-code")chooseDesktopCode();else if(v==="web")chooseWeb();else if(v==="web-create-start")chooseWebCreateStart();else if(v==="web-create")chooseWebCreate();else if(v==="web-import-start"){var wb=$("kw-web-import");if(wb)wb.hidden=false;var wc=$("kw-web-create");if(wc)wc.hidden=true;}else if(v==="web-import")chooseWebImport();else if(v==="web-unlock")chooseWebUnlock();else if(v==="web-delete")chooseWebDelete();else closeModal();});});
+  if(v==="ext")chooseExt();else if(v==="desktop")chooseDesktop();else if(v==="desktop-code")chooseDesktopCode();else if(v==="web")chooseWeb();else if(v==="web-create-start")chooseWebCreateStart();else if(v==="web-create")chooseWebCreate();else if(v==="web-import-start"){var wc=$("kw-web-create");if(wc)wc.hidden=true;revealEl($("kw-web-import"));webStatus("Paste seed phrase or private key, set a vault password (8+), then Import.");}else if(v==="web-import")chooseWebImport();else if(v==="web-unlock")chooseWebUnlock();else if(v==="web-delete")chooseWebDelete();else closeModal();});});
 if(modal)modal.addEventListener("click",e=>{if(e.target===modal)closeModal();});
 if(document.addEventListener)document.addEventListener("keydown",e=>{
  if(e.key==="Escape"&&modal&&!modal.hidden)closeModal();});
@@ -4250,12 +4260,29 @@ function forceOpen(){var modal=$("kw-modal");if(!modal||!modal.hidden)return;
  unstick();modal.hidden=false;
  var st=$("kw-modal-status");
  if(st&&!st.textContent)st.textContent="Choose how to connect — built-in web wallet works on mobile. Testnet only.";
- var web=document.querySelector('[data-kw-choice="web"]');
- if(web&&!web.__katFallback){web.__katFallback=true;
-  web.addEventListener("click",function(){var box=$("kw-web");if(box)box.hidden=false;});}
+ wireFallback();}
+function reveal(id){var box=$(id);if(!box)return;box.hidden=false;
+ try{box.scrollIntoView({block:"nearest",behavior:"smooth"});}
+ catch(e){try{box.scrollIntoView();}catch(e2){}}}
+function note(m){var st=$("kw-modal-status");if(st){st.textContent=m;
+ try{st.scrollIntoView({block:"nearest"});}catch(e){}}}
+function wireFallback(){
+ var map={web:"kw-web","web-create-start":"kw-web-create",
+  "web-import-start":"kw-web-import"};
+ Object.keys(map).forEach(function(k){
+  var b=document.querySelector('[data-kw-choice="'+k+'"]');
+  if(!b||b.__katFallback)return;b.__katFallback=true;
+  b.addEventListener("click",function(){
+   if(k==="web-create-start"){var i=$("kw-web-import");if(i)i.hidden=true;}
+   if(k==="web-import-start"){var c=$("kw-web-create");if(c)c.hidden=true;}
+   reveal("kw-web");reveal(map[k]);
+   if(k==="web-create-start")setTimeout(function(){
+    var ph=$("kw-web-phrase");
+    if(ph&&!ph.textContent)note("Seed did not generate — open https://8ie8ieengine.xyz (no www) in a current browser, then Create again. Nothing stored.");},600);
+   if(k==="web-import-start")note("Paste seed phrase or private key, set a vault password (8+), then Import.");});});
  var cancel=document.querySelector('[data-kw-choice="close"]');
  if(cancel&&!cancel.__katFallback){cancel.__katFallback=true;
-  cancel.addEventListener("click",function(){modal.hidden=true;});}}
+  cancel.addEventListener("click",function(){var m=$("kw-modal");if(m)m.hidden=true;});}}
 var lastTap=0;
 function onTap(e){var btn=$("hm-connect");if(!btn)return;
  if(e.target!==btn&&!(btn.contains&&btn.contains(e.target)))return;
@@ -4264,8 +4291,8 @@ function onTap(e){var btn=$("hm-connect");if(!btn)return;
  unstick();setTimeout(forceOpen,60);}
 document.addEventListener("click",onTap,true);
 document.addEventListener("touchend",onTap,true);
-if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",unstick);
-else unstick();
+if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",function(){unstick();wireFallback();});
+else{unstick();wireFallback();}
 window.__katConnectFallback={forceOpen:forceOpen,unstick:unstick};
 })();`;
 spliceGenerated('MOBILE CONNECT FALLBACK JS', `<script>${connectFallbackJs}</script>`, '</body>');

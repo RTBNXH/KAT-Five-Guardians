@@ -1,4 +1,5 @@
 import {readFileSync,existsSync} from 'node:fs';
+import vm from 'node:vm';
 const idx=readFileSync(new URL('./index.html',import.meta.url),'utf8');
 /* Native inline lion viewer (tools/build-website.mjs): no iframe,
    no srcdoc, no sibling file — lions must render in the single-file
@@ -45,7 +46,8 @@ const checks=[
  ['connect wallet dual-option modal window.cat + web wallet',idx.includes('id="kw-modal"')&&idx.includes('data-kw-choice="ext"')&&idx.includes('data-kw-choice="web"')&&idx.includes('window.cat')&&idx.includes('Built-in web wallet')&&idx.includes('createWebWalletFromMnemonic')&&idx.includes('encryptWebVault')&&idx.includes('kw-web-create')&&idx.includes('kw-web-import')&&idx.includes('kw-web-unlock')&&idx.includes('signWebForge')&&idx.includes('never transmitted')&&idx.includes('Wallet Portfolio')&&idx.includes('SPOOFED_PROVIDER')],
  ['wallet connect persistent header all tabs',idx.indexOf('<header')<idx.indexOf('id="hm-connect"')&&idx.indexOf('id="hm-connect"')<idx.indexOf('</header>')&&idx.indexOf('id="hm-connect"')<idx.indexOf('<main')&&(idx.match(/id="hm-connect"/g)||[]).length===1&&idx.indexOf('</main>')<idx.indexOf('id="kw-modal"')&&idx.indexOf('id="kw-modal"')<idx.indexOf('class="bottomnav"')&&idx.includes('Unlock wallet')&&idx.includes('header .hm-connect')],
  ['live height peers persistent header',idx.indexOf('<header')<idx.indexOf('id="hm-netstat"')&&idx.indexOf('id="hm-netstat"')<idx.indexOf('id="hm-connect"')&&(idx.match(/id="hm-netstat"/g)||[]).length===1&&idx.includes('connected via anchor')&&idx.includes('offline')&&idx.includes('gateway UNKNOWN')],
- ['mobile connect tap fallback layering',idx.includes('MOBILE CONNECT FALLBACK')&&idx.includes('__katConnectFallback')&&idx.includes('touchend')&&idx.includes('#kw-modal{position:fixed;inset:0;z-index:9500')&&idx.includes('header{position:relative;z-index:8700}')&&idx.includes('flex:0 0 auto;min-width:96px;min-height:48px')],
+ ['mobile connect tap fallback layering',idx.includes('MOBILE CONNECT FALLBACK')&&idx.includes('__katConnectFallback')&&idx.includes('touchend')&&idx.includes('#kw-modal{position:fixed;inset:0;z-index:9500')&&idx.includes('header{position:relative;z-index:8700}')&&idx.includes('flex:0 0 auto;min-width:96px;min-height:48px')&&idx.includes('92dvh')&&idx.includes('-webkit-overflow-scrolling:touch')&&idx.includes('web-create-start":"kw-web-create')&&idx.includes('WEB_INSECURE_CONTEXT')&&idx.includes('scrollIntoView')],
+ ['all inline scripts parse (no dead wallet script)',[...idx.matchAll(/<script>([\s\S]*?)<\/script>/g)].every(m=>{try{new vm.Script(m[1]);return true;}catch(e){return false;}})],
  ['CSP meta',idx.includes('Content-Security-Policy')],
  ['gateway null default or exact https origin in CSP',gwConfigOk],
  ['princess reserved',idx.includes('RESERVED')],
