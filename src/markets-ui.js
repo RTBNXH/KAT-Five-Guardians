@@ -32,10 +32,19 @@ return KAT_GATEWAY.replace(/\/$/,"");}catch(e){return null;}}
 function provider(){var p=window.cat||window.katordinals;
 return p&&p.isKatordinalsWallet===true&&typeof p.request==="function"?p:null;}
 function marketSigner(){var p=provider();
-return p&&typeof p.signMarketPsbt==="function"?p:null;}
+if(p&&typeof p.signMarketPsbt==="function")return p;
+/* Built-in web wallet fallback (mobile, no extension): portal
+   wallet wiring exposes signMarket with confirm approval. */
+var w=window.__katWallet;
+if(w&&typeof w.signMarket==="function"&&typeof w.account==="function"
+&&w.account())return{isKatordinalsWallet:true,
+getAccounts:function(){return Promise.resolve([w.account()]);},
+requestAccounts:function(){return Promise.resolve([w.account()]);},
+signMarketPsbt:function(params){return w.signMarket(params);}};
+return null;}
 function out(m){var o=el("kmkt-out");if(o)o.textContent=m;}
 function status(m){var o=el("kmkt-status");if(o)o.textContent=m;}
-var NO_WALLET="WALLET_UNAVAILABLE — connect the KATORDINALS extension (window.cat) with signMarketPsbt first. Nothing was signed, listed, bought, cancelled, or broadcast.";
+var NO_WALLET="WALLET_UNAVAILABLE — connect the KATORDINALS extension or unlock the built-in web wallet first. Nothing was signed, listed, bought, cancelled, or broadcast.";
 function req(method,path,body){var g=gateway();if(!g)return Promise.reject(new Error("GATEWAY_UNAVAILABLE — no https KAT gateway configured; nothing was signed or sent."));
 return fetch(g+path,{method:method,headers:body?{"Content-Type":"application/json"}:{},
 body:body?JSON.stringify(body):undefined,signal:AbortSignal.timeout(12000),
@@ -297,7 +306,7 @@ function init(){var r=el("kmkt-refresh");if(r)r.addEventListener("click",load);
 var lb=el("kmkt-list-btn");if(lb)lb.addEventListener("click",listAsset);
 var pr=el("kmkt-price");if(pr)pr.addEventListener("input",preview);
 var note=el("kmkt-gap");if(note)note.textContent=
-"List/buy/cancel sign through your KATORDINALS wallet (window.cat signMarketPsbt, testnet only) with popup approval showing asset, price and 1.5% fee. The seller signature commits only the price output while the asset UTXO is unspent; listing expiry is portal policy.";
+"List/buy/cancel sign through your KATORDINALS extension or built-in web wallet (testnet only) with approval showing asset, seller-set price and 1.5% buyer fee. The seller signature commits only the price output while the asset UTXO is unspent; listing expiry is portal policy.";
 load();}
 window.__katMarkets={feeSat:feeSat,breakdown:breakdown,load:load,
 marketSigner:marketSigner,account:account,buildListParams:buildListParams,

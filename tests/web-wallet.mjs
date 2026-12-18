@@ -50,3 +50,56 @@ await assert.rejects(signWebForge({ ...base, chainId: 'kat-mainnet',
   forge: { action: 'mint', phase: 'mint', destination: w.address },
   outputs: [], feeSat: 0 }, w), /FORGE_BAD_PACKET/);
 console.log('web-wallet PASS', w.address);
+
+// Market list/buy/cancel via built-in web wallet (seller sets price,
+// buyer pays +1.5%): inscription + rune, tamper fails closed.
+const { signWebMarket } = await import('../src/web-wallet.js');
+const seller = w, buyer = w2;
+const priceSat = 10000000, feeSat = 150000;
+const asset = { kind: 'inscription', id: 'ab'.repeat(32) + 'i0',
+  txid: 'ab'.repeat(32), vout: 0, amountSat: 330 };
+const listed = await signWebMarket({ action: 'list', asset,
+  seller: seller.address, priceSat, marketFeeSat: feeSat,
+  listingExpiresAt: Date.now() + 86400000,
+  psbt: { sighashType: 0x83, feeSat: 0, inputs: [
+    { role: 'dummy-placeholder', txid: '0'.repeat(64), vout: 4294967295, amountSat: 0 },
+    { role: 'asset', txid: asset.txid, vout: 0, amountSat: 330,
+      address: seller.address, sighashType: 0x83, inscribed: true }],
+    outputs: [
+      { role: 'asset', address: seller.address, amountSat: 330 },
+      { role: 'seller-payment', address: seller.address, amountSat: priceSat },
+      { role: 'market-fee', address: FORGE_FEE_RECIPIENT, amountSat: feeSat }] } }, seller);
+assert.match(listed.sellerSigHex, /^[0-9a-f]{128}$/);
+assert.ok(listed.signedPsbtBase64.length > 100);
+const buyInputs = [
+  { role: 'dummy', txid: 'cd'.repeat(32), vout: 1, amountSat: 10000, address: buyer.address },
+  { role: 'asset', txid: asset.txid, vout: 0, amountSat: 330,
+    address: seller.address, sighashType: 0x83, inscribed: true },
+  { role: 'payment', txid: 'ef'.repeat(32), vout: 0, amountSat: 20000000, address: buyer.address }];
+const buyOutputs = [
+  { role: 'asset', address: buyer.address, amountSat: 10330 },
+  { role: 'seller-payment', address: seller.address, amountSat: priceSat },
+  { role: 'market-fee', address: FORGE_FEE_RECIPIENT, amountSat: feeSat },
+  { role: 'change', address: buyer.address, amountSat: 0 }];
+// exact network fee at 1 sat/vB: vsize 3-in/4-out = ceil((4+1+123+1+4+4*43)*4 + (2+66+67+66))/4
+const vsize = Math.ceil(((4 + 1 + 123 + 1 + 4 + 172) * 4 + 201) / 4);
+buyOutputs[3].amountSat = 10000 + 330 + 20000000 - 10330 - priceSat - feeSat - vsize;
+const bought = await signWebMarket({ action: 'buy', asset,
+  seller: seller.address, buyer: buyer.address, priceSat, marketFeeSat: feeSat,
+  listingExpiresAt: Date.now() + 86400000, listingId: 'aa'.repeat(16),
+  sellerSigHex: listed.sellerSigHex, feeRateSatPerVb: 1,
+  psbt: { sighashType: 0, feeSat: vsize, inputs: buyInputs, outputs: buyOutputs } }, buyer);
+assert.match(bought.txid, /^[0-9a-f]{64}$/); assert.ok(bought.txHex.includes(listed.sellerSigHex + '83'));
+await assert.rejects(signWebMarket({ action: 'buy', asset,
+  seller: seller.address, buyer: buyer.address, priceSat: priceSat + 1,
+  marketFeeSat: feeSat, listingExpiresAt: Date.now() + 86400000,
+  sellerSigHex: listed.sellerSigHex, feeRateSatPerVb: 1,
+  psbt: { feeSat: vsize, inputs: buyInputs, outputs: buyOutputs } }, buyer),
+  /PSBT_BAD_MARKET|SELLER_SIG/);
+const cancelled = await signWebMarket({ action: 'cancel', asset,
+  seller: seller.address, priceSat, marketFeeSat: feeSat,
+  listingId: 'aa'.repeat(16), nonce: 'bb'.repeat(16),
+  expiresAt: Date.now() + 300000 }, seller);
+assert.match(cancelled.signatureHex, /^[0-9a-f]{128}$/);
+assert.ok(cancelled.message.startsWith('KATORDINALS MARKET CANCEL v1'));
+console.log('web-wallet market list/buy/cancel PASS');

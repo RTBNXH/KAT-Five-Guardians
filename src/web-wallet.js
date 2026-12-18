@@ -595,3 +595,201 @@ export async function signWebForge(packet, signer) {
       serviceFeeRecipient: FORGE_FEE_RECIPIENT } : {}),
   });
 }
+
+/* MARKET signing for built-in web wallet (testnet only), same
+   contract as extension market-psbt.js packet v4: seller sets
+   price, buyer pays price + ceil(1.5%) fee to pinned recipient.
+   list: seller 0x83 dummy-template PSBT; buy: verify seller sig
+   over exact sale, sign buyer inputs, return txHex; cancel:
+   canonical BIP340 proof. Caller must confirm with user first. */
+export const MARKET_FEE_RECIPIENT = FORGE_FEE_RECIPIENT;
+const marketScript = (addr) => {
+  const p = decodeTkatTaproot(addr || '');
+  if (!p) throw new Error('PSBT_BAD_OUTPUT_ADDRESS');
+  return concat(new Uint8Array([0x51, 0x20]), p);
+};
+const marketOutScript = (o) => o.role === 'opreturn'
+  ? bytesOfHex(o.dataHex) : marketScript(o.address);
+function marketRunestoneHex(runeId, amount) {
+  const m = /^(\d+):(\d+)$/.exec(runeId || '');
+  if (!m || !/^\d+$/.test(String(amount))) throw new Error('PSBT_MARKET_RUNESTONE_MISMATCH');
+  const leb = (n) => { const o = []; n = BigInt(n);
+    do { let b = Number(n & 127n); n >>= 7n; if (n) b |= 128; o.push(b); } while (n); return o; };
+  const payload = [22n, 0n, 0n, BigInt(m[1]), BigInt(m[2]), BigInt(amount), 0n]
+    .flatMap(leb);
+  const push = payload.length < 76 ? [payload.length]
+    : payload.length <= 255 ? [0x4c, payload.length]
+    : [0x4d, payload.length & 255, payload.length >> 8];
+  return hexOf(new Uint8Array([0x6a, 0x5d, ...push, ...payload]));
+}
+function marketVsize(inputs, outputs) {
+  const vl = (n) => n < 0xfd ? 1 : n <= 0xffff ? 3 : 5;
+  let nonWit = 4 + vl(inputs.length) + inputs.length * 41 + vl(outputs.length) + 4;
+  for (const o of outputs) {
+    const sl = o.role === 'opreturn' ? o.dataHex.length / 2 : 34;
+    nonWit += 8 + vl(sl) + sl;
+  }
+  let wit = 2;
+  for (const i of inputs) wit += 66 + (i.sighashType ? 1 : 0);
+  return Math.ceil((nonWit * 4 + wit) / 4);
+}
+async function marketSighash(inputs, outputs, index) {
+  const input = inputs[index], hashType = input.sighashType || 0;
+  if (![0, 0x83].includes(hashType)) throw new Error('PSBT_SIGHASH_NOT_ALLOWED');
+  const parts = [new Uint8Array([0x00, hashType]), u32le(2), u32le(0)];
+  if (!(hashType & 0x80)) {
+    parts.push(...await Promise.all([
+      concat(...inputs.map((i) => concat(bytesOfHex(i.txid).reverse(), u32le(i.vout)))),
+      concat(...inputs.map((i) => u64le(i.amountSat))),
+      concat(...inputs.map((i) => varBytes(marketScript(i.address)))),
+      concat(...inputs.map(() => u32le(0xfffffffd))),
+    ].map(sha256)));
+  }
+  if ((hashType & 3) !== 3) {
+    parts.push(await sha256(concat(...outputs.map((o) =>
+      concat(u64le(o.amountSat), varBytes(marketOutScript(o)))))));
+  }
+  parts.push(new Uint8Array([0x00]));
+  if (hashType & 0x80) {
+    parts.push(bytesOfHex(input.txid).reverse(), u32le(input.vout),
+      u64le(input.amountSat), varBytes(marketScript(input.address)),
+      u32le(0xfffffffd));
+    const o = outputs[index];
+    if (!o) throw new Error('PSBT_MARKET_SINGLE_OUTPUT_MISSING');
+    parts.push(await sha256(concat(u64le(o.amountSat),
+      varBytes(marketOutScript(o)))));
+  } else parts.push(u32le(index));
+  return taggedHash('TapSighash', concat(...parts));
+}
+export async function signWebMarket(params, signer) {
+  const p = params || {}, a = p.asset || {};
+  const fee = Number((BigInt(p.priceSat || 0) * 150n + 9999n) / 10000n);
+  if (!['list', 'buy', 'cancel'].includes(p.action)
+      || !signer || !decodeTkatTaproot(signer.address)
+      || !Number.isSafeInteger(p.priceSat) || p.priceSat < 22000
+      || p.marketFeeSat !== fee || fee < 330
+      || !['inscription', 'rune'].includes(a.kind)
+      || !/^[0-9a-f]{64}$/.test(a.txid || '')
+      || !Number.isInteger(a.vout) || a.vout < 0
+      || !Number.isSafeInteger(a.amountSat) || a.amountSat < 330
+      || !decodeTkatTaproot(p.seller || '')) {
+    throw new Error('PSBT_BAD_MARKET');
+  }
+  if ((p.action !== 'buy' && p.seller !== signer.address)
+      || (p.action === 'buy' && p.buyer !== signer.address)) {
+    throw new Error('PSBT_MARKET_NOT_OWNER');
+  }
+  if (p.action === 'cancel') {
+    if (!/^[0-9a-f]{32}$/.test(p.listingId || '')
+        || !/^[0-9a-f]{32}$/.test(p.nonce || '')
+        || !(p.expiresAt > Date.now()) || p.expiresAt > Date.now() + 600000) {
+      throw new Error('PSBT_BAD_MARKET_CANCEL');
+    }
+    const message = ['KATORDINALS MARKET CANCEL v1', 'chain:kat-testnet',
+      'seller:' + p.seller, 'asset:' + a.kind + ':' + a.id,
+      'outpoint:' + a.txid + ':' + a.vout, 'priceSat:' + p.priceSat,
+      'marketFeeSat:' + p.marketFeeSat, 'listingId:' + p.listingId,
+      'nonce:' + p.nonce, 'expiresAt:' + p.expiresAt].join('\n');
+    const hash = await sha256(new TextEncoder().encode(message));
+    const signatureHex = await signer.signSchnorr(hash);
+    if (!/^[0-9a-f]{128}$/.test(signatureHex || '')
+        || !(await verifySchnorr(decodeTkatTaproot(p.seller), hash,
+          bytesOfHex(signatureHex)))) throw new Error('SIGNER_BAD_OUTPUT');
+    return Object.freeze({ action: 'cancel', testnetOnly: true,
+      signatureHex, message, listingId: p.listingId });
+  }
+  const inputs = p.psbt && p.psbt.inputs, outputs = p.psbt && p.psbt.outputs;
+  if (!(p.listingExpiresAt > Date.now())
+      || !Array.isArray(inputs) || !Array.isArray(outputs)
+      || inputs.length < 2 || outputs.length < 3) {
+    throw new Error('PSBT_BAD_MARKET_LAYOUT');
+  }
+  const assetIn = inputs[1], sellerOut = outputs[1], feeOut = outputs[2];
+  if (assetIn.role !== 'asset' || assetIn.txid !== a.txid
+      || assetIn.vout !== a.vout || assetIn.amountSat !== a.amountSat
+      || assetIn.address !== p.seller || assetIn.sighashType !== 0x83
+      || sellerOut.role !== 'seller-payment' || sellerOut.address !== p.seller
+      || sellerOut.amountSat !== p.priceSat
+      || feeOut.role !== 'market-fee' || feeOut.address !== MARKET_FEE_RECIPIENT
+      || feeOut.amountSat !== fee) throw new Error('PSBT_BAD_MARKET_LAYOUT');
+  const unsignedTx = concat(u32le(2), varint(inputs.length),
+    ...inputs.map((i) => concat(bytesOfHex(i.txid).reverse(), u32le(i.vout),
+      new Uint8Array([0x00]), u32le(0xfffffffd))),
+    varint(outputs.length),
+    ...outputs.map((o) => concat(u64le(o.amountSat), varBytes(marketOutScript(o)))),
+    u32le(0));
+  const kv = (k, v) => concat(varBytes(k), varBytes(v));
+  if (p.action === 'list') {
+    const d = inputs[0], assetOut = outputs[0];
+    if (inputs.length !== 2 || outputs.length !== 3
+        || d.role !== 'dummy-placeholder' || d.txid !== '0'.repeat(64)
+        || d.vout !== 4294967295 || assetOut.role !== 'asset'
+        || assetOut.address !== p.seller || assetOut.amountSat !== a.amountSat
+        || p.psbt.feeSat !== 0) throw new Error('PSBT_BAD_MARKET_LAYOUT');
+    const sellerSigHex = await signer.signSchnorr(
+      await marketSighash(inputs, outputs, 1));
+    if (!/^[0-9a-f]{128}$/.test(sellerSigHex || '')) throw new Error('SIGNER_BAD_OUTPUT');
+    const psbt = concat(bytesOfHex('70736274ff'),
+      kv(new Uint8Array([0x00]), unsignedTx), new Uint8Array([0x00, 0x00]),
+      kv(new Uint8Array([0x01]),
+        concat(u64le(a.amountSat), varBytes(marketScript(p.seller)))),
+      kv(new Uint8Array([0x03]), u32le(0x83)),
+      ...(/^[0-9a-f]{64}$/.test(signer.internalKeyHex || '')
+        ? [kv(new Uint8Array([0x17]), bytesOfHex(signer.internalKeyHex))] : []),
+      kv(new Uint8Array([0x13]),
+        concat(bytesOfHex(sellerSigHex), new Uint8Array([0x83]))),
+      new Uint8Array([0x00, 0x00, 0x00, 0x00]));
+    return Object.freeze({ action: 'list', testnetOnly: true, sighashType: 0x83,
+      signedPsbtBase64: b64Of(psbt), signedPsbtHex: hexOf(psbt),
+      sellerSigHex, txHex: null });
+  }
+  const dummy = inputs[0], assetOut = outputs[0];
+  if (dummy.role !== 'dummy' || dummy.address !== p.buyer
+      || dummy.inscribed || dummy.locked
+      || !Number.isSafeInteger(dummy.amountSat) || dummy.amountSat < 330
+      || assetOut.role !== 'asset' || assetOut.address !== p.buyer
+      || assetOut.amountSat !== dummy.amountSat + a.amountSat) {
+    throw new Error('PSBT_BAD_MARKET_LAYOUT');
+  }
+  for (const i of inputs.slice(2)) {
+    if (i.role !== 'payment' || i.address !== p.buyer || i.inscribed
+        || i.locked || (i.sighashType || 0) !== 0) throw new Error('PSBT_BAD_MARKET_LAYOUT');
+  }
+  for (const o of outputs.slice(3)) {
+    if (o.role === 'change' && o.address !== p.buyer) throw new Error('PSBT_CHANGE_NOT_OWNED');
+    if (!['opreturn', 'change'].includes(o.role)) throw new Error('PSBT_BAD_MARKET_LAYOUT');
+  }
+  if (a.kind === 'rune') {
+    const want = marketRunestoneHex(a.runeId || a.id, a.runeAmount);
+    if (!outputs.some((o) => o.role === 'opreturn' && o.dataHex === want)) {
+      throw new Error('PSBT_MARKET_RUNESTONE_MISMATCH');
+    }
+  } else if (outputs.some((o) => o.role === 'opreturn')) {
+    throw new Error('PSBT_BAD_MARKET_LAYOUT');
+  }
+  const inSum = inputs.reduce((s, i) => s + i.amountSat, 0);
+  const outSum = outputs.reduce((s, o) => s + o.amountSat, 0);
+  const rate = p.feeRateSatPerVb;
+  if (!(rate > 0) || inSum - outSum !== p.psbt.feeSat
+      || p.psbt.feeSat !== Math.ceil(marketVsize(inputs, outputs) * rate - 1e-9)) {
+    throw new Error('PSBT_FEE_MISMATCH');
+  }
+  if (!/^[0-9a-f]{128}$/.test(p.sellerSigHex || '')
+      || !(await verifySchnorr(decodeTkatTaproot(p.seller),
+        await marketSighash(inputs, outputs, 1), bytesOfHex(p.sellerSigHex)))) {
+    throw new Error('PSBT_MARKET_SELLER_SIG_INVALID');
+  }
+  const sigs = [];
+  for (let n = 0; n < inputs.length; n++) {
+    if (n === 1) { sigs.push(concat(bytesOfHex(p.sellerSigHex), new Uint8Array([0x83]))); continue; }
+    const s = await signer.signSchnorr(await marketSighash(inputs, outputs, n));
+    if (!/^[0-9a-f]{128}$/.test(s || '')) throw new Error('SIGNER_BAD_OUTPUT');
+    sigs.push(bytesOfHex(s));
+  }
+  const tx = concat(u32le(2), new Uint8Array([0x00, 0x01]),
+    unsignedTx.slice(4, -4),
+    ...sigs.map((s) => concat(new Uint8Array([0x01]), varBytes(s))), u32le(0));
+  const txid = hexOf((await sha256(await sha256(unsignedTx))).reverse());
+  return Object.freeze({ action: 'buy', testnetOnly: true, txHex: hexOf(tx),
+    txid, sellerSigHex: p.sellerSigHex, feeSat: p.psbt.feeSat });
+}

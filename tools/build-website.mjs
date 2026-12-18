@@ -664,7 +664,7 @@ const bootHtml = `<div id="kat-boot" role="dialog" aria-modal="true" aria-labell
 <div class="kat-boot-progress" aria-hidden="true"><i id="kat-boot-bar"></i></div>
 <div id="kat-boot-status" aria-live="polite">BOOTING KAT EMBLEM…</div>
 <button id="kat-boot-enter" type="button">Enter</button>
-<div class="kat-boot-note">REGTEST PROOF · MAINNET NOT LIVE · PLACEHOLDER LIONS · MODEL PENDING</div>
+<div class="kat-boot-note">TESTNET · MAINNET NOT LIVE · PLACEHOLDER LIONS · MODEL PENDING</div>
 </div></div>`;
 const bootCss = `
 /* Boot + red/black theme (generated). */
@@ -737,7 +737,7 @@ var enter=document.getElementById("kat-boot-enter");
 var status=document.getElementById("kat-boot-status");
 var bar=document.getElementById("kat-boot-bar");
 var reduced=window.matchMedia&&window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-var lines=["BOOTING KAT EMBLEM…","FORGE · SENTINEL · PULSE","NEXUS · SOVEREIGN","KATORDINALS INDEX READY","REGTEST PROOF · MAINNET NOT LIVE","GUARDIANS READY — TAP TO ENTER"];
+var lines=["BOOTING KAT EMBLEM…","FORGE · SENTINEL · PULSE","NEXUS · SOVEREIGN","KATORDINALS INDEX READY","TESTNET · MAINNET NOT LIVE","GUARDIANS READY — TAP TO ENTER"];
 var step=0,entered=false;
 var behind=Array.prototype.slice.call(document.querySelectorAll("header,nav.tabs,main,.bottomnav,#more-menu,#faucet,#inventory,#detail-overlay,#detail-full,#kat-battle"));
 behind.forEach(function(el){try{el.inert=true;}catch(e){}el.setAttribute("aria-hidden","true");});
@@ -1947,7 +1947,7 @@ function checkBanner(){if(!bannerEl)return;
   bannerEl.textContent="Network rejected: wallet is on "+(net||"unknown")+
    ", portal is locked to kat:testnet. Switch the wallet to KAT Testnet (tkat1…). Nothing was sent.";}
  else bannerEl.hidden=true;}
-function balLabel(){return balanceKat===null?"0 KAT":balanceKat.toFixed(8).replace(/0+$/,"").replace(/\.$/,".0")+" KAT";}
+function balLabel(){return balanceKat===null?"0 KAT":balanceKat.toFixed(8).replace(/0+$/,"").replace(/\\.$/,".0")+" KAT";}
 function renderPill(){checkBanner();if(!connectBtn)return;
  if(account&&(mode==="extension"||mode==="desktop"||mode==="web")){
   if(!document.createElement||!connectBtn.append){
@@ -1975,7 +1975,7 @@ function renderPill(){checkBanner();if(!connectBtn)return;
 function clearSession(msg){locked=false;if(webSigner){try{webSigner.destroy();}catch(e){}webSigner=null;}
  account=null;mode=null;net="testnet";balanceKat=null;collectibleCount=null;runeCount=null;
  setState("UNAUTHORIZED");renderPill();if(msg)toast(msg);}
-function gatewayBase(){try{var g=(typeof KAT_GATEWAY!=="undefined"&&KAT_GATEWAY)?KAT_GATEWAY:"https://gateway.8ie8ieengine.xyz";var u=new URL(g);if(u.protocol!=="https:")return null;return g.replace(/\/$/,"");}catch(e){return "https://gateway.8ie8ieengine.xyz";}}
+function gatewayBase(){try{var g=(typeof KAT_GATEWAY!=="undefined"&&KAT_GATEWAY)?KAT_GATEWAY:"https://gateway.8ie8ieengine.xyz";var u=new URL(g);if(u.protocol!=="https:")return null;return g.replace(/\\/$/,"");}catch(e){return "https://gateway.8ie8ieengine.xyz";}}
 async function refreshBalance(){var gw=gatewayBase(),acct=account;
  if(!gw||!acct||!/^tkat1[a-z0-9]+$/.test(acct))return null;
  try{var r=await fetch(gw+"/address/"+encodeURIComponent(acct),
@@ -2014,7 +2014,7 @@ async function autoReconnect(){if(noAuto||connecting||account)return;var p=provi
   if(Array.isArray(list)&&list.length&&isTkat(list[0])){
    account=list[0];mode="extension";locked=false;setState("AUTHORIZED");
    await refreshNet(p);refreshBalance();
-   out("Connected (request-only) — session resumed.\nAccount: "+trunc(account));
+   out("Connected (request-only) — session resumed.\\nAccount: "+trunc(account));
    return;}
  }catch(e){}
  if(!account){try{var lk=await withTimeout(p.request("kat_lockStatus"),8000);
@@ -2096,7 +2096,7 @@ function applyDesktopResult(r){
  account=r.account;mode="desktop";locked=false;net=r.network;setState("AUTHORIZED");
  deskPending=null;if(deskTimer)clearInterval(deskTimer);
  closeModal();panel.hidden=false;renderPill();refreshBalance();
- out("Connected via desktop wallet on "+r.chain+"\nAccount: "+trunc(account)+"\nOrigin: "+r.origin+"\nBalance: 0 KAT testnet (starting, gateway not connected).");
+ out("Connected via desktop wallet on "+r.chain+"\\nAccount: "+trunc(account)+"\\nOrigin: "+r.origin+"\\nBalance: 0 KAT testnet (starting, gateway not connected).");
  toast("Connected "+trunc(account));}
 function chooseDesktop(){noAuto=false;var c=chain(),o=origin();if(!c||!o)return;
  if(o!=="https://8ie8ieengine.xyz"&&o!=="https://rtbnxh.github.io"){
@@ -2128,7 +2128,7 @@ function showWeb(){revealEl($("kw-web"));
  webStatus(webVault()?"Saved web wallet found in this browser — unlock, or create/import to replace it.":"No saved web wallet in this browser yet — create or import.");}
 async function connectWebSigner(signer,label){mode="web";net="testnet";locked=false;account=signer.address;setState("AUTHORIZED");
  balanceKat=null;closeModal();panel.hidden=true;renderPill();refreshBalance();
- out(label+" on kat:testnet\nAddress: "+account+"\nPortfolio / Receive / Send / FORGE work here. Testnet coins have no value. Disconnect locks the signer; saved vault stays encrypted in this browser.");
+ out(label+" on kat:testnet\\nAddress: "+account+"\\nPortfolio / Receive / Send / FORGE work here. Testnet coins have no value. Disconnect locks the signer; saved vault stays encrypted in this browser.");
  toast("Web wallet "+trunc(account));
  if(window.__katDrawer&&window.__katDrawer.open)window.__katDrawer.open();}
 async function saveWebVault(password,material,signer){
@@ -2229,7 +2229,7 @@ if(chainEl&&chainEl.addEventListener)chainEl.addEventListener("change",checkBann
    create a connection, session, or signature. */
 (function(){var dev=false;
  try{dev=/[?&]sim=1/.test(window.location.search||"")||
-  /^(localhost|127\.0\.0\.1)$/.test(window.location.hostname||"")||
+  /^(localhost|127\\.0\\.0\\.1)$/.test(window.location.hostname||"")||
   window.location.protocol==="file:";}catch(e){}
  if(!dev||!simEl)return;simEl.hidden=false;
  document.querySelectorAll("[data-kw-sim]").forEach(function(b){
@@ -2271,10 +2271,7 @@ async function connectExt(){noAuto=false;if(connecting){
    throw new Error("MAINNET_REJECTED");
   account=list[0];mode="extension";locked=false;setState("AUTHORIZED");
   await refreshNet(p);refreshBalance();
-  out("Connected (request-only) on "+c+"
-Account: "+trunc(account)+"
-Origin: "+o+"
-Balance: 0 KAT testnet (starting, gateway not connected).");
+  out("Connected (request-only) on "+c+"\\nAccount: "+trunc(account)+"\\nOrigin: "+o+"\\nBalance: 0 KAT testnet (starting, gateway not connected).");
   toast("Connected "+trunc(account));
  }catch(e){account=null;mode=null;var code=errCode(e);
   locked=code==="LOCKED"||code==="WALLET_LOCKED";
@@ -2333,15 +2330,25 @@ async function requestSign(packet){
   if(packet&&packet.version===3)return signWebTransfer(packet,webSigner);
   if(packet&&packet.version===2&&packet.forge){
    var f=packet.forge;
-   var summary="Approve FORGE "+f.action+(f.phase?" "+f.phase:"")+" on KAT TESTNET?\nFee: "+packet.feeSat+" sat · From: "+account+(f.name?"\nRune: "+f.name:"")+(f.payloadBytes?"\nPayload: "+f.payloadBytes+" bytes":"")+"\nTestnet coins have no value.";
+   var summary="Approve FORGE "+f.action+(f.phase?" "+f.phase:"")+" on KAT TESTNET?\\nFee: "+packet.feeSat+" sat · From: "+account+(f.name?"\\nRune: "+f.name:"")+(f.payloadBytes?"\\nPayload: "+f.payloadBytes+" bytes":"")+"\\nTestnet coins have no value.";
    if(!window.confirm(summary))throw new Error("USER_REJECTED");
    return signWebForge(packet,webSigner);}
   throw new Error("WEB_WALLET_BAD_PACKET");}
  if(mode==="desktop")throw new Error("SEND_IN_DESKTOP_APP");
  var p=provider();if(!p)throw new Error("WALLET_UNAVAILABLE");
  return p.request("kat_signPsbt",{packet:packet});}
+async function signMarket(params){
+ if(mode==="web"){
+  if(!webSigner)throw new Error("WEB_WALLET_LOCKED — unlock the built-in web wallet first. Nothing signed.");
+  var summary="Approve MARKET "+String(params&&params.action||"?").toUpperCase()+" on KAT TESTNET?\\nAsset: "+(params.asset?params.asset.kind+" "+params.asset.id:"UNKNOWN")+"\\nPrice (seller set): "+params.priceSat+" sat · Marketplace fee 1.5% buyer side: "+params.marketFeeSat+" sat\\nSeller: "+params.seller+(params.buyer?"\\nBuyer: "+params.buyer+" (you)":"")+"\\nTestnet coins have no value.";
+  if(!window.confirm(summary))throw new Error("USER_REJECTED — nothing signed, listed, bought, or cancelled.");
+  return signWebMarket(params,webSigner);}
+ if(mode==="desktop")throw new Error("MARKET_IN_DESKTOP_APP — use extension or built-in web wallet for markets. Nothing signed.");
+ var p=provider();
+ if(p&&typeof p.signMarketPsbt==="function")return p.signMarketPsbt(params);
+ throw new Error("WALLET_UNAVAILABLE — connect extension or built-in web wallet first. Nothing signed.");}
 window.__katWallet={chains:CHAINS.slice(),relay:"RELAY_NOT_CONFIGURED",
- requestSign:requestSign,refreshBalance:refreshBalance,
+ requestSign:requestSign,signMarket:signMarket,refreshBalance:refreshBalance,
  balance:()=>balanceKat,gateway:gatewayBase,
  state:()=>wstate,syncBreak:()=>window.__katTreasurySyncBreak||null,
  providerDetected:()=>!!provider(),extensionPresent:present,mode:()=>mode,
@@ -3675,7 +3682,7 @@ function renderAddress(out,label,d){
   if(a.txid)r.appendChild(navBtn(short(a.txid),a.txid,a.txid));
   out.appendChild(r);});}
 function classify2(q){
- if(/^[0-9a-fA-F]{64}i\d{1,6}$/.test(q))
+ if(/^[0-9a-fA-F]{64}i\\d{1,6}$/.test(q))
   return{kind:"inscription",value:q.toLowerCase()};
  return classify(q);}
 function lookup(q,out,label){
@@ -4300,7 +4307,12 @@ pollStatus();
 `;
 /* Generated output ships comment-free: single-file byte budget.
    Source comments above stay in this script for reviewers. */
-const stripComments = (code) => code.replace(/\/\*[\s\S]*?\*\//g, '');
+/* Also drop line-only // comments BEFORE the newline join below:
+   a lone // comment in embedded src (e.g. web-wallet) would
+   otherwise comment out the rest of the joined script. */
+const stripComments = (code) => code
+  .replace(/\/\*[\s\S]*?\*\//g, '')
+  .replace(/^[ \t]*\/\/.*$/gm, '');
 let html = readFileSync(indexPath, 'utf8');
 
 function splice(name, block, legacyPatterns) {
@@ -4421,12 +4433,14 @@ spliceGenerated('KAT TESTNET BANNER', walletBannerHtml, '<div class="hm-hero">')
      2026-12-17): fed by the existing gateway /status poller,
      honest UNKNOWN when the gateway does not answer. */
   html = html.replace(/<div class="hm-netstat" id="hm-netstat"[^>]*>[^<]*<\/div>/, '');
-  const headerAnchor = '<div class="hstat">REGTEST PROOF · MAINNET NOT LIVE</div></div></header>';
-  if (!html.includes(headerAnchor)) {
+  const headerAnchor = ['<div class="hstat">REGTEST PROOF · MAINNET NOT LIVE</div></div></header>',
+    '<div class="hstat">TESTNET · MAINNET NOT LIVE</div></div></header>']
+    .find((a) => html.includes(a));
+  if (!headerAnchor) {
     throw new Error('header bar anchor not found for Connect pill');
   }
   html = html.replace(headerAnchor,
-    '<div class="hstat">REGTEST PROOF · MAINNET NOT LIVE</div>' +
+    '<div class="hstat">TESTNET · MAINNET NOT LIVE</div>' +
     '<div class="hm-netstat" id="hm-netstat" aria-live="polite" title="Live KAT testnet anchor status">● testnet …</div>' +
     '<button class="hm-connect" type="button" id="hm-connect" aria-label="Connect wallet">Connect</button>' +
     '</div></header>');
@@ -4555,7 +4569,7 @@ if (!html.includes('id="live-runes"') || !html.includes('id="live-insc-ord"')
     || html.includes('Only verified proof runes') || html.includes('0 inscriptions</b> in the regtest')
     || html.includes('Empty tiles are placeholders'))
   throw new Error('runes/inscriptions live transform failed');
-spliceGenerated('KATORDINALS WALLET JS', `<script>${stripComments(walletJs).replace(/\n\s*/g,'')}</script>`, '</body>');
+spliceGenerated('KATORDINALS WALLET JS', `<script>${stripComments(walletJs).replace(/\n[ \t]+/g,'\n')}</script>`, '</body>');
 /* Mobile Connect fallback (DeWayn 2026-12-18: tap did nothing on
    phone). Independent of the wallet script: if a tap/click on the
    header Connect pill does not open the modal (wallet script died,
@@ -4708,6 +4722,8 @@ if (html.includes('var KAT_GATEWAY="https://')) {
     .join('Read-only testnet gateway connected — lookups return live chain data or honest UNKNOWN, never invented data.');
   html = html.split('Data source: dated regtest proof 2026-12-12 — not a live feed. Public gateway not deployed yet.')
     .join('Data source: cubes are the dated regtest proof 2026-12-12; live mempool depth + lookup come from the connected read-only testnet gateway.');
+  html = html.split('<div class="mp-net">KAT · REGTEST PROOF</div>')
+    .join('<div class="mp-net">KAT · TESTNET</div>');
 }
 
 /* FORGE etch/mint live copy + fields (2026-12-17): hand-written
@@ -4753,6 +4769,15 @@ for (const l of lions) {
     `class="lion-face" style="--lion:${l.body};--glow:${l.glow}"`).join(
     `class="lion-face" style="--lion-icon:var(--lion-icon-${l.id});--lion:${l.body};--glow:${l.glow}"`);
 }
+/* Markets live 2026-12-18: remove stale unavailable/royalty copy.
+   Only fee is 1.5% buyer side; no royalties are charged. */
+html = html.replace('Fees approved on regtest: 1.5% buyer side, listing free, creator royalties 0–10% (default 5%).',
+  'Live on KAT testnet: seller sets the price, buyer pays price + 1.5% marketplace fee, listing/delisting free.');
+html = html.replace('Import your collection directly from KAT Marketplace — UNAVAILABLE until the marketplace API is deployed.',
+  'Import your collection from live KAT testnet Marketplace listings.');
+html = html.replace('<div class="card"><h3>Creator royalties</h3><p>0–10%, default 5% (regtest-approved fee schedule).</p></div>', '');
+html = html.replace('Functional pieces, creator royalties, honest listings.',
+  'Functional pieces, seller-set prices, honest listings.');
 html = html.replace(
   'The Five Lions — placeholder art in metadata colors; final 3D models by DeWayn (model: pending).',
   'The Five Lions — fierce generated icons in metadata colors; final 3D models by DeWayn (model: pending).');
@@ -4811,7 +4836,7 @@ if (/<iframe[\s>]/.test(html) || html.includes('srcdoc=')) {
   throw new Error('iframe/srcdoc still present after native viewer splice; refusing to write');
 }
 const bytes = Buffer.byteLength(html);
-if (bytes >= 578000) {
+if (bytes >= 592000) {
   throw new Error(`index.html ${bytes} B exceeds 493 KB single-file target (wallet modal+connected pill/dropdown+faucet+nav+inventory+fierce lion icons ~45 KB base64+composite weapon scene+armory tab+armory modules/shield+relay client hardening+downloads section+embedded wallet drawer+desktop connect+explorer gateway wiring; raised 378->388 KB 2026-12-16 for explorer/mempool gateway lookup + live status, portal was at 377,992 B; raised 388->404 KB 2026-12-17 for six-chain RTBNXH Gallery (32 on-chain links) + home faucet/gallery strip, portal was at 387,503 B; raised 404->420 KB 2026-12-17 for FORGE testnet signing workflow (prepare/wallet approval/broadcast/confirmation polling), portal was at 402,909 B; raised 420->430 KB 2026-12-17 for FORGE fair size-based fee model (tier UI + vB breakdown, src/forge-fees.js embedded), portal was at 419,686 B; raised 430->435 KB 2026-12-17 for FORGE real commit/reveal portal flow (payload packet, commit poll, reveal sign/broadcast/poll, resume), portal was at 426,928 B before fee-model embed; raised 435->437 KB 2026-12-17 for locked FORGE service fee 0.05 KAT/KB + etch 25 flat, portal 435,743 B; raised 437->455 KB 2026-12-17 for FORGE rune etch/mint live (runestone encoder, etch/mint forms, coin selection, indexer lookup/read-back), portal 452,231 B; raised 455->480 KB 2026-12-17 for wallet portfolio profile + ephemeral web wallet + Send, src/web-wallet.js embedded; raised 480->482 KB 2026-12-18 for Home live gateway stats, portal 480,816 B; raised 482->489 KB 2026-12-18 for rich wallet portfolio drawer (etchedRunes + balances, assets counts, activity types, 15s auto-refresh, UNKNOWN offline), portal 485,107 B; raised 487->489 KB 2026-12-18 for live Runes/Inscriptions pages, portal 487,720 B; raised 489->493 KB 2026-12-18 for live Latest Inscriptions tiles from gateway /inscriptions + img-src gateway origin + faucet internal-retry wording, portal 491,797 B; raised 493->506 KB 2026-12-18 for KAT Markets UI (live /markets/listings, list/buy/cancel fail-closed wallet gap, src/markets-ui.js embedded), portal was 491,797 B; raised 506->516 KB 2026-12-18 for markets reconciliation (real signMarketPsbt list/buy/cancel construction: dummy+payment coin selection, runestone, broadcast, src/markets-ui.js), portal was 504,489 B; raised 516->524 KB 2026-12-18 for live inscription number/ID tiles + detail and latest-first Runes rows/tiles with etching txid/mints/supply, portal was 514,105 B; raised 524->560 KB 2026-12-18 for built-in web wallet create/import/unlock (BIP39 wordlist + encrypted vault + FORGE packet signing in src/web-wallet.js); raised 560->578 KB 2026-12-18 for Bitcoin-style explorer (search/detail/latest blocks+txs/mempool in explorer gateway JS), portal was 559,253 B); refusing to write`);
 }
 writeFileSync(indexPath, html);
