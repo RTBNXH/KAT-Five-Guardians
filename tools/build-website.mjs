@@ -2314,17 +2314,32 @@ window.__katMoreMenu={open:function(){return !!menu&&!menu.hidden;},
    /api/tx/broadcast (exact portal Origin) -> poll /tx/<txid>.
    The legacy v1 packet and {signedTxHex}/{signedTxs} returns are
    retired: they yield WALLET_NO_SIGNED_TX, nothing broadcast.
-   HONEST LIMIT: inscription reveal/envelope is NOT IMPLEMENTED
-   in portal or wallet, and no runestone encoder/commitment
-   exists for etch/mint. The inscribe tx therefore only funds a
-   commit/reveal reserve output back to the signer's own tkat1p
-   (330 sat postage + estimated reveal fee); the payload bytes
-   are NOT in the tx, only their SHA-256 is bound in the packet
-   the wallet approves. Etch/mint refuse before any wallet
-   request. See FORGE-SIGNING-2026-12-17.md. */
+   Inscribe is a real commit/reveal: packet carries the exact
+   payload (<=65,536 B base64); wallet derives the P2TR
+   script-path commit address from the user's internal key +
+   tapscript envelope (OP_FALSE OP_IF "ord" ...) and verifies
+   sha256/reserve before the popup; portal broadcasts commit,
+   polls to confirmation, then reveal packet (script-path
+   signing in wallet) broadcasts + polls; INSCRIBED only after
+   reveal confirmation. Etch/mint are single-tx runestone packets
+   (forge.phase etch/mint, OP_RETURN dataHex + postage + etch
+   25 KAT pinned fee output + change; mint network fee only),
+   coin selection excludes inscribed/rune UTXOs, exact
+   vsize x rate fee, broadcast + poll + indexer read-back
+   (/rune, /address/<addr>/runes). Etch is the labelled KAT
+   testnet single-tx adaptation (no ord name-commitment tx).
+   See FORGE-SIGNING-2026-12-17.md. */
+/* Fair size-based FORGE fees: single source src/forge-fees.js,
+   embedded verbatim (exports stripped) so portal and tests can
+   never drift. See FORGE-FEE-MODEL-2026-12-17.md. */
+const forgeFeesJs = readFileSync(join(root, 'src', 'forge-fees.js'), 'utf8')
+  .replace(/^export /gm, '');
+const forgeFeeUiHtml = `<div class="fg-card" id="fg-fee-ui"><h3 style="margin-top:0">FORGE fee — pay for size, like Bitcoin</h3><p class="fg-help">Locked: inscribe 0.05 KAT/KB service fee + network sat/vB; etch 25 KAT flat + network; mint network fee only. Plus 330 sat postage. Bigger file pays more. Testnet KAT has no USD price. Tiers are your chosen bid — no live mempool estimate, no speed guarantee on near-empty testnet.</p><div class="fg-radios" role="radiogroup" aria-label="Fee rate tier"><label><input type="radio" name="fg-fee-tier" value="economy" checked> Economy 1 sat/vB</label><label><input type="radio" name="fg-fee-tier" value="normal"> Normal 2 sat/vB</label><label><input type="radio" name="fg-fee-tier" value="fast"> Fast 5 sat/vB</label><label><input type="radio" name="fg-fee-tier" value="custom"> Custom <input type="number" id="fg-fee-custom" min="0.1" max="1000" step="0.1" value="1" aria-label="Custom fee rate in satoshis per virtual byte"> sat/vB</label></div><div class="out" id="fg-fee-est" aria-live="polite">Prepare an inscription or etch above to see the exact vB breakdown for its size.</div></div>`;
 const forgeSigningJs = `(function(){"use strict";
+${forgeFeesJs}
 var ORIGINS=["https://8ie8ieengine.xyz","https://rtbnxh.github.io"];
 var CAP=65536,GENESIS="00000000099973128de7aa365e79c0ef1493fd8f1e7ece02b0d7e3ed18f4d878";
+var POSTAGE=330;
 var pending=null,state={stage:"IDLE"};
 function outEl(){return document.getElementById?document.getElementById("fg-out"):null;}
 function render(lines){var el=outEl();if(el)el.textContent=lines.join("\\n");}
@@ -2338,15 +2353,199 @@ function nonce(){var a=new Uint8Array(16);crypto.getRandomValues(a);
 return Array.from(a,function(b){return b.toString(16).padStart(2,"0");}).join("");}
 function sha256Hex(bytes){return crypto.subtle.digest("SHA-256",bytes).then(function(d){
 return Array.from(new Uint8Array(d),function(b){return b.toString(16).padStart(2,"0");}).join("");});}
+function b64(bytes){var s="";for(var i=0;i<bytes.length;i+=32768)
+s+=String.fromCharCode.apply(null,bytes.subarray(i,i+32768));return btoa(s);}
 function getJson(url){return fetch(url,{signal:AbortSignal.timeout(10000),credentials:"omit",cache:"no-store",referrerPolicy:"no-referrer"})
 .then(function(r){return r.json().catch(function(){return null;}).then(function(d){return{status:r.status,data:d};});});}
 function cleanContentType(ct){var base=String(ct||"").split(";")[0].trim().toLowerCase();
 return /^[\\w.+-]+\\/[\\w.+-]+$/.test(base)&&base.length<=64?base:"application/octet-stream";}
 function cleanName(t){var s=String(t||"").replace(/[^\\x20-\\x7e]/g,"").replace(/[<>"'\`\\\\]/g,"").trim().slice(0,64);
 return s||null;}
+/* Rune etch/mint (testnet, single-tx etch — no ord name-commitment
+   tx; indexer-enforced uniqueness, name yours only once confirmed
+   + read back). Runestone encoder mirrors src/runestone.js and the
+   wallet forge-runes.js byte-for-byte (ord field order, Mint tag
+   repeated per value, pointer=1 postage output); wallet re-derives
+   and rejects any mismatch before the popup. Etch service fee is
+   the wallet-pinned 25 KAT recipient, never gateway-supplied. */
+var ETCH_FEE_ADDR="tkat1p7tcc4f0hgaxnta4c2lhmp44azwjerzcu9cnmzyxu0cmedwgcv7qqsmnajj";
+var U128_MAX=(1n<<128n)-1n;
+function leb(n){var out=[];n=BigInt(n);do{var b=Number(n&127n);n>>=7n;
+if(n>0n)b|=128;out.push(b);}while(n>0n);return out;}
+function parseRuneName(name){
+if(typeof name!=="string"||!/^[A-Z](\\u2022?[A-Z])*$/.test(name))
+throw fail("RUNE_BAD_NAME","rune name: A-Z letters with \\u2022 spacers between letters only");
+var letters=name.replace(/\\u2022/g,"");
+if(letters.length>28)throw fail("RUNE_BAD_NAME","rune name over 28 letters");
+var spacers=0,li=-1,value=0n,i;
+for(i=0;i<name.length;i++){if(name[i]==="\\u2022")spacers|=1<<li;else li++;}
+for(i=0;i<letters.length;i++){if(i>0)value+=1n;
+value=value*26n+BigInt(letters.charCodeAt(i)-65);}
+if(value>=6402364363415443603228541259936211926n)
+throw fail("RUNE_NAME_RESERVED","reserved rune names are protocol-allocated, not etched");
+return{letters:letters,spacers:spacers,value:value};}
+function amtStr(v,code){if(v===null||v===undefined||v==="")return null;
+var s=String(v).trim();
+if(!/^(0|[1-9][0-9]*)$/.test(s)||BigInt(s)>U128_MAX)
+throw fail(code,"amount must be a decimal string fitting u128: "+s);
+return s;}
+function normalizeEtch(p){p=p||{};
+var raw=String(p.name||"").trim().toUpperCase().replace(/\\s+/g,"\\u2022");
+var parsed=parseRuneName(raw),out={name:parsed.spacers?raw:parsed.letters};
+if(p.divisibility!==null&&p.divisibility!==undefined&&p.divisibility!==""){
+var d=Number(p.divisibility);
+if(!Number.isInteger(d)||d<0||d>38)
+throw fail("RUNE_BAD_DIVISIBILITY","divisibility must be an integer 0-38");
+out.divisibility=d;}
+if(p.symbol!==null&&p.symbol!==undefined&&String(p.symbol).trim()!==""){
+var sym=String(p.symbol).trim(),chars=Array.from(sym);
+if(chars.length!==1||chars[0].codePointAt(0)<0x21||chars[0].codePointAt(0)===0x7f)
+throw fail("RUNE_BAD_SYMBOL","symbol must be exactly one printable character");
+out.symbol=sym;}
+var premine=amtStr(p.premine,"RUNE_BAD_PREMINE");
+if(premine&&premine!=="0")out.premine=premine;
+var t=p.terms||p,terms={},any=false;
+["cap","amount","heightStart","heightEnd","offsetStart","offsetEnd"]
+.forEach(function(k){var v=amtStr(t[k],"RUNE_BAD_TERMS");
+if(v!==null){terms[k]=v;any=true;}});
+if(p.mintable===false)any=false;
+if(any){
+if(terms.cap==="0"||terms.amount==="0")
+throw fail("RUNE_BAD_TERMS","mint cap and amount must be over 0");
+if((terms.cap&&!terms.amount)||(terms.amount&&!terms.cap))
+throw fail("RUNE_BAD_TERMS","mintable etch needs both cap and amount");
+if(terms.offsetStart&&terms.offsetEnd
+&&BigInt(terms.offsetStart)>=BigInt(terms.offsetEnd))
+throw fail("RUNE_BAD_TERMS","offset window start must be before end");
+if(terms.heightStart&&terms.heightEnd
+&&BigInt(terms.heightStart)>=BigInt(terms.heightEnd))
+throw fail("RUNE_BAD_TERMS","height window start must be before end");
+out.terms=terms;}
+if(p.turbo===true)out.turbo=true;
+var supply=BigInt(out.premine||"0")
++(out.terms?BigInt(out.terms.cap||"0")*BigInt(out.terms.amount||"0"):0n);
+if(supply>U128_MAX)throw fail("RUNE_SUPPLY_OVERFLOW","premine + cap x amount exceeds u128");
+if(supply===0n)throw fail("RUNE_BAD_ETCH","etch of nothing: set a premine or mint terms");
+out._parsed=parsed;return out;}
+function parseRuneIdStr(s){var m=/^([0-9]+):([0-9]+)$/.exec(String(s||"").trim());
+if(!m||(m[1].length>1&&m[1][0]==="0")||(m[2].length>1&&m[2][0]==="0"))
+return null;
+var block=Number(m[1]),tx=Number(m[2]);
+if(!Number.isSafeInteger(block)||block<1||tx>4294967295)return null;
+return{block:block,tx:tx,text:block+":"+tx};}
+function runestoneHex(etch,runeId){var ints=[],f=function(tag,v){
+if(v!==null&&v!==undefined)ints.push(BigInt(tag),BigInt(v));};
+if(etch){var p=etch._parsed||parseRuneName(etch.name);
+f(2,1|(etch.terms?2:0)|(etch.turbo?4:0));f(4,p.value);
+f(1,etch.divisibility);if(p.spacers)f(3,p.spacers);
+f(5,etch.symbol?etch.symbol.codePointAt(0):null);f(6,etch.premine);
+if(etch.terms){f(10,etch.terms.amount);f(8,etch.terms.cap);
+f(12,etch.terms.heightStart);f(14,etch.terms.heightEnd);
+f(16,etch.terms.offsetStart);f(18,etch.terms.offsetEnd);}}
+else{var id=parseRuneIdStr(runeId);
+if(!id)throw fail("RUNE_BAD_ID","rune id must be block:tx with block over 0");
+ints.push(20n,BigInt(id.block),20n,BigInt(id.tx));}
+f(22,1);
+var payload=[];ints.forEach(function(n){payload.push.apply(payload,leb(n));});
+var push=payload.length<76?[payload.length]
+:payload.length<=255?[0x4c,payload.length]
+:[0x4d,payload.length&255,payload.length>>8];
+return [0x6a,0x5d].concat(push,payload)
+.map(function(b){return b.toString(16).padStart(2,"0");}).join("");}
+function runeVsize(inputCount,outputs){
+var vl=function(n){return n<0xfd?1:n<=0xffff?3:5;};
+var nonWit=4+vl(inputCount)+inputCount*41+vl(outputs.length)+4;
+outputs.forEach(function(o){var sl=o.role==="opreturn"?o.dataHex.length/2:34;
+nonWit+=8+vl(sl)+sl;});
+return Math.ceil((nonWit*4+2+inputCount*66)/4);}
+function buildRunePacket(account,utxos,feeRate,now,protectedSet){
+var isEtch=pending.kind==="rune-etch",p=pending.params;
+var dataHex=isEtch?pending.runestoneHex:runestoneHex(null,p.runeId);
+var base=[{role:"opreturn",amountSat:0,dataHex:dataHex},
+{role:"destination",address:account,amountSat:POSTAGE}];
+if(isEtch)base.push({role:"forge-fee",address:ETCH_FEE_ADDR,
+amountSat:FORGE_ETCH_SERVICE_SAT});
+var sorted=(utxos||[]).filter(function(u){return u
+&&/^[0-9a-f]{64}$/.test(u.txid||"")&&Number.isInteger(u.vout)&&u.vout>=0
+&&Number.isSafeInteger(u.valueSat)&&u.valueSat>0
+&&!u.inscribed&&!u.locked
+&&!(protectedSet&&protectedSet[u.txid+":"+u.vout])
+&&(!u.coinbase||(u.confirmations||0)>100);})
+.sort(function(a,b){return b.valueSat-a.valueSat;});
+var inputs=[],inSum=0,chosen=null,i;
+for(i=0;i<sorted.length;i++){inputs.push(sorted[i]);inSum+=sorted[i].valueSat;
+var outSum=base.reduce(function(s,o){return s+o.amountSat;},0);
+var feeCh=Math.ceil(runeVsize(inputs.length,
+base.concat([{role:"change"}]))*feeRate-1e-9);
+var change=inSum-outSum-feeCh;
+if(change>=330){chosen={outputs:base.concat(
+[{role:"change",address:account,amountSat:change}]),feeSat:feeCh};break;}
+var feeNc=Math.ceil(runeVsize(inputs.length,base)*feeRate-1e-9);
+if(inSum-outSum-feeNc===0){chosen={outputs:base,feeSat:feeNc};break;}}
+if(!chosen)throw fail("INSUFFICIENT_TESTNET_FUNDS",
+"spendable (inscribed/rune UTXOs excluded) "+inSum+" sat, need "
++(isEtch?"25 KAT etch service fee + ":"")+POSTAGE+" sat postage + network fee at "
++feeRate+" sat/vB — nothing signed");
+var forge=isEtch?{action:"etch",phase:"etch",name:p.name}
+:{action:"mint",phase:"mint",runeId:p.runeId};
+if(isEtch){["divisibility","symbol","premine","terms","turbo"]
+.forEach(function(k){if(p[k]!==undefined)forge[k]=p[k];});
+forge.serviceFeeSat=FORGE_ETCH_SERVICE_SAT;
+forge.serviceFeeRecipient=ETCH_FEE_ADDR;}
+forge.destination=account;forge.postageSat=POSTAGE;
+forge.feeRateSatPerVb=feeRate;
+return{version:2,chainId:"kat-testnet",forge:forge,sighashType:0,
+inputs:inputs.map(function(u){return{txid:u.txid,vout:u.vout,
+amountSat:u.valueSat,address:account};}),
+outputs:chosen.outputs,feeSat:chosen.feeSat,
+nonce:nonce(),expiresAt:now+300000};}
+/* Exact reveal vsize, mirroring the wallet envelope accounting
+   (forge-inscription.js): script = key+CHECKSIG+OP_FALSE OP_IF
+   "ord" tag1 content-type OP_0 body chunks(<=520) OP_ENDIF;
+   witness = sig+script+control block. Wallet re-derives and
+   rejects any reserve/fee mismatch before the approval popup. */
+function pushOver(n){return n===0?1:n<76?1:n<=255?2:3;}
+function scriptLen(n,ct){var len=33+1+2+4+2+pushOver(ct.length)+ct.length+1+1,left=n;
+while(left>0){var c=Math.min(520,left);len+=pushOver(c)+c;left-=c;}return len;}
+function revealVsize(n,ct,change){var sl=scriptLen(n,ct);
+var wit=1+65+(sl<253?1:sl<=65535?3:5)+sl+34;
+var stripped=4+1+41+1+(change?2:1)*43+4;
+return Math.ceil((stripped*4+2+wit)/4);}
 function prepare(spec){
 if(!spec||["inscribe-text","inscribe-file","audio-svg","rune-etch","rune-mint"].indexOf(spec.kind)<0)
-return Promise.reject(fail("FORGE_KIND_UNSUPPORTED","etch/inscribe only; nothing prepared"));
+return Promise.reject(fail("FORGE_KIND_UNSUPPORTED","etch/mint/inscribe only; nothing prepared"));
+if(spec.kind==="rune-etch"||spec.kind==="rune-mint"){
+try{var isEtch=spec.kind==="rune-etch",params,hex=null;
+if(isEtch){params=normalizeEtch(spec.params||{});hex=runestoneHex(params);}
+else{var runeIn=String((spec.params&&spec.params.rune)||"").trim();
+if(!runeIn)throw fail("PAYLOAD_EMPTY","enter a rune id (block:tx) or name to mint");
+var idIn=parseRuneIdStr(runeIn);
+params={rune:runeIn,runeId:idIn?idIn.text:null};
+if(idIn)hex=runestoneHex(null,idIn.text);}
+pending={kind:spec.kind,contentType:"application/json",payloadBytes:null,
+payloadSha256:null,params:params,runestoneHex:hex,
+title:spec.title||spec.kind,commit:null};
+var rlines=["PREPARED (testnet only — not signed, not broadcast)",
+"Kind: "+pending.kind+" · "+pending.title];
+if(isEtch){rlines.push("Rune: "+params.name
++(params.symbol?" · symbol "+params.symbol:"")
++" · divisibility "+(params.divisibility||0)
++" · premine "+(params.premine||"0")
++(params.terms?" · mint cap "+params.terms.cap+" x amount "+params.terms.amount
++(params.terms.offsetStart||params.terms.offsetEnd
+?" · offset window ["+(params.terms.offsetStart||"0")+", "
++(params.terms.offsetEnd||"open")+")":""):" · not mintable"),
+"Runestone: "+hex,
+"Single-tx etch (KAT testnet adaptation, no name-commitment tx): the name is only yours once the etch confirms and the indexer reads it back — first confirmed etch wins.");
+rlines.push.apply(rlines,forgeFeeLines(
+forgeEstimateEtch(params.name,selectedFeeRate(1))));}
+else rlines.push("Rune: "+params.rune+(params.runeId?"":" (name resolved via gateway /rune lookup at signing; mint window + terms checked before any wallet request)"),
+hex?"Runestone: "+hex:"Runestone built after lookup resolves the rune id.",
+"Mint fee: network fee only (exact vsize x rate) + "+POSTAGE+" sat postage to yourself. No service fee.");
+rlines.push("Next: connect KATORDINALS extension (tkat1p), request signature. Keys stay in wallet; approve in popup only.");
+setStage("PREPARED",rlines);showSignButton();showFeeEstimate();
+return Promise.resolve(pending);
+}catch(e){return Promise.reject(e);}}
 var bytes=spec.payloadBytes;
 if(!(bytes instanceof Uint8Array)||bytes.length===0)
 return Promise.reject(fail("PAYLOAD_EMPTY","nothing to etch/inscribe"));
@@ -2354,77 +2553,226 @@ if(bytes.length>CAP)return Promise.reject(fail("PAYLOAD_TOO_LARGE",
 bytes.length+" bytes exceeds the 65,536-byte KAT cap — nothing prepared, nothing signed"));
 return sha256Hex(bytes).then(function(hash){
 pending={kind:spec.kind,contentType:cleanContentType(spec.contentType),
-payloadBytes:bytes,payloadSha256:hash,params:spec.params||null,title:spec.title||spec.kind};
+payloadBytes:bytes,payloadSha256:hash,params:spec.params||null,title:spec.title||spec.kind,
+commit:null};
 var lines=["PREPARED (testnet only — not signed, not broadcast)",
 "Kind: "+pending.kind+(pending.title!==pending.kind?" · "+pending.title:""),
 "Payload: "+bytes.length.toLocaleString()+" bytes (cap 65,536) · "+pending.contentType,
 "SHA-256: "+hash];
-if(pending.kind==="rune-etch")lines.push("RUNESTONE_NOT_IMPLEMENTED — no runestone encoder/indexer yet; signing will refuse.");
-else if(pending.kind==="rune-mint")lines.push("MINT_NOT_IMPLEMENTED — wallet FORGE is etch/inscribe only; signing will refuse.");
-else lines.push("REVEAL_NOT_IMPLEMENTED — signing only funds a commit/reveal reserve to your own tkat1p; payload not in tx, no inscription yet.",
+lines.push.apply(lines,forgeFeeLines(
+forgeEstimateInscribe(bytes.length,selectedFeeRate(1)))
+.concat(forgeTierLines(bytes.length),
+["Exact commit reserve at selected rate: "+reserveSat(selectedFeeRate(1))
++" sat (wallet-verified reveal vsize "+revealVsize(bytes.length,pending.contentType,false)
++" vB; estimate above may differ by a few sat)."]));
+lines.push("Commit/reveal: wallet derives the commit address from your key + exact payload, you approve commit, it confirms, then you approve the reveal that puts the payload on-chain. Not inscribed until the reveal confirms.",
 "Next: connect KATORDINALS extension (tkat1p), request signature. Keys stay in wallet; approve in popup only.");
-setStage("PREPARED",lines);showSignButton();return pending;});}
+setStage("PREPARED",lines);showSignButton();showFeeEstimate();return pending;});}
 function showSignButton(){var el=outEl();if(!el||!el.parentNode||!document.createElement)return;
 var btn=document.getElementById("fg-sign-btn");
 if(!btn){btn=document.createElement("button");btn.id="fg-sign-btn";btn.type="button";
 btn.className="fg-next";btn.addEventListener("click",function(){signAndBroadcast();});
 el.parentNode.insertBefore(btn,el.nextSibling);}
-btn.textContent="Request wallet signature — KAT testnet (tkat1p only)";btn.hidden=false;}
-function reserveSat(feeRate){return 330+Math.ceil((Math.ceil(pending.payloadBytes.length/4)+250)*feeRate);}
-function buildPacket(account,utxos,feeRate,now){
-if(pending.kind==="rune-etch")throw fail("RUNESTONE_NOT_IMPLEMENTED","no runestone encoder/commitment or rune indexer — nothing signed, no rune etched");
-if(pending.kind==="rune-mint")throw fail("MINT_NOT_IMPLEMENTED","wallet FORGE actions are etch/inscribe only — nothing signed");
+btn.textContent=pending&&pending.commit
+?"Request reveal signature — KAT testnet (tkat1p only)"
+:"Request wallet signature — KAT testnet (tkat1p only)";btn.hidden=false;}
+var feeSel={tier:"economy",custom:1};
+function feeSelection(){var rate;try{rate=selectedFeeRate(
+forgeTierRate(feeSel.tier,feeSel.custom));}catch(e){rate=null;}
+return{tier:feeSel.tier,custom:feeSel.custom,rate:rate};}
+function setFeeTier(tier,custom){feeSel={tier:tier,
+custom:custom===undefined?feeSel.custom:custom};
+try{var radios=document.querySelectorAll?
+document.querySelectorAll('input[name="fg-fee-tier"]'):[];
+for(var i=0;i<radios.length;i++)radios[i].checked=radios[i].value===tier;
+var c=document.getElementById("fg-fee-custom");
+if(c&&custom!==undefined)c.value=custom;}catch(e){}
+showFeeEstimate();return feeSelection();}
+function forgeMeta(phase,account,feeRate,feeRecipient){
+var forge={action:"inscribe",phase:phase,contentType:pending.contentType,
+contentHash:pending.payloadSha256,destination:account,
+payloadBase64:b64(pending.payloadBytes),payloadBytes:pending.payloadBytes.length,
+postageSat:POSTAGE,feeRateSatPerVb:feeRate,
+serviceFeeSat:forgeServiceFeeSat(pending.payloadBytes.length),
+serviceFeeRecipient:feeRecipient||null};
+var name=cleanName(pending.title);if(name)forge.name=name;return forge;}
+function reserveSat(feeRate){return POSTAGE+Math.ceil(
+revealVsize(pending.payloadBytes.length,pending.contentType,false)*feeRate);}
+function selectedFeeRate(fallback){
+try{var r=document.querySelector?document.querySelector('input[name="fg-fee-tier"]:checked'):null;
+if(r){var custom=document.getElementById("fg-fee-custom");
+return forgeTierRate(r.value,custom?custom.value:undefined);}}catch(e){
+if(e&&e.code)throw e;}
+if(feeSel.tier!=="economy"||fallback===undefined)
+return forgeTierRate(feeSel.tier,feeSel.custom);
+return fallback;}
+function showFeeEstimate(){try{var el=document.getElementById("fg-fee-est");
+if(!el||!pending)return;
+if(pending.kind==="rune-etch"&&pending.params)
+el.textContent=forgeFeeLines(forgeEstimateEtch(pending.params.name,selectedFeeRate(1))).join("\\n");
+else if(pending.kind==="rune-mint")
+el.textContent="Mint fee: network fee only — exact vsize x "
++selectedFeeRate(1)+" sat/vB + "+POSTAGE+" sat postage to yourself. No service fee.";
+else el.textContent=forgeFeeLines(forgeEstimateInscribe(pending.payloadBytes.length,selectedFeeRate(1))).join("\\n")
++"\\nExact packet reserve uses the wallet-verified reveal vsize for this content type.";
+}catch(e){var el2=document.getElementById("fg-fee-est");
+if(el2)el2.textContent=(e&&e.code?e.code:"FEE_RATE_INVALID")+" — fix the fee rate; nothing signed.";}}
+function buildCommitPacket(account,utxos,feeRate,now,feeRecipient){
+if(pending.kind==="rune-etch"||pending.kind==="rune-mint")
+throw fail("FORGE_KIND_UNSUPPORTED","rune etch/mint use buildRunePacket, not the inscribe commit packet");
 var sorted=utxos.filter(function(u){return u&&/^[0-9a-f]{64}$/.test(u.txid||"")
 &&Number.isInteger(u.vout)&&u.vout>=0&&Number.isSafeInteger(u.valueSat)&&u.valueSat>0
 &&(!u.coinbase||(u.confirmations||0)>100);})
 .sort(function(a,b){return b.valueSat-a.valueSat;});
+if(!isTkat(feeRecipient||""))throw fail("FORGE_FEE_RECIPIENT_UNSET",
+"gateway has no FORGE fee recipient configured (0.05 KAT/KB service fee) — nothing signed");
+var serviceFee=forgeServiceFeeSat(pending.payloadBytes.length);
 var reserve=reserveSat(feeRate),inputs=[],inSum=0,feeSat=0,i;
 for(i=0;i<sorted.length;i++){inputs.push(sorted[i]);inSum+=sorted[i].valueSat;
-var vsize=Math.ceil(10.5+57.5*inputs.length+43*2);
-feeSat=Math.max(500,Math.ceil(vsize*feeRate));
-if(inSum>=reserve+feeSat)break;}
-if(inSum<reserve+feeSat)throw fail("INSUFFICIENT_TESTNET_FUNDS",
-"spendable "+inSum+" sat, need "+(reserve+feeSat)+" ("+reserve+" reserve + "+feeSat+" fee) — nothing signed");
-var outputs=[{role:"destination",address:account,amountSat:reserve}];
-var change=inSum-reserve-feeSat;
+var vsize=Math.ceil(10.5+57.5*inputs.length+43*3);
+feeSat=Math.ceil(vsize*feeRate);
+if(inSum>=reserve+serviceFee+feeSat)break;}
+if(inSum<reserve+serviceFee+feeSat)throw fail("INSUFFICIENT_TESTNET_FUNDS",
+"spendable "+inSum+" sat, need "+(reserve+serviceFee+feeSat)+" ("+reserve+" commit reserve + "+serviceFee+" FORGE service fee 0.05 KAT/KB + "+feeSat+" network fee) — nothing signed");
+var outputs=[{role:"commit",amountSat:reserve},
+{role:"forge-fee",address:feeRecipient,amountSat:serviceFee}];
+var change=inSum-reserve-serviceFee-feeSat;
 if(change>=330)outputs.push({role:"change",address:account,amountSat:change});
-else feeSat=inSum-reserve;
+else feeSat=inSum-reserve-serviceFee;
 if(feeSat>1000000)throw fail("FEE_TOO_HIGH","fee "+feeSat+" sat exceeds the wallet FORGE cap — nothing signed");
-var forge={action:"inscribe",contentType:pending.contentType,
-contentHash:pending.payloadSha256,destination:account};
-var name=cleanName(pending.title);if(name)forge.name=name;
-return{version:2,chainId:"kat-testnet",forge:forge,sighashType:0,
+return{version:2,chainId:"kat-testnet",forge:forgeMeta("commit",account,feeRate,feeRecipient),
+sighashType:0,
 inputs:inputs.map(function(u){return{txid:u.txid,vout:u.vout,amountSat:u.valueSat,address:account};}),
 outputs:outputs,feeSat:feeSat,nonce:nonce(),expiresAt:now+300000};}
-function poll(txid,opts){opts=opts||{};var interval=opts.intervalMs||15000,
+function buildRevealPacket(account,now){
+var c=pending.commit;
+var vsizeNC=revealVsize(pending.payloadBytes.length,pending.contentType,false);
+var vsizeCh=revealVsize(pending.payloadBytes.length,pending.contentType,true);
+var feeExact=Math.ceil(vsizeNC*c.feeRate),change=c.amountSat-POSTAGE-feeExact;
+var outputs=[{role:"destination",address:account,amountSat:POSTAGE}],feeSat;
+if(change>=330){feeSat=Math.ceil(vsizeCh*c.feeRate);
+change=c.amountSat-POSTAGE-feeSat;
+if(change<330)throw fail("REVEAL_RESERVE_SHORT","commit reserve cannot cover postage + reveal fee + change — nothing signed");
+outputs.push({role:"change",address:account,amountSat:change});}
+else feeSat=c.amountSat-POSTAGE;/* dust slack folds into fee (wallet-checked) */
+if(feeSat<=0||feeSat>1000000)throw fail("FEE_TOO_HIGH","reveal fee "+feeSat+" sat outside wallet FORGE bounds — nothing signed");
+return{version:2,chainId:"kat-testnet",forge:forgeMeta("reveal",account,c.feeRate,c.feeRecipient),
+sighashType:0,
+inputs:[{txid:c.txid,vout:c.vout,amountSat:c.amountSat,address:c.address}],
+outputs:outputs,feeSat:feeSat,nonce:nonce(),expiresAt:now+300000};}
+function poll(txid,opts,label){opts=opts||{};var interval=opts.intervalMs||15000,
 max=opts.maxTries||40,gw=gateway(),tries=0;
 function once(){tries++;return getJson(gw+"/tx/"+txid).then(function(res){
 var tx=res.data&&res.data.tx;
-if(res.status===200&&tx&&tx.confirmations>=1){
-setStage("CONFIRMED",["CONFIRMED on KAT testnet — commit/reveal funding only",
+if(res.status===200&&tx&&tx.confirmations>=1)return{confirmed:true,tx:tx};
+if(tries>=max)return{confirmed:false,tx:tx||null};
+setStage("CONFIRMATION_PENDING",["BROADCAST "+label+" to KAT testnet — waiting for confirmation",
 "Txid: "+txid,
-"Height: "+(tx.height===null||tx.height===undefined?"UNKNOWN":tx.height),
-"Confirmations: "+tx.confirmations,
-"REVEAL_NOT_IMPLEMENTED — no inscription yet; payload not on-chain."]);return state;}
-if(tries>=max){setStage("BROADCAST_UNCONFIRMED",
-["BROADCAST — not yet confirmed after "+max+" checks (UNKNOWN, not failed)",
-"Txid: "+txid,"Check it in the Explorer tab. Nothing is claimed confirmed."]);return state;}
-setStage("CONFIRMATION_PENDING",["BROADCAST to KAT testnet — waiting for confirmation",
-"Txid: "+txid,"Status: "+(tx?"in mempool, 0 confirmations":"not seen by gateway yet"),
-"Check "+tries+"/"+max+" — polling every "+Math.round(interval/1000)+"s"]);
+"Status: "+(tx?"in mempool, 0 confirmations":"not seen by gateway yet"),
+"Check "+tries+"/"+max+" — polling every "+Math.round(interval/1000)+"s",
+label==="reveal"?"Not inscribed until the reveal confirms."
+:label==="commit"?"Not inscribed — reveal still to come."
+:"Not "+(label==="etch"?"etched":"minted")+" until it confirms and the indexer reads it back."]);
 return new Promise(function(r){setTimeout(r,interval);}).then(once);})
-.catch(function(){if(tries>=max){setStage("BROADCAST_UNCONFIRMED",
-["BROADCAST — confirmation UNKNOWN (gateway unreachable)","Txid: "+txid]);return state;}
+.catch(function(){if(tries>=max)return{confirmed:false,tx:null};
 return new Promise(function(r){setTimeout(r,interval);}).then(once);});}
 return once();}
+function checkWalletTx(r,phase){
+if(r&&r.status==="PENDING_USER_CONFIRMATION")
+throw fail("SIGNING_PENDING_IN_WALLET",
+"approve in the wallet; it must return the signed txHex to this page — portal broadcast nothing");
+if(!r||typeof r.txHex!=="string")
+throw fail("WALLET_NO_SIGNED_TX","wallet returned no txHex — nothing broadcast");
+if((r.chainId&&r.chainId!=="kat-testnet")||r.testnetOnly===false
+||r.phase!==phase||!isTkat(r.commitAddress||"")
+||!/^[0-9a-fA-F]+$/.test(r.txHex)||r.txHex.length%2!==0
+||r.txHex.length<120||r.txHex.length>262144
+||!/^[0-9a-f]{64}$/.test(r.txid||""))
+throw fail("WALLET_BAD_SIGNED_TX","signed "+phase+" tx failed shape/chain/phase validation — nothing broadcast");
+if(phase==="commit"&&(r.commitTxid!==r.txid
+||!Number.isInteger(r.commitVout)||r.commitVout<0
+||!Number.isSafeInteger(r.commitAmountSat)||r.commitAmountSat<330))
+throw fail("WALLET_BAD_SIGNED_TX","wallet commit result missing commit outpoint — nothing broadcast");
+if(phase==="reveal"&&r.inscriptionId!==r.txid+"i0")
+throw fail("WALLET_BAD_SIGNED_TX","wallet reveal inscription id does not bind its txid — nothing broadcast");
+return r;}
+function broadcast(gw,r,phase){
+setStage("BROADCAST_PENDING",["Wallet signed "+phase+" — broadcasting to KAT testnet via gateway…"]);
+return fetch(gw+"/api/tx/broadcast",{method:"POST",
+headers:{"Content-Type":"application/json"},credentials:"omit",referrerPolicy:"no-referrer",
+signal:AbortSignal.timeout(20000),body:JSON.stringify({txHex:r.txHex.toLowerCase()})})
+.then(function(res){return res.json().catch(function(){return null;})
+.then(function(d){if(res.status!==200||!d||d.ok!==true||!/^[0-9a-f]{64}$/.test(d.txid||""))
+throw fail("BROADCAST_REJECTED","gateway/node refused "+phase+" ("+(d&&d.error?d.error:"HTTP "+res.status)+")");
+if(d.txid!==r.txid)throw fail("BROADCAST_TXID_MISMATCH",
+"gateway txid does not match wallet-signed "+phase+" txid");
+return d.txid;});});}
+function checkWalletRuneTx(r,phase,packet){
+if(r&&r.status==="PENDING_USER_CONFIRMATION")
+throw fail("SIGNING_PENDING_IN_WALLET",
+"approve in the wallet; it must return the signed txHex to this page — portal broadcast nothing");
+if(!r||typeof r.txHex!=="string")
+throw fail("WALLET_NO_SIGNED_TX","wallet returned no txHex — nothing broadcast");
+if((r.chainId&&r.chainId!=="kat-testnet")||r.testnetOnly===false
+||r.phase!==phase||!/^[0-9a-fA-F]+$/.test(r.txHex)||r.txHex.length%2!==0
+||r.txHex.length<120||r.txHex.length>262144
+||!/^[0-9a-f]{64}$/.test(r.txid||"")
+||(r.runestoneScriptHex&&r.runestoneScriptHex!==packet.outputs[0].dataHex)
+||(r.destination&&r.destination!==packet.forge.destination)
+||(phase==="etch"&&r.serviceFeeSat!==undefined
+&&r.serviceFeeSat!==FORGE_ETCH_SERVICE_SAT))
+throw fail("WALLET_BAD_SIGNED_TX","signed "+phase+" tx failed shape/chain/phase/runestone validation — nothing broadcast");
+return r;}
+function runeTermsLine(rune){
+if(!rune)return "Terms: UNKNOWN";
+var t=rune.terms;
+if(!t)return "Terms: none (not mintable) · supply "+(rune.supply||"UNKNOWN");
+return "Terms: amount "+t.amount+" · cap "+t.cap+" · mints "+rune.mints
++" · mint window ["+(t.mintStart===null?"open":t.mintStart)+", "
++(t.mintEnd===null?"open":t.mintEnd)+") · mintable: "
++(t.mintable?"YES":"NO");}
+function runeReadBack(gw,account,lookup,phase,txid,tx,triesLeft){
+return Promise.all([
+getJson(gw+"/rune/"+encodeURIComponent(lookup)).catch(function(){return{status:0,data:null};}),
+getJson(gw+"/address/"+encodeURIComponent(account)+"/runes").catch(function(){return{status:0,data:null};})
+]).then(function(rs){
+var rune=rs[0].data&&rs[0].data.rune;
+var balances=rs[1].data&&Array.isArray(rs[1].data.runeBalances)
+?rs[1].data.runeBalances:null;
+if((!rune||balances===null)&&triesLeft>0)
+return new Promise(function(r){setTimeout(r,3000);}).then(function(){
+return runeReadBack(gw,account,lookup,phase,txid,tx,triesLeft-1);});
+var head=phase==="etch"?"ETCHED — etch confirmed on KAT testnet"
+:"MINTED — mint confirmed on KAT testnet";
+var lines=[head,phase+" txid: "+txid,
+"Height: "+(tx.height===null||tx.height===undefined?"UNKNOWN":tx.height)
++" · Confirmations: "+tx.confirmations];
+if(rune)lines.push("Indexer rune: "+(rune.spacedName||rune.name)
++" ("+rune.id+") · supply "+rune.supply+" · mints "+rune.mints,
+runeTermsLine(rune));
+else lines.push("Indexer read-back: UNKNOWN — /rune lookup did not return the rune (gateway indexer route unavailable or not yet synced). The tx is confirmed; the rune claim above rests on the tx, not the indexer.");
+if(balances){var mine=rune?balances.filter(function(b){return b.id===rune.id;}):balances;
+lines.push(mine.length?"Your rune balance ("+account+"): "
++mine.map(function(b){return (b.spacedName||b.name||b.id)+" "
++(b.displayAmount!==undefined?b.displayAmount:b.amount)
++(b.symbol?" "+b.symbol:"")+" ("+b.id+")";}).join(" · ")
+:"Your rune balance: none indexed for this rune yet (UNKNOWN until indexer sync).");}
+else lines.push("Your rune balance: UNKNOWN — /address/<addr>/runes unavailable on this gateway.");
+lines.push("Destination: "+account+" (testnet — no real funds)");
+setStage(rune?(phase==="etch"?"ETCH_CONFIRMED":"MINT_CONFIRMED")
+:(phase==="etch"?"ETCH_CONFIRMED_INDEXER_UNKNOWN":"MINT_CONFIRMED_INDEXER_UNKNOWN"),
+lines);return state;});}
 function signAndBroadcast(opts){opts=opts||{};var broadcastTxid=null;
+if(opts.feeTier!==undefined||opts.customSatPerVb!==undefined)
+setFeeTier(opts.feeTier||feeSel.tier,opts.customSatPerVb);
 function stageErr(e){var code=(e&&e.code)||(e&&/^[A-Z][A-Z0-9_]{2,60}$/.test(e.message||"")?e.message:"FORGE_FAILED");
 setStage(code,[code+(e&&e.detail?" — "+e.detail:""),
-broadcastTxid?"Txid: "+broadcastTxid:"Nothing was broadcast."]);return state;}
-if(!pending)return Promise.resolve(stageErr(fail("NOT_PREPARED","prepare an inscription first")));
-if(pending.kind==="rune-etch"||pending.kind==="rune-mint")
-return Promise.resolve(stageErr(fail(pending.kind==="rune-etch"?"RUNESTONE_NOT_IMPLEMENTED":"MINT_NOT_IMPLEMENTED",
-"prepared only — no wallet request sent, nothing signed or broadcast")));
+broadcastTxid?"Txid: "+broadcastTxid:"Nothing was broadcast.",
+pending&&pending.commit&&code!=="INSCRIBED_CONFIRMED"
+?"Commit is funded ("+pending.commit.txid+":"+pending.commit.vout+"); reveal can be retried from this page — not inscribed yet.":""].filter(Boolean));
+showSignButton();return state;}
+if(!pending)return Promise.resolve(stageErr(fail("NOT_PREPARED","prepare an inscription, etch or mint first")));
+try{selectedFeeRate(1);}catch(e){return Promise.resolve(stageErr(e));}
 var origin=window.location&&window.location.origin;
 if(ORIGINS.indexOf(origin)<0)return Promise.resolve(stageErr(fail("ORIGIN_REJECTED",
 "signing only from https://8ie8ieengine.xyz or https://rtbnxh.github.io — fail closed")));
@@ -2447,6 +2795,98 @@ var gw=gateway();
 if(!gw)return Promise.resolve(stageErr(fail("GATEWAY_UNAVAILABLE",
 "no testnet gateway configured — not signing a tx that cannot broadcast")));
 setStage("VERIFYING_GATEWAY",["Verifying testnet gateway identity before signing…"]);
+function revealFlow(){
+var packet=buildRevealPacket(account,Date.now());
+setStage("WALLET_APPROVAL_PENDING",
+["REVEAL SIGNING REQUEST — approve in the wallet popup only",
+"Kind: "+pending.kind+" · "+pending.payloadBytes.length.toLocaleString()+" bytes · SHA-256 "+pending.payloadSha256,
+"Commit: "+pending.commit.txid+":"+pending.commit.vout+" · "+pending.commit.amountSat+" sat at "+pending.commit.address,
+"Reveal puts the payload on-chain (tapscript envelope); inscription id is reveal txid + i0, only once confirmed.",
+"Chain: kat:testnet · Origin: "+origin,
+"Postage: "+POSTAGE+" sat to "+account+" · Reveal fee: "+packet.feeSat+" sat",
+"Expires: "+new Date(packet.expiresAt).toISOString()]);
+return provider.request("kat_signPsbt",{packet:packet}).then(function(r){
+checkWalletTx(r,"reveal");
+if(r.commitAddress!==pending.commit.address)
+throw fail("WALLET_BAD_SIGNED_TX","reveal commit address does not match funded commit — nothing broadcast");
+return broadcast(gw,r,"reveal").then(function(txid){
+broadcastTxid=txid;
+return poll(txid,opts.poll,"reveal").then(function(res){
+if(res.confirmed){pending.reveal={txid:txid,inscriptionId:r.inscriptionId};
+setStage("INSCRIBED_CONFIRMED",["INSCRIBED — reveal confirmed on KAT testnet",
+"Inscription ID: "+r.inscriptionId,
+"Reveal txid: "+txid,
+"Commit txid: "+pending.commit.txid,
+"Height: "+(res.tx.height===null||res.tx.height===undefined?"UNKNOWN":res.tx.height),
+"Confirmations: "+res.tx.confirmations,
+"Payload: "+pending.payloadBytes.length.toLocaleString()+" bytes · "+pending.contentType+" · SHA-256 "+pending.payloadSha256,
+"Destination: "+account+" (testnet — no real funds)"]);return state;}
+setStage("REVEAL_BROADCAST_UNCONFIRMED",
+["REVEAL BROADCAST — not yet confirmed after polling (UNKNOWN, not failed, NOT inscribed yet)",
+"Reveal txid: "+txid,"Expected inscription ID once confirmed: "+r.inscriptionId,
+"Check it in the Explorer tab. Nothing is claimed inscribed until it confirms."]);
+return state;});});});}
+function runeFlow(feeRate){
+var isEtch=pending.kind==="rune-etch",phase=isEtch?"etch":"mint",notes=[];
+var lookup=isEtch?pending.params.name.replace(/\\u2022/g,""):pending.params.rune;
+return getJson(gw+"/rune/"+encodeURIComponent(lookup))
+.then(function(res){
+var rune=res.data&&res.data.rune,err=res.data&&res.data.error;
+if(isEtch){
+if(res.status===200&&rune)throw fail("RUNE_NAME_TAKEN",
+rune.spacedName+" already etched as "+rune.id+" — first confirmed etch wins; nothing signed");
+if(err!=="RUNE_NOT_FOUND")notes.push("Name-availability check unavailable on this gateway ("+(err||("HTTP "+res.status))+") — uniqueness is indexer-enforced at confirmation.");
+}else{
+if(res.status!==200||!rune)throw fail(err==="RUNE_NOT_FOUND"?"RUNE_NOT_FOUND":"MINT_LOOKUP_UNAVAILABLE",
+err==="RUNE_NOT_FOUND"?"no rune "+lookup+" in the indexer — nothing signed"
+:"gateway /rune lookup unavailable ("+(err||("HTTP "+res.status))+") — mint terms cannot be verified, nothing signed");
+if(!rune.terms||rune.terms.mintable!==true)throw fail("MINT_NOT_OPEN",
+(rune.spacedName||rune.name)+" ("+rune.id+") is not mintable now. "+runeTermsLine(rune)+" — nothing signed");
+pending.params.runeId=rune.id;pending.runestoneHex=runestoneHex(null,rune.id);
+pending.mintTerms=runeTermsLine(rune);pending.mintName=rune.spacedName||rune.name;}
+return Promise.all([getJson(gw+"/address/"+encodeURIComponent(account)),
+getJson(gw+"/address/"+encodeURIComponent(account)+"/runes")
+.catch(function(){return{status:0,data:null};})]);})
+.then(function(rs){
+var res=rs[0];
+if(res.status!==200||!res.data||!Array.isArray(res.data.utxos))
+throw fail("UTXO_LOOKUP_FAILED","gateway returned no UTXO list — nothing signed");
+var protectedSet={};
+(res.data.inscriptions||[]).forEach(function(i){
+if(i&&i.location&&i.location.txid)
+protectedSet[i.location.txid+":"+i.location.vout]=1;});
+var rr=rs[1].data;
+if(rr&&Array.isArray(rr.runeOutpoints))rr.runeOutpoints.forEach(function(o){
+protectedSet[o.txid+":"+o.vout]=1;});
+else notes.push("Rune-outpoint check unavailable on this gateway — inscribed UTXOs are still excluded from coin selection.");
+var packet=buildRunePacket(account,res.data.utxos,feeRate,Date.now(),protectedSet);
+var vsize=runeVsize(packet.inputs.length,packet.outputs);
+setStage("WALLET_APPROVAL_PENDING",
+[(isEtch?"ETCH":"MINT")+" SIGNING REQUEST — approve in the wallet popup only",
+isEtch?"Rune: "+pending.params.name+" · premine "+(pending.params.premine||"0")
++(pending.params.terms?" · cap "+pending.params.terms.cap+" x amount "+pending.params.terms.amount:" · not mintable")
+:"Rune: "+(pending.mintName||pending.params.rune)+" ("+pending.params.runeId+")",
+isEtch?"Single-tx etch: name is only yours once confirmed + indexer read-back."
+:pending.mintTerms,
+"Runestone: "+packet.outputs[0].dataHex,
+"Chain: kat:testnet · Origin: "+origin,
+"Inputs: "+packet.inputs.length+" (inscribed/rune UTXOs excluded) · Postage: "+POSTAGE+" sat to "+account,
+isEtch?"FORGE service fee: 25 KAT ("+FORGE_ETCH_SERVICE_SAT+" sat) to "+ETCH_FEE_ADDR
+:"Service fee: none (mint is network fee only)",
+"Network fee: "+packet.feeSat+" sat ("+vsize+" vB x "+feeRate+" sat/vB, exact)"]
+.concat(notes,["Expires: "+new Date(packet.expiresAt).toISOString()]));
+return provider.request("kat_signPsbt",{packet:packet}).then(function(r){
+checkWalletRuneTx(r,phase,packet);
+return broadcast(gw,r,phase).then(function(txid){
+broadcastTxid=txid;
+return poll(txid,opts.poll,phase).then(function(pres){
+if(!pres.confirmed){
+setStage(isEtch?"ETCH_BROADCAST_UNCONFIRMED":"MINT_BROADCAST_UNCONFIRMED",
+[(isEtch?"ETCH":"MINT")+" BROADCAST — not yet confirmed after polling (UNKNOWN, not failed, NOT "+(isEtch?"etched":"minted")+" yet)",
+phase+" txid: "+txid,"Check it in the Explorer tab. Nothing is claimed until it confirms and the indexer reads it back."]);
+return state;}
+return runeReadBack(gw,account,
+isEtch?lookup:pending.params.runeId,phase,txid,pres.tx,2);});});});});}
 return Promise.all([getJson(gw+"/status"),getJson(gw+"/block/0")]).then(function(rs){
 var st=rs[0].data,gen=rs[1].data&&rs[1].data.block&&rs[1].data.block.hash;
 if(rs[0].status!==200||!st)throw fail("GATEWAY_UNREACHABLE","status check failed — nothing signed");
@@ -2456,40 +2896,52 @@ if(gen!==GENESIS)throw fail("GENESIS_UNVERIFIED",
 "gateway genesis does not match the pinned KAT testnet genesis — nothing signed");
 if(st.broadcast===false||st.txBroadcast===false)throw fail("BROADCAST_DISABLED",
 "gateway broadcast is disabled — nothing signed");
-var feeRate=(typeof st.feeRateSatPerVb==="number"&&st.feeRateSatPerVb>0)?st.feeRateSatPerVb:1;
+var feeRate=selectedFeeRate((typeof st.feeRateSatPerVb==="number"&&st.feeRateSatPerVb>0)?st.feeRateSatPerVb:1);
+showFeeEstimate();
+if(pending.kind==="rune-etch"||pending.kind==="rune-mint")
+return runeFlow(feeRate);
+if(pending.commit){
+/* Resume: reveal only once the funded commit is confirmed. */
+return getJson(gw+"/tx/"+pending.commit.txid).then(function(res){
+var tx=res.data&&res.data.tx;
+if(!(res.status===200&&tx&&tx.confirmations>=1)){
+setStage("COMMIT_UNCONFIRMED_REVEAL_PENDING",
+["COMMIT BROADCAST — waiting for confirmation before reveal (not inscribed yet)",
+"Commit txid: "+pending.commit.txid,
+"Commit address: "+pending.commit.address,
+"Retry from this page once it confirms; the reserve stays in the commit UTXO."]);
+showSignButton();return state;}
+return revealFlow();});}
 return getJson(gw+"/address/"+encodeURIComponent(account)).then(function(res){
 if(res.status!==200||!res.data||!Array.isArray(res.data.utxos))
 throw fail("UTXO_LOOKUP_FAILED","gateway returned no UTXO list — nothing signed");
-var packet=buildPacket(account,res.data.utxos,feeRate,Date.now());
+var packet=buildCommitPacket(account,res.data.utxos,feeRate,Date.now(),st.forgeFeeRecipient);
 setStage("WALLET_APPROVAL_PENDING",
-["SIGNING REQUEST — approve in the wallet popup only",
+["COMMIT SIGNING REQUEST — approve in the wallet popup only",
 "Kind: "+pending.kind+" · "+pending.payloadBytes.length.toLocaleString()+" bytes · SHA-256 "+pending.payloadSha256,
-"REVEAL_NOT_IMPLEMENTED — reserve funding only; payload not in tx, no inscription yet",
+"Wallet derives the commit address from your key + exact payload; popup shows it. Payload is not on-chain until the reveal confirms.",
 "Chain: kat:testnet · Origin: "+origin,
-"Inputs: "+packet.inputs.length+" · Destination reserve: "+packet.outputs[0].amountSat+" sat to "+account,
-"Fee: "+packet.feeSat+" sat ("+feeRate+" sat/vB"+(st.feeRateSatPerVb?" node estimate":" floor — node estimate unavailable")+")",
+"Inputs: "+packet.inputs.length+" · Commit reserve: "+packet.outputs[0].amountSat+" sat (postage "+POSTAGE+" + reveal fee)",
+"FORGE service fee: "+packet.forge.serviceFeeSat+" sat (0.05 KAT/KB) to "+packet.forge.serviceFeeRecipient,
+"Commit network fee: "+packet.feeSat+" sat ("+feeRate+" sat/vB)",
 "Expires: "+new Date(packet.expiresAt).toISOString()]);
-return provider.request("kat_signPsbt",{packet:packet});});})
-.then(function(r){
-if(r&&r.status==="PENDING_USER_CONFIRMATION")
-throw fail("SIGNING_PENDING_IN_WALLET",
-"approve in the wallet; it must return the signed txHex to this page — portal broadcast nothing");
-if(!r||typeof r.txHex!=="string")
-throw fail("WALLET_NO_SIGNED_TX",
-"wallet returned no txHex — nothing broadcast");
-if((r.chainId&&r.chainId!=="kat-testnet")||r.testnetOnly===false
-||!/^[0-9a-fA-F]+$/.test(r.txHex)||r.txHex.length%2!==0
-||r.txHex.length<120||r.txHex.length>262144)
-throw fail("WALLET_BAD_SIGNED_TX","signed tx failed shape/chain validation — nothing broadcast");
-setStage("BROADCAST_PENDING",["Wallet signed — broadcasting commit/reveal funding tx to KAT testnet via gateway…"]);
-return fetch(gw+"/api/tx/broadcast",{method:"POST",
-headers:{"Content-Type":"application/json"},credentials:"omit",referrerPolicy:"no-referrer",
-signal:AbortSignal.timeout(20000),body:JSON.stringify({txHex:r.txHex.toLowerCase()})})
-.then(function(res){return res.json().catch(function(){return null;})
-.then(function(d){if(res.status!==200||!d||d.ok!==true||!/^[0-9a-f]{64}$/.test(d.txid||""))
-throw fail("BROADCAST_REJECTED","gateway/node refused ("+(d&&d.error?d.error:"HTTP "+res.status)+")");
-broadcastTxid=d.txid;return d.txid;});});})
-.then(function(txid){return poll(txid,opts.poll);})
+return provider.request("kat_signPsbt",{packet:packet}).then(function(r){
+checkWalletTx(r,"commit");
+return broadcast(gw,r,"commit").then(function(txid){
+broadcastTxid=txid;
+pending.commit={txid:txid,vout:r.commitVout,amountSat:r.commitAmountSat,
+address:r.commitAddress,feeRate:feeRate,feeRecipient:packet.forge.serviceFeeRecipient};
+return poll(txid,opts.poll,"commit").then(function(res){
+if(!res.confirmed){
+setStage("COMMIT_UNCONFIRMED_REVEAL_PENDING",
+["COMMIT BROADCAST — not yet confirmed after polling (UNKNOWN, not failed, NOT inscribed yet)",
+"Commit txid: "+txid,"Commit address: "+r.commitAddress,
+"Retry from this page once it confirms to sign the reveal."]);
+showSignButton();return state;}
+setStage("COMMIT_CONFIRMED",["COMMIT CONFIRMED on KAT testnet — now the reveal",
+"Commit txid: "+txid,"Commit address: "+r.commitAddress,
+"Not inscribed yet — approve the reveal in the wallet popup next."]);
+return revealFlow();});});});});})
 .catch(stageErr);}
 function field(form,name){var el=form.querySelector?form.querySelector('[name="'+name+'"]'):null;
 return el?el.value:"";}
@@ -2519,18 +2971,19 @@ contentType:file.type||"application/octet-stream",
 payloadBytes:new Uint8Array(buf),params:params,
 title:(isAudio?params.title:file.name)||file.name};});}
 if(runes==="etch"){var name=field(form,"name").trim().toUpperCase();
-if(!/^[A-Z\\u2022 ]+$/.test(name))return Promise.reject(fail("BAD_RUNE_NAME","letters, spaces and \\u2022 only"));
-var params={name:name,symbol:field(form,"symbol"),premine:Number(field(form,"premine"))||0,
-mintable:checked(form,"mintable"),amount:Number(field(form,"amount"))||0,
-cap:Number(field(form,"cap"))||0,alloc:field(form,"alloc")||"fair",logo:field(form,"logo")||"none"};
-return Promise.resolve({kind:"rune-etch",contentType:"application/json",
-payloadBytes:new TextEncoder().encode(JSON.stringify(params)),params:params,title:"Etch "+name});}
+var params={name:name,symbol:field(form,"symbol").trim(),
+divisibility:field(form,"divisibility"),
+premine:field(form,"premine").trim()||"0",
+mintable:checked(form,"mintable"),
+amount:field(form,"amount").trim(),cap:field(form,"cap").trim(),
+offsetStart:field(form,"offsetStart").trim(),
+offsetEnd:field(form,"offsetEnd").trim()};
+return Promise.resolve({kind:"rune-etch",params:params,title:"Etch "+name});}
 if(runes==="mint"){if((Number(field(form,"repeat"))||1)!==1)
 return Promise.reject(fail("REPEAT_NOT_SUPPORTED","one mint tx per approval"));
 var rune=field(form,"rune").trim();if(!rune)return Promise.reject(fail("PAYLOAD_EMPTY","enter a rune"));
-var mp={rune:rune,repeat:1};
-return Promise.resolve({kind:"rune-mint",contentType:"application/json",
-payloadBytes:new TextEncoder().encode(JSON.stringify(mp)),params:mp,title:"Mint "+rune});}
+return Promise.resolve({kind:"rune-mint",params:{rune:rune},
+title:"Mint "+rune});}
 return null;}
 var panel=document.getElementById?document.getElementById("panel-forge"):null;
 if(panel&&panel.addEventListener)panel.addEventListener("submit",function(e){
@@ -2543,7 +2996,17 @@ setStage(err&&err.code?err.code:"PREPARE_FAILED",
 [(err&&err.code?err.code:"PREPARE_FAILED")+(err&&err.detail?" — "+err.detail:""),
 "Nothing was signed or broadcast."]);});},true);
 window.__katForge={prepare:prepare,signAndBroadcast:signAndBroadcast,
-buildPacket:function(a,u,f){return buildPacket(a,u,f,Date.now());},
+buildPacket:function(a,u,f,r){return buildCommitPacket(a,u,f,Date.now(),r);},
+buildCommitPacket:function(a,u,f,r){return buildCommitPacket(a,u,f,Date.now(),r);},
+buildRevealPacket:function(a){return buildRevealPacket(a,Date.now());},
+buildRunePacket:function(a,u,f,ps){return buildRunePacket(a,u,f,Date.now(),ps);},
+runestoneHex:runestoneHex,normalizeEtch:normalizeEtch,
+etchFeeRecipient:ETCH_FEE_ADDR,
+revealVsize:revealVsize,reserveSat:reserveSat,
+fees:{estimateInscribe:forgeEstimateInscribe,estimateEtch:forgeEstimateEtch,
+tierRate:forgeTierRate,feeLines:forgeFeeLines,tierLines:forgeTierLines,
+tiers:FORGE_FEE_TIERS,postageSat:FORGE_POSTAGE_SAT,serviceFeeSat:forgeServiceFeeSat,etchServiceSat:FORGE_ETCH_SERVICE_SAT},
+feeSelection:feeSelection,setFeeTier:setFeeTier,
 poll:poll,state:function(){return state;},pending:function(){return pending;},
 origins:ORIGINS.slice(),cap:CAP,isTkat:isTkat};
 })();`;
@@ -2937,6 +3400,7 @@ if (!html.includes('id="nav-more" aria-haspopup')) {
     'id="nav-more" aria-haspopup="true" aria-expanded="false" aria-controls="more-menu"');
 }
 spliceGenerated('TESTNET FAUCET JS', `<script>${faucetJs}</script>`, '</body>');
+spliceGenerated('FORGE FEE UI', forgeFeeUiHtml, '<div class="out" id="fg-out"');
 spliceGenerated('FORGE SIGNING JS', `<script>${stripComments(forgeSigningJs).replace(/\n\s*/g,'')}</script>`, '</body>');
 spliceGenerated('DOWNLOADS', downloadsHtml, '<nav class="bottomnav"');
 spliceGenerated('DOWNLOADS JS', `<script>${stripComments(downloadsJs).replace(/\n\s*/g,'')}</script>`, '</body>');
@@ -3023,6 +3487,41 @@ if (html.includes('var KAT_GATEWAY="https://')) {
     .join('Data source: cubes are the dated regtest proof 2026-12-12; live mempool depth + lookup come from the connected read-only testnet gateway.');
 }
 
+/* FORGE etch/mint live copy + fields (2026-12-17): hand-written
+   panel predates the runestone workflow; generated replaces keep
+   labels honest on every rebuild (idempotent — anchors vanish
+   after first build). */
+html = html
+  .replace('gateway broadcasts the commit/reveal funding tx',
+    'gateway broadcasts')
+  .replace('Inscription reveal and rune etch/mint are NOT IMPLEMENTED yet — no inscription/rune is created by this tx.',
+    'Inscription commit/reveal and rune etch/mint are live on testnet. Etch is single-tx (no name-commitment tx): the name is only yours once the etch confirms and the indexer reads it back. Mint checks the open mint window + terms via the gateway before any wallet request.')
+  .replace('inscribe commit/reveal funding → wallet approval',
+    'inscribe commit/reveal + rune etch/mint → wallet approval')
+  .replace('Inscription reveal and rune etch/mint are NOT IMPLEMENTED yet. Keys never enter this page.',
+    'Etch is single-tx on testnet (name yours only once confirmed + indexer read-back); mint verifies the mint window first. Keys never enter this page.')
+  .replace('Phase: <strong style="color:#f5a623">UNKNOWN on KAT</strong> — name-length phases are a Bitcoin Runes rule; KAT phase rules are not verified here, so no countdown is invented.',
+    'Mint lookup: enter a rune id (block:tx) or name — the gateway indexer returns its terms and whether the mint window is open before any wallet request. Closed/unknown runes refuse; nothing is signed.')
+  .replace('Progress will be shown here once a Rune (Ticker) name is entered below and a gateway is connected.',
+    'Fee: network fee only (exact vsize x rate) + 330 sat postage to yourself. No service fee.')
+  .replace('Phase: <strong style="color:#f5a623">UNKNOWN on KAT</strong> — no invented charset countdown.',
+    'Single-tx etch on KAT testnet (no name-commitment tx): first confirmed etch of a name wins; the name is only yours once confirmed and read back by the indexer. Fee: 25 KAT flat + network + 330 sat postage.')
+  .replace('<input type="number" name="premine" min="0" value="0" placeholder="the premine amount" data-supply>',
+    '<input type="text" inputmode="numeric" name="premine" value="0" placeholder="the premine amount (decimal)" data-supply>')
+  .replace('<input type="number" name="amount" min="0" value="0" data-supply>',
+    '<input type="text" inputmode="numeric" name="amount" value="" placeholder="per mint (decimal)" data-supply>')
+  .replace('<input type="number" name="cap" min="0" value="0" data-supply>',
+    '<input type="text" inputmode="numeric" name="cap" value="" placeholder="max mints (decimal)" data-supply>');
+if (!html.includes('name="divisibility"')) {
+  const mintableRow = '<div class="fg-row"><span>Mintable</span>';
+  if (!html.includes(mintableRow)) throw new Error('etch form anchor missing');
+  html = html.replace(mintableRow,
+    '<div class="fg-grid2"><label class="fg-field"><span>Divisibility (0-38)</span><input type="number" name="divisibility" min="0" max="38" value="0"></label>' +
+    '<label class="fg-field"><span>Offset start (blocks after etch, optional)</span><input type="text" inputmode="numeric" name="offsetStart" value="" placeholder="0"></label></div>' +
+    '<div class="fg-grid2"><label class="fg-field"><span>Offset end (blocks after etch, optional)</span><input type="text" inputmode="numeric" name="offsetEnd" value="" placeholder="open"></label></div>' +
+    mintableRow);
+}
+
 /* Lion icons: tag every .lion-face with its Guardian's icon variable
    (matched on the metadata body/glow pair, idempotent). Buttons,
    data-lion routing, aria labels and glow colors are unchanged. */
@@ -3051,8 +3550,8 @@ if (/<iframe[\s>]/.test(html) || html.includes('srcdoc=')) {
   throw new Error('iframe/srcdoc still present after native viewer splice; refusing to write');
 }
 const bytes = Buffer.byteLength(html);
-if (bytes >= 420000) {
-  throw new Error(`index.html ${bytes} B exceeds 420 KB single-file target (wallet modal+connected pill/dropdown+faucet+nav+inventory+fierce lion icons ~45 KB base64+composite weapon scene+armory tab+armory modules/shield+relay client hardening+downloads section+embedded wallet drawer+desktop connect+explorer gateway wiring; raised 378->388 KB 2026-12-16 for explorer/mempool gateway lookup + live status, portal was at 377,992 B; raised 388->404 KB 2026-12-17 for six-chain RTBNXH Gallery (32 on-chain links) + home faucet/gallery strip, portal was at 387,503 B; raised 404->420 KB 2026-12-17 for FORGE testnet signing workflow (prepare/wallet approval/broadcast/confirmation polling), portal was at 402,909 B); refusing to write`);
+if (bytes >= 455000) {
+  throw new Error(`index.html ${bytes} B exceeds 455 KB single-file target (wallet modal+connected pill/dropdown+faucet+nav+inventory+fierce lion icons ~45 KB base64+composite weapon scene+armory tab+armory modules/shield+relay client hardening+downloads section+embedded wallet drawer+desktop connect+explorer gateway wiring; raised 378->388 KB 2026-12-16 for explorer/mempool gateway lookup + live status, portal was at 377,992 B; raised 388->404 KB 2026-12-17 for six-chain RTBNXH Gallery (32 on-chain links) + home faucet/gallery strip, portal was at 387,503 B; raised 404->420 KB 2026-12-17 for FORGE testnet signing workflow (prepare/wallet approval/broadcast/confirmation polling), portal was at 402,909 B; raised 420->430 KB 2026-12-17 for FORGE fair size-based fee model (tier UI + vB breakdown, src/forge-fees.js embedded), portal was at 419,686 B; raised 430->435 KB 2026-12-17 for FORGE real commit/reveal portal flow (payload packet, commit poll, reveal sign/broadcast/poll, resume), portal was at 426,928 B before fee-model embed; raised 435->437 KB 2026-12-17 for locked FORGE service fee 0.05 KAT/KB + etch 25 flat, portal 435,743 B; raised 437->455 KB 2026-12-17 for FORGE rune etch/mint live (runestone encoder, etch/mint forms, coin selection, indexer lookup/read-back), portal 452,231 B); refusing to write`);
 }
 writeFileSync(indexPath, html);
 /* Lite copy is byte-identical: the single file IS the portal. */

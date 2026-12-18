@@ -1,15 +1,15 @@
-/* FORGE testnet signing portal tests — ONE reconciled contract:
- * wallet packet v2 (forge action inscribe, sighashType, input/
- * output roles) in, {txHex,...} out, gateway POST {txHex}.
- * Extracts the generated FORGE SIGNING JS from website/index.html
- * and drives it with mock gateway + mock/real wallet. The happy
- * path signs with the REAL KATORDINALS wallet modules (sibling
- * repo) so packet validity is proven against the authoritative
- * validator, not a copy. No simulation in the portal.
+/* FORGE testnet signing portal tests — real commit/reveal:
+ * prepare -> commit packet (exact payload, wallet-derived commit
+ * address) -> broadcast -> poll confirmed -> reveal packet
+ * (script-path) -> broadcast -> poll -> INSCRIBED_CONFIRMED only
+ * then. Extracts generated FORGE SIGNING JS from website/index.html
+ * and drives it with mock gateway + mock/real wallet. Happy path
+ * also signs with REAL KATORDINALS wallet modules (sibling repo).
  * Run: node tests/forge-signing.mjs */
 import assert from 'node:assert';
 import { existsSync, readFileSync } from 'node:fs';
 import vm from 'node:vm';
+import { encodeRunestoneHex, decipherRunestone } from '../src/runestone.js';
 
 const idx = readFileSync(new URL('../website/index.html', import.meta.url), 'utf8');
 const begin = idx.indexOf('BEGIN GENERATED FORGE SIGNING JS');
@@ -21,9 +21,16 @@ assert.ok(script.includes('/api/tx/broadcast'), 'broadcast endpoint wired');
 assert.ok(script.includes('kat_signPsbt'), 'wallet signing method');
 assert.ok(script.includes('version:2') && script.includes('sighashType:0'),
   'wallet packet v2');
-assert.ok(script.includes('REVEAL_NOT_IMPLEMENTED'), 'reveal honestly labelled');
-assert.ok(!script.includes('payloadBase64') && !script.includes('signedTxs')
-  && !script.includes('signedTxHex'), 'legacy v1 contract retired');
+assert.ok(script.includes('INSCRIBED_CONFIRMED')
+  && script.includes('COMMIT_UNCONFIRMED_REVEAL_PENDING'),
+  'commit/reveal stages wired');
+assert.ok(!script.includes('REVEAL_NOT_IMPLEMENTED')
+  && !script.includes('RUNESTONE_NOT_IMPLEMENTED')
+  && !script.includes('MINT_NOT_IMPLEMENTED')
+  && script.includes('ETCH_CONFIRMED') && script.includes('MINT_CONFIRMED')
+  && script.includes('/address/') && script.includes('/runes')
+  && script.includes('payloadBase64') && !script.includes('signedTxs')
+  && !script.includes('signedTxHex'), 'legacy reserve-only contract retired');
 assert.ok(!/seed|privateKey|mnemonic/i.test(script), 'no keys in portal');
 const csp = idx.match(/connect-src 'self' (https:\/\/[^;]+);/);
 assert.ok(csp, 'CSP connect-src exact gateway origin');
@@ -35,10 +42,16 @@ const GENESIS = '00000000099973128de7aa365e79c0ef1493fd8f1e7ece02b0d7e3ed18f4d87
 // below uses the signer's own address.
 const ACCT = 'tkat1pqqqsyqcyq5rqwzqfpg9scrgwpugpzysnzs23v9ccrydpk8qarc0sjr2nsq';
 const TXID = 'd'.repeat(64);
+const COMMIT_TXID = 'e'.repeat(64);
+const REVEAL_TXID = 'f'.repeat(64);
+const COMMIT_ADDR = 'tkat1p' + 'q'.repeat(58);
 
 function harness({ origin = 'https://8ie8ieengine.xyz', account = ACCT,
-  mode = 'extension', chain = 'test', walletResult, utxoSat = 100000000,
-  pollConf = [0, 1], broadcast = true, feeRateSatPerVb = null } = {}) {
+  mode = 'extension', chain = 'test', walletResult, utxoSat = 1000000000,
+  pollConf = [0, 1, 0, 1], broadcast = true, feeRateSatPerVb = null,
+  broadcastTxids = [COMMIT_TXID, REVEAL_TXID],
+  runeLookup = null, runeBalances = [], utxos = null,
+  inscriptions = [] } = {}) {
   const calls = [];
   const out = { textContent: '', parentNode: null };
   const sandbox = {
@@ -56,21 +69,35 @@ function harness({ origin = 'https://8ie8ieengine.xyz', account = ACCT,
       const json = (status, data) => ({ status, json: async () => data });
       // v26 gateway /status shape: broadcast flag, no fee estimate.
       if (url.endsWith('/status')) return json(200,
-        { ok: true, chain, broadcast, feeRateSatPerVb });
+        { ok: true, chain, broadcast, feeRateSatPerVb, forgeFeeRecipient: ACCT });
       if (url.endsWith('/block/0')) return json(200,
         { ok: true, block: { hash: GENESIS, height: 0 } });
-      if (url.includes('/address/')) return json(200, { ok: true, utxos: [
+      if (url.includes('/address/') && url.endsWith('/runes')) {
+        return runeBalances === null
+          ? json(404, { ok: false, error: 'NOT_FOUND' })
+          : json(200, { ok: true, runeBalances, runeOutpoints: [] });
+      }
+      if (url.includes('/rune/')) {
+        const r = runeLookup ? runeLookup(url)
+          : { status: 404, data: { ok: false, error: 'RUNE_NOT_FOUND' } };
+        return json(r.status, r.data);
+      }
+      if (url.includes('/address/')) return json(200, { ok: true,
+        inscriptions,
+        utxos: utxos || [
         { txid: 'c'.repeat(64), vout: 0, valueSat: utxoSat,
           coinbase: false, confirmations: 5, height: 120 }] });
       if (url.endsWith('/api/tx/broadcast')) {
         assert.deepEqual(Object.keys(JSON.parse(opts.body)), ['txHex'],
           'gateway body is exactly {txHex}');
         assert.equal(JSON.parse(opts.body).txHex.length % 2, 0);
-        return json(200, { ok: true, txid: TXID, chain: 'test' });
+        const txid = broadcastTxids.length
+          ? broadcastTxids.shift() : TXID;
+        return json(200, { ok: true, txid, chain: 'test' });
       }
       if (url.includes('/tx/')) {
         const conf = pollConf.length > 1 ? pollConf.shift() : pollConf[0];
-        return json(200, { ok: true, tx: { txid: TXID,
+        return json(200, { ok: true, tx: { txid: url.split('/tx/')[1],
           confirmations: conf, height: conf ? 121 : null } });
       }
       throw new Error('unexpected fetch ' + url);
@@ -91,85 +118,168 @@ function harness({ origin = 'https://8ie8ieengine.xyz', account = ACCT,
 const spec = (bytes = 62248) => ({ kind: 'inscribe-file',
   contentType: 'text/html', title: 'Audio Studio One',
   payloadBytes: new Uint8Array(bytes).fill(65) });
-const signed = { signedPsbtHex: '70736274ff' + 'ab'.repeat(50),
-  txHex: 'ab'.repeat(100), txid: TXID,
-  chainId: 'kat-testnet', testnetOnly: true, sighashType: 0 };
+// Phase-aware mock wallet: commit result carries the wallet-derived
+// commit outpoint; reveal result binds inscriptionId to its txid.
+const signed = (method, params) => {
+  const packet = params.packet;
+  const base = { signedPsbtHex: '70736274ff' + 'ab'.repeat(50),
+    txHex: 'ab'.repeat(100), chainId: 'kat-testnet', testnetOnly: true,
+    sighashType: 0, commitAddress: COMMIT_ADDR };
+  return packet.forge.phase === 'commit'
+    ? { ...base, phase: 'commit', txid: COMMIT_TXID,
+        commitTxid: COMMIT_TXID, commitVout: 0,
+        commitAmountSat: packet.outputs[0].amountSat }
+    : { ...base, phase: 'reveal', txid: REVEAL_TXID,
+        inscriptionId: REVEAL_TXID + 'i0' };
+};
 
-// Happy path: Audio Studio One 62,248 B -> v2 packet -> txHex ->
-// broadcast -> confirmed, reveal labelled NOT IMPLEMENTED.
+const ETCH_ADDR =
+  'tkat1p7tcc4f0hgaxnta4c2lhmp44azwjerzcu9cnmzyxu0cmedwgcv7qqsmnajj';
+// Exact key-path vsize fee, mirroring wallet forgeKeyPathVsize.
+function exactVsizeFee(packet, rate) {
+  const vl = (n) => (n < 0xfd ? 1 : n <= 0xffff ? 3 : 5);
+  let nonWit = 4 + vl(packet.inputs.length) + packet.inputs.length * 41
+    + vl(packet.outputs.length) + 4;
+  for (const o of packet.outputs) {
+    const sl = o.role === 'opreturn' ? o.dataHex.length / 2 : 34;
+    nonWit += 8 + vl(sl) + sl;
+  }
+  const vsize = Math.ceil((nonWit * 4 + 2 + packet.inputs.length * 66) / 4);
+  return Math.ceil(vsize * rate - 1e-9);
+}
+const signedRune = (method, params) => {
+  const packet = params.packet;
+  const phase = packet.forge.phase;
+  return { signedPsbtHex: '70736274ff' + 'ab'.repeat(50),
+    txHex: 'ab'.repeat(100), chainId: 'kat-testnet', testnetOnly: true,
+    sighashType: 0, phase,
+    txid: phase === 'etch' ? 'a'.repeat(64) : 'b'.repeat(64),
+    runestoneScriptHex: packet.outputs[0].dataHex,
+    destination: packet.forge.destination,
+    serviceFeeSat: phase === 'etch' ? 2500000000 : 0 };
+};
+// Happy path: Audio Studio One 62,248 B -> commit packet -> broadcast
+// -> confirmed -> reveal packet -> broadcast -> INSCRIBED_CONFIRMED.
 {
   const { forge, calls, out } = harness({ walletResult: signed });
   const prep = await forge.prepare(spec());
   assert.equal(prep.payloadBytes.length, 62248);
   assert.match(prep.payloadSha256, /^[0-9a-f]{64}$/);
-  assert.match(out.textContent, /REVEAL_NOT_IMPLEMENTED/);
+  assert.match(out.textContent, /Commit\/reveal/);
+  assert.match(out.textContent, /Not inscribed until the reveal confirms/);
   const st = await forge.signAndBroadcast({ poll: { intervalMs: 1, maxTries: 5 } });
-  assert.equal(st.stage, 'CONFIRMED', out.textContent);
-  assert.match(out.textContent, /REVEAL_NOT_IMPLEMENTED/);
-  const wallet = calls.find((c) => c[0] === 'WALLET');
-  assert.equal(wallet[1], 'kat_signPsbt');
-  const packet = wallet[2].packet;
+  assert.equal(st.stage, 'INSCRIBED_CONFIRMED', out.textContent);
+  assert.match(out.textContent, new RegExp('Inscription ID: ' + REVEAL_TXID + 'i0'));
+  const walletCalls = calls.filter((c) => c[0] === 'WALLET');
+  assert.equal(walletCalls.length, 2, 'commit + reveal approvals');
+  const packet = walletCalls[0][2].packet;
   assert.equal(packet.version, 2);
   assert.equal(packet.chainId, 'kat-testnet');
   assert.equal(packet.sighashType, 0);
-  assert.deepEqual(packet.forge, { action: 'inscribe',
-    contentType: 'text/html', contentHash: prep.payloadSha256,
-    destination: ACCT, name: 'Audio Studio One' });
+  assert.equal(packet.forge.action, 'inscribe');
+  assert.equal(packet.forge.phase, 'commit');
+  assert.equal(packet.forge.contentType, 'text/html');
+  assert.equal(packet.forge.contentHash, prep.payloadSha256);
+  assert.equal(packet.forge.destination, ACCT);
+  assert.equal(packet.forge.name, 'Audio Studio One');
+  assert.equal(packet.forge.payloadBytes, 62248);
+  assert.equal(Buffer.from(packet.forge.payloadBase64, 'base64').length, 62248,
+    'exact payload reaches wallet for commit derivation');
+  assert.equal(packet.forge.postageSat, 330);
+  assert.equal(packet.forge.feeRateSatPerVb, 1);
   assert.deepEqual(packet.inputs, [{ txid: 'c'.repeat(64), vout: 0,
-    amountSat: 100000000, address: ACCT }]);
-  // Commit/reveal reserve: 330 postage + ceil(62248/4)+250 reveal
-  // vsize at the 1 sat/vB floor = 16,142 sat. Commit fee is the
-  // small funding-tx fee (500 floor), NOT the payload vsize.
-  assert.deepEqual(packet.outputs[0],
-    { role: 'destination', address: ACCT, amountSat: 16142 });
-  assert.equal(packet.outputs[1].role, 'change');
-  assert.equal(packet.outputs[1].address, ACCT);
-  assert.equal(packet.feeSat, 500);
-  const inSum = packet.inputs.reduce((s, i) => s + i.amountSat, 0);
-  const outSum = packet.outputs.reduce((s, o) => s + o.amountSat, 0);
+    amountSat: 1000000000, address: ACCT }]);
+  // Exact reserve: 330 postage + 15,786 vB reveal (wallet-verified
+  // envelope accounting) at 1 sat/vB = 16,116 sat. Commit fee is
+  // size-based: 154 vB x 1 = 154 sat. No flat floor, no FORGE tax.
+  assert.deepEqual(packet.outputs[0], { role: 'commit', amountSat: 16116 });
+  assert.deepEqual(packet.outputs[1], { role: 'forge-fee', address: ACCT, amountSat: 311240000 });
+  assert.equal(packet.outputs[2].role, 'change');
+  assert.equal(packet.outputs[2].address, ACCT);
+  assert.equal(packet.feeSat, 197);
+  const inSum = packet.inputs.reduce((x, i) => x + i.amountSat, 0);
+  const outSum = packet.outputs.reduce((x, o) => x + o.amountSat, 0);
   assert.equal(inSum, outSum + packet.feeSat, 'value conservation');
-  assert.ok(!JSON.stringify(packet).includes('payloadBase64'),
-    'payload bytes never enter the packet');
   assert.ok(packet.expiresAt > Date.now()
     && packet.expiresAt <= Date.now() + 10 * 60 * 1000, 'expiry within wallet cap');
-  const post = calls.find((c) => c[0] === 'POST');
-  assert.ok(post && post[1].endsWith('/api/tx/broadcast'), 'broadcast POST');
-  assert.equal(JSON.parse(post[2]).txHex, signed.txHex, 'txHex accepted as-is');
-  assert.ok(calls.some((c) => c[1].includes('/tx/' + TXID)), 'poll /tx/:txid');
-  console.log('PASS AS1 62248B v2 packet -> txHex -> broadcast -> confirmed');
+  // Reveal packet spends the funded commit outpoint exactly.
+  const reveal = walletCalls[1][2].packet;
+  assert.equal(reveal.forge.phase, 'reveal');
+  assert.deepEqual(reveal.inputs, [{ txid: COMMIT_TXID, vout: 0,
+    amountSat: 16116, address: COMMIT_ADDR }]);
+  assert.deepEqual(reveal.outputs,
+    [{ role: 'destination', address: ACCT, amountSat: 330 }]);
+  assert.equal(reveal.feeSat, 15786, 'exact reveal vsize fee');
+  const posts = calls.filter((c) => c[0] === 'POST');
+  assert.equal(posts.length, 2, 'commit + reveal broadcasts');
+  assert.ok(calls.some((c) => c[1].includes('/tx/' + COMMIT_TXID)));
+  assert.ok(calls.some((c) => c[1].includes('/tx/' + REVEAL_TXID)));
+  console.log('PASS AS1 62248B commit->confirm->reveal->INSCRIBED_CONFIRMED');
 }
-// Real wallet integration: packet passes the authoritative
-// validator and the real Taproot signer returns the txHex the
-// portal broadcasts. Skipped only if the sibling repo is absent.
+// Commit unconfirmed: no reveal attempted, resume completes it.
+{
+  const { forge, calls, out } = harness({ walletResult: signed,
+    pollConf: [0, 0, 1, 1] });
+  await forge.prepare(spec(100));
+  const st1 = await forge.signAndBroadcast(
+    { poll: { intervalMs: 1, maxTries: 2 } });
+  assert.equal(st1.stage, 'COMMIT_UNCONFIRMED_REVEAL_PENDING', out.textContent);
+  assert.match(out.textContent, /NOT inscribed yet/);
+  assert.equal(calls.filter((c) => c[0] === 'WALLET').length, 1,
+    'reveal not requested before commit confirms');
+  const st2 = await forge.signAndBroadcast(
+    { poll: { intervalMs: 1, maxTries: 3 } });
+  assert.equal(st2.stage, 'INSCRIBED_CONFIRMED', out.textContent);
+  assert.equal(calls.filter((c) => c[0] === 'WALLET').length, 2);
+  console.log('PASS commit-unconfirmed resume -> reveal -> inscribed');
+}
+// Real wallet integration: both packets pass the authoritative
+// validator + prepare (payload hash, derived commit, exact reserve/
+// fee) and the real signer returns txHexes the portal broadcasts in
+// order; reveal spends the real commit outpoint. AS1 62,248 B.
 {
   const walletRoot = new URL('../../katordinals-wallet/extension/src/', import.meta.url);
   if (!existsSync(new URL('psbt-packet.js', walletRoot))) {
     console.log('SKIP real-wallet integration (sibling repo absent)');
   } else {
     const { validatePsbtPacket } = await import(new URL('psbt-packet.js', walletRoot));
-    const { signForgePsbt } = await import(new URL('forge-psbt.js', walletRoot));
+    const { signForgePsbt, prepareForgePsbt } =
+      await import(new URL('forge-psbt.js', walletRoot));
     const { createKatTestnetTaprootSigner } =
       await import(new URL('kat-core.js', walletRoot));
     const signer = await createKatTestnetTaprootSigner(
       'abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about');
-    let signedTxHex = null;
+    const signedTxids = [];
+    const signedTxHexes = [];
+    let revealTxid = null;
     const { forge, calls, out } = harness({ account: signer.address,
+      broadcastTxids: signedTxids,
       walletResult: async (method, params) => {
         const v = validatePsbtPacket(params.packet);
         assert.equal(v.ok, true, 'wallet validator: ' + JSON.stringify(v));
         assert.match(v.summary, /FORGE INSCRIBE/);
+        const prep = await prepareForgePsbt(v.fields, signer);
+        assert.match(prep.commitAddress, /^tkat1p/);
         const r = await signForgePsbt(v.fields, signer);
-        signedTxHex = r.txHex;
+        assert.equal(r.commitAddress, prep.commitAddress);
+        signedTxids.push(r.txid);
+        if (r.phase === 'reveal') revealTxid = r.txid;
+        signedTxHexes.push(r.txHex);
         return r;
       } });
     await forge.prepare(spec());
     const st = await forge.signAndBroadcast({ poll: { intervalMs: 1, maxTries: 5 } });
-    assert.equal(st.stage, 'CONFIRMED', out.textContent);
-    const post = calls.find((c) => c[0] === 'POST');
-    assert.equal(JSON.parse(post[2]).txHex, signedTxHex,
-      'portal broadcasts exactly the wallet-signed txHex');
+    assert.equal(st.stage, 'INSCRIBED_CONFIRMED', out.textContent);
+    assert.equal(signedTxHexes.length, 2);
+    assert.ok(signedTxHexes[1].length / 2 > 62248,
+      'reveal tx carries the AS1 payload in its witness');
+    const posts = calls.filter((c) => c[0] === 'POST');
+    assert.deepEqual(posts.map((c) => JSON.parse(c[2]).txHex), signedTxHexes,
+      'portal broadcasts exactly the wallet-signed commit+reveal txHexes');
+    assert.match(out.textContent,
+      new RegExp('Inscription ID: ' + revealTxid + 'i0'));
     signer.destroy();
-    console.log('PASS real wallet validator+signer integration (AS1 packet)');
+    console.log('PASS real wallet commit+reveal integration (AS1 62248B)');
   }
 }
 // Over cap rejected at prepare
@@ -247,18 +357,257 @@ for (const [result, stage] of [
     'WALLET_NOT_CONNECTED');
   console.log('PASS funds + extension-only gates');
 }
-// Etch/mint: prepared honestly, signing refuses, wallet never asked
-for (const [kind, stage] of [['rune-etch', 'RUNESTONE_NOT_IMPLEMENTED'],
-  ['rune-mint', 'MINT_NOT_IMPLEMENTED']]) {
-  const { forge, calls, out } = harness({ walletResult: signed });
-  const params = { name: 'KILLAH•AUDIO', symbol: 'K' };
-  await forge.prepare({ kind, contentType: 'application/json',
-    title: 'Etch KILLAH•AUDIO', params,
-    payloadBytes: new TextEncoder().encode(JSON.stringify(params)) });
-  assert.match(out.textContent, new RegExp(stage));
-  assert.equal((await forge.signAndBroadcast()).stage, stage);
-  assert.ok(!calls.some((c) => c[0] === 'WALLET' || c[0] === 'POST'));
-  console.log('PASS honest refusal:', stage);
+// Etch happy path (mock wallet): packet field-by-field, exact fee,
+// broadcast -> confirm -> indexer read-back with balance.
+const ETCH_PARAMS = { name: 'KILLAH•AUDIO•TOOLS', divisibility: 2,
+  symbol: 'K', premine: '1000000',
+  terms: { cap: '21000', amount: '1000',
+    offsetStart: '0', offsetEnd: '100000' } };
+const ETCH_TXID = 'a'.repeat(64);
+const MINT_TXID = 'b'.repeat(64);
+const RUNE_VIEW = { id: '187:1', name: 'KILLAHAUDIOTOOLS',
+  spacedName: 'KILLAH•AUDIO•TOOLS', symbol: 'K', divisibility: 2,
+  premine: '1000000', mints: '3', supply: '1003000', burned: '0',
+  terms: { amount: '1000', cap: '21000', heightStart: null,
+    heightEnd: null, offsetStart: '0', offsetEnd: '100000',
+    mintStart: 187, mintEnd: null, mintable: true },
+  etchingTxid: ETCH_TXID, height: 187 };
+const RUNE_BAL = [{ id: '187:1', name: 'KILLAHAUDIOTOOLS',
+  spacedName: 'KILLAH•AUDIO•TOOLS', symbol: 'K', divisibility: 2,
+  amount: '1001000', displayAmount: '10010.00' }];
+{
+  let lookups = 0;
+  const { forge, calls, out } = harness({ walletResult: signedRune,
+    utxoSat: 3000000000, broadcastTxids: [ETCH_TXID],
+    runeLookup: () => (++lookups === 1
+      ? { status: 404, data: { ok: false, error: 'RUNE_NOT_FOUND' } }
+      : { status: 200, data: { ok: true, rune: RUNE_VIEW } }),
+    runeBalances: RUNE_BAL });
+  const prep = await forge.prepare({ kind: 'rune-etch',
+    title: 'Etch KILLAH•AUDIO•TOOLS', params: ETCH_PARAMS });
+  assert.match(out.textContent, /Runestone: 6a5d/);
+  assert.match(out.textContent, /name is only yours once the etch confirms/);
+  const st = await forge.signAndBroadcast({ poll: { intervalMs: 1, maxTries: 5 } });
+  assert.equal(st.stage, 'ETCH_CONFIRMED', out.textContent);
+  assert.match(out.textContent, /Indexer rune: KILLAH•AUDIO•TOOLS \(187:1\)/);
+  assert.match(out.textContent, /Your rune balance/);
+  assert.match(out.textContent, /10010\.00 K \(187:1\)/);
+  const packet = calls.find((c) => c[0] === 'WALLET')[2].packet;
+  assert.equal(packet.version, 2);
+  assert.equal(packet.chainId, 'kat-testnet');
+  assert.equal(packet.sighashType, 0);
+  assert.deepEqual(packet.forge, { action: 'etch', phase: 'etch',
+    name: 'KILLAH•AUDIO•TOOLS', divisibility: 2, symbol: 'K',
+    premine: '1000000',
+    terms: { cap: '21000', amount: '1000',
+      offsetStart: '0', offsetEnd: '100000' },
+    serviceFeeSat: 2500000000,
+    serviceFeeRecipient: ETCH_ADDR,
+    destination: ACCT, postageSat: 330, feeRateSatPerVb: 1 });
+  assert.deepEqual(packet.inputs, [{ txid: 'c'.repeat(64), vout: 0,
+    amountSat: 3000000000, address: ACCT }]);
+  const dataHex = encodeRunestoneHex({ etching: {
+    rune: 'KILLAHAUDIOTOOLS', divisibility: 2, spacers: 32 | 1024,
+    symbol: 'K', premine: 1000000n,
+    terms: { amount: 1000n, cap: 21000n,
+      offsetStart: 0n, offsetEnd: 100000n } }, pointer: 1 });
+  assert.equal(prep.runestoneHex, dataHex, 'portal codec == src/runestone.js');
+  assert.deepEqual(packet.outputs, [
+    { role: 'opreturn', amountSat: 0, dataHex },
+    { role: 'destination', address: ACCT, amountSat: 330 },
+    { role: 'forge-fee', address: ETCH_ADDR, amountSat: 2500000000 },
+    { role: 'change', address: ACCT,
+      amountSat: 3000000000 - 330 - 2500000000 - packet.feeSat }]);
+  assert.equal(packet.feeSat, exactVsizeFee(packet, 1), 'exact vsize x rate');
+  const inSum = packet.inputs.reduce((x, i) => x + i.amountSat, 0);
+  const outSum = packet.outputs.reduce((x, o) => x + o.amountSat, 0);
+  assert.equal(inSum, outSum + packet.feeSat, 'value conservation');
+  assert.ok(calls.some((c) => c[1].includes('/rune/KILLAHAUDIOTOOLS')));
+  assert.ok(calls.some((c) => c[1].includes('/address/' + ACCT + '/runes')));
+  console.log('PASS etch packet field-by-field -> ETCH_CONFIRMED + balance');
+}
+// Mint happy path by name: lookup resolves id + mintable terms,
+// network-fee-only packet, read-back balance.
+{
+  const { forge, calls, out } = harness({ walletResult: signedRune,
+    broadcastTxids: [MINT_TXID],
+    runeLookup: () => ({ status: 200, data: { ok: true, rune: RUNE_VIEW } }),
+    runeBalances: RUNE_BAL });
+  await forge.prepare({ kind: 'rune-mint', title: 'Mint KILLAH•AUDIO•TOOLS',
+    params: { rune: 'KILLAH•AUDIO•TOOLS' } });
+  const st = await forge.signAndBroadcast({ poll: { intervalMs: 1, maxTries: 5 } });
+  assert.equal(st.stage, 'MINT_CONFIRMED', out.textContent);
+  assert.match(out.textContent, /Your rune balance/);
+  const packet = calls.find((c) => c[0] === 'WALLET')[2].packet;
+  assert.deepEqual(packet.forge, { action: 'mint', phase: 'mint',
+    runeId: '187:1', destination: ACCT, postageSat: 330,
+    feeRateSatPerVb: 1 });
+  assert.ok(!('serviceFeeSat' in packet.forge)
+    && !('serviceFeeRecipient' in packet.forge), 'mint: no service fee');
+  const dataHex = encodeRunestoneHex({ mint: '187:1', pointer: 1 });
+  assert.deepEqual(packet.outputs.slice(0, 2), [
+    { role: 'opreturn', amountSat: 0, dataHex },
+    { role: 'destination', address: ACCT, amountSat: 330 }]);
+  assert.equal(packet.outputs[2].role, 'change');
+  assert.equal(packet.feeSat, exactVsizeFee(packet, 1), 'exact vsize x rate');
+  console.log('PASS mint lookup -> packet -> MINT_CONFIRMED + balance');
+}
+// Etch/mint refusals: wallet never asked, nothing broadcast.
+{
+  const cases = [
+    ['rune-etch', { name: 'KILLAH•AUDIO•TOOLS', premine: '1' },
+      () => ({ status: 200, data: { ok: true, rune: RUNE_VIEW } }),
+      'RUNE_NAME_TAKEN', {}],
+    ['rune-mint', { rune: '187:1' },
+      () => ({ status: 200, data: { ok: true, rune: { ...RUNE_VIEW,
+        terms: { ...RUNE_VIEW.terms, mintable: false } } } }),
+      'MINT_NOT_OPEN', {}],
+    ['rune-mint', { rune: 'NOPE' },
+      () => ({ status: 404, data: { ok: false, error: 'RUNE_NOT_FOUND' } }),
+      'RUNE_NOT_FOUND', {}],
+    ['rune-mint', { rune: '187:1' },
+      () => ({ status: 404, data: { ok: false, error: 'NOT_FOUND' } }),
+      'MINT_LOOKUP_UNAVAILABLE', {}],
+    ['rune-etch', { name: 'FRESH•RUNE', premine: '1' },
+      () => ({ status: 404, data: { ok: false, error: 'RUNE_NOT_FOUND' } }),
+      'INSUFFICIENT_TESTNET_FUNDS', { utxoSat: 100000000 }],
+  ];
+  for (const [kind, params, runeLookup, stage, extra] of cases) {
+    const { forge, calls } = harness({ walletResult: signedRune,
+      runeLookup, ...extra });
+    await forge.prepare({ kind, title: kind, params });
+    assert.equal((await forge.signAndBroadcast(
+      { poll: { intervalMs: 1 } })).stage, stage);
+    assert.ok(!calls.some((c) => c[0] === 'WALLET' || c[0] === 'POST'),
+      stage + ': no wallet request, no broadcast');
+    console.log('PASS honest refusal:', stage);
+  }
+}
+// Coin selection excludes inscribed UTXOs (location from /address).
+{
+  const { forge, calls } = harness({ walletResult: signedRune,
+    broadcastTxids: [MINT_TXID],
+    runeLookup: () => ({ status: 200, data: { ok: true, rune: RUNE_VIEW } }),
+    runeBalances: RUNE_BAL,
+    utxos: [
+      { txid: '9'.repeat(64), vout: 1, valueSat: 500000000,
+        coinbase: false, confirmations: 5, height: 120 },
+      { txid: 'c'.repeat(64), vout: 0, valueSat: 100000,
+        coinbase: false, confirmations: 5, height: 120 }],
+    inscriptions: [{ id: '9'.repeat(64) + 'i0',
+      location: { txid: '9'.repeat(64), vout: 1, offset: 0 } }] });
+  await forge.prepare({ kind: 'rune-mint', title: 'Mint',
+    params: { rune: '187:1' } });
+  const st = await forge.signAndBroadcast({ poll: { intervalMs: 1 } });
+  assert.equal(st.stage, 'MINT_CONFIRMED');
+  const packet = calls.find((c) => c[0] === 'WALLET')[2].packet;
+  assert.deepEqual(packet.inputs.map((i) => i.txid), ['c'.repeat(64)],
+    'inscribed UTXO excluded from coin selection');
+  console.log('PASS inscribed UTXO excluded');
+}
+// USER_REJECTED on etch; indexer-unknown read-back stays honest.
+{
+  const h1 = harness({ utxoSat: 3000000000,
+    walletResult: () => { throw new Error('USER_REJECTED'); },
+    runeLookup: () => ({ status: 404,
+      data: { ok: false, error: 'RUNE_NOT_FOUND' } }) });
+  await h1.forge.prepare({ kind: 'rune-etch', title: 'Etch',
+    params: ETCH_PARAMS });
+  assert.equal((await h1.forge.signAndBroadcast()).stage, 'USER_REJECTED');
+  assert.ok(!h1.calls.some((c) => c[0] === 'POST'));
+  const h2 = harness({ walletResult: signedRune, utxoSat: 3000000000,
+    broadcastTxids: [ETCH_TXID],
+    runeLookup: () => ({ status: 404,
+      data: { ok: false, error: 'NOT_FOUND' } }),
+    runeBalances: null });
+  await h2.forge.prepare({ kind: 'rune-etch', title: 'Etch',
+    params: ETCH_PARAMS });
+  const st = await h2.forge.signAndBroadcast(
+    { poll: { intervalMs: 1, maxTries: 3 } });
+  assert.equal(st.stage, 'ETCH_CONFIRMED_INDEXER_UNKNOWN', h2.out.textContent);
+  assert.match(h2.out.textContent, /Indexer read-back: UNKNOWN/);
+  console.log('PASS USER_REJECTED etch + honest indexer-unknown');
+}
+// Prepare-time validation negatives (wallet codes, nothing prepared).
+{
+  const { forge } = harness({ walletResult: signedRune });
+  for (const [params, code] of [
+    [{ name: 'bad name!', premine: '1' }, 'RUNE_BAD_NAME'],
+    [{ name: 'A'.repeat(27), premine: '1' }, 'RUNE_NAME_RESERVED'],
+    [{ name: 'OKRUNE', premine: '1', divisibility: 39 },
+      'RUNE_BAD_DIVISIBILITY'],
+    [{ name: 'OKRUNE', premine: '1', symbol: 'KK' }, 'RUNE_BAD_SYMBOL'],
+    [{ name: 'OKRUNE', terms: { cap: '0', amount: '1' } },
+      'RUNE_BAD_TERMS'],
+    [{ name: 'OKRUNE', terms: { cap: '10', amount: '1',
+        offsetStart: '100', offsetEnd: '100' } }, 'RUNE_BAD_TERMS'],
+    [{ name: 'OKRUNE', premine: ((1n << 128n) - 1n).toString(),
+        terms: { cap: '2', amount: '2' } }, 'RUNE_SUPPLY_OVERFLOW'],
+    [{ name: 'OKRUNE' }, 'RUNE_BAD_ETCH'],
+  ]) {
+    await assert.rejects(forge.prepare({ kind: 'rune-etch',
+      title: 'Etch', params }), (e) => e.code === code, code);
+  }
+  console.log('PASS etch prepare validation negatives');
+}
+// Real wallet integration: etch + mint packets pass the authoritative
+// validator + prepareRuneForge and sign; portal broadcasts exactly
+// the wallet txHex; mint runestone deciphers in the indexer codec.
+{
+  const walletRoot = new URL('../../katordinals-wallet/extension/src/', import.meta.url);
+  if (!existsSync(new URL('psbt-packet.js', walletRoot))) {
+    console.log('SKIP real-wallet etch/mint integration (sibling repo absent)');
+  } else {
+    const { validatePsbtPacket } = await import(new URL('psbt-packet.js', walletRoot));
+    const { signForgePsbt, prepareForgePsbt } =
+      await import(new URL('forge-psbt.js', walletRoot));
+    const { createKatTestnetTaprootSigner } =
+      await import(new URL('kat-core.js', walletRoot));
+    const signer = await createKatTestnetTaprootSigner(
+      'abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about');
+    for (const kind of ['rune-etch', 'rune-mint']) {
+      const signedTxids = [];
+      let lookups = 0;
+      const { forge, calls, out } = harness({ account: signer.address,
+        utxoSat: 3000000000, broadcastTxids: signedTxids,
+        runeLookup: () => (kind === 'rune-etch' && ++lookups === 1
+          ? { status: 404, data: { ok: false, error: 'RUNE_NOT_FOUND' } }
+          : { status: 200, data: { ok: true, rune: RUNE_VIEW } }),
+        runeBalances: RUNE_BAL,
+        walletResult: async (method, params) => {
+          const v = validatePsbtPacket(params.packet);
+          assert.equal(v.ok, true, 'wallet validator: ' + JSON.stringify(v));
+          const prep = await prepareForgePsbt(v.fields, signer);
+          assert.equal(prep.runestoneScriptHex,
+            params.packet.outputs[0].dataHex,
+            'wallet-derived runestone == portal dataHex');
+          const r = await signForgePsbt(v.fields, signer);
+          assert.equal(r.phase, kind === 'rune-etch' ? 'etch' : 'mint');
+          assert.equal(r.destination, signer.address);
+          assert.ok(r.txHex.includes(params.packet.outputs[0].dataHex),
+            'signed tx carries the runestone verbatim');
+          if (kind === 'rune-mint') {
+            const dec = decipherRunestone(
+              [params.packet.outputs[0].dataHex, '5120' + '00'.repeat(32)]);
+            assert.equal(dec.cenotaph, false);
+            assert.deepEqual(dec.mint, { block: 187, tx: 1 });
+            assert.equal(dec.pointer, 1);
+          }
+          signedTxids.push(r.txid);
+          return r;
+        } });
+      await forge.prepare({ kind, title: kind,
+        params: kind === 'rune-etch' ? ETCH_PARAMS : { rune: '187:1' } });
+      const st = await forge.signAndBroadcast(
+        { poll: { intervalMs: 1, maxTries: 5 } });
+      assert.equal(st.stage,
+        kind === 'rune-etch' ? 'ETCH_CONFIRMED' : 'MINT_CONFIRMED',
+        out.textContent);
+      assert.equal(calls.filter((c) => c[0] === 'POST').length, 1);
+    }
+    signer.destroy();
+    console.log('PASS real wallet etch+mint integration');
+  }
 }
 // Content-type params stripped to the wallet's bare type/subtype
 {
@@ -267,7 +616,7 @@ for (const [kind, stage] of [['rune-etch', 'RUNESTONE_NOT_IMPLEMENTED'],
     contentType: 'text/plain;charset=utf-8', title: 'note',
     payloadBytes: new TextEncoder().encode('hello kat') });
   const st = await forge.signAndBroadcast({ poll: { intervalMs: 1 } });
-  assert.equal(st.stage, 'CONFIRMED');
+  assert.equal(st.stage, 'INSCRIBED_CONFIRMED', st.stage);
   const packet = calls.find((c) => c[0] === 'WALLET')[2].packet;
   assert.equal(packet.forge.contentType, 'text/plain');
   console.log('PASS contentType normalized for wallet v2');

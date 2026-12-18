@@ -1,0 +1,179 @@
+/* FORGE fair fee model (2026-12-17) — Bitcoin-style size-based fees.
+   Pure functions, no chain access. This file is the single source:
+   tools/build-website.mjs embeds it verbatim (minus `export`) into
+   the portal FORGE signing JS, and tests import it directly.
+
+   Locked 2026-12-17 by DeWayn: FORGE service fee 0.05 KAT per KB
+   (1 KB = 1,000 bytes, so 5,000 sat/byte) PLUS network sat/vB.
+   Etch service fee 25 KAT flat plus network. No USD price
+   (testnet KAT has no price). Bigger file pays more. Service fee
+   is a separate forge-fee output to the gateway-configured
+   recipient (never miner fee, never invented here).
+
+   Inscribe estimate (commit + reveal, like Ordinals):
+     commitVsize  = ceil(10.5 + 57.5*inputs + 43*outputs)
+                    P2TR key-path input 57.5 vB (41 + 66/4 witness),
+                    P2TR output 43 vB, tx overhead 10.5 vB.
+                    Estimate assumes 1 input, 2 outputs (reserve +
+                    change) = 154 vB; actual inputs may add 57.5 vB
+                    each and the packet fee is recomputed exactly.
+     revealVsize  = ceil(payloadBytes/4) + 250
+                    Payload rides in the witness (SegWit discount:
+                    4 witness bytes = 1 vB). 250 vB is a documented
+                    overhead allowance for envelope script, control
+                    block, signature, postage output and padding;
+                    the packet reserve uses the exact wallet-
+                    verified reveal vsize, so this stays an
+                    estimate, never a quote.
+     networkFee   = ceil(commitVsize*rate) + ceil(revealVsize*rate)
+     total        = networkFee + 330 sat postage (the inscription
+                    UTXO value; it stays yours, locked to the sat).
+   The funding packet splits this exactly: feeSat = commit part,
+   destination reserve = 330 + reveal part. No 500 sat floor.
+
+   Etch estimate (1-input estimate; the packet fee is exact
+   vsize x rate for the real inputs/outputs): one tx, OP_RETURN
+   runestone output is non-witness so it pays full vsize. Script
+   bytes grow with rune name length (name is a base-26 integer,
+   ~5 bits/char, runestone varints carry 7 bits/byte). Single-tx
+   etch: no name-commitment tx on KAT testnet.
+
+   Tiers are user-chosen bid rates, not a live mempool estimate:
+   the gateway sends no fee estimate and testnet blocks are
+   near-empty, so Economy 1 sat/vB is the sane default and
+   Normal/Fast are voluntary priority bids with no speed guarantee. */
+export var FORGE_POSTAGE_SAT = 330;
+export var FORGE_SERVICE_SAT_PER_BYTE = 5000; /* 0.05 KAT / 1,000 B */
+export var FORGE_ETCH_SERVICE_SAT = 2500000000; /* 25 KAT flat */
+export function forgeServiceFeeSat(payloadBytes) {
+  return Math.max(0, Math.floor(payloadBytes) || 0) *
+    FORGE_SERVICE_SAT_PER_BYTE;
+}
+export var FORGE_REVEAL_OVERHEAD_VB = 250;
+export var FORGE_FEE_TIERS = [
+  { id: 'economy', label: 'Economy', satPerVb: 1 },
+  { id: 'normal', label: 'Normal', satPerVb: 2 },
+  { id: 'fast', label: 'Fast', satPerVb: 5 }];
+export var FORGE_CUSTOM_MIN = 0.1;
+export var FORGE_CUSTOM_MAX = 1000;
+
+export function forgeTierRate(tierId, customSatPerVb) {
+  if (tierId === 'custom') {
+    var r = Number(customSatPerVb);
+    if (!isFinite(r) || r < FORGE_CUSTOM_MIN || r > FORGE_CUSTOM_MAX) {
+      var e = new Error('FEE_RATE_INVALID');
+      e.code = 'FEE_RATE_INVALID';
+      e.detail = 'custom rate must be ' + FORGE_CUSTOM_MIN + ' to ' +
+        FORGE_CUSTOM_MAX + ' sat/vB — nothing signed';
+      throw e;
+    }
+    return r;
+  }
+  for (var i = 0; i < FORGE_FEE_TIERS.length; i++) {
+    if (FORGE_FEE_TIERS[i].id === tierId) return FORGE_FEE_TIERS[i].satPerVb;
+  }
+  var e2 = new Error('FEE_TIER_INVALID');
+  e2.code = 'FEE_TIER_INVALID';
+  e2.detail = 'choose Economy, Normal, Fast or Custom — nothing signed';
+  throw e2;
+}
+export function forgeCommitVsize(inputCount, outputCount) {
+  var n = Math.max(1, Math.floor(inputCount) || 1);
+  var m = Math.max(1, Math.floor(outputCount) || 2);
+  return Math.ceil(10.5 + 57.5 * n + 43 * m);
+}
+export function forgeRevealVsize(payloadBytes) {
+  var b = Math.max(0, Math.floor(payloadBytes) || 0);
+  return Math.ceil(b / 4) + FORGE_REVEAL_OVERHEAD_VB;
+}
+export function forgeFormatSat(sat) {
+  var s = String(Math.round(sat)), out = '';
+  while (s.length > 3) { out = ',' + s.slice(-3) + out; s = s.slice(0, -3); }
+  return s + out;
+}
+export function forgeFormatKat(sat) {
+  var whole = Math.floor(sat / 100000000);
+  var frac = String(Math.round(sat % 100000000));
+  while (frac.length < 8) frac = '0' + frac;
+  return whole + '.' + frac;
+}
+export function forgeEstimateInscribe(payloadBytes, satPerVb, inputCount) {
+  var bytes = Math.max(0, Math.floor(payloadBytes) || 0);
+  var rate = forgeTierRate('custom', satPerVb);
+  var commitVb = forgeCommitVsize(inputCount || 1, 3);
+  var revealVb = forgeRevealVsize(bytes);
+  var commitFeeSat = Math.ceil(commitVb * rate);
+  var revealFeeSat = Math.ceil(revealVb * rate);
+  var serviceFeeSat = forgeServiceFeeSat(bytes);
+  var totalSat = commitFeeSat + revealFeeSat + FORGE_POSTAGE_SAT +
+    serviceFeeSat;
+  return { kind: 'inscribe', payloadBytes: bytes, satPerVb: rate,
+    serviceFeeSat: serviceFeeSat,
+    commitVsize: commitVb, revealVsize: revealVb,
+    totalVsize: commitVb + revealVb, commitFeeSat: commitFeeSat,
+    revealFeeSat: revealFeeSat, networkFeeSat: commitFeeSat + revealFeeSat,
+    postageSat: FORGE_POSTAGE_SAT, reserveSat: FORGE_POSTAGE_SAT + revealFeeSat,
+    totalSat: totalSat, totalKat: forgeFormatKat(totalSat),
+    estimateOnly: false };
+}
+export function forgeEstimateEtch(name, satPerVb, inputCount) {
+  var clean = String(name || '').trim();
+  var rate = forgeTierRate('custom', satPerVb);
+  var nameLength = clean.length;
+  var nameVarintBytes = Math.ceil(nameLength * 5 / 7);
+  /* OP_RETURN + OP_13 magic + push prefix (3) + name varint +
+     14 B allowance for flags/symbol/premine/divisibility/terms
+     tag+value pairs. Estimate; packet uses the exact runestone. */
+  var runestoneScriptBytes = 3 + nameVarintBytes + 14;
+  var opReturnVsize = 9 + runestoneScriptBytes;
+  var txVsize = Math.ceil(10.5 + 57.5 * Math.max(1, inputCount || 1) +
+    43 * 2 + opReturnVsize); /* destination + forge-fee outputs */
+  var networkFeeSat = Math.ceil(txVsize * rate);
+  var totalSat = networkFeeSat + FORGE_POSTAGE_SAT +
+    FORGE_ETCH_SERVICE_SAT;
+  return { kind: 'etch', name: clean, nameLength: nameLength,
+    serviceFeeSat: FORGE_ETCH_SERVICE_SAT,
+    satPerVb: rate, runestoneScriptBytes: runestoneScriptBytes,
+    opReturnVsize: opReturnVsize, txVsize: txVsize,
+    totalVsize: txVsize, networkFeeSat: networkFeeSat,
+    postageSat: FORGE_POSTAGE_SAT, totalSat: totalSat,
+    totalKat: forgeFormatKat(totalSat), estimateOnly: true };
+}
+export function forgeFeeLines(est) {
+  var head = 'FORGE fee (locked: inscribe 0.05 KAT/KB + network; etch 25 KAT flat + network): ' +
+    est.satPerVb + ' sat/vB';
+  if (est.kind === 'etch') {
+    return [head + ' · ESTIMATE (1 input) — exact fee recomputed in the signing packet',
+      'Rune name: ' + (est.name || '(none)') + ' (' + est.nameLength +
+        ' chars) · runestone OP_RETURN script ~' +
+        est.runestoneScriptBytes + ' B = ' + est.opReturnVsize + ' vB',
+      'Etch tx ~' + est.txVsize + ' vB (1 input + OP_RETURN + postage ' +
+        'output; single-tx etch, no name-commitment tx)',
+      'Service fee 25 KAT flat (' + forgeFormatSat(est.serviceFeeSat) +
+        ' sat) + network fee ' + forgeFormatSat(est.networkFeeSat) +
+        ' sat + postage ' + est.postageSat + ' sat = ' +
+        forgeFormatSat(est.totalSat) +
+        ' sat (' + est.totalKat + ' KAT testnet, no USD price)'];
+  }
+  return [head,
+    'File size: ' + forgeFormatSat(est.payloadBytes) + ' bytes · commit ' +
+      est.commitVsize + ' vB + reveal ' + forgeFormatSat(est.revealVsize) +
+      ' vB (payload/4 witness discount + ' + FORGE_REVEAL_OVERHEAD_VB +
+      ' vB overhead) = ' + forgeFormatSat(est.totalVsize) + ' vB',
+    'FORGE service fee 0.05 KAT/KB: ' + forgeFormatSat(est.serviceFeeSat) +
+      ' sat (' + forgeFormatKat(est.serviceFeeSat) + ' KAT) + commit network fee ' +
+      forgeFormatSat(est.commitFeeSat) + ' sat + reveal network fee ' +
+      forgeFormatSat(est.revealFeeSat) + ' sat + postage ' + est.postageSat +
+      ' sat = ' + forgeFormatSat(est.totalSat) + ' sat (' + est.totalKat +
+      ' KAT testnet, no USD price)'];
+}
+export function forgeTierLines(payloadBytes) {
+  var lines = [];
+  for (var i = 0; i < FORGE_FEE_TIERS.length; i++) {
+    var t = FORGE_FEE_TIERS[i];
+    var est = forgeEstimateInscribe(payloadBytes, t.satPerVb);
+    lines.push(t.label + ' ' + t.satPerVb + ' sat/vB: ' +
+      forgeFormatSat(est.totalSat) + ' sat (' + est.totalKat + ' KAT)');
+  }
+  return lines;
+}
