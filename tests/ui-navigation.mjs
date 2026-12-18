@@ -420,6 +420,10 @@ export async function runUiNavigationChecks(html) {
   ok(!!$('hm-netstat') && inHeader($('hm-netstat')) &&
      $('hm-netstat').textContent.length > 0,
     'live height/peers pill persistent in header');
+  ok(['hm-h','hm-m','hm-r'].every(id => $(id) && $(id).textContent === 'UNKNOWN'),
+    'home live stats start UNKNOWN, no regtest proof numbers');
+  ok(!documentStub.body.innerHTML.includes('>121</div><div class="l">Block Height'),
+    'home 121 regtest proof stat removed');
   ok(!inMain($('kw-modal')) && !inMain($('kw')) && !inMain($('kw-pop')),
     'wallet modal/sheet/popover outside main panels');
   const webAcct = sandbox.__katWallet.account();

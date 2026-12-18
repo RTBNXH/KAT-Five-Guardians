@@ -3444,10 +3444,12 @@ function lookup(q,out,label){
 window.__katGateway={configured:!!gw,classify:classify,lookup:lookup,
  identity:function(){return identity;}};
 var netEl=document.getElementById("hm-netstat");
+function setHome(id,v){var e=document.getElementById(id);if(e)e.textContent=v;}
+function homeUnknown(){setHome("hm-h","UNKNOWN");setHome("hm-m","UNKNOWN");setHome("hm-r","UNKNOWN");setHome("hm-s","Gateway unreachable \u2014 UNKNOWN \u00b7 Mainnet not live");}
 function setNet(text,off,title){if(!netEl)return;netEl.textContent=text;
  netEl.className="hm-netstat"+(off?" off":"");
  if(netEl.setAttribute)netEl.setAttribute("title",title);}
-if(!gw){setNet("\\u25cf gateway UNKNOWN",true,
+if(!gw){homeUnknown();setNet("\\u25cf gateway UNKNOWN",true,
  "No gateway configured \\u2014 live height/peers UNKNOWN");return;}
 [["#panel-explorer form[data-lookup]","ex-search-out","Explorer"],
  ["#panel-mempool form[data-lookup]","mp-search-out","Mempool"]]
@@ -3483,6 +3485,12 @@ function pollStatus(){
    "Live KAT "+str(d.chain)+" anchor \\u00b7 height "+num(d.height)+
    " \\u00b7 peers "+num(d.peers)+" connected via anchor \\u00b7 indexer "+
    str(d.indexerState)+" \\u00b7 "+identity);
+  setHome("hm-h",num(d.height));
+  setHome("hm-m",num(d.mempoolTx));
+  setHome("hm-s","Live testnet \u00b7 indexer "+str(d.indexerState)+" @ "+num(d.indexerHeight)+" \u00b7 Mainnet not live");
+  get("/runes").then(function(rr){
+   setHome("hm-r",rr.status===200&&rr.data&&typeof rr.data.runeCount==="number"?String(rr.data.runeCount):"UNKNOWN");
+  }).catch(function(){setHome("hm-r","UNKNOWN");});
   if(statusEl)statusEl.textContent=
    "Live chain status \\u2014 chain: "+str(d.chain)+
    (d.chain==="test"?"":" (expected test)")+
@@ -3496,7 +3504,7 @@ function pollStatus(){
    ". Testnet coins have no value; no price or market data.";
   setTimeout(pollStatus,15000);
  }).catch(function(e){
-  statusFails++;
+  statusFails++;homeUnknown();
   setNet("\\u25cf offline \\u00b7 UNKNOWN",true,
    "Gateway unreachable \\u2014 live height/peers UNKNOWN, retrying");
   if(statusEl)statusEl.textContent=
@@ -3645,6 +3653,17 @@ spliceGenerated('KAT TESTNET BANNER', walletBannerHtml, '<div class="hm-hero">')
     '<button class="hm-connect" type="button" id="hm-connect" aria-label="Connect wallet">Connect</button>' +
     '</div></header>');
 }
+/* Home stats live (DeWayn 2026-12-18): replace regtest proof
+   121/11/1 with gateway height/mempool/runes; UNKNOWN offline.
+   Guardians 5 stays. Idempotent regex covers both forms. */
+html = html.replace(/<div class="hm-stats">[\s\S]*?<\/div><p class="hm-src">[^<]*<\/p>/,
+  '<div class="hm-stats">' +
+  '<div><div class="n" id="hm-h">UNKNOWN</div><div class="l">Block Height</div></div>' +
+  '<div><div class="n" id="hm-m">UNKNOWN</div><div class="l">Mempool TXs</div></div>' +
+  '<div><div class="n" id="hm-r">UNKNOWN</div><div class="l">Runes Indexed</div></div>' +
+  '<div><div class="n">5</div><div class="l">Guardians</div></div></div>' +
+  '<p class="hm-src" id="hm-s">Live testnet connecting\u2026 \u00b7 Mainnet not live</p>');
+if (!html.includes('id="hm-h"')) throw new Error('home live stats transform failed');
 spliceGenerated('KATORDINALS WALLET JS', `<script>${stripComments(walletJs).replace(/\n\s*/g,'')}</script>`, '</body>');
 spliceGenerated('KINGDOM MINISTRY TELEMETRY JS', `<script>${stripComments(kingdomJs).replace(/\n\s*/g,'')}</script>`, '</body>');
 spliceGenerated('ARMORY JS', `<script>${stripComments(armoryJs).replace(/\n\s*/g,'')}</script>`, '</body>');
@@ -3808,8 +3827,8 @@ if (/<iframe[\s>]/.test(html) || html.includes('srcdoc=')) {
   throw new Error('iframe/srcdoc still present after native viewer splice; refusing to write');
 }
 const bytes = Buffer.byteLength(html);
-if (bytes >= 480000) {
-  throw new Error(`index.html ${bytes} B exceeds 480 KB single-file target (wallet modal+connected pill/dropdown+faucet+nav+inventory+fierce lion icons ~45 KB base64+composite weapon scene+armory tab+armory modules/shield+relay client hardening+downloads section+embedded wallet drawer+desktop connect+explorer gateway wiring; raised 378->388 KB 2026-12-16 for explorer/mempool gateway lookup + live status, portal was at 377,992 B; raised 388->404 KB 2026-12-17 for six-chain RTBNXH Gallery (32 on-chain links) + home faucet/gallery strip, portal was at 387,503 B; raised 404->420 KB 2026-12-17 for FORGE testnet signing workflow (prepare/wallet approval/broadcast/confirmation polling), portal was at 402,909 B; raised 420->430 KB 2026-12-17 for FORGE fair size-based fee model (tier UI + vB breakdown, src/forge-fees.js embedded), portal was at 419,686 B; raised 430->435 KB 2026-12-17 for FORGE real commit/reveal portal flow (payload packet, commit poll, reveal sign/broadcast/poll, resume), portal was at 426,928 B before fee-model embed; raised 435->437 KB 2026-12-17 for locked FORGE service fee 0.05 KAT/KB + etch 25 flat, portal 435,743 B; raised 437->455 KB 2026-12-17 for FORGE rune etch/mint live (runestone encoder, etch/mint forms, coin selection, indexer lookup/read-back), portal 452,231 B; raised 455->480 KB 2026-12-17 for wallet portfolio profile + ephemeral web wallet + Send, src/web-wallet.js embedded); refusing to write`);
+if (bytes >= 482000) {
+  throw new Error(`index.html ${bytes} B exceeds 482 KB single-file target (wallet modal+connected pill/dropdown+faucet+nav+inventory+fierce lion icons ~45 KB base64+composite weapon scene+armory tab+armory modules/shield+relay client hardening+downloads section+embedded wallet drawer+desktop connect+explorer gateway wiring; raised 378->388 KB 2026-12-16 for explorer/mempool gateway lookup + live status, portal was at 377,992 B; raised 388->404 KB 2026-12-17 for six-chain RTBNXH Gallery (32 on-chain links) + home faucet/gallery strip, portal was at 387,503 B; raised 404->420 KB 2026-12-17 for FORGE testnet signing workflow (prepare/wallet approval/broadcast/confirmation polling), portal was at 402,909 B; raised 420->430 KB 2026-12-17 for FORGE fair size-based fee model (tier UI + vB breakdown, src/forge-fees.js embedded), portal was at 419,686 B; raised 430->435 KB 2026-12-17 for FORGE real commit/reveal portal flow (payload packet, commit poll, reveal sign/broadcast/poll, resume), portal was at 426,928 B before fee-model embed; raised 435->437 KB 2026-12-17 for locked FORGE service fee 0.05 KAT/KB + etch 25 flat, portal 435,743 B; raised 437->455 KB 2026-12-17 for FORGE rune etch/mint live (runestone encoder, etch/mint forms, coin selection, indexer lookup/read-back), portal 452,231 B; raised 455->480 KB 2026-12-17 for wallet portfolio profile + ephemeral web wallet + Send, src/web-wallet.js embedded; raised 480->482 KB 2026-12-18 for Home live gateway stats, portal 480,816 B); refusing to write`);
 }
 writeFileSync(indexPath, html);
 /* Lite copy is byte-identical: the single file IS the portal. */
