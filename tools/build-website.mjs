@@ -1820,7 +1820,9 @@ const walletCss = `
    for the same reason — tab switches hide panels, never the wallet. */
 header .bar{flex-wrap:nowrap}
 header .hm-connect{flex:0 1 auto;min-height:44px;padding:10px 16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:52vw;touch-action:manipulation}
-@media(max-width:700px){.hstat{display:none}.logo{font-size:14px}header .hm-connect{padding:10px 12px;max-width:58vw}}
+.hm-netstat{font-size:12px;font-weight:800;color:#7ee2a8;white-space:nowrap}
+.hm-netstat.off{color:#fbbf24}
+@media(max-width:700px){.hstat{display:none}.logo{font-size:14px}.hm-netstat{font-size:11px}header .hm-connect{padding:10px 12px;max-width:58vw}}
 #kw{position:fixed;left:8px;right:8px;bottom:calc(72px + env(safe-area-inset-bottom));z-index:8650;max-height:min(62vh,560px);overflow-y:auto;-webkit-overflow-scrolling:touch;margin:0;box-shadow:0 18px 50px rgba(0,0,0,.65)}
 `;
 const walletBannerHtml = `<div id="kw-testnet-banner" role="note">TESTNET · KAT Testnet (kat:testnet) locked · tkat1… · no mainnet, no real funds</div>`;
@@ -3441,7 +3443,12 @@ function lookup(q,out,label){
  return true;}
 window.__katGateway={configured:!!gw,classify:classify,lookup:lookup,
  identity:function(){return identity;}};
-if(!gw)return;
+var netEl=document.getElementById("hm-netstat");
+function setNet(text,off,title){if(!netEl)return;netEl.textContent=text;
+ netEl.className="hm-netstat"+(off?" off":"");
+ if(netEl.setAttribute)netEl.setAttribute("title",title);}
+if(!gw){setNet("\\u25cf gateway UNKNOWN",true,
+ "No gateway configured \\u2014 live height/peers UNKNOWN");return;}
 [["#panel-explorer form[data-lookup]","ex-search-out","Explorer"],
  ["#panel-mempool form[data-lookup]","mp-search-out","Mempool"]]
 .forEach(function(cfg){
@@ -3471,6 +3478,11 @@ function pollStatus(){
   if(res.status!==200||!res.data)throw new Error("http "+res.status);
   var d=res.data;statusFails=0;
   chainName=typeof d.chain==="string"?d.chain:"";updateIdentity();
+  setNet("\\u25cf h"+num(d.height)+" \\u00b7 "+num(d.peers)+" peers",
+   d.chain!=="test",
+   "Live KAT "+str(d.chain)+" anchor \\u00b7 height "+num(d.height)+
+   " \\u00b7 peers "+num(d.peers)+" connected via anchor \\u00b7 indexer "+
+   str(d.indexerState)+" \\u00b7 "+identity);
   if(statusEl)statusEl.textContent=
    "Live chain status \\u2014 chain: "+str(d.chain)+
    (d.chain==="test"?"":" (expected test)")+
@@ -3485,6 +3497,8 @@ function pollStatus(){
   setTimeout(pollStatus,15000);
  }).catch(function(e){
   statusFails++;
+  setNet("\\u25cf offline \\u00b7 UNKNOWN",true,
+   "Gateway unreachable \\u2014 live height/peers UNKNOWN, retrying");
   if(statusEl)statusEl.textContent=
    "Live chain status: gateway unreachable \\u2014 live height "+
    "UNKNOWN, proof labels below stand. Gateway: "+gw+
@@ -3617,12 +3631,17 @@ spliceGenerated('KAT TESTNET BANNER', walletBannerHtml, '<div class="hm-hero">')
     /<button class="hm-connect" type="button" id="hm-connect"[^>]*>[^<]*<\/button>/);
   if (!btnMatch) throw new Error('hm-connect button not found for header relocation');
   html = html.replace(btnMatch[0], '');
+  /* Live anchor height/peers pill beside Connect (DeWayn
+     2026-12-17): fed by the existing gateway /status poller,
+     honest UNKNOWN when the gateway does not answer. */
+  html = html.replace(/<div class="hm-netstat" id="hm-netstat"[^>]*>[^<]*<\/div>/, '');
   const headerAnchor = '<div class="hstat">REGTEST PROOF · MAINNET NOT LIVE</div></div></header>';
   if (!html.includes(headerAnchor)) {
     throw new Error('header bar anchor not found for Connect pill');
   }
   html = html.replace(headerAnchor,
     '<div class="hstat">REGTEST PROOF · MAINNET NOT LIVE</div>' +
+    '<div class="hm-netstat" id="hm-netstat" aria-live="polite" title="Live KAT testnet anchor status">● testnet …</div>' +
     '<button class="hm-connect" type="button" id="hm-connect" aria-label="Connect wallet">Connect</button>' +
     '</div></header>');
 }

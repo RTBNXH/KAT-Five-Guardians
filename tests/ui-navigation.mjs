@@ -417,6 +417,9 @@ export async function runUiNavigationChecks(html) {
     return false; };
   ok(inHeader(connect) && !inMain(connect),
     'connect pill persistent in header, outside tab panels');
+  ok(!!$('hm-netstat') && inHeader($('hm-netstat')) &&
+     $('hm-netstat').textContent.length > 0,
+    'live height/peers pill persistent in header');
   ok(!inMain($('kw-modal')) && !inMain($('kw')) && !inMain($('kw-pop')),
     'wallet modal/sheet/popover outside main panels');
   const webAcct = sandbox.__katWallet.account();

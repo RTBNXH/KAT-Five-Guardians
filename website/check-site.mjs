@@ -44,6 +44,7 @@ const checks=[
  ['lite copy identical to index',lite===idx],
  ['connect wallet dual-option modal window.cat + web wallet',idx.includes('id="kw-modal"')&&idx.includes('data-kw-choice="ext"')&&idx.includes('data-kw-choice="web"')&&idx.includes('window.cat')&&idx.includes('Built-in web wallet')&&idx.includes('createEphemeralWebWallet')&&idx.includes('Wallet Portfolio')&&idx.includes('SPOOFED_PROVIDER')],
  ['wallet connect persistent header all tabs',idx.indexOf('<header')<idx.indexOf('id="hm-connect"')&&idx.indexOf('id="hm-connect"')<idx.indexOf('</header>')&&idx.indexOf('id="hm-connect"')<idx.indexOf('<main')&&(idx.match(/id="hm-connect"/g)||[]).length===1&&idx.indexOf('</main>')<idx.indexOf('id="kw-modal"')&&idx.indexOf('id="kw-modal"')<idx.indexOf('class="bottomnav"')&&idx.includes('Unlock wallet')&&idx.includes('header .hm-connect')],
+ ['live height peers persistent header',idx.indexOf('<header')<idx.indexOf('id="hm-netstat"')&&idx.indexOf('id="hm-netstat"')<idx.indexOf('id="hm-connect"')&&(idx.match(/id="hm-netstat"/g)||[]).length===1&&idx.includes('connected via anchor')&&idx.includes('offline')&&idx.includes('gateway UNKNOWN')],
  ['CSP meta',idx.includes('Content-Security-Policy')],
  ['gateway null default or exact https origin in CSP',gwConfigOk],
  ['princess reserved',idx.includes('RESERVED')],
