@@ -492,6 +492,22 @@ test('mempool view: buckets, projection, honest empty', () => {
   assert.equal(v.projectedBlocks[0].totalFeeSat, 2100);
   assert.ok(v.buckets.some((b) => b.minFeeRate === 10 && b.txCount === 1));
   assert.equal(v.mempoolMinFeeSatPerVb, 1);
+  // Live fee tiers: mempool fits one block -> relay floor, not invented.
+  assert.deepEqual(v.feeEstimate.tiers.map((t) => t.satPerVb), [1, 1, 1]);
+  assert.equal(v.feeEstimate.method, 'projected-block-cutoff');
+  // Empty + no relay floor reported -> UNKNOWN null, never invented.
+  assert.deepEqual(empty.feeEstimate.tiers.map((t) => t.satPerVb),
+    [null, null, null]);
+  // Congested: 30 tx x 100k vB at 30..1 sat/vB = 3 full blocks.
+  const jam = {};
+  for (let i = 0; i < 30; i++) jam[String(i).padStart(64, 'a')] = {
+    vsize: 100000, ancestorsize: 100000,
+    fees: { base: (30 - i) / 1000, ancestor: (30 - i) / 1000 } };
+  const j = buildMempoolView(jam, { size: 30,
+    mempoolminfee: 0.00001, minrelaytxfee: 0.00001 });
+  // Fast displaces marginal 20 sat/vB tx; Normal 10; Economy fits 3 blocks.
+  assert.deepEqual(j.feeEstimate.tiers.map((t) => t.satPerVb),
+    [1, 10.1, 20.1]);
 });
 
 test('explorer: blocks/txs/search + enriched block/tx detail', async () => {

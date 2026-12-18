@@ -11,11 +11,21 @@ import vm from 'node:vm';
 import {
   FORGE_FEE_TIERS, FORGE_POSTAGE_SAT, forgeCommitVsize,
   forgeEstimateEtch, forgeEstimateInscribe, forgeFeeLines,
-  forgeFormatKat, forgeRevealVsize, forgeTierLines, forgeTierRate,
+  forgeFormatKat, forgeRevealVsize, forgeSetLiveFeeTiers,
+  forgeTierLines, forgeTierRate,
 } from '../src/forge-fees.js';
 
+// Tiers start UNKNOWN (null) — no hardcoded/invented rates; live
+// gateway estimate loads them, fail-closed before that.
 assert.deepEqual(FORGE_FEE_TIERS.map((t) => [t.id, t.satPerVb]),
-  [['economy', 1], ['normal', 2], ['fast', 5]]);
+  [['economy', null], ['normal', null], ['fast', null]]);
+assert.throws(() => forgeTierRate('fast'),
+  (e) => e.code === 'FEE_ESTIMATE_UNAVAILABLE');
+assert.match(forgeTierLines(100)[0], /UNKNOWN/);
+assert.equal(forgeSetLiveFeeTiers([
+  { id: 'economy', satPerVb: 1 }, { id: 'normal', satPerVb: 2 },
+  { id: 'fast', satPerVb: 5 }]), true);
+assert.equal(forgeTierRate('fast'), 5);
 assert.equal(FORGE_POSTAGE_SAT, 330);
 assert.equal(forgeCommitVsize(1, 2), 154, 'commit 1-in/2-out vB');
 assert.equal(forgeCommitVsize(2, 2), 212, 'each extra input +57.5 vB');
@@ -91,15 +101,15 @@ assert.match(lines, /etch 0\.001 KAT flat/);
 assert.ok(!/\$|USD price of|mainnet price/i.test(
   lines.replace('no USD price', '')), 'no USD/mainnet price claim');
 assert.deepEqual(forgeTierLines(62248), [
-  'Economy 1 sat/vB: 311,256,339 sat (3.11256339 KAT)',
-  'Normal 2 sat/vB: 311,272,348 sat (3.11272348 KAT)',
-  'Fast 5 sat/vB: 311,320,375 sat (3.11320375 KAT)']);
+  'Economy 1 sat/vB (live, ~3 blocks): 311,256,339 sat (3.11256339 KAT)',
+  'Normal 2 sat/vB (live, ~2 blocks): 311,272,348 sat (3.11272348 KAT)',
+  'Fast 5 sat/vB (live, ~1 block): 311,320,375 sat (3.11320375 KAT)']);
 console.log('PASS forge-fees module math 0/1KB/62248B x tiers + etch');
 
 // Portal parity + tier flows into the real packet.
 const idx = readFileSync(new URL('../website/index.html', import.meta.url), 'utf8');
 for (const ui of ['id="fg-fee-ui"', 'name="fg-fee-tier"',
-  'Economy 1 sat/vB', 'Normal 2 sat/vB', 'Fast 5 sat/vB',
+  'fg-tier-economy', 'loading live estimate', 'live estimates from the actual mempool',
   'id="fg-fee-custom"', 'id="fg-fee-est"', '0.05 KAT/KB', 'etch 0.001 KAT flat',
   'no USD price', 'Bigger file pays more']) {
   assert.ok(idx.includes(ui), 'portal fee UI: ' + ui);
@@ -118,7 +128,7 @@ function harness() {
   const sandbox = {
     console, TextEncoder, Uint8Array, Promise, Date, Math, JSON, Array,
     Object, String, Number, Error, URL, btoa, setTimeout,
-    crypto: globalThis.crypto, AbortSignal,
+    crypto: globalThis.crypto, AbortSignal, setInterval: () => 0,
     location: { origin: 'https://8ie8ieengine.xyz' },
     KAT_GATEWAY: 'https://gateway.example.test',
     document: {
@@ -129,6 +139,13 @@ function harness() {
     },
     fetch: async (url) => {
       const json = (data) => ({ status: 200, json: async () => data });
+      if (url.endsWith('/api/mempool')) return json({ ok: true,
+        feeEstimate: { method: 'projected-block-cutoff',
+          basis: { txCount: 0, totalVsize: 0 },
+          note: 'Mempool empty: relay floor.',
+          tiers: [{ id: 'economy', satPerVb: 1 },
+            { id: 'normal', satPerVb: 2 },
+            { id: 'fast', satPerVb: 5 }] } });
       if (url.endsWith('/status')) return json(
         { ok: true, chain: 'test', broadcast: true, feeRateSatPerVb: null, forgeFeeRecipient: 'tkat1p7tcc4f0hgaxnta4c2lhmp44azwjerzcu9cnmzyxu0cmedwgcv7qqsmnajj' });
       if (url.endsWith('/block/0')) return json(
@@ -165,6 +182,8 @@ function harness() {
 {
   const { forge, calls, out, est } = harness();
   // Embedded module parity with src/forge-fees.js.
+  forge.fees.setLiveFeeTiers([{ id: 'economy', satPerVb: 1 },
+    { id: 'normal', satPerVb: 2 }, { id: 'fast', satPerVb: 5 }]);
   for (const [bytes] of cases) {
     for (const t of FORGE_FEE_TIERS) {
       assert.deepEqual(
@@ -180,7 +199,7 @@ function harness() {
     title: 'Audio Studio One',
     payloadBytes: new Uint8Array(62248).fill(65) });
   assert.match(out.textContent, /311,256,339 sat \(3\.11256339 KAT/);
-  assert.match(out.textContent, /Fast 5 sat\/vB: 311,320,375 sat/);
+  assert.match(out.textContent, /Fast 5 sat\/vB \(live, ~1 block\): 311,320,375 sat/);
   assert.match(est.textContent, /commit 197 vB \+ reveal 15,812 vB/,
     'fee UI estimate panel updated');
   // Fast tier flows into packet: commit fee ceil(197*5)=985; reserve uses the

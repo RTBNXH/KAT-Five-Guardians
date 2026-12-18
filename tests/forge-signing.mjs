@@ -57,7 +57,7 @@ function harness({ origin = 'https://8ie8ieengine.xyz', account = ACCT,
   const sandbox = {
     console, TextEncoder, Uint8Array, Promise, Date, Math, JSON, Array,
     Object, String, Number, Error, URL, btoa, setTimeout,
-    crypto: globalThis.crypto, AbortSignal,
+    crypto: globalThis.crypto, AbortSignal, setInterval: () => 0,
     location: { origin },
     KAT_GATEWAY: 'https://gateway.example.test',
     document: {
@@ -68,6 +68,12 @@ function harness({ origin = 'https://8ie8ieengine.xyz', account = ACCT,
       calls.push([opts.method || 'GET', url, opts.body || null]);
       const json = (status, data) => ({ status, json: async () => data });
       // v26 gateway /status shape: broadcast flag, no fee estimate.
+      if (url.endsWith('/api/mempool')) return json(200, { ok: true,
+        feeEstimate: { method: 'projected-block-cutoff',
+          basis: { txCount: 0, totalVsize: 0 }, note: 'empty',
+          tiers: [{ id: 'economy', satPerVb: 1 },
+            { id: 'normal', satPerVb: 2 },
+            { id: 'fast', satPerVb: 5 }] } });
       if (url.endsWith('/status')) return json(200,
         { ok: true, chain, broadcast, feeRateSatPerVb, forgeFeeRecipient: 'tkat1p7tcc4f0hgaxnta4c2lhmp44azwjerzcu9cnmzyxu0cmedwgcv7qqsmnajj' });
       if (url.endsWith('/block/0')) return json(200,

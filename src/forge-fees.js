@@ -40,10 +40,12 @@
    ~5 bits/char, runestone varints carry 7 bits/byte). Single-tx
    etch: no name-commitment tx on KAT testnet.
 
-   Tiers are user-chosen bid rates, not a live mempool estimate:
-   the gateway sends no fee estimate and testnet blocks are
-   near-empty, so Economy 1 sat/vB is the sane default and
-   Normal/Fast are voluntary priority bids with no speed guarantee. */
+   Priority tiers are LIVE estimates from the gateway mempool
+   (projected-block cutoff ancestor fee rates, floored at the
+   node relay minimum) — never hardcoded/invented rates. Until
+   forgeSetLiveFeeTiers() loads them, tier rates are null and
+   forgeTierRate throws FEE_ESTIMATE_UNAVAILABLE (fail closed,
+   nothing signed). Custom remains a user-chosen bid. */
 export var FORGE_POSTAGE_SAT = 330;
 export var FORGE_SERVICE_SAT_PER_BYTE = 5000; /* 0.05 KAT / 1,000 B */
 export var FORGE_ETCH_SERVICE_SAT = 100000; /* 0.001 KAT flat, locked 2026-12-18 */
@@ -53,9 +55,24 @@ export function forgeServiceFeeSat(payloadBytes) {
 }
 export var FORGE_REVEAL_OVERHEAD_VB = 250;
 export var FORGE_FEE_TIERS = [
-  { id: 'economy', label: 'Economy', satPerVb: 1 },
-  { id: 'normal', label: 'Normal', satPerVb: 2 },
-  { id: 'fast', label: 'Fast', satPerVb: 5 }];
+  { id: 'economy', label: 'Economy', targetBlocks: 3, satPerVb: null },
+  { id: 'normal', label: 'Normal', targetBlocks: 2, satPerVb: null },
+  { id: 'fast', label: 'Fast', targetBlocks: 1, satPerVb: null }];
+export function forgeSetLiveFeeTiers(tiers) {
+  if (!Array.isArray(tiers)) return false;
+  var ok = false;
+  for (var i = 0; i < FORGE_FEE_TIERS.length; i++) {
+    for (var j = 0; j < tiers.length; j++) {
+      if (tiers[j] && tiers[j].id === FORGE_FEE_TIERS[i].id) {
+        var r = Number(tiers[j].satPerVb);
+        FORGE_FEE_TIERS[i].satPerVb =
+          isFinite(r) && r > 0 && r <= 1000 ? r : null;
+        if (FORGE_FEE_TIERS[i].satPerVb !== null) ok = true;
+      }
+    }
+  }
+  return ok;
+}
 export var FORGE_CUSTOM_MIN = 0.1;
 export var FORGE_CUSTOM_MAX = 1000;
 
@@ -72,7 +89,16 @@ export function forgeTierRate(tierId, customSatPerVb) {
     return r;
   }
   for (var i = 0; i < FORGE_FEE_TIERS.length; i++) {
-    if (FORGE_FEE_TIERS[i].id === tierId) return FORGE_FEE_TIERS[i].satPerVb;
+    if (FORGE_FEE_TIERS[i].id === tierId) {
+      if (FORGE_FEE_TIERS[i].satPerVb === null) {
+        var e3 = new Error('FEE_ESTIMATE_UNAVAILABLE');
+        e3.code = 'FEE_ESTIMATE_UNAVAILABLE';
+        e3.detail = 'live mempool fee estimate not loaded yet — ' +
+          'wait for the gateway estimate or choose Custom; nothing signed';
+        throw e3;
+      }
+      return FORGE_FEE_TIERS[i].satPerVb;
+    }
   }
   var e2 = new Error('FEE_TIER_INVALID');
   e2.code = 'FEE_TIER_INVALID';
@@ -173,8 +199,13 @@ export function forgeTierLines(payloadBytes) {
   var lines = [];
   for (var i = 0; i < FORGE_FEE_TIERS.length; i++) {
     var t = FORGE_FEE_TIERS[i];
+    if (t.satPerVb === null) {
+      lines.push(t.label + ': UNKNOWN — live mempool estimate not loaded');
+      continue;
+    }
     var est = forgeEstimateInscribe(payloadBytes, t.satPerVb);
-    lines.push(t.label + ' ' + t.satPerVb + ' sat/vB: ' +
+    lines.push(t.label + ' ' + t.satPerVb + ' sat/vB (live, ~' +
+      t.targetBlocks + ' block' + (t.targetBlocks > 1 ? 's' : '') + '): ' +
       forgeFormatSat(est.totalSat) + ' sat (' + est.totalKat + ' KAT)');
   }
   return lines;

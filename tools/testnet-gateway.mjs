@@ -295,6 +295,55 @@ export function buildMempoolView(raw, info) {
       maxFeeRate: null, medianFeeRate: null, fillPct: 0 });
   }
   const allRates = txs.map(rate).filter((r) => r > 0);
+  const minRelay = info && typeof info.minrelaytxfee === 'number'
+    ? info.minrelaytxfee * 1e5 : null;
+  const mempoolMin = info && typeof info.mempoolminfee === 'number'
+    ? info.mempoolminfee * 1e5 : null;
+  /* Live priority-tier fee estimation (mempool.space-style, from
+     THIS node's actual mempool — never invented): sort by ancestor
+     fee rate (CPFP-aware), walk cumulative vsize; the cutoff for
+     confirming within T blocks is the ancestor rate of the last tx
+     that fits in T x BLOCK_VSIZE_CAP. If the whole mempool fits,
+     the node relay floor suffices. If congested, bid one 0.1
+     sat/vB step above the cutoff to displace the marginal tx.
+     Floor = max(minrelaytxfee, mempoolminfee) from getmempoolinfo;
+     if the node reports neither, tiers are null (UNKNOWN). */
+  const floorRate = [minRelay, mempoolMin].filter(
+    (r) => typeof r === 'number' && r > 0);
+  const floor = floorRate.length ? Math.max(...floorRate) : null;
+  const round1 = (r) => Math.ceil(r * 10) / 10;
+  const cutoffRate = (targetBlocks) => {
+    if (floor === null) return null;
+    const cap = targetBlocks * BLOCK_VSIZE_CAP;
+    let cum = 0, marginal = null;
+    for (const t of txs) {
+      cum += t.vsize || 0;
+      if (cum > cap) { marginal = rate(t); break; }
+    }
+    if (marginal === null) return round1(floor);
+    return round1(Math.max(floor, marginal + 0.1));
+  };
+  const feeEstimate = {
+    method: 'projected-block-cutoff',
+    basis: { txCount: txs.length,
+      totalVsize: txs.reduce((n, t) => n + (t.vsize || 0), 0),
+      blockVsizeCap: BLOCK_VSIZE_CAP,
+      minRelayFeeSatPerVb: minRelay,
+      mempoolMinFeeSatPerVb: mempoolMin },
+    tiers: [
+      { id: 'economy', label: 'Economy', targetBlocks: 3,
+        satPerVb: cutoffRate(3) },
+      { id: 'normal', label: 'Normal', targetBlocks: 2,
+        satPerVb: cutoffRate(2) },
+      { id: 'fast', label: 'Fast', targetBlocks: 1,
+        satPerVb: cutoffRate(1) },
+    ],
+    note: floor === null
+      ? 'UNKNOWN — node reported no relay floor; no rate invented.'
+      : txs.length === 0
+        ? 'Mempool empty: tiers are the node relay floor (minrelaytxfee/mempoolminfee), not a market rate.'
+        : 'Cutoff ancestor fee rate from projected blocks; assumes no new higher-fee txs arrive.',
+  };
   return {
     total: info && typeof info.size === 'number' ? info.size : txs.length,
     bytes: info && typeof info.bytes === 'number' ? info.bytes : null,
@@ -312,7 +361,7 @@ export function buildMempoolView(raw, info) {
       median: allRates.slice().sort((a, b) => a - b)[
         Math.floor(allRates.length / 2)],
     } : null,
-    buckets, projectedBlocks,
+    buckets, projectedBlocks, feeEstimate,
     txs: txs.slice(0, MEMPOOL_TX_CAP),
     truncated: txs.length > MEMPOOL_TX_CAP,
   };

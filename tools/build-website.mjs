@@ -2695,7 +2695,7 @@ window.__katMoreMenu={open:function(){return !!menu&&!menu.hidden;},
    never drift. See FORGE-FEE-MODEL-2026-12-17.md. */
 const forgeFeesJs = readFileSync(join(root, 'src', 'forge-fees.js'), 'utf8')
   .replace(/^export /gm, '');
-const forgeFeeUiHtml = `<div class="fg-card" id="fg-fee-ui"><h3 style="margin-top:0">FORGE fee — pay for size, like Bitcoin</h3><p class="fg-help">Locked: inscribe 0.05 KAT/KB service fee + network sat/vB; etch 0.001 KAT flat + network; mint network fee only. Plus 330 sat postage. Bigger file pays more. Testnet KAT has no USD price. Tiers are your chosen bid — no live mempool estimate, no speed guarantee on near-empty testnet.</p><div class="fg-radios" role="radiogroup" aria-label="Fee rate tier"><label><input type="radio" name="fg-fee-tier" value="economy" checked> Economy 1 sat/vB</label><label><input type="radio" name="fg-fee-tier" value="normal"> Normal 2 sat/vB</label><label><input type="radio" name="fg-fee-tier" value="fast"> Fast 5 sat/vB</label><label><input type="radio" name="fg-fee-tier" value="custom"> Custom <input type="number" id="fg-fee-custom" min="0.1" max="1000" step="0.1" value="1" aria-label="Custom fee rate in satoshis per virtual byte"> sat/vB</label></div><div class="out" id="fg-fee-est" aria-live="polite">Prepare an inscription or etch above to see the exact vB breakdown for its size.</div></div>`;
+const forgeFeeUiHtml = `<div class="fg-card" id="fg-fee-ui"><h3 style="margin-top:0">FORGE fee — pay for size, like Bitcoin</h3><p class="fg-help">Locked: inscribe 0.05 KAT/KB service fee + network sat/vB; etch 0.001 KAT flat + network; mint network fee only. Plus 330 sat postage. Bigger file pays more. Testnet KAT has no USD price. Priority tiers are live estimates from the actual mempool (projected-block cutoff fee rates, floored at the node relay minimum) — never invented. Custom is your own bid.</p><div class="fg-radios" role="radiogroup" aria-label="Fee rate tier"><label><input type="radio" name="fg-fee-tier" value="economy" checked> <span id="fg-tier-economy">Economy — loading live estimate…</span></label><label><input type="radio" name="fg-fee-tier" value="normal"> <span id="fg-tier-normal">Normal — loading live estimate…</span></label><label><input type="radio" name="fg-fee-tier" value="fast"> <span id="fg-tier-fast">Fast — loading live estimate…</span></label><div class="fg-help" id="fg-fee-live-note">Live fee estimate: loading from gateway mempool…</div><label><input type="radio" name="fg-fee-tier" value="custom"> Custom <input type="number" id="fg-fee-custom" min="0.1" max="1000" step="0.1" value="1" aria-label="Custom fee rate in satoshis per virtual byte"> sat/vB</label></div><div class="out" id="fg-fee-est" aria-live="polite">Prepare an inscription or etch above to see the exact vB breakdown for its size.</div></div>`;
 const forgeSigningJs = `(function(){"use strict";
 ${forgeFeesJs}
 var ORIGINS=["https://8ie8ieengine.xyz","https://rtbnxh.github.io"];
@@ -2898,8 +2898,9 @@ if(isEtch){rlines.push("Rune: "+params.name
 +(params.terms.offsetEnd||"open")+")":""):" · not mintable"),
 "Runestone: "+hex,
 "Single-tx etch (KAT testnet adaptation, no name-commitment tx): the name is only yours once the etch confirms and the indexer reads it back — first confirmed etch wins.");
-rlines.push.apply(rlines,forgeFeeLines(
-forgeEstimateEtch(params.name,selectedFeeRate(1))));}
+try{rlines.push.apply(rlines,forgeFeeLines(
+forgeEstimateEtch(params.name,selectedFeeRate())));}
+catch(e){rlines.push("FORGE fee: UNKNOWN — live mempool estimate not loaded yet; signing refreshes it and fails closed if unavailable.");}}
 else rlines.push("Rune: "+params.rune+(params.runeId?"":" (name resolved via gateway /rune lookup at signing; mint window + terms checked before any wallet request)"),
 hex?"Runestone: "+hex:"Runestone built after lookup resolves the rune id.",
 "Mint fee: network fee only (exact vsize x rate) + "+POSTAGE+" sat postage to yourself. No service fee.");
@@ -2920,12 +2921,15 @@ var lines=["PREPARED (testnet only — not signed, not broadcast)",
 "Kind: "+pending.kind+(pending.title!==pending.kind?" · "+pending.title:""),
 "Payload: "+bytes.length.toLocaleString()+" bytes (cap 65,536) · "+pending.contentType,
 "SHA-256: "+hash];
-lines.push.apply(lines,forgeFeeLines(
-forgeEstimateInscribe(bytes.length,selectedFeeRate(1)))
+try{lines.push.apply(lines,forgeFeeLines(
+forgeEstimateInscribe(bytes.length,selectedFeeRate()))
 .concat(forgeTierLines(bytes.length),
-["Exact commit reserve at selected rate: "+reserveSat(selectedFeeRate(1))
+["Exact commit reserve at selected rate: "+reserveSat(selectedFeeRate())
 +" sat (wallet-verified reveal vsize "+revealVsize(bytes.length,pending.contentType,false)
-+" vB; estimate above may differ by a few sat)."]));
++" vB; estimate above may differ by a few sat)."]));}
+catch(e){lines.push.apply(lines,forgeTierLines(bytes.length)
+.concat(["FORGE fee: UNKNOWN — live mempool estimate not loaded yet; signing refreshes it and fails closed if unavailable."]));}
+refreshFeeTiers();
 lines.push("Commit/reveal: wallet derives the commit address from your key + exact payload, you approve commit, it confirms, then you approve the reveal that puts the payload on-chain. Not inscribed until the reveal confirms.",
 "Next: connect KATORDINALS extension (tkat1p), request signature. Keys stay in wallet; approve in popup only.");
 setStage("PREPARED",lines);showSignButton();showFeeEstimate();return pending;});}
@@ -2938,6 +2942,24 @@ btn.textContent=pending&&pending.commit
 ?"Request reveal signature — KAT testnet (tkat1p only)"
 :"Request wallet signature — KAT testnet (tkat1p only)";btn.hidden=false;}
 var feeSel={tier:"economy",custom:1};
+function renderLiveTiers(note){try{FORGE_FEE_TIERS.forEach(function(t){
+var el=document.getElementById("fg-tier-"+t.id);if(el)el.textContent=
+t.label+" "+(t.satPerVb===null?"UNKNOWN":t.satPerVb+" sat/vB")+
+" (~"+t.targetBlocks+" block"+(t.targetBlocks>1?"s":"")+")";});
+var n=document.getElementById("fg-fee-live-note");
+if(n&&note)n.textContent=note;}catch(e){}}
+function refreshFeeTiers(){var gw=gateway();if(!gw)return Promise.resolve(false);
+return getJson(gw+"/api/mempool").then(function(res){
+var fe=res.data&&res.data.feeEstimate;
+if(res.status===200&&fe&&forgeSetLiveFeeTiers(fe.tiers)){
+renderLiveTiers("Live fee estimate from anchor mempool: "+
+fe.basis.txCount+" unconfirmed tx, "+fe.basis.totalVsize+
+" vB. "+fe.note);showFeeEstimate();return true;}
+renderLiveTiers("Live fee estimate UNKNOWN — gateway gave no estimate; nothing invented. Custom bid still available.");
+return false;}).catch(function(){
+renderLiveTiers("Live fee estimate UNKNOWN — gateway unreachable; nothing invented.");
+return false;});}
+try{refreshFeeTiers();setInterval(refreshFeeTiers,15000);}catch(e){}
 function feeSelection(){var rate;try{rate=selectedFeeRate(
 forgeTierRate(feeSel.tier,feeSel.custom));}catch(e){rate=null;}
 return{tier:feeSel.tier,custom:feeSel.custom,rate:rate};}
@@ -2959,22 +2981,20 @@ serviceFeeRecipient:feeRecipient||null};
 var name=cleanName(pending.title);if(name)forge.name=name;return forge;}
 function reserveSat(feeRate){return POSTAGE+Math.ceil(
 revealVsize(pending.payloadBytes.length,pending.contentType,false)*feeRate);}
-function selectedFeeRate(fallback){
+function selectedFeeRate(){
 try{var r=document.querySelector?document.querySelector('input[name="fg-fee-tier"]:checked'):null;
 if(r){var custom=document.getElementById("fg-fee-custom");
 return forgeTierRate(r.value,custom?custom.value:undefined);}}catch(e){
 if(e&&e.code)throw e;}
-if(feeSel.tier!=="economy"||fallback===undefined)
-return forgeTierRate(feeSel.tier,feeSel.custom);
-return fallback;}
+return forgeTierRate(feeSel.tier,feeSel.custom);}
 function showFeeEstimate(){try{var el=document.getElementById("fg-fee-est");
 if(!el||!pending)return;
 if(pending.kind==="rune-etch"&&pending.params)
-el.textContent=forgeFeeLines(forgeEstimateEtch(pending.params.name,selectedFeeRate(1))).join("\\n");
+el.textContent=forgeFeeLines(forgeEstimateEtch(pending.params.name,selectedFeeRate())).join("\\n");
 else if(pending.kind==="rune-mint")
 el.textContent="Mint fee: network fee only — exact vsize x "
-+selectedFeeRate(1)+" sat/vB + "+POSTAGE+" sat postage to yourself. No service fee.";
-else el.textContent=forgeFeeLines(forgeEstimateInscribe(pending.payloadBytes.length,selectedFeeRate(1))).join("\\n")
++selectedFeeRate()+" sat/vB + "+POSTAGE+" sat postage to yourself. No service fee.";
+else el.textContent=forgeFeeLines(forgeEstimateInscribe(pending.payloadBytes.length,selectedFeeRate())).join("\\n")
 +"\\nExact packet reserve uses the wallet-verified reveal vsize for this content type.";
 }catch(e){var el2=document.getElementById("fg-fee-est");
 if(el2)el2.textContent=(e&&e.code?e.code:"FEE_RATE_INVALID")+" — fix the fee rate; nothing signed.";}}
@@ -3135,7 +3155,7 @@ pending&&pending.commit&&code!=="INSCRIBED_CONFIRMED"
 ?"Commit is funded ("+pending.commit.txid+":"+pending.commit.vout+"); reveal can be retried from this page — not inscribed yet.":""].filter(Boolean));
 showSignButton();return state;}
 if(!pending)return Promise.resolve(stageErr(fail("NOT_PREPARED","prepare an inscription, etch or mint first")));
-try{selectedFeeRate(1);}catch(e){return Promise.resolve(stageErr(e));}
+try{selectedFeeRate();}catch(e){if(!e||e.code!=="FEE_ESTIMATE_UNAVAILABLE")return Promise.resolve(stageErr(e));}
 var origin=window.location&&window.location.origin;
 if(ORIGINS.indexOf(origin)<0)return Promise.resolve(stageErr(fail("ORIGIN_REJECTED",
 "signing only from https://8ie8ieengine.xyz or https://rtbnxh.github.io — fail closed")));
@@ -3252,7 +3272,7 @@ phase+" txid: "+txid,"Check it in the Explorer tab. Nothing is claimed until it 
 return state;}
 return runeReadBack(gw,account,
 isEtch?lookup:pending.params.runeId,phase,txid,pres.tx,2);});});});});}
-return Promise.all([getJson(gw+"/status"),getJson(gw+"/block/0")]).then(function(rs){
+return refreshFeeTiers().then(function(){return Promise.all([getJson(gw+"/status"),getJson(gw+"/block/0")]);}).then(function(rs){
 var st=rs[0].data,gen=rs[1].data&&rs[1].data.block&&rs[1].data.block.hash;
 if(rs[0].status!==200||!st)throw fail("GATEWAY_UNREACHABLE","status check failed — nothing signed");
 if(st.chain!=="test")throw fail("CHAIN_NOT_TESTNET",
@@ -3261,7 +3281,7 @@ if(gen!==GENESIS)throw fail("GENESIS_UNVERIFIED",
 "gateway genesis does not match the pinned KAT testnet genesis — nothing signed");
 if(st.broadcast===false||st.txBroadcast===false)throw fail("BROADCAST_DISABLED",
 "gateway broadcast is disabled — nothing signed");
-var feeRate=selectedFeeRate((typeof st.feeRateSatPerVb==="number"&&st.feeRateSatPerVb>0)?st.feeRateSatPerVb:1);
+var feeRate=selectedFeeRate();
 showFeeEstimate();
 if(pending.kind==="rune-etch"||pending.kind==="rune-mint")
 return runeFlow(feeRate);
@@ -3369,7 +3389,7 @@ runestoneHex:runestoneHex,normalizeEtch:normalizeEtch,
 etchFeeRecipient:ETCH_FEE_ADDR,forgeFeeRecipient:ETCH_FEE_ADDR,
 revealVsize:revealVsize,reserveSat:reserveSat,
 fees:{estimateInscribe:forgeEstimateInscribe,estimateEtch:forgeEstimateEtch,
-tierRate:forgeTierRate,feeLines:forgeFeeLines,tierLines:forgeTierLines,
+tierRate:forgeTierRate,setLiveFeeTiers:forgeSetLiveFeeTiers,refreshFeeTiers:refreshFeeTiers,feeLines:forgeFeeLines,tierLines:forgeTierLines,
 tiers:FORGE_FEE_TIERS,postageSat:FORGE_POSTAGE_SAT,serviceFeeSat:forgeServiceFeeSat,etchServiceSat:FORGE_ETCH_SERVICE_SAT},
 feeSelection:feeSelection,setFeeTier:setFeeTier,
 poll:poll,state:function(){return state;},pending:function(){return pending;},
@@ -4172,13 +4192,18 @@ function renderMempool(d){
   "Projected blocks fill 1,000,000 vB in ancestor-feerate order (CPFP-aware), like a miner picking highest fee first."+
   (d.truncated?" Tx list truncated to highest-feerate 500.":"");
  var fees=mpPanel.querySelector(".mp-fees");
- if(fees&&d.feeRate){fees.textContent="";
-  [["Low",d.feeRate.min],["Medium",d.feeRate.median],["High",d.feeRate.max]]
-  .forEach(function(p){var cell=mpEl("div");
-   var b=mpEl("b",null,fmtRate(p[1]));cell.appendChild(b);
+ if(fees){fees.textContent="";
+  var tiers=d.feeEstimate&&Array.isArray(d.feeEstimate.tiers)?
+   d.feeEstimate.tiers:[];
+  if(tiers.length)tiers.forEach(function(t){var cell=mpEl("div");
+   var b=mpEl("b",null,t.satPerVb===null?"UNKNOWN":fmtRate(t.satPerVb));
+   cell.appendChild(b);
    cell.appendChild(mpEl("small",null," sat/vB"));
-   cell.appendChild(mpEl("span","u",p[0]+" \\u00b7 live mempool"));
-   fees.appendChild(cell);});}
+   cell.appendChild(mpEl("span","u",t.label+" \\u00b7 ~"+t.targetBlocks+
+    " block"+(t.targetBlocks>1?"s":"")+" \\u00b7 live estimate"));
+   fees.appendChild(cell);});
+  else fees.appendChild(mpEl("div",null,
+   "Fee estimate UNKNOWN \\u2014 gateway gave no live estimate."));}
  if(Array.isArray(d.txs)&&d.txs.length){
   wrap.appendChild(mpEl("div","mp-h","UNCONFIRMED TRANSACTIONS \\u00b7 HIGHEST FEE FIRST"));
   var list=mpEl("div","mp-card");
