@@ -665,7 +665,7 @@ export async function runUiNavigationChecks(html) {
       activity: [{ type: 'rune-etch', deltaSat: -2500000000, height: 240,
         confirmations: 3, receivedSat: 0, sentSat: 2500000000,
         txid: 'a'.repeat(64) }] };
-    sandbox.__katWallet = { account: () => addr, mode: () => 'extension',
+    sandbox.__katWallet = { account: () => addr, mode: () => 'web',
       gateway: () => 'https://gateway.example', refreshBalance() {} };
     sandbox.fetch = url => Promise.resolve({ status: 200,
       json: async () => String(url).endsWith('/status')
@@ -677,6 +677,7 @@ export async function runUiNavigationChecks(html) {
       .find(b => b.getAttribute('data-kw-drawer-tab') === t).click();
     sandbox.__katDrawer.open(); await tick();
     ok(sandbox.__katDrawer.state() === 'live', 'portfolio live from gateway');
+    ok($('kw-drawer-summary').textContent.includes('KAT 20.00000000') && $('kw-drawer-summary').textContent.includes('Inscriptions 1') && $('kw-drawer-summary').textContent.includes('Runes 1'), 'web wallet summary shows KAT/inscriptions/runes');
     drawerTab('runes');
     ok($('kw-drawer-body').textContent.includes('KILLAH•TOOLS•TEST') &&
        $('kw-drawer-body').textContent
