@@ -3599,7 +3599,14 @@ function inscEntry(i,url){
    owner:val(i.owner),address:val(i.owner),
    contentLength:typeof i.size==="number"?i.size+" bytes":"UNKNOWN",
    contentType:ct,height:num(i.height),
-   reveal:val(i.txid),location:val(i.location)},
+   reveal:val(i.txid),
+   location:i.location&&typeof i.location==="object"?
+    val(i.location.txid)+":"+val(i.location.vout)+
+     " offset "+val(i.location.offset):val(i.location),
+   output:i.location&&typeof i.location==="object"?
+    val(i.location.txid)+":"+val(i.location.vout):"UNKNOWN",
+   offset:i.location&&typeof i.location==="object"?
+    val(i.location.offset):"UNKNOWN"},
   contentText:"Inscription "+numLabel(n)+
    "\\ninscription_id: "+val(i.id)+
    "\\ninscription_number: "+numLabel(n)+
@@ -4135,8 +4142,12 @@ html = html.replace(/<p class="ix-note" style="margin-top:14px"><b>Local builds 
    into the live list. Idempotent: anchor vanishes after build. */
 if (!html.includes('id="live-rune-tiles"')) {
   const before = html;
-  html = html.replace(
-    /<h3 class="ix-title">Latest Runes<\/h3><p class="ix-note">[\s\S]*?<div class="ix-grid">[\s\S]*?<\/div><div class="out mk-out"/,
+  const seg = html.match(
+    /<h3 class="ix-title">Latest Runes<\/h3><p class="ix-note">[\s\S]*?<div class="ix-grid">[\s\S]*?<\/div><div class="out mk-out"/);
+  if (!seg || seg[0].length > 4000
+      || !seg[0].includes('Empty tiles are placeholders'))
+    throw new Error('latest runes live transform anchor missing/oversized');
+  html = html.replace(seg[0],
     '<h3 class="ix-title">Latest Runes</h3>' +
     '<p class="ix-note"><b>Live indexer state:</b> ' +
     '<span id="live-runes-note" aria-live="polite">connecting\u2026 UNKNOWN until the gateway answers</span>. ' +

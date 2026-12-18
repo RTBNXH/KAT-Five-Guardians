@@ -32,9 +32,22 @@ function makeEl() {
   const el = {
     children: [], style: {}, className: '', id: '', nextSibling: null,
     parentNode: null, _text: '', innerHTMLUsed: false,
-    setAttribute() {}, addEventListener() {},
-    set textContent(v) { this._text = String(v); },
-    get textContent() { return this._text; },
+    attrs: {}, listeners: {}, title: '',
+    setAttribute(k, v) { this.attrs[k] = String(v); },
+    getAttribute(k) { return this.attrs[k] ?? null; },
+    addEventListener(ev, fn) {
+      (this.listeners[ev] ||= []).push(fn);
+    },
+    click() { (this.listeners.click || []).forEach((fn) => fn()); },
+    appendChild(c) { c.parentNode = this; this.children.push(c); return c; },
+    append(...cs) { cs.forEach((c) => this.appendChild(c)); },
+    set textContent(v) {
+      this._text = String(v);
+      if (v === '') this.children = [];
+    },
+    get textContent() {
+      return this._text + this.children.map((c) => c.textContent).join('');
+    },
     set innerHTML(v) { this.innerHTMLUsed = true; this._text = String(v); },
     get innerHTML() { return this._text; },
   };
@@ -42,7 +55,12 @@ function makeEl() {
 }
 
 function runPortal({ gateway, fetchImpl }) {
-  const outs = { 'ex-search-out': makeEl(), 'mp-search-out': makeEl() };
+  const outs = { 'ex-search-out': makeEl(), 'mp-search-out': makeEl(),
+    'live-runes': makeEl(), 'live-runes-forge': makeEl(),
+    'live-rune-tiles': makeEl(), 'live-runes-note': makeEl(),
+    'live-insc-ord': makeEl() };
+  const inscList = makeEl(), inscNote = makeEl();
+  const liveDetail = {};
   const parent = { inserted: [], insertBefore(el) { this.inserted.push(el); } };
   outs['ex-search-out'].parentNode = parent;
   const forms = {};
@@ -59,9 +77,12 @@ function runPortal({ gateway, fetchImpl }) {
   const sandbox = {
     console, URL, AbortSignal, setTimeout: () => 0, clearTimeout: () => {},
     KAT_GATEWAY: gateway,
-    window: {},
+    location: { hash: '' },
+    window: { __katLiveDetail: (e) => { liveDetail[e.id] = e; } },
     document: {
       querySelector: (sel) => forms[sel] || null,
+      querySelectorAll: (sel) => sel === '.live-insc-list' ? [inscList]
+        : sel === '.live-insc-note' ? [inscNote] : [],
       getElementById: (id) => outs[id] || null,
       createElement: () => makeEl(),
     },
@@ -69,7 +90,8 @@ function runPortal({ gateway, fetchImpl }) {
   };
   vm.createContext(sandbox);
   vm.runInContext(code, sandbox);
-  return { sandbox, outs, forms, calls, parent };
+  return { sandbox, outs, forms, calls, parent, inscList, inscNote,
+    liveDetail };
 }
 
 const jsonRes = (status, data) => Promise.resolve({
@@ -252,5 +274,117 @@ const ADDR = 'tkat1qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq';
   p=mk('main'); await settle();
   assert.equal(p.sandbox.window.__katGateway.identity(),'LIVE-UNVERIFIED');
   ok('shared genesis + chain=main -> never verified in testnet-locked portal');
+}
+/* (e) live Latest Inscriptions + Runes: number/ID/owner, latest
+   first client-side, etching txid truncated + full in title/detail.
+   Payloads mirror gateway runeView/inscriptionView shapes and are
+   deliberately oldest-first, as /runes returns them. */
+{
+  const owner = 'tkat1pq78g5yzw72v239uq4wpl32q6cswkdje5tj40tzve0uqqkj4jv54qrwvl0a';
+  const etch1 = '0df50442' + 'a'.repeat(50) + 'e8e2f8';
+  const etch2 = 'b'.repeat(64);
+  const insc0 = '5de6a024' + 'c'.repeat(53) + 'c9f' + 'i0';
+  const insc1 = 'd'.repeat(64) + 'i0';
+  const runes = [
+    { id: '240:1', name: 'KILLAHTOOLSTEST',
+      spacedName: 'KILLAH•TOOLS•TEST', number: 0, symbol: 'K',
+      divisibility: 0, premine: '0', mints: '3', burned: '0',
+      supply: '3', maxSupply: '999999999', height: 240,
+      etchingTxid: etch1, etcher: owner,
+      terms: { amount: '1', cap: '999999999', mintable: true } },
+    { id: '300:2', name: 'TESTERRUNE', spacedName: 'TESTER•RUNE',
+      number: 1, symbol: 'T', divisibility: 0, premine: '10',
+      mints: '2', burned: '0', supply: '12', maxSupply: '110',
+      height: 300, etchingTxid: etch2, etcher: owner,
+      terms: { amount: '1', cap: '100', mintable: true } },
+  ];
+  const inscriptions = [
+    { id: insc0, inscriptionNumber: 0, txid: insc0.slice(0, 64),
+      index: 0, contentType: 'image/jpeg', size: 10705, height: 261,
+      confirmations: 45, owner,
+      contentUrl: '/inscription/' + insc0 + '/content' },
+    { id: insc1, inscriptionNumber: 1, txid: 'd'.repeat(64),
+      index: 0, contentType: 'text/plain', size: 42, height: 305,
+      confirmations: 1, owner,
+      contentUrl: '/inscription/' + insc1 + '/content' },
+  ];
+  const p = runPortal({
+    gateway: 'https://gw.example.test',
+    fetchImpl: (url) => {
+      if (url.endsWith('/runes')) return jsonRes(200,
+        { ok: true, runeCount: 2, runes });
+      if (url.endsWith('/inscriptions')) return jsonRes(200,
+        { ok: true, inscriptionCount: 2, inscriptions });
+      if (url.endsWith('/block/0')) return jsonRes(200,
+        { ok: true, block: { height: 0, hash: 'f'.repeat(64) } });
+      return jsonRes(200, { ok: true, chain: 'test', height: 305,
+        bestHash: 'e'.repeat(64), peers: 2, mempoolTx: 0,
+        indexerState: 'synced', indexerHeight: 305,
+        inscriptionCount: 2 });
+    },
+  });
+  await settle();
+  const rows = p.outs['live-runes'].children;
+  assert.equal(rows.length, 2, 'two live rune rows');
+  assert.match(rows[0].textContent, /TESTER•RUNE #1/);
+  assert.match(rows[0].textContent, /ID 300:2/);
+  assert.match(rows[1].textContent, /KILLAH•TOOLS•TEST #0/);
+  assert.match(rows[1].textContent, /ID 240:1/);
+  assert.match(rows[1].textContent, /etched height 240/);
+  assert.match(rows[1].textContent, /mints 3/);
+  assert.match(rows[1].textContent, /supply 3/);
+  assert.ok(rows[1].textContent.includes(etch1.slice(0, 12)),
+    'etching txid truncated in row');
+  assert.ok(!rows[1].textContent.includes(etch1),
+    'full etching txid not in row text');
+  assert.ok(rows[1].title.includes(etch1),
+    'full etching txid in row title');
+  const tiles = p.outs['live-rune-tiles'].children;
+  assert.equal(tiles.length, 2, 'two Latest Runes tiles');
+  assert.match(tiles[0].textContent, /TESTER•RUNE/);
+  assert.match(tiles[1].textContent, /KILLAH•TOOLS•TEST/);
+  assert.match(tiles[1].textContent, /#0 · ID 240:1 · etched height 240/);
+  assert.ok(tiles[1].title.includes(etch1),
+    'full etching txid in tile title');
+  assert.match(p.outs['live-runes-note'].textContent,
+    /2 runes indexed on KAT testnet, latest first/);
+  const forge = p.outs['live-runes-forge'].textContent;
+  assert.ok(forge.indexOf('TESTER•RUNE #1') <
+    forge.indexOf('KILLAH•TOOLS•TEST #0'),
+    'forge rune list latest first with numbers');
+  rows[1].click();
+  assert.equal(p.sandbox.location.hash, '#runes/detail/240:1');
+  assert.equal(p.liveDetail['240:1'].etchingTxid, etch1);
+  assert.equal(p.liveDetail['240:1'].fields.number, '0');
+  assert.equal(p.liveDetail['240:1'].fields.mints, '3');
+  assert.equal(p.liveDetail['240:1'].fields.supply, '3');
+  ok('runes latest-first rows+tiles+forge, id/number/height/txid/mints/supply');
+
+  const itiles = p.inscList.children;
+  assert.equal(itiles.length, 2, 'two Latest Inscriptions tiles');
+  assert.match(itiles[0].textContent, /#1 · LIVE · h305/);
+  assert.match(itiles[0].textContent, /#1 · text\/plain/);
+  assert.match(itiles[0].textContent, /height 305/);
+  assert.match(itiles[1].textContent, /#0 · LIVE · h261/);
+  assert.ok(itiles[1].textContent.includes(insc0.slice(0, 12)),
+    'inscription ID truncated in tile');
+  assert.ok(!itiles[1].textContent.includes(insc0),
+    'full inscription ID not in tile text');
+  assert.ok(itiles[1].title.includes(insc0),
+    'full inscription ID in tile title');
+  assert.ok(itiles[1].title.includes(owner),
+    'full owner in tile title');
+  assert.ok(itiles[1].textContent.includes(owner.slice(0, 12)),
+    'owner shown truncated in tile');
+  itiles[1].click();
+  assert.equal(p.sandbox.location.hash,
+    '#inscriptions/detail/' + insc0);
+  const det = p.liveDetail[insc0];
+  assert.equal(det.liveId, insc0, 'detail full inscription ID');
+  assert.equal(det.name, '#0', 'detail inscription number prominent');
+  assert.equal(det.fields.number, '0');
+  assert.equal(det.fields.owner, owner);
+  assert.equal(det.fields.height, '261');
+  ok('inscriptions latest-first tiles #number/ID/height/owner + detail entry');
 }
 console.log(`explorer-gateway: ${passed}/${passed} passed`);

@@ -412,7 +412,8 @@ test('tx polling: mempool tx returns 0 confirmations, unknown 404', async () => 
 /* ---- GET /inscriptions (2026-12-18, first live inscription) ---- */
 function fakeInscription(n, height) {
   const txid = n.toString(16).padStart(64, '0');
-  return { id: txid + 'i0', txid, index: 0, height,
+  return { id: txid + 'i0', number: n - 1, inscriptionNumber: n - 1,
+    txid, index: 0, height,
     blockHash: HASH1, contentType: 'image/jpeg', size: 123,
     sha256: 'a'.repeat(64), content: Buffer.from([1, 2, 3]),
     contentOversized: false, owner: ADDR, creator: ADDR,
@@ -450,6 +451,10 @@ test('inscriptions: latest-first, inscriptionView shape, cap 100 + truncated', a
     assert.equal(j.inscriptionsTruncated, true);
     assert.equal(j.inscriptions[0].height, 101); // latest first
     assert.equal(j.inscriptions[99].height, 2);
+    assert.equal(j.inscriptions[0].number, 100); // highest number first
+    assert.equal(j.inscriptions[0].inscriptionNumber, 100);
+    assert.equal(j.inscriptions[99].number, 1);
+    assert.equal(j.inscriptions[99].inscriptionNumber, 1);
     const first = j.inscriptions[0];
     assert.equal(first.contentType, 'image/jpeg');
     assert.equal(first.confirmations, 1);

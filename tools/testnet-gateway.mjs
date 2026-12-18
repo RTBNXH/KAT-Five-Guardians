@@ -78,10 +78,17 @@
  *                     the configured KAT_FAUCET_ADDRESS; a bare
  *                     10 KAT receive is possibleFaucetClaim only)
  *  /address/<address>/inscriptions  owned inscriptions
- *  /runes             all etched runes (rune indexer)
+ *  /runes             all etched runes, latest first (etch
+ *                     height desc, then rune number desc); each
+ *                     rune carries number + lastActivityHeight
  *  /rune/<id-or-name> one rune, e.g. /rune/101:1 or /rune/KILLAH
  *  /address/<address>/runes  rune balances + outpoints + etchedRunes
  *  /inscriptions      all indexed inscriptions, latest first (cap 100)
+ *  Inscription views (list, single, per-address, and the
+ *  inscriptionNumber/inscriptionNumbers on activity entries)
+ *  carry number + inscriptionNumber (same value): sequential
+ *  from 0 in chain order (height, tx order, envelope index),
+ *  reassigned from 0 on a reset/reorg rebuild.
  *  /inscription/<txid>i<n>  metadata + contentBase64
  *  /inscription/<txid>i<n>/content  raw inscribed bytes
  *  POST /api/tx/broadcast {txHex} -> {ok,txid,network:'testnet'}
@@ -361,6 +368,12 @@ export class BlockIndexer {
     this.utxos = new Map();    // "txid:vout" -> {txid,vout,address,valueSat,height,coinbase}
     this.inscriptions = new Map(); // id -> inscription record (content Buffer|null)
     this.inscriptionLocations = new Map(); // "txid:vout" -> Set of inscription ids
+    // Sequential inscription numbers from 0, assigned in
+    // applyBlock in chain order (height, tx order in block,
+    // envelope index). reset() runs on reorg/shrink rebuild,
+    // so a rebuilt chain renumbers from genesis, never
+    // continuing the orphaned fork's counter.
+    this.nextInscriptionNumber = 0;
     if (this.runeIndexer) this.runeIndexer.reset();
     this.state = 'empty';      // empty|syncing|synced|too_large|error
     this.chain = null;
@@ -491,9 +504,11 @@ export class BlockIndexer {
         for (const env of parseInscriptionEnvelopes(scriptHex)) {
           const index = inscIndex++;
           const id = tx.txid + 'i' + index;
+          const number = this.nextInscriptionNumber++;
           const oversized = env.content.length > INSCRIPTION_CONTENT_CAP;
           const insc = {
-            id, txid: tx.txid, index, height: h, blockHash: block.hash,
+            id, number, inscriptionNumber: number,
+            txid: tx.txid, index, height: h, blockHash: block.hash,
             contentType: env.contentType, size: env.content.length,
             sha256: createHash('sha256').update(env.content).digest('hex'),
             content: oversized ? null : env.content,
@@ -719,7 +734,10 @@ export class BlockIndexer {
         ...(myRuneEvents.length ? { runeEvents: myRuneEvents } : {}),
         ...(myInscriptions.length
           ? { inscriptionId: myInscriptions[0].id,
-              inscriptionIds: myInscriptions.map((i) => i.id) } : {}),
+              inscriptionIds: myInscriptions.map((i) => i.id),
+              inscriptionNumber: myInscriptions[0].number ?? null,
+              inscriptionNumbers: myInscriptions
+                .map((i) => i.number ?? null) } : {}),
         ...(possibleFaucetClaim ? { possibleFaucetClaim: true } : {}),
       });
       if (out.length >= cap) break;
@@ -728,7 +746,10 @@ export class BlockIndexer {
   }
   inscriptionView(insc, { withContent = false } = {}) {
     return {
-      id: insc.id, txid: insc.txid, index: insc.index,
+      id: insc.id,
+      number: insc.number ?? insc.inscriptionNumber ?? null,
+      inscriptionNumber: insc.inscriptionNumber ?? insc.number ?? null,
+      txid: insc.txid, index: insc.index,
       contentType: insc.contentType, size: insc.size,
       sha256: insc.sha256, height: insc.height,
       blockHash: insc.blockHash,
@@ -743,8 +764,12 @@ export class BlockIndexer {
     };
   }
   allInscriptions(cap = UTXO_LIST_CAP) {
+    // Latest first = highest inscription number first (number
+    // already encodes height/tx/envelope order). Height/index
+    // fallback only for records injected without a number.
     const all = [...this.inscriptions.values()]
-      .sort((a, b) => b.height - a.height
+      .sort((a, b) => ((b.number ?? -1) - (a.number ?? -1))
+        || b.height - a.height
         || (b.index || 0) - (a.index || 0)
         || (a.id < b.id ? 1 : a.id > b.id ? -1 : 0));
     return {
@@ -757,7 +782,9 @@ export class BlockIndexer {
   addressInscriptions(address) {
     const mine = [...this.inscriptions.values()]
       .filter((i) => i.owner === address)
-      .sort((a, b) => a.height - b.height || (a.id < b.id ? -1 : 1));
+      .sort((a, b) => ((a.number ?? Number.MAX_SAFE_INTEGER)
+          - (b.number ?? Number.MAX_SAFE_INTEGER))
+        || a.height - b.height || (a.id < b.id ? -1 : 1));
     return {
       address, inscriptionCount: mine.length,
       inscriptions: mine.slice(0, UTXO_LIST_CAP)

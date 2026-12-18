@@ -247,8 +247,8 @@ const checks=[
    &&p.includes('tap a lion to select it')&&p.includes('drag to rotate the ring')
    &&p.includes('placeholder lions until DeWayn')&&p.includes('model: pending')
    &&p.includes('PLACEHOLDER · MODEL PENDING');})()],
- ['detail tiles cards clickable',(()=>{const ids=['five-guardians-viewer','katordi-fusion','kat-emblem','procedural-pixel','lean-inscription-16kb','audio-waveform','cap-65kb','audio-svg-session','lion-forge','lion-sentinel','lion-pulse','lion-nexus','lion-sovereign','rtbnxh-genesis'];
-   return ids.every(id=>idx.includes('data-detail-id="'+id+'"'))&&(idx.match(/data-detail-id=/g)||[]).length>=42;})()],
+ ['detail tiles cards clickable',(()=>{const ids=['five-guardians-viewer','katordi-fusion','kat-emblem','lion-forge','lion-sentinel','lion-pulse','lion-nexus','lion-sovereign','rtbnxh-genesis'];
+   return ids.every(id=>idx.includes('data-detail-id="'+id+'"'))&&(idx.match(/data-detail-id=/g)||[]).length>=18;})()],
  ['detail generated overlay routes',idx.includes('BEGIN GENERATED INSCRIPTION RUNE DETAIL')
    &&idx.includes('id="detail-overlay"')&&idx.includes('id="detail-full"')
    &&idx.includes('(ordinals|inscriptions|runes|marketplace)')&&idx.includes('/detail/')

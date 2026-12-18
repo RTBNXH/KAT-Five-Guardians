@@ -374,6 +374,51 @@ export async function runUiNavigationChecks(html) {
   $('detail-full-back').click(); $('detail-back').click();
   ok($('detail-overlay').hidden === true, 'detail back closes overlay');
 
+  /* Live gateway detail entries: inscription <txid>i0 and rune
+     <height>:<tx> routes show number + full ID prominently. */
+  const liveInscId = '5de6a024' + 'c'.repeat(53) + 'c9fi0';
+  const liveOwner =
+    'tkat1pq78g5yzw72v239uq4wpl32q6cswkdje5tj40tzve0uqqkj4jv54qrwvl0a';
+  sandbox.__katLiveDetail({ id: liveInscId, kind: 'inscription',
+    name: '#0', art: 'live', glyph: 'I',
+    status: 'LIVE · KAT TESTNET · NOT LISTED', parents: [],
+    liveId: liveInscId,
+    metadata: [['inscription_number', '#0'],
+      ['inscription_id', liveInscId], ['owner', liveOwner]],
+    fields: { id: liveInscId, number: '0', owner: liveOwner,
+      address: liveOwner, contentLength: '10705 bytes',
+      contentType: 'image/jpeg', height: '261' },
+    contentText: 'Inscription #0\ninscription_id: ' + liveInscId });
+  hashTo('#inscriptions/detail/' + liveInscId);
+  ok($('detail-overlay').hidden === false &&
+     $('detail-root').textContent.includes('Inscription #0') &&
+     $('detail-root').textContent.includes(
+       'Inscription ID: ' + liveInscId) &&
+     $('detail-root').textContent.includes(liveOwner),
+    'live inscription detail shows #number, full ID, owner');
+  $('detail-back').click();
+  const etchTxid = '0df50442' + 'a'.repeat(50) + 'e8e2f8';
+  sandbox.__katLiveDetail({ id: '240:1', kind: 'rune',
+    name: 'KILLAH•TOOLS•TEST #0', art: 'rune', glyph: 'K',
+    status: 'LIVE · KAT TESTNET · NOT LISTED · NO MARKET', parents: [],
+    liveId: '240:1', etchingTxid: etchTxid,
+    metadata: [['rune_number', '#0'], ['rune_id', '240:1'],
+      ['etching_txid', etchTxid]],
+    fields: { id: '240:1', number: '0', etchingTxid: etchTxid,
+      mints: '3', supply: '3', premine: '0', height: '240',
+      contentType: 'Rune etching record (live KAT testnet)' },
+    contentText: 'KILLAH•TOOLS•TEST #0\nrune_id: 240:1' });
+  hashTo('#runes/detail/240:1');
+  ok($('detail-overlay').hidden === false &&
+     $('detail-root').textContent.includes('KILLAH•TOOLS•TEST #0') &&
+     $('detail-root').textContent.includes('Rune ID: 240:1') &&
+     $('detail-root').textContent.includes(
+       'Etching txid: ' + etchTxid),
+    'live rune detail shows name #number, rune ID, full etching txid');
+  $('detail-back').click();
+  ok($('detail-overlay').hidden === true,
+    'live detail back closes overlay');
+
   /* Kingdom secondary paths. */
   $('tab-kingdom').click(); expectPanel('kingdom', 'kingdom tab');
   ok(!!$('km-mirror') && !!$('km-bridge'), 'kingdom mirrors mounted');
