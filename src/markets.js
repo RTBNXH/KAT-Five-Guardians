@@ -1,19 +1,34 @@
 /* KAT testnet markets (gateway) — listings / trades, TESTNET ONLY.
  *
  * Model (ordinals-marketplace standard, adapted for the 1.5%
- * buyer-side fee locked 2026-12-01):
- *  - Seller signs ONE asset input with SIGHASH_SINGLE|
- *    ANYONECANPAY (0x83, taproot key-path). The submitted PSBT
- *    (BIP174 v0) has exactly 1 input (the asset UTXO) and
- *    2 outputs: [0] priceSat -> seller, [1] feeSat (1.5% of
- *    price, rounded up) -> MARKETS_FEE_RECIPIENT.
+ * buyer-side fee locked 2026-12-01; reconciled 2026-12-18 with
+ * the KATORDINALS wallet signMarketPsbt packet v4 — see
+ * katordinals-wallet/provider/PROVIDER-API.md):
+ *  - Seller signs the asset input with SIGHASH_SINGLE|
+ *    ANYONECANPAY (0x83, taproot key-path). Canonical submitted
+ *    PSBT (BIP174 v0) is the wallet dummy-template: inputs
+ *    [0] dummy placeholder (txid 00..0, vout 4294967295, empty
+ *    PSBT input map — the buyer replaces it with a real dummy
+ *    UTXO), [1] seller asset UTXO (witnessUtxo + sighashType
+ *    0x83 + tapKeySig); outputs [0] asset postage back to
+ *    seller (amount = asset UTXO value; template only — the
+ *    buyer rewrites it to dummy+postage to themselves, which
+ *    0x83 does not commit), [1] priceSat -> seller (the output
+ *    SINGLE commits, at the asset input's index), [2] feeSat
+ *    (exactly ceil(1.5% of price)) -> MARKETS_FEE_RECIPIENT.
+ *    The 64-byte seller signature is stored as sellerSigHex on
+ *    the listing so a buyer can complete the sale through the
+ *    wallet buy packet without re-parsing the PSBT.
+ *  - Backward compat: the pre-reconciliation 1-input form
+ *    (input [0] asset; outputs [0] price, [1] fee) is still
+ *    accepted and validated the same way, and its sellerSigHex
+ *    is stored too — but it is NOT completable through the
+ *    wallet buy packet (seller sig commits output 0, not 1);
+ *    such listings should be cancelled and re-listed.
  *  - Buyer construction (portal/wallet, not this gateway):
- *    prepend a dummy input + asset output pair so the asset
- *    input lands at index 1 and seller payment at output 1
- *    (SINGLE commits that pair; ANYONECANPAY lets the buyer
- *    add inputs/outputs), then append the fee output and
- *    change. Inscription sat accounting then lands the
- *    inscribed sat in the buyer's asset output.
+ *    replace the dummy placeholder with a buyer dummy input,
+ *    keep asset input/output indices 1/1, append payment
+ *    inputs, runestone (rune only) + change outputs.
  *  - Honest limit: SINGLE commits only the seller-payment
  *    output, so the fee output in the listing PSBT is a
  *    validated template, not consensus-enforced against a
@@ -37,12 +52,21 @@
  *       buyer can construct the purchase tx.
  *  POST /markets/list      {sellerAddress, assetType,
  *       assetId, runeAmount?, priceSat, expiresAt,
- *       psbtBase64} exact-Origin + write rate limit,
- *       chain=test + indexer synced required.
- *  POST /markets/cancel    {listingId, sellerAddress,
- *       issuedAt, signatureHex} seller BIP340 proof over
- *       "KAT-MARKETS-CANCEL:v1:<listingId>:<seller>:<issuedAt>"
- *       (sha256 of that string is the signed msg32).
+ *       psbtBase64, sellerSigHex?} exact-Origin + write rate
+ *       limit, chain=test + indexer synced required.
+ *       sellerSigHex, if sent, must equal the PSBT tapKeySig;
+ *       the stored listing always carries sellerSigHex +
+ *       psbtModel ('wallet-dummy-template' | 'legacy-1input').
+ *  POST /markets/cancel    seller BIP340 proof, two forms:
+ *       wallet: {listingId, sellerAddress, signatureHex,
+ *       message, nonce, expiresAt} where message is the
+ *       wallet canonical "KATORDINALS MARKET CANCEL v1" text
+ *       (rebuilt here from the listing + nonce + expiresAt
+ *       and required to match byte-for-byte; sha256(message)
+ *       is the signed msg32; expiresAt is ms, <=10 min out);
+ *       legacy: {listingId, sellerAddress, issuedAt,
+ *       signatureHex} over "KAT-MARKETS-CANCEL:v1:<listingId>:
+ *       <seller>:<issuedAt>" (sha256 is the signed msg32).
  *  GET  /markets/trades    newest first, cap 100.
  *
  * Env (read by the gateway, passed in as options):
@@ -66,6 +90,8 @@ export const MARKETS_MAX_PRICE_SAT = 2100000000000000; // 21M KAT
 export const MARKETS_MAX_EXPIRY_SEC = 30 * 24 * 3600;
 export const MARKETS_MIN_EXPIRY_SEC = 600;
 export const MARKETS_MAX_ACTIVE_PER_SELLER = 100;
+export const MARKETS_DUMMY_PLACEHOLDER_TXID = '00'.repeat(32);
+export const MARKETS_DUMMY_PLACEHOLDER_VOUT = 4294967295;
 const DUST_SAT = 330;
 const COINBASE_MATURITY = 100;
 
@@ -243,11 +269,35 @@ export function parseListingPsbt(buf) {
   const unsigned = global.get('00');
   if (!unsigned) throw new Error('PSBT_NO_UNSIGNED_TX');
   const tx = parseUnsignedTx(unsigned.value);
-  if (tx.inputs.length !== 1) throw new Error('PSBT_MUST_HAVE_ONE_INPUT');
-  if (tx.outputs.length !== 2) throw new Error('PSBT_MUST_HAVE_TWO_OUTPUTS');
-  const inputMap = parsePsbtMap(r);
-  const outputMaps = [parsePsbtMap(r), parsePsbtMap(r)];
+  // Two accepted shapes (see header): wallet dummy-template
+  // (2 inputs / 3 outputs, asset at index 1) and legacy
+  // 1-input (1 input / 2 outputs, asset at index 0). Anything
+  // else fails closed.
+  let model, assetInputIndex, sellerOutputIndex, feeOutputIndex;
+  if (tx.inputs.length === 2 && tx.outputs.length === 3) {
+    model = 'wallet-dummy-template';
+    assetInputIndex = 1; sellerOutputIndex = 1; feeOutputIndex = 2;
+    const dummy = tx.inputs[0];
+    if (dummy.txid !== MARKETS_DUMMY_PLACEHOLDER_TXID
+        || dummy.vout !== MARKETS_DUMMY_PLACEHOLDER_VOUT) {
+      throw new Error('PSBT_DUMMY_PLACEHOLDER_MISMATCH');
+    }
+  } else if (tx.inputs.length === 1 && tx.outputs.length === 2) {
+    model = 'legacy-1input';
+    assetInputIndex = 0; sellerOutputIndex = 0; feeOutputIndex = 1;
+  } else {
+    throw new Error('PSBT_BAD_LISTING_SHAPE');
+  }
+  const inputMaps = tx.inputs.map(() => parsePsbtMap(r));
+  const outputMaps = tx.outputs.map(() => parsePsbtMap(r));
   if (!r.done) throw new Error('PSBT_TRAILING_BYTES');
+  if (model === 'wallet-dummy-template' && inputMaps[0].size !== 0) {
+    // The placeholder carries no witness UTXO / signature: the
+    // buyer replaces it wholesale. A signed dummy is not the
+    // wallet template.
+    throw new Error('PSBT_DUMMY_PLACEHOLDER_NOT_EMPTY');
+  }
+  const inputMap = inputMaps[assetInputIndex];
   for (const id of inputMap.keys()) {
     // witnessUtxo, sighashType, tapKeySig, tapInternalKey only.
     if (!['01', '03', '13', '17'].includes(id)) {
@@ -268,14 +318,20 @@ export function parseListingPsbt(buf) {
       && sighashEntry.value.readUInt32LE(0) !== MARKETS_SIGHASH) {
     throw new Error('PSBT_SIGHASH_MUST_BE_SINGLE_ANYONECANPAY');
   }
+  const tapInternalKey = inputMap.get('17');
+  if (tapInternalKey && tapInternalKey.value.length !== 32) {
+    throw new Error('PSBT_BAD_TAP_INTERNAL_KEY');
+  }
   const tapKeySig = inputMap.get('13');
   if (!tapKeySig) throw new Error('PSBT_NOT_SIGNED');
   if (tapKeySig.value.length !== 65
       || tapKeySig.value[64] !== MARKETS_SIGHASH) {
     throw new Error('PSBT_SIGHASH_MUST_BE_SINGLE_ANYONECANPAY');
   }
-  return { tx, witnessAmount, witnessScript,
-    signature: tapKeySig.value.subarray(0, 64) };
+  const signature = tapKeySig.value.subarray(0, 64);
+  return { tx, witnessAmount, witnessScript, signature,
+    sellerSigHex: hex(signature), model, assetInputIndex,
+    sellerOutputIndex, feeOutputIndex };
 }
 function parseUnsignedTx(buf) {
   const r = new Reader(buf);
@@ -335,6 +391,27 @@ export function marketsStore(storePath) {
       renameSync(tmp, storePath); // atomic on same filesystem
     },
   };
+}
+
+/* Wallet canonical cancel message (KATORDINALS signMarketPsbt
+ * cancel, packet v4): the ONLY message the wallet signs.
+ * sha256(utf8(message)) is the BIP340 msg32 under the seller
+ * tkat1p output key. Field order/format must match
+ * katordinals-wallet/extension/src/market-psbt.js
+ * marketCancelMessage byte-for-byte. */
+export function walletCancelMessage(listing, nonce, expiresAt) {
+  return [
+    'KATORDINALS MARKET CANCEL v1',
+    'chain:kat-testnet',
+    'seller:' + listing.sellerAddress,
+    'asset:' + listing.assetType + ':' + listing.assetId,
+    'outpoint:' + listing.outpoint.txid + ':' + listing.outpoint.vout,
+    'priceSat:' + listing.priceSat,
+    'marketFeeSat:' + listing.feeSat,
+    'listingId:' + listing.id,
+    'nonce:' + nonce,
+    'expiresAt:' + expiresAt,
+  ].join('\n');
 }
 
 const INSCRIPTION_ID_RE = /^[0-9a-f]{64}i\d{1,6}$/;
@@ -529,10 +606,15 @@ export function createMarkets({ indexer, feeRecipient, storePath,
     catch (e) { return fail(req, res, e === 'BODY_TOO_LARGE' ? 413 : 400, e); }
     if (!exactKeys(body,
       ['sellerAddress', 'assetType', 'assetId', 'runeAmount',
-       'priceSat', 'expiresAt', 'psbtBase64'],
+       'priceSat', 'expiresAt', 'psbtBase64', 'sellerSigHex'],
       ['sellerAddress', 'assetType', 'assetId', 'priceSat',
        'expiresAt', 'psbtBase64'])) {
       return fail(req, res, 400, 'BAD_LISTING_FIELDS');
+    }
+    if (body.sellerSigHex !== undefined
+        && (typeof body.sellerSigHex !== 'string'
+          || !/^[0-9a-f]{128}$/.test(body.sellerSigHex))) {
+      return fail(req, res, 400, 'BAD_SELLER_SIG');
     }
     const sellerProgram = decodeTkatTaproot(body.sellerAddress);
     if (!sellerProgram) return fail(req, res, 400, 'BAD_SELLER_ADDRESS');
@@ -569,38 +651,60 @@ export function createMarkets({ indexer, feeRecipient, storePath,
     if (tx.version !== 2 || tx.locktime !== 0) {
       return fail(req, res, 400, 'PSBT_BAD_VERSION_OR_LOCKTIME');
     }
-    const input = tx.inputs[0];
+    const input = tx.inputs[parsed.assetInputIndex];
     if (input.sequence !== 0xfffffffd && input.sequence !== 0xffffffff) {
       return fail(req, res, 400, 'PSBT_BAD_SEQUENCE');
+    }
+    if (body.sellerSigHex !== undefined
+        && body.sellerSigHex !== parsed.sellerSigHex) {
+      return fail(req, res, 400, 'PSBT_SELLER_SIG_MISMATCH');
     }
     const feeSat = marketsFeeSat(body.priceSat);
     const sellerScript = taprootScript(sellerProgram);
     const feeScript = taprootScript(feeProgram);
-    if (tx.outputs[0].amountSat !== body.priceSat
-        || !tx.outputs[0].scriptPubKey.equals(sellerScript)) {
+    const sellerOutput = tx.outputs[parsed.sellerOutputIndex];
+    if (sellerOutput.amountSat !== body.priceSat
+        || !sellerOutput.scriptPubKey.equals(sellerScript)) {
       return fail(req, res, 400, 'PSBT_SELLER_OUTPUT_MISMATCH');
     }
-    if (tx.outputs[1].amountSat !== feeSat
-        || !tx.outputs[1].scriptPubKey.equals(feeScript)) {
+    const feeOutput = tx.outputs[parsed.feeOutputIndex];
+    if (feeOutput.amountSat !== feeSat
+        || !feeOutput.scriptPubKey.equals(feeScript)) {
       return send(req, res, 400, { ok: false,
         error: 'PSBT_FEE_OUTPUT_MISMATCH', ...label(),
-        detail: 'output 1 must be ' + feeSat + ' sat (1.5% of price) to '
-          + feeRecipient });
+        detail: 'output ' + parsed.feeOutputIndex + ' must be ' + feeSat
+          + ' sat (ceil 1.5% of price) to ' + feeRecipient });
     }
     if (feeSat < DUST_SAT) return fail(req, res, 400, 'FEE_BELOW_DUST');
     let asset;
     try {
       asset = assetCheck(body, body.sellerAddress, input);
     } catch (code) { return fail(req, res, 400, code); }
+    if (parsed.model === 'wallet-dummy-template') {
+      // Output 0 is the asset postage returning to the seller in
+      // the template (buyer rewrites it to dummy+postage to
+      // themselves; 0x83 does not commit it). Exact amount =
+      // asset UTXO value, exact seller script — no shrinkage,
+      // no third-party asset output in the signed template.
+      const assetOutput = tx.outputs[0];
+      if (assetOutput.amountSat !== asset.utxo.valueSat
+          || !assetOutput.scriptPubKey.equals(sellerScript)) {
+        return fail(req, res, 400, 'PSBT_ASSET_OUTPUT_MISMATCH');
+      }
+    }
     if (parsed.witnessAmount !== asset.utxo.valueSat
         || !parsed.witnessScript.equals(sellerScript)) {
       return fail(req, res, 400, 'PSBT_WITNESS_UTXO_MISMATCH');
     }
+    // SINGLE commits the output at the asset input's index:
+    // output 1 (price) for the wallet template, output 0 for
+    // the legacy form. Verify the seller signature over
+    // exactly that pair.
     const sighash = tapSighashSingleAnyoneCanPay({
       version: tx.version, locktime: tx.locktime,
       outpointTxid: input.txid, vout: input.vout,
       amountSat: asset.utxo.valueSat, scriptPubKey: sellerScript,
-      sequence: input.sequence, output: tx.outputs[0] });
+      sequence: input.sequence, output: sellerOutput });
     if (!verifySchnorr(sellerProgram, sighash, parsed.signature)) {
       return fail(req, res, 400, 'PSBT_SELLER_SIGNATURE_INVALID');
     }
@@ -640,6 +744,7 @@ export function createMarkets({ indexer, feeRecipient, storePath,
       priceSat: body.priceSat, feeSat, feeRecipient,
       feeBps: MARKETS_FEE_BPS, sighashType: MARKETS_SIGHASH,
       psbtBase64: body.psbtBase64,
+      sellerSigHex: parsed.sellerSigHex, psbtModel: parsed.model,
       createdAt: new Date(now()).toISOString(),
       expiresAt: body.expiresAt,
     };
@@ -654,9 +759,18 @@ export function createMarkets({ indexer, feeRecipient, storePath,
     let body;
     try { body = await readJsonBody(req, 4096); }
     catch (e) { return fail(req, res, e === 'BODY_TOO_LARGE' ? 413 : 400, e); }
+    // Two proof forms, never mixed: wallet canonical message
+    // (nonce + expiresAt ms + message) or legacy issuedAt.
+    const walletForm = body.nonce !== undefined
+      || body.expiresAt !== undefined || body.message !== undefined;
     if (!exactKeys(body,
-      ['listingId', 'sellerAddress', 'issuedAt', 'signatureHex'],
-      ['listingId', 'sellerAddress', 'issuedAt', 'signatureHex'])) {
+      ['listingId', 'sellerAddress', 'issuedAt', 'signatureHex',
+       'message', 'nonce', 'expiresAt'],
+      ['listingId', 'sellerAddress', 'signatureHex'])
+        || (walletForm && (body.issuedAt !== undefined
+          || body.nonce === undefined || body.expiresAt === undefined
+          || body.message === undefined))
+        || (!walletForm && body.issuedAt === undefined)) {
       return fail(req, res, 400, 'BAD_CANCEL_FIELDS');
     }
     refresh();
@@ -668,10 +782,36 @@ export function createMarkets({ indexer, feeRecipient, storePath,
     if (body.sellerAddress !== listing.sellerAddress) {
       return fail(req, res, 403, 'NOT_LISTING_SELLER');
     }
-    const nowSec = Math.floor(now() / 1000);
-    if (!Number.isSafeInteger(body.issuedAt)
-        || Math.abs(nowSec - body.issuedAt) > 300) {
-      return fail(req, res, 400, 'CANCEL_PROOF_STALE');
+    let msg32;
+    if (walletForm) {
+      // Wallet packet expiry: ms epoch, fresh, <=10 min out
+      // (provider defaults to +5 min). Nonce shape mirrors the
+      // wallet packet barrier.
+      if (typeof body.nonce !== 'string'
+          || !/^[A-Za-z0-9_-]{16,128}$/.test(body.nonce)
+          || !Number.isSafeInteger(body.expiresAt)
+          || body.expiresAt <= now()
+          || body.expiresAt > now() + 10 * 60 * 1000) {
+        return fail(req, res, 400, 'CANCEL_PROOF_STALE');
+      }
+      // Rebuild the canonical message from the STORED listing:
+      // a portal-supplied message naming a different asset,
+      // outpoint, price, fee or listing can never verify.
+      const expected = walletCancelMessage(listing,
+        body.nonce, body.expiresAt);
+      if (body.message !== expected) {
+        return fail(req, res, 400, 'CANCEL_MESSAGE_MISMATCH');
+      }
+      msg32 = sha256(Buffer.from(expected, 'utf8'));
+    } else {
+      const nowSec = Math.floor(now() / 1000);
+      if (!Number.isSafeInteger(body.issuedAt)
+          || Math.abs(nowSec - body.issuedAt) > 300) {
+        return fail(req, res, 400, 'CANCEL_PROOF_STALE');
+      }
+      msg32 = sha256(Buffer.from(
+        'KAT-MARKETS-CANCEL:v1:' + listing.id + ':'
+        + listing.sellerAddress + ':' + body.issuedAt, 'utf8'));
     }
     if (typeof body.signatureHex !== 'string'
         || !/^[0-9a-f]{128}$/.test(body.signatureHex.toLowerCase())) {
@@ -682,9 +822,6 @@ export function createMarkets({ indexer, feeRecipient, storePath,
       return fail(req, res, 409, 'CANCEL_PROOF_REPLAYED');
     }
     const sellerProgram = decodeTkatTaproot(listing.sellerAddress);
-    const msg32 = sha256(Buffer.from(
-      'KAT-MARKETS-CANCEL:v1:' + listing.id + ':'
-      + listing.sellerAddress + ':' + body.issuedAt, 'utf8'));
     if (!sellerProgram || !verifySchnorr(sellerProgram, msg32,
         Buffer.from(body.signatureHex, 'hex'))) {
       return fail(req, res, 403, 'CANCEL_SIGNATURE_INVALID');

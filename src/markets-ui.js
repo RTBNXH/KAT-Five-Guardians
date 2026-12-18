@@ -1,6 +1,28 @@
 (function(){"use strict";
-var FEE_BPS=150,MIN_PRICE_SAT=22000;
-function feeSat(p){return Math.ceil(p*FEE_BPS/10000);}
+/* KAT Markets portal UI (testnet only), reconciled 2026-12-18
+ * with the KATORDINALS wallet signMarketPsbt packet v4 and the
+ * gateway src/markets.js dummy-template contract:
+ *  list   seller signs asset input 1 (0x83) over dummy-template
+ *         inputs [dummy-placeholder, asset], outputs [asset
+ *         postage to seller, price to seller, ceil(1.5%) fee to
+ *         the pinned recipient]; portal POSTs /markets/list
+ *         with signedPsbtBase64 + sellerSigHex.
+ *  buy    portal builds the completed sale (buyer dummy input
+ *         0, seller asset input 1, buyer payment inputs 2..;
+ *         outputs asset dummy+postage to buyer, price, fee,
+ *         runestone for runes, change), wallet verifies the
+ *         stored sellerSigHex and signs buyer inputs; portal
+ *         broadcasts the returned txHex via /api/tx/broadcast.
+ *  cancel wallet BIP340 canonical-message proof; portal POSTs
+ *         /markets/cancel {message, nonce, expiresAt,
+ *         signatureHex} and the gateway rebuilds the message
+ *         from the stored listing before verifying.
+ * Nothing is signed without the wallet popup; nothing is
+ * broadcast except a wallet-signed buy txHex; every failure
+ * says exactly what did not happen. */
+var FEE_RECIPIENT="tkat1p7tcc4f0hgaxnta4c2lhmp44azwjerzcu9cnmzyxu0cmedwgcv7qqsmnajj";
+var MIN_PRICE_SAT=22000,DUST=330;
+function feeSat(p){return Number((BigInt(p)*3n+199n)/200n);}
 function breakdown(p){var f=feeSat(p);return{priceSat:p,feeSat:f,totalSat:p+f};}
 function kat(sat){return (sat/1e8).toFixed(8).replace(/0+$/,"").replace(/\.$/,".0")+" KAT";}
 function el(id){return document.getElementById(id);}
@@ -9,21 +31,170 @@ var u=new URL(KAT_GATEWAY);if(u.protocol!=="https:")return null;
 return KAT_GATEWAY.replace(/\/$/,"");}catch(e){return null;}}
 function provider(){var p=window.cat||window.katordinals;
 return p&&p.isKatordinalsWallet===true&&typeof p.request==="function"?p:null;}
+function marketSigner(){var p=provider();
+return p&&typeof p.signMarketPsbt==="function"?p:null;}
 function out(m){var o=el("kmkt-out");if(o)o.textContent=m;}
 function status(m){var o=el("kmkt-status");if(o)o.textContent=m;}
-var GAP="NOT_AVAILABLE — exact wallet gap: window.cat signPsbt exists, but its packet barrier accepts only FORGE v2 (etch/mint/inscribe, sighash DEFAULT/ALL), plain-transfer v3 (protected inputs refused), and legacy v1 (simulated signatures). Markets need the seller asset input signed SIGHASH_SINGLE|ANYONECANPAY (0x83) for POST /markets/list, buyer inputs signed over the completed sale tx, and a BIP340 message signature for POST /markets/cancel — 0x83 is rejected (PSBT_SIGHASH_NOT_ALLOWED) and signMessage is locked (KAT_SIGN_MESSAGE_LOCKED). Nothing was signed, listed, bought, cancelled, or broadcast. Unblocks when the wallet ships a market packet (0x83 listing + buy completion + cancel proof) with popup approval showing price/fee/asset.";
-function req(method,path,body){var g=gateway();if(!g)return Promise.reject(new Error("GATEWAY_UNAVAILABLE"));
+var NO_WALLET="WALLET_UNAVAILABLE — connect the KATORDINALS extension (window.cat) with signMarketPsbt first. Nothing was signed, listed, bought, cancelled, or broadcast.";
+function req(method,path,body){var g=gateway();if(!g)return Promise.reject(new Error("GATEWAY_UNAVAILABLE — no https KAT gateway configured; nothing was signed or sent."));
 return fetch(g+path,{method:method,headers:body?{"Content-Type":"application/json"}:{},
 body:body?JSON.stringify(body):undefined,signal:AbortSignal.timeout(12000),
 credentials:"omit",cache:"no-store",referrerPolicy:"no-referrer"})
 .then(function(r){return r.json().catch(function(){return null;})
 .then(function(d){return{status:r.status,data:d};});});}
-function account(){var p=provider();if(!p)return Promise.reject(new Error("WALLET_UNAVAILABLE — connect the KATORDINALS extension (window.cat) first. "+GAP));
+function getJson(path){return req("GET",path).then(function(r){
+if(r.status!==200||!r.data||r.data.ok===false)throw new Error("gateway "+path+" answered HTTP "+r.status+
+(r.data&&r.data.error?" ("+r.data.error+")":"")+" — data UNKNOWN, nothing invented, nothing signed.");
+return r.data;});}
+function account(){var p=marketSigner();if(!p)return Promise.reject(new Error(NO_WALLET));
 return p.getAccounts().then(function(a){if(a&&a[0])return a[0];
 return p.requestAccounts(["kat:testnet"]).then(function(b){
-if(b&&b[0])return b[0];throw new Error("WALLET_UNAVAILABLE — no tkat1 account returned.");});});}
-function marketSigner(){var p=provider();
-return p&&typeof p.signMarketPsbt==="function"?p:null;}
+if(b&&b[0])return b[0];throw new Error("WALLET_UNAVAILABLE — no tkat1 account returned. Nothing signed.");});});}
+function nonce(){var b=new Uint8Array(16);crypto.getRandomValues(b);
+return Array.prototype.map.call(b,function(x){return x.toString(16).padStart(2,"0");}).join("");}
+function isUtxo(u){return u&&/^[0-9a-f]{64}$/.test(u.txid||"")&&Number.isInteger(u.vout)&&u.vout>=0
+&&Number.isSafeInteger(u.valueSat)&&u.valueSat>0;}
+function spendable(u){return isUtxo(u)&&!u.protected&&u.spendable!==false
+&&(!u.coinbase||(u.confirmations||0)>100);}
+function addressView(addr){return getJson("/address/"+encodeURIComponent(addr));}
+/* Resolve the seller's asset UTXO from the gateway indexer:
+ * inscription location + owning UTXO value, or the single rune
+ * outpoint carrying exactly that rune (whole-outpoint listing,
+ * matching the gateway rule). Fails honest, never guesses. */
+function resolveAsset(type,id,addr,view){
+var utxos=(view.utxos||[]).filter(isUtxo);
+function utxoAt(txid,vout){for(var i=0;i<utxos.length;i++)
+if(utxos[i].txid===txid&&utxos[i].vout===vout)return utxos[i];return null;}
+if(type==="inscription"){
+if(!/^[0-9a-f]{64}i\d{1,6}$/.test(id))throw new Error("Bad inscription id — expected <64hex>i<n>. Nothing signed.");
+var insc=null;(view.inscriptions||[]).forEach(function(x){if(x.id===id)insc=x;});
+if(!insc||!insc.location)throw new Error("Inscription "+id+" is not in your connected wallet per the gateway indexer (owner/location UNKNOWN or not yours). Nothing signed.");
+var u=utxoAt(insc.location.txid,insc.location.vout);
+if(!u)throw new Error("Inscription UTXO "+insc.location.txid+":"+insc.location.vout+" not in the gateway UTXO list for your address (truncated or spent). Nothing signed.");
+if(u.valueSat<DUST)throw new Error("Inscription postage "+u.valueSat+" sat is below the 330 sat wallet minimum. Nothing signed.");
+return{kind:"inscription",id:id,txid:u.txid,vout:u.vout,amountSat:u.valueSat};}
+if(!/^\d{1,10}:\d{1,6}$/.test(id))throw new Error("Bad rune id — expected <block>:<tx>. Nothing signed.");
+var hits=[];
+(view.runeOutpoints||[]).forEach(function(o){var bals=o.balances||[];
+if(bals.length===1&&bals[0].id===id)hits.push({o:o,amount:String(bals[0].amount)});});
+if(hits.length!==1)throw new Error("Rune "+id+": gateway shows "+hits.length+" whole-outpoint balance(s) for your address; listing needs exactly one outpoint carrying only this rune. Nothing signed.");
+var ru=utxoAt(hits[0].o.txid,hits[0].o.vout);
+if(!ru)throw new Error("Rune UTXO "+hits[0].o.txid+":"+hits[0].o.vout+" not in the gateway UTXO list for your address. Nothing signed.");
+if(ru.valueSat<DUST)throw new Error("Rune postage "+ru.valueSat+" sat is below the 330 sat wallet minimum. Nothing signed.");
+return{kind:"rune",id:id,runeId:id,runeAmount:hits[0].amount,txid:ru.txid,vout:ru.vout,amountSat:ru.valueSat};}
+function cleanInput(i){Object.keys(i).forEach(function(k){
+if(i[k]===undefined)delete i[k];});return i;}
+function assetFromListing(l){
+if(!l||!l.outpoint||!/^[0-9a-f]{64}$/.test(l.outpoint.txid||"")
+||!Number.isInteger(l.outpoint.vout)||!Number.isSafeInteger(l.assetValueSat))
+throw new Error("Listing carries no usable asset outpoint/postage (UNKNOWN) — buy refused, nothing signed.");
+if(l.assetType==="inscription")return{kind:"inscription",id:l.assetId,
+txid:l.outpoint.txid,vout:l.outpoint.vout,amountSat:l.assetValueSat};
+if(l.assetType==="rune"&&l.runeAmount)return{kind:"rune",id:l.assetId,
+runeId:l.assetId,runeAmount:String(l.runeAmount),
+txid:l.outpoint.txid,vout:l.outpoint.vout,amountSat:l.assetValueSat};
+throw new Error("Listing asset type/amount UNKNOWN — buy refused, nothing signed.");}
+function buildListParams(asset,seller,priceSat,listingExpiresAt){
+var f=feeSat(priceSat);
+return{action:"list",asset:asset,seller:seller,priceSat:priceSat,
+marketFeeSat:f,listingExpiresAt:listingExpiresAt,
+psbt:{sighashType:0x83,feeSat:0,inputs:[
+{role:"dummy-placeholder",txid:"0".repeat(64),vout:4294967295,amountSat:0},
+{role:"asset",txid:asset.txid,vout:asset.vout,amountSat:asset.amountSat,
+address:seller,sighashType:0x83,
+inscribed:asset.kind==="inscription"?true:undefined,
+locked:asset.kind==="rune"?true:undefined}].map(cleanInput),
+outputs:[
+{role:"asset",address:seller,amountSat:asset.amountSat},
+{role:"seller-payment",address:seller,amountSat:priceSat},
+{role:"market-fee",address:FEE_RECIPIENT,amountSat:f}]}};}
+/* Canonical runestone for a rune sale: pointer 0 + one edict
+ * moving the full rune amount to output 0 (asset to buyer).
+ * Byte-identical to the wallet encoder (forge-runes.js). */
+function leb(n){var out=[];n=BigInt(n);do{var b=Number(n&127n);n>>=7n;
+if(n>0n)b|=128;out.push(b);}while(n>0n);return out;}
+function runestoneHex(runeId,runeAmount){
+var m=/^(\d+):(\d+)$/.exec(runeId||"");
+if(!m)throw new Error("Bad rune id for runestone: "+runeId);
+var ints=[22n,0n,0n,BigInt(m[1]),BigInt(m[2]),BigInt(runeAmount),0n];
+var payload=[];ints.forEach(function(n){payload.push.apply(payload,leb(n));});
+var push=payload.length<76?[payload.length]
+:payload.length<=255?[0x4c,payload.length]
+:[0x4d,payload.length&255,payload.length>>8];
+return [0x6a,0x5d].concat(push,payload)
+.map(function(b){return b.toString(16).padStart(2,"0");}).join("");}
+/* Exact vsize of the completed sale, mirroring the wallet
+ * marketKeyPathVsize: P2TR inputs, one Schnorr witness each
+ * (+1 sighash byte on the seller 0x83 input), P2TR outputs,
+ * optional runestone OP_RETURN. Network fee = ceil(vsize*rate)
+ * exactly — the wallet rejects any other feeSat. */
+function marketVsize(inputs,outputs){
+function vl(n){return n<0xfd?1:n<=0xffff?3:5;}
+var nonWit=4+vl(inputs.length)+inputs.length*41+vl(outputs.length)+4;
+outputs.forEach(function(o){var sl=o.role==="opreturn"?o.dataHex.length/2:34;
+nonWit+=8+vl(sl)+sl;});
+var wit=2;inputs.forEach(function(i){wit+=1+1+64+(i.sighashType?1:0);});
+return Math.ceil((nonWit*4+wit)/4);}
+/* Buyer coin selection: smallest spendable UTXO >=330 sat as
+ * the dummy (its sats return inside the asset output), then
+ * largest-first payment inputs until price+fee+network fee is
+ * covered with >=330 change, or exactly covered with no
+ * change. Protected (inscription/rune) and immature coinbase
+ * UTXOs are never selected. */
+function buildBuyParams(l,buyer,utxos,feeRate){
+var asset=assetFromListing(l);
+if(!Number.isSafeInteger(l.priceSat)||l.priceSat<MIN_PRICE_SAT)
+throw new Error("Listing price UNKNOWN or below minimum — buy refused, nothing signed.");
+if(!/^[0-9a-f]{128}$/.test(l.sellerSigHex||""))
+throw new Error("Listing carries no sellerSigHex (pre-reconciliation listing) — buy refused; seller must cancel and re-list. Nothing signed.");
+if(buyer===l.sellerAddress)throw new Error("You are the seller — self-buy refused. Cancel the listing instead. Nothing signed.");
+var f=feeSat(l.priceSat);
+if(Number.isSafeInteger(l.feeSat)&&l.feeSat!==f)
+throw new Error("Listing feeSat "+l.feeSat+" != ceil(1.5% price) "+f+" — buy refused, nothing signed.");
+var pool=(utxos||[]).filter(spendable)
+.sort(function(a,b){return a.valueSat-b.valueSat;});
+var dummy=null,payPool=[];
+pool.forEach(function(u){if(!dummy&&u.valueSat>=DUST)dummy=u;else payPool.push(u);});
+if(!dummy)throw new Error("No spendable dummy UTXO >=330 sat in your wallet (protected/immature excluded). Nothing signed.");
+payPool.sort(function(a,b){return b.valueSat-a.valueSat;});
+var tail=asset.kind==="rune"
+?[{role:"opreturn",amountSat:0,dataHex:runestoneHex(asset.runeId,asset.runeAmount)}]:[];
+var baseOutputs=[
+{role:"asset",address:buyer,amountSat:dummy.valueSat+asset.amountSat},
+{role:"seller-payment",address:l.sellerAddress,amountSat:l.priceSat},
+{role:"market-fee",address:FEE_RECIPIENT,amountSat:f}].concat(tail);
+function inputsWith(pay){return[
+{role:"dummy",txid:dummy.txid,vout:dummy.vout,amountSat:dummy.valueSat,address:buyer},
+{role:"asset",txid:asset.txid,vout:asset.vout,amountSat:asset.amountSat,
+address:l.sellerAddress,sighashType:0x83,
+inscribed:asset.kind==="inscription"?true:undefined,
+locked:asset.kind==="rune"?true:undefined}].map(cleanInput).concat(pay.map(function(u){
+return{role:"payment",txid:u.txid,vout:u.vout,amountSat:u.valueSat,address:buyer};}));}
+var pay=[],inSum=dummy.valueSat+asset.amountSat,chosen=null;
+for(var i=0;i<payPool.length&&!chosen;i++){
+pay.push(payPool[i]);inSum+=payPool[i].valueSat;
+var outSum=baseOutputs.reduce(function(s,o){return s+o.amountSat;},0);
+var inputs=inputsWith(pay);
+var feeCh=Math.ceil(marketVsize(inputs,
+baseOutputs.concat([{role:"change"}]))*feeRate-1e-9);
+var change=inSum-outSum-feeCh;
+if(change>=DUST)chosen={inputs:inputs,feeSat:feeCh,
+outputs:baseOutputs.concat([{role:"change",address:buyer,amountSat:change}])};
+else{var feeNc=Math.ceil(marketVsize(inputs,baseOutputs)*feeRate-1e-9);
+if(inSum-outSum-feeNc===0)chosen={inputs:inputs,feeSat:feeNc,outputs:baseOutputs};}}
+if(!chosen)throw new Error("Insufficient spendable testnet KAT: need price "+kat(l.priceSat)
++" + 1.5% fee "+kat(f)+" + network fee at "+feeRate+" sat/vB (dummy "+dummy.valueSat
++" sat returns in the asset output; protected UTXOs excluded). Nothing signed.");
+return{action:"buy",asset:asset,seller:l.sellerAddress,buyer:buyer,
+priceSat:l.priceSat,marketFeeSat:f,
+listingExpiresAt:l.expiresAt*1000,listingId:l.id,
+sellerSigHex:l.sellerSigHex,feeRateSatPerVb:feeRate,
+psbt:{sighashType:0,feeSat:chosen.feeSat,inputs:chosen.inputs,outputs:chosen.outputs}};}
+function buildCancelParams(l,seller,nonceValue,expiresAt){
+var asset=assetFromListing(l);
+return{action:"cancel",asset:asset,seller:seller,priceSat:l.priceSat,
+marketFeeSat:feeSat(l.priceSat),listingId:l.id,
+nonce:nonceValue,expiresAt:expiresAt};}
 function render(listings){var box=el("kmkt-list");if(!box)return;
 while(box.firstChild)box.removeChild(box.firstChild);
 if(!listings.length){var e=document.createElement("p");e.className="kmkt-empty";
@@ -31,14 +202,16 @@ e.textContent="No active listings on KAT testnet right now. Empty means empty �
 box.appendChild(e);return;}
 listings.forEach(function(l){var card=document.createElement("div");card.className="kmkt-card";
 var t=document.createElement("b");
-t.textContent=String(l.assetType||"asset")+" · "+String(l.assetId||l.inscriptionId||l.id||l.listingId||"UNKNOWN asset");
+t.textContent=String(l.assetType||"asset")+" · "+String(l.assetId||"UNKNOWN asset")
++(l.assetType==="rune"&&l.runeAmount?" · amount "+l.runeAmount+" (raw units)":"");
 card.appendChild(t);var lines=document.createElement("div");lines.className="kmkt-lines";
 if(!Number.isSafeInteger(l.priceSat)){lines.textContent="Price: UNKNOWN — gateway listing carried no priceSat.";}
 else{var b=breakdown(l.priceSat);
 lines.textContent="Price: "+kat(b.priceSat)+" · Marketplace fee (1.5% buyer side): "+kat(Number.isSafeInteger(l.feeSat)?l.feeSat:b.feeSat)+
 " · Total before network fee: "+kat(b.totalSat)+" · Seller: "+String(l.sellerAddress||"UNKNOWN")+
 " · Status: "+String(l.status||"UNKNOWN")+(l.expiresAt?" · Expires: "+new Date(l.expiresAt*1000).toISOString():"")+
-" · Seller PSBT: "+(l.psbtBase64?"present":"MISSING")+" · KAT testnet — coins have no value.";}
+" · Seller signature: "+(l.sellerSigHex?"present":"MISSING (pre-reconciliation listing — buy refused)")+
+" · KAT testnet — coins have no value.";}
 card.appendChild(lines);var row=document.createElement("div");row.className="kmkt-row";
 var buy=document.createElement("button");buy.type="button";buy.className="btn hot";buy.textContent="Buy (testnet)";
 buy.addEventListener("click",function(){buyListing(l);});row.appendChild(buy);
@@ -53,27 +226,40 @@ if(r.status!==200||!r.data||r.data.ok===false){status("UNKNOWN — gateway /mark
 var listings=Array.isArray(r.data)?r.data:(r.data.listings||[]);
 status("Live from gateway /markets/listings — "+listings.length+" active listing(s). KAT testnet only; testnet coins have no value.");
 render(listings);}).catch(function(e){status("UNKNOWN — could not reach gateway /markets/listings ("+(e.message||e)+"). Listings UNKNOWN, nothing invented.");render([]);});}
-function buyListing(l){if(!Number.isSafeInteger(l.priceSat)){out("Buy refused: listing price UNKNOWN.");return;}
+function buyListing(l){
+var p=marketSigner();if(!p){out(NO_WALLET);return;}
+if(!Number.isSafeInteger(l.priceSat)){out("Buy refused: listing price UNKNOWN. Nothing signed.");return;}
 var b=breakdown(l.priceSat);
 out("Buy breakdown — price "+kat(b.priceSat)+" + 1.5% marketplace fee "+kat(b.feeSat)+" = "+kat(b.totalSat)+
-" before network fee. Completing the sale PSBT (dummy pair prepended so the seller asset input/output pair lands at index 1, fee + change appended), wallet signs buyer inputs, broadcast via gateway /api/tx/broadcast.");
-var p=marketSigner();if(!p){out(outText()+GAP);return;}
-account().then(function(addr){return p.signMarketPsbt({action:"buy",listingId:l.listingId||l.id,
-psbtBase64:l.psbtBase64,priceSat:b.priceSat,feeSat:b.feeSat,buyerAddress:addr});})
+" + network fee. Building the completed sale (your dummy + payment inputs, seller asset input 1), wallet verifies the seller signature and asks your approval, then broadcast via gateway /api/tx/broadcast.");
+account().then(function(addr){
+return Promise.all([addressView(addr),getJson("/status")]).then(function(rs){
+var st=rs[1]||{};
+var rate=(typeof st.feeRateSatPerVb==="number"&&st.feeRateSatPerVb>0)?st.feeRateSatPerVb:1;
+var params=buildBuyParams(l,addr,rs[0].utxos,rate);
+out("Approve in your wallet: price "+kat(b.priceSat)+" + fee "+kat(b.feeSat)
++" + network fee "+params.psbt.feeSat+" sat at "+rate+" sat/vB. Nothing broadcast until you approve.");
+return p.signMarketPsbt(params);});})
 .then(function(signed){if(!signed||!signed.txHex)throw new Error("Wallet returned no signed txHex; nothing broadcast.");
 return req("POST","/api/tx/broadcast",{txHex:signed.txHex});})
-.then(function(r){if(r.status!==200||!r.data||r.data.ok===false)throw new Error("Broadcast refused: HTTP "+r.status+" "+((r.data&&r.data.error)||"UNKNOWN"));
+.then(function(r){if(r.status!==200||!r.data||r.data.ok===false)
+throw new Error("Broadcast refused: HTTP "+r.status+" "+((r.data&&r.data.error)||"UNKNOWN")+" — sale NOT broadcast; listing unchanged.");
 out("Broadcast on KAT testnet. Txid: "+String(r.data.txid||"UNKNOWN")+" — sale/fee verified only when the indexer reads it back.");load();})
 .catch(function(e){out(String(e.message||e));});}
-function outText(){var o=el("kmkt-out");return o?o.textContent+" ":"";}
-function cancelListing(l){var id=l.listingId||l.id;
-out("Cancel listing "+String(id)+" needs a seller BIP340 signature over the gateway cancel message via POST /markets/cancel.");
-var p=marketSigner();if(!p){out(outText()+GAP);return;}
-var issuedAt=Math.floor(Date.now()/1000);
-account().then(function(addr){return p.signMarketPsbt({action:"cancel",listingId:id,sellerAddress:addr,issuedAt:issuedAt})
-.then(function(s){return req("POST","/markets/cancel",{listingId:id,sellerAddress:addr,issuedAt:issuedAt,signatureHex:s.signatureHex});});})
-.then(function(r){if(r.status!==200||!r.data||r.data.ok===false)throw new Error("Cancel refused by gateway: HTTP "+r.status+" "+((r.data&&r.data.error)||"UNKNOWN")+". Listing unchanged.");
-out("Gateway confirmed cancel for listing "+String(id)+".");load();})
+function cancelListing(l){
+var p=marketSigner();if(!p){out(NO_WALLET);return;}
+out("Cancel listing "+String(l.id)+" — wallet asks your approval to sign the canonical cancel proof; gateway verifies it against the stored listing. No tx, no fee.");
+var n=nonce(),expiresAt=Date.now()+300000;
+account().then(function(addr){
+if(addr!==l.sellerAddress)throw new Error("Connected wallet "+addr+" is not the listing seller "+l.sellerAddress+" — cancel refused, nothing signed.");
+return p.signMarketPsbt(buildCancelParams(l,addr,n,expiresAt))
+.then(function(s){if(!s||!s.signatureHex||!s.message)
+throw new Error("Wallet returned no cancel proof; listing unchanged.");
+return req("POST","/markets/cancel",{listingId:l.id,sellerAddress:addr,
+message:s.message,nonce:n,expiresAt:expiresAt,signatureHex:s.signatureHex});});})
+.then(function(r){if(r.status!==200||!r.data||r.data.ok===false)
+throw new Error("Cancel refused by gateway: HTTP "+r.status+" "+((r.data&&r.data.error)||"UNKNOWN")+". Listing unchanged.");
+out("Gateway confirmed cancel for listing "+String(l.id)+".");load();})
 .catch(function(e){out(String(e.message||e));});}
 function listAsset(){var id=(el("kmkt-asset").value||"").trim();
 var type=el("kmkt-type").value;var katVal=parseFloat(el("kmkt-price").value);
@@ -83,18 +269,25 @@ if(!isFinite(katVal)||katVal<=0){out("Enter a price in KAT greater than 0.");ret
 var priceSat=Math.round(katVal*1e8);
 if(priceSat<MIN_PRICE_SAT){out("Price below gateway minimum "+kat(MIN_PRICE_SAT)+" (fee output must clear dust). Nothing listed.");return;}
 if(!isFinite(days)||days<1||days>30){out("Expiry must be 1–30 days.");return;}
+var p=marketSigner();if(!p){out(NO_WALLET);return;}
 var b=breakdown(priceSat);
 out("List breakdown — "+type+" "+id+" at "+kat(b.priceSat)+"; buyer pays +1.5% fee "+kat(b.feeSat)+" = "+kat(b.totalSat)+
-" before network fee; listing/delisting free; expires in "+days+" day(s). POST /markets/list needs your seller-signed 0x83 PSBT.");
-var p=marketSigner();if(!p){out(outText()+GAP);return;}
-var expiresAt=Math.floor(Date.now()/1000)+Math.round(days*86400);
-account().then(function(addr){return p.signMarketPsbt({action:"list",assetType:type,assetId:id,
-priceSat:priceSat,feeSat:b.feeSat,sellerAddress:addr,expiresAt:expiresAt})
-.then(function(s){if(!s||!s.psbtBase64)throw new Error("Wallet returned no signed listing PSBT; nothing listed.");
-return req("POST","/markets/list",{sellerAddress:addr,assetType:type,assetId:id,priceSat:priceSat,expiresAt:expiresAt,psbtBase64:s.psbtBase64});});})
+" before network fee; listing/delisting free; expires in "+days+" day(s). Checking ownership on the gateway indexer, then wallet approval.");
+var expiresAtSec=Math.floor(Date.now()/1000)+Math.round(days*86400);
+account().then(function(addr){
+return addressView(addr).then(function(view){
+var asset=resolveAsset(type,id,addr,view);
+return p.signMarketPsbt(buildListParams(asset,addr,priceSat,expiresAtSec*1000))
+.then(function(s){if(!s||!s.signedPsbtBase64||!s.sellerSigHex)
+throw new Error("Wallet returned no signed listing PSBT/sellerSigHex; nothing listed.");
+return req("POST","/markets/list",{sellerAddress:addr,assetType:type,assetId:id,
+runeAmount:type==="rune"?asset.runeAmount:undefined,
+priceSat:priceSat,expiresAt:expiresAtSec,
+psbtBase64:s.signedPsbtBase64,sellerSigHex:s.sellerSigHex});});});})
 .then(function(r){if((r.status!==200&&r.status!==201)||!r.data||r.data.ok===false)
-throw new Error("Listing refused by gateway: HTTP "+r.status+" "+((r.data&&r.data.error)||"UNKNOWN"));
-out("Listed on KAT testnet. Listing id: "+String((r.data.listing&&(r.data.listing.listingId||r.data.listing.id))||r.data.listingId||"UNKNOWN"));load();})
+throw new Error("Listing refused by gateway: HTTP "+r.status+" "+((r.data&&r.data.error)||"UNKNOWN")+". Nothing listed.");
+out("Listed on KAT testnet. Listing id: "+String((r.data.listing&&r.data.listing.id)||"UNKNOWN")
++" — seller signature stored; buyers complete through their wallet.");load();})
 .catch(function(e){out(String(e.message||e));});}
 function preview(){var v=parseFloat(el("kmkt-price").value);var p=el("kmkt-preview");if(!p)return;
 if(!isFinite(v)||v<=0){p.textContent="Price + 1.5% buyer fee breakdown appears here.";return;}
@@ -103,8 +296,13 @@ p.textContent="Buyer pays: price "+kat(b.priceSat)+" + 1.5% marketplace fee "+ka
 function init(){var r=el("kmkt-refresh");if(r)r.addEventListener("click",load);
 var lb=el("kmkt-list-btn");if(lb)lb.addEventListener("click",listAsset);
 var pr=el("kmkt-price");if(pr)pr.addEventListener("input",preview);
-var note=el("kmkt-gap");if(note)note.textContent=GAP;
+var note=el("kmkt-gap");if(note)note.textContent=
+"List/buy/cancel sign through your KATORDINALS wallet (window.cat signMarketPsbt, testnet only) with popup approval showing asset, price and 1.5% fee. The seller signature commits only the price output while the asset UTXO is unspent; listing expiry is portal policy.";
 load();}
-window.__katMarkets={feeSat:feeSat,breakdown:breakdown,load:load,gap:GAP,marketSigner:marketSigner,account:account};
+window.__katMarkets={feeSat:feeSat,breakdown:breakdown,load:load,
+marketSigner:marketSigner,account:account,buildListParams:buildListParams,
+buildBuyParams:buildBuyParams,buildCancelParams:buildCancelParams,
+resolveAsset:resolveAsset,runestoneHex:runestoneHex,marketVsize:marketVsize,
+FEE_RECIPIENT:FEE_RECIPIENT};
 if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",init);else init();
 })();

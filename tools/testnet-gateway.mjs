@@ -88,8 +88,15 @@
  *                     exact https portal Origin required, JSON
  *                     only, chain=test verified before relay
  *  GET  /markets/listings, GET /markets/trades (read Origin gate)
- *  POST /markets/list {seller-signed PSBT, 0x83, 1.5% fee output}
- *  POST /markets/cancel {seller BIP340 signature proof}
+ *  POST /markets/list {sellerAddress, assetType, assetId,
+ *       runeAmount?, priceSat, expiresAt, psbtBase64,
+ *       sellerSigHex?} — wallet dummy-template PSBT (asset
+ *       input 1 signed 0x83 over price output 1, fee output 2
+ *       exact ceil(1.5%)); legacy 1-input form also accepted.
+ *       Listing stores sellerSigHex + psbtModel for buyers.
+ *  POST /markets/cancel {listingId, sellerAddress, message,
+ *       nonce, expiresAt, signatureHex} wallet canonical
+ *       BIP340 proof (legacy issuedAt form also accepted)
  *                     markets writes: exact-Origin like broadcast,
  *                     chain=test + indexer synced, rate-limited;
  *                     sale detection via indexer (src/markets.js)

@@ -10,6 +10,7 @@ import { join } from 'node:path';
 import {
   createMarkets, marketsFeeSat, decodeTkatTaproot,
   tapSighashSingleAnyoneCanPay, MARKETS_FEE_RECIPIENT_DEFAULT,
+  walletCancelMessage,
 } from '../src/markets.js';
 import { createGateway, parseOrigins } from './testnet-gateway.mjs';
 
@@ -139,6 +140,52 @@ function buildPsbt({ wallet = seller, outpointTxid = ASSET_TXID, vout = 0,
   ]);
   return psbt.toString('base64');
 }
+/* Wallet dummy-template listing PSBT (signMarketPsbt list):
+ * inputs [0]=dummy placeholder 00..0:4294967295 (empty map),
+ * [1]=asset (witnessUtxo/sighash/tapInternalKey/tapKeySig);
+ * outputs [0]=postage to seller, [1]=price to seller (the
+ * 0x83-committed output), [2]=ceil(1.5%) fee to recipient. */
+function buildWalletPsbt({ wallet = seller, outpointTxid = ASSET_TXID,
+    vout = 0, assetValueSat = 330, priceSat = 100000000,
+    feeSat = marketsFeeSat(priceSat), feeTo = feeScript,
+    postageSat = assetValueSat, postageTo = null,
+    dummyTxid = '00'.repeat(32), dummyVout = 4294967295,
+    dummyMap = Buffer.from([0]), signWith = null,
+    signOutputIndex = 1 } = {}) {
+  const outputs = [
+    { amountSat: postageSat, scriptPubKey: postageTo || scriptOf(wallet) },
+    { amountSat: priceSat, scriptPubKey: scriptOf(wallet) },
+    { amountSat: feeSat, scriptPubKey: feeTo },
+  ];
+  const unsignedTx = Buffer.concat([
+    u32(2), Buffer.from([2]),
+    Buffer.from(dummyTxid, 'hex').reverse(), u32(dummyVout),
+    Buffer.from([0]), u32(0xfffffffd),
+    Buffer.from(outpointTxid, 'hex').reverse(), u32(vout),
+    Buffer.from([0]), u32(0xfffffffd),
+    Buffer.from([3]),
+    ...outputs.map((o) => Buffer.concat([u64(o.amountSat), vb(o.scriptPubKey)])),
+    u32(0),
+  ]);
+  const sighash = tapSighashSingleAnyoneCanPay({
+    version: 2, locktime: 0, outpointTxid, vout,
+    amountSat: assetValueSat, scriptPubKey: scriptOf(wallet),
+    sequence: 0xfffffffd, output: outputs[signOutputIndex] });
+  const sig = (signWith || wallet).sign(sighash);
+  const psbt = Buffer.concat([
+    Buffer.from('70736274ff', 'hex'),
+    kv(0x00, unsignedTx), Buffer.from([0]),
+    dummyMap,
+    kv(0x01, Buffer.concat([u64(assetValueSat), vb(scriptOf(wallet))])),
+    kv(0x03, u32(0x83)),
+    kv(0x17, wallet.program),
+    kv(0x13, Buffer.concat([sig, Buffer.from([0x83])])),
+    Buffer.from([0]), Buffer.from([0]), Buffer.from([0]),
+    Buffer.from([0]),
+  ]);
+  return { psbtBase64: psbt.toString('base64'),
+    sellerSigHex: sig.toString('hex') };
+}
 function mockIndexer() {
   return {
     state: 'synced', chain: 'test', height: 300,
@@ -207,6 +254,8 @@ test('list inscription: happy, duplicate idempotent, listings carry PSBT', async
   assert.equal(r.payload.listing.feeSat, 1500000);
   assert.equal(r.payload.listing.feeRecipient, MARKETS_FEE_RECIPIENT_DEFAULT);
   assert.equal(r.payload.listing.status, 'active');
+  assert.equal(r.payload.listing.psbtModel, 'legacy-1input');
+  assert.match(r.payload.listing.sellerSigHex, /^[0-9a-f]{128}$/);
   const dup = await call(m, 'POST', '/markets/list',
     { body, origin: ORIGIN });
   assert.equal(dup.status, 200);
@@ -216,6 +265,140 @@ test('list inscription: happy, duplicate idempotent, listings carry PSBT', async
   assert.ok(list.payload.listings[0].psbtBase64.length > 100);
   const trades = await call(m, 'GET', '/markets/trades', {});
   assert.equal(trades.payload.tradeCount, 0);
+});
+
+test('list wallet dummy-template: stored sellerSigHex, buy-ready indices', async () => {
+  const m = freshMarkets();
+  const w = buildWalletPsbt();
+  const body = listBody({ psbtBase64: w.psbtBase64,
+    sellerSigHex: w.sellerSigHex });
+  const r = await call(m, 'POST', '/markets/list',
+    { body, origin: ORIGIN });
+  assert.equal(r.status, 201, JSON.stringify(r.payload));
+  assert.equal(r.payload.listing.psbtModel, 'wallet-dummy-template');
+  assert.equal(r.payload.listing.sellerSigHex, w.sellerSigHex);
+  assert.deepEqual(r.payload.listing.outpoint,
+    { txid: ASSET_TXID, vout: 0 });
+  assert.equal(r.payload.listing.assetValueSat, 330);
+  assert.equal(r.payload.listing.feeSat, 1500000);
+  const list = await call(m, 'GET', '/markets/listings',
+    { origin: ORIGIN });
+  assert.equal(list.payload.listings[0].sellerSigHex, w.sellerSigHex);
+  // sellerSigHex omitted: gateway derives + stores it from PSBT.
+  const m2 = freshMarkets();
+  const r2 = await call(m2, 'POST', '/markets/list', { origin: ORIGIN,
+    body: listBody({ psbtBase64: w.psbtBase64 }) });
+  assert.equal(r2.status, 201, JSON.stringify(r2.payload));
+  assert.equal(r2.payload.listing.sellerSigHex, w.sellerSigHex);
+});
+
+test('list wallet dummy-template refusals: dummy, postage, fee, sig', async () => {
+  const m = freshMarkets();
+  const attempt = (over) => call(m, 'POST', '/markets/list',
+    { origin: ORIGIN, body: listBody(over) });
+  // Dummy placeholder must be exactly 00..0:4294967295, empty map.
+  assert.equal((await attempt({ psbtBase64: buildWalletPsbt(
+    { dummyTxid: '11'.repeat(32) }).psbtBase64 })).payload.error,
+    'PSBT_DUMMY_PLACEHOLDER_MISMATCH');
+  assert.equal((await attempt({ psbtBase64: buildWalletPsbt(
+    { dummyVout: 0 }).psbtBase64 })).payload.error,
+    'PSBT_DUMMY_PLACEHOLDER_MISMATCH');
+  assert.equal((await attempt({ psbtBase64: buildWalletPsbt(
+    { dummyMap: Buffer.concat([kv(0x01,
+      Buffer.concat([u64(330), vb(scriptOf(seller))])), Buffer.from([0])]) })
+    .psbtBase64 })).payload.error, 'PSBT_DUMMY_PLACEHOLDER_NOT_EMPTY');
+  // Asset output 0: exact postage back to seller, no shrinkage,
+  // no redirection to a third party.
+  assert.equal((await attempt({ psbtBase64: buildWalletPsbt(
+    { postageSat: 329 }).psbtBase64 })).payload.error,
+    'PSBT_ASSET_OUTPUT_MISMATCH');
+  assert.equal((await attempt({ psbtBase64: buildWalletPsbt(
+    { postageTo: scriptOf(stranger) }).psbtBase64 })).payload.error,
+    'PSBT_ASSET_OUTPUT_MISMATCH');
+  // Fee output 2: exact ceil(1.5%) to the pinned recipient.
+  assert.equal((await attempt({ psbtBase64: buildWalletPsbt(
+    { feeSat: 1499999 }).psbtBase64 })).payload.error,
+    'PSBT_FEE_OUTPUT_MISMATCH');
+  assert.equal((await attempt({ psbtBase64: buildWalletPsbt(
+    { feeTo: scriptOf(seller) }).psbtBase64 })).payload.error,
+    'PSBT_FEE_OUTPUT_MISMATCH');
+  // Signature must commit output 1 (price): signing output 0
+  // (postage) or with a stranger key fails verification.
+  assert.equal((await attempt({ psbtBase64: buildWalletPsbt(
+    { signOutputIndex: 0 }).psbtBase64 })).payload.error,
+    'PSBT_SELLER_SIGNATURE_INVALID');
+  assert.equal((await attempt({ psbtBase64: buildWalletPsbt(
+    { signWith: stranger }).psbtBase64 })).payload.error,
+    'PSBT_SELLER_SIGNATURE_INVALID');
+  // Declared sellerSigHex must equal the PSBT tapKeySig.
+  const w = buildWalletPsbt();
+  assert.equal((await attempt({ psbtBase64: w.psbtBase64,
+    sellerSigHex: '00'.repeat(64) })).payload.error,
+    'PSBT_SELLER_SIG_MISMATCH');
+  assert.equal((await attempt({ psbtBase64: w.psbtBase64,
+    sellerSigHex: 'zz' })).payload.error, 'BAD_SELLER_SIG');
+});
+
+test('rune listing via wallet dummy-template', async () => {
+  const indexer = mockIndexer();
+  indexer.inscriptions.clear(); indexer.inscriptionLocations.clear();
+  indexer.runeIndexer.state.outpoints[ASSET_TXID + ':0'] = {
+    address: seller.address, balances: { '240:1': '500' } };
+  const m = freshMarkets(indexer);
+  const w = buildWalletPsbt({ priceSat: 50000000 });
+  const r = await call(m, 'POST', '/markets/list', { origin: ORIGIN,
+    body: { sellerAddress: seller.address, assetType: 'rune',
+      assetId: '240:1', runeAmount: '500', priceSat: 50000000,
+      expiresAt: nowSec() + 86400, psbtBase64: w.psbtBase64,
+      sellerSigHex: w.sellerSigHex } });
+  assert.equal(r.status, 201, JSON.stringify(r.payload));
+  assert.equal(r.payload.listing.psbtModel, 'wallet-dummy-template');
+  assert.equal(r.payload.listing.sellerSigHex, w.sellerSigHex);
+  assert.equal(r.payload.listing.feeSat, 750000); // ceil 1.5% of 0.5 KAT
+});
+
+test('cancel wallet proof: canonical message, stale/replay/mismatch', async () => {
+  const m = freshMarkets();
+  const w = buildWalletPsbt();
+  const { payload } = await call(m, 'POST', '/markets/list',
+    { origin: ORIGIN, body: listBody({ psbtBase64: w.psbtBase64,
+      sellerSigHex: w.sellerSigHex }) });
+  const listing = payload.listing;
+  const nonce = 'cancel-nonce-000001';
+  const expiresAt = Date.now() + 300000;
+  const message = walletCancelMessage(listing, nonce, expiresAt);
+  assert.ok(message.startsWith('KATORDINALS MARKET CANCEL v1\n'
+    + 'chain:kat-testnet\nseller:' + seller.address));
+  const signatureHex = seller.sign(sha256(Buffer.from(message)))
+    .toString('hex');
+  const body = { listingId: listing.id, sellerAddress: seller.address,
+    message, nonce, expiresAt, signatureHex };
+  // Tampered message (different price) never verifies, even
+  // signed by the seller over the tampered text.
+  const tampered = message.replace('priceSat:100000000',
+    'priceSat:1');
+  const bad = await call(m, 'POST', '/markets/cancel', { origin: ORIGIN,
+    body: { ...body, message: tampered,
+      signatureHex: seller.sign(sha256(Buffer.from(tampered)))
+        .toString('hex') } });
+  assert.equal(bad.payload.error, 'CANCEL_MESSAGE_MISMATCH');
+  // Expired packet proof refused.
+  const staleMsg = walletCancelMessage(listing, nonce, Date.now() - 1000);
+  const stale = await call(m, 'POST', '/markets/cancel',
+    { origin: ORIGIN, body: { ...body, message: staleMsg,
+      expiresAt: Date.now() - 1000,
+      signatureHex: seller.sign(sha256(Buffer.from(staleMsg)))
+        .toString('hex') } });
+  assert.equal(stale.payload.error, 'CANCEL_PROOF_STALE');
+  // Mixed forms refused.
+  const mixed = await call(m, 'POST', '/markets/cancel',
+    { origin: ORIGIN, body: { ...body, issuedAt: nowSec() } });
+  assert.equal(mixed.payload.error, 'BAD_CANCEL_FIELDS');
+  const ok = await call(m, 'POST', '/markets/cancel',
+    { body, origin: ORIGIN });
+  assert.equal(ok.status, 200, JSON.stringify(ok.payload));
+  assert.equal(ok.payload.listing.status, 'cancelled');
+  assert.equal(ok.payload.listing.cancelReason, 'seller-cancel');
 });
 
 test('list refusals: origin, fee output, signature, owner, price, expiry', async () => {
