@@ -655,9 +655,10 @@ export async function runUiNavigationChecks(html) {
     sandbox.fetch = () => Promise.reject(new Error('offline'));
     await sandbox.__katDrawer.refresh(); await tick();
     ok(sandbox.__katDrawer.state() === 'offline' &&
-       $('kw-drawer-balance').textContent === 'UNKNOWN' &&
-       $('kw-drawer-body').textContent.includes('UNKNOWN — gateway offline'),
-      'gateway offline = honest UNKNOWN, nothing invented');
+       $('kw-drawer-balance').textContent !== 'UNKNOWN' &&
+       $('kw-drawer-sub').textContent.includes('GATEWAY OFFLINE') &&
+       $('kw-drawer-body').textContent.includes('ETCHED BY YOU'),
+      'gateway offline on auto-refresh preserves last good portfolio/tab, labeled stale');
     sandbox.__katDrawer.close();
     sandbox.__katWallet = origWallet; sandbox.fetch = origFetch;
   }
