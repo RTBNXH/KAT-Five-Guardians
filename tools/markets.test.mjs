@@ -1,0 +1,449 @@
+/* Markets gateway tests — real BIP340 seller signatures, mock
+ * indexer (confirmed-chain state only), no node, no broadcast.
+ * Run: node --test tools/markets.test.mjs */
+import { test } from 'node:test';
+import assert from 'node:assert';
+import { createHash, randomBytes } from 'node:crypto';
+import { mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import {
+  createMarkets, marketsFeeSat, decodeTkatTaproot,
+  tapSighashSingleAnyoneCanPay, MARKETS_FEE_RECIPIENT_DEFAULT,
+} from '../src/markets.js';
+import { createGateway, parseOrigins } from './testnet-gateway.mjs';
+
+/* --- test seller wallet (taproot key-path, BIP340 sign) --- */
+const P = (1n << 256n) - (1n << 32n) - 977n;
+const N = 0xfffffffffffffffffffffffffffffffebaaedce6af48a03bbfd25e8cd0364141n;
+const G = { x: 0x79be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f2815b16f81798n,
+  y: 0x483ada7726a3c4655da4fbfc0e1108a8fd17b448a68554199c47d08ffb10d4b8n };
+const mod = (a, m = P) => ((a % m) + m) % m;
+function modInv(a, m = P) {
+  let [or, r] = [mod(a, m), m], [os, s] = [1n, 0n];
+  while (r) { const q = or / r; [or, r] = [r, or - q * r]; [os, s] = [s, os - q * s]; }
+  return mod(os, m);
+}
+function pointAdd(a, b) {
+  if (!a) return b; if (!b) return a;
+  if (a.x === b.x && mod(a.y + b.y) === 0n) return null;
+  const lam = a.x === b.x && a.y === b.y
+    ? mod(3n * a.x * a.x * modInv(2n * a.y))
+    : mod((b.y - a.y) * modInv(b.x - a.x));
+  const x = mod(lam * lam - a.x - b.x);
+  return { x, y: mod(lam * (a.x - x) - a.y) };
+}
+function pointMul(k, point = G) {
+  let r = null, a = point; k = mod(k, N);
+  while (k) { if (k & 1n) r = pointAdd(r, a); a = pointAdd(a, a); k >>= 1n; }
+  return r;
+}
+const big = (b) => BigInt('0x' + Buffer.from(b).toString('hex'));
+const bytes32 = (v) => Buffer.from(v.toString(16).padStart(64, '0'), 'hex');
+const sha256 = (b) => createHash('sha256').update(b).digest();
+const tagged = (tag, data) => {
+  const th = sha256(Buffer.from(tag));
+  return sha256(Buffer.concat([th, th, data]));
+};
+const BECH32 = 'qpzry9x8gf2tvdw0s3jn54khce6mua7l';
+function encodeTkat(program) {
+  const data = [1];
+  let acc = 0, bits = 0;
+  for (const v of program) {
+    acc = (acc << 8) | v; bits += 8;
+    while (bits >= 5) { bits -= 5; data.push((acc >> bits) & 31); }
+  }
+  if (bits) data.push((acc << (5 - bits)) & 31);
+  const hrp = [];
+  for (const c of 'tkat') hrp.push(c.charCodeAt(0) >> 5);
+  hrp.push(0);
+  for (const c of 'tkat') hrp.push(c.charCodeAt(0) & 31);
+  const gen = [0x3b6a57b2, 0x26508e6d, 0x1ea119fa, 0x3d4233dd, 0x2a1462b3];
+  let chk = 1;
+  for (const v of [...hrp, ...data, 0, 0, 0, 0, 0, 0]) {
+    const top = chk >> 25;
+    chk = ((chk & 0x1ffffff) << 5) ^ v;
+    for (let i = 0; i < 5; i++) if ((top >> i) & 1) chk ^= gen[i];
+  }
+  const pm = chk ^ 0x2bc830a3;
+  const sum = [0, 1, 2, 3, 4, 5].map((i) => (pm >> (5 * (5 - i))) & 31);
+  return 'tkat1' + [...data, ...sum].map((v) => BECH32[v]).join('');
+}
+function makeWallet(seedByte) {
+  const priv = Buffer.alloc(32, seedByte);
+  const d = mod(big(priv), N);
+  const internal = pointMul(d);
+  const tweak = tagged('TapTweak', bytes32(internal.x));
+  const d0 = (internal.y & 1n) === 0n ? d : N - d;
+  let tweaked = mod(d0 + big(tweak), N);
+  const outPoint = pointMul(tweaked);
+  if (outPoint.y & 1n) tweaked = N - tweaked;
+  const program = bytes32(outPoint.x);
+  return {
+    address: encodeTkat(program), program,
+    sign(msg32) {
+      const aux = randomBytes(32);
+      const t = bytes32(tweaked ^ big(tagged('BIP0340/aux', aux)));
+      let k = mod(big(tagged('BIP0340/nonce',
+        Buffer.concat([t, program, msg32]))), N);
+      const R = pointMul(k);
+      if (R.y & 1n) k = N - k;
+      const e = mod(big(tagged('BIP0340/challenge',
+        Buffer.concat([bytes32(R.x), program, msg32]))), N);
+      return Buffer.concat([bytes32(R.x), bytes32(mod(k + e * tweaked, N))]);
+    },
+  };
+}
+const seller = makeWallet(7);
+const buyer = makeWallet(9);
+const stranger = makeWallet(11);
+const scriptOf = (w) => Buffer.concat([Buffer.from([0x51, 0x20]), w.program]);
+const feeProgram = decodeTkatTaproot(MARKETS_FEE_RECIPIENT_DEFAULT);
+const feeScript = Buffer.concat([Buffer.from([0x51, 0x20]), feeProgram]);
+
+const u32 = (n) => { const b = Buffer.alloc(4); b.writeUInt32LE(n >>> 0); return b; };
+const u64 = (n) => { const b = Buffer.alloc(8); b.writeBigUInt64LE(BigInt(n)); return b; };
+const vb = (b) => Buffer.concat([Buffer.from([b.length]), b]);
+const kv = (key, value) => Buffer.concat([vb(Buffer.from([key])), vb(value)]);
+
+const ASSET_TXID = 'aa'.repeat(32);
+const INSC_ID = ASSET_TXID + 'i0';
+function buildPsbt({ wallet = seller, outpointTxid = ASSET_TXID, vout = 0,
+    assetValueSat = 330, priceSat = 100000000,
+    feeSat = marketsFeeSat(priceSat), feeTo = feeScript,
+    signWith = null } = {}) {
+  const outputs = [
+    { amountSat: priceSat, scriptPubKey: scriptOf(wallet) },
+    { amountSat: feeSat, scriptPubKey: feeTo },
+  ];
+  const unsignedTx = Buffer.concat([
+    u32(2), Buffer.from([1]),
+    Buffer.from(outpointTxid, 'hex').reverse(), u32(vout),
+    Buffer.from([0]), u32(0xfffffffd),
+    Buffer.from([2]),
+    ...outputs.map((o) => Buffer.concat([u64(o.amountSat), vb(o.scriptPubKey)])),
+    u32(0),
+  ]);
+  const sighash = tapSighashSingleAnyoneCanPay({
+    version: 2, locktime: 0, outpointTxid, vout,
+    amountSat: assetValueSat, scriptPubKey: scriptOf(wallet),
+    sequence: 0xfffffffd, output: outputs[0] });
+  const sig = (signWith || wallet).sign(sighash);
+  const psbt = Buffer.concat([
+    Buffer.from('70736274ff', 'hex'),
+    kv(0x00, unsignedTx), Buffer.from([0]),
+    kv(0x01, Buffer.concat([u64(assetValueSat), vb(scriptOf(wallet))])),
+    kv(0x03, u32(0x83)),
+    kv(0x13, Buffer.concat([sig, Buffer.from([0x83])])),
+    Buffer.from([0]), Buffer.from([0]), Buffer.from([0]),
+  ]);
+  return psbt.toString('base64');
+}
+function mockIndexer() {
+  return {
+    state: 'synced', chain: 'test', height: 300,
+    utxos: new Map([[ASSET_TXID + ':0', {
+      txid: ASSET_TXID, vout: 0, address: seller.address,
+      valueSat: 330, height: 250, coinbase: false }]]),
+    inscriptions: new Map([[INSC_ID, {
+      id: INSC_ID, owner: seller.address, burned: false,
+      lostToFee: false, location: { txid: ASSET_TXID, vout: 0, offset: 0 } }]]),
+    inscriptionLocations: new Map([[ASSET_TXID + ':0', new Set([INSC_ID])]]),
+    runeIndexer: { state: { outpoints: {} } },
+    txs: new Map(),
+    async syncOnce() { return 'synced'; },
+  };
+}
+const nowSec = () => Math.floor(Date.now() / 1000);
+function listBody(extra = {}) {
+  return { sellerAddress: seller.address, assetType: 'inscription',
+    assetId: INSC_ID, priceSat: 100000000,
+    expiresAt: nowSec() + 86400, psbtBase64: buildPsbt(), ...extra };
+}
+/* Drive createMarkets.handle with fake req/res. */
+async function call(markets, method, path, { body, origin, query } = {}) {
+  const req = { method, headers: {
+      ...(origin ? { origin } : {}),
+      ...(body ? { 'content-type': 'application/json' } : {}) },
+    async *[Symbol.asyncIterator]() {
+      if (body) yield Buffer.from(JSON.stringify(body));
+    } };
+  let status = 0, payload = null;
+  const res = {};
+  const ctx = {
+    clientIp: '127.0.0.1', query: new URLSearchParams(query || ''),
+    label: () => ({ environment: 'test' }),
+    rateOk: () => true, writeRateOk: () => true,
+    readOriginOk: (o) => !o || o === 'https://8ie8ieengine.xyz',
+    writeOriginOk: (o) => o === 'https://8ie8ieengine.xyz',
+    send: (rq, rs, s, obj) => { status = s; payload = obj; },
+    fail: (rq, rs, s, code) => { status = s; payload = { ok: false, error: code }; },
+  };
+  await markets.handle(req, res, path, ctx);
+  return { status, payload };
+}
+const ORIGIN = 'https://8ie8ieengine.xyz';
+function freshMarkets(indexer = mockIndexer(), extra = {}) {
+  return createMarkets({ indexer,
+    feeRecipient: MARKETS_FEE_RECIPIENT_DEFAULT,
+    storePath: 'off', ...extra });
+}
+
+test('fee math + operator fee recipient is valid tkat1p', () => {
+  assert.equal(marketsFeeSat(100000000), 1500000); // 1 KAT -> 0.015
+  assert.equal(marketsFeeSat(22000), 330);
+  assert.equal(marketsFeeSat(22001), 331); // ceil, never under 1.5%
+  assert.ok(feeProgram && feeProgram.length === 32);
+  assert.equal(decodeTkatTaproot(seller.address).toString('hex'),
+    seller.program.toString('hex'));
+});
+
+test('list inscription: happy, duplicate idempotent, listings carry PSBT', async () => {
+  const m = freshMarkets();
+  const body = listBody();
+  const r = await call(m, 'POST', '/markets/list',
+    { body, origin: ORIGIN });
+  assert.equal(r.status, 201, JSON.stringify(r.payload));
+  assert.equal(r.payload.listing.feeSat, 1500000);
+  assert.equal(r.payload.listing.feeRecipient, MARKETS_FEE_RECIPIENT_DEFAULT);
+  assert.equal(r.payload.listing.status, 'active');
+  const dup = await call(m, 'POST', '/markets/list',
+    { body, origin: ORIGIN });
+  assert.equal(dup.status, 200);
+  assert.equal(dup.payload.duplicate, true);
+  const list = await call(m, 'GET', '/markets/listings', { origin: ORIGIN });
+  assert.equal(list.payload.listingCount, 1);
+  assert.ok(list.payload.listings[0].psbtBase64.length > 100);
+  const trades = await call(m, 'GET', '/markets/trades', {});
+  assert.equal(trades.payload.tradeCount, 0);
+});
+
+test('list refusals: origin, fee output, signature, owner, price, expiry', async () => {
+  const m = freshMarkets();
+  assert.equal((await call(m, 'POST', '/markets/list',
+    { body: listBody() })).status, 403); // no Origin
+  assert.equal((await call(m, 'POST', '/markets/list',
+    { body: listBody(), origin: 'https://evil.example' })).status, 403);
+  const badFee = await call(m, 'POST', '/markets/list', { origin: ORIGIN,
+    body: listBody({ psbtBase64: buildPsbt({ feeSat: 1 }) }) });
+  assert.equal(badFee.payload.error, 'PSBT_FEE_OUTPUT_MISMATCH');
+  const feeToSeller = await call(m, 'POST', '/markets/list', { origin: ORIGIN,
+    body: listBody({ psbtBase64: buildPsbt({ feeTo: scriptOf(seller) }) }) });
+  assert.equal(feeToSeller.payload.error, 'PSBT_FEE_OUTPUT_MISMATCH');
+  const badSig = await call(m, 'POST', '/markets/list', { origin: ORIGIN,
+    body: listBody({ psbtBase64: buildPsbt({ signWith: stranger }) }) });
+  assert.equal(badSig.payload.error, 'PSBT_SELLER_SIGNATURE_INVALID');
+  const notOwner = await call(m, 'POST', '/markets/list', { origin: ORIGIN,
+    body: listBody({ sellerAddress: stranger.address,
+      psbtBase64: buildPsbt({ wallet: stranger }) }) });
+  assert.equal(notOwner.payload.error, 'ASSET_NOT_OWNED_BY_SELLER');
+  assert.equal((await call(m, 'POST', '/markets/list', { origin: ORIGIN,
+    body: listBody({ priceSat: 1000 }) })).payload.error, 'BAD_PRICE');
+  assert.equal((await call(m, 'POST', '/markets/list', { origin: ORIGIN,
+    body: listBody({ expiresAt: nowSec() + 60 }) })).payload.error,
+    'BAD_EXPIRY');
+  assert.equal((await call(m, 'POST', '/markets/list', { origin: ORIGIN,
+    body: listBody({ psbtBase64: 'AAAA' }) })).status, 400);
+});
+
+test('rune listing: whole-outpoint amount only', async () => {
+  const indexer = mockIndexer();
+  indexer.inscriptions.clear(); indexer.inscriptionLocations.clear();
+  indexer.runeIndexer.state.outpoints[ASSET_TXID + ':0'] = {
+    address: seller.address, balances: { '240:1': '500' } };
+  const m = freshMarkets(indexer);
+  const body = { sellerAddress: seller.address, assetType: 'rune',
+    assetId: '240:1', runeAmount: '500', priceSat: 50000000,
+    expiresAt: nowSec() + 86400,
+    psbtBase64: buildPsbt({ priceSat: 50000000 }) };
+  const r = await call(m, 'POST', '/markets/list', { body, origin: ORIGIN });
+  assert.equal(r.status, 201, JSON.stringify(r.payload));
+  assert.equal(r.payload.listing.runeAmount, '500');
+  const m2 = freshMarkets(indexer);
+  const partial = await call(m2, 'POST', '/markets/list', { origin: ORIGIN,
+    body: { ...body, runeAmount: '100' } });
+  assert.equal(partial.payload.error,
+    'RUNE_AMOUNT_MUST_EQUAL_OUTPOINT_BALANCE');
+});
+
+test('cancel: seller proof only, stale/replay refused', async () => {
+  const m = freshMarkets();
+  const { payload } = await call(m, 'POST', '/markets/list',
+    { body: listBody(), origin: ORIGIN });
+  const id = payload.listing.id;
+  const issuedAt = nowSec();
+  const msg = sha256(Buffer.from(
+    `KAT-MARKETS-CANCEL:v1:${id}:${seller.address}:${issuedAt}`));
+  const wrong = await call(m, 'POST', '/markets/cancel', { origin: ORIGIN,
+    body: { listingId: id, sellerAddress: seller.address, issuedAt,
+      signatureHex: stranger.sign(msg).toString('hex') } });
+  assert.equal(wrong.status, 403);
+  const stale = await call(m, 'POST', '/markets/cancel', { origin: ORIGIN,
+    body: { listingId: id, sellerAddress: seller.address,
+      issuedAt: issuedAt - 3600,
+      signatureHex: seller.sign(msg).toString('hex') } });
+  assert.equal(stale.payload.error, 'CANCEL_PROOF_STALE');
+  const ok = await call(m, 'POST', '/markets/cancel', { origin: ORIGIN,
+    body: { listingId: id, sellerAddress: seller.address, issuedAt,
+      signatureHex: seller.sign(msg).toString('hex') } });
+  assert.equal(ok.status, 200, JSON.stringify(ok.payload));
+  assert.equal(ok.payload.listing.status, 'cancelled');
+  const again = await call(m, 'POST', '/markets/cancel', { origin: ORIGIN,
+    body: { listingId: id, sellerAddress: seller.address, issuedAt,
+      signatureHex: seller.sign(msg).toString('hex') } });
+  assert.equal(again.status, 409);
+  const list = await call(m, 'GET', '/markets/listings', {});
+  assert.equal(list.payload.listingCount, 0);
+});
+
+function spendIndexer(indexer, { paySeller = 100000000, payFee = 1500000,
+    txid = 'bb'.repeat(32) } = {}) {
+  indexer.utxos.delete(ASSET_TXID + ':0');
+  const vout = [{ value: 330 / 1e8,
+    scriptPubKey: { address: buyer.address } }];
+  if (paySeller) vout.push({ value: paySeller / 1e8,
+    scriptPubKey: { address: seller.address } });
+  if (payFee) vout.push({ value: payFee / 1e8,
+    scriptPubKey: { address: MARKETS_FEE_RECIPIENT_DEFAULT } });
+  indexer.txs.set(txid, { height: 301, tx: { txid,
+    vin: [{ txid: 'cc'.repeat(32), vout: 0 },
+          { txid: ASSET_TXID, vout: 0 }], vout } });
+  const insc = indexer.inscriptions.get(INSC_ID);
+  insc.owner = buyer.address;
+  insc.location = { txid, vout: 0, offset: 0 };
+  return txid;
+}
+
+test('sale detection: sold + trade, fee verified from actual tx', async () => {
+  const indexer = mockIndexer();
+  const m = freshMarkets(indexer);
+  await call(m, 'POST', '/markets/list', { body: listBody(), origin: ORIGIN });
+  const txid = spendIndexer(indexer);
+  const trades = await call(m, 'GET', '/markets/trades', {});
+  assert.equal(trades.payload.tradeCount, 1);
+  const t = trades.payload.trades[0];
+  assert.equal(t.txid, txid);
+  assert.equal(t.feeVerified, true);
+  assert.equal(t.buyerAddress, buyer.address);
+  assert.equal(t.priceSat, 100000000);
+  const active = await call(m, 'GET', '/markets/listings', {});
+  assert.equal(active.payload.listingCount, 0);
+  const sold = await call(m, 'GET', '/markets/listings',
+    { query: 'status=sold' });
+  assert.equal(sold.payload.listings[0].soldTxid, txid);
+});
+
+test('sale without fee output: sold but feeVerified false (honest)', async () => {
+  const indexer = mockIndexer();
+  const m = freshMarkets(indexer);
+  await call(m, 'POST', '/markets/list', { body: listBody(), origin: ORIGIN });
+  spendIndexer(indexer, { payFee: 0 });
+  const trades = await call(m, 'GET', '/markets/trades', {});
+  assert.equal(trades.payload.tradeCount, 1);
+  assert.equal(trades.payload.trades[0].feeVerified, false);
+  assert.equal(trades.payload.trades[0].feePaidSat, 0);
+});
+
+test('seller self-spend is not a sale; reorg reactivates + voids trade', async () => {
+  const indexer = mockIndexer();
+  const m = freshMarkets(indexer);
+  await call(m, 'POST', '/markets/list', { body: listBody(), origin: ORIGIN });
+  spendIndexer(indexer, { paySeller: 0, payFee: 0 });
+  let list = await call(m, 'GET', '/markets/listings',
+    { query: 'status=cancelled' });
+  assert.equal(list.payload.listings[0].cancelReason, 'utxo-spent-not-sale');
+  assert.equal((await call(m, 'GET', '/markets/trades', {}))
+    .payload.tradeCount, 0);
+
+  const indexer2 = mockIndexer();
+  const m2 = freshMarkets(indexer2);
+  await call(m2, 'POST', '/markets/list', { body: listBody(), origin: ORIGIN });
+  const txid = spendIndexer(indexer2);
+  assert.equal((await call(m2, 'GET', '/markets/trades', {}))
+    .payload.tradeCount, 1);
+  // Reorg: sale tx gone, asset UTXO back, owner back to seller.
+  indexer2.txs.delete(txid);
+  indexer2.utxos.set(ASSET_TXID + ':0', { txid: ASSET_TXID, vout: 0,
+    address: seller.address, valueSat: 330, height: 250, coinbase: false });
+  const insc = indexer2.inscriptions.get(INSC_ID);
+  insc.owner = seller.address;
+  insc.location = { txid: ASSET_TXID, vout: 0, offset: 0 };
+  assert.equal((await call(m2, 'GET', '/markets/listings', {}))
+    .payload.listingCount, 1);
+  assert.equal((await call(m2, 'GET', '/markets/trades', {}))
+    .payload.tradeCount, 0);
+});
+
+test('expiry transition + persistent store reload', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'kat-markets-'));
+  const storePath = join(dir, 'markets-store.json');
+  let clock = Date.now();
+  const m = createMarkets({ indexer: mockIndexer(),
+    feeRecipient: MARKETS_FEE_RECIPIENT_DEFAULT, storePath,
+    now: () => clock });
+  const body = listBody({ expiresAt: Math.floor(clock / 1000) + 3600 });
+  assert.equal((await call(m, 'POST', '/markets/list',
+    { body, origin: ORIGIN })).status, 201);
+  const reloaded = createMarkets({ indexer: mockIndexer(),
+    feeRecipient: MARKETS_FEE_RECIPIENT_DEFAULT, storePath,
+    now: () => clock });
+  assert.equal(reloaded.counts().activeListings, 1);
+  clock += 3601 * 1000;
+  reloaded.refresh();
+  assert.equal(reloaded.counts().activeListings, 0);
+  const expired = await call(reloaded, 'GET', '/markets/listings',
+    { query: 'status=expired' });
+  assert.equal(expired.payload.listingCount, 1);
+});
+
+test('gateway integration: routes, origin gate, status counts, rate limit', async () => {
+  const indexer = mockIndexer();
+  const rpc = async (method) => {
+    if (method === 'getblockchaininfo') return { chain: 'test',
+      blocks: 300, headers: 300, bestblockhash: 'dd'.repeat(32),
+      initialblockdownload: false };
+    if (method === 'getmempoolinfo') return { size: 0, bytes: 0 };
+    if (method === 'getnetworkinfo') return { connections: 2 };
+    throw new Error('unexpected ' + method);
+  };
+  const cfg = { port: 0, rpcUrl: 'http://127.0.0.1:18443',
+    cookieFile: null, rpcUser: null, rpcPass: null,
+    origins: parseOrigins(null, false), rateLimit: 120,
+    pollMs: 60000, maxBlocks: 20000, marketsStorePath: 'off',
+    marketsWriteRate: 2 };
+  const gw = createGateway(cfg, { rpc, indexer });
+  const addr = await gw.start();
+  const base = 'http://127.0.0.1:' + addr.port;
+  try {
+    const noOrigin = await fetch(base + '/markets/list', { method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(listBody()) });
+    assert.equal(noOrigin.status, 403);
+    const ok = await fetch(base + '/markets/list', { method: 'POST',
+      headers: { 'content-type': 'application/json', origin: ORIGIN },
+      body: JSON.stringify(listBody()) });
+    assert.equal(ok.status, 201, await ok.clone().text());
+    assert.equal(ok.headers.get('access-control-allow-origin'), ORIGIN);
+    const listings = await (await fetch(base + '/markets/listings',
+      { headers: { origin: ORIGIN } })).json();
+    assert.equal(listings.listingCount, 1);
+    const status = await (await fetch(base + '/status')).json();
+    assert.equal(status.markets.activeListings, 1);
+    assert.equal(status.markets.feeRecipient,
+      MARKETS_FEE_RECIPIENT_DEFAULT);
+    // Write bucket is 2/min: third write (incl. the 403? no —
+    // origin gate runs first) — two more writes, second is 429.
+    const w2 = await fetch(base + '/markets/cancel', { method: 'POST',
+      headers: { 'content-type': 'application/json', origin: ORIGIN },
+      body: JSON.stringify({ listingId: 'nope',
+        sellerAddress: seller.address, issuedAt: nowSec(),
+        signatureHex: '00'.repeat(64) }) });
+    assert.equal(w2.status, 404);
+    const w3 = await fetch(base + '/markets/cancel', { method: 'POST',
+      headers: { 'content-type': 'application/json', origin: ORIGIN },
+      body: JSON.stringify({ listingId: 'nope',
+        sellerAddress: seller.address, issuedAt: nowSec(),
+        signatureHex: '00'.repeat(64) }) });
+    assert.equal(w3.status, 429);
+  } finally { await gw.stop(); }
+});

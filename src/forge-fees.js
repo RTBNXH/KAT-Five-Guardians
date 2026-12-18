@@ -3,9 +3,11 @@
    tools/build-website.mjs embeds it verbatim (minus `export`) into
    the portal FORGE signing JS, and tests import it directly.
 
-   Locked 2026-12-17 by DeWayn: FORGE service fee 0.05 KAT per KB
-   (1 KB = 1,000 bytes, so 5,000 sat/byte) PLUS network sat/vB.
-   Etch service fee 25 KAT flat plus network. No USD price
+   Locked 2026-12-17 by DeWayn: FORGE inscribe service fee 0.05 KAT
+   per KB (1 KB = 1,000 bytes, so 5,000 sat/byte) PLUS network
+   sat/vB. Etch service fee re-locked 2026-12-18 by DeWayn:
+   0.001 KAT flat (100,000 sat) plus network, superseding the
+   2026-12-17 25 KAT flat. No USD price
    (testnet KAT has no price). Bigger file pays more. Service fee
    is a separate forge-fee output to the gateway-configured
    recipient (never miner fee, never invented here).
@@ -44,7 +46,7 @@
    Normal/Fast are voluntary priority bids with no speed guarantee. */
 export var FORGE_POSTAGE_SAT = 330;
 export var FORGE_SERVICE_SAT_PER_BYTE = 5000; /* 0.05 KAT / 1,000 B */
-export var FORGE_ETCH_SERVICE_SAT = 2500000000; /* 25 KAT flat */
+export var FORGE_ETCH_SERVICE_SAT = 100000; /* 0.001 KAT flat, locked 2026-12-18 */
 export function forgeServiceFeeSat(payloadBytes) {
   return Math.max(0, Math.floor(payloadBytes) || 0) *
     FORGE_SERVICE_SAT_PER_BYTE;
@@ -140,7 +142,7 @@ export function forgeEstimateEtch(name, satPerVb, inputCount) {
     totalKat: forgeFormatKat(totalSat), estimateOnly: true };
 }
 export function forgeFeeLines(est) {
-  var head = 'FORGE fee (locked: inscribe 0.05 KAT/KB + network; etch 25 KAT flat + network): ' +
+  var head = 'FORGE fee (locked: inscribe 0.05 KAT/KB + network; etch 0.001 KAT flat + network): ' +
     est.satPerVb + ' sat/vB';
   if (est.kind === 'etch') {
     return [head + ' · ESTIMATE (1 input) — exact fee recomputed in the signing packet',
@@ -149,7 +151,7 @@ export function forgeFeeLines(est) {
         est.runestoneScriptBytes + ' B = ' + est.opReturnVsize + ' vB',
       'Etch tx ~' + est.txVsize + ' vB (1 input + OP_RETURN + postage ' +
         'output; single-tx etch, no name-commitment tx)',
-      'Service fee 25 KAT flat (' + forgeFormatSat(est.serviceFeeSat) +
+      'Service fee 0.001 KAT flat (' + forgeFormatSat(est.serviceFeeSat) +
         ' sat) + network fee ' + forgeFormatSat(est.networkFeeSat) +
         ' sat + postage ' + est.postageSat + ' sat = ' +
         forgeFormatSat(est.totalSat) +

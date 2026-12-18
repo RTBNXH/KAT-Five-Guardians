@@ -2333,7 +2333,7 @@ function render(){
  if(proof&&pf)proof.textContent="Protected UTXOs: "+(pf.protectedUtxoCount||0)+" (inscription/rune) — never spent by Send/FORGE. Spendable UTXOs fund fees.";
  var ff=$("kw-drawer-forge-fee");
  if(ff){var gwRec=pfStatus&&pfStatus.forgeFeeRecipient;
-  ff.textContent="Inscribe 0.05 KAT/KB + etch 25 KAT go to pinned "+FORGE_FEE_ADDR
+  ff.textContent="Inscribe 0.05 KAT/KB + etch 0.001 KAT go to pinned "+FORGE_FEE_ADDR
    +(a===FORGE_FEE_ADDR?" — YOU are the FORGE fee recipient (connected wallet matches).":" — connected wallet is not the recipient.")
    +(gwRec?(gwRec===FORGE_FEE_ADDR?" Gateway matches pinned recipient.":" Gateway recipient MISMATCH — FORGE refuses."):" Gateway recipient UNKNOWN.");}
  if(!body)return;
@@ -2574,7 +2574,7 @@ window.__katMoreMenu={open:function(){return !!menu&&!menu.hidden;},
    signing in wallet) broadcasts + polls; INSCRIBED only after
    reveal confirmation. Etch/mint are single-tx runestone packets
    (forge.phase etch/mint, OP_RETURN dataHex + postage + etch
-   25 KAT pinned fee output + change; mint network fee only),
+   0.001 KAT pinned fee output + change; mint network fee only),
    coin selection excludes inscribed/rune UTXOs, exact
    vsize x rate fee, broadcast + poll + indexer read-back
    (/rune, /address/<addr>/runes). Etch is the labelled KAT
@@ -2585,7 +2585,7 @@ window.__katMoreMenu={open:function(){return !!menu&&!menu.hidden;},
    never drift. See FORGE-FEE-MODEL-2026-12-17.md. */
 const forgeFeesJs = readFileSync(join(root, 'src', 'forge-fees.js'), 'utf8')
   .replace(/^export /gm, '');
-const forgeFeeUiHtml = `<div class="fg-card" id="fg-fee-ui"><h3 style="margin-top:0">FORGE fee — pay for size, like Bitcoin</h3><p class="fg-help">Locked: inscribe 0.05 KAT/KB service fee + network sat/vB; etch 25 KAT flat + network; mint network fee only. Plus 330 sat postage. Bigger file pays more. Testnet KAT has no USD price. Tiers are your chosen bid — no live mempool estimate, no speed guarantee on near-empty testnet.</p><div class="fg-radios" role="radiogroup" aria-label="Fee rate tier"><label><input type="radio" name="fg-fee-tier" value="economy" checked> Economy 1 sat/vB</label><label><input type="radio" name="fg-fee-tier" value="normal"> Normal 2 sat/vB</label><label><input type="radio" name="fg-fee-tier" value="fast"> Fast 5 sat/vB</label><label><input type="radio" name="fg-fee-tier" value="custom"> Custom <input type="number" id="fg-fee-custom" min="0.1" max="1000" step="0.1" value="1" aria-label="Custom fee rate in satoshis per virtual byte"> sat/vB</label></div><div class="out" id="fg-fee-est" aria-live="polite">Prepare an inscription or etch above to see the exact vB breakdown for its size.</div></div>`;
+const forgeFeeUiHtml = `<div class="fg-card" id="fg-fee-ui"><h3 style="margin-top:0">FORGE fee — pay for size, like Bitcoin</h3><p class="fg-help">Locked: inscribe 0.05 KAT/KB service fee + network sat/vB; etch 0.001 KAT flat + network; mint network fee only. Plus 330 sat postage. Bigger file pays more. Testnet KAT has no USD price. Tiers are your chosen bid — no live mempool estimate, no speed guarantee on near-empty testnet.</p><div class="fg-radios" role="radiogroup" aria-label="Fee rate tier"><label><input type="radio" name="fg-fee-tier" value="economy" checked> Economy 1 sat/vB</label><label><input type="radio" name="fg-fee-tier" value="normal"> Normal 2 sat/vB</label><label><input type="radio" name="fg-fee-tier" value="fast"> Fast 5 sat/vB</label><label><input type="radio" name="fg-fee-tier" value="custom"> Custom <input type="number" id="fg-fee-custom" min="0.1" max="1000" step="0.1" value="1" aria-label="Custom fee rate in satoshis per virtual byte"> sat/vB</label></div><div class="out" id="fg-fee-est" aria-live="polite">Prepare an inscription or etch above to see the exact vB breakdown for its size.</div></div>`;
 const forgeSigningJs = `(function(){"use strict";
 ${forgeFeesJs}
 var ORIGINS=["https://8ie8ieengine.xyz","https://rtbnxh.github.io"];
@@ -2618,7 +2618,7 @@ return s||null;}
    wallet forge-runes.js byte-for-byte (ord field order, Mint tag
    repeated per value, pointer=1 postage output); wallet re-derives
    and rejects any mismatch before the popup. Etch service fee is
-   the wallet-pinned 25 KAT recipient, never gateway-supplied. */
+   the wallet-pinned 0.001 KAT recipient, never gateway-supplied. */
 var ETCH_FEE_ADDR="tkat1p7tcc4f0hgaxnta4c2lhmp44azwjerzcu9cnmzyxu0cmedwgcv7qqsmnajj";
 var U128_MAX=(1n<<128n)-1n;
 function leb(n){var out=[];n=BigInt(n);do{var b=Number(n&127n);n>>=7n;
@@ -2735,7 +2735,7 @@ var feeNc=Math.ceil(runeVsize(inputs.length,base)*feeRate-1e-9);
 if(inSum-outSum-feeNc===0){chosen={outputs:base,feeSat:feeNc};break;}}
 if(!chosen)throw fail("INSUFFICIENT_TESTNET_FUNDS",
 "spendable (inscribed/rune UTXOs excluded) "+inSum+" sat, need "
-+(isEtch?"25 KAT etch service fee + ":"")+POSTAGE+" sat postage + network fee at "
++(isEtch?\"0.001 KAT etch service fee + ":"")+POSTAGE+" sat postage + network fee at "
 +feeRate+" sat/vB — nothing signed");
 var forge=isEtch?{action:"etch",phase:"etch",name:p.name}
 :{action:"mint",phase:"mint",runeId:p.runeId};
@@ -3124,7 +3124,7 @@ isEtch?"Single-tx etch: name is only yours once confirmed + indexer read-back."
 "Runestone: "+packet.outputs[0].dataHex,
 "Chain: kat:testnet · Origin: "+origin,
 "Inputs: "+packet.inputs.length+" (inscribed/rune UTXOs excluded) · Postage: "+POSTAGE+" sat to "+account,
-isEtch?"FORGE service fee: 25 KAT ("+FORGE_ETCH_SERVICE_SAT+" sat) to "+ETCH_FEE_ADDR
+isEtch?"FORGE service fee: 0.001 KAT ("+FORGE_ETCH_SERVICE_SAT+" sat) to "+ETCH_FEE_ADDR
 :"Service fee: none (mint is network fee only)",
 "Network fee: "+packet.feeSat+" sat ("+vsize+" vB x "+feeRate+" sat/vB, exact)"]
 .concat(notes,["Expires: "+new Date(packet.expiresAt).toISOString()]));
@@ -4027,7 +4027,7 @@ html = html
   .replace('Progress will be shown here once a Rune (Ticker) name is entered below and a gateway is connected.',
     'Fee: network fee only (exact vsize x rate) + 330 sat postage to yourself. No service fee.')
   .replace('Phase: <strong style="color:#f5a623">UNKNOWN on KAT</strong> — no invented charset countdown.',
-    'Single-tx etch on KAT testnet (no name-commitment tx): first confirmed etch of a name wins; the name is only yours once confirmed and read back by the indexer. Fee: 25 KAT flat + network + 330 sat postage.')
+    'Single-tx etch on KAT testnet (no name-commitment tx): first confirmed etch of a name wins; the name is only yours once confirmed and read back by the indexer. Fee: 0.001 KAT flat + network + 330 sat postage.')
   .replace('<input type="number" name="premine" min="0" value="0" placeholder="the premine amount" data-supply>',
     '<input type="text" inputmode="numeric" name="premine" value="0" placeholder="the premine amount (decimal)" data-supply>')
   .replace('<input type="number" name="amount" min="0" value="0" data-supply>',
@@ -4056,6 +4056,40 @@ html = html.replace(
   'The Five Lions — placeholder art in metadata colors; final 3D models by DeWayn (model: pending).',
   'The Five Lions — fierce generated icons in metadata colors; final 3D models by DeWayn (model: pending).');
 
+/* KAT Markets UI (2026-12-18): live testnet listings from gateway
+   /markets/listings inside the Marketplace panel; list/buy/cancel
+   wired to the gateway markets contract but fail closed with the
+   exact wallet gap until window.cat can sign market PSBTs (0x83).
+   Source: src/markets-ui.js, embedded verbatim. Idempotent. */
+if (!html.includes('id="kmkt"')) {
+  const marketsUiJs = readFileSync(join(root, 'src', 'markets-ui.js'), 'utf8');
+  const marketsSection = '<!-- BEGIN GENERATED KAT MARKETS — via tools/build-website.mjs; do not hand-edit -->' +
+  '<style>.kmkt{border:1px solid #2b3347;border-radius:14px;padding:14px;margin:14px 0}.kmkt h3{margin:0 0 6px}.kmkt-card{border:1px solid #262626;border-radius:12px;padding:12px;margin:10px 0;overflow-wrap:anywhere}.kmkt-lines{margin:6px 0;line-height:1.5}.kmkt-row{display:flex;gap:8px;flex-wrap:wrap}.kmkt-row .btn,.kmkt .btn{min-height:44px}.kmkt label{display:block;margin:10px 0 4px}.kmkt input,.kmkt select{width:100%;box-sizing:border-box;min-height:44px;font-size:16px;padding:8px;border-radius:8px}.kmkt-grid{display:grid;grid-template-columns:1fr;gap:4px}@media(min-width:640px){.kmkt-grid{grid-template-columns:1fr 1fr}}</style>' +
+  '<div class="kmkt" id="kmkt"><h3>Markets — live listings (KAT testnet)</h3>' +
+  '<p class="sub">Real listings from the testnet gateway <b>/markets/listings</b>. KAT testnet only — testnet coins have no value, mainnet not live. Marketplace fee 1.5% buyer side; listing/delisting free.</p>' +
+  '<p id="kmkt-status" aria-live="polite">Loading live listings …</p>' +
+  '<button type="button" class="btn" id="kmkt-refresh">Refresh listings</button>' +
+  '<div id="kmkt-list"></div>' +
+  '<h3 style="margin-top:18px">List my asset (testnet)</h3>' +
+  '<div class="kmkt-grid"><div><label for="kmkt-type">Asset type</label><select id="kmkt-type"><option value="inscription">Inscription</option><option value="rune">Rune</option></select></div>' +
+  '<div><label for="kmkt-days">Expires in (days, 1–30)</label><input id="kmkt-days" type="number" min="1" max="30" value="7" inputmode="numeric"></div></div>' +
+  '<label for="kmkt-asset">Inscription id / rune id (must be owned by your connected tkat1 wallet)</label>' +
+  '<input id="kmkt-asset" type="text" autocomplete="off" placeholder="txid i0 / rune id">' +
+  '<label for="kmkt-price">Price (KAT testnet)</label>' +
+  '<input id="kmkt-price" type="number" min="0" step="any" inputmode="decimal" placeholder="e.g. 10">' +
+  '<p id="kmkt-preview" aria-live="polite">Price + 1.5% buyer fee breakdown appears here.</p>' +
+  '<button type="button" class="btn hot" id="kmkt-list-btn">List asset (wallet approval)</button>' +
+  '<p class="sub" id="kmkt-gap" aria-live="polite"></p>' +
+  '<div class="out" id="kmkt-out" aria-live="polite"></div></div>' +
+  '<!-- END GENERATED KAT MARKETS -->';
+  const mkAnchor = '<h2 class="mk-title">KAT Marketplace</h2>';
+  if (!html.includes(mkAnchor)) throw new Error('marketplace title anchor missing');
+  html = html.replace(mkAnchor, mkAnchor + marketsSection);
+  html = html.replace('</body>',
+    '<!-- BEGIN GENERATED KAT MARKETS JS — via tools/build-website.mjs; do not hand-edit --><script>' +
+    marketsUiJs + '</script><!-- END GENERATED KAT MARKETS JS --></body>');
+}
+
 /* Post-freeze wallet wiring byte budget: ship comment/indent-free
    hand-written CSS/JS (source in index.html history; generated
    markers preserved). Line-start // comments and indentation only. */
@@ -4072,8 +4106,8 @@ if (/<iframe[\s>]/.test(html) || html.includes('srcdoc=')) {
   throw new Error('iframe/srcdoc still present after native viewer splice; refusing to write');
 }
 const bytes = Buffer.byteLength(html);
-if (bytes >= 493000) {
-  throw new Error(`index.html ${bytes} B exceeds 493 KB single-file target (wallet modal+connected pill/dropdown+faucet+nav+inventory+fierce lion icons ~45 KB base64+composite weapon scene+armory tab+armory modules/shield+relay client hardening+downloads section+embedded wallet drawer+desktop connect+explorer gateway wiring; raised 378->388 KB 2026-12-16 for explorer/mempool gateway lookup + live status, portal was at 377,992 B; raised 388->404 KB 2026-12-17 for six-chain RTBNXH Gallery (32 on-chain links) + home faucet/gallery strip, portal was at 387,503 B; raised 404->420 KB 2026-12-17 for FORGE testnet signing workflow (prepare/wallet approval/broadcast/confirmation polling), portal was at 402,909 B; raised 420->430 KB 2026-12-17 for FORGE fair size-based fee model (tier UI + vB breakdown, src/forge-fees.js embedded), portal was at 419,686 B; raised 430->435 KB 2026-12-17 for FORGE real commit/reveal portal flow (payload packet, commit poll, reveal sign/broadcast/poll, resume), portal was at 426,928 B before fee-model embed; raised 435->437 KB 2026-12-17 for locked FORGE service fee 0.05 KAT/KB + etch 25 flat, portal 435,743 B; raised 437->455 KB 2026-12-17 for FORGE rune etch/mint live (runestone encoder, etch/mint forms, coin selection, indexer lookup/read-back), portal 452,231 B; raised 455->480 KB 2026-12-17 for wallet portfolio profile + ephemeral web wallet + Send, src/web-wallet.js embedded; raised 480->482 KB 2026-12-18 for Home live gateway stats, portal 480,816 B; raised 482->489 KB 2026-12-18 for rich wallet portfolio drawer (etchedRunes + balances, assets counts, activity types, 15s auto-refresh, UNKNOWN offline), portal 485,107 B; raised 487->489 KB 2026-12-18 for live Runes/Inscriptions pages, portal 487,720 B; raised 489->493 KB 2026-12-18 for live Latest Inscriptions tiles from gateway /inscriptions + img-src gateway origin + faucet internal-retry wording, portal 491,797 B); refusing to write`);
+if (bytes >= 506000) {
+  throw new Error(`index.html ${bytes} B exceeds 493 KB single-file target (wallet modal+connected pill/dropdown+faucet+nav+inventory+fierce lion icons ~45 KB base64+composite weapon scene+armory tab+armory modules/shield+relay client hardening+downloads section+embedded wallet drawer+desktop connect+explorer gateway wiring; raised 378->388 KB 2026-12-16 for explorer/mempool gateway lookup + live status, portal was at 377,992 B; raised 388->404 KB 2026-12-17 for six-chain RTBNXH Gallery (32 on-chain links) + home faucet/gallery strip, portal was at 387,503 B; raised 404->420 KB 2026-12-17 for FORGE testnet signing workflow (prepare/wallet approval/broadcast/confirmation polling), portal was at 402,909 B; raised 420->430 KB 2026-12-17 for FORGE fair size-based fee model (tier UI + vB breakdown, src/forge-fees.js embedded), portal was at 419,686 B; raised 430->435 KB 2026-12-17 for FORGE real commit/reveal portal flow (payload packet, commit poll, reveal sign/broadcast/poll, resume), portal was at 426,928 B before fee-model embed; raised 435->437 KB 2026-12-17 for locked FORGE service fee 0.05 KAT/KB + etch 25 flat, portal 435,743 B; raised 437->455 KB 2026-12-17 for FORGE rune etch/mint live (runestone encoder, etch/mint forms, coin selection, indexer lookup/read-back), portal 452,231 B; raised 455->480 KB 2026-12-17 for wallet portfolio profile + ephemeral web wallet + Send, src/web-wallet.js embedded; raised 480->482 KB 2026-12-18 for Home live gateway stats, portal 480,816 B; raised 482->489 KB 2026-12-18 for rich wallet portfolio drawer (etchedRunes + balances, assets counts, activity types, 15s auto-refresh, UNKNOWN offline), portal 485,107 B; raised 487->489 KB 2026-12-18 for live Runes/Inscriptions pages, portal 487,720 B; raised 489->493 KB 2026-12-18 for live Latest Inscriptions tiles from gateway /inscriptions + img-src gateway origin + faucet internal-retry wording, portal 491,797 B; raised 493->506 KB 2026-12-18 for KAT Markets UI (live /markets/listings, list/buy/cancel fail-closed wallet gap, src/markets-ui.js embedded), portal was 491,797 B); refusing to write`);
 }
 writeFileSync(indexPath, html);
 /* Lite copy is byte-identical: the single file IS the portal. */

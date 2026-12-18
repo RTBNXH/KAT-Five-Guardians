@@ -69,7 +69,7 @@ function harness({ origin = 'https://8ie8ieengine.xyz', account = ACCT,
       const json = (status, data) => ({ status, json: async () => data });
       // v26 gateway /status shape: broadcast flag, no fee estimate.
       if (url.endsWith('/status')) return json(200,
-        { ok: true, chain, broadcast, feeRateSatPerVb, forgeFeeRecipient: ACCT });
+        { ok: true, chain, broadcast, feeRateSatPerVb, forgeFeeRecipient: 'tkat1p7tcc4f0hgaxnta4c2lhmp44azwjerzcu9cnmzyxu0cmedwgcv7qqsmnajj' });
       if (url.endsWith('/block/0')) return json(200,
         { ok: true, block: { hash: GENESIS, height: 0 } });
       if (url.includes('/address/') && url.endsWith('/runes')) {
@@ -156,7 +156,7 @@ const signedRune = (method, params) => {
     txid: phase === 'etch' ? 'a'.repeat(64) : 'b'.repeat(64),
     runestoneScriptHex: packet.outputs[0].dataHex,
     destination: packet.forge.destination,
-    serviceFeeSat: phase === 'etch' ? 2500000000 : 0 };
+    serviceFeeSat: phase === 'etch' ? 100000 : 0 };
 };
 // Happy path: Audio Studio One 62,248 B -> commit packet -> broadcast
 // -> confirmed -> reveal packet -> broadcast -> INSCRIBED_CONFIRMED.
@@ -193,7 +193,7 @@ const signedRune = (method, params) => {
   // envelope accounting) at 1 sat/vB = 16,116 sat. Commit fee is
   // size-based: 154 vB x 1 = 154 sat. No flat floor, no FORGE tax.
   assert.deepEqual(packet.outputs[0], { role: 'commit', amountSat: 16116 });
-  assert.deepEqual(packet.outputs[1], { role: 'forge-fee', address: ACCT, amountSat: 311240000 });
+  assert.deepEqual(packet.outputs[1], { role: 'forge-fee', address: 'tkat1p7tcc4f0hgaxnta4c2lhmp44azwjerzcu9cnmzyxu0cmedwgcv7qqsmnajj', amountSat: 311240000 });
   assert.equal(packet.outputs[2].role, 'change');
   assert.equal(packet.outputs[2].address, ACCT);
   assert.equal(packet.feeSat, 197);
@@ -401,7 +401,7 @@ const RUNE_BAL = [{ id: '187:1', name: 'KILLAHAUDIOTOOLS',
     premine: '1000000',
     terms: { cap: '21000', amount: '1000',
       offsetStart: '0', offsetEnd: '100000' },
-    serviceFeeSat: 2500000000,
+    serviceFeeSat: 100000,
     serviceFeeRecipient: ETCH_ADDR,
     destination: ACCT, postageSat: 330, feeRateSatPerVb: 1 });
   assert.deepEqual(packet.inputs, [{ txid: 'c'.repeat(64), vout: 0,
@@ -415,9 +415,9 @@ const RUNE_BAL = [{ id: '187:1', name: 'KILLAHAUDIOTOOLS',
   assert.deepEqual(packet.outputs, [
     { role: 'opreturn', amountSat: 0, dataHex },
     { role: 'destination', address: ACCT, amountSat: 330 },
-    { role: 'forge-fee', address: ETCH_ADDR, amountSat: 2500000000 },
+    { role: 'forge-fee', address: ETCH_ADDR, amountSat: 100000 },
     { role: 'change', address: ACCT,
-      amountSat: 3000000000 - 330 - 2500000000 - packet.feeSat }]);
+      amountSat: 3000000000 - 330 - 100000 - packet.feeSat }]);
   assert.equal(packet.feeSat, exactVsizeFee(packet, 1), 'exact vsize x rate');
   const inSum = packet.inputs.reduce((x, i) => x + i.amountSat, 0);
   const outSum = packet.outputs.reduce((x, o) => x + o.amountSat, 0);
@@ -470,7 +470,7 @@ const RUNE_BAL = [{ id: '187:1', name: 'KILLAHAUDIOTOOLS',
       'MINT_LOOKUP_UNAVAILABLE', {}],
     ['rune-etch', { name: 'FRESH•RUNE', premine: '1' },
       () => ({ status: 404, data: { ok: false, error: 'RUNE_NOT_FOUND' } }),
-      'INSUFFICIENT_TESTNET_FUNDS', { utxoSat: 100000000 }],
+      'INSUFFICIENT_TESTNET_FUNDS', { utxoSat: 100000 }] // 0.001 KAT = etch fee alone, short postage+network,
   ];
   for (const [kind, params, runeLookup, stage, extra] of cases) {
     const { forge, calls } = harness({ walletResult: signedRune,

@@ -74,8 +74,8 @@ assert.equal(etch.nameLength, 18);
 assert.equal(etch.runestoneScriptBytes, 30);
 assert.equal(etch.opReturnVsize, 39);
 assert.equal(etch.txVsize, 193);
-assert.equal(etch.totalSat, 2500000523);
-assert.equal(etch.serviceFeeSat, 2500000000, 'etch 25 KAT flat');
+assert.equal(etch.totalSat, 100523);
+assert.equal(etch.serviceFeeSat, 100000, 'etch 0.001 KAT flat');
 assert.ok(forgeEstimateEtch('ABCDEFGHIJKLMNOP', 5).totalSat >
   forgeEstimateEtch('A', 5).totalSat, 'longer name pays more');
 assert.match(forgeFeeLines(etch).join('\n'), /ESTIMATE \(1 input\)/);
@@ -87,7 +87,7 @@ assert.match(lines, /62,248 bytes/);
 assert.match(lines, /commit 197 vB \+ reveal 15,812 vB/);
 assert.match(lines, /311,256,339 sat \(3\.11256339 KAT testnet, no USD price\)/);
 assert.match(lines, /service fee 0\.05 KAT\/KB: 311,240,000 sat \(3\.11240000 KAT\)/);
-assert.match(lines, /etch 25 KAT flat/);
+assert.match(lines, /etch 0\.001 KAT flat/);
 assert.ok(!/\$|USD price of|mainnet price/i.test(
   lines.replace('no USD price', '')), 'no USD/mainnet price claim');
 assert.deepEqual(forgeTierLines(62248), [
@@ -100,7 +100,7 @@ console.log('PASS forge-fees module math 0/1KB/62248B x tiers + etch');
 const idx = readFileSync(new URL('../website/index.html', import.meta.url), 'utf8');
 for (const ui of ['id="fg-fee-ui"', 'name="fg-fee-tier"',
   'Economy 1 sat/vB', 'Normal 2 sat/vB', 'Fast 5 sat/vB',
-  'id="fg-fee-custom"', 'id="fg-fee-est"', '0.05 KAT/KB', 'etch 25 KAT flat',
+  'id="fg-fee-custom"', 'id="fg-fee-est"', '0.05 KAT/KB', 'etch 0.001 KAT flat',
   'no USD price', 'Bigger file pays more']) {
   assert.ok(idx.includes(ui), 'portal fee UI: ' + ui);
 }
@@ -130,7 +130,7 @@ function harness() {
     fetch: async (url) => {
       const json = (data) => ({ status: 200, json: async () => data });
       if (url.endsWith('/status')) return json(
-        { ok: true, chain: 'test', broadcast: true, feeRateSatPerVb: null, forgeFeeRecipient: ACCT });
+        { ok: true, chain: 'test', broadcast: true, feeRateSatPerVb: null, forgeFeeRecipient: 'tkat1p7tcc4f0hgaxnta4c2lhmp44azwjerzcu9cnmzyxu0cmedwgcv7qqsmnajj' });
       if (url.endsWith('/block/0')) return json(
         { ok: true, block: { hash: GENESIS, height: 0 } });
       if (url.includes('/address/')) return json({ ok: true, utxos: [
@@ -194,7 +194,7 @@ function harness() {
   assert.equal(packet.forge.phase, 'commit');
   assert.equal(packet.feeSat, 985);
   assert.deepEqual(packet.outputs[0], { role: 'commit', amountSat: 79260 });
-  assert.deepEqual(packet.outputs[1], { role: 'forge-fee', address: ACCT, amountSat: 311240000 });
+  assert.deepEqual(packet.outputs[1], { role: 'forge-fee', address: 'tkat1p7tcc4f0hgaxnta4c2lhmp44azwjerzcu9cnmzyxu0cmedwgcv7qqsmnajj', amountSat: 311240000 });
   assert.equal(packet.forge.serviceFeeSat, 311240000);
   assert.equal(packet.feeSat + packet.outputs[0].amountSat + packet.outputs[1].amountSat, 311320245);
   const reveal = calls[1][1].packet;
@@ -220,7 +220,7 @@ function harness() {
     params: { name: 'KILLAH•AUDIO•TOOLS', premine: '1000' } });
   assert.match(out.textContent, /ESTIMATE \(1 input\)/);
   assert.match(out.textContent, /runestone OP_RETURN script ~30 B = 39 vB/);
-  assert.match(out.textContent, /2,500,000,523 sat \(25\.00000523 KAT/);
+  assert.match(out.textContent, /100,523 sat \(0\.00100523 KAT/);
   assert.match(out.textContent, /Runestone: 6a5d/);
   assert.match(out.textContent, /name is only yours once the etch confirms/);
   assert.ok(!out.textContent.includes('NOT_IMPLEMENTED'));

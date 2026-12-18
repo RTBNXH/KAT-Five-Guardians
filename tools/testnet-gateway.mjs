@@ -58,6 +58,10 @@
  *  KAT_TX_BROADCAST_PUBLIC=0 kill switch for /api/tx/broadcast
  *                            (default on, testnet chain only)
  *  KAT_TX_BROADCAST_RATE     broadcasts/min/IP, default 5
+ *  KAT_MARKETS_PUBLIC=0      kill switch for /markets/* (src/markets.js)
+ *  KAT_MARKETS_FEE_RECIPIENT 1.5% buyer-side fee tkat1p (operator default)
+ *  KAT_MARKETS_STORE_PATH    listings/trades JSON store ('off' = memory)
+ *  KAT_MARKETS_WRITE_RATE    list+cancel/min/IP, default 10
  *
  * Endpoints (all GET, JSON):
  *  /health            liveness + indexer height + rpc reachability
@@ -83,6 +87,12 @@
  *  POST /api/tx/broadcast {txHex} -> {ok,txid,network:'testnet'}
  *                     exact https portal Origin required, JSON
  *                     only, chain=test verified before relay
+ *  GET  /markets/listings, GET /markets/trades (read Origin gate)
+ *  POST /markets/list {seller-signed PSBT, 0x83, 1.5% fee output}
+ *  POST /markets/cancel {seller BIP340 signature proof}
+ *                     markets writes: exact-Origin like broadcast,
+ *                     chain=test + indexer synced, rate-limited;
+ *                     sale detection via indexer (src/markets.js)
  */
 import { createServer } from 'node:http';
 import { readFileSync, appendFileSync, writeFileSync, existsSync } from 'node:fs';
@@ -90,6 +100,8 @@ import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
 import { RuneIndexer } from '../src/rune-indexer.js';
+import { createMarkets, MARKETS_FEE_RECIPIENT_DEFAULT }
+  from '../src/markets.js';
 export { RuneIndexer };
 
 export const DEFAULT_ORIGINS = [
@@ -777,8 +789,9 @@ export function configFromEnv(env = process.env) {
     faucetClaimRate: Number(env.KAT_FAUCET_CLAIM_RATE || 5),
     broadcastEnabled: env.KAT_TX_BROADCAST_PUBLIC !== '0',
     broadcastRate: Number(env.KAT_TX_BROADCAST_RATE || 5),
-    // FORGE service fee recipient (locked 2026-12-17: inscribe
-    // 0.05 KAT/KB + network, etch 25 KAT flat + network). Operator
+    // FORGE service fee recipient (inscribe 0.05 KAT/KB +
+    // network locked 2026-12-17; etch 0.001 KAT flat + network
+    // re-locked 2026-12-18, superseding 25 KAT). Operator
     // sets KAT_FORGE_FEE_RECIPIENT to a tkat1p address; unset/invalid
     // reports null and the portal refuses to sign (fail closed).
     forgeFeeRecipient: /^tkat1p[ac-hj-np-z02-9]{58}$/.test(env.KAT_FORGE_FEE_RECIPIENT || '')
@@ -794,6 +807,17 @@ export function configFromEnv(env = process.env) {
     // KAT_RUNE_INDEX_PATH=off disables persistence.
     runeIndexPath: env.KAT_RUNE_INDEX_PATH
       || fileURLToPath(new URL('./rune-index.jsonl', import.meta.url)),
+    // Markets (src/markets.js): listings/trades, 1.5% buyer-side
+    // fee. Kill switch KAT_MARKETS_PUBLIC=0; fee recipient
+    // defaults to the operator address, tkat1p override only;
+    // store beside this gateway unless KAT_MARKETS_STORE_PATH
+    // ('off' = in-memory only).
+    marketsEnabled: env.KAT_MARKETS_PUBLIC !== '0',
+    marketsFeeRecipient: env.KAT_MARKETS_FEE_RECIPIENT
+      || MARKETS_FEE_RECIPIENT_DEFAULT,
+    marketsStorePath: env.KAT_MARKETS_STORE_PATH
+      || fileURLToPath(new URL('./markets-store.json', import.meta.url)),
+    marketsWriteRate: Number(env.KAT_MARKETS_WRITE_RATE || 10),
   };
 }
 
@@ -802,6 +826,13 @@ export function createGateway(cfg, deps = {}) {
   const indexer = deps.indexer || new BlockIndexer(rpc, { maxBlocks: cfg.maxBlocks, runeIndexPath: cfg.runeIndexPath, faucetAddress: cfg.faucetAddress || null });
   const buckets = new Map(); // ip -> {windowStart, count}
   let timer = null;
+  const markets = deps.markets || createMarkets({
+    indexer,
+    feeRecipient: cfg.marketsFeeRecipient
+      || MARKETS_FEE_RECIPIENT_DEFAULT,
+    storePath: cfg.marketsStorePath || 'off',
+    enabled: cfg.marketsEnabled !== false,
+  });
 
   const label = () => cfg.publicAnchor ? ({
     environment: 'aws-anchor-testnet-gateway',
@@ -909,6 +940,15 @@ export function createGateway(cfg, deps = {}) {
     }
     b.count++; return b.count <= (cfg.broadcastRate || 5);
   }
+  const marketsWriteBuckets = new Map();
+  function marketsWriteRateOk(ip) {
+    const now = Date.now();
+    const b = marketsWriteBuckets.get(ip);
+    if (!b || now - b.windowStart >= 60000) {
+      marketsWriteBuckets.set(ip, { windowStart: now, count: 1 }); return true;
+    }
+    b.count++; return b.count <= (cfg.marketsWriteRate || 10);
+  }
   // Broadcast is state-changing: stricter than reads. Exact https
   // portal origins from the allowlist only (the interim http portal
   // entries never qualify); local dev origin only when opted in.
@@ -993,6 +1033,20 @@ export function createGateway(cfg, deps = {}) {
     const faucetRoute = path === '/api/faucet/claim'
       || path === '/api/faucet/status'
       || /^\/api\/address\/tkat1[a-z0-9]+\/balance$/.test(path);
+    if (path.startsWith('/markets/')) {
+      let query;
+      try { query = new URL(req.url, 'http://127.0.0.1').searchParams; }
+      catch { query = new URLSearchParams(); }
+      return markets.handle(req, res, path, {
+        send, fail, label, clientIp, query, rateOk,
+        writeRateOk: marketsWriteRateOk,
+        readOriginOk: (o) => originAllowed(o, cfg.origins),
+        // State-changing: same exact-Origin gate as broadcast
+        // (https portal + wallet shells; never missing/local
+        // unless local origin was explicitly opted in).
+        writeOriginOk: (o) => broadcastOriginAllowed(o),
+      });
+    }
     if (path === '/api/tx/broadcast' && cfg.broadcastEnabled !== false) {
       if (req.method === 'OPTIONS') {
         if (!broadcastOriginAllowed(req.headers.origin)) {
@@ -1101,10 +1155,11 @@ export function createGateway(cfg, deps = {}) {
           indexerUpdatedAt: indexer.updatedAt,
           feeRateSatPerVb,
           forgeFeeRecipient: cfg.forgeFeeRecipient || null,
-          forgeFeeModel: 'inscribe 0.05 KAT/KB + network sat/vB; etch 25 KAT flat + network',
+          forgeFeeModel: 'inscribe 0.05 KAT/KB + network sat/vB; etch 0.001 KAT flat + network',
           readOnly: cfg.broadcastEnabled === false,
           txBroadcast: cfg.broadcastEnabled !== false,
           faucetClaim: cfg.faucetEnabled !== false,
+          markets: markets.counts(),
         });
       }
       // Data endpoints refuse unless the indexer is synced: stale
@@ -1292,10 +1347,12 @@ export function createGateway(cfg, deps = {}) {
   server.requestTimeout = 15000;
 
   return {
-    server, indexer, rpc,
+    server, indexer, rpc, markets,
     async start() {
       await indexer.syncOnce();
-      timer = setInterval(() => { indexer.syncOnce(); }, cfg.pollMs);
+      timer = setInterval(() => {
+        indexer.syncOnce().then(() => markets.refresh()).catch(() => {});
+      }, cfg.pollMs);
       timer.unref();
       // Port auto-detect: if the chosen port is held by another
       // program (e.g. superbot.exe held 18787), try the next ports
