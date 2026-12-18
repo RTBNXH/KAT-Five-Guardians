@@ -1823,7 +1823,7 @@ const walletCss = `
 .kw-row .btn,.kw-row select{min-height:44px}
 #kw-prompt{white-space:pre-wrap;overflow-wrap:anywhere;background:#050203;border:1px solid #45131a;border-radius:12px;padding:12px;margin-top:10px;font:13px/1.6 ui-monospace,monospace;color:#ffd7da}
 #kw-status{white-space:pre-wrap;overflow-wrap:anywhere;margin-top:10px;color:#ffb3b8;font-weight:700}
-#kw-modal{position:fixed;inset:0;z-index:8800;display:flex;align-items:flex-end;justify-content:center;background:rgba(0,0,0,.72);padding:12px}
+#kw-modal{position:fixed;inset:0;z-index:9500;display:flex;align-items:flex-end;justify-content:center;background:rgba(0,0,0,.72);padding:12px 12px calc(12px + env(safe-area-inset-bottom));touch-action:manipulation}
 #kw-modal[hidden]{display:none}
 .kw-modal-card{width:min(480px,100%);max-height:92vh;overflow-y:auto;border:1px solid #5c1a21;border-radius:16px;background:#0d0405;padding:16px;box-shadow:0 18px 50px rgba(0,0,0,.65)}
 .kw-modal-card h3{margin:0 0 6px}.kw-modal-card p{color:#c2a7aa;line-height:1.55;margin:6px 0}
@@ -1851,11 +1851,12 @@ const walletCss = `
    visible and usable on Home/FORGE/Runes/Explorer/everywhere.
    The wallet status panel is a fixed sheet above the bottom nav
    for the same reason — tab switches hide panels, never the wallet. */
+header{position:relative;z-index:8700}
 header .bar{flex-wrap:nowrap}
-header .hm-connect{flex:0 1 auto;min-height:44px;padding:10px 16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:52vw;touch-action:manipulation}
-.hm-netstat{font-size:12px;font-weight:800;color:#7ee2a8;white-space:nowrap}
+header .hm-connect{position:relative;z-index:2;flex:0 0 auto;min-width:96px;min-height:48px;padding:10px 16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:58vw;touch-action:manipulation;pointer-events:auto;-webkit-tap-highlight-color:transparent}
+.hm-netstat{font-size:12px;font-weight:800;color:#7ee2a8;white-space:nowrap;pointer-events:none}
 .hm-netstat.off{color:#fbbf24}
-@media(max-width:700px){.hstat{display:none}.logo{font-size:14px}.hm-netstat{font-size:11px}header .hm-connect{padding:10px 12px;max-width:58vw}}
+@media(max-width:700px){.hstat{display:none}.logo{font-size:12px;letter-spacing:.02em}.hm-netstat{font-size:10px}header{padding-left:10px;padding-right:10px}header .bar{gap:8px}header .hm-connect{padding:10px 12px;max-width:46vw}}
 #kw{position:fixed;left:8px;right:8px;bottom:calc(72px + env(safe-area-inset-bottom));z-index:8650;max-height:min(62vh,560px);overflow-y:auto;-webkit-overflow-scrolling:touch;margin:0;box-shadow:0 18px 50px rgba(0,0,0,.65)}
 `;
 const walletBannerHtml = `<div id="kw-testnet-banner" role="note">TESTNET · KAT Testnet (kat:testnet) locked · tkat1… · no mainnet, no real funds</div>`;
@@ -2080,7 +2081,8 @@ function openModal(){if(!modal){panel.hidden=false;detect();return;}
   "Not detected. Install or sideload, then reload — or use web wallet.";
  modal.hidden=false;
  var first=document.querySelector?document.querySelector('[data-kw-choice="web"]'):null;
- if(here&&extChoice)extChoice.focus();else if(first)first.focus();}
+ try{if(here&&extChoice)extChoice.focus({preventScroll:true});
+ else if(first)first.focus({preventScroll:true});}catch(e){}}
 function closeModal(){if(modal)modal.hidden=true;
  if(connectBtn&&connectBtn.focus)connectBtn.focus();}
 
@@ -4233,6 +4235,40 @@ if (!html.includes('id="live-runes"') || !html.includes('id="live-insc-ord"')
     || html.includes('Empty tiles are placeholders'))
   throw new Error('runes/inscriptions live transform failed');
 spliceGenerated('KATORDINALS WALLET JS', `<script>${stripComments(walletJs).replace(/\n\s*/g,'')}</script>`, '</body>');
+/* Mobile Connect fallback (DeWayn 2026-12-18: tap did nothing on
+   phone). Independent of the wallet script: if a tap/click on the
+   header Connect pill does not open the modal (wallet script died,
+   stuck inert from boot/sheet, overlay ate the tap), force it open
+   and wire Cancel + web-wallet toggle. Connected state (▾) is left
+   to the wallet script's portfolio drawer. */
+const connectFallbackJs = `(function(){"use strict";
+function $(id){return document.getElementById(id);}
+function unstick(){var boot=$("kat-boot");
+ if(!boot||boot.hidden){document.querySelectorAll("header,nav.tabs,main,.bottomnav").forEach(function(el){
+  try{el.inert=false;}catch(e){}el.removeAttribute("aria-hidden");});}}
+function forceOpen(){var modal=$("kw-modal");if(!modal||!modal.hidden)return;
+ unstick();modal.hidden=false;
+ var st=$("kw-modal-status");
+ if(st&&!st.textContent)st.textContent="Choose how to connect — built-in web wallet works on mobile. Testnet only.";
+ var web=document.querySelector('[data-kw-choice="web"]');
+ if(web&&!web.__katFallback){web.__katFallback=true;
+  web.addEventListener("click",function(){var box=$("kw-web");if(box)box.hidden=false;});}
+ var cancel=document.querySelector('[data-kw-choice="close"]');
+ if(cancel&&!cancel.__katFallback){cancel.__katFallback=true;
+  cancel.addEventListener("click",function(){modal.hidden=true;});}}
+var lastTap=0;
+function onTap(e){var btn=$("hm-connect");if(!btn)return;
+ if(e.target!==btn&&!(btn.contains&&btn.contains(e.target)))return;
+ if((btn.textContent||"").indexOf("\\u25be")>=0)return;
+ var now=Date.now();if(now-lastTap<350)return;lastTap=now;
+ unstick();setTimeout(forceOpen,60);}
+document.addEventListener("click",onTap,true);
+document.addEventListener("touchend",onTap,true);
+if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",unstick);
+else unstick();
+window.__katConnectFallback={forceOpen:forceOpen,unstick:unstick};
+})();`;
+spliceGenerated('MOBILE CONNECT FALLBACK JS', `<script>${connectFallbackJs}</script>`, '</body>');
 spliceGenerated('KINGDOM MINISTRY TELEMETRY JS', `<script>${stripComments(kingdomJs).replace(/\n\s*/g,'')}</script>`, '</body>');
 spliceGenerated('ARMORY JS', `<script>${stripComments(armoryJs).replace(/\n\s*/g,'')}</script>`, '</body>');
 spliceGenerated('RTBNXH GALLERY JS', `<script>${stripComments(galleryJs).replace(/\n\s*/g,'')}</script>`, '</body>');
