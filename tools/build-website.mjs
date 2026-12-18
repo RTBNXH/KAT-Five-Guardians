@@ -1825,7 +1825,7 @@ const walletCss = `
 #kw-status{white-space:pre-wrap;overflow-wrap:anywhere;margin-top:10px;color:#ffb3b8;font-weight:700}
 #kw-modal{position:fixed;inset:0;z-index:8800;display:flex;align-items:flex-end;justify-content:center;background:rgba(0,0,0,.72);padding:12px}
 #kw-modal[hidden]{display:none}
-.kw-modal-card{width:min(480px,100%);border:1px solid #5c1a21;border-radius:16px;background:#0d0405;padding:16px;box-shadow:0 18px 50px rgba(0,0,0,.65)}
+.kw-modal-card{width:min(480px,100%);max-height:92vh;overflow-y:auto;border:1px solid #5c1a21;border-radius:16px;background:#0d0405;padding:16px;box-shadow:0 18px 50px rgba(0,0,0,.65)}
 .kw-modal-card h3{margin:0 0 6px}.kw-modal-card p{color:#c2a7aa;line-height:1.55;margin:6px 0}
 .kw-choice{display:block;width:100%;min-height:56px;margin-top:10px;text-align:left}
 .kw-choice[disabled]{opacity:.45}
@@ -1864,17 +1864,24 @@ const walletBannerHtml = `<div id="kw-testnet-banner" role="note">TESTNET · KAT
    would hide even fixed-position wallet UI on every other tab. */
 const walletHtml = `<div id="kw-modal" hidden role="dialog" aria-modal="true" aria-labelledby="kw-modal-title">
 <div class="kw-modal-card"><h3 id="kw-modal-title">Connect Wallet</h3>
-<p>Choose how to connect. KAT Testnet only (tkat1…), no mainnet, no real funds. Never enter a seed phrase.</p>
+<p>Choose how to connect. KAT Testnet only (tkat1…), no mainnet, no real funds. Built-in web wallet: create or import here — seed/private key stays in this browser, encrypted with your password, never transmitted. Do not reuse a mainnet seed.</p>
 <button type="button" class="btn hot kw-choice" data-kw-choice="ext">Browser extension (window.cat) — keys in extension vault</button>
 <button type="button" class="btn kw-choice" data-kw-choice="desktop">Desktop wallet app — approve there</button>
 <div id="kw-desktop" hidden><p id="kw-desktop-status" aria-live="polite">Opening desktop wallet… approve there.</p><label style="display:block;margin:8px 0">Paste the code from the desktop app:<textarea id="kw-desktop-code" rows="3" style="width:100%;margin-top:6px;background:#0a0a0a;color:#fff;border:1px solid #333;border-radius:10px;padding:8px;font-family:monospace;font-size:11px" placeholder="Paste desktop connect code"></textarea></label><button type="button" class="btn hot" data-kw-choice="desktop-code">Connect with code</button></div>
-<button type="button" class="btn kw-choice" data-kw-choice="web">Built-in web wallet — ephemeral testnet, receive + send here (dies on reload)</button>
+<button type="button" class="btn kw-choice" data-kw-choice="web">Built-in web wallet — create / import / unlock (testnet, stored encrypted in this browser)</button>
+<div id="kw-web" hidden>
+<p style="color:#fbbf24"><b>TESTNET ONLY.</b> Browser wallet is less safe than extension/desktop. Anyone with your seed, private key, or password + this browser storage can take the testnet coins. Never share them; RTBNXH will never ask. Clearing browser data deletes the vault — your written seed is the backup.</p>
+<div id="kw-web-unlock" hidden><label style="display:block;margin:8px 0">Unlock saved web wallet<input id="kw-web-unlock-pass" type="password" autocomplete="current-password" style="width:100%;margin-top:4px;background:#0a0a0a;color:#fff;border:1px solid #333;border-radius:10px;padding:10px"></label><div class="kw-row"><button type="button" class="btn hot" data-kw-choice="web-unlock">Unlock &amp; connect</button><button type="button" class="btn kw-danger" data-kw-choice="web-delete">Delete saved vault</button></div></div>
+<div class="kw-row"><button type="button" class="btn" data-kw-choice="web-create-start">Create new wallet</button><button type="button" class="btn" data-kw-choice="web-import-start">Import seed / private key</button></div>
+<div id="kw-web-create" hidden><p>Write these 12 words down offline, in order. They are shown once here and never sent anywhere.</p><p id="kw-web-phrase" style="font-family:monospace;background:#050203;border:1px solid #45131a;border-radius:12px;padding:12px;word-break:break-word"></p><label style="display:block;margin:8px 0"><input id="kw-web-backed" type="checkbox"> I wrote the seed down offline</label><label style="display:block;margin:8px 0">Vault password (8+ characters)<input id="kw-web-create-pass" type="password" autocomplete="new-password" style="width:100%;margin-top:4px;background:#0a0a0a;color:#fff;border:1px solid #333;border-radius:10px;padding:10px"></label><button type="button" class="btn hot" data-kw-choice="web-create">Create encrypted wallet &amp; connect</button></div>
+<div id="kw-web-import" hidden><label style="display:block;margin:8px 0">Seed phrase (12/24 words) OR private key (64-hex / WIF)<textarea id="kw-web-secret" rows="3" autocomplete="off" spellcheck="false" style="width:100%;margin-top:4px;background:#0a0a0a;color:#fff;border:1px solid #333;border-radius:10px;padding:10px;font-family:monospace"></textarea></label><label style="display:block;margin:8px 0">New vault password (8+ characters)<input id="kw-web-import-pass" type="password" autocomplete="new-password" style="width:100%;margin-top:4px;background:#0a0a0a;color:#fff;border:1px solid #333;border-radius:10px;padding:10px"></label><button type="button" class="btn hot" data-kw-choice="web-import">Import encrypted &amp; connect</button></div>
+</div>
 <div id="kw-modal-status" aria-live="polite"></div>
 <div class="kw-row"><button type="button" class="btn" data-kw-choice="close">Cancel</button></div>
 </div></div>
 <section id="kw" hidden aria-label="KATORDINALS WALLET connect">
 <div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><h3>KATORDINALS WALLET</h3><button type="button" class="btn" id="kw-close">Close</button></div>
-<p>Request-only; keys stay in vault. Never enter a seed phrase.</p>
+<p>Extension/desktop keys stay in their vault. Built-in web wallet seed stays in this browser only, encrypted, never transmitted. Testnet only.</p>
 <div class="kw-row"><label>Chain <select id="kw-chain" aria-label="Wallet chain (locked to KAT Testnet)"><option value="kat:testnet" selected>kat:testnet — KAT Testnet (locked)</option></select></label><span class="kw-badge">TESTNET</span>
 <button type="button" class="btn hot" data-kw="ext">Connect extension</button>
 <button type="button" class="btn" data-kw="sign">Request signature</button>
@@ -1907,8 +1914,9 @@ const webWalletJs = readFileSync(join(root, 'src', 'web-wallet.js'), 'utf8')
   .replace(/^export /gm, '');
 const walletJs = `
 /* KATORDINALS WALLET portal wiring: request-only, fail closed.
-   Web mode is an ephemeral in-memory testnet signer (src/web-wallet.js):
-   fresh key per session, never stored/exported, dies on reload. */
+   Web mode is a built-in testnet signer (src/web-wallet.js):
+   create/import seed or private key, encrypted localStorage vault,
+   seed never transmitted, disconnect locks signer in memory. */
 (function(){
 "use strict";
 ${webWalletJs}
@@ -1950,7 +1958,7 @@ function renderPill(){checkBanner();if(!connectBtn)return;
   connectBtn.append(dot,label);
   connectBtn.setAttribute("aria-haspopup","true");
   var pa=$("kw-pop-addr");if(pa)pa.textContent=account;
-  var pn=$("kw-pop-net");if(pn)pn.textContent=netLabel()+(mode==="web"?" · WEB (ephemeral)":mode==="desktop"?" · DESKTOP":" · EXTENSION");
+  var pn=$("kw-pop-net");if(pn)pn.textContent=netLabel()+(mode==="web"?" · WEB WALLET":mode==="desktop"?" · DESKTOP":" · EXTENSION");
   var pb=$("kw-pop-balance");if(pb)pb.textContent=balanceKat===null?"0.00000000 KAT testnet":balanceKat.toFixed(8)+" KAT testnet";
   var pbn=$("kw-pop-balance-note");if(pbn)pbn.textContent=balanceKat===null?"Starting balance — gateway not connected yet.":"Live from the testnet gateway indexer.";
   var pc=$("kw-pop-collectibles");if(pc)pc.textContent=collectibleCount===null?"UNKNOWN":String(collectibleCount);
@@ -2013,8 +2021,8 @@ async function autoReconnect(){if(noAuto||connecting||account)return;var p=provi
    locked=!!(lk&&lk.locked===true);if(locked)setState("LOCKED");}catch(e){}
   renderPill();}}
 async function disconnectWallet(){noAuto=true;
- if(mode==="web"){clearWebTimer();clearSession("Web wallet destroyed");
-  out("Disconnected. Ephemeral web wallet key destroyed — that address is gone. Send funds out before disconnecting next time.");return;}
+ if(mode==="web"){clearWebTimer();clearSession("Web wallet locked");
+  out("Disconnected / locked. Signer destroyed in memory; encrypted vault remains in this browser — unlock to reconnect.");return;}
  if(mode==="desktop"){deskPending=null;if(deskTimer)clearInterval(deskTimer);
   clearSession("Wallet disconnected");out("Disconnected. Desktop session cleared.");return;}
  var p=provider(),ok=false;
@@ -2107,21 +2115,72 @@ function chooseDesktop(){noAuto=false;var c=chain(),o=origin();if(!c||!o)return;
 function chooseDesktopCode(){var ta=$("kw-desktop-code");
  try{applyDesktopResult(JSON.parse(b64urlDecode((ta&&ta.value||"").trim())));}
  catch(e){var st=$("kw-desktop-status");if(st)st.textContent=errCode(e)+" — code rejected, fail closed. Check it matches this request and has not expired.";}}
-async function chooseWeb(){noAuto=false;var c=chain();if(!c)return;closeModal();panel.hidden=false;
- clearWebTimer();
- try{webSigner=await createEphemeralWebWallet();}
- catch(e){out("WEB_WALLET_FAILED — could not create ephemeral testnet wallet. Nothing stored.");return;}
- mode="web";net="testnet";locked=false;account=webSigner.address;setState("AUTHORIZED");
- balanceKat=null;renderPill();refreshBalance();
- out("Built-in web wallet (ephemeral) on "+c+"\nAddress: "+account+
-  "\nFresh testnet key in page memory only — never stored, no seed to import, dies on reload/disconnect. Receive + Send in Wallet Portfolio. Send funds out before closing. Testnet coins have no value.");
+var WEB_VAULT_KEY="kat-web-wallet-v1",webDraftPhrase=null;
+function webVault(){try{var v=localStorage.getItem(WEB_VAULT_KEY);return v?JSON.parse(v):null;}catch(e){return null;}}
+function webStatus(m){var ms=$("kw-modal-status");if(ms)ms.textContent=m;}
+function showWeb(){var box=$("kw-web");if(box)box.hidden=false;
+ var u=$("kw-web-unlock");if(u)u.hidden=!webVault();
+ webStatus(webVault()?"Saved web wallet found in this browser — unlock, or create/import to replace it.":"No saved web wallet in this browser yet — create or import.");}
+async function connectWebSigner(signer,label){mode="web";net="testnet";locked=false;account=signer.address;setState("AUTHORIZED");
+ balanceKat=null;closeModal();panel.hidden=false;renderPill();refreshBalance();
+ out(label+" on kat:testnet\nAddress: "+account+"\nPortfolio / Receive / Send / FORGE work here. Testnet coins have no value. Disconnect locks the signer; saved vault stays encrypted in this browser.");
  toast("Web wallet "+trunc(account));
  if(window.__katDrawer&&window.__katDrawer.open)window.__katDrawer.open();}
+async function saveWebVault(password,material,signer){
+ if(webVault()&&!window.confirm("Replace the saved web wallet vault in this browser? The old vault will be deleted. Continue only if you have its seed backed up."))throw new Error("WEB_VAULT_REPLACE_CANCELLED");
+ var blob=await encryptWebVault(password,material);blob.address=signer.address;blob.kind=material.kind;
+ localStorage.setItem(WEB_VAULT_KEY,JSON.stringify(blob));}
+async function chooseWeb(){noAuto=false;var c=chain();if(!c)return;showWeb();}
+async function chooseWebCreateStart(){try{webDraftPhrase=await generateMnemonic(128);
+ var el=$("kw-web-phrase");if(el)el.textContent=webDraftPhrase;
+ var box=$("kw-web-create");if(box)box.hidden=false;
+ var imp=$("kw-web-import");if(imp)imp.hidden=true;
+ webStatus("New testnet seed generated in this browser. Write it down, set a password.");}
+ catch(e){webStatus("WEB_WALLET_FAILED — could not generate seed. Nothing stored.");}}
+async function chooseWebCreate(){try{
+ if(!webDraftPhrase)throw new Error("WEB_NO_DRAFT_SEED");
+ if(!($("kw-web-backed")&&$("kw-web-backed").checked)){webStatus("Confirm you wrote the seed down offline first.");return;}
+ var pass=$("kw-web-create-pass").value;
+ var signer=await createWebWalletFromMnemonic(webDraftPhrase);
+ await saveWebVault(pass,{kind:"bip39",mnemonic:webDraftPhrase},signer);
+ webSigner=signer;webDraftPhrase=null;
+ var el=$("kw-web-phrase");if(el)el.textContent="";
+ $("kw-web-create-pass").value="";
+ await connectWebSigner(signer,"Built-in web wallet created (encrypted in this browser)");
+ }catch(e){webStatus(errCode(e)+" — wallet not created, nothing transmitted.");}}
+async function chooseWebImport(){try{
+ var secret=($("kw-web-secret").value||"").trim(),pass=$("kw-web-import-pass").value,signer,material;
+ var words=normalizeMnemonic(secret).split(" ").filter(Boolean);
+ if([12,15,18,21,24].includes(words.length)&&await validateMnemonic(secret)){
+  signer=await createWebWalletFromMnemonic(secret);
+  material={kind:"bip39",mnemonic:normalizeMnemonic(secret)};}
+ else{var priv=await parsePrivateKeyInput(secret);
+  signer=await createWebWalletFromPrivateKey(priv);
+  material={kind:"privkey",privHex:Array.from(priv,function(b){return b.toString(16).padStart(2,"0");}).join("")};
+  priv.fill(0);}
+ await saveWebVault(pass,material,signer);
+ webSigner=signer;$("kw-web-secret").value="";$("kw-web-import-pass").value="";
+ await connectWebSigner(signer,"Built-in web wallet imported (encrypted in this browser)");
+ }catch(e){webStatus("IMPORT_FAILED — check seed/private key and password (8+). Nothing transmitted, nothing stored.");}}
+async function chooseWebUnlock(){try{
+ var blob=webVault();if(!blob)throw new Error("WEB_NO_VAULT");
+ var material=await decryptWebVault($("kw-web-unlock-pass").value,blob),signer;
+ if(material.kind==="bip39")signer=await createWebWalletFromMnemonic(material.mnemonic);
+ else if(material.kind==="privkey"){var priv=await parsePrivateKeyInput(material.privHex);
+  signer=await createWebWalletFromPrivateKey(priv);priv.fill(0);}
+ else throw new Error("VAULT_BAD_FORMAT");
+ if(blob.address&&signer.address!==blob.address)throw new Error("VAULT_ADDRESS_MISMATCH");
+ webSigner=signer;$("kw-web-unlock-pass").value="";
+ await connectWebSigner(signer,"Built-in web wallet unlocked");
+ }catch(e){webStatus("UNLOCK_FAILED — wrong password or damaged vault. Nothing transmitted.");}}
+function chooseWebDelete(){if(!window.confirm("Delete the saved web wallet vault from this browser? Without the seed/private key backup it cannot be recovered."))return;
+ try{localStorage.removeItem(WEB_VAULT_KEY);}catch(e){}
+ showWeb();webStatus("Saved web vault deleted from this browser.");}
 function chooseExt(){clearWebTimer();if(spoofed()||!present()){openModal();out(absent());return;}
  closeModal();panel.hidden=false;mode="extension";connectExt();}
 document.querySelectorAll("[data-kw-choice]").forEach(b=>{
  b.addEventListener("click",()=>{var v=b.getAttribute("data-kw-choice");
-  if(v==="ext")chooseExt();else if(v==="desktop")chooseDesktop();else if(v==="desktop-code")chooseDesktopCode();else if(v==="web")chooseWeb();else closeModal();});});
+  if(v==="ext")chooseExt();else if(v==="desktop")chooseDesktop();else if(v==="desktop-code")chooseDesktopCode();else if(v==="web")chooseWeb();else if(v==="web-create-start")chooseWebCreateStart();else if(v==="web-create")chooseWebCreate();else if(v==="web-import-start"){var wb=$("kw-web-import");if(wb)wb.hidden=false;var wc=$("kw-web-create");if(wc)wc.hidden=true;}else if(v==="web-import")chooseWebImport();else if(v==="web-unlock")chooseWebUnlock();else if(v==="web-delete")chooseWebDelete();else closeModal();});});
 if(modal)modal.addEventListener("click",e=>{if(e.target===modal)closeModal();});
 if(document.addEventListener)document.addEventListener("keydown",e=>{
  if(e.key==="Escape"&&modal&&!modal.hidden)closeModal();});
@@ -2212,7 +2271,7 @@ Balance: 0 KAT testnet (starting, gateway not connected).");
   setState(locked?"LOCKED":"UNAUTHORIZED");renderPill();
   out(code+" / "+wstate.state+" — connection failed closed, no traces.");
  }finally{connecting=false;renderPill();}}
-async function sign(){if(mode==="web"){out("Web wallet signs plain Send transfers in Wallet Portfolio. FORGE needs the extension. No request sent.");return;}
+async function sign(){if(mode==="web"){out("Web wallet connected — use Send in Wallet Portfolio or FORGE etch/inscribe; you approve each signature here. Testnet only.");return;}
  var o=origin(),c=chain();if(!c||!o)return;
  var p=provider();if(!p){detect();return;}
  if(!account){out("WALLET_NOT_CONNECTED — connect the extension first. No request sent.");return;}
@@ -2260,9 +2319,14 @@ autoReconnect();
  if(present())autoReconnect();},600);})();
 async function requestSign(packet){
  if(mode==="web"){
-  if(!webSigner)throw new Error("WEB_WALLET_DESTROYED");
-  if(!packet||packet.version!==3)throw new Error("WEB_WALLET_SEND_ONLY");
-  return signWebTransfer(packet,webSigner);}
+  if(!webSigner)throw new Error("WEB_WALLET_LOCKED");
+  if(packet&&packet.version===3)return signWebTransfer(packet,webSigner);
+  if(packet&&packet.version===2&&packet.forge){
+   var f=packet.forge;
+   var summary="Approve FORGE "+f.action+(f.phase?" "+f.phase:"")+" on KAT TESTNET?\nFee: "+packet.feeSat+" sat · From: "+account+(f.name?"\nRune: "+f.name:"")+(f.payloadBytes?"\nPayload: "+f.payloadBytes+" bytes":"")+"\nTestnet coins have no value.";
+   if(!window.confirm(summary))throw new Error("USER_REJECTED");
+   return signWebForge(packet,webSigner);}
+  throw new Error("WEB_WALLET_BAD_PACKET");}
  if(mode==="desktop")throw new Error("SEND_IN_DESKTOP_APP");
  var p=provider();if(!p)throw new Error("WALLET_UNAVAILABLE");
  return p.request("kat_signPsbt",{packet:packet});}
@@ -2315,7 +2379,7 @@ const downloadsJs = `(function(){"use strict";var l=document.getElementById("dow
 /* Wallet portfolio profile (DeWayn 2026-12-17): Connect opens
    this drawer — balance/assets/inscriptions/runes/activity from
    the gateway indexer, Receive (address + faucet), Send (packet
-   v3, extension approval or ephemeral web-wallet signing,
+   v3, extension approval or built-in web-wallet signing,
    desktop = send in app). FORGE fee recipient is pinned; the
    profile verifies whether the connected wallet IS that
    recipient — a web page can never redirect fees. */
@@ -2350,7 +2414,7 @@ function render(){
     fetch must not overwrite etched runes with UNKNOWN-connect.
     Only explicit Disconnect or an account switch clears pf. */
  var a=acct()||(pf&&pf.address)||null,m=wmode();
- if(pill)pill.textContent=a?(a+" · "+(m==="web"?"WEB ephemeral":m==="desktop"?"DESKTOP":"EXTENSION")+" · KAT testnet"):"Not connected · KAT testnet · tkat1…";
+ if(pill)pill.textContent=a?(a+" · "+(m==="web"?"WEB WALLET":m==="desktop"?"DESKTOP":"EXTENSION")+" · KAT testnet"):"Not connected · KAT testnet · tkat1…";
  var bal=$("kw-drawer-balance"),sub=$("kw-drawer-sub"),addr=$("kw-drawer-addr");
  if(addr)addr.textContent=a||"Connect first.";
  if(!a){if(bal)bal.textContent="UNKNOWN";if(body)body.textContent="UNKNOWN — connect a wallet (extension, desktop, or built-in web wallet).";return;}
@@ -3065,16 +3129,18 @@ var wallet=window.__katWallet,account=wallet&&wallet.account?wallet.account():nu
 mode=wallet&&wallet.mode?wallet.mode():null;
 if(typeof account==="string"&&account.indexOf("kat1")===0)
 return Promise.resolve(stageErr(fail("MAINNET_REJECTED","kat1 mainnet address — portal is tkat1p testnet only")));
-if(mode!=="extension"||typeof account!=="string")
+if((mode!=="extension"&&mode!=="web")||typeof account!=="string")
 return Promise.resolve(stageErr(fail("WALLET_NOT_CONNECTED",
-"connect the KATORDINALS extension with a tkat1p testnet account first — no request sent")));
+"connect the KATORDINALS extension or built-in web wallet with a tkat1p testnet account first — no request sent")));
 if(!isTkat(account))
 return Promise.resolve(stageErr(fail("WALLET_ADDRESS_NOT_TAPROOT",
 "FORGE v2 needs a tkat1p Taproot account — no request sent")));
 var ps=[window.cat,window.katordinals].filter(Boolean);
-if(ps.some(function(p){return !(p.isKatordinalsWallet===true&&typeof p.request==="function");}))
+if(mode==="extension"&&ps.some(function(p){return !(p.isKatordinalsWallet===true&&typeof p.request==="function");}))
 return Promise.resolve(stageErr(fail("SPOOFED_PROVIDER","window.cat failed verification — fail closed")));
-var provider=ps[0];
+var provider=mode==="web"
+?{request:function(m,args){return window.__katWallet.requestSign(args.packet);}}
+:ps[0];
 if(!provider)return Promise.resolve(stageErr(fail("WALLET_UNAVAILABLE","extension not detected — no request sent")));
 var gw=gateway();
 if(!gw)return Promise.resolve(stageErr(fail("GATEWAY_UNAVAILABLE",
@@ -3083,7 +3149,7 @@ setStage("VERIFYING_GATEWAY",["Verifying testnet gateway identity before signing
 function revealFlow(){
 var packet=buildRevealPacket(account,Date.now());
 setStage("WALLET_APPROVAL_PENDING",
-["REVEAL SIGNING REQUEST — approve in the wallet popup only",
+["REVEAL SIGNING REQUEST — approve in the wallet only",
 "Kind: "+pending.kind+" · "+pending.payloadBytes.length.toLocaleString()+" bytes · SHA-256 "+pending.payloadSha256,
 "Commit: "+pending.commit.txid+":"+pending.commit.vout+" · "+pending.commit.amountSat+" sat at "+pending.commit.address,
 "Reveal puts the payload on-chain (tapscript envelope); inscription id is reveal txid + i0, only once confirmed.",
@@ -3147,7 +3213,7 @@ else notes.push("Rune-outpoint check unavailable on this gateway — inscribed U
 var packet=buildRunePacket(account,res.data.utxos,feeRate,Date.now(),protectedSet);
 var vsize=runeVsize(packet.inputs.length,packet.outputs);
 setStage("WALLET_APPROVAL_PENDING",
-[(isEtch?"ETCH":"MINT")+" SIGNING REQUEST — approve in the wallet popup only",
+[(isEtch?"ETCH":"MINT")+" SIGNING REQUEST — approve in the wallet only",
 isEtch?"Rune: "+pending.params.name+" · premine "+(pending.params.premine||"0")
 +(pending.params.terms?" · cap "+pending.params.terms.cap+" x amount "+pending.params.terms.amount:" · not mintable")
 :"Rune: "+(pending.mintName||pending.params.rune)+" ("+pending.params.runeId+")",
@@ -3202,7 +3268,7 @@ if(res.status!==200||!res.data||!Array.isArray(res.data.utxos))
 throw fail("UTXO_LOOKUP_FAILED","gateway returned no UTXO list — nothing signed");
 var packet=buildCommitPacket(account,res.data.utxos,feeRate,Date.now(),st.forgeFeeRecipient||ETCH_FEE_ADDR);
 setStage("WALLET_APPROVAL_PENDING",
-["COMMIT SIGNING REQUEST — approve in the wallet popup only",
+["COMMIT SIGNING REQUEST — approve in the wallet only",
 "Kind: "+pending.kind+" · "+pending.payloadBytes.length.toLocaleString()+" bytes · SHA-256 "+pending.payloadSha256,
 "Wallet derives the commit address from your key + exact payload; popup shows it. Payload is not on-chain until the reveal confirms.",
 "Chain: kat:testnet · Origin: "+origin,
@@ -4371,8 +4437,8 @@ if (/<iframe[\s>]/.test(html) || html.includes('srcdoc=')) {
   throw new Error('iframe/srcdoc still present after native viewer splice; refusing to write');
 }
 const bytes = Buffer.byteLength(html);
-if (bytes >= 524000) {
-  throw new Error(`index.html ${bytes} B exceeds 493 KB single-file target (wallet modal+connected pill/dropdown+faucet+nav+inventory+fierce lion icons ~45 KB base64+composite weapon scene+armory tab+armory modules/shield+relay client hardening+downloads section+embedded wallet drawer+desktop connect+explorer gateway wiring; raised 378->388 KB 2026-12-16 for explorer/mempool gateway lookup + live status, portal was at 377,992 B; raised 388->404 KB 2026-12-17 for six-chain RTBNXH Gallery (32 on-chain links) + home faucet/gallery strip, portal was at 387,503 B; raised 404->420 KB 2026-12-17 for FORGE testnet signing workflow (prepare/wallet approval/broadcast/confirmation polling), portal was at 402,909 B; raised 420->430 KB 2026-12-17 for FORGE fair size-based fee model (tier UI + vB breakdown, src/forge-fees.js embedded), portal was at 419,686 B; raised 430->435 KB 2026-12-17 for FORGE real commit/reveal portal flow (payload packet, commit poll, reveal sign/broadcast/poll, resume), portal was at 426,928 B before fee-model embed; raised 435->437 KB 2026-12-17 for locked FORGE service fee 0.05 KAT/KB + etch 25 flat, portal 435,743 B; raised 437->455 KB 2026-12-17 for FORGE rune etch/mint live (runestone encoder, etch/mint forms, coin selection, indexer lookup/read-back), portal 452,231 B; raised 455->480 KB 2026-12-17 for wallet portfolio profile + ephemeral web wallet + Send, src/web-wallet.js embedded; raised 480->482 KB 2026-12-18 for Home live gateway stats, portal 480,816 B; raised 482->489 KB 2026-12-18 for rich wallet portfolio drawer (etchedRunes + balances, assets counts, activity types, 15s auto-refresh, UNKNOWN offline), portal 485,107 B; raised 487->489 KB 2026-12-18 for live Runes/Inscriptions pages, portal 487,720 B; raised 489->493 KB 2026-12-18 for live Latest Inscriptions tiles from gateway /inscriptions + img-src gateway origin + faucet internal-retry wording, portal 491,797 B; raised 493->506 KB 2026-12-18 for KAT Markets UI (live /markets/listings, list/buy/cancel fail-closed wallet gap, src/markets-ui.js embedded), portal was 491,797 B; raised 506->516 KB 2026-12-18 for markets reconciliation (real signMarketPsbt list/buy/cancel construction: dummy+payment coin selection, runestone, broadcast, src/markets-ui.js), portal was 504,489 B; raised 516->524 KB 2026-12-18 for live inscription number/ID tiles + detail and latest-first Runes rows/tiles with etching txid/mints/supply, portal was 514,105 B); refusing to write`);
+if (bytes >= 560000) {
+  throw new Error(`index.html ${bytes} B exceeds 493 KB single-file target (wallet modal+connected pill/dropdown+faucet+nav+inventory+fierce lion icons ~45 KB base64+composite weapon scene+armory tab+armory modules/shield+relay client hardening+downloads section+embedded wallet drawer+desktop connect+explorer gateway wiring; raised 378->388 KB 2026-12-16 for explorer/mempool gateway lookup + live status, portal was at 377,992 B; raised 388->404 KB 2026-12-17 for six-chain RTBNXH Gallery (32 on-chain links) + home faucet/gallery strip, portal was at 387,503 B; raised 404->420 KB 2026-12-17 for FORGE testnet signing workflow (prepare/wallet approval/broadcast/confirmation polling), portal was at 402,909 B; raised 420->430 KB 2026-12-17 for FORGE fair size-based fee model (tier UI + vB breakdown, src/forge-fees.js embedded), portal was at 419,686 B; raised 430->435 KB 2026-12-17 for FORGE real commit/reveal portal flow (payload packet, commit poll, reveal sign/broadcast/poll, resume), portal was at 426,928 B before fee-model embed; raised 435->437 KB 2026-12-17 for locked FORGE service fee 0.05 KAT/KB + etch 25 flat, portal 435,743 B; raised 437->455 KB 2026-12-17 for FORGE rune etch/mint live (runestone encoder, etch/mint forms, coin selection, indexer lookup/read-back), portal 452,231 B; raised 455->480 KB 2026-12-17 for wallet portfolio profile + ephemeral web wallet + Send, src/web-wallet.js embedded; raised 480->482 KB 2026-12-18 for Home live gateway stats, portal 480,816 B; raised 482->489 KB 2026-12-18 for rich wallet portfolio drawer (etchedRunes + balances, assets counts, activity types, 15s auto-refresh, UNKNOWN offline), portal 485,107 B; raised 487->489 KB 2026-12-18 for live Runes/Inscriptions pages, portal 487,720 B; raised 489->493 KB 2026-12-18 for live Latest Inscriptions tiles from gateway /inscriptions + img-src gateway origin + faucet internal-retry wording, portal 491,797 B; raised 493->506 KB 2026-12-18 for KAT Markets UI (live /markets/listings, list/buy/cancel fail-closed wallet gap, src/markets-ui.js embedded), portal was 491,797 B; raised 506->516 KB 2026-12-18 for markets reconciliation (real signMarketPsbt list/buy/cancel construction: dummy+payment coin selection, runestone, broadcast, src/markets-ui.js), portal was 504,489 B; raised 516->524 KB 2026-12-18 for live inscription number/ID tiles + detail and latest-first Runes rows/tiles with etching txid/mints/supply, portal was 514,105 B; raised 524->560 KB 2026-12-18 for built-in web wallet create/import/unlock (BIP39 wordlist + encrypted vault + FORGE packet signing in src/web-wallet.js)); refusing to write`);
 }
 writeFileSync(indexPath, html);
 /* Lite copy is byte-identical: the single file IS the portal. */

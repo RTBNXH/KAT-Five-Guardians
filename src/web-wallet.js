@@ -137,9 +137,8 @@ async function schnorrSign(priv, outputKey, msg32) {
   return sig;
 }
 
-export async function createEphemeralWebWallet(privBytes = null) {
-  let priv = privBytes ? new Uint8Array(privBytes)
-    : crypto.getRandomValues(new Uint8Array(32));
+export async function createWebWalletFromPrivateKey(privBytes) {
+  let priv = new Uint8Array(privBytes);
   let d = mod(bytesToBig(priv), N);
   if (d === 0n) { priv.fill(0); throw new Error('WEB_WALLET_KEY_FAIL'); }
   const internal = pointMul(d);
@@ -153,8 +152,10 @@ export async function createEphemeralWebWallet(privBytes = null) {
   const outputKey = bigToBytes(outputPoint.x);
   const address = encodeTkatTaproot(outputKey);
   let destroyed = false;
+  const internalPriv = bigToBytes(d0);
   return Object.freeze({
-    address, network: 'katTest', ephemeral: true,
+    address, network: 'katTest', ephemeral: false,
+    internalKeyHex: hexOf(xonly), outputKeyHex: hexOf(outputKey),
     signSchnorr: async (msg32) => {
       if (destroyed) throw new Error('WEB_WALLET_DESTROYED');
       if (!(msg32 instanceof Uint8Array) || msg32.length !== 32) {
@@ -162,8 +163,174 @@ export async function createEphemeralWebWallet(privBytes = null) {
       }
       return hexOf(await schnorrSign(tweaked, outputKey, msg32));
     },
-    destroy: () => { destroyed = true; tweaked.fill(0); },
+    signSchnorrInternal: async (msg32) => {
+      if (destroyed) throw new Error('WEB_WALLET_DESTROYED');
+      if (!(msg32 instanceof Uint8Array) || msg32.length !== 32) {
+        throw new Error('BAD_SIGHASH');
+      }
+      return hexOf(await schnorrSign(internalPriv, xonly, msg32));
+    },
+    destroy: () => { destroyed = true; tweaked.fill(0); internalPriv.fill(0); },
   });
+}
+
+export async function createEphemeralWebWallet() {
+  const priv = crypto.getRandomValues(new Uint8Array(32));
+  try {
+    const w = await createWebWalletFromPrivateKey(priv);
+    return Object.freeze({ ...w, ephemeral: true });
+  } finally { priv.fill(0); }
+}
+
+/* BIP39 create/import (same derivation as KATORDINALS extension:
+   m/86'/3001'/0'/0/0, tkat1p testnet only). Seed/private key are
+   handled only in this page, encrypted at rest in localStorage,
+   never transmitted. */
+const BIP39_WORDS = "abandon ability able about above absent absorb abstract absurd abuse access accident account accuse achieve acid acoustic acquire across act action actor actress actual adapt add addict address adjust admit adult advance advice aerobic affair afford afraid again age agent agree ahead aim air airport aisle alarm album alcohol alert alien all alley allow almost alone alpha already also alter always amateur amazing among amount amused analyst anchor ancient anger angle angry animal ankle announce annual another answer antenna antique anxiety any apart apology appear apple approve april arch arctic area arena argue arm armed armor army around arrange arrest arrive arrow art artefact artist artwork ask aspect assault asset assist assume asthma athlete atom attack attend attitude attract auction audit august aunt author auto autumn average avocado avoid awake aware away awesome awful awkward axis baby bachelor bacon badge bag balance balcony ball bamboo banana banner bar barely bargain barrel base basic basket battle beach bean beauty because become beef before begin behave behind believe below belt bench benefit best betray better between beyond bicycle bid bike bind biology bird birth bitter black blade blame blanket blast bleak bless blind blood blossom blouse blue blur blush board boat body boil bomb bone bonus book boost border boring borrow boss bottom bounce box boy bracket brain brand brass brave bread breeze brick bridge brief bright bring brisk broccoli broken bronze broom brother brown brush bubble buddy budget buffalo build bulb bulk bullet bundle bunker burden burger burst bus business busy butter buyer buzz cabbage cabin cable cactus cage cake call calm camera camp can canal cancel candy cannon canoe canvas canyon capable capital captain car carbon card cargo carpet carry cart case cash casino castle casual cat catalog catch category cattle caught cause caution cave ceiling celery cement census century cereal certain chair chalk champion change chaos chapter charge chase chat cheap check cheese chef cherry chest chicken chief child chimney choice choose chronic chuckle chunk churn cigar cinnamon circle citizen city civil claim clap clarify claw clay clean clerk clever click client cliff climb clinic clip clock clog close cloth cloud clown club clump cluster clutch coach coast coconut code coffee coil coin collect color column combine come comfort comic common company concert conduct confirm congress connect consider control convince cook cool copper copy coral core corn correct cost cotton couch country couple course cousin cover coyote crack cradle craft cram crane crash crater crawl crazy cream credit creek crew cricket crime crisp critic crop cross crouch crowd crucial cruel cruise crumble crunch crush cry crystal cube culture cup cupboard curious current curtain curve cushion custom cute cycle dad damage damp dance danger daring dash daughter dawn day deal debate debris decade december decide decline decorate decrease deer defense define defy degree delay deliver demand demise denial dentist deny depart depend deposit depth deputy derive describe desert design desk despair destroy detail detect develop device devote diagram dial diamond diary dice diesel diet differ digital dignity dilemma dinner dinosaur direct dirt disagree discover disease dish dismiss disorder display distance divert divide divorce dizzy doctor document dog doll dolphin domain donate donkey donor door dose double dove draft dragon drama drastic draw dream dress drift drill drink drip drive drop drum dry duck dumb dune during dust dutch duty dwarf dynamic eager eagle early earn earth easily east easy echo ecology economy edge edit educate effort egg eight either elbow elder electric elegant element elephant elevator elite else embark embody embrace emerge emotion employ empower empty enable enact end endless endorse enemy energy enforce engage engine enhance enjoy enlist enough enrich enroll ensure enter entire entry envelope episode equal equip era erase erode erosion error erupt escape essay essence estate eternal ethics evidence evil evoke evolve exact example excess exchange excite exclude excuse execute exercise exhaust exhibit exile exist exit exotic expand expect expire explain expose express extend extra eye eyebrow fabric face faculty fade faint faith fall false fame family famous fan fancy fantasy farm fashion fat fatal father fatigue fault favorite feature february federal fee feed feel female fence festival fetch fever few fiber fiction field figure file film filter final find fine finger finish fire firm first fiscal fish fit fitness fix flag flame flash flat flavor flee flight flip float flock floor flower fluid flush fly foam focus fog foil fold follow food foot force forest forget fork fortune forum forward fossil foster found fox fragile frame frequent fresh friend fringe frog front frost frown frozen fruit fuel fun funny furnace fury future gadget gain galaxy gallery game gap garage garbage garden garlic garment gas gasp gate gather gauge gaze general genius genre gentle genuine gesture ghost giant gift giggle ginger giraffe girl give glad glance glare glass glide glimpse globe gloom glory glove glow glue goat goddess gold good goose gorilla gospel gossip govern gown grab grace grain grant grape grass gravity great green grid grief grit grocery group grow grunt guard guess guide guilt guitar gun gym habit hair half hammer hamster hand happy harbor hard harsh harvest hat have hawk hazard head health heart heavy hedgehog height hello helmet help hen hero hidden high hill hint hip hire history hobby hockey hold hole holiday hollow home honey hood hope horn horror horse hospital host hotel hour hover hub huge human humble humor hundred hungry hunt hurdle hurry hurt husband hybrid ice icon idea identify idle ignore ill illegal illness image imitate immense immune impact impose improve impulse inch include income increase index indicate indoor industry infant inflict inform inhale inherit initial inject injury inmate inner innocent input inquiry insane insect inside inspire install intact interest into invest invite involve iron island isolate issue item ivory jacket jaguar jar jazz jealous jeans jelly jewel job join joke journey joy judge juice jump jungle junior junk just kangaroo keen keep ketchup key kick kid kidney kind kingdom kiss kit kitchen kite kitten kiwi knee knife knock know lab label labor ladder lady lake lamp language laptop large later latin laugh laundry lava law lawn lawsuit layer lazy leader leaf learn leave lecture left leg legal legend leisure lemon lend length lens leopard lesson letter level liar liberty library license life lift light like limb limit link lion liquid list little live lizard load loan lobster local lock logic lonely long loop lottery loud lounge love loyal lucky luggage lumber lunar lunch luxury lyrics machine mad magic magnet maid mail main major make mammal man manage mandate mango mansion manual maple marble march margin marine market marriage mask mass master match material math matrix matter maximum maze meadow mean measure meat mechanic medal media melody melt member memory mention menu mercy merge merit merry mesh message metal method middle midnight milk million mimic mind minimum minor minute miracle mirror misery miss mistake mix mixed mixture mobile model modify mom moment monitor monkey monster month moon moral more morning mosquito mother motion motor mountain mouse move movie much muffin mule multiply muscle museum mushroom music must mutual myself mystery myth naive name napkin narrow nasty nation nature near neck need negative neglect neither nephew nerve nest net network neutral never news next nice night noble noise nominee noodle normal north nose notable note nothing notice novel now nuclear number nurse nut oak obey object oblige obscure observe obtain obvious occur ocean october odor off offer office often oil okay old olive olympic omit once one onion online only open opera opinion oppose option orange orbit orchard order ordinary organ orient original orphan ostrich other outdoor outer output outside oval oven over own owner oxygen oyster ozone pact paddle page pair palace palm panda panel panic panther paper parade parent park parrot party pass patch path patient patrol pattern pause pave payment peace peanut pear peasant pelican pen penalty pencil people pepper perfect permit person pet phone photo phrase physical piano picnic picture piece pig pigeon pill pilot pink pioneer pipe pistol pitch pizza place planet plastic plate play please pledge pluck plug plunge poem poet point polar pole police pond pony pool popular portion position possible post potato pottery poverty powder power practice praise predict prefer prepare present pretty prevent price pride primary print priority prison private prize problem process produce profit program project promote proof property prosper protect proud provide public pudding pull pulp pulse pumpkin punch pupil puppy purchase purity purpose purse push put puzzle pyramid quality quantum quarter question quick quit quiz quote rabbit raccoon race rack radar radio rail rain raise rally ramp ranch random range rapid rare rate rather raven raw razor ready real reason rebel rebuild recall receive recipe record recycle reduce reflect reform refuse region regret regular reject relax release relief rely remain remember remind remove render renew rent reopen repair repeat replace report require rescue resemble resist resource response result retire retreat return reunion reveal review reward rhythm rib ribbon rice rich ride ridge rifle right rigid ring riot ripple risk ritual rival river road roast robot robust rocket romance roof rookie room rose rotate rough round route royal rubber rude rug rule run runway rural sad saddle sadness safe sail salad salmon salon salt salute same sample sand satisfy satoshi sauce sausage save say scale scan scare scatter scene scheme school science scissors scorpion scout scrap screen script scrub sea search season seat second secret section security seed seek segment select sell seminar senior sense sentence series service session settle setup seven shadow shaft shallow share shed shell sheriff shield shift shine ship shiver shock shoe shoot shop short shoulder shove shrimp shrug shuffle shy sibling sick side siege sight sign silent silk silly silver similar simple since sing siren sister situate six size skate sketch ski skill skin skirt skull slab slam sleep slender slice slide slight slim slogan slot slow slush small smart smile smoke smooth snack snake snap sniff snow soap soccer social sock soda soft solar soldier solid solution solve someone song soon sorry sort soul sound soup source south space spare spatial spawn speak special speed spell spend sphere spice spider spike spin spirit split spoil sponsor spoon sport spot spray spread spring spy square squeeze squirrel stable stadium staff stage stairs stamp stand start state stay steak steel stem step stereo stick still sting stock stomach stone stool story stove strategy street strike strong struggle student stuff stumble style subject submit subway success such sudden suffer sugar suggest suit summer sun sunny sunset super supply supreme sure surface surge surprise surround survey suspect sustain swallow swamp swap swarm swear sweet swift swim swing switch sword symbol symptom syrup system table tackle tag tail talent talk tank tape target task taste tattoo taxi teach team tell ten tenant tennis tent term test text thank that theme then theory there they thing this thought three thrive throw thumb thunder ticket tide tiger tilt timber time tiny tip tired tissue title toast tobacco today toddler toe together toilet token tomato tomorrow tone tongue tonight tool tooth top topic topple torch tornado tortoise toss total tourist toward tower town toy track trade traffic tragic train transfer trap trash travel tray treat tree trend trial tribe trick trigger trim trip trophy trouble truck true truly trumpet trust truth try tube tuition tumble tuna tunnel turkey turn turtle twelve twenty twice twin twist two type typical ugly umbrella unable unaware uncle uncover under undo unfair unfold unhappy uniform unique unit universe unknown unlock until unusual unveil update upgrade uphold upon upper upset urban urge usage use used useful useless usual utility vacant vacuum vague valid valley valve van vanish vapor various vast vault vehicle velvet vendor venture venue verb verify version very vessel veteran viable vibrant vicious victory video view village vintage violin virtual virus visa visit visual vital vivid vocal voice void volcano volume vote voyage wage wagon wait walk wall walnut want warfare warm warrior wash wasp waste water wave way wealth weapon wear weasel weather web wedding weekend weird welcome west wet whale what wheat wheel when where whip whisper wide width wife wild will win window wine wing wink winner winter wire wisdom wise wish witness wolf woman wonder wood wool word work world worry worth wrap wreck wrestle wrist write wrong yard year yellow you young youth zebra zero zone zoo".split(' ');
+const BIP39_INDEX = new Map(BIP39_WORDS.map((w, i) => [w, i]));
+export const normalizeMnemonic = (m) => String(m || '').normalize('NFKD')
+  .toLowerCase().replace(/[#]?\d+\s*[.):\-]\s*/g, ' ')
+  .replace(/[,;|/]+/g, ' ').replace(/[^a-z\s]/g, ' ')
+  .trim().replace(/\s+/g, ' ');
+export async function generateMnemonic(strength = 128) {
+  if (![128, 256].includes(strength)) throw new Error('BAD_ENTROPY_STRENGTH');
+  const entropy = crypto.getRandomValues(new Uint8Array(strength / 8));
+  const hash = await sha256(entropy); const bits = [];
+  for (const b of entropy) for (let i = 7; i >= 0; i--) bits.push((b >> i) & 1);
+  for (let i = 0; i < strength / 32; i++) bits.push((hash[0] >> (7 - i)) & 1);
+  const words = [];
+  for (let i = 0; i < bits.length; i += 11) {
+    let idx = 0; for (let j = 0; j < 11; j++) idx = (idx << 1) | bits[i + j];
+    words.push(BIP39_WORDS[idx]);
+  }
+  entropy.fill(0); hash.fill(0);
+  return words.join(' ');
+}
+export async function validateMnemonic(mnemonic) {
+  const words = normalizeMnemonic(mnemonic).split(' ').filter(Boolean);
+  if (![12, 15, 18, 21, 24].includes(words.length)) return false;
+  const bits = [];
+  for (const w of words) {
+    const idx = BIP39_INDEX.get(w); if (idx === undefined) return false;
+    for (let i = 10; i >= 0; i--) bits.push((idx >> i) & 1);
+  }
+  const entropyBits = bits.length * 32 / 33;
+  const entropy = new Uint8Array(entropyBits / 8);
+  for (let i = 0; i < entropyBits; i++) {
+    if (bits[i]) entropy[i >> 3] |= 1 << (7 - (i & 7));
+  }
+  const hash = await sha256(entropy); let ok = true;
+  for (let i = 0; i < bits.length - entropyBits; i++) {
+    if (bits[entropyBits + i] !== ((hash[0] >> (7 - i)) & 1)) ok = false;
+  }
+  entropy.fill(0); hash.fill(0); return ok;
+}
+async function hmacSha512(key, data) {
+  const k = await crypto.subtle.importKey('raw', key,
+    { name: 'HMAC', hash: 'SHA-512' }, false, ['sign']);
+  return new Uint8Array(await crypto.subtle.sign('HMAC', k, data));
+}
+async function ckdPriv(node, index) {
+  const data = new Uint8Array(37);
+  if (index >= 0x80000000) data.set(node.priv, 1);
+  else {
+    const pt = pointMul(bytesToBig(node.priv));
+    data[0] = (pt.y & 1n) ? 3 : 2; data.set(bigToBytes(pt.x), 1);
+  }
+  new DataView(data.buffer).setUint32(33, index >>> 0, false);
+  const I = await hmacSha512(node.chain, data);
+  const child = (bytesToBig(I.slice(0, 32)) + bytesToBig(node.priv)) % N;
+  if (child === 0n) throw new Error('BIP32_INVALID_CHILD');
+  const out = { priv: bigToBytes(child), chain: I.slice(32) };
+  I.fill(0); data.fill(0); return out;
+}
+export async function createWebWalletFromMnemonic(mnemonic, passphrase = '') {
+  const phrase = normalizeMnemonic(mnemonic);
+  if (!(await validateMnemonic(phrase))) throw new Error('INVALID_MNEMONIC');
+  const key = await crypto.subtle.importKey('raw',
+    new TextEncoder().encode(phrase), 'PBKDF2', false, ['deriveBits']);
+  const seed = new Uint8Array(await crypto.subtle.deriveBits(
+    { name: 'PBKDF2', hash: 'SHA-512',
+      salt: new TextEncoder().encode('mnemonic'
+        + String(passphrase || '').normalize('NFKD')), iterations: 2048 },
+    key, 512));
+  let node = null;
+  try {
+    const I = await hmacSha512(new TextEncoder().encode('Bitcoin seed'), seed);
+    node = { priv: I.slice(0, 32), chain: I.slice(32) }; I.fill(0);
+    for (const idx of [86 + 0x80000000, 3001 + 0x80000000, 0x80000000, 0, 0]) {
+      const next = await ckdPriv(node, idx);
+      node.priv.fill(0); node.chain.fill(0); node = next;
+    }
+    return await createWebWalletFromPrivateKey(node.priv);
+  } finally {
+    seed.fill(0);
+    if (node) { node.priv.fill(0); node.chain.fill(0); }
+  }
+}
+const B58 = '123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz';
+export async function parsePrivateKeyInput(text) {
+  const t = String(text || '').trim();
+  if (/^[0-9a-fA-F]{64}$/.test(t)) return bytesOfHex(t.toLowerCase());
+  // WIF (base58check): prefix byte + 32-byte key + optional 01.
+  if (/^[1-9A-HJ-NP-Za-km-z]{50,52}$/.test(t)) {
+    let n = 0n;
+    for (const c of t) n = n * 58n + BigInt(B58.indexOf(c));
+    let bytes = [];
+    while (n > 0n) { bytes.unshift(Number(n & 255n)); n >>= 8n; }
+    for (const c of t) { if (c === '1') bytes.unshift(0); else break; }
+    const raw = new Uint8Array(bytes);
+    if (raw.length < 37) throw new Error('INVALID_PRIVATE_KEY');
+    const body = raw.slice(0, -4), check = raw.slice(-4);
+    const expect = (await sha256(await sha256(body))).slice(0, 4);
+    if (!check.every((b, i) => b === expect[i])) {
+      throw new Error('INVALID_PRIVATE_KEY');
+    }
+    if (body.length === 34 && body[33] === 1) return body.slice(1, 33);
+    if (body.length === 33) return body.slice(1, 33);
+  }
+  throw new Error('INVALID_PRIVATE_KEY');
+}
+/* Encrypted local vault: PBKDF2-HMAC-SHA256 600k -> AES-256-GCM.
+   Stored only in this browser's localStorage by the caller. */
+const b64Of = (b) => btoa(String.fromCharCode(...b));
+const unb64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+async function vaultKey(password, salt, iterations) {
+  const base = await crypto.subtle.importKey('raw',
+    new TextEncoder().encode(password), 'PBKDF2', false, ['deriveKey']);
+  return crypto.subtle.deriveKey(
+    { name: 'PBKDF2', hash: 'SHA-256', salt, iterations },
+    base, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+}
+export async function encryptWebVault(password, material) {
+  if (typeof password !== 'string' || password.length < 8) {
+    throw new Error('VAULT_PASSWORD_TOO_SHORT');
+  }
+  const salt = crypto.getRandomValues(new Uint8Array(16));
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const iterations = 600000;
+  const key = await vaultKey(password, salt, iterations);
+  const data = new Uint8Array(await crypto.subtle.encrypt(
+    { name: 'AES-GCM', iv,
+      additionalData: new TextEncoder().encode('kat-web-wallet-v1') },
+    key, new TextEncoder().encode(JSON.stringify(material))));
+  return { v: 1, kdf: 'PBKDF2-HMAC-SHA256', iterations,
+    salt: b64Of(salt), iv: b64Of(iv), data: b64Of(data) };
+}
+export async function decryptWebVault(password, blob) {
+  if (!blob || blob.v !== 1 || blob.kdf !== 'PBKDF2-HMAC-SHA256'
+      || !Number.isInteger(blob.iterations)
+      || blob.iterations < 100000 || blob.iterations > 2000000) {
+    throw new Error('VAULT_BAD_FORMAT');
+  }
+  try {
+    const key = await vaultKey(password, unb64(blob.salt), blob.iterations);
+    const plain = await crypto.subtle.decrypt(
+      { name: 'AES-GCM', iv: unb64(blob.iv),
+        additionalData: new TextEncoder().encode('kat-web-wallet-v1') },
+      key, unb64(blob.data));
+    return JSON.parse(new TextDecoder().decode(plain));
+  } catch { throw new Error('VAULT_UNLOCK_FAILED'); }
 }
 
 const concat = (...parts) => {
@@ -242,5 +409,189 @@ export async function signWebTransfer(packet, signer) {
     phase: 'transfer', action: 'transfer',
     destination: packet.transfer.destination,
     amountSat: packet.transfer.amountSat, feeSat: packet.feeSat,
+  });
+}
+
+/* FORGE packet v2 signing for the built-in web wallet (testnet
+   only): etch/mint key-path, inscribe commit key-path + reveal
+   script-path. Validates chain/expiry/fee math/roles and the
+   pinned FORGE fee recipient before signing; the user approves
+   in the portal UI (confirm dialog) before this is called. */
+export const FORGE_FEE_RECIPIENT =
+  'tkat1p7tcc4f0hgaxnta4c2lhmp44azwjerzcu9cnmzyxu0cmedwgcv7qqsmnajj';
+const pushData = (b) => b.length < 76
+  ? concat(new Uint8Array([b.length]), b)
+  : b.length <= 255 ? concat(new Uint8Array([76, b.length]), b)
+  : concat(new Uint8Array([77, b.length & 255, b.length >> 8]), b);
+function inscriptionScript(internalKeyHex, contentType, payload) {
+  const parts = [bytesOfHex(internalKeyHex),
+    new Uint8Array([0xac, 0x00, 0x63]),
+    pushData(new TextEncoder().encode('ord')),
+    new Uint8Array([0x51]), pushData(new TextEncoder().encode(contentType)),
+    new Uint8Array([0x00])];
+  for (let i = 0; i < payload.length; i += 520) {
+    parts.push(pushData(payload.slice(i, i + 520)));
+  }
+  if (!payload.length) parts.push(new Uint8Array([0x00]));
+  parts.push(new Uint8Array([0x68]));
+  return concat(...parts);
+}
+async function deriveCommitWeb(signer, forge) {
+  const payload = Uint8Array.from(atob(forge.payloadBase64 || ''),
+    (c) => c.charCodeAt(0));
+  if (payload.length !== forge.payloadBytes || payload.length > 65536) {
+    throw new Error('INSCRIPTION_PAYLOAD_MISMATCH');
+  }
+  if (hexOf(await sha256(payload)) !== forge.contentHash) {
+    throw new Error('INSCRIPTION_CONTENT_HASH_MISMATCH');
+  }
+  const script = inscriptionScript(signer.internalKeyHex,
+    forge.contentType, payload);
+  const leafHash = await taggedHash('TapLeaf',
+    concat(new Uint8Array([0xc0]), varBytes(script)));
+  const tweak = await taggedHash('TapTweak',
+    concat(bytesOfHex(signer.internalKeyHex), leafHash));
+  const internal = liftX(bytesToBig(bytesOfHex(signer.internalKeyHex)));
+  const q = pointAdd(internal, pointMul(bytesToBig(tweak)));
+  tweak.fill(0);
+  if (!q) throw new Error('BAD_TAPROOT_TWEAK');
+  const outputKey = bigToBytes(q.x);
+  return { payload, script, leafHash, outputKey,
+    address: encodeTkatTaproot(outputKey),
+    scriptPubKey: concat(new Uint8Array([0x51, 0x20]), outputKey),
+    controlBlock: concat(new Uint8Array([0xc0 | Number(q.y & 1n)]),
+      bytesOfHex(signer.internalKeyHex)) };
+}
+function outputScriptWeb(o, commit) {
+  if (o.role === 'commit') return commit.scriptPubKey;
+  if (o.role === 'opreturn') {
+    if (!/^[0-9a-f]+$/.test(o.dataHex || '') || o.amountSat !== 0) {
+      throw new Error('FORGE_BAD_OPRETURN');
+    }
+    return bytesOfHex(o.dataHex);
+  }
+  const program = decodeTkatTaproot(o.address || '');
+  if (!program) throw new Error('FORGE_BAD_OUTPUT_ADDRESS');
+  return concat(new Uint8Array([0x51, 0x20]), program);
+}
+export async function signWebForge(packet, signer) {
+  const f = packet && packet.forge;
+  if (!packet || packet.version !== 2 || packet.chainId !== 'kat-testnet'
+      || !f || ![0, 1].includes(packet.sighashType)
+      || !(packet.expiresAt > Date.now())
+      || !Array.isArray(packet.inputs) || !packet.inputs.length
+      || !Array.isArray(packet.outputs) || !packet.outputs.length) {
+    throw new Error('FORGE_BAD_PACKET');
+  }
+  const inSum = packet.inputs.reduce((s, i) => s + i.amountSat, 0);
+  const outSum = packet.outputs.reduce((s, o) => s + o.amountSat, 0);
+  if (!Number.isSafeInteger(packet.feeSat) || packet.feeSat < 0
+      || packet.feeSat > 1000000 || inSum - outSum !== packet.feeSat) {
+    throw new Error('FORGE_FEE_MISMATCH');
+  }
+  for (const o of packet.outputs) {
+    if (o.role === 'change' && o.address !== signer.address) {
+      throw new Error('FORGE_CHANGE_NOT_OWNED');
+    }
+    if (o.role === 'forge-fee' && o.address !== FORGE_FEE_RECIPIENT) {
+      throw new Error('FORGE_FEE_RECIPIENT_MISMATCH');
+    }
+  }
+  const isInscribe = f.action === 'inscribe';
+  const commit = isInscribe ? await deriveCommitWeb(signer, f) : null;
+  if (!isInscribe) {
+    if (!['etch', 'mint'].includes(f.action)) throw new Error('FORGE_BAD_ACTION');
+    const op = packet.outputs.filter((o) => o.role === 'opreturn');
+    const dest = packet.outputs.filter((o) => o.role === 'destination');
+    if (op.length !== 1 || dest.length !== 1
+        || dest[0].address !== signer.address || dest[0].amountSat !== 330) {
+      throw new Error('FORGE_BAD_RUNE_OUTPUTS');
+    }
+    const feeOut = packet.outputs.filter((o) => o.role === 'forge-fee');
+    if (f.action === 'etch' && (feeOut.length !== 1
+        || feeOut[0].amountSat !== 100000)) {
+      throw new Error('FORGE_ETCH_FEE_MISMATCH');
+    }
+    if (f.action === 'mint' && feeOut.length) {
+      throw new Error('FORGE_MINT_FEE_UNEXPECTED');
+    }
+  } else if (f.phase === 'commit') {
+    const c = packet.outputs.filter((o) => o.role === 'commit');
+    const feeOut = packet.outputs.filter((o) => o.role === 'forge-fee');
+    if (c.length !== 1 || feeOut.length !== 1
+        || feeOut[0].amountSat !== 5000 * f.payloadBytes) {
+      throw new Error('FORGE_COMMIT_OUTPUTS_MISMATCH');
+    }
+  } else if (f.phase === 'reveal') {
+    if (packet.inputs.length !== 1
+        || packet.inputs[0].address !== commit.address) {
+      throw new Error('INSCRIPTION_COMMIT_ADDRESS_MISMATCH');
+    }
+  } else throw new Error('FORGE_BAD_PHASE');
+  const outputScripts = packet.outputs.map((o) => outputScriptWeb(o, commit));
+  const unsignedTx = concat(
+    u32le(2), varint(packet.inputs.length),
+    ...packet.inputs.map((i) => concat(bytesOfHex(i.txid).reverse(),
+      u32le(i.vout), new Uint8Array([0x00]), u32le(0xfffffffd))),
+    varint(packet.outputs.length),
+    ...packet.outputs.map((o, n) => concat(u64le(o.amountSat),
+      varBytes(outputScripts[n]))),
+    u32le(0));
+  const txid = hexOf((await sha256(await sha256(unsignedTx))).reverse());
+  const prevouts = concat(...packet.inputs.map((i) =>
+    concat(bytesOfHex(i.txid).reverse(), u32le(i.vout))));
+  const amounts = concat(...packet.inputs.map((i) => u64le(i.amountSat)));
+  const signerScript = concat(new Uint8Array([0x51, 0x20]),
+    decodeTkatTaproot(signer.address));
+  const inputScripts = packet.inputs.map((i) => f.phase === 'reveal'
+    ? commit.scriptPubKey : signerScript);
+  const scripts = concat(...inputScripts.map(varBytes));
+  const sequences = concat(...packet.inputs.map(() => u32le(0xfffffffd)));
+  const outputs = concat(...packet.outputs.map((o, n) =>
+    concat(u64le(o.amountSat), varBytes(outputScripts[n]))));
+  const [shaPrevouts, shaAmounts, shaScripts, shaSeq, shaOutputs] =
+    await Promise.all([prevouts, amounts, scripts, sequences, outputs]
+      .map(sha256));
+  const witnesses = [];
+  for (let index = 0; index < packet.inputs.length; index++) {
+    const reveal = f.phase === 'reveal';
+    const msg = reveal
+      ? concat(new Uint8Array([0x00, packet.sighashType]), u32le(2), u32le(0),
+        shaPrevouts, shaAmounts, shaScripts, shaSeq, shaOutputs,
+        new Uint8Array([0x02]), u32le(0), commit.leafHash,
+        new Uint8Array([0x00]), u32le(0xffffffff))
+      : concat(new Uint8Array([0x00, packet.sighashType]), u32le(2), u32le(0),
+        shaPrevouts, shaAmounts, shaScripts, shaSeq, shaOutputs,
+        new Uint8Array([0x00]), u32le(index));
+    const sighash = await taggedHash('TapSighash', msg);
+    const sigHex = reveal
+      ? await signer.signSchnorrInternal(sighash)
+      : await signer.signSchnorr(sighash);
+    const sig = packet.sighashType === 0 ? bytesOfHex(sigHex)
+      : concat(bytesOfHex(sigHex), new Uint8Array([packet.sighashType]));
+    witnesses.push(reveal
+      ? concat(new Uint8Array([0x03]), varBytes(sig),
+        varBytes(commit.script), varBytes(commit.controlBlock))
+      : concat(new Uint8Array([0x01]), varBytes(sig)));
+  }
+  const tx = concat(u32le(2), new Uint8Array([0x00, 0x01]),
+    unsignedTx.slice(4, -4), ...witnesses, u32le(0));
+  const phase = isInscribe ? f.phase : f.action;
+  return Object.freeze({
+    txHex: hexOf(tx), txid, chainId: 'kat-testnet', testnetOnly: true,
+    sighashType: packet.sighashType, phase, action: f.action,
+    ...(commit ? { commitAddress: commit.address,
+      payloadBytes: f.payloadBytes, postageSat: 330,
+      destination: f.destination } : {}),
+    ...(f.phase === 'commit' ? { commitTxid: txid,
+      commitVout: packet.outputs.findIndex((o) => o.role === 'commit'),
+      commitAmountSat: packet.outputs.find((o) => o.role === 'commit')
+        .amountSat } : {}),
+    ...(f.phase === 'reveal' ? { inscriptionId: txid + 'i0' } : {}),
+    ...(!isInscribe ? { name: f.name || null, runeId: f.runeId || null,
+      runestoneScriptHex: packet.outputs[0].dataHex,
+      destination: f.destination, postageSat: 330,
+      serviceFeeSat: f.action === 'etch' ? 100000 : 0,
+      serviceFeeRecipient: FORGE_FEE_RECIPIENT } : {}),
   });
 }

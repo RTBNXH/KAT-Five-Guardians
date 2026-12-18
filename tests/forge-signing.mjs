@@ -104,7 +104,8 @@ function harness({ origin = 'https://8ie8ieengine.xyz', account = ACCT,
     },
   };
   sandbox.window = sandbox;
-  sandbox.__katWallet = { account: () => account, mode: () => mode };
+  sandbox.__katWallet = { account: () => account, mode: () => mode,
+    requestSign: async (packet) => signed('kat_signPsbt', { packet }) };
   sandbox.cat = { isKatordinalsWallet: true,
     request: async (method, params) => {
       calls.push(['WALLET', method, params]);
@@ -354,8 +355,8 @@ for (const [result, stage] of [
   const h2 = harness({ walletResult: signed, mode: 'web' });
   await h2.forge.prepare(spec(100));
   assert.equal((await h2.forge.signAndBroadcast()).stage,
-    'WALLET_NOT_CONNECTED');
-  console.log('PASS funds + extension-only gates');
+    'INSCRIBED_CONFIRMED');
+  console.log('PASS funds gate + web-wallet FORGE allowed');
 }
 // Etch happy path (mock wallet): packet field-by-field, exact fee,
 // broadcast -> confirm -> indexer read-back with balance.

@@ -28,7 +28,7 @@ const checks=[
  ['native viewer lion data from metadata',['"id":"forge"','"id":"sentinel"','"id":"pulse"','"id":"nexus"','"id":"sovereign"',
    '"angle":0','"angle":72','"angle":144','"angle":216','"angle":288',
    '"body":"#9E6633"','"glow":"#FFCC40"','"w0":0.27','"w1":0.83'].every(s=>idx.includes(s))],
- ['index under 524kb single file (wallet modal+connected pill/dropdown+faucet+nav+inventory+fierce lion icons+composite weapon+relay hardening+downloads+embedded wallet drawer+desktop connect+explorer gateway wiring +FORGE testnet signing+fair fee model+rune etch/mint live)',Buffer.byteLength(idx)<524000],
+ ['index under 560kb single file (wallet modal+connected pill/dropdown+faucet+nav+inventory+fierce lion icons+composite weapon+relay hardening+downloads+embedded wallet drawer+desktop connect+explorer gateway wiring +FORGE testnet signing+fair fee model+rune etch/mint live)',Buffer.byteLength(idx)<560000],
  ['composite weapon right-hand alert simulation',idx.includes('Jaguar Blaze Blade')&&idx.includes('katordi.right_hand')&&idx.includes('data-lv="alert"')&&idx.includes('__katWeapon')&&idx.includes('NOT MINTED')&&idx.includes('counter-sweep')],
  ['armory modules per guardian rig shield passive',idx.includes('vision:resonance-sensors')&&idx.includes('interceptor:plasma-blasters')&&idx.includes('heavy-ordnance:micro-missiles')&&idx.includes('command:kinetic-shield-passive')&&idx.includes('Resonance Sensors')&&idx.includes('Kinetic Shield Projector')&&idx.includes('shield passive')&&idx.includes('drawModules')],
  ['armory tab read-only listener tight CSP',idx.includes('["armory","Armory"]')&&idx.includes('data-more-nav="armory"')&&idx.includes('id="armory-alert"')&&idx.includes('__katArmory')&&idx.includes('beacon-flare')&&idx.includes('RATE_LIMITED')&&idx.includes('EVENT_SCHEMA')&&/connect-src 'self'(?: https:\/\/[a-z0-9.-]+(?::\d+)?)?;/.test(idx)&&!/connect-src 'self' https:(?:\s|;)/.test(idx)&&idx.includes('No direct RPC, no sockets, no secrets')],
@@ -42,7 +42,7 @@ const checks=[
  ['red black emblem theme',idx.includes('--bg:#030203')&&idx.includes('--red:#e10618')&&idx.includes('--kat-emblem:url("data:image/webp;base64,')&&idx.includes('.bottomnav button[aria-current=true]{color:#fff;background:#4a060d;text-shadow:none}')&&idx.includes('[role=tab]{color:#f3e3e5;background:#1a070a')&&idx.includes('[role=tab][aria-selected=true]{background:#4a060d;color:#fff')],
  ['kat emblem asset exists',existsSync(new URL('./kat-emblem.webp',import.meta.url))],
  ['lite copy identical to index',lite===idx],
- ['connect wallet dual-option modal window.cat + web wallet',idx.includes('id="kw-modal"')&&idx.includes('data-kw-choice="ext"')&&idx.includes('data-kw-choice="web"')&&idx.includes('window.cat')&&idx.includes('Built-in web wallet')&&idx.includes('createEphemeralWebWallet')&&idx.includes('Wallet Portfolio')&&idx.includes('SPOOFED_PROVIDER')],
+ ['connect wallet dual-option modal window.cat + web wallet',idx.includes('id="kw-modal"')&&idx.includes('data-kw-choice="ext"')&&idx.includes('data-kw-choice="web"')&&idx.includes('window.cat')&&idx.includes('Built-in web wallet')&&idx.includes('createWebWalletFromMnemonic')&&idx.includes('encryptWebVault')&&idx.includes('kw-web-create')&&idx.includes('kw-web-import')&&idx.includes('kw-web-unlock')&&idx.includes('signWebForge')&&idx.includes('never transmitted')&&idx.includes('Wallet Portfolio')&&idx.includes('SPOOFED_PROVIDER')],
  ['wallet connect persistent header all tabs',idx.indexOf('<header')<idx.indexOf('id="hm-connect"')&&idx.indexOf('id="hm-connect"')<idx.indexOf('</header>')&&idx.indexOf('id="hm-connect"')<idx.indexOf('<main')&&(idx.match(/id="hm-connect"/g)||[]).length===1&&idx.indexOf('</main>')<idx.indexOf('id="kw-modal"')&&idx.indexOf('id="kw-modal"')<idx.indexOf('class="bottomnav"')&&idx.includes('Unlock wallet')&&idx.includes('header .hm-connect')],
  ['live height peers persistent header',idx.indexOf('<header')<idx.indexOf('id="hm-netstat"')&&idx.indexOf('id="hm-netstat"')<idx.indexOf('id="hm-connect"')&&(idx.match(/id="hm-netstat"/g)||[]).length===1&&idx.includes('connected via anchor')&&idx.includes('offline')&&idx.includes('gateway UNKNOWN')],
  ['CSP meta',idx.includes('Content-Security-Policy')],
@@ -85,7 +85,7 @@ const checks=[
  ['explorer stat cards live testnet',idx.includes('20,999,987.541 KAT')&&!idx.includes('21,000,000 KAT')&&idx.includes('12.375 KAT')&&idx.includes('840,000 blocks')&&idx.includes('ENVIRONMENT</div><div class="v">TESTNET')&&idx.includes('id="ex-mempool">UNKNOWN')&&idx.includes('id="ex-insc">UNKNOWN')&&idx.includes('id="ex-runes">UNKNOWN')&&idx.includes('id="hm-eco-h">UNKNOWN')],
  ['explorer sovereign strip',idx.includes('sovereign-strip')&&idx.includes('reports to the King')],
  ['explorer no copied brand refs',!idx.toLowerCase().includes('blockchair')],
- ['home top bar connect honest',idx.includes('hm-connect')&&idx.includes('NOT_AUTHORIZED')&&idx.includes('Never enter a seed phrase')],
+ ['home top bar connect honest',idx.includes('hm-connect')&&idx.includes('NOT_AUTHORIZED')&&idx.includes('seed/private key stays in this browser')],
  ['home gold hero',idx.includes('8IE8IE Engine')&&!idx.includes('A.I.E.')&&idx.includes('Home for your KAT assets')],
  ['home checkmarks',idx.includes('Ordinals, Runes &amp; Inscriptions support')&&idx.includes('Five Guardians watching the chain')],
  ['home live gateway stats honest UNKNOWN',idx.includes('id="hm-h">UNKNOWN')&&idx.includes('id="hm-m">UNKNOWN')&&idx.includes('id="hm-r">UNKNOWN')&&!idx.includes('>121</div><div class="l">Block Height')],
@@ -323,8 +323,8 @@ const checks=[
    &&idx.includes('RELAY_NOT_CONFIGURED')&&idx.includes('MAINNET_REJECTED')
    &&idx.includes('id="kw-testnet-banner"')&&idx.includes('TESTNET · KAT Testnet (kat:testnet) locked')
    &&idx.includes('<option value="kat:testnet" selected>')&&!idx.includes('<option value="kat:regtest"')
-   &&!idx.includes('kat:regtest')&&idx.includes('createEphemeralWebWallet')&&idx.includes('Wallet Portfolio')
-   &&idx.includes('Kill switch')&&idx.includes('Never enter a seed phrase')
+   &&!idx.includes('kat:regtest')&&idx.includes('createWebWalletFromMnemonic')&&idx.includes('encryptWebVault')&&idx.includes('kw-web-create')&&idx.includes('kw-web-import')&&idx.includes('kw-web-unlock')&&idx.includes('signWebForge')&&idx.includes('never transmitted')&&idx.includes('Wallet Portfolio')
+   &&idx.includes('Kill switch')&&idx.includes('seed/private key stays in this browser')
    &&idx.includes('__katordinalsConnect')&&idx.includes('NEXUS_TREASURY_SYNC_BREAK')
    &&idx.includes('UNAUTHORIZED')
    &&!idx.includes('Wallet connection: UNAVAILABLE / NOT_AUTHORIZED')],
