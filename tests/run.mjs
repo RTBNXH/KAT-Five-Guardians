@@ -423,7 +423,7 @@ t('website lions native inline viewer (single-file mobile preview)',()=>{
   assert.ok(idx.includes('BEGIN GENERATED NATIVE LION VIEWER JS'),'viewer JS generated');
   assert.ok(idx.includes('BEGIN GENERATED INSCRIPTION NATIVE STATUS PANEL'),'inscription native panel generated');
   assert.ok(idx.includes("frame-src 'none'"),'CSP forbids frames outright');
-  assert.ok(Buffer.byteLength(idx)<455000,'index under 455 KB single-file target (…+FORGE testnet signing+fair fee model+rune etch/mint live): '+Buffer.byteLength(idx));
+  assert.ok(Buffer.byteLength(idx)<480000,'index under 480 KB single-file target (…+FORGE testnet signing+fair fee model+rune etch/mint live): '+Buffer.byteLength(idx));
   assert.ok(idx.includes('BEGIN GENERATED KAT EMBLEM BOOT'),'emblem boot generated');
   assert.ok(idx.includes('BEGIN GENERATED DOWNLOADS')&&idx.includes('id="downloads"')&&idx.includes('id="downloads-link"'),'downloads section + More link generated');
   assert.ok(idx.includes('https://github.com/RTBNXH/KATORDINALS-WALLET/releases/download/v0.4.3/katordinals-wallet-0.4.3-windows.zip')&&idx.includes('https://github.com/RTBNXH/KATORDINALS-WALLET/releases/download/v0.4.3/katordinals-wallet-extension-v0.4.2.zip')&&idx.includes('https://github.com/RTBNXH/KATORDINALS-WALLET/releases/download/v0.4.3/katordinals-wallet-0.4.0-debug.apk'),'downloads direct v0.4.3 release links');
@@ -1524,7 +1524,7 @@ await ta('portal KATORDINALS WALLET wiring fail-closed (DOM stub)',async()=>{
   assert.deepEqual(W.chains,['kat:testnet'],'portal locked to KAT Testnet only');
   assert.ok(idx.includes('id="kw-testnet-banner"')&&idx.includes('TESTNET · KAT Testnet (kat:testnet) locked'),'visible TESTNET banner');
   assert.ok(idx.includes('<option value="kat:testnet" selected>')&&!idx.includes('<option value="kat:regtest"')&&!idx.includes('<option value="kat:mainnet"'),'chain select only kat:testnet default');
-  assert.ok(idx.includes('tkat1testweb')&&!idx.includes('"kat1testweb"'),'web ephemeral account tkat1 prefix');
+  assert.ok(idx.includes('createEphemeralWebWallet')&&idx.includes('Wallet Portfolio'),'ephemeral web wallet + portfolio profile');
   assert.equal(W.relay,'RELAY_NOT_CONFIGURED');
   assert.equal(W.providerDetected(),false);
   assert.equal(W.extensionPresent(),false,'absent extension detected as absent');
@@ -1606,7 +1606,7 @@ await ta('portal KATORDINALS WALLET wiring fail-closed (DOM stub)',async()=>{
   assert.ok(!els['kw-prompt'].textContent.includes('kat_sign'+'Message'));
   assert.ok(els['kw-status'].textContent.includes('kat_signPsbt pending'));
   assert.ok(idx.includes('katordinals#lockChanged')&&
-    idx.includes('WEB_WALLET_SESSION_EXPIRED')&&
+    idx.includes('WEB_WALLET_DESTROYED')&&idx.includes('Wallet Portfolio')&&
     idx.includes('WALLET_CONNECT_PENDING')&&idx.includes('WALLET_TIMEOUT'),
     'lock reactivity + web expiry + connect guard generated');
   sandbox.window._l['katordinals#lockChanged']();

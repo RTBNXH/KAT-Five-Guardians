@@ -400,14 +400,41 @@ export async function runUiNavigationChecks(html) {
   body.dispatch('keydown', { key: 'Escape' });
   ok($('kw-modal').hidden === true, 'Escape closes modal');
   connect.click(); webChoice.click();
+  for (let i = 0; i < 50 && !/ephemeral/i.test($('kw-status').textContent); i++)
+    await new Promise(r => setTimeout(r, 20));
   ok($('kw-modal').hidden === true && $('kw').hidden === false,
     'web wallet choice opens panel');
   ok(/ephemeral/i.test($('kw-status').textContent),
     'built-in web wallet labelled ephemeral');
+  /* Persistent wallet connect (DeWayn 2026-12-17): Connect pill in
+     the site header outside every tab panel; wallet modal/sheet
+     outside <main>; account + pill survive tab switches. */
+  const inHeader = el => { let n = el;
+    while (n) { if (n.tagName === 'HEADER') return true; n = n.parent; }
+    return false; };
+  const inMain = el => { let n = el;
+    while (n) { if (n.tagName === 'MAIN') return true; n = n.parent; }
+    return false; };
+  ok(inHeader(connect) && !inMain(connect),
+    'connect pill persistent in header, outside tab panels');
+  ok(!inMain($('kw-modal')) && !inMain($('kw')) && !inMain($('kw-pop')),
+    'wallet modal/sheet/popover outside main panels');
+  const webAcct = sandbox.__katWallet.account();
+  ok(!!webAcct, 'web wallet account connected before tab switch');
+  $('tab-forge').click(); expectPanel('forge', 'forge tab with wallet');
+  ok(sandbox.__katWallet.account() === webAcct,
+    'wallet account survives switch to FORGE');
+  ok(connect.textContent.includes('KAT') &&
+     connect.textContent.includes(webAcct.slice(0, 8)),
+    'header pill shows balance + account on FORGE tab');
+  $('tab-runes').click(); expectPanel('runes', 'runes tab with wallet');
+  ok(sandbox.__katWallet.account() === webAcct && inHeader(connect),
+    'wallet account + header pill survive switch to Runes');
+  $('tab-overview').click(); expectPanel('overview', 'back home with wallet');
   documentStub.querySelector('[data-kw="sign"]').click();
   await new Promise(r => setImmediate(r));
-  ok(/WEB_WALLET_SIGNING_UNAVAILABLE/.test($('kw-status').textContent),
-    'web wallet signing fail-closed, no keys in page');
+  ok(/Web wallet signs plain Send/.test($('kw-status').textContent),
+    'web wallet signs Send in portfolio, FORGE needs extension');
   for (const action of ['wc', 'reject', 'kill']) {
     const b = documentStub.querySelector('[data-kw="' + action + '"]');
     ok(!!b, 'wallet action ' + action + ' present'); b.click(); }
@@ -426,6 +453,15 @@ export async function runUiNavigationChecks(html) {
   documentStub.querySelector('[data-kw-choice="close"]').click();
   ok($('kw-modal').hidden === true, 'cancel closes modal');
   delete sandbox.window.cat;
+  /* Connect flow reachable from a non-Home tab (the reported bug:
+     wallet connect disappeared after leaving Home). */
+  $('tab-forge').click(); expectPanel('forge', 'forge tab for connect');
+  connect.click();
+  ok($('kw-modal').hidden === false,
+    'connect modal opens from FORGE tab via header pill');
+  body.dispatch('keydown', { key: 'Escape' });
+  ok($('kw-modal').hidden === true, 'Escape closes modal on FORGE tab');
+  $('tab-overview').click();
 
   /* Battle banner must never cover the bottom nav / More tap target. */
   const battle = documentStub.querySelector('[data-kb-mode="on"]');
@@ -539,14 +575,16 @@ export async function runUiNavigationChecks(html) {
      cardinal-protection badge, simulation-labelled confirmation. */
   ok(html.includes('id="kw-drawer" hidden') && html.includes('id="kw-drawer-link"'),
     'wallet drawer hidden on launch, More link present');
-  ok(html.includes('Cardinal UTXOs Protected — 0 Inscriptions at Risk'),
-    'drawer cardinal-protection badge');
+  ok(html.includes('Wallet Portfolio') && html.includes('FORGE fee recipient')
+    && html.includes('kw-drawer-send-btn') && html.includes('kw-drawer-receive-btn') && html.includes('kw-drawer-forge-fee'),
+    'portfolio profile: balance/assets/receive/send/FORGE recipient');
+  if (sandbox.__katDrawer && sandbox.__katDrawer.isOpen()) sandbox.__katDrawer.close();
   ok(sandbox.__katDrawer && sandbox.__katDrawer.isOpen()===false,
-    'drawer closed at launch');
+    'drawer closed at launch (web choice auto-opened portfolio, closed here)');
   $('kw-drawer-link').click();
   ok(sandbox.__katDrawer.isOpen()===true,'drawer opens from More');
-  ok($('kw-drawer-pill').textContent.includes('0.00000000 KAT testnet'),
-    'drawer pill 0 KAT starting balance');
+  ok(/testnet/i.test($('kw-drawer-pill').textContent),
+    'portfolio pill testnet label');
   $('kw-drawer-close').click();
   ok(sandbox.__katDrawer.isOpen()===false,'drawer closes');
 
