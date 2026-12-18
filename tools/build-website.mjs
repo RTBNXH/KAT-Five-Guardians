@@ -3478,7 +3478,9 @@ window.__katGateway={configured:!!gw,classify:classify,lookup:lookup,
  identity:function(){return identity;}};
 var netEl=document.getElementById("hm-netstat");
 function setHome(id,v){var e=document.getElementById(id);if(e)e.textContent=v;}
-function homeUnknown(){setHome("hm-h","UNKNOWN");setHome("hm-m","UNKNOWN");setHome("hm-r","UNKNOWN");setHome("hm-s","Gateway unreachable \u2014 UNKNOWN \u00b7 Mainnet not live");}
+function homeUnknown(){["hm-h","hm-m","hm-r","hm-eco-h","hm-eco-m","hm-eco-i","hm-eco-fee","ex-height","ex-mempool","ex-insc","ex-runes"].forEach(function(id){setHome(id,"UNKNOWN");});
+ setHome("ex-height-sub","(gateway offline \u2014 UNKNOWN)");
+ setHome("hm-s","Gateway unreachable \u2014 UNKNOWN \u00b7 Mainnet not live");}
 function setNet(text,off,title){if(!netEl)return;netEl.textContent=text;
  netEl.className="hm-netstat"+(off?" off":"");
  if(netEl.setAttribute)netEl.setAttribute("title",title);}
@@ -3518,12 +3520,23 @@ function pollStatus(){
    "Live KAT "+str(d.chain)+" anchor \\u00b7 height "+num(d.height)+
    " \\u00b7 peers "+num(d.peers)+" connected via anchor \\u00b7 indexer "+
    str(d.indexerState)+" \\u00b7 "+identity);
-  setHome("hm-h",num(d.height));
-  setHome("hm-m",num(d.mempoolTx));
+  setHome("hm-h",num(d.height));setHome("hm-eco-h",num(d.height));
+  setHome("ex-height",num(d.height));
+  setHome("ex-height-sub","(live testnet \u00b7 indexer "+str(d.indexerState)+" @ "+num(d.indexerHeight)+")");
+  setHome("hm-m",num(d.mempoolTx));setHome("hm-eco-m",num(d.mempoolTx));
+  setHome("ex-mempool",num(d.mempoolTx));
+  var insc=typeof d.inscriptionCount==="number"?d.inscriptionCount:
+   typeof d.inscriptionsCount==="number"?d.inscriptionsCount:
+   typeof d.inscriptions==="number"?d.inscriptions:
+   Array.isArray(d.inscriptions)?d.inscriptions.length:null;
+  setHome("ex-insc",insc===null?"UNKNOWN":String(insc));
+  setHome("hm-eco-i",insc===null?"UNKNOWN":String(insc));
+  setHome("hm-eco-fee",typeof d.feeRateSatPerVb==="number"&&d.feeRateSatPerVb>0?"~"+d.feeRateSatPerVb+" sat/vB":"UNKNOWN");
   setHome("hm-s","Live testnet \u00b7 indexer "+str(d.indexerState)+" @ "+num(d.indexerHeight)+" \u00b7 Mainnet not live");
   get("/runes").then(function(rr){
-   setHome("hm-r",rr.status===200&&rr.data&&typeof rr.data.runeCount==="number"?String(rr.data.runeCount):"UNKNOWN");
-  }).catch(function(){setHome("hm-r","UNKNOWN");});
+   var rc=rr.status===200&&rr.data&&typeof rr.data.runeCount==="number"?String(rr.data.runeCount):"UNKNOWN";
+   setHome("hm-r",rc);setHome("ex-runes",rc);
+  }).catch(function(){setHome("hm-r","UNKNOWN");setHome("ex-runes","UNKNOWN");});
   if(statusEl)statusEl.textContent=
    "Live chain status \\u2014 chain: "+str(d.chain)+
    (d.chain==="test"?"":" (expected test)")+
@@ -3542,7 +3555,7 @@ function pollStatus(){
    "Gateway unreachable \\u2014 live height/peers UNKNOWN, retrying");
   if(statusEl)statusEl.textContent=
    "Live chain status: gateway unreachable \\u2014 live height "+
-   "UNKNOWN, proof labels below stand. Gateway: "+gw+
+   "UNKNOWN, live cards UNKNOWN. Gateway: "+gw+
    " \\u00b7 error: "+(e&&e.name?e.name:"fetch")+
    (e&&e.message?" "+String(e.message).slice(0,80):"")+
    " \\u00b7 try "+statusFails+" \\u00b7 "+
@@ -3697,6 +3710,54 @@ html = html.replace(/<div class="hm-stats">[\s\S]*?<\/div><p class="hm-src">[^<]
   '<div><div class="n">5</div><div class="l">Guardians</div></div></div>' +
   '<p class="hm-src" id="hm-s">Live testnet connecting\u2026 \u00b7 Mainnet not live</p>');
 if (!html.includes('id="hm-h"')) throw new Error('home live stats transform failed');
+/* Explorer + Home eco cards live (2026-12-18): regtest proof
+   numbers out; gateway height/mempool/inscriptions/runes in,
+   UNKNOWN offline; environment TESTNET; true max supply.
+   Exact-fragment replaces, idempotent on rebuild. */
+html = html
+  .split('aria-label="Chain: KAT regtest, open Explorer"')
+  .join('aria-label="Chain: KAT testnet, open Explorer"')
+  .split('<span>KAT <small>regtest</small></span>')
+  .join('<span>KAT <small>testnet</small></span>')
+  .split('Regtest proof 2026-12-12. Mainnet not live.</div><h2 class="hm-explore">')
+  .join('Mainnet not live.</div><h2 class="hm-explore">')
+  .split('<div><b>121</b><div class="l">Blocks (regtest proof)</div></div>')
+  .join('<div><b id="hm-eco-h">UNKNOWN</b><div class="l">Latest block (live testnet)</div></div>')
+  .split('<div><b>UNKNOWN</b><div class="l">Hashrate (not in proof record)</div></div>')
+  .join('<div><b>UNKNOWN</b><div class="l">Hashrate (not reported by gateway)</div></div>')
+  .split('<div><b>~1.3 sat/vB</b><div class="l">Avg fee rate (proof-derived)</div></div>')
+  .join('<div><b id="hm-eco-fee">UNKNOWN</b><div class="l">Fee rate estimate (live testnet)</div></div>')
+  .split('<div><b>11 TXs</b><div class="l">Mempool (regtest proof)</div></div>')
+  .join('<div><b id="hm-eco-m">UNKNOWN</b><div class="l">Mempool TXs (live testnet)</div></div>')
+  .split('aria-label="Chain activity chart area: single regtest proof point, no live series"')
+  .join('aria-label="Chain activity chart area: live testnet cards above, no invented series"')
+  .split('<p class="hm-src">Single proof point 2026-12-12 — no invented time series.</p>')
+  .join('<p class="hm-src">Live testnet gateway cards — UNKNOWN offline, no invented time series.</p>')
+  .split('<div><b>0</b><div class="l">Inscriptions (rebuilt regtest)</div></div>')
+  .join('<div><b id="hm-eco-i">UNKNOWN</b><div class="l">Inscriptions indexed (live testnet)</div></div>')
+  .split('Regtest proof activity 2026-12-12: height 121 · 11 mempool txs · 1 rune · 0 inscriptions.')
+  .join('Live testnet cards below update from the gateway every 15s — UNKNOWN offline.')
+  .split('<div class="ex-big"><b>121</b><span class="ago">(regtest proof 2026-12-12 · live UNKNOWN)</span>')
+  .join('<div class="ex-big"><b id="ex-height">UNKNOWN</b><span class="ago" id="ex-height-sub">(live testnet · gateway)</span>')
+  .split('<span class="ago">(not in proof record · live value in Explorer status)</span>')
+  .join('<span class="ago">(not reported by gateway)</span>')
+  .split('<div class="d">DigiShield per-block retarget · value not in proof record</div>')
+  .join('<div class="d">DigiShield per-block retarget · value not reported by gateway</div>')
+  .split('<div class="ex-lab">MEMPOOL TRANSACTIONS</div><div class="v">11</div><div class="d">Regtest proof 2026-12-12 · 130,321 sats fees</div>')
+  .join('<div class="ex-lab">MEMPOOL TRANSACTIONS</div><div class="v" id="ex-mempool">UNKNOWN</div><div class="d">Live testnet mempool · UNKNOWN offline</div>')
+  .split('<div class="ex-lab">INSCRIPTIONS INDEXED</div><div class="v">0</div><div class="d">Rebuilt regtest chain · re-inscribe still owed</div>')
+  .join('<div class="ex-lab">INSCRIPTIONS INDEXED</div><div class="v" id="ex-insc">UNKNOWN</div><div class="d">Live testnet indexer · UNKNOWN if gateway does not report it</div>')
+  .split('<div class="ex-lab">RUNES INDEXED</div><div class="v">1</div><div class="d">RTBNXH•GENESIS · regtest proof 2026-12-12</div>')
+  .join('<div class="ex-lab">RUNES INDEXED</div><div class="v" id="ex-runes">UNKNOWN</div><div class="d">Live testnet rune indexer · UNKNOWN offline</div>')
+  .split('<div class="ex-lab">MAX SUPPLY</div><div class="v">21,000,000 KAT</div><div class="d">Design value · not a market claim</div>')
+  .join('<div class="ex-lab">MAX SUPPLY</div><div class="v">20,999,987.541 KAT</div><div class="d">True spendable max · not a market claim</div>')
+  .split('<div class="ex-lab">ENVIRONMENT</div><div class="v">REGTEST</div><div class="d">Genesis verified 2026-12-12 · Mainnet not live · outside audit gates mainnet</div>')
+  .join('<div class="ex-lab">ENVIRONMENT</div><div class="v">TESTNET</div><div class="d">Live KAT testnet · Mainnet not live · outside audit gates mainnet</div>')
+  .split('Live state UNKNOWN here until a verified gateway is deployed.')
+  .join('Live testnet state from the gateway above — UNKNOWN offline.');
+if (!html.includes('id="ex-height"') || !html.includes('20,999,987.541 KAT')
+    || html.includes('<div class="ex-lab">ENVIRONMENT</div><div class="v">REGTEST</div>'))
+  throw new Error('explorer/home live cards transform failed');
 spliceGenerated('KATORDINALS WALLET JS', `<script>${stripComments(walletJs).replace(/\n\s*/g,'')}</script>`, '</body>');
 spliceGenerated('KINGDOM MINISTRY TELEMETRY JS', `<script>${stripComments(kingdomJs).replace(/\n\s*/g,'')}</script>`, '</body>');
 spliceGenerated('ARMORY JS', `<script>${stripComments(armoryJs).replace(/\n\s*/g,'')}</script>`, '</body>');

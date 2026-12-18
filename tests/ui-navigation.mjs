@@ -424,6 +424,12 @@ export async function runUiNavigationChecks(html) {
     'home live stats start UNKNOWN, no regtest proof numbers');
   ok(!documentStub.body.innerHTML.includes('>121</div><div class="l">Block Height'),
     'home 121 regtest proof stat removed');
+  ok(['ex-height','ex-mempool','ex-insc','ex-runes','hm-eco-h','hm-eco-m','hm-eco-i']
+       .every(id => $(id) && $(id).textContent === 'UNKNOWN') &&
+     html.includes('ENVIRONMENT</div><div class="v">TESTNET') &&
+     html.includes('20,999,987.541 KAT') && !html.includes('21,000,000 KAT') &&
+     !html.includes('Blocks (regtest proof)'),
+    'explorer/home cards live testnet UNKNOWN offline, true max supply');
   ok(!inMain($('kw-modal')) && !inMain($('kw')) && !inMain($('kw-pop')),
     'wallet modal/sheet/popover outside main panels');
   const webAcct = sandbox.__katWallet.account();
