@@ -2372,7 +2372,7 @@ window.__katWallet={chains:CHAINS.slice(),relay:"RELAY_NOT_CONFIGURED",
 })();
 `;
 
-const moreNav=[["guardians","Guardians"],["katordi","Katordi"],["explorer","Explorer"],["mempool","Mempool"],["inscriptions","Inscriptions"],["marketplace","Marketplace"],["command","Command"],["kingdom","Kingdom"],["armory","Armory"],["gallery","Gallery"]]
+const moreNav=[["guardians","Guardians"],["katordi","Katordi"],["explorer","Explorer"],["mempool","Mempool"],["inscriptions","Inscriptions"],["marketplace","Marketplace"],["command","Command"],["kingdom","Kingdom"],["armory","Armory"],["gallery","Gallery"],["domains",".kat Domains"]]
   .map(([id,label])=>`<button type="button" data-more-nav="${id}" style="min-height:44px">${label}</button>`).join('');
 const menuCss = `
 /* More menu + faucet: fixed sheets ABOVE the bottom nav (never in-flow,
@@ -4677,6 +4677,147 @@ pollStatus();
 /* Also drop line-only // comments BEFORE the newline join below:
    a lone // comment in embedded src (e.g. web-wallet) would
    otherwise comment out the rest of the joined script. */
+/* .kat domains portal UI (testnet only): search/resolve/claim/My
+   Domains against gateway GET /domains, /domain/<name.kat>,
+   /address/<addr>/domains. Claim reuses the FORGE inscribe
+   prepare -> wallet approve/sign -> broadcast flow: plain
+   text/plain "name.kat", or JSON kat-domain claim when a URL
+   record is given. First confirmed claim inscription wins; owner
+   is the current inscription owner. Price is the inscription fee
+   only (0.05 KAT/KB + network, tiny) — no extra domain price is
+   invented; DeWayn's domain pricing is still open. Testnet names
+   and coins have no value; mainnet is not live. Gateway answers
+   are read tolerantly (domain object flat or nested, 404 =
+   unclaimed) and anything else is honest UNKNOWN, never invented
+   availability. Reserved names are blocked here and the gateway
+   stays authoritative. */
+const domainsCss = `.kd-row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:10px 0}.kd-row input{flex:1 1 200px;min-height:44px;font-size:16px;padding:8px 10px}.kd-row button{min-height:44px}.kd-list{display:grid;gap:8px;margin:10px 0}.kd-item{text-align:left;width:100%;min-height:44px;padding:10px 12px;word-break:break-all}.kd-item b{font-size:16px}`;
+const domainsHtml = `<section class="panel" role="tabpanel" id="panel-domains" aria-labelledby="tab-domains" hidden><h2 style="margin:0">.kat Domains</h2><p class="fg-help">Claim a name like <b>yourname.kat</b> on KAT <b>testnet</b> — testnet names and coins have <b>no value</b>, mainnet is not live. A claim is a tiny inscription: the <b>first confirmed claim inscription wins</b>, and the owner is whoever currently owns that inscription (send the inscription, send the name). Reserved names are blocked. Price: <b>inscription fee only</b> — FORGE 0.05 KAT/KB + network, tiny for a name. No extra domain price is set; DeWayn's domain pricing is still open.</p><div class="kd-row"><input id="kd-name" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="yourname or yourname.kat" aria-label=".kat domain name"><button type="button" class="btn hot" id="kd-check">Check / Resolve</button></div><div class="kd-row"><input id="kd-url" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="Optional website URL record (https, saved with the claim)" aria-label="Optional URL record"></div><div class="out" id="kd-out" aria-live="polite">Enter a name (3-32 chars, lowercase a-z 0-9 -, no leading/trailing/double hyphen) to check availability or resolve its owner and records. UNKNOWN until the gateway answers.</div><div class="kd-row"><button type="button" class="btn hot" id="kd-claim" disabled>Claim with connected wallet</button><button type="button" class="btn" id="kd-mine-btn">My Domains</button><button type="button" class="btn" id="kd-list-btn">All claimed</button></div><h3>My Domains</h3><div class="kd-list" id="kd-mine"><div class="fg-help">Connect a tkat1p wallet, then My Domains loads from the gateway.</div></div><h3>Claimed .kat domains (live testnet indexer)</h3><div class="kd-list" id="kd-list"><div class="fg-help">UNKNOWN — not loaded yet.</div></div></section>`;
+const domainsJs = `(function(){"use strict";
+var RESERVED={"kat":1,"rtbnxh":1,"forge":1,"sentinel":1,"pulse":1,"nexus":1,"sovereign":1,"katordi":1,"killah":1,"8ie8ie":1,"admin":1,"root":1,"www":1,"api":1,"gateway":1,"faucet":1,"wallet":1,"explorer":1,"marketplace":1,"domains":1,"domain":1,"testnet":1,"mainnet":1,"dewayn":1,"next-hustle":1,"nexthustle":1};
+function $(id){return document.getElementById(id);}
+function gw(){try{if(typeof KAT_GATEWAY==="undefined"||!KAT_GATEWAY)return null;
+var u=new URL(KAT_GATEWAY);if(u.protocol!=="https:"||/^(localhost|127\\.|10\\.|192\\.168\\.|172\\.(1[6-9]|2\\d|3[01])\\.|\\[?::1)/.test(u.hostname))return null;
+return KAT_GATEWAY.replace(/\\/$/,"");}catch(e){return null;}}
+function get(path){var g=gw();if(!g)return Promise.resolve({status:0,data:null});
+return fetch(g+path,{signal:AbortSignal.timeout(10000),credentials:"omit",cache:"no-store",referrerPolicy:"no-referrer"})
+.then(function(r){return r.json().catch(function(){return null;}).then(function(d){return{status:r.status,data:d};});})
+.catch(function(){return{status:0,data:null};});}
+function norm(raw){var s=String(raw||"").trim().toLowerCase();
+if(s.slice(-4)===".kat")s=s.slice(0,-4);
+if(s.length<3||s.length>32)return{error:"Name must be 3-32 characters before .kat."};
+if(!/^[a-z0-9]([a-z0-9-]*[a-z0-9])?$/.test(s)||s.indexOf("--")>=0)
+return{error:"Use lowercase a-z, 0-9 and single hyphens only — no leading, trailing or double hyphen."};
+return{label:s,full:s+".kat",reserved:!!RESERVED[s]};}
+function out(lines){var el=$("kd-out");if(el)el.textContent=(Array.isArray(lines)?lines:[lines]).join("\\n");}
+function domOf(d){if(!d||typeof d!=="object")return null;
+var x=d.domain&&typeof d.domain==="object"?d.domain:d;
+return x&&(x.name||x.owner)?x:null;}
+function arrOf(d){if(Array.isArray(d))return d;
+if(d&&Array.isArray(d.domains))return d.domains;
+if(d&&Array.isArray(d.items))return d.items;return null;}
+function recLines(d){var r=d.records&&typeof d.records==="object"?d.records:{};
+var lines=[(d.name||"UNKNOWN")+" — CLAIMED on KAT testnet (no value)",
+"Owner (current inscription owner): "+(d.owner||"UNKNOWN")];
+if(r.kat)lines.push("Record kat: "+r.kat);
+if(r.url)lines.push("Record url: "+r.url);
+if(!r.kat&&!r.url)lines.push("Records: none set — resolves to the owner above.");
+if(d.inscriptionId)lines.push("Claim inscription: "+d.inscriptionId);
+if(d.height!==undefined&&d.height!==null)lines.push("Claim height: "+d.height);
+return lines;}
+var checked=null,busy=false;
+function setClaim(){var b=$("kd-claim");if(b)b.disabled=!(checked&&!busy);
+if(b)b.textContent=checked?("Claim "+checked+" — approve in wallet"):"Claim with connected wallet";}
+function check(){var n=norm($("kd-name")?$("kd-name").value:"");
+checked=null;setClaim();
+if(n.error){out("INVALID NAME — "+n.error+" Nothing checked, nothing claimed.");return Promise.resolve(null);}
+if(n.reserved){out(n.full+" — RESERVED. Reserved names are blocked and cannot be claimed.");return Promise.resolve(null);}
+out("Checking "+n.full+" on the live testnet gateway…");
+return get("/domain/"+encodeURIComponent(n.full)).then(function(res){
+var d=domOf(res.data),err=res.data&&res.data.error;
+if(res.status===200&&d){out(recLines(d));return d;}
+if(res.status===404||(res.data&&res.data.available===true&&!d)){
+checked=n.full;setClaim();
+out([n.full+" — AVAILABLE on KAT testnet (no value).",
+"First confirmed claim inscription wins — someone else can still beat you to confirmation.",
+"Price: inscription fee only (FORGE 0.05 KAT/KB + network, tiny). No extra domain price is set; DeWayn's domain pricing is still open.",
+"Connect a tkat1p wallet, optionally add a URL record above, then Claim — you approve commit and reveal in your wallet."]);
+return null;}
+if(err&&/RESERVED/.test(String(err))){out(n.full+" — RESERVED. Reserved names are blocked and cannot be claimed.");return null;}
+out(n.full+" — UNKNOWN. The gateway domains route did not answer clearly (HTTP "+res.status+"). Availability is never invented — try again when the gateway is up. Nothing claimed.");
+return null;});}
+function renderList(el,arr,empty){if(!el)return;el.textContent="";
+if(!arr){var u=document.createElement("div");u.className="fg-help";
+u.textContent="UNKNOWN — gateway domains route unavailable. Nothing invented.";el.appendChild(u);return;}
+if(!arr.length){var e=document.createElement("div");e.className="fg-help";
+e.textContent=empty;el.appendChild(e);return;}
+arr.slice(0,200).forEach(function(d){if(!d||!d.name)return;
+var b=document.createElement("button");b.type="button";b.className="btn kd-item";
+var t=document.createElement("b");t.textContent=d.name;b.appendChild(t);
+b.appendChild(document.createTextNode(" — owner "+(d.owner?String(d.owner).slice(0,18)+"…":"UNKNOWN")
++(d.height!==undefined&&d.height!==null?" · height "+d.height:"")
++(d.records&&d.records.url?" · "+d.records.url:"")));
+b.addEventListener("click",function(){var i=$("kd-name");if(i)i.value=d.name;check();});
+el.appendChild(b);});}
+function listAll(){return get("/domains").then(function(res){
+renderList($("kd-list"),res.status===200?arrOf(res.data):null,
+"No .kat domains claimed on testnet yet — be the first.");});}
+function account(){try{return window.__katWallet&&window.__katWallet.account?window.__katWallet.account():null;}catch(e){return null;}}
+function mine(){var a=account(),el=$("kd-mine");
+if(!a){if(el)el.textContent="Connect a tkat1p wallet first — My Domains reads /address/<your address>/domains from the gateway.";return Promise.resolve();}
+return get("/address/"+encodeURIComponent(a)+"/domains").then(function(res){
+renderList(el,res.status===200?arrOf(res.data):null,
+"No .kat domains owned by "+a+" yet.");});}
+function claim(){if(busy||!checked)return Promise.resolve();
+var n=norm(checked),url=String(($("kd-url")||{}).value||"").trim(),a=account();
+if(n.error||n.reserved){out("INVALID OR RESERVED NAME — nothing claimed.");return Promise.resolve();}
+if(url&&!/^https:\\/\\//.test(url)){out("URL record must start with https:// — fix it or clear it. Nothing claimed.");return Promise.resolve();}
+if(!a||!/^tkat1p[ac-hj-np-z02-9]{58}$/.test(a)){
+out("Connect the KATORDINALS extension or built-in web wallet with a tkat1p testnet account first — no request sent, nothing claimed.");return Promise.resolve();}
+if(!window.__katForge||!window.__katForge.prepare||!window.__katForge.signAndBroadcast){
+out("FORGE signing unavailable in this build — nothing claimed.");return Promise.resolve();}
+busy=true;setClaim();out("Re-checking "+n.full+" before signing…");
+return get("/domain/"+encodeURIComponent(n.full)).then(function(res){
+var d=domOf(res.data);
+if(res.status===200&&d){busy=false;checked=null;setClaim();
+out(recLines(d).concat(["Claim stopped — already claimed. Nothing signed."]));return null;}
+if(res.status!==404&&!(res.data&&res.data.available===true)){
+busy=false;setClaim();
+out(n.full+" — UNKNOWN on re-check (HTTP "+res.status+"). Claim stopped; availability is never invented. Nothing signed.");return null;}
+var payload=url?JSON.stringify({p:"kat-domain",op:"claim",name:n.full,records:{kat:a,url:url}}):n.full;
+var ct=url?"application/json":"text/plain";
+if(!window.confirm("Claim "+n.full+" on KAT TESTNET?\\nInscription: "+payload+"\\nPrice: inscription fee only (0.05 KAT/KB + network, tiny). No extra domain price.\\nFirst confirmed claim wins. Testnet has no value; mainnet is not live.\\nYou approve commit, then reveal, in your wallet.")){
+busy=false;setClaim();out("Claim cancelled — nothing signed or broadcast.");return null;}
+out("Preparing claim inscription for "+n.full+" via FORGE…");
+return window.__katForge.prepare({kind:"inscribe-text",contentType:ct,
+payloadBytes:new TextEncoder().encode(payload),title:"Claim "+n.full})
+.then(function(){var mirror=setInterval(function(){
+try{var st=window.__katForge.state();
+if(st&&st.lines)out(["Claiming "+n.full+" — FORGE stage "+st.stage].concat(st.lines));}catch(e){}},1200);
+return window.__katForge.signAndBroadcast().then(function(st){
+clearInterval(mirror);busy=false;
+var stage=st&&st.stage?st.stage:"UNKNOWN";
+out(["Claim "+n.full+" — FORGE stage "+stage].concat((st&&st.lines)||[]));
+if(stage==="INSCRIBED_CONFIRMED"){checked=null;setClaim();
+setTimeout(function(){check();mine();listAll();},1500);}
+else setClaim();
+return st;},function(e){clearInterval(mirror);throw e;});});
+}).catch(function(e){busy=false;setClaim();
+out("Claim failed: "+((e&&e.code)||(e&&e.message)||"UNKNOWN")+" — see the FORGE tab for the signing stage. Nothing is claimed until a reveal confirms and the gateway reads it back.");});}
+var lastAcct="__none",wasVisible=false;
+function tick(){var p=$("panel-domains");if(!p)return;
+var vis=!p.hidden,a=account()||"";
+if(vis&&!wasVisible){listAll();mine();}
+else if(vis&&a!==lastAcct)mine();
+wasVisible=vis;lastAcct=a;}
+if($("kd-check"))$("kd-check").addEventListener("click",check);
+if($("kd-name"))$("kd-name").addEventListener("keydown",function(e){if(e.key==="Enter"){e.preventDefault();check();}});
+if($("kd-claim"))$("kd-claim").addEventListener("click",claim);
+if($("kd-mine-btn"))$("kd-mine-btn").addEventListener("click",mine);
+if($("kd-list-btn"))$("kd-list-btn").addEventListener("click",listAll);
+setInterval(tick,4000);
+window.__katDomains={check:check,claim:claim,mine:mine,list:listAll,normalize:norm,reserved:RESERVED};
+})();`;
 const stripComments = (code) => code
   .replace(/\/\*[\s\S]*?\*\//g, '')
   .replace(/^[ \t]*\/\/.*$/gm, '');
@@ -4735,7 +4876,7 @@ spliceGenerated('KAT EMBLEM BOOT', bootHtml, '<body>');
 {
   const begin = '/* BEGIN GENERATED NATIVE LION VIEWER CSS — via tools/build-website.mjs; do not hand-edit */';
   const end = '/* END GENERATED NATIVE LION VIEWER CSS */';
-  const wrapped = `${begin}${stripComments(viewerCss+lionIconCss+bootCss+detailCss+battleCss+kingdomCss+armoryCss+walletCss+menuCss+galleryCss).replace(/\n\s*/g,'')}${end}\n`;
+  const wrapped = `${begin}${stripComments(viewerCss+lionIconCss+bootCss+detailCss+battleCss+kingdomCss+armoryCss+walletCss+menuCss+galleryCss+domainsCss).replace(/\n\s*/g,'')}${end}\n`;
   const b = html.indexOf(begin), e = html.indexOf(end);
   if (b >= 0 && e > b) {
     html = html.slice(0, b) + wrapped + html.slice(e + end.length).replace(/^\n/, '');
@@ -4770,6 +4911,7 @@ spliceGenerated('EXPLORER GATEWAY JS', `<script>${stripComments(explorerGatewayJ
 spliceGenerated('KINGDOM MINISTRY TELEMETRY', kingdomHtml, '</main>');
 spliceGenerated('ARMORY', armoryHtml, '</main>');
 spliceGenerated('RTBNXH GALLERY', galleryHtml, '</main>');
+spliceGenerated('KAT DOMAINS', domainsHtml, '</main>');
 spliceGenerated('HOME FAUCET GALLERY STRIP', homeStripHtml, '<div class="hm-hero">');
 /* Persistent wallet UI (DeWayn 2026-12-17): modal/popover/status
    sheet must NOT live inside the Home tab panel — switching tabs
@@ -5018,6 +5160,7 @@ if (!html.includes('id="nav-more" aria-haspopup')) {
 spliceGenerated('TESTNET FAUCET JS', `<script>${faucetJs}</script>`, '</body>');
 spliceGenerated('FORGE FEE UI', forgeFeeUiHtml, '<div class="out" id="fg-out"');
 spliceGenerated('FORGE SIGNING JS', `<script>${stripComments(forgeSigningJs).replace(/\n\s*/g,'')}</script>`, '</body>');
+spliceGenerated('KAT DOMAINS JS', `<script>${stripComments(domainsJs).replace(/\n\s*/g,'')}</script>`, '</body>');
 spliceGenerated('DOWNLOADS', downloadsHtml, '<nav class="bottomnav"');
 spliceGenerated('DOWNLOADS JS', `<script>${stripComments(downloadsJs).replace(/\n\s*/g,'')}</script>`, '</body>');
 spliceGenerated('MULTICHAIN INVENTORY', inventoryHtml, '<nav class="bottomnav"');
@@ -5049,6 +5192,15 @@ if (!html.includes('["gallery","Gallery"]')) {
   }
   html = html.replace('["armory","Armory"]]',
     '["armory","Armory"],["gallery","Gallery"]]');
+}
+
+/* .kat Domains tab registration (idempotent, testnet only). */
+if (!html.includes('["domains","Domains"]')) {
+  if (!html.includes('["gallery","Gallery"]]')) {
+    throw new Error('TABS table anchor not found for domains tab');
+  }
+  html = html.replace('["gallery","Gallery"]]',
+    '["gallery","Gallery"],["domains","Domains"]]');
 }
 
 /* Frames: only the exact gateway origin, only for sandboxed
@@ -5768,8 +5920,8 @@ if (/<iframe[\s>]/.test(html) || html.includes('srcdoc=')) {
   throw new Error('iframe/srcdoc still present after native viewer splice; refusing to write');
 }
 const bytes = Buffer.byteLength(html);
-if (bytes >= 640000) {
-  throw new Error(`index.html ${bytes} B exceeds 493 KB single-file target (wallet modal+connected pill/dropdown+faucet+nav+inventory+fierce lion icons ~45 KB base64+composite weapon scene+armory tab+armory modules/shield+relay client hardening+downloads section+embedded wallet drawer+desktop connect+explorer gateway wiring; raised 378->388 KB 2026-12-16 for explorer/mempool gateway lookup + live status, portal was at 377,992 B; raised 388->404 KB 2026-12-17 for six-chain RTBNXH Gallery (32 on-chain links) + home faucet/gallery strip, portal was at 387,503 B; raised 404->420 KB 2026-12-17 for FORGE testnet signing workflow (prepare/wallet approval/broadcast/confirmation polling), portal was at 402,909 B; raised 420->430 KB 2026-12-17 for FORGE fair size-based fee model (tier UI + vB breakdown, src/forge-fees.js embedded), portal was at 419,686 B; raised 430->435 KB 2026-12-17 for FORGE real commit/reveal portal flow (payload packet, commit poll, reveal sign/broadcast/poll, resume), portal was at 426,928 B before fee-model embed; raised 435->437 KB 2026-12-17 for locked FORGE service fee 0.05 KAT/KB + etch 25 flat, portal 435,743 B; raised 437->455 KB 2026-12-17 for FORGE rune etch/mint live (runestone encoder, etch/mint forms, coin selection, indexer lookup/read-back), portal 452,231 B; raised 455->480 KB 2026-12-17 for wallet portfolio profile + ephemeral web wallet + Send, src/web-wallet.js embedded; raised 480->482 KB 2026-12-18 for Home live gateway stats, portal 480,816 B; raised 482->489 KB 2026-12-18 for rich wallet portfolio drawer (etchedRunes + balances, assets counts, activity types, 15s auto-refresh, UNKNOWN offline), portal 485,107 B; raised 487->489 KB 2026-12-18 for live Runes/Inscriptions pages, portal 487,720 B; raised 489->493 KB 2026-12-18 for live Latest Inscriptions tiles from gateway /inscriptions + img-src gateway origin + faucet internal-retry wording, portal 491,797 B; raised 493->506 KB 2026-12-18 for KAT Markets UI (live /markets/listings, list/buy/cancel fail-closed wallet gap, src/markets-ui.js embedded), portal was 491,797 B; raised 506->516 KB 2026-12-18 for markets reconciliation (real signMarketPsbt list/buy/cancel construction: dummy+payment coin selection, runestone, broadcast, src/markets-ui.js), portal was 504,489 B; raised 516->524 KB 2026-12-18 for live inscription number/ID tiles + detail and latest-first Runes rows/tiles with etching txid/mints/supply, portal was 514,105 B; raised 524->560 KB 2026-12-18 for built-in web wallet create/import/unlock (BIP39 wordlist + encrypted vault + FORGE packet signing in src/web-wallet.js); raised 560->578 KB 2026-12-18 for Bitcoin-style explorer (search/detail/latest blocks+txs/mempool in explorer gateway JS), portal was 559,253 B; raised 592->604 KB 2026-12-22 for portal fixes: isometric black/cyan mempool cubes, inscription viewer by content type (/content /preview /r), rune etch With Logo text/file panels, reconnecting-on-429/502 + reduced polling; raised 604->614 KB 2026-12-22 for sandboxed HTML/media/text reveal previews + rune logo etch metadata in lists/detail/portfolio, portal was 599,240 B; raised 614->640 KB 2026-12-22 for FORGE With Logo inscription chain (tag-5/declaration, gateway read-back) + built-in web wallet rune send approve/sign, portal was 608,160 B); refusing to write`);
+if (bytes >= 648000) {
+  throw new Error(`index.html ${bytes} B exceeds 493 KB single-file target (wallet modal+connected pill/dropdown+faucet+nav+inventory+fierce lion icons ~45 KB base64+composite weapon scene+armory tab+armory modules/shield+relay client hardening+downloads section+embedded wallet drawer+desktop connect+explorer gateway wiring; raised 378->388 KB 2026-12-16 for explorer/mempool gateway lookup + live status, portal was at 377,992 B; raised 388->404 KB 2026-12-17 for six-chain RTBNXH Gallery (32 on-chain links) + home faucet/gallery strip, portal was at 387,503 B; raised 404->420 KB 2026-12-17 for FORGE testnet signing workflow (prepare/wallet approval/broadcast/confirmation polling), portal was at 402,909 B; raised 420->430 KB 2026-12-17 for FORGE fair size-based fee model (tier UI + vB breakdown, src/forge-fees.js embedded), portal was at 419,686 B; raised 430->435 KB 2026-12-17 for FORGE real commit/reveal portal flow (payload packet, commit poll, reveal sign/broadcast/poll, resume), portal was at 426,928 B before fee-model embed; raised 435->437 KB 2026-12-17 for locked FORGE service fee 0.05 KAT/KB + etch 25 flat, portal 435,743 B; raised 437->455 KB 2026-12-17 for FORGE rune etch/mint live (runestone encoder, etch/mint forms, coin selection, indexer lookup/read-back), portal 452,231 B; raised 455->480 KB 2026-12-17 for wallet portfolio profile + ephemeral web wallet + Send, src/web-wallet.js embedded; raised 480->482 KB 2026-12-18 for Home live gateway stats, portal 480,816 B; raised 482->489 KB 2026-12-18 for rich wallet portfolio drawer (etchedRunes + balances, assets counts, activity types, 15s auto-refresh, UNKNOWN offline), portal 485,107 B; raised 487->489 KB 2026-12-18 for live Runes/Inscriptions pages, portal 487,720 B; raised 489->493 KB 2026-12-18 for live Latest Inscriptions tiles from gateway /inscriptions + img-src gateway origin + faucet internal-retry wording, portal 491,797 B; raised 493->506 KB 2026-12-18 for KAT Markets UI (live /markets/listings, list/buy/cancel fail-closed wallet gap, src/markets-ui.js embedded), portal was 491,797 B; raised 506->516 KB 2026-12-18 for markets reconciliation (real signMarketPsbt list/buy/cancel construction: dummy+payment coin selection, runestone, broadcast, src/markets-ui.js), portal was 504,489 B; raised 516->524 KB 2026-12-18 for live inscription number/ID tiles + detail and latest-first Runes rows/tiles with etching txid/mints/supply, portal was 514,105 B; raised 524->560 KB 2026-12-18 for built-in web wallet create/import/unlock (BIP39 wordlist + encrypted vault + FORGE packet signing in src/web-wallet.js); raised 560->578 KB 2026-12-18 for Bitcoin-style explorer (search/detail/latest blocks+txs/mempool in explorer gateway JS), portal was 559,253 B; raised 592->604 KB 2026-12-22 for portal fixes: isometric black/cyan mempool cubes, inscription viewer by content type (/content /preview /r), rune etch With Logo text/file panels, reconnecting-on-429/502 + reduced polling; raised 604->614 KB 2026-12-22 for sandboxed HTML/media/text reveal previews + rune logo etch metadata in lists/detail/portfolio, portal was 599,240 B; raised 614->640 KB 2026-12-22 for FORGE With Logo inscription chain (tag-5/declaration, gateway read-back) + built-in web wallet rune send approve/sign, portal was 608,160 B; raised 640->648 KB 2026-12-22 for .kat domains portal UI (search/resolve/claim via FORGE/My Domains), portal was 631,413 B); refusing to write`);
 }
 writeFileSync(indexPath, html);
 /* Lite copy is byte-identical: the single file IS the portal. */

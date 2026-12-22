@@ -74,7 +74,8 @@
  *  /blocks?limit=N    latest blocks (max 50)
  *  /txs?limit=N       latest confirmed txs (max 50)
  *  /search/<q>        height | txid | block hash | address |
- *                     inscription id -> {kind, ...detail}
+ *                     inscription id | name.kat
+ *                     -> {kind, ...detail}
  *  /api/mempool       fee-band buckets + projected blocks +
  *                     unconfirmed tx list (mempool cubes)
  *  /tx/<txid>         confirmed (indexer: inputs w/ prevout
@@ -89,6 +90,17 @@
  *                     the configured KAT_FAUCET_ADDRESS; a bare
  *                     10 KAT receive is possibleFaucetClaim only)
  *  /address/<address>/inscriptions  owned inscriptions
+ *  /domains?limit=N   canonical .kat domains, latest claim
+ *                     first (cap 100) — inscription registry
+ *                     (src/kat-domains.js): first valid claim
+ *                     wins, duplicates non-canonical
+ *  /domain/<name.kat> resolve {available, owner, inscriptionId,
+ *                     number, height, records, duplicates, ...};
+ *                     reserved = available:false, invalid = 400;
+ *                     burned/lost/unbound canonical = owner null,
+ *                     records {}, never re-claimable
+ *  /address/<address>/domains  canonical .kat domains currently
+ *                     owned by the address (cap 100)
  *  /runes             all etched runes, latest first (etch
  *                     height desc, then rune number desc); each
  *                     rune carries number + lastActivityHeight
@@ -149,6 +161,10 @@ import { createHash } from 'node:crypto';
 import { RuneIndexer } from '../src/rune-indexer.js';
 import { createMarkets, MARKETS_FEE_RECIPIENT_DEFAULT }
   from '../src/markets.js';
+import { buildKatDomainRegistry, listKatDomains as listKatDomainViews,
+  resolveKatDomain as resolveKatDomainView,
+  addressKatDomains as addressKatDomainViews,
+  normalizeKatDomainLookup } from '../src/kat-domains.js';
 export { RuneIndexer };
 
 export const DEFAULT_ORIGINS = [
@@ -1577,6 +1593,30 @@ export class BlockIndexer {
       inscriptionsTruncated: mine.length > UTXO_LIST_CAP,
     };
   }
+  /* ---- .kat domains (src/kat-domains.js) ----
+   * Derived on read from confirmed inscriptions only (mempool
+   * claims claim nothing); parse results memoized by id+sha,
+   * ownership always read live so transfers move the domain. */
+  katDomainRegistry() {
+    if (!this._katDomainClaimCache) this._katDomainClaimCache = new Map();
+    if (this._katDomainClaimCache.size > 10000) {
+      this._katDomainClaimCache.clear();
+    }
+    return buildKatDomainRegistry(this.inscriptions.values(),
+      { cache: this._katDomainClaimCache });
+  }
+  listKatDomains(cap) {
+    return listKatDomainViews(this.katDomainRegistry(), cap,
+      { indexerHeight: this.height });
+  }
+  resolveKatDomain(name) {
+    return resolveKatDomainView(this.katDomainRegistry(), name,
+      { indexerHeight: this.height, withDuplicates: true });
+  }
+  addressKatDomains(address) {
+    return addressKatDomainViews(this.katDomainRegistry(), address,
+      undefined, { indexerHeight: this.height });
+  }
   /* ---- Bitcoin-style explorer views (2026-12-18) ----
    * Derived only from indexed blocks: input values/addresses
    * from prevouts in the tx index, fee = inputs - outputs
@@ -2119,7 +2159,7 @@ export function createGateway(cfg, deps = {}) {
       }
       // Data endpoints refuse unless the indexer is synced: stale
       // or partial answers dressed as truth are worse than a 502.
-      const dataRoute = ['block', 'blocks', 'txs', 'search', 'address', 'inscription', 'inscriptions', 'runes', 'rune', 'content', 'preview', 'r'].includes(parts[0]);
+      const dataRoute = ['block', 'blocks', 'txs', 'search', 'address', 'inscription', 'inscriptions', 'runes', 'rune', 'content', 'preview', 'r', 'domains', 'domain'].includes(parts[0]);
       if (dataRoute && indexer.state !== 'synced') {
         return fail(req, res, 502, 'INDEXER_NOT_SYNCED');
       }
@@ -2151,6 +2191,16 @@ export function createGateway(cfg, deps = {}) {
           if (!hash) return fail(req, res, 404, 'BLOCK_NOT_FOUND');
           return send(req, res, 200, { ok: true, ...label(),
             kind: 'block', block: indexer.blockView(hash) });
+        }
+        if (q.toLowerCase().endsWith('.kat')) {
+          const domain = indexer.resolveKatDomain(q);
+          if (!domain) {
+            return send(req, res, 400, { ok: false,
+              error: 'BAD_DOMAIN_NAME', ...label(),
+              reason: normalizeKatDomainLookup(q).reason });
+          }
+          return send(req, res, 200, { ok: true, ...label(),
+            kind: 'domain', indexerHeight: indexer.height, domain });
         }
         if (isInscriptionId(q.toLowerCase())) {
           const insc = indexer.inscriptions
@@ -2407,6 +2457,32 @@ export function createGateway(cfg, deps = {}) {
                 inscriptionsTruncated: false }),
         });
       }
+      if (parts[0] === 'domains' && parts.length === 1) {
+        let cap = 100;
+        try {
+          const raw = new URL(req.url, 'http://127.0.0.1')
+            .searchParams.get('limit');
+          if (raw !== null && /^\d{1,3}$/.test(raw)) {
+            cap = Math.min(100, Math.max(1, Number(raw)));
+          }
+        } catch { /* default cap */ }
+        return send(req, res, 200, {
+          ok: true, ...label(), indexerHeight: indexer.height,
+          ...indexer.listKatDomains(cap),
+        });
+      }
+      if (parts[0] === 'domain' && parts.length === 2) {
+        const domain = indexer.resolveKatDomain(parts[1]);
+        if (!domain) {
+          return send(req, res, 400, { ok: false,
+            error: 'BAD_DOMAIN_NAME', ...label(),
+            reason: normalizeKatDomainLookup(parts[1]).reason });
+        }
+        return send(req, res, 200, {
+          ok: true, ...label(), indexerHeight: indexer.height,
+          ...domain,
+        });
+      }
       if (parts[0] === 'runes' && parts.length === 1) {
         const runes = indexer.listRunes();
         return send(req, res, 200, {
@@ -2430,6 +2506,17 @@ export function createGateway(cfg, deps = {}) {
         return send(req, res, 200, {
           ok: true, ...label(), indexerHeight: indexer.height,
           ...indexer.addressRunes(address),
+        });
+      }
+      if (parts[0] === 'address' && parts.length === 3
+          && parts[2] === 'domains') {
+        const address = parts[1];
+        if (!ADDRESS_RE.test(address)) {
+          return fail(req, res, 400, 'BAD_ADDRESS');
+        }
+        return send(req, res, 200, {
+          ok: true, ...label(), indexerHeight: indexer.height,
+          ...indexer.addressKatDomains(address),
         });
       }
       if (parts[0] === 'address' && parts.length === 3

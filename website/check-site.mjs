@@ -11,7 +11,7 @@ const lite=readFileSync(new URL('../../8ie8ie-portal-lite.html',import.meta.url)
 const gwMatch=idx.match(/var KAT_GATEWAY=(null|"(https:\/\/[a-z0-9.-]+)");/);
 const gwOrigin=gwMatch&&gwMatch[2]?gwMatch[2]:null;
 const gwConfigOk=!!gwMatch&&(!gwOrigin||idx.includes("connect-src 'self' "+gwOrigin+";"));
-const tabs=['overview','guardians','katordi','explorer','mempool','ordinals','runes','inscriptions','forge','marketplace','command','kingdom','armory','gallery'];
+const tabs=['overview','guardians','katordi','explorer','mempool','ordinals','runes','inscriptions','forge','marketplace','command','kingdom','armory','gallery','domains'];
 const checks=[
  ['index exists',true],
  ['inscription exists',existsSync(new URL('./inscription.html',import.meta.url))],
@@ -29,7 +29,8 @@ const checks=[
  ['native viewer lion data from metadata',['"id":"forge"','"id":"sentinel"','"id":"pulse"','"id":"nexus"','"id":"sovereign"',
    '"angle":0','"angle":72','"angle":144','"angle":216','"angle":288',
    '"body":"#9E6633"','"glow":"#FFCC40"','"w0":0.27','"w1":0.83'].every(s=>idx.includes(s))],
- ['index under 640kb single file (wallet modal+connected pill/dropdown+faucet+nav+inventory+fierce lion icons+composite weapon+relay hardening+downloads+embedded wallet drawer+desktop connect+explorer gateway wiring +FORGE testnet signing+fair fee model+rune etch/mint live)',Buffer.byteLength(idx)<640000],
+ ['index under 648kb single file (wallet modal+connected pill/dropdown+faucet+nav+inventory+fierce lion icons+composite weapon+relay hardening+downloads+embedded wallet drawer+desktop connect+explorer gateway wiring +FORGE testnet signing+fair fee model+rune etch/mint live)',Buffer.byteLength(idx)<648000],
+ ['kat domains tab search claim my-domains honest testnet',idx.includes('["domains","Domains"]')&&idx.includes('data-more-nav="domains"')&&idx.includes('id="panel-domains"')&&idx.includes('__katDomains')&&idx.includes('/domain/')&&idx.includes('"/domains"')&&idx.includes('/domains"')&&idx.includes('kat-domain')&&idx.includes('first confirmed claim inscription wins')&&idx.includes('Reserved names are blocked')&&idx.includes('inscription fee only')&&idx.includes("DeWayn's domain pricing is still open")&&idx.includes('My Domains')&&idx.includes('text/plain')],
  ['forge with-logo inscription chain + gateway read-back',idx.includes('LOGO_LINKED_CONFIRMED')&&idx.includes('logo-file-tag5')&&idx.includes('metadataBase64')],
  ['web wallet rune send approve/sign panel',idx.includes('kw-drawer-rune-send')&&idx.includes('signWebRuneSend')&&idx.includes('version:5')],
  ['composite weapon right-hand alert simulation',idx.includes('Jaguar Blaze Blade')&&idx.includes('katordi.right_hand')&&idx.includes('data-lv="alert"')&&idx.includes('__katWeapon')&&idx.includes('NOT MINTED')&&idx.includes('counter-sweep')],
