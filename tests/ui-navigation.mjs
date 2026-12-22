@@ -553,21 +553,19 @@ export async function runUiNavigationChecks(html) {
 
   /* Composite weapon: right-hand blade + node alert counter-sweep. */
   const alertBtns=documentStub.querySelectorAll('[data-lv="alert"]');
-  ok(alertBtns.length===3,'weapon alert button all three viewers');
+  ok(alertBtns.length===0,'no test alert buttons — measured gateway only');
   ok(sandbox.__katWeapon && sandbox.__katWeapon.boundTo==='katordi.right_hand'
      && sandbox.__katWeapon.minted===false && sandbox.__katWeapon.mainnet===false,
     'weapon executive token visual-only labels');
-  alertBtns[0].click();
-  ok(sandbox.__katWeapon.state().alerts===1,'node test alert fired');
-  ok(sandbox.__katWeapon.state().sprites===6,'malicious sprites streaming');
-  ok(sandbox.__lionViewer.state.target===1,'alert assembles Katordi');
+  ok(sandbox.__katWeapon.measuredAlert({type:'malicious-traffic',count:6,source:'test'}).ok===false,'simulated alert rejected');
+  ok(sandbox.__katWeapon.state().alerts===0,'no simulated alert fired');
   ok(html.includes('Jaguar Blaze Blade')&&html.includes('NOT MINTED'),
     'weapon metadata panel honest');
 
   /* Armory tab: weapon inspect alongside lions, read-only listener. */
   $('tab-armory').click(); expectPanel('armory', 'armory tab');
-  ok(!!$('armory-viewer') && !!$('armory-alert') && !!$('armory-log'),
-    'armory viewer + alert + log mounted');
+  ok(!!$('armory-viewer') && !$('armory-alert') && !!$('armory-log'),
+    'armory viewer + log mounted, no test alert');
   ok($('panel-armory').textContent.includes('Jaguar Blaze Blade')
      && $('panel-armory').textContent.includes('FORGE')
      && $('panel-armory').textContent.includes('SOVEREIGN')
@@ -593,15 +591,7 @@ export async function runUiNavigationChecks(html) {
     'armory cards inspect each guardian module');
   const alertsBefore=sandbox.__katWeapon.state().alerts;
   const shieldBefore=sandbox.__katWeapon.state().shieldActivations;
-  $('armory-alert').click();
-  ok(sandbox.__katWeapon.state().shieldMode==='active'
-     && sandbox.__katWeapon.state().shieldActivations===shieldBefore+1,
-    'alert raises kinetic shield, beacon/summon/sweep sequence');
-  ok(sandbox.__katWeapon.state().alerts===alertsBefore+1,
-    'armory test alert fires beacon/summon/sweep');
-  ok(sandbox.__katWeapon.state().sprites<=12,'armory sprite cap held');
-  ok($('armory-log').textContent.includes('beacon flare'),
-    'armory log text-only beacon sequence');
+  ok(sandbox.__katWeapon.state().alerts===alertsBefore,'no alert without measured gateway data');
   ok($('armory-status').textContent.includes('LIVE GATEWAY WATCH'),
     'armory status live gateway watch');
   ok(sandbox.__katGatewayPoll && sandbox.__katGatewayPoll.readOnly===true
@@ -615,8 +605,7 @@ export async function runUiNavigationChecks(html) {
     'gateway watch UNKNOWN offline in stub, no alert invented');
   ok($('armory-relay-status').textContent.includes('UNKNOWN'),
     'gateway watch status honest UNKNOWN offline');
-  ok($('armory-log').textContent.includes('SIMULATION'),
-    'test alert labelled SIMULATION, not live chain data');
+  ok(!$('armory-log').textContent.includes('SIMULATION'),'no simulation in armory log');
   ok($('armory-threat-banner') && $('armory-threat-banner').textContent.includes('UNKNOWN'),
     'threat banner present, honest UNKNOWN offline');
   /* Live-telemetry path (synthetic gateway payloads fed to the same

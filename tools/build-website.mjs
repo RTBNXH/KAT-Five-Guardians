@@ -84,7 +84,6 @@ function viewerHtml(instance, idAttr, extraClass, label) {
     `<canvas class="lv-canvas" width="720" height="520" aria-label="Five guardian lions viewer"></canvas>` +
     `<div class="lv-bar"><button type="button" class="btn hot" data-lv="fuse">Fuse into Katordi</button>` +
     `<button type="button" class="btn" data-lv="reverse">Reverse</button>` +
-    `<button type="button" class="btn" data-lv="alert">Test node alert</button>` +
     `<input type="range" data-lv="slider" min="0" max="1000" value="0" aria-label="Fusion progress">` +
     `<span class="lv-status" data-lv="status" aria-live="polite">SEPARATE · p=0.00 · FORGE</span></div>` +
     `<div class="lv-chips" role="group" aria-label="Focus a lion">${chips}</div>` +
@@ -92,7 +91,7 @@ function viewerHtml(instance, idAttr, extraClass, label) {
     `<p>Original RTBNXH composite: jaguar emblem guard, blazing blade, seer-eye pommel, bound to Katordi's right hand. ` +
     `Genesis-block mint has not happened — NOT MINTED, no mainnet, nothing broadcast. Scopes: guardian-state:read, ` +
     `alert:visualize, counter-sweep:animate. Denied: consensus, treasury, signing, mainnet mint. ` +
-    `Armory modules: Nexus Vision resonance sensors, Sentinel Interceptor plasma blasters, Forge Heavy Ordnance micro-missiles, Sovereign Command kinetic shield (passive normally), Pulse Herald beacon relay. Fuse, then Simulate node alert: ` +
+    `Armory modules: Nexus Vision resonance sensors, Sentinel Interceptor plasma blasters, Forge Heavy Ordnance micro-missiles, Sovereign Command kinetic shield (passive normally), Pulse Herald beacon relay. Measured gateway alerts only: ` +
     `malicious-traffic sprites stream in and the counter-sweep shatters them. Visual only, consensus untouched.</p></details></div>`;
 }
 
@@ -271,7 +270,7 @@ function validateAlertEvent(ev){
   var keys=Object.keys(ev).sort().join(",");
   if(keys!=="count,type"&&keys!=="count,source,type")return{ok:false,code:"EVENT_SCHEMA"};
   if(ev.type!=="malicious-traffic")return{ok:false,code:"EVENT_SCHEMA"};
-  if(ev.source!==undefined&&ev.source!=="gateway"&&ev.source!=="test")return{ok:false,code:"EVENT_SCHEMA"};
+  if(ev.source!=="gateway")return{ok:false,code:"EVENT_SCHEMA"};
   if(!Number.isInteger(ev.count)||ev.count<1||ev.count>WEAPON_ASSET.caps.sprites)return{ok:false,code:"EVENT_SCHEMA"};
   return{ok:true,count:ev.count};
 }
@@ -283,10 +282,9 @@ function alertLog(text){var w=state.weapon;w.log.push(String(text).slice(0,120))
   if(st)st.textContent="Armory listener: LIVE GATEWAY WATCH · phase "+w.phase+
    " · alerts "+w.alerts+" · shattered "+w.shattered+" · rejected "+w.rejected+
    " · rate-limited "+w.rateLimited+" · shield "+w.shieldMode+" · modules vision/interceptor/heavy/command/herald · no RPC, no secrets";}
-function simulateAlert(input){
+function measuredAlert(input){
   var w=state.weapon;
-  var ev=typeof input==="number"?{type:"malicious-traffic",count:input,source:"test"}:
-    input===undefined?{type:"malicious-traffic",count:6,source:"test"}:input;
+  var ev=input;
   var v=validateAlertEvent(ev);
   if(!v.ok){w.rejected++;alertLog("REJECTED "+v.code+" — fail closed, text only");
     return{ok:false,code:v.code,consensusTouched:false};}
@@ -301,9 +299,8 @@ function simulateAlert(input){
   for(var i=0;i<v.count&&w.sprites.length<WEAPON_ASSET.caps.sprites;i++){
     w.sprites.push({x:wrnd(),y:wrnd()*.65,v:.25+wrnd()*.45,born:Date.now()/1000});spawned++;}
   w.phase="counter-sweep";
-  var src=ev.source==="gateway"?"LIVE GATEWAY":"SIMULATION (test alert — not live chain data)";
+  var src="LIVE GATEWAY";
   alertLog("ALERT "+w.alerts+" ["+src+"] DEFENSIVE beacon flare -> kinetic shield ACTIVE -> summon Jaguar Blaze Blade (right hand) -> counter-sweep "+spawned+" sprites (sensors/blasters/missiles visual)");
-  if(ev.source!=="gateway")threatBanner("SIMULATION","Test node alert — simulation mode only, not live chain data. Lions DEFENSIVE/FUSED visual sequence; consensus untouched.");
   sync();return{ok:true,alert:w.alerts,spawned:spawned,
     phases:["beacon-flare","shield-raise","summon","counter-sweep","shield-passive"],shield:w.shieldMode,shieldActivations:w.shieldActivations,modules:Object.keys(WEAPON_ASSET.modules),boundTo:"katordi.right_hand",
     readOnly:true,rpc:false,consensusTouched:false};
@@ -312,13 +309,13 @@ window.__katWeapon={id:WEAPON_ASSET.id,name:WEAPON_ASSET.name,asset:WEAPON_ASSET
  boundTo:"katordi.right_hand",minted:false,mainnet:false,visualOnly:true,
  readOnly:true,rpc:false,secrets:false,
  scopes:["guardian-state:read","alert:visualize","counter-sweep:animate"],
- validateAlertEvent:validateAlertEvent,simulateAlert:simulateAlert,
- listener:{emit:simulateAlert,readOnly:true,rpc:false},
+ validateAlertEvent:validateAlertEvent,measuredAlert:measuredAlert,
+ listener:{emit:measuredAlert,readOnly:true,rpc:false},
  state:function(){var w=state.weapon;return{alerts:w.alerts,sprites:w.sprites.length,
   shards:w.shards.length,shattered:w.shattered,sweep:w.sweep,beacon:w.beacon,
   phase:w.phase,shield:w.shield,shieldMode:w.shieldMode,shieldActivations:w.shieldActivations,modules:WEAPON_ASSET.modules,rejected:w.rejected,rateLimited:w.rateLimited,log:w.log.slice()};}};
 window.__katArmory={assetPreloaded:true,boundTo:"katordi.right_hand",modules:WEAPON_ASSET.modules,shieldNormal:"passive",readOnly:true,
- rpc:false,secrets:false,caps:WEAPON_ASSET.caps,emit:simulateAlert,
+ rpc:false,secrets:false,caps:WEAPON_ASSET.caps,emit:measuredAlert,
  state:window.__katWeapon.state};
 /* Live gateway threat watch (2026-12-22): Armory polls the real
    KAT testnet gateway /status + /api/mempool every 15s (read-only
@@ -331,7 +328,7 @@ window.__katArmory={assetPreloaded:true,boundTo:"katordi.right_hand",modules:WEA
    (reorg/mempool>=50). DEFENSIVE/FUSED fuse the lions + shield +
    banner; clearing stands them down. NON-CONSENSUS visualizer
    only: never touches consensus, difficulty, finality or signing.
-   Offline = UNKNOWN, no alert invented. Test alert = SIMULATION. */
+   Offline = UNKNOWN, no alert invented. No simulated alerts: gateway-measured only. */
 var GUARDIAN_STATE_KEYS=["guardian.forge","guardian.sentinel","guardian.pulse","guardian.nexus","guardian.sovereign"];
 var guardianState={};GUARDIAN_STATE_KEYS.forEach(function(k){guardianState[k]={key:k,status:"UNKNOWN",visualOnly:true,authority:"NONE",consensusTouched:false};});
 window.__katGuardianState={keys:GUARDIAN_STATE_KEYS.slice(),visualOnly:true,authority:"NONE",consensusTouched:false,state:function(){return JSON.parse(JSON.stringify(guardianState));}};
@@ -391,7 +388,7 @@ function applyThreat(ev,d){
  if(hot){
   if(!wasHot&&state.target<1)poller.autoFused=true;
   state.target=1;state.weapon.shield=1;state.weapon.shieldMode="active";
-  var res=simulateAlert({type:"malicious-traffic",
+  var res=measuredAlert({type:"malicious-traffic",
    count:Math.min(12,Math.max(3,ev.mempoolTx||6)),source:"gateway"});
   if(res&&res.ok)poller.alertsFired++;
   threatBanner(ev.level,(ev.level==="FUSED"?"🔴 FUSED — KATORDI DEFENSIVE: ":"🟠 DEFENSIVE — lions fusing, shield ACTIVE: ")+
@@ -679,9 +676,6 @@ document.querySelectorAll("[data-lion-viewer]").forEach(function(rootEl){
   var rev=rootEl.querySelector('[data-lv="reverse"]');
   if(fuse)fuse.addEventListener("click",function(){state.target=1;sync();});
   if(rev)rev.addEventListener("click",function(){state.target=0;sync();});
-  var alertBtn=rootEl.querySelector('[data-lv="alert"]');
-  if(alertBtn)alertBtn.addEventListener("click",function(){
-    state.target=1;simulateAlert(6);sync();});
   if(inst.slider)inst.slider.addEventListener("input",function(e){
     state.p=state.target=clamp(Number(e.target.value)/1000,0,1);sync();});
   inst.chips.forEach(function(chip){
@@ -1840,7 +1834,7 @@ if(!reduced&&window.requestAnimationFrame)
 
 
 /* Armory (approved blueprint 2026-12-14): inspect the composite
-   weapon alongside the lions. Read-only alert listener SIMULATION:
+   weapon alongside the lions. Read-only measured gateway alert listener:
    schema-validated, byte/rate capped, text-only rendering. No direct
    RPC, no sockets, no secrets in the public portal — a future live
    feed arrives only via an outbound authenticated relay, never
@@ -1856,7 +1850,6 @@ const armoryCss = `
 #armory-threat-banner[data-threat="WATCH"]{border-color:#c9a227;background:rgba(52,40,4,.94);color:#fff3c4}
 #armory-threat-banner[data-threat="DEFENSIVE"]{border-color:#ff801a;background:rgba(58,26,2,.96);color:#ffe3c7}
 #armory-threat-banner[data-threat="FUSED"]{border-color:#e10618;background:rgba(64,4,10,.97);color:#ffd7da;box-shadow:0 0 22px rgba(225,6,24,.55)}
-#armory-threat-banner[data-threat="SIMULATION"]{border-style:dashed;border-color:#c9a227;background:rgba(40,32,4,.94);color:#fff3c4}
 #armory-threat-banner[data-threat="UNKNOWN"]{border-color:#5c1119;background:rgba(20,4,6,.92);color:#ffb3b8}
 #armory-threat-banner[hidden]{display:none}
 `
@@ -1872,7 +1865,7 @@ const armoryHtml = `<section class="panel" role="tabpanel" id="panel-armory" ari
 <p class="sub">Jaguar Blaze Blade pre-loaded in this file, bound to Katordi's right hand. Inspect the weapon alongside the Five Lions. Genesis mint: NOT MINTED — visual only, no mainnet, nothing broadcast. Alerts below watch the live testnet gateway.</p>
 ${viewerHtml('armory', ' id="armory-viewer"', 'lv-home', 'Armory weapon and Five Guardians lion viewer')}
 <div id="armory-threat-banner" data-threat="UNKNOWN" role="alert" aria-live="assertive">⚠ UNKNOWN — connecting to live KAT testnet gateway… Non-consensus visualizer only: lions react to measured mempool / peers / indexer lag / reorg telemetry; consensus is never touched.</div>
-<div class="armory-actions"><button type="button" class="btn hot" id="armory-alert">Test node alert (simulation)</button><button type="button" class="btn" id="armory-fuse">Fuse / summon sword</button><button type="button" class="btn" id="armory-relay">Poll gateway now</button></div>
+<div class="armory-actions"><button type="button" class="btn" id="armory-fuse">Fuse / summon sword</button><button type="button" class="btn" id="armory-relay">Poll gateway now</button></div>
 <div class="mono" id="armory-status" aria-live="polite">Armory listener: UNKNOWN — connecting · phase standby · shield passive · alerts 0 · shattered 0 · rejected 0 · rate-limited 0 · no RPC, no secrets</div>
 <div class="mono" id="armory-relay-status" aria-live="polite">Gateway watch: UNKNOWN — connecting to live KAT testnet gateway…</div>
 <div class="armory-grid">
@@ -1884,19 +1877,15 @@ ${lions.map((l) => `<div class="armory-card"><h3 style="color:${l.glow}">${l.nam
 <div class="armory-card"><h3>Gateway watch</h3><div class="role">LIVE · READ-ONLY HTTPS</div><p>Exact gateway origin only (CSP connect-src). Height, peers, mempool and indexer state measured every poll; offline reads UNKNOWN and no alert is invented.</p></div>
 </div>
 <h2>Alert <span>Log</span></h2>
-<div class="mono" id="armory-log" aria-live="polite">Shield passive. No alerts yet. Live gateway DEFENSIVE/FUSED telemetry fires the beacon flare, shield raise, sword summon, and counter-sweep, and fuses the lions. Test node alert runs the same sequence in labelled SIMULATION mode.</div>
+<div class="mono" id="armory-log" aria-live="polite">Shield passive. No alerts yet. Live gateway DEFENSIVE/FUSED telemetry fires the beacon flare, shield raise, sword summon, and counter-sweep, and fuses the lions. No simulated alerts — real measured gateway data only; offline reads UNKNOWN.</div>
 </section>`;
 const armoryJs = `
 /* Armory controls: delegate to the shared read-only listener model
    (window.__katArmory from the lion viewer). Text-only updates. */
 (function(){
 "use strict";
-var btn=document.getElementById("armory-alert");
 var fuse=document.getElementById("armory-fuse");
 var relayBtn=document.getElementById("armory-relay");
-if(btn)btn.addEventListener("click",function(){
- if(window.__katArmory)window.__katArmory.emit(
-  {type:"malicious-traffic",count:6,source:"test"});});
 if(fuse)fuse.addEventListener("click",function(){
  var v=document.querySelector('#armory-viewer [data-lv="fuse"]');
  if(v)v.click();});
