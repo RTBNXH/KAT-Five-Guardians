@@ -229,8 +229,8 @@ const ADDR = 'tkat1qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq';
   p.forms['#panel-mempool form[data-lookup]'].submit('6');
   await settle();
   assert.match(p.outs['mp-search-out'].textContent, /Gateway unreachable/);
-  assert.match(p.parent.inserted[0].textContent, /gateway unreachable/);
-  ok('fetch failure -> gateway unreachable (search + status)');
+  assert.match(p.parent.inserted[0].textContent, /reconnecting/);
+  ok('fetch failure -> gateway unreachable (search) + reconnecting (status, not offline)');
 }
 
 /* (d) XSS: gateway strings via textContent only */
@@ -314,11 +314,11 @@ const ADDR = 'tkat1qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq';
     { id: insc0, inscriptionNumber: 0, txid: insc0.slice(0, 64),
       index: 0, contentType: 'image/jpeg', size: 10705, height: 261,
       confirmations: 45, owner,
-      contentUrl: '/inscription/' + insc0 + '/content' },
+      contentUrl: '/content/' + insc0 },
     { id: insc1, inscriptionNumber: 1, txid: 'd'.repeat(64),
       index: 0, contentType: 'text/plain', size: 42, height: 305,
       confirmations: 1, owner,
-      contentUrl: '/inscription/' + insc1 + '/content' },
+      contentUrl: '/content/' + insc1 },
   ];
   const p = runPortal({
     gateway: 'https://gw.example.test',

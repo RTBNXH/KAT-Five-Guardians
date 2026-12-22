@@ -911,6 +911,7 @@ const detailCss = `
 .detail-full-art{position:relative;width:min(100vw,calc(100vh - 150px));height:min(100vw,calc(100vh - 150px));max-width:900px;max-height:900px;background:#000;overflow:hidden}
 .detail-full-note{flex:0 0 auto;padding:12px 16px calc(14px + env(safe-area-inset-bottom));color:#ffb3b8;font-size:13px;font-weight:700;text-align:center;background:#000}
 .detail-content{width:100%;height:100%;overflow:auto;margin:0;padding:18px;background:#050505;color:#e8ecf3;font:14px/1.65 ui-monospace,monospace;white-space:pre-wrap;overflow-wrap:anywhere;text-align:left}
+.cube{background:#000;border:1px solid #00e5ff;color:#cffafe;box-shadow:14px -14px 0 -2px #06333d}.cube::before{background:#00e5ff}.cube::after{background:#06333d}.cube .range{color:#67e8f9}.cube.hot{border-color:#ff3b47;color:#ffe4e6;box-shadow:14px -14px 0 -2px #5c060e}.cube.hot::before{background:#e10618}.cube.hot::after{background:#5c060e}.cube.hot .range{color:#ff8b93}.cube.dim{background:#111;border-color:#444;color:#999;box-shadow:14px -14px 0 -2px #222}.cube.dim::before{background:#333}.cube.dim::after{background:#1c1c1c}.cube.dim .range{color:#888}
 @media(max-width:560px){.detail-shell{padding-inline:10px}.detail-ix{padding:12px}.detail-dl{font-size:16px}.detail-dl dd{margin-left:22px}.detail-full-art{width:100vw;height:min(100vw,calc(100vh - 170px))}}
 `;
 const detailHtml = `<div id="detail-overlay" hidden role="dialog" aria-modal="true" aria-labelledby="detail-title">
@@ -957,6 +958,21 @@ window.__katLiveDetail=function(entry){
 };
 function artNode(e,fullScreen){
   var art=el("div","detail-art");
+  var ct=String(e.contentType||(e.fields&&e.fields.contentType)||"").toLowerCase();
+  if(e.contentUrl&&/^(audio|video)\\//.test(ct)){
+    var m=document.createElement(ct.split("/")[0]);
+    m.src=e.contentUrl;m.controls=true;m.preload="metadata";
+    m.style.cssText="width:100%;height:100%;background:#000";
+    art.appendChild(m);return art;}
+  if(e.contentUrl&&/^(text\\/|application\\/(json|javascript))/.test(ct)){
+    var pre=el("pre","detail-content","Loading inscription content\u2026");
+    art.appendChild(pre);
+    fetch(e.contentUrl,{credentials:"omit",referrerPolicy:"no-referrer"})
+     .then(function(r){if(!r.ok)throw new Error(r.status);return r.text();})
+     .then(function(t){pre.textContent=t.slice(0,32768)+
+       (t.length>32768?"\n\u2026 truncated in viewer; open raw content for all bytes":"");})
+     .catch(function(){pre.textContent="Content UNKNOWN \u2014 gateway did not serve /content bytes. Nothing invented.";});
+    return art;}
   if(e.img){
     var im=document.createElement("img");
     im.src=e.img;im.alt=e.name||"Inscription content";im.loading="lazy";
@@ -1124,11 +1140,13 @@ function renderDetail(route){
     });
     dlRow(dl,pair[0],b);
   });
-  if(e.contentUrl){
-    var ca=el("a","detail-link","open raw content");
-    ca.href=e.contentUrl;ca.target="_blank";ca.rel="noopener noreferrer";
-    dlRow(dl,"content url",ca);
-  }
+  [["content url",e.contentUrl,"open raw content (/content)"],
+    ["preview url",e.previewUrl,"open rendered preview (/preview)"],
+    ["recursive url",e.recursiveUrl,"open recursive record (/r)"]]
+   .forEach(function(t){if(!t[1])return;
+    var ca=el("a","detail-link",t[2]);
+    ca.href=t[1];ca.target="_blank";ca.rel="noopener noreferrer";
+    dlRow(dl,t[0],ca);});
   dlRow(dl,"content length",f.contentLength||"UNKNOWN");
   dlRow(dl,"content type",f.contentType||"UNKNOWN");
   dlRow(dl,"timestamp",f.timestamp||"UNKNOWN");
@@ -2779,8 +2797,10 @@ if(!runeIn)throw fail("PAYLOAD_EMPTY","enter a rune id (block:tx) or name to min
 var idIn=parseRuneIdStr(runeIn);
 params={rune:runeIn,runeId:idIn?idIn.text:null};
 if(idIn)hex=runestoneHex(null,idIn.text);}
+if(isEtch&&spec.logo&&spec.logo.payloadBytes&&spec.logo.payloadBytes.length>CAP)
+throw fail("PAYLOAD_TOO_LARGE","logo payload exceeds cap 65,536; nothing prepared");
 pending={kind:spec.kind,contentType:"application/json",payloadBytes:null,
-payloadSha256:null,params:params,runestoneHex:hex,
+payloadSha256:null,params:params,runestoneHex:hex,logo:isEtch?(spec.logo||null):null,
 title:spec.title||spec.kind,commit:null};
 var rlines=["PREPARED (testnet only — not signed, not broadcast)",
 "Kind: "+pending.kind+" · "+pending.title];
@@ -2794,6 +2814,9 @@ if(isEtch){rlines.push("Rune: "+params.name
 +(params.terms.offsetEnd||"open")+")":""):" · not mintable"),
 "Runestone: "+hex,
 "Single-tx etch (KAT testnet adaptation, no name-commitment tx): the name is only yours once the etch confirms and the indexer reads it back — first confirmed etch wins.");
+if(pending.logo)rlines.push("With Logo ("+pending.logo.mode+"): payload "+
+ pending.logo.payloadBytes.length.toLocaleString()+" bytes / cap 65,536 \u00b7 "+
+ pending.logo.contentType+" \u2014 prepared only; etch tx carries the runestone only, inscribe the logo as its own inscription (kat-forge-payload event fired). Not signed/broadcast with the etch.");
 try{rlines.push.apply(rlines,forgeFeeLines(
 forgeEstimateEtch(params.name,selectedFeeRate())));}
 catch(e){rlines.push("FORGE fee: UNKNOWN — live mempool estimate not loaded yet; signing refreshes it and fails closed if unavailable.");}}
@@ -3252,6 +3275,21 @@ contentType:file.type||"application/octet-stream",
 payloadBytes:new Uint8Array(buf),params:params,
 title:(isAudio?params.title:file.name)||file.name};});}
 if(runes==="etch"){var name=field(form,"name").trim().toUpperCase();
+var logoModeEl=form.querySelector?form.querySelector('[name="logo"]:checked'):null;
+var logoMode=logoModeEl?logoModeEl.value:"none";
+var logoP=Promise.resolve(null);
+if(logoMode==="text"){var lt=field(form,"logoText");
+ if(!lt.trim())return Promise.reject(fail("PAYLOAD_EMPTY","enter logo text or pick No logo"));
+ var lb=new TextEncoder().encode(JSON.stringify({kind:"rune-logo",rune:name,logoText:lt}));
+ if(lb.length>CAP)return Promise.reject(fail("PAYLOAD_TOO_LARGE","logo payload "+lb.length+" bytes exceeds cap 65,536; nothing prepared"));
+ logoP=Promise.resolve({mode:"text",contentType:"application/json",payloadBytes:lb});}
+else if(logoMode==="file"){var li=form.querySelector?form.querySelector('[name="logoFile"]'):null;
+ var lf=li&&li.files&&li.files[0];
+ if(!lf)return Promise.reject(fail("PAYLOAD_EMPTY","choose a logo file or pick No logo"));
+ if(lf.size>CAP)return Promise.reject(fail("PAYLOAD_TOO_LARGE","logo file "+lf.size+" bytes exceeds cap 65,536; nothing prepared"));
+ logoP=lf.arrayBuffer().then(function(buf){var b=new Uint8Array(buf);
+  if(b.length>CAP)throw fail("PAYLOAD_TOO_LARGE","logo payload exceeds cap 65,536; nothing prepared");
+  return{mode:"file",contentType:lf.type||"application/octet-stream",payloadBytes:b,title:lf.name};});}
 var params={name:name,symbol:field(form,"symbol").trim(),
 divisibility:field(form,"divisibility"),
 premine:field(form,"premine").trim()||"0",
@@ -3259,7 +3297,13 @@ mintable:checked(form,"mintable"),
 amount:field(form,"amount").trim(),cap:field(form,"cap").trim(),
 offsetStart:field(form,"offsetStart").trim(),
 offsetEnd:field(form,"offsetEnd").trim()};
-return Promise.resolve({kind:"rune-etch",params:params,title:"Etch "+name});}
+return logoP.then(function(logo){
+ if(logo&&typeof document!=="undefined"&&document.dispatchEvent)
+  document.dispatchEvent(new CustomEvent("kat-forge-payload",{detail:
+   {kind:"rune-etch-logo",rune:name,mode:logo.mode,
+    contentType:logo.contentType,bytes:logo.payloadBytes.length,
+    cap:CAP,payloadBytes:logo.payloadBytes}}));
+ return{kind:"rune-etch",params:params,logo:logo,title:"Etch "+name};});}
 if(runes==="mint"){if((Number(field(form,"repeat"))||1)!==1)
 return Promise.reject(fail("REPEAT_NOT_SUPPORTED","one mint tx per approval"));
 var rune=field(form,"rune").trim();if(!rune)return Promise.reject(fail("PAYLOAD_EMPTY","enter a rune"));
@@ -3415,7 +3459,13 @@ function get(path){
  return fetch(gw+path,{signal:AbortSignal.timeout(8000),
   credentials:"omit",cache:"no-store",referrerPolicy:"no-referrer"})
  .then(function(r){return r.json().catch(function(){return null;})
-  .then(function(d){return{status:r.status,data:d};});});}
+  .then(function(d){var ra=Number(r.headers&&r.headers.get?
+   r.headers.get("retry-after"):NaN);
+   return{status:r.status,data:d,retryAfter:isFinite(ra)?ra:null};});});}
+function transient(s){return s===429||s===502||s===503||s===504||!s;}
+function backoff(fails,ra){return Math.min(120000,
+ Math.max(30000*Math.pow(2,Math.min(fails-1,2)),
+  ra?ra*1000:0));}
 function head(label){return label+" lookup \\u2014 KAT testnet gateway ("+
  identity+")\\n";}
 function errText(label,q,res){
@@ -3678,7 +3728,9 @@ function inscEntry(i,url){
  return {id:String(i.id||"").toLowerCase(),kind:"inscription",
   name:numLabel(n),
   art:"live",glyph:ct==="UNKNOWN"?"?":ct.charAt(0).toUpperCase(),
-  img:url&&/^image\\//i.test(ct)?url:null,contentUrl:url||null,
+  img:url&&/^image\\//i.test(ct)?url:null,contentUrl:url||null,contentType:ct,
+  previewUrl:url?url.replace("/content/","/preview/"):null,
+  recursiveUrl:url?url.replace("/content/","/r/inscription/"):null,
   status:"LIVE \u00b7 KAT TESTNET \u00b7 NOT LISTED",
   parents:[],liveId:val(i.id),
   metadata:[["inscription_number",numLabel(n)],
@@ -3845,9 +3897,9 @@ function inscBox(t){document.querySelectorAll(".live-insc-list").forEach(functio
  e.textContent="";var d=document.createElement("div");d.className="mk-empty";
  d.style.gridColumn="1/-1";d.textContent=t;e.appendChild(d);});}
 function inscUrl(i){var u=i&&typeof i.contentUrl==="string"?i.contentUrl:"";
- if(/^\\/inscription\\/[0-9a-fA-F]{64}i\\d+\\/content$/.test(u))return gw+u;
+ if(/^\\/content\\/[0-9a-fA-F]{64}i\\d+$/.test(u))return gw+u;
  if(i&&/^[0-9a-fA-F]{64}i\\d+$/.test(String(i.id||"")))
-  return gw+"/inscription/"+i.id+"/content";return null;}
+  return gw+"/content/"+String(i.id).toLowerCase();return null;}
 function renderInscTiles(res){
  if(!res||res.status!==200||!res.data||
     !Array.isArray(res.data.inscriptions)){
@@ -3936,11 +3988,12 @@ get("/block/0").then(function(res){
  var h=res.data&&res.data.block?res.data.block.hash:null;
  if(typeof h==="string"){genesisHash=h;updateIdentity();}
 }).catch(function(){});
-var statusFails=0;
+var statusFails=0,lastStatus=null,lastStatusAt=0,pollTick=0;
 function pollStatus(){
  get("/status").then(function(res){
-  if(res.status!==200||!res.data)throw new Error("http "+res.status);
-  var d=res.data;statusFails=0;
+  if(res.status!==200||!res.data){var e=new Error("http "+res.status);
+   e.status=res.status;e.retryAfter=res.retryAfter;throw e;}
+  var d=res.data;statusFails=0;lastStatus=d;lastStatusAt=Date.now();pollTick++;
   chainName=typeof d.chain==="string"?d.chain:"";updateIdentity();
   setNet("\\u25cf h"+num(d.height)+" \\u00b7 "+num(d.peers)+" peers",
    d.chain!=="test",
@@ -3961,7 +4014,7 @@ function pollStatus(){
   setHome("hm-eco-fee",typeof d.feeRateSatPerVb==="number"&&d.feeRateSatPerVb>0?"~"+d.feeRateSatPerVb+" sat/vB":"UNKNOWN");
   setHome("hm-s","Live testnet \u00b7 indexer "+str(d.indexerState)+" @ "+num(d.indexerHeight)+" \u00b7 Mainnet not live");
   renderInsc(insc);
-  get("/inscriptions").then(function(ir){
+  if(pollTick%2===1)get("/inscriptions").then(function(ir){
    if(ir.status===200&&ir.data&&Array.isArray(ir.data.inscriptions)&&
     typeof ir.data.inscriptionCount==="number"){
     setHome("ex-insc",String(ir.data.inscriptionCount));
@@ -3969,7 +4022,7 @@ function pollStatus(){
     renderInsc(ir.data.inscriptionCount);}
    renderInscTiles(ir);
   }).catch(function(){renderInscTiles(null);});
-  get("/runes").then(function(rr){
+  if(pollTick%2===1)get("/runes").then(function(rr){
    var rc=rr.status===200&&rr.data&&typeof rr.data.runeCount==="number"?String(rr.data.runeCount):"UNKNOWN";
    setHome("hm-r",rc);setHome("ex-runes",rc);renderRunes(rr);
   }).catch(function(){setHome("hm-r","UNKNOWN");setHome("ex-runes","UNKNOWN");renderRunes(null);});
@@ -3984,21 +4037,39 @@ function pollStatus(){
    "\\nSource: operator-configured read-only gateway, "+identity+
    (genesisNote?"; "+genesisNote:"")+
    ". Testnet coins have no value; no price or market data.";
-  setTimeout(pollStatus,15000);
+  setTimeout(pollStatus,30000);
  }).catch(function(e){
-  statusFails++;homeUnknown();
-  setNet("\\u25cf offline \\u00b7 UNKNOWN",true,
-   "Gateway unreachable \\u2014 live height/peers UNKNOWN, retrying");
-  if(statusEl)statusEl.textContent=
-   "Live chain status: gateway unreachable \\u2014 live height "+
-   "UNKNOWN, live cards UNKNOWN. Gateway: "+gw+
-   " \\u00b7 error: "+(e&&e.name?e.name:"fetch")+
-   (e&&e.message?" "+String(e.message).slice(0,80):"")+
-   " \\u00b7 try "+statusFails+" \\u00b7 "+
-   new Date().toLocaleTimeString()+". Retrying in 15s\\u2026 "+
-   "If this persists, the desktop app/tunnel is down or its "+
-   "public link changed.";
-  setTimeout(pollStatus,15000);});}
+  statusFails++;
+  var wait=backoff(statusFails,e&&e.retryAfter);
+  var recon=transient(e&&e.status)&&statusFails<5;
+  if(lastStatus&&recon){
+   setNet("\\u25cf reconnecting \\u00b7 h"+num(lastStatus.height)+
+    " \\u00b7 "+num(lastStatus.peers)+" peers (last known)",true,
+    "Gateway busy/unreachable (HTTP "+((e&&e.status)||"network")+
+    ") \\u2014 reconnecting, showing last known height/peers from "+
+    new Date(lastStatusAt).toLocaleTimeString());
+   if(statusEl)statusEl.textContent=
+    "Live chain status: reconnecting\\u2026 gateway answered HTTP "+
+    ((e&&e.status)||"network error")+" (rate-limited or restarting)"+
+    " \\u00b7 showing last known height "+num(lastStatus.height)+
+    " from "+new Date(lastStatusAt).toLocaleTimeString()+
+    " \\u00b7 retry in "+Math.round(wait/1000)+"s. Not offline, nothing invented.";
+  }else if(recon){
+   setNet("\\u25cf reconnecting \\u00b7 UNKNOWN",true,
+    "Gateway busy/unreachable \\u2014 reconnecting, live height UNKNOWN");
+   if(statusEl)statusEl.textContent=
+    "Live chain status: reconnecting\\u2026 gateway HTTP "+
+    ((e&&e.status)||"network error")+" \\u00b7 retry in "+
+    Math.round(wait/1000)+"s. Live values UNKNOWN until it answers.";
+  }else{
+   homeUnknown();
+   setNet("\\u25cf offline \\u00b7 UNKNOWN",true,
+    "Gateway unreachable \\u2014 live height/peers UNKNOWN, retrying");
+   if(statusEl)statusEl.textContent=
+    "Live chain status: gateway offline after "+statusFails+
+    " tries \\u2014 live height UNKNOWN. Gateway: "+gw+
+    " \\u00b7 retry in "+Math.round(wait/1000)+"s\\u2026";}
+  setTimeout(pollStatus,wait);});}
 /* Live mempool cubes: fee-band buckets + projected blocks from
    gateway /api/mempool (ancestor feerate, CPFP-aware). Honest
    empty/offline states; textContent only for gateway data. */
@@ -4012,7 +4083,7 @@ function drawCubes(cv,buckets,next){
  var w=cv.clientWidth||320,h=210;
  cv.width=w*dpr;cv.height=h*dpr;
  var x=cv.getContext("2d");x.scale(dpr,dpr);x.clearRect(0,0,w,h);
- x.fillStyle="#0b1220";x.fillRect(0,0,w,h);
+ x.fillStyle="#000";x.fillRect(0,0,w,h);
  var items=buckets.map(function(b){return{label:(b.maxFeeRate===null?
    b.minFeeRate+"+":b.minFeeRate+"-"+b.maxFeeRate)+" sat/vB",
   sub:b.txCount+" tx \\u00b7 "+b.totalVsize+" vB",v:b.totalVsize,
@@ -4028,17 +4099,20 @@ function drawCubes(cv,buckets,next){
  items.forEach(function(it,i){
   var bh=26+Math.sqrt(it.v/maxV)*108;
   var cx=slot*i+slot/2-bw/2,top=base-bh;
-  var hue=it.next?45:Math.max(0,140-Math.min(it.rate,50)*2.8);
-  x.fillStyle="hsl("+hue+",75%,"+(it.next?32:30)+"%)";
+  var hot=it.next||it.rate>=5,dim=!it.v;
+  var pal=dim?["#1c1c1c","#333","#111","#555"]:hot?
+   ["#160002","#e10618","#5c060e","#ff3b47"]:
+   ["#000","#00e5ff","#06333d","#00e5ff"];
+  x.fillStyle=pal[0];
   x.fillRect(cx,top,bw,bh);
-  x.fillStyle="hsl("+hue+",85%,48%)";
+  x.fillStyle=pal[1];
   x.beginPath();x.moveTo(cx,top);x.lineTo(cx+depth,top-depth);
   x.lineTo(cx+bw+depth,top-depth);x.lineTo(cx+bw,top);x.closePath();x.fill();
-  x.fillStyle="hsl("+hue+",70%,20%)";
+  x.fillStyle=pal[2];
   x.beginPath();x.moveTo(cx+bw,top);x.lineTo(cx+bw+depth,top-depth);
   x.lineTo(cx+bw+depth,base-depth);x.lineTo(cx+bw,base);x.closePath();x.fill();
-  x.strokeStyle="rgba(255,255,255,.35)";x.strokeRect(cx,top,bw,bh);
-  x.fillStyle="#fff";x.textAlign="center";x.font="bold 11px system-ui";
+  x.strokeStyle=pal[3];x.lineWidth=hot?2:1;x.strokeRect(cx,top,bw,bh);
+  x.fillStyle=dim?"#888":hot?"#ff8b93":"#a5f3fc";x.textAlign="center";x.font="bold 11px system-ui";
   x.fillText(it.label,slot*i+slot/2,base+16);
   x.fillStyle="#9fb3c8";x.font="10px system-ui";
   x.fillText(it.sub,slot*i+slot/2,base+30);});
@@ -4061,7 +4135,7 @@ function renderMempool(d){
   if(cubes)cubes.style.display="none";return;}
  if(src)src.textContent="Live KAT testnet mempool from the anchor node \\u00b7 "+
   num(d.total)+" unconfirmed tx \\u00b7 "+num(d.totalVsize)+" vB \\u00b7 min relay "+
-  fmtRate(d.minRelayFeeSatPerVb)+" sat/vB \\u00b7 updates every 15s. Each node has its own mempool.";
+  fmtRate(d.minRelayFeeSatPerVb)+" sat/vB \\u00b7 updates every 30s. Each node has its own mempool.";
  var cv=document.createElement("canvas");
  cv.style.cssText="width:100%;height:210px;display:block;border-radius:10px";
  cv.setAttribute("aria-label","Mempool fee-band cubes");
@@ -4070,8 +4144,9 @@ function renderMempool(d){
  var blocks=Array.isArray(d.projectedBlocks)?d.projectedBlocks:[];
  drawCubes(cv,buckets,blocks[0]&&blocks[0].txCount?blocks[0]:null);
  if(cubes){cubes.style.display="";cubes.textContent="";
-  blocks.slice(0,3).forEach(function(b){
-   var c=mpEl("div","cube"+(b.txCount?"":" dim"));
+  blocks.slice(0,3).forEach(function(b,bi){
+   var c=mpEl("div","cube"+(!b.txCount?" dim":
+    (bi===0||b.medianFeeRate>=5)?" hot":""));
    c.appendChild(mpEl("div","fee",b.txCount?
     "~"+fmtRate(b.medianFeeRate)+" sat/vB":"empty"));
    c.appendChild(mpEl("div","range",b.txCount?
@@ -4108,14 +4183,19 @@ function renderMempool(d){
    row.style.cssText="padding:6px 2px;border-bottom:1px solid rgba(255,255,255,.08);font-size:13px;overflow-wrap:anywhere";
    list.appendChild(row);});
   wrap.appendChild(list);}}
+var mpHad=false;
 function pollMempool(){
+ if(document.hidden){setTimeout(pollMempool,30000);return;}
  get("/api/mempool").then(function(res){
-  renderMempool(res.status===200&&res.data&&res.data.ok?res.data:null);
- }).catch(function(){renderMempool(null);})
- .then(function(){setTimeout(pollMempool,15000);});}
+  if(res.status===200&&res.data&&res.data.ok){mpHad=true;renderMempool(res.data);}
+  else if(mpHad&&transient(res.status)){var s=document.getElementById("mp-source");
+   if(s)s.textContent="Reconnecting\\u2026 gateway HTTP "+res.status+" \u2014 showing last known mempool, retrying.";}
+  else renderMempool(null);
+ }).catch(function(){if(!mpHad)renderMempool(null);})
+ .then(function(){setTimeout(pollMempool,30000);});}
 /* Latest blocks + txs + mempool summary (Bitcoin-explorer
    style), live from gateway, click-through to detail. */
-var exLive=null;
+var exLive=null,exHad=false;
 var exParent=statusEl&&(statusEl.parentNode||
  (anchor&&anchor.parentNode));
 if(exParent&&document.createElement){
@@ -4175,6 +4255,7 @@ function renderLatest(blocks,txs,mp){
   exLive.appendChild(r);});}
 function pollExplorer(){
  if(!exLive)return;
+ if(document.hidden){setTimeout(pollExplorer,30000);return;}
  Promise.all([
   get("/blocks?limit=10").then(function(r){
    return r.status===200&&r.data&&Array.isArray(r.data.blocks)?
@@ -4185,8 +4266,8 @@ function pollExplorer(){
   get("/api/mempool").then(function(r){
    return r.status===200&&r.data&&r.data.ok?r.data:null;})
    .catch(function(){return null;})
- ]).then(function(a){renderLatest(a[0],a[1],a[2]);})
- .then(function(){setTimeout(pollExplorer,15000);});}
+ ]).then(function(a){if(a[0]||a[1]||a[2]||!exHad){exHad=!!(a[0]||a[1]||a[2]);renderLatest(a[0],a[1],a[2]);}})
+ .then(function(){setTimeout(pollExplorer,30000);});}
 pollExplorer();
 pollMempool();
 pollStatus();
@@ -4599,6 +4680,11 @@ html = html.split('{signal:AbortSignal.timeout(8000)}').join(
      origin only; null/invalid gateway restores 'self' data:. */
   html = html.replace(/img-src 'self' data:(?: https:\/\/[a-z0-9.-]+(?::\d+)?)?;/,
     gwOrigin ? `img-src 'self' data: ${gwOrigin};` : "img-src 'self' data:;");
+  html = html.replace(/media-src 'self'(?: https:\/\/[a-z0-9.-]+(?::\d+)?)?; ?/,
+    gwOrigin ? `media-src 'self' ${gwOrigin}; ` : "media-src 'self'; ");
+  if (!html.includes('media-src'))
+    html = html.replace("frame-src 'none';",
+      `frame-src 'none'; media-src 'self'${gwOrigin ? ' ' + gwOrigin : ''};`);
 }
 /* Stale-copy guard: with a gateway configured, hand-written
    "gateway not deployed" copy is false and must not ship. The
@@ -4638,6 +4724,16 @@ html = html
     '<input type="text" inputmode="numeric" name="amount" value="" placeholder="per mint (decimal)" data-supply>')
   .replace('<input type="number" name="cap" min="0" value="0" data-supply>',
     '<input type="text" inputmode="numeric" name="cap" value="" placeholder="max mints (decimal)" data-supply>');
+if (!html.includes('id="fg-logo-text"')) {
+  const logoRow = '<div class="fg-row"><span>With Logo</span>';
+  if (!html.includes(logoRow)) throw new Error('etch With Logo row anchor missing');
+  const logoPanels =
+    '<label class="fg-field"><span>Logo Text panel</span><textarea id="fg-logo-text" name="logoText" maxlength="60000" placeholder="logo text / SVG markup (used when With Logo = Text)" aria-label="Rune logo text"></textarea></label>' +
+    '<label class="fg-field"><span>Logo File panel (image, max 65,536 bytes)</span><input id="fg-logo-file" type="file" name="logoFile" accept="image/*,.svg"></label>' +
+    '<p class="fg-help">Logo payload cap 65,536 bytes (KAT 65 KB moat). The etch tx carries the runestone only; the logo payload is prepared + announced via the kat-forge-payload event and must be inscribed as its own inscription \u2014 nothing extra is signed or broadcast silently.</p>';
+  const rowEnd = html.indexOf('</div>', html.indexOf(logoRow));
+  html = html.slice(0, rowEnd + 6) + logoPanels + html.slice(rowEnd + 6);
+}
 if (!html.includes('name="divisibility"')) {
   const mintableRow = '<div class="fg-row"><span>Mintable</span>';
   if (!html.includes(mintableRow)) throw new Error('etch form anchor missing');
@@ -5187,8 +5283,8 @@ if (/<iframe[\s>]/.test(html) || html.includes('srcdoc=')) {
   throw new Error('iframe/srcdoc still present after native viewer splice; refusing to write');
 }
 const bytes = Buffer.byteLength(html);
-if (bytes >= 592000) {
-  throw new Error(`index.html ${bytes} B exceeds 493 KB single-file target (wallet modal+connected pill/dropdown+faucet+nav+inventory+fierce lion icons ~45 KB base64+composite weapon scene+armory tab+armory modules/shield+relay client hardening+downloads section+embedded wallet drawer+desktop connect+explorer gateway wiring; raised 378->388 KB 2026-12-16 for explorer/mempool gateway lookup + live status, portal was at 377,992 B; raised 388->404 KB 2026-12-17 for six-chain RTBNXH Gallery (32 on-chain links) + home faucet/gallery strip, portal was at 387,503 B; raised 404->420 KB 2026-12-17 for FORGE testnet signing workflow (prepare/wallet approval/broadcast/confirmation polling), portal was at 402,909 B; raised 420->430 KB 2026-12-17 for FORGE fair size-based fee model (tier UI + vB breakdown, src/forge-fees.js embedded), portal was at 419,686 B; raised 430->435 KB 2026-12-17 for FORGE real commit/reveal portal flow (payload packet, commit poll, reveal sign/broadcast/poll, resume), portal was at 426,928 B before fee-model embed; raised 435->437 KB 2026-12-17 for locked FORGE service fee 0.05 KAT/KB + etch 25 flat, portal 435,743 B; raised 437->455 KB 2026-12-17 for FORGE rune etch/mint live (runestone encoder, etch/mint forms, coin selection, indexer lookup/read-back), portal 452,231 B; raised 455->480 KB 2026-12-17 for wallet portfolio profile + ephemeral web wallet + Send, src/web-wallet.js embedded; raised 480->482 KB 2026-12-18 for Home live gateway stats, portal 480,816 B; raised 482->489 KB 2026-12-18 for rich wallet portfolio drawer (etchedRunes + balances, assets counts, activity types, 15s auto-refresh, UNKNOWN offline), portal 485,107 B; raised 487->489 KB 2026-12-18 for live Runes/Inscriptions pages, portal 487,720 B; raised 489->493 KB 2026-12-18 for live Latest Inscriptions tiles from gateway /inscriptions + img-src gateway origin + faucet internal-retry wording, portal 491,797 B; raised 493->506 KB 2026-12-18 for KAT Markets UI (live /markets/listings, list/buy/cancel fail-closed wallet gap, src/markets-ui.js embedded), portal was 491,797 B; raised 506->516 KB 2026-12-18 for markets reconciliation (real signMarketPsbt list/buy/cancel construction: dummy+payment coin selection, runestone, broadcast, src/markets-ui.js), portal was 504,489 B; raised 516->524 KB 2026-12-18 for live inscription number/ID tiles + detail and latest-first Runes rows/tiles with etching txid/mints/supply, portal was 514,105 B; raised 524->560 KB 2026-12-18 for built-in web wallet create/import/unlock (BIP39 wordlist + encrypted vault + FORGE packet signing in src/web-wallet.js); raised 560->578 KB 2026-12-18 for Bitcoin-style explorer (search/detail/latest blocks+txs/mempool in explorer gateway JS), portal was 559,253 B); refusing to write`);
+if (bytes >= 604000) {
+  throw new Error(`index.html ${bytes} B exceeds 493 KB single-file target (wallet modal+connected pill/dropdown+faucet+nav+inventory+fierce lion icons ~45 KB base64+composite weapon scene+armory tab+armory modules/shield+relay client hardening+downloads section+embedded wallet drawer+desktop connect+explorer gateway wiring; raised 378->388 KB 2026-12-16 for explorer/mempool gateway lookup + live status, portal was at 377,992 B; raised 388->404 KB 2026-12-17 for six-chain RTBNXH Gallery (32 on-chain links) + home faucet/gallery strip, portal was at 387,503 B; raised 404->420 KB 2026-12-17 for FORGE testnet signing workflow (prepare/wallet approval/broadcast/confirmation polling), portal was at 402,909 B; raised 420->430 KB 2026-12-17 for FORGE fair size-based fee model (tier UI + vB breakdown, src/forge-fees.js embedded), portal was at 419,686 B; raised 430->435 KB 2026-12-17 for FORGE real commit/reveal portal flow (payload packet, commit poll, reveal sign/broadcast/poll, resume), portal was at 426,928 B before fee-model embed; raised 435->437 KB 2026-12-17 for locked FORGE service fee 0.05 KAT/KB + etch 25 flat, portal 435,743 B; raised 437->455 KB 2026-12-17 for FORGE rune etch/mint live (runestone encoder, etch/mint forms, coin selection, indexer lookup/read-back), portal 452,231 B; raised 455->480 KB 2026-12-17 for wallet portfolio profile + ephemeral web wallet + Send, src/web-wallet.js embedded; raised 480->482 KB 2026-12-18 for Home live gateway stats, portal 480,816 B; raised 482->489 KB 2026-12-18 for rich wallet portfolio drawer (etchedRunes + balances, assets counts, activity types, 15s auto-refresh, UNKNOWN offline), portal 485,107 B; raised 487->489 KB 2026-12-18 for live Runes/Inscriptions pages, portal 487,720 B; raised 489->493 KB 2026-12-18 for live Latest Inscriptions tiles from gateway /inscriptions + img-src gateway origin + faucet internal-retry wording, portal 491,797 B; raised 493->506 KB 2026-12-18 for KAT Markets UI (live /markets/listings, list/buy/cancel fail-closed wallet gap, src/markets-ui.js embedded), portal was 491,797 B; raised 506->516 KB 2026-12-18 for markets reconciliation (real signMarketPsbt list/buy/cancel construction: dummy+payment coin selection, runestone, broadcast, src/markets-ui.js), portal was 504,489 B; raised 516->524 KB 2026-12-18 for live inscription number/ID tiles + detail and latest-first Runes rows/tiles with etching txid/mints/supply, portal was 514,105 B; raised 524->560 KB 2026-12-18 for built-in web wallet create/import/unlock (BIP39 wordlist + encrypted vault + FORGE packet signing in src/web-wallet.js); raised 560->578 KB 2026-12-18 for Bitcoin-style explorer (search/detail/latest blocks+txs/mempool in explorer gateway JS), portal was 559,253 B; raised 592->604 KB 2026-12-22 for portal fixes: isometric black/cyan mempool cubes, inscription viewer by content type (/content /preview /r), rune etch With Logo text/file panels, reconnecting-on-429/502 + reduced polling); refusing to write`);
 }
 writeFileSync(indexPath, html);
 /* Lite copy is byte-identical: the single file IS the portal. */

@@ -928,7 +928,9 @@ export class BlockIndexer {
       location: insc.location,
       burned: insc.burned, lostToFee: insc.lostToFee,
       contentOversized: insc.contentOversized,
-      contentUrl: '/inscription/' + insc.id + '/content',
+      contentUrl: '/content/' + insc.id,
+      previewUrl: '/preview/' + insc.id,
+      recursiveUrl: '/r/inscription/' + insc.id,
       ...(withContent && insc.content
         ? { contentBase64: insc.content.toString('base64') } : {}),
     };
@@ -1504,7 +1506,7 @@ export function createGateway(cfg, deps = {}) {
       }
       // Data endpoints refuse unless the indexer is synced: stale
       // or partial answers dressed as truth are worse than a 502.
-      const dataRoute = ['block', 'blocks', 'txs', 'search', 'address', 'inscription', 'inscriptions', 'runes', 'rune'].includes(parts[0]);
+      const dataRoute = ['block', 'blocks', 'txs', 'search', 'address', 'inscription', 'inscriptions', 'runes', 'rune', 'content', 'preview', 'r'].includes(parts[0]);
       if (dataRoute && indexer.state !== 'synced') {
         return fail(req, res, 502, 'INDEXER_NOT_SYNCED');
       }
@@ -1661,17 +1663,63 @@ export function createGateway(cfg, deps = {}) {
           ...indexer.addressView(address),
         });
       }
-      if (parts[0] === 'inscription'
-          && (parts.length === 2
-            || (parts.length === 3 && parts[2] === 'content'))) {
-        const id = parts[1].toLowerCase();
+      const inscRoute = (parts[0] === 'inscription'
+            && (parts.length === 2
+              || (parts.length === 3 && parts[2] === 'content')))
+          || ((parts[0] === 'content' || parts[0] === 'preview')
+            && parts.length === 2)
+          || (parts[0] === 'r' && parts.length === 3
+            && parts[1] === 'inscription');
+      if (inscRoute) {
+        const id = (parts[0] === 'r' ? parts[2] : parts[1]).toLowerCase();
         if (!isInscriptionId(id)) {
           return fail(req, res, 400, 'BAD_INSCRIPTION_ID');
         }
         const insc = indexer.inscriptions
           ? indexer.inscriptions.get(id) : null;
         if (!insc) return fail(req, res, 404, 'INSCRIPTION_NOT_FOUND');
-        if (parts.length === 3) {
+        if (parts[0] === 'r') {
+          return send(req, res, 200, {
+            ok: true, ...label(), indexerHeight: indexer.height,
+            inscription: indexer.inscriptionView(insc),
+          });
+        }
+        if (parts[0] === 'preview') {
+          if (!insc.content) {
+            return fail(req, res, 413, 'CONTENT_OVERSIZED_NOT_STORED');
+          }
+          const pct = String(insc.contentType || '').toLowerCase();
+          const src = '/content/' + id;
+          const body = /^image\//.test(pct)
+            ? `<img src="${src}" alt="inscription" style="max-width:100%">`
+            : /^audio\//.test(pct)
+              ? `<audio controls src="${src}"></audio>`
+              : /^video\//.test(pct)
+                ? `<video controls src="${src}" style="max-width:100%"></video>`
+                : /^(text\/|application\/(json|javascript))/.test(pct)
+                  ? `<pre>${insc.content.toString('utf8')
+                      .replace(/&/g, '&amp;').replace(/</g, '&lt;')
+                      .slice(0, 65536)}</pre>`
+                  : `<p>Content type ${pct.replace(/[<>&"]/g, '') || 'UNKNOWN'}`
+                    + ` \u2014 <a href="${src}">open raw content</a></p>`;
+          const page = '<!doctype html><meta charset="utf-8">'
+            + '<meta name="viewport" content="width=device-width,initial-scale=1">'
+            + `<title>Inscription ${id}</title>`
+            + '<body style="background:#000;color:#cffafe;font-family:system-ui">'
+            + body + '</body>';
+          res.writeHead(200, {
+            'content-type': 'text/html;charset=utf-8',
+            'content-length': Buffer.byteLength(page),
+            'x-content-type-options': 'nosniff',
+            'cache-control': 'no-store',
+            'content-security-policy': "sandbox; default-src 'none'; "
+              + "img-src 'self'; media-src 'self'; style-src 'unsafe-inline'",
+            vary: 'Origin', 'x-kat-inscription-id': id,
+          });
+          return res.end(page);
+        }
+        if (parts[0] === 'content'
+            || (parts.length === 3 && parts[2] === 'content')) {
           if (!insc.content) {
             return fail(req, res, 413, 'CONTENT_OVERSIZED_NOT_STORED');
           }

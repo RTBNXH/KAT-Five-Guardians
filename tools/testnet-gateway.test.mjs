@@ -458,7 +458,9 @@ test('inscriptions: latest-first, inscriptionView shape, cap 100 + truncated', a
     const first = j.inscriptions[0];
     assert.equal(first.contentType, 'image/jpeg');
     assert.equal(first.confirmations, 1);
-    assert.equal(first.contentUrl, '/inscription/' + first.id + '/content');
+    assert.equal(first.contentUrl, '/content/' + first.id);
+    assert.equal(first.previewUrl, '/preview/' + first.id);
+    assert.equal(first.recursiveUrl, '/r/inscription/' + first.id);
     assert.equal(first.contentBase64, undefined); // list carries no bytes
   });
 });
