@@ -12,7 +12,7 @@ export const GUARDIANS=[
  {id:'sovereign',name:'SOVEREIGN',role:'Leader',part:'head',subsystem:'explorer-command',color:'#e8b84a'}];
 const isNum=v=>typeof v==='number'&&Number.isFinite(v);
 export function normalizeState(g,obs,now=Date.now()){
-  const base={guardianId:g.id,guardianName:g.name,subsystem:g.subsystem,operationalStatus:'UNKNOWN',
+  const base={stateKey:'guardian.'+g.id,visualOnly:true,authority:'NONE',consensusTouched:false,guardianId:g.id,guardianName:g.name,subsystem:g.subsystem,operationalStatus:'UNKNOWN',
     healthStatus:'UNKNOWN',subsystemHealth:'UNKNOWN',capabilityReadiness:'UNAVAILABLE',
     authorization:'NOT_AUTHORIZED',observation:null,source:null,observedAt:null,lastSuccessfulUpdate:null,
     latency:null,confidence:0,severity:'UNKNOWN',anomalySeverity:null,anomalyConfidence:null,
@@ -55,9 +55,9 @@ export function normalizeState(g,obs,now=Date.now()){
   return s;}
 export class GuardianStateEngine{
   constructor(){this.states=new Map(GUARDIANS.map(g=>[g.id,normalizeState(g,null)]));this.listeners=new Set();}
-  update(id,obs,now){const g=GUARDIANS.find(x=>x.id===id);if(!g)throw new Error('unknown guardian '+id);
+  update(id,obs,now){const nid=String(id).toLowerCase().replace(/^guardian\./,'');const g=GUARDIANS.find(x=>x.id===nid);id=nid;if(!g)throw new Error('unknown guardian '+id);
     const s=normalizeState(g,obs,now);this.states.set(id,s);for(const f of this.listeners)f(s,this.all());return s;}
-  get(id){return this.states.get(id);}
+  get(id){return this.states.get(String(id).toLowerCase().replace(/^guardian\./,''));}
   all(){return GUARDIANS.map(g=>this.states.get(g.id));}
   onChange(f){this.listeners.add(f);return()=>this.listeners.delete(f);}
   allHealthy(){return this.all().every(s=>s.healthStatus==='HEALTHY');}

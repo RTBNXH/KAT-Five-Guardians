@@ -332,6 +332,10 @@ window.__katArmory={assetPreloaded:true,boundTo:"katordi.right_hand",modules:WEA
    banner; clearing stands them down. NON-CONSENSUS visualizer
    only: never touches consensus, difficulty, finality or signing.
    Offline = UNKNOWN, no alert invented. Test alert = SIMULATION. */
+var GUARDIAN_STATE_KEYS=["guardian.forge","guardian.sentinel","guardian.pulse","guardian.nexus","guardian.sovereign"];
+var guardianState={};GUARDIAN_STATE_KEYS.forEach(function(k){guardianState[k]={key:k,status:"UNKNOWN",visualOnly:true,authority:"NONE",consensusTouched:false};});
+window.__katGuardianState={keys:GUARDIAN_STATE_KEYS.slice(),visualOnly:true,authority:"NONE",consensusTouched:false,state:function(){return JSON.parse(JSON.stringify(guardianState));}};
+function setGuardianState(status,metrics){GUARDIAN_STATE_KEYS.forEach(function(k){guardianState[k]={key:k,status:status,metrics:metrics||null,visualOnly:true,authority:"NONE",consensusTouched:false};});}
 var poller={status:"connecting",height:null,peers:null,mempoolTx:null,
  indexerHeight:null,lastPollAt:null,latencyMs:null,alertsFired:0,shield:"passive",
  threat:"UNKNOWN",reasons:[],bestHash:null,prevHeight:null,prevHash:null,
@@ -417,6 +421,7 @@ function ingestStatus(d,mp,reorg){
  poller.prevHeight=typeof d.height==="number"?d.height:poller.prevHeight;
  poller.prevHash=d.bestHash||poller.prevHash;
  poller.prevMempool=ev.mempoolTx;
+ setGuardianState(ev.level,{height:d.height,peers:d.peers,mempoolTx:ev.mempoolTx,indexerHeight:d.indexerHeight});
  pollerStatus();
  return{ok:true,status:"live",threat:ev.level,reasons:ev.reasons,reorg:ev.reorg,
   height:d.height,peers:d.peers,mempoolTx:ev.mempoolTx,
@@ -430,7 +435,7 @@ function gwFetch(url){
  return fetch(url,opts).then(function(r){if(!r.ok)throw new Error("http "+r.status);return r.json();});}
 function pollerPoll(){
  var gw=null;try{gw=(typeof KAT_GATEWAY!=="undefined"&&KAT_GATEWAY)||"https://gateway.8ie8ieengine.xyz";}catch(e){}
- if(!gw||typeof fetch==="undefined"){poller.status="unknown";poller.threat="UNKNOWN";pollerStatus();
+ if(!gw||typeof fetch==="undefined"){poller.status="unknown";poller.threat="UNKNOWN";poller.height=null;poller.peers=null;poller.mempoolTx=null;poller.indexerHeight=null;setGuardianState("UNKNOWN",null);pollerStatus();
   return Promise.resolve({ok:false,code:"UNKNOWN_OFFLINE",threat:"UNKNOWN",readOnly:true,rpc:false});}
  var base=gw.charAt(gw.length-1)==="/"?gw.slice(0,-1):gw,t0=Date.now();
  return Promise.all([gwFetch(base+"/status"),
@@ -449,7 +454,7 @@ function pollerPoll(){
     return ingestStatus(d,mp,!!(h&&String(h)!==String(poller.prevHash)));
    }).catch(function(){return ingestStatus(d,mp,false);});}
   return ingestStatus(d,mp,reorg);})
- .catch(function(){poller.status="unknown";poller.threat="UNKNOWN";pollerStatus();sync();
+ .catch(function(){poller.status="unknown";poller.threat="UNKNOWN";poller.height=null;poller.peers=null;poller.mempoolTx=null;poller.indexerHeight=null;poller.reasons=[];setGuardianState("UNKNOWN",null);pollerStatus();sync();
   return{ok:false,code:"UNKNOWN_OFFLINE",threat:"UNKNOWN",readOnly:true,rpc:false};});}
 window.__katGatewayPoll={readOnly:true,rpc:false,secrets:false,visualizerOnly:true,
  consensusTouched:false,poll:pollerPoll,evaluate:evaluateThreat,ingest:ingestStatus,
@@ -1868,7 +1873,7 @@ const armoryHtml = `<section class="panel" role="tabpanel" id="panel-armory" ari
 ${viewerHtml('armory', ' id="armory-viewer"', 'lv-home', 'Armory weapon and Five Guardians lion viewer')}
 <div id="armory-threat-banner" data-threat="UNKNOWN" role="alert" aria-live="assertive">⚠ UNKNOWN — connecting to live KAT testnet gateway… Non-consensus visualizer only: lions react to measured mempool / peers / indexer lag / reorg telemetry; consensus is never touched.</div>
 <div class="armory-actions"><button type="button" class="btn hot" id="armory-alert">Test node alert (simulation)</button><button type="button" class="btn" id="armory-fuse">Fuse / summon sword</button><button type="button" class="btn" id="armory-relay">Poll gateway now</button></div>
-<div class="mono" id="armory-status" aria-live="polite">Armory listener: LIVE GATEWAY WATCH · phase standby · shield passive · alerts 0 · shattered 0 · rejected 0 · rate-limited 0 · no RPC, no secrets</div>
+<div class="mono" id="armory-status" aria-live="polite">Armory listener: UNKNOWN — connecting · phase standby · shield passive · alerts 0 · shattered 0 · rejected 0 · rate-limited 0 · no RPC, no secrets</div>
 <div class="mono" id="armory-relay-status" aria-live="polite">Gateway watch: UNKNOWN — connecting to live KAT testnet gateway…</div>
 <div class="armory-grid">
 <div class="armory-card"><h3>Jaguar Blaze Blade</h3><div class="role">KATORDI.RIGHT_HAND · PRE-LOADED</div><p>Jaguar emblem guard, blazing blade, seer-eye pommel. Original RTBNXH design; procedural mesh, final 3D model by DeWayn pending.</p></div>
