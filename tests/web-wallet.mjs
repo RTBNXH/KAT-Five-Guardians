@@ -46,6 +46,11 @@ const reveal = await signWebForge({ ...base, forge: forgeMeta('reveal'),
   outputs: [{ role: 'destination', address: w.address, amountSat: 330 }],
   feeSat: 170 }, w);
 assert.equal(reveal.inscriptionId, reveal.txid + 'i0');
+/* Regression: envelope script must push the 32-byte internal key
+   (0x20 prefix) before OP_CHECKSIG, matching the extension wallet;
+   a bare key makes the reveal script unparseable/unspendable. */
+assert.ok(reveal.txHex.includes('20' + w.internalKeyHex + 'ac0063'),
+  'reveal script missing 0x20 key push');
 await assert.rejects(signWebForge({ ...base, chainId: 'kat-mainnet',
   forge: { action: 'mint', phase: 'mint', destination: w.address },
   outputs: [], feeSat: 0 }, w), /FORGE_BAD_PACKET/);

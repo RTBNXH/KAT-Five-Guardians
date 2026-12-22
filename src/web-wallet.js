@@ -424,7 +424,7 @@ const pushData = (b) => b.length < 76
   : b.length <= 255 ? concat(new Uint8Array([76, b.length]), b)
   : concat(new Uint8Array([77, b.length & 255, b.length >> 8]), b);
 function inscriptionScript(internalKeyHex, contentType, payload) {
-  const parts = [bytesOfHex(internalKeyHex),
+  const parts = [pushData(bytesOfHex(internalKeyHex)),
     new Uint8Array([0xac, 0x00, 0x63]),
     pushData(new TextEncoder().encode('ord')),
     new Uint8Array([0x51]), pushData(new TextEncoder().encode(contentType)),
