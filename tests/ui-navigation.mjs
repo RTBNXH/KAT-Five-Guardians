@@ -275,7 +275,7 @@ export async function runUiNavigationChecks(html) {
   $('panel-overview').click();
   ok(menu.hidden === true, 'outside tap closes menu');
   const moreItems = documentStub.querySelectorAll('[data-more-nav]');
-  ok(moreItems.length === 10, 'more menu lists 10 sections');
+  ok(moreItems.length === 11, 'more menu lists 11 sections');
   for (const b of moreItems) {
     more.click(); ok(menu.hidden === false, 'menu reopened');
     b.click();
@@ -615,6 +615,29 @@ export async function runUiNavigationChecks(html) {
     'gateway watch UNKNOWN offline in stub, no alert invented');
   ok($('armory-relay-status').textContent.includes('UNKNOWN'),
     'gateway watch status honest UNKNOWN offline');
+  ok($('armory-log').textContent.includes('SIMULATION'),
+    'test alert labelled SIMULATION, not live chain data');
+  ok($('armory-threat-banner') && $('armory-threat-banner').textContent.includes('UNKNOWN'),
+    'threat banner present, honest UNKNOWN offline');
+  /* Live-telemetry path (synthetic gateway payloads fed to the same
+     ingest the poller uses): NOMINAL -> DEFENSIVE -> FUSED(reorg) -> clear. */
+  const gp=sandbox.__katGatewayPoll;
+  let r=gp.ingest({height:900,headers:900,bestHash:'aa',peers:1,mempoolTx:0,indexerHeight:900,indexerState:'synced'},{total:0,bytes:0,mempoolMinFeeSatPerVb:1},false);
+  ok(r.threat==='NOMINAL' && $('armory-threat-banner').textContent.includes('NOMINAL'),
+    'gateway nominal telemetry shows NOMINAL banner');
+  r=gp.ingest({height:901,headers:901,bestHash:'bb',peers:1,mempoolTx:25,indexerHeight:901,indexerState:'synced'},{total:25,bytes:9000,mempoolMinFeeSatPerVb:1},false);
+  ok(r.threat==='DEFENSIVE' && $('armory-threat-banner').textContent.includes('DEFENSIVE')
+     && sandbox.__katWeapon.state().shieldMode==='active',
+    'mempool>=20 telemetry -> DEFENSIVE banner + shield active');
+  r=gp.ingest({height:901,headers:901,bestHash:'cc',peers:1,mempoolTx:3,indexerHeight:901,indexerState:'synced'},{total:3,bytes:900,mempoolMinFeeSatPerVb:1},true);
+  ok(r.threat==='FUSED' && r.reorg===true && $('armory-threat-banner').textContent.includes('FUSED')
+     && $('armory-threat-banner').textContent.includes('REORG'),
+    'reorg telemetry -> FUSED banner');
+  ok(gp.state().consensusTouched===false && gp.state().reorgs>=1,
+    'threat watch non-consensus, reorg counted');
+  r=gp.ingest({height:902,headers:902,bestHash:'dd',peers:2,mempoolTx:0,indexerHeight:902,indexerState:'synced'},{total:0,bytes:0,mempoolMinFeeSatPerVb:1},false);
+  ok(r.threat==='NOMINAL' && $('armory-threat-banner').textContent.includes('threat cleared'),
+    'telemetry clearing stands lions down with banner');
   const bad=sandbox.__katArmory.emit({type:'malicious-traffic',count:6,html:'<img src=x>'});
   ok(bad.ok===false && bad.code==='EVENT_SCHEMA','armory extra-key event rejected');
   const big=sandbox.__katArmory.emit({type:'malicious-traffic',count:6,source:'x'.repeat(600)});
