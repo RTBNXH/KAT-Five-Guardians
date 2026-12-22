@@ -108,3 +108,88 @@ const cancelled = await signWebMarket({ action: 'cancel', asset,
 assert.match(cancelled.signatureHex, /^[0-9a-f]{128}$/);
 assert.ok(cancelled.message.startsWith('KATORDINALS MARKET CANCEL v1'));
 console.log('web-wallet market list/buy/cancel PASS');
+
+/* Tag-5 rune-logo metadata + rune send (2026-12-22): envelope
+   carries declaration, gateway parser reads it; rune-send packet
+   v5 signs only exact edict/pointer outputs, tamper fails closed. */
+{
+  const { parseInscriptionEnvelopesDetailed } =
+    await import('../tools/testnet-gateway.mjs');
+  const { signWebRuneSend, runeSendRunestoneHex } =
+    await import('../src/web-wallet.js');
+  const meta = new TextEncoder().encode(
+    JSON.stringify({ kind: 'rune-logo', rune: 'TEST•LOGO' }));
+  const metaHash = [...new Uint8Array(
+    await crypto.subtle.digest('SHA-256', meta))]
+    .map((b) => b.toString(16).padStart(2, '0')).join('');
+  const metaMeta = (phase) => ({ ...forgeMeta(phase),
+    metadataBase64: btoa(String.fromCharCode(...meta)),
+    metadataBytes: meta.length, metadataHash: metaHash,
+    logoRune: 'TEST•LOGO' });
+  const c2 = await signWebForge({ ...base, forge: metaMeta('commit'),
+    outputs: [{ role: 'commit', amountSat: 600 },
+      { role: 'forge-fee', address: FORGE_FEE_RECIPIENT, amountSat: 45000 },
+      { role: 'change', address: w.address, amountSat: 953900 }],
+    feeSat: 500 }, w);
+  assert.notEqual(c2.commitAddress, commit.commitAddress,
+    'tag-5 metadata changes commit address');
+  const r2 = await signWebForge({ ...base, forge: metaMeta('reveal'),
+    inputs: [{ txid: c2.txid, vout: c2.commitVout, amountSat: 600,
+      address: c2.commitAddress }],
+    outputs: [{ role: 'destination', address: w.address, amountSat: 330 }],
+    feeSat: 270 }, w);
+  // Extract witness script: find envelope in txHex via gateway parser
+  // over the whole tx is not valid; locate script by ord marker and
+  // parse from key push. Simpler: metadata bytes + OP_5 present.
+  const metaHex = [...meta].map((b) => b.toString(16).padStart(2, '0')).join('');
+  assert.ok(r2.txHex.includes('55' + meta.length.toString(16).padStart(2, '0')
+    + metaHex), 'reveal carries OP_5 + declaration');
+  const scriptHex = r2.txHex.slice(
+    r2.txHex.indexOf('20' + w.internalKeyHex + 'ac0063'));
+  const env = parseInscriptionEnvelopesDetailed(scriptHex).envelopes[0];
+  assert.ok(env, 'gateway parser reads tag-5 envelope');
+  assert.deepEqual(JSON.parse(env.metadata.toString('utf8')),
+    { kind: 'rune-logo', rune: 'TEST•LOGO' });
+  assert.equal(env.content.toString('utf8'), 'hello kat');
+  await assert.rejects(signWebForge({ ...base,
+    forge: { ...metaMeta('commit'), metadataHash: '00'.repeat(32) },
+    outputs: [{ role: 'commit', amountSat: 600 },
+      { role: 'forge-fee', address: FORGE_FEE_RECIPIENT, amountSat: 45000 },
+      { role: 'change', address: w.address, amountSat: 953900 }],
+    feeSat: 500 }, w), /INSCRIPTION_METADATA_MISMATCH/);
+
+  const dest = w2.address;
+  const packet = { version: 5, chainId: 'kat-testnet', sighashType: 0,
+    nonce: '11'.repeat(16), expiresAt: Date.now() + 60000,
+    runeSend: { runeId: '240:1', name: 'TEST', amount: '40',
+      destination: dest },
+    inputs: [
+      { txid: 'aa'.repeat(32), vout: 1, amountSat: 330,
+        address: w.address, runeAmount: '100' },
+      { txid: 'bb'.repeat(32), vout: 0, amountSat: 100000,
+        address: w.address, runeAmount: '0' }],
+    outputs: [
+      { role: 'opreturn', amountSat: 0,
+        dataHex: runeSendRunestoneHex('240:1', '40') },
+      { role: 'destination', address: dest, amountSat: 330 },
+      { role: 'rune-change', address: w.address, amountSat: 330 },
+      { role: 'change', address: w.address, amountSat: 99000 }],
+    feeSat: 670 };
+  const sent = await signWebRuneSend(packet, w);
+  assert.equal(sent.phase, 'rune-send');
+  assert.equal(sent.runeChangeAmount, '60');
+  const { decipherRunestone } = await import('../src/runestone.js');
+  const stone = decipherRunestone([packet.outputs[0].dataHex, '5120' + '00'.repeat(32), '5120' + '11'.repeat(32)]);
+  assert.equal(stone.pointer, 2);
+  assert.equal(stone.edicts[0].amount, 40n);
+  assert.equal(stone.edicts[0].output, 1);
+  await assert.rejects(signWebRuneSend({ ...packet,
+    runeSend: { ...packet.runeSend, amount: '41' } }, w),
+    /RUNE_SEND_BAD_OUTPUTS/);
+  await assert.rejects(signWebRuneSend({ ...packet,
+    inputs: packet.inputs.map((i) => ({ ...i, runeAmount: '0' })) }, w),
+    /RUNE_SEND_INSUFFICIENT_RUNES/);
+  await assert.rejects(signWebRuneSend({ ...packet, feeSat: 671 }, w),
+    /RUNE_SEND_FEE_MISMATCH/);
+  console.log('web-wallet tag5 logo + rune-send PASS');
+}

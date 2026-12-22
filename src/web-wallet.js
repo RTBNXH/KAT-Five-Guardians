@@ -423,12 +423,21 @@ const pushData = (b) => b.length < 76
   ? concat(new Uint8Array([b.length]), b)
   : b.length <= 255 ? concat(new Uint8Array([76, b.length]), b)
   : concat(new Uint8Array([77, b.length & 255, b.length >> 8]), b);
-function inscriptionScript(internalKeyHex, contentType, payload) {
+function inscriptionScript(internalKeyHex, contentType, payload, metadata) {
   const parts = [pushData(bytesOfHex(internalKeyHex)),
     new Uint8Array([0xac, 0x00, 0x63]),
     pushData(new TextEncoder().encode('ord')),
-    new Uint8Array([0x51]), pushData(new TextEncoder().encode(contentType)),
-    new Uint8Array([0x00])];
+    new Uint8Array([0x51]), pushData(new TextEncoder().encode(contentType))];
+  // Ord tag-5 metadata (chunked, gateway concatenates): carries the
+  // rune-logo declaration JSON on a file logo inscription so the
+  // indexer links the logo to the rune (etcher-created only).
+  if (metadata && metadata.length) {
+    for (let i = 0; i < metadata.length; i += 520) {
+      parts.push(new Uint8Array([0x55]),
+        pushData(metadata.slice(i, i + 520)));
+    }
+  }
+  parts.push(new Uint8Array([0x00]));
   for (let i = 0; i < payload.length; i += 520) {
     parts.push(pushData(payload.slice(i, i + 520)));
   }
@@ -445,8 +454,29 @@ async function deriveCommitWeb(signer, forge) {
   if (hexOf(await sha256(payload)) !== forge.contentHash) {
     throw new Error('INSCRIPTION_CONTENT_HASH_MISMATCH');
   }
+  let metadata = null;
+  if (forge.metadataBase64 !== undefined && forge.metadataBase64 !== null) {
+    metadata = Uint8Array.from(atob(forge.metadataBase64 || ''),
+      (c) => c.charCodeAt(0));
+    if (!metadata.length || metadata.length > 1024
+        || metadata.length !== forge.metadataBytes
+        || hexOf(await sha256(metadata)) !== forge.metadataHash) {
+      throw new Error('INSCRIPTION_METADATA_MISMATCH');
+    }
+    // Only a rune-logo declaration may ride tag 5 in this signer:
+    // {kind:"rune-logo",rune:"NAME"} — nothing else is approved.
+    let decl = null;
+    try { decl = JSON.parse(new TextDecoder().decode(metadata)); }
+    catch { decl = null; }
+    if (!decl || decl.kind !== 'rune-logo'
+        || typeof decl.rune !== 'string'
+        || !/^[A-Z](•?[A-Z])*$/.test(decl.rune)
+        || Object.keys(decl).some((k) => !['kind', 'rune'].includes(k))) {
+      throw new Error('INSCRIPTION_METADATA_NOT_RUNE_LOGO');
+    }
+  }
   const script = inscriptionScript(signer.internalKeyHex,
-    forge.contentType, payload);
+    forge.contentType, payload, metadata);
   const leafHash = await taggedHash('TapLeaf',
     concat(new Uint8Array([0xc0]), varBytes(script)));
   const tweak = await taggedHash('TapTweak',
@@ -593,6 +623,137 @@ export async function signWebForge(packet, signer) {
       destination: f.destination, postageSat: 330,
       serviceFeeSat: f.action === 'etch' ? 100000 : 0,
       serviceFeeRecipient: FORGE_FEE_RECIPIENT } : {}),
+  });
+}
+
+/* RUNE SEND signing for the built-in web wallet (testnet only),
+   packet v5: user approves in the portal (Review + confirm) before
+   this is called. Outputs are fixed: [0] OP_RETURN runestone
+   (pointer=2, body, edict amount -> output 1), [1] 330 sat to the
+   destination carrying the sent runes, [2] 330 sat back to the
+   sender carrying ALL leftover runes via the pointer (remainder of
+   this rune + any other runes on the inputs — never burned), then
+   optional KAT change to the sender. The signer re-derives the
+   runestone and checks the declared per-input rune amounts cover
+   the send; the portal builds those from gateway runeOutpoints.
+   Extension/desktop packets are NOT this version — portal routes
+   rune sends to the built-in web wallet only (honest gap). */
+export function runeSendRunestoneHex(runeId, amount) {
+  const m = /^(\d+):(\d+)$/.exec(runeId || '');
+  if (!m || !/^(0|[1-9]\d*)$/.test(String(amount))
+      || BigInt(amount) === 0n) throw new Error('RUNE_SEND_BAD_RUNESTONE');
+  const leb = (n) => { const o = []; n = BigInt(n);
+    do { let b = Number(n & 127n); n >>= 7n; if (n) b |= 128; o.push(b); }
+    while (n); return o; };
+  const payload = [22n, 2n, 0n, BigInt(m[1]), BigInt(m[2]),
+    BigInt(amount), 1n].flatMap(leb);
+  const push = payload.length < 76 ? [payload.length]
+    : payload.length <= 255 ? [0x4c, payload.length]
+    : [0x4d, payload.length & 255, payload.length >> 8];
+  return hexOf(new Uint8Array([0x6a, 0x5d, ...push, ...payload]));
+}
+export async function signWebRuneSend(packet, signer) {
+  const s = packet && packet.runeSend;
+  if (!packet || packet.version !== 5 || packet.chainId !== 'kat-testnet'
+      || !s || packet.sighashType !== 0
+      || !(packet.expiresAt > Date.now())
+      || packet.expiresAt > Date.now() + 600000
+      || !Array.isArray(packet.inputs) || !packet.inputs.length
+      || packet.inputs.length > 50
+      || !Array.isArray(packet.outputs)
+      || ![3, 4].includes(packet.outputs.length)
+      || !decodeTkatTaproot(signer.address)
+      || !decodeTkatTaproot(s.destination || '')
+      || s.destination === signer.address
+      || !/^(0|[1-9]\d*)$/.test(String(s.amount || ''))
+      || BigInt(s.amount) === 0n
+      || BigInt(s.amount) > (1n << 128n) - 1n) {
+    throw new Error('RUNE_SEND_BAD_PACKET');
+  }
+  const seen = new Set();
+  let runeIn = 0n, inSum = 0;
+  for (const i of packet.inputs) {
+    const key = i.txid + ':' + i.vout;
+    if (!/^[0-9a-f]{64}$/.test(i.txid || '')
+        || !Number.isInteger(i.vout) || i.vout < 0 || seen.has(key)
+        || i.address !== signer.address
+        || !Number.isSafeInteger(i.amountSat) || i.amountSat <= 0
+        || !/^(0|[1-9]\d*)$/.test(String(i.runeAmount ?? ''))) {
+      throw new Error('RUNE_SEND_BAD_INPUT');
+    }
+    seen.add(key); inSum += i.amountSat; runeIn += BigInt(i.runeAmount);
+  }
+  if (runeIn < BigInt(s.amount)) throw new Error('RUNE_SEND_INSUFFICIENT_RUNES');
+  const [op, dest, back, change] = packet.outputs;
+  if (op.role !== 'opreturn' || op.amountSat !== 0
+      || op.dataHex !== runeSendRunestoneHex(s.runeId, s.amount)
+      || dest.role !== 'destination' || dest.address !== s.destination
+      || dest.amountSat !== 330
+      || back.role !== 'rune-change' || back.address !== signer.address
+      || back.amountSat !== 330
+      || (change && (change.role !== 'change'
+        || change.address !== signer.address
+        || !Number.isSafeInteger(change.amountSat)
+        || change.amountSat < 330))) {
+    throw new Error('RUNE_SEND_BAD_OUTPUTS');
+  }
+  const outSum = packet.outputs.reduce((t, o) => t + o.amountSat, 0);
+  if (!Number.isSafeInteger(packet.feeSat) || packet.feeSat <= 0
+      || packet.feeSat > 1000000 || inSum - outSum !== packet.feeSat) {
+    throw new Error('RUNE_SEND_FEE_MISMATCH');
+  }
+  const signerScript = concat(new Uint8Array([0x51, 0x20]),
+    decodeTkatTaproot(signer.address));
+  const outputScripts = packet.outputs.map((o) => o.role === 'opreturn'
+    ? bytesOfHex(o.dataHex)
+    : concat(new Uint8Array([0x51, 0x20]), decodeTkatTaproot(o.address)));
+  const unsignedTx = concat(
+    u32le(2), varint(packet.inputs.length),
+    ...packet.inputs.map((i) => concat(bytesOfHex(i.txid).reverse(),
+      u32le(i.vout), new Uint8Array([0x00]), u32le(0xfffffffd))),
+    varint(packet.outputs.length),
+    ...packet.outputs.map((o, n) => concat(u64le(o.amountSat),
+      varBytes(outputScripts[n]))),
+    u32le(0));
+  const [shaPrevouts, shaAmounts, shaScripts, shaSeq, shaOutputs] =
+    await Promise.all([
+      concat(...packet.inputs.map((i) =>
+        concat(bytesOfHex(i.txid).reverse(), u32le(i.vout)))),
+      concat(...packet.inputs.map((i) => u64le(i.amountSat))),
+      concat(...packet.inputs.map(() => varBytes(signerScript))),
+      concat(...packet.inputs.map(() => u32le(0xfffffffd))),
+      concat(...packet.outputs.map((o, n) =>
+        concat(u64le(o.amountSat), varBytes(outputScripts[n])))),
+    ].map(sha256));
+  const sigs = [];
+  for (let index = 0; index < packet.inputs.length; index++) {
+    const msg = concat(
+      new Uint8Array([0x00, 0x00]), u32le(2), u32le(0),
+      shaPrevouts, shaAmounts, shaScripts, shaSeq, shaOutputs,
+      new Uint8Array([0x00]), u32le(index));
+    const sigHex = await signer.signSchnorr(
+      await taggedHash('TapSighash', msg));
+    if (!/^[0-9a-f]{128}$/.test(sigHex ?? '')) {
+      throw new Error('SIGNER_BAD_OUTPUT');
+    }
+    sigs.push(bytesOfHex(sigHex));
+  }
+  const tx = concat(
+    u32le(2), new Uint8Array([0x00, 0x01]), varint(packet.inputs.length),
+    ...packet.inputs.map((i) => concat(bytesOfHex(i.txid).reverse(),
+      u32le(i.vout), new Uint8Array([0x00]), u32le(0xfffffffd))),
+    varint(packet.outputs.length),
+    ...packet.outputs.map((o, n) => concat(u64le(o.amountSat),
+      varBytes(outputScripts[n]))),
+    ...sigs.map((sig) => concat(new Uint8Array([0x01]), varBytes(sig))),
+    u32le(0));
+  const txid = hexOf((await sha256(await sha256(unsignedTx))).reverse());
+  return Object.freeze({
+    txHex: hexOf(tx), txid, chainId: 'kat-testnet', testnetOnly: true,
+    phase: 'rune-send', action: 'rune-send',
+    runeId: s.runeId, runeName: s.name || null, amount: String(s.amount),
+    destination: s.destination, feeSat: packet.feeSat,
+    runeChangeAmount: (runeIn - BigInt(s.amount)).toString(),
   });
 }
 
