@@ -347,6 +347,16 @@ const checks=[
    &&/#inventory\{[^}]*position:fixed[^}]*inset:0[^}]*z-index:8700/.test(idx)
    &&/#inventory\[hidden\]\{display:none\}/.test(idx)
    &&idx.includes('__katInventory')&&idx.includes('READ_ONLY_NO_SIGNING')],
+ ['gateway trust single-oracle label + cross-check status',(idx.match(/id="gw-trust"/g)||[]).length===1
+   &&idx.indexOf('</header>')<idx.indexOf('id="gw-trust"')
+   &&idx.indexOf('id="gw-trust"')<idx.indexOf('<nav class="tabs"')
+   &&idx.includes('SINGLE GATEWAY')&&idx.includes('TRUSTED ORACLE')
+   &&idx.includes('NOT CROSS-CHECKED')&&idx.includes('no second independent source')
+   &&idx.includes('id="gw-trust-cross"')&&idx.includes('__katGatewayTrust')
+   &&idx.includes('independentCrossCheck:false')
+   &&idx.includes('Internal consistency (same')
+   &&idx.includes('single-gateway data, not cross-checked')
+   &&!idx.includes('cross-checked and verified')],
  ['live mempool cubes',idx.includes('pollMempool')&&idx.includes('/api/mempool')&&idx.includes('NEXT BLOCK')&&idx.includes('Mempool empty')&&idx.includes('ancestor-feerate')],
  ['no doom scroll layout',idx.includes('overflow:hidden')&&idx.includes('.panel[hidden]')],
 ];

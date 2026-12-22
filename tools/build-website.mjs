@@ -4012,7 +4012,7 @@ function pollStatus(){
   setHome("ex-insc",insc===null?"UNKNOWN":String(insc));
   setHome("hm-eco-i",insc===null?"UNKNOWN":String(insc));
   setHome("hm-eco-fee",typeof d.feeRateSatPerVb==="number"&&d.feeRateSatPerVb>0?"~"+d.feeRateSatPerVb+" sat/vB":"UNKNOWN");
-  setHome("hm-s","Live testnet \u00b7 indexer "+str(d.indexerState)+" @ "+num(d.indexerHeight)+" \u00b7 Mainnet not live");
+  setHome("hm-s","Live testnet \u00b7 indexer "+str(d.indexerState)+" @ "+num(d.indexerHeight)+" \u00b7 Mainnet not live \u00b7 single-gateway data, not cross-checked");
   renderInsc(insc);
   if(pollTick%2===1)get("/inscriptions").then(function(ir){
    if(ir.status===200&&ir.data&&Array.isArray(ir.data.inscriptions)&&
@@ -4034,7 +4034,7 @@ function pollStatus(){
    " \\u00b7 peers "+num(d.peers)+
    " \\u00b7 mempool "+num(d.mempoolTx)+" tx"+
    " \\u00b7 indexer "+str(d.indexerState)+" @ "+num(d.indexerHeight)+
-   "\\nSource: operator-configured read-only gateway, "+identity+
+   "\\nSource: SINGLE operator gateway (trusted oracle, not cross-checked against any independent source), "+identity+
    (genesisNote?"; "+genesisNote:"")+
    ". Testnet coins have no value; no price or market data.";
   setTimeout(pollStatus,30000);
@@ -4135,7 +4135,7 @@ function renderMempool(d){
   if(cubes)cubes.style.display="none";return;}
  if(src)src.textContent="Live KAT testnet mempool from the anchor node \\u00b7 "+
   num(d.total)+" unconfirmed tx \\u00b7 "+num(d.totalVsize)+" vB \\u00b7 min relay "+
-  fmtRate(d.minRelayFeeSatPerVb)+" sat/vB \\u00b7 updates every 30s. Each node has its own mempool.";
+  fmtRate(d.minRelayFeeSatPerVb)+" sat/vB \\u00b7 updates every 30s. Each node has its own mempool; this is one gateway's view, not cross-checked.";
  var cv=document.createElement("canvas");
  cv.style.cssText="width:100%;height:210px;display:block;border-radius:10px";
  cv.setAttribute("aria-label","Mempool fee-band cubes");
@@ -4413,6 +4413,21 @@ spliceGenerated('KAT TESTNET BANNER', walletBannerHtml, '<div class="hm-hero">')
     '<button class="hm-connect" type="button" id="hm-connect" aria-label="Connect wallet">Connect</button>' +
     '</div></header>');
 }
+/* Gateway trust label (2026-12-22): every live number in this
+   portal comes from ONE operator-run gateway — a trusted oracle.
+   Say so persistently under the header, on every tab, and never
+   let genesis identity or same-gateway consistency read as
+   independent verification. The live sweep JS below fills in the
+   internal-consistency cross-check status each poll; there is no
+   second independent source configured, so the honest verdict
+   stays NOT CROSS-CHECKED until one exists. Testnet only. */
+moveGenerated('GATEWAY TRUST LABEL',
+  '<div id="gw-trust" role="note" aria-label="Gateway trust label" style="flex:0 0 auto;background:#171106;border-bottom:1px solid #6b4e12;color:#f5d9a0;padding:6px 16px;font-size:11px;line-height:1.45">' +
+  '<b>DATA TRUST: SINGLE GATEWAY · TRUSTED ORACLE</b> — every live number here comes from ONE operator-run gateway. ' +
+  'The genesis check identifies the chain it claims; it does not prove its height or balances are true. ' +
+  '<span id="gw-trust-cross" aria-live="polite">Cross-check: NOT CROSS-CHECKED — no second independent source is configured. ' +
+  'Internal consistency: UNKNOWN (connecting…). Verify with your own node. Testnet only — mainnet not live.</span></div>',
+  '<nav class="tabs"');
 /* Home stats live (DeWayn 2026-12-18): replace regtest proof
    121/11/1 with gateway height/mempool/runes; UNKNOWN offline.
    Guardians 5 stays. Idempotent regex covers both forms. */
@@ -5090,6 +5105,71 @@ function renderNames(runes){
  if(note)note.textContent="Name availability checked live against the gateway rune index ("+
   (runes?runes.length:0)+" runes etched). Etching is single-tx: first confirmed etch wins. Cards are shortcuts, not ownership claims.";}
 
+/* ---- gateway trust / cross-check status ----
+   Single gateway = trusted oracle. There is NO second independent
+   source, so independentCrossCheck stays false and the UI says NOT
+   CROSS-CHECKED. What we CAN do each poll, with no extra requests,
+   is check the gateway against itself across the endpoints already
+   fetched. That is internal consistency only — a lying or broken
+   gateway can be perfectly self-consistent — and the label says
+   exactly that. Hard MISMATCH is reserved for disagreements a
+   mid-poll block/tx cannot explain; races read UNKNOWN. */
+function trustCross(st,mp,bl,li,tr){
+ var checks=[];
+ function chk(name,ok,detail){checks.push({name:name,
+  status:ok===null?"UNKNOWN":ok?"MATCH":"MISMATCH",detail:detail});}
+ var top=bl&&Array.isArray(bl.blocks)&&bl.blocks.length?bl.blocks[0]:null;
+ var dh=top&&typeof top.height==="number"&&typeof st.height==="number"
+  ?Math.abs(top.height-st.height):null;
+ chk("height vs /blocks",dh===null?null:dh===0?true:dh===1?null:false,
+  top?"status "+st.height+" / blocks "+top.height:"no blocks served");
+ chk("best hash vs top block",
+  top&&st.bestHash&&top.hash&&top.height===st.height
+   ?String(top.hash)===String(st.bestHash):null,
+  top&&st.bestHash?"status "+String(st.bestHash).slice(0,12)+
+   "… / block "+String(top.hash||"UNKNOWN").slice(0,12)+"…"
+   :"hash not comparable this poll");
+ chk("indexer not ahead of chain",
+  typeof st.indexerHeight==="number"&&typeof st.height==="number"
+   ?st.indexerHeight<=st.height:null,
+  "indexer "+esc(st.indexerHeight)+" / height "+esc(st.height));
+ chk("mempool vs /api/mempool",
+  mp&&typeof mp.total==="number"&&typeof st.mempoolTx==="number"
+   ?(mp.total===st.mempoolTx?true:null):null,
+  "status "+esc(st.mempoolTx)+" / mempool "+
+   (mp?esc(mp.total):"UNKNOWN")+" (timing can differ)");
+ chk("market trades",
+  tr&&typeof tr.tradeCount==="number"&&st.markets
+   ?(tr.tradeCount===st.markets.trades?true:null):null,
+  "status "+(st.markets?esc(st.markets.trades):"UNKNOWN")+
+   " / trades "+(tr?esc(tr.tradeCount):"UNKNOWN"));
+ chk("market listings",
+  li&&Array.isArray(li.listings)&&st.markets
+   ?(li.listings.length===st.markets.activeListings?true:null):null,
+  "status "+(st.markets?esc(st.markets.activeListings):"UNKNOWN")+
+   " / listings "+(li&&Array.isArray(li.listings)?li.listings.length:"UNKNOWN"));
+ var bad=checks.filter(function(c){return c.status==="MISMATCH";});
+ var unk=checks.filter(function(c){return c.status==="UNKNOWN";});
+ var verdict=bad.length?"MISMATCH":unk.length?"PARTIAL":"CONSISTENT";
+ window.__katGatewayTrust={mode:"single-gateway",oracle:"trusted",
+  independentCrossCheck:false,internalConsistency:verdict,
+  checks:checks,gateway:GW,checkedAt:Date.now()};
+ set("gw-trust-cross","Cross-check: NOT CROSS-CHECKED — no second "+
+  "independent source is configured. Internal consistency (same "+
+  "gateway agreeing with itself — not proof): "+verdict+" — "+
+  checks.map(function(c){return c.name+" "+c.status;}).join(" · ")+
+  (bad.length?". Treat live numbers as suspect until this clears.":"")+
+  " Verify with your own node. Testnet only.");
+ return verdict;}
+function trustOffline(){
+ window.__katGatewayTrust={mode:"single-gateway",oracle:"trusted",
+  independentCrossCheck:false,internalConsistency:"UNKNOWN",
+  checks:[],gateway:GW,checkedAt:Date.now()};
+ set("gw-trust-cross","Cross-check: NOT CROSS-CHECKED — no second "+
+  "independent source is configured. Internal consistency: UNKNOWN "+
+  "— gateway offline, live numbers UNKNOWN. Verify with your own "+
+  "node. Testnet only.");}
+
 /* ---- main poll ---- */
 var lastMempool=null;
 function poll(){
@@ -5104,7 +5184,7 @@ function poll(){
  ]).then(function(rs){
   var st=rs[0].data,mp=rs[1].data,bl=rs[2].data,ru=rs[3].data,li=rs[4].data,tr=rs[5].data;
   if(!st||st.ok===false||typeof st.height!=="number"){
-   state={ok:false};window.__katLiveState=state;
+   state={ok:false};window.__katLiveState=state;trustOffline();
    set("insc-live-count","UNKNOWN — gateway offline");
    set("fusion-reason","Fusion state: UNKNOWN — gateway offline. Health alone never reads as fusion. Visual assembly: try it in the Guardians viewer.");
    set("king-view","King view: UNKNOWN — gateway offline. Nothing invented.");
@@ -5116,6 +5196,7 @@ function poll(){
    markets:st.markets||null,forgeFeeRecipient:st.forgeFeeRecipient||null,
    faucetClaim:st.faucetClaim};
   window.__katLiveState=state;
+  trustCross(st,mp,bl,li,tr);
   var lag=st.height-st.indexerHeight;
   set("insc-live-count",String(st.inscriptionCount)+" at height "+st.height);
   set("fusion-reason","Fusion state: "+(st.indexerState==="synced"&&lag===0?"READY — all five subsystems reporting":"LOCKED")+
@@ -5159,7 +5240,7 @@ function poll(){
   if(mp&&typeof mp.total==="number"){
    lastMempool=mp;
    set("mp-source","Data source: live KAT testnet gateway mempool · "+mp.total+
-    " txs · "+mp.totalVsize+" vB · fees "+kat(mp.totalFeeSat)+" · updates every 15s.");
+    " txs · "+mp.totalVsize+" vB · fees "+kat(mp.totalFeeSat)+" · updates every 15s · single gateway, not cross-checked.");
    set("mp-unconfirmed",String(mp.total));
    set("mp-min-fee",mp.minRelayFeeSatPerVb!=null?String(mp.minRelayFeeSatPerVb):"UNKNOWN");
    set("mp-mem-note",mp.bytes!=null?mp.bytes+" bytes in mempool · node limit "+
@@ -5196,7 +5277,7 @@ function poll(){
    " · supply "+runes[0].supply+" · mints "+runes[0].mints);
   set("fg-mm-insc",st.inscriptionCount+" inscriptions indexed · latest tiles in Inscriptions tab · height "+st.height);
   return state;
- }).catch(function(){state={ok:false};window.__katLiveState=state;return state;});
+ }).catch(function(){state={ok:false};window.__katLiveState=state;trustOffline();return state;});
 }
 window.__katLiveSweep={poll:poll,state:function(){return state;},readOnly:true};
 
