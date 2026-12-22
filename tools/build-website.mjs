@@ -90,9 +90,9 @@ function viewerHtml(instance, idAttr, extraClass, label) {
     `<details class="lv-weapon"><summary>Jaguar Blaze Blade — executive access token (visual only · NOT MINTED)</summary>` +
     `<p>Original RTBNXH composite: jaguar emblem guard, blazing blade, seer-eye pommel, bound to Katordi's right hand. ` +
     `Genesis-block mint has not happened — NOT MINTED, no mainnet, nothing broadcast. Scopes: guardian-state:read, ` +
-    `alert:visualize, counter-sweep:animate. Denied: consensus, treasury, signing, mainnet mint. ` +
+    `alert:visualize, counter-sweep:animate. Denied: treasury, signing, mainnet mint. Guardian finality: locked design, not yet active. ` +
     `Armory modules: Nexus Vision resonance sensors, Sentinel Interceptor plasma blasters, Forge Heavy Ordnance micro-missiles, Sovereign Command kinetic shield (passive normally), Pulse Herald beacon relay. Measured gateway alerts only: ` +
-    `malicious-traffic sprites stream in and the counter-sweep shatters them. Visual only, consensus untouched.</p></details></div>`;
+    `malicious-traffic sprites stream in and the counter-sweep shatters them. Blade token visual only, NOT MINTED.</p></details></div>`;
 }
 
 /* Inscriptions: native status panel instead of an iframe viewer.
@@ -326,13 +326,13 @@ window.__katArmory={assetPreloaded:true,boundTo:"katordi.right_hand",modules:WEA
    NOMINAL < WATCH (mempool>=5/growth>=5/lag>=1) < DEFENSIVE
    (mempool>=20/growth>=15/0 peers/lag>2/minfee>5) < FUSED
    (reorg/mempool>=50). DEFENSIVE/FUSED fuse the lions + shield +
-   banner; clearing stands them down. NON-CONSENSUS visualizer
-   only: never touches consensus, difficulty, finality or signing.
+   banner; clearing stands them down. Telemetry visual only: this page never signs. Guardian consensus
+   finality is a LOCKED DESIGN, NOT YET ACTIVE (Armory card).
    Offline = UNKNOWN, no alert invented. No simulated alerts: gateway-measured only. */
 var GUARDIAN_STATE_KEYS=["guardian.forge","guardian.sentinel","guardian.pulse","guardian.nexus","guardian.sovereign"];
-var guardianState={};GUARDIAN_STATE_KEYS.forEach(function(k){guardianState[k]={key:k,status:"UNKNOWN",visualOnly:true,authority:"NONE",consensusTouched:false};});
-window.__katGuardianState={keys:GUARDIAN_STATE_KEYS.slice(),visualOnly:true,authority:"NONE",consensusTouched:false,state:function(){return JSON.parse(JSON.stringify(guardianState));}};
-function setGuardianState(status,metrics){GUARDIAN_STATE_KEYS.forEach(function(k){guardianState[k]={key:k,status:status,metrics:metrics||null,visualOnly:true,authority:"NONE",consensusTouched:false};});}
+var guardianState={};GUARDIAN_STATE_KEYS.forEach(function(k){guardianState[k]={key:k,status:"UNKNOWN",telemetryVisual:true,authority:"LOCKED_DESIGN_NOT_YET_ACTIVE",consensusTouched:false};});
+window.__katGuardianState={keys:GUARDIAN_STATE_KEYS.slice(),telemetryVisual:true,authority:"LOCKED_DESIGN_NOT_YET_ACTIVE",consensusTouched:false,state:function(){return JSON.parse(JSON.stringify(guardianState));}};
+function setGuardianState(status,metrics){GUARDIAN_STATE_KEYS.forEach(function(k){guardianState[k]={key:k,status:status,metrics:metrics||null,telemetryVisual:true,authority:"LOCKED_DESIGN_NOT_YET_ACTIVE",consensusTouched:false};});}
 var poller={status:"connecting",height:null,peers:null,mempoolTx:null,
  indexerHeight:null,lastPollAt:null,latencyMs:null,alertsFired:0,shield:"passive",
  threat:"UNKNOWN",reasons:[],bestHash:null,prevHeight:null,prevHash:null,
@@ -348,10 +348,10 @@ function pollerStatus(){
   ?"Gateway watch: LIVE · threat "+poller.threat+" · height "+poller.height+" · peers "+poller.peers+
    " · mempool "+poller.mempoolTx+" txs · indexer @ "+poller.indexerHeight+
    " · poll "+poller.latencyMs+"ms · "+(poller.reasons.join("; ")||"nominal")+
-   " · non-consensus visualizer · read-only, no RPC, no secrets"
+   " · telemetry visual · finality locked design, not yet active · read-only, no RPC, no secrets"
   :"Gateway watch: UNKNOWN — gateway unreachable, no alert invented · read-only, no RPC, no secrets";
  if(poller.status!=="live")threatBanner("UNKNOWN",
-  "⚠ UNKNOWN — live gateway unreachable. No alert invented; lions hold position. Non-consensus visualizer only.");
+  "⚠ UNKNOWN — live gateway unreachable. No alert invented; lions hold position. Telemetry visual; Guardian finality locked design, not yet active.");
  return poller.status;}
 function evaluateThreat(d,mp,reorg){
  var mem=Math.max(typeof d.mempoolTx==="number"?d.mempoolTx:0,
@@ -393,18 +393,18 @@ function applyThreat(ev,d){
   if(res&&res.ok)poller.alertsFired++;
   threatBanner(ev.level,(ev.level==="FUSED"?"🔴 FUSED — KATORDI DEFENSIVE: ":"🟠 DEFENSIVE — lions fusing, shield ACTIVE: ")+
    ev.reasons.join("; ")+" · live gateway height "+d.height+" · mempool "+ev.mempoolTx+
-   " txs · peers "+d.peers+" · visualizer only, consensus untouched.");
+   " txs · peers "+d.peers+" · telemetry visual; finality not yet active.");
  }else if(wasHot){
   if(poller.autoFused){state.target=0;poller.autoFused=false;}
   state.weapon.shieldMode="passive";
   alertLog("THREAT CLEARED ["+"LIVE GATEWAY"+"] now "+ev.level+" — lions stand down, shield passive");
   threatBanner(ev.level,"🟢 "+ev.level+" — threat cleared on live gateway (height "+d.height+
-   ", mempool "+ev.mempoolTx+" txs, peers "+d.peers+"). Shield passive. Non-consensus visualizer only.");
+   ", mempool "+ev.mempoolTx+" txs, peers "+d.peers+"). Shield passive. Telemetry visual; Guardian finality locked design, not yet active.");
  }else{
   threatBanner(ev.level,(ev.level==="WATCH"?"🟡 WATCH — ":"🟢 NOMINAL — ")+
    (ev.reasons.join("; ")||"live gateway healthy")+" · height "+d.height+" · mempool "+
    ev.mempoolTx+" txs · peers "+d.peers+" · indexer @ "+d.indexerHeight+
-   " · polled "+new Date().toLocaleTimeString()+" · non-consensus visualizer only.");
+   " · polled "+new Date().toLocaleTimeString()+" · telemetry visual; finality not yet active.");
  }
  sync();return ev;}
 function ingestStatus(d,mp,reorg){
@@ -1434,7 +1434,7 @@ route();
 
 
 /* Locked sequence 2026-12-13 (DECISIONS-2026-12-13.md): battle-state
- * visualizer (non-consensus), read-only gateway polling with STALE
+ * telemetry visualizer, read-only gateway polling with STALE
  * demotion, audio SVG generator. Browser mirrors of src/reflex.js,
  * src/gateway.js, src/audio-svg.js — keep behavior in sync. */
 const battleCss = `
@@ -1453,18 +1453,18 @@ body.kat-battle-on{box-shadow:inset 0 0 0 3px #e8323a}
 `;
 const battleHtml = `<section id="kat-battle" hidden aria-live="polite" aria-label="Katordi battle state">
 <h2 id="kb-title">⚔ KATORDI BATTLE STATE</h2>
-<div class="kb-status" id="kb-status">Battle visual only — consensus untouched.</div>
+<div class="kb-status" id="kb-status">Battle telemetry visual — Guardian finality locked design, not yet active.</div>
 <div class="kb-row" id="kb-chips"></div>
 <div class="kb-row" role="group" aria-label="Battle visual override">
 <button type="button" data-kb-mode="auto" aria-pressed="true">Auto</button>
 <button type="button" data-kb-mode="on" aria-pressed="false">Battle on</button>
 <button type="button" data-kb-mode="off" aria-pressed="false">Battle off</button>
 </div>
-<div class="kb-status">SENTINEL locked thresholds · manual override wins · visualizer only, no difficulty/finality/consensus change</div>
+<div class="kb-status">SENTINEL locked thresholds · manual override wins · telemetry visual; no difficulty/finality change from this page</div>
 </section>`;
 const battleJs = `
 /* Battle visualizer + gateway polling + audio SVG generator.
-   DECISIONS-2026-12-13: non-consensus visual only; read-only gateway;
+   Telemetry visual only on this page; read-only gateway; Guardian finality locked design, NOT YET ACTIVE;
    testnet signing authorized 2026-12-17. Mirrors src/reflex.js, src/gateway.js,
    src/audio-svg.js. */
 (function(){
@@ -1489,7 +1489,7 @@ function render(){
    "Battle visual standby")+" · SENTINEL "+R.level+
    (R.depth!==null?" · mempool depth "+R.depth:"")+
    " · gateway "+R.gateway+" · "+R.reason+
-   " · consensus untouched";
+   " · finality locked design, not yet active";
  chipsEl.textContent="";
  GUARD.forEach(function(g){
   var c=document.createElement("span");c.className="kb-chip";
@@ -1667,8 +1667,8 @@ if(form){
 })();`;
 
 /* Kingdom + Nexus Sorceress + Co-Op Formation (specs 2026-12-13):
-   ministries non-consensus; treasury design-only/stasis-locked
-   unless Co-Op Sync; mirror visual only. */
+   ministries telemetry/reporting; Guardian finality locked design, NOT YET ACTIVE; treasury design-only/stasis-locked
+   unless Co-Op Sync; mirror telemetry visual. */
 const kingdomCss = `
 .km-card{text-align:left;color:inherit;font:inherit;cursor:pointer;width:100%}
 .km-card p{margin:6px 0}
@@ -1680,17 +1680,17 @@ const kingdomCss = `
 `;
 const kingdomHtml = `<section class="panel" role="tabpanel" id="panel-kingdom" aria-labelledby="tab-kingdom" hidden>
 <h2>Autonomous <span>Kingdom</span></h2>
-<p class="sub">Ministries report to the King — DeWayn Blaze, Pioneer &amp; Creator. Visual/report only; never consensus or treasury. Princess: reserved, inactive.</p>
+<p class="sub">Ministries report to the King — DeWayn Blaze, Pioneer &amp; Creator. Ministries report telemetry; Guardian consensus finality is a locked design, NOT YET ACTIVE. Never treasury. Princess: reserved, inactive.</p>
 <div class="grid">
 <button type="button" class="card km-card" data-goto="forge" aria-label="FORGE — open forge"><h3>FORGE</h3><div class="role">ARMORER · RIGHT ARM</div><p>Etch/inscribe readiness. Node layer creates UTXOs.</p><div class="km-status" id="km-forge">STATUS: UNKNOWN</div></button>
-<button type="button" class="card km-card" data-goto="mempool" aria-label="SENTINEL — open mempool"><h3>SENTINEL</h3><div class="role">WARDEN · LEFT ARM</div><p>Mempool depth/fees/anomaly. Visual only.</p><div class="km-status" id="km-sentinel">STATUS: UNKNOWN</div></button>
+<button type="button" class="card km-card" data-goto="mempool" aria-label="SENTINEL — open mempool"><h3>SENTINEL</h3><div class="role">WARDEN · LEFT ARM</div><p>Mempool depth/fees/anomaly telemetry; finality signer in locked design, not yet active.</p><div class="km-status" id="km-sentinel">STATUS: UNKNOWN</div></button>
 <button type="button" class="card km-card" data-goto="overview" aria-label="PULSE — open overview"><h3>PULSE</h3><div class="role">HERALD · TORSO</div><p>Height, interval, tip freshness.</p><div class="km-status" id="km-pulse">STATUS: UNKNOWN</div></button>
 <button type="button" class="card km-card" data-goto="ordinals" aria-label="NEXUS — open ordinals"><h3>NEXUS</h3><div class="role">SORCERESS · HIPS &amp; LEGS</div><p>Beacon of truth — state proofs. Executes nothing.</p><div class="km-status" id="km-nexus">STATUS: UNKNOWN</div></button>
 <button type="button" class="card km-card" data-goto="explorer" aria-label="SOVEREIGN — open explorer"><h3>SOVEREIGN</h3><div class="role">MONARCH · HEAD</div><p>Gateway + explorer verification; reports to King.</p><div class="km-status" id="km-sovereign">STATUS: UNKNOWN</div></button>
 </div>
 <h2>Telemetry <span>Mesh</span></h2>
 <div class="mono" id="km-mesh" aria-live="polite">Gateway: connecting to live KAT testnet gateway… UNKNOWN until it answers.
-Consensus untouched — visual only.</div>
+Telemetry visual — Guardian finality locked design, not yet active.</div>
 <h2>Nexus <span>Magic Mirror</span></h2>
 <canvas class="km-mirror" id="km-mirror" width="640" height="300" role="img" aria-label="Nexus magic mirror telemetry visualization"></canvas>
 <div class="mono" id="km-proof" aria-live="polite">Indexer state: UNKNOWN — connecting to gateway…</div>
@@ -1709,7 +1709,7 @@ Consensus untouched — visual only.</div>
 </section>`;
 const kingdomJs = `
 /* Kingdom telemetry mirror: same source as battle banner, so views
-   never disagree. Honest UNKNOWN without a gateway; visual only. */
+   never disagree. Honest UNKNOWN without a gateway; telemetry visual. */
 (function(){
 "use strict";
 var mesh=document.getElementById("km-mesh");if(!mesh)return;
@@ -1723,7 +1723,7 @@ function render(){
   (b.depth!==null?" · mempool depth "+b.depth:" · depth UNKNOWN")+
   "\\nDefense state: "+(b.battle?"KATORDI BATTLE STATE (visual)":"standby")+
   " · source "+b.source+" · "+b.reason+
-  "\\nConsensus untouched — visual only.";
+  "\\nTelemetry visual — Guardian finality locked design, not yet active.";
  if(sent)sent.textContent="STATUS: "+b.level+
   (b.depth!==null?" · depth "+b.depth:"")+" · gateway "+b.gateway;
  window.__katKingdom={ministries:["forge:armorer","sentinel:warden",
@@ -1803,8 +1803,8 @@ function drawBridge(t){
  if(bs)bs.textContent=lv&&lv.ok
   ?"Gateway link: LIVE · height "+lv.height+" · peers "+lv.peers+
    " · indexer "+lv.indexerState+" @ "+lv.indexerHeight+
-   " · mempool "+lv.mempoolTx+" txs · poll "+lv.latencyMs+"ms\nRead-only HTTPS · no RPC · consensus untouched."
-  :"Gateway link: UNKNOWN — gateway offline, metrics never fabricated.\nRead-only HTTPS · no RPC · consensus untouched.";
+   " · mempool "+lv.mempoolTx+" txs · poll "+lv.latencyMs+"ms\nRead-only HTTPS · no RPC · finality locked design, not yet active."
+  :"Gateway link: UNKNOWN — gateway offline, metrics never fabricated.\nRead-only HTTPS · no RPC · finality locked design, not yet active.";
  window.__katSovereignBridge={state:st,hue:hue,metrics:m,cap:60,
   consensusTouched:false,visualOnly:true,writeAccess:"NONE"};
  if(!bx)return;
@@ -1864,15 +1864,16 @@ const armoryHtml = `<section class="panel" role="tabpanel" id="panel-armory" ari
 <h2>The <span>Armory</span></h2>
 <p class="sub">Jaguar Blaze Blade pre-loaded in this file, bound to Katordi's right hand. Inspect the weapon alongside the Five Lions. Genesis mint: NOT MINTED — visual only, no mainnet, nothing broadcast. Alerts below watch the live testnet gateway.</p>
 ${viewerHtml('armory', ' id="armory-viewer"', 'lv-home', 'Armory weapon and Five Guardians lion viewer')}
-<div id="armory-threat-banner" data-threat="UNKNOWN" role="alert" aria-live="assertive">⚠ UNKNOWN — connecting to live KAT testnet gateway… Non-consensus visualizer only: lions react to measured mempool / peers / indexer lag / reorg telemetry; consensus is never touched.</div>
+<div id="armory-threat-banner" data-threat="UNKNOWN" role="alert" aria-live="assertive">⚠ UNKNOWN — connecting to live KAT testnet gateway… Telemetry visual: lions react to measured mempool / peers / indexer lag / reorg data. Guardian consensus finality is a locked design, NOT YET ACTIVE — this page never signs.</div>
 <div class="armory-actions"><button type="button" class="btn" id="armory-fuse">Fuse / summon sword</button><button type="button" class="btn" id="armory-relay">Poll gateway now</button></div>
 <div class="mono" id="armory-status" aria-live="polite">Armory listener: UNKNOWN — connecting · phase standby · shield passive · alerts 0 · shattered 0 · rejected 0 · rate-limited 0 · no RPC, no secrets</div>
 <div class="mono" id="armory-relay-status" aria-live="polite">Gateway watch: UNKNOWN — connecting to live KAT testnet gateway…</div>
 <div class="armory-grid">
 <div class="armory-card"><h3>Jaguar Blaze Blade</h3><div class="role">KATORDI.RIGHT_HAND · PRE-LOADED</div><p>Jaguar emblem guard, blazing blade, seer-eye pommel. Original RTBNXH design; procedural mesh, final 3D model by DeWayn pending.</p></div>
-${lions.map((l) => `<div class="armory-card"><h3 style="color:${l.glow}">${l.name}</h3><div class="role">${l.part.toUpperCase()} · ${ARMORY_MODULE_CARDS[l.id][0]}</div><p><b>${ARMORY_MODULE_CARDS[l.id][1]}</b> — ${ARMORY_MODULE_CARDS[l.id][2]}. Guardian state key: guardian.${l.id}; visual only, no authority.</p></div>`).join('')}
-<div class="armory-card"><h3>Executive access</h3><div class="role">VISUALIZE ONLY</div><p>Scopes: guardian-state:read, alert:visualize, counter-sweep:animate. Denied: consensus, treasury, signing, mainnet mint.</p></div>
-<div class="armory-card"><h3>Alert listener</h3><div class="role">READ-ONLY · LIVE GATEWAY</div><p>Polls the live testnet gateway (/status + /api/mempool) every 15s. WATCH at mempool ≥5 txs, DEFENSIVE (lions fuse, shield up, banner) at ≥20 txs / surge +15 / zero peers / indexer lag &gt;2, FUSED at ≥50 txs or a detected reorg (tip/ancestry hash change). Non-consensus visualizer only. Schema-validated, 512-byte cap, max 12 sprites, 6 alerts / 10s, text-only log. No RPC, no secrets.</p></div>
+${lions.map((l) => `<div class="armory-card"><h3 style="color:${l.glow}">${l.name}</h3><div class="role">${l.part.toUpperCase()} · ${ARMORY_MODULE_CARDS[l.id][0]}</div><p><b>${ARMORY_MODULE_CARDS[l.id][1]}</b> — ${ARMORY_MODULE_CARDS[l.id][2]}. Guardian state key: guardian.${l.id}; finality signer in locked design, NOT YET ACTIVE.</p></div>`).join('')}
+<div class="armory-card"><h3>Guardian consensus finality</h3><div class="role">LOCKED DESIGN · NOT YET ACTIVE · SINGLE-OPERATOR TESTNET</div><p>The Five Guardians are consensus finality signers in the locked design: <b>4-of-5 checkpoints every 50 blocks, 50-deep</b>. Guardians can <b>NEVER mint, seize, censor, or halt</b> the chain, and finality is <b>fail-open</b> — if Guardians are offline, blocks keep flowing. <b>Not yet active live:</b> activation is pending the key ceremony and DeWayn's go. Until then no checkpoint is signed and nothing on this page signs.</p></div>
+<div class="armory-card"><h3>Executive access</h3><div class="role">TELEMETRY VISUALIZE</div><p>Scopes: guardian-state:read, alert:visualize, counter-sweep:animate. Denied: treasury, signing, mainnet mint. Guardian finality: locked design, not yet active.</p></div>
+<div class="armory-card"><h3>Alert listener</h3><div class="role">READ-ONLY · LIVE GATEWAY</div><p>Polls the live testnet gateway (/status + /api/mempool) every 15s. WATCH at mempool ≥5 txs, DEFENSIVE (lions fuse, shield up, banner) at ≥20 txs / surge +15 / zero peers / indexer lag &gt;2, FUSED at ≥50 txs or a detected reorg (tip/ancestry hash change). Telemetry visual only on this page — it never signs checkpoints. Schema-validated, 512-byte cap, max 12 sprites, 6 alerts / 10s, text-only log. No RPC, no secrets.</p></div>
 <div class="armory-card"><h3>Telemetry exporter</h3><div class="role">READ-ONLY · ALLOWLIST JSON</div><p>Director state machine exports authorized public state only: guardian status, weapon loadout identifiers, sanitized traffic vectors. Zero secrets, device info, or memory data. No RPC, no signing keys — ever.</p></div>
 <div class="armory-card"><h3>Gateway watch</h3><div class="role">LIVE · READ-ONLY HTTPS</div><p>Exact gateway origin only (CSP connect-src). Height, peers, mempool and indexer state measured every poll; offline reads UNKNOWN and no alert is invented.</p></div>
 </div>
@@ -5531,7 +5532,7 @@ html = html
   .replace('<div class="mp-h">RECENT TRANSACTIONS</div><div class="mp-card"><table><tr><th>TXID</th><th>Fee</th></tr><tr><td class="tx" colspan="2">UNAVAILABLE — proof record holds totals only (11 txs · 130,321 sats, 2026-12-12). No txids presented as current.</td></tr></table></div>',
     '<div class="mp-h">RECENT MEMPOOL TRANSACTIONS (LIVE)</div><div class="mp-card"><div id="mp-recent-txs" aria-live="polite">UNKNOWN — connecting to gateway…</div></div>')
   .replace('<span id="mp-sentinel">NOMINAL on regtest proof 2026-12-12 · depth 11 within thresholds · live state UNKNOWN here — monitoring, not consensus security.</span>',
-    '<span id="mp-sentinel">UNKNOWN — connecting to live gateway… monitoring, not consensus security.</span>')
+    '<span id="mp-sentinel">UNKNOWN — connecting to live gateway… telemetry; Guardian finality locked design, not yet active.</span>')
   /* ordinals / runes footers + proof record */
   .split('states are VERIFIED, UNVERIFIED, UNAVAILABLE, STALE, or CONFLICTING')
     .join('states are VERIFIED, UNVERIFIED, UNKNOWN, STALE, or CONFLICTING')
@@ -5923,7 +5924,7 @@ function poll(){
       (mp.minRelayFeeSatPerVb!=null?mp.minRelayFeeSatPerVb+" sat/vB":"UNKNOWN")+".";}
    set("mp-sentinel",(st.mempoolTx>=50?"CONGESTED":st.mempoolTx>0?"WATCHING":"NOMINAL")+
     " on live KAT testnet · depth "+st.mempoolTx+" · height "+st.height+
-    " · monitoring, not consensus security.");
+    " · telemetry; Guardian finality locked design, not yet active.");
    drawTreemap(txs,window.__katMpBand||"all");}
   /* markets */
   var listings=li&&Array.isArray(li.listings)?li.listings:[];
@@ -6018,6 +6019,15 @@ html = html.split(/(<script>[\s\S]*?<\/script>|<style>[\s\S]*?<\/style>)/)
     ? seg : seg.replace(/\n(?=<)|(?<=>)\n/g, '')).join('');
 /* Old honest-connect stub superseded by generated wallet wiring. */
 html = html.replace(/var connect=document\.getElementById\("hm-connect"\);[\s\S]*?\}\);\n/, '');
+/* Guardian consensus finality copy (locked design 2026-12-22, NOT YET
+   ACTIVE): base-HTML strings that predate the lock. Idempotent. */
+html = html
+  .split('Monitoring and visualization layer — not a consensus security guarantee.')
+  .join('Guardian consensus finality: LOCKED DESIGN, NOT YET ACTIVE — 4-of-5 checkpoints every 50 blocks, 50-deep; NEVER mint/seize/censor/halt; fail-open. SINGLE-OPERATOR TESTNET. Activation pending key ceremony + DeWayn\'s go.')
+  .split('The five lions watch the KAT chain and fuse into Katordi. This is the native lion viewer')
+  .join('The five lions watch the KAT chain and fuse into Katordi. Guardian consensus finality is a locked design, NOT YET ACTIVE: 4-of-5 checkpoints every 50 blocks, 50-deep, fail-open, SINGLE-OPERATOR TESTNET — activation pending key ceremony + DeWayn\'s go. This is the native lion viewer')
+  .split('UNKNOWN — connecting to live gateway… monitoring, not consensus security.')
+  .join('UNKNOWN — connecting to live gateway… telemetry; Guardian finality locked design, not yet active.');
 if (/<iframe[\s>]/.test(html) || html.includes('srcdoc=')) {
   throw new Error('iframe/srcdoc still present after native viewer splice; refusing to write');
 }

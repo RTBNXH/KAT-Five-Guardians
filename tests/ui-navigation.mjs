@@ -623,7 +623,7 @@ export async function runUiNavigationChecks(html) {
      && $('armory-threat-banner').textContent.includes('REORG'),
     'reorg telemetry -> FUSED banner');
   ok(gp.state().consensusTouched===false && gp.state().reorgs>=1,
-    'threat watch non-consensus, reorg counted');
+    'threat watch telemetry-only (page never signs), reorg counted');
   r=gp.ingest({height:902,headers:902,bestHash:'dd',peers:2,mempoolTx:0,indexerHeight:902,indexerState:'synced'},{total:0,bytes:0,mempoolMinFeeSatPerVb:1},false);
   ok(r.threat==='NOMINAL' && $('armory-threat-banner').textContent.includes('threat cleared'),
     'telemetry clearing stands lions down with banner');

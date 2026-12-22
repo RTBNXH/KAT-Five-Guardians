@@ -852,7 +852,7 @@ t('portal battle+audio generated JS (DOM stub)',()=>{
   modeBtns[1].handlers.click();
   assert.equal(sandbox.__katBattle.battle,true,'manual battle on');
   assert.equal(els['kat-battle'].hidden,false,'banner shows');
-  assert.ok(els['kb-status'].textContent.includes('consensus untouched'));
+  assert.ok(els['kb-status'].textContent.includes('finality locked design, not yet active'));
   assert.ok(els['kb-chips'].textContent.includes('SENTINEL'));
   modeBtns[2].handlers.click();
   assert.equal(sandbox.__katBattle.battle,false,'manual battle off wins');
@@ -989,7 +989,7 @@ t('portal kingdom telemetry JS mirrors battle state (DOM stub)',()=>{
   sandbox.matchMedia=sandbox.window.matchMedia;
   vm.createContext(sandbox);vm.runInContext(script,sandbox);
   assert.ok(els['km-mesh'].textContent.includes('Gateway: UNKNOWN'));
-  assert.ok(els['km-mesh'].textContent.includes('Consensus untouched'));
+  assert.ok(els['km-mesh'].textContent.includes('finality locked design, not yet active'));
   assert.equal(sandbox.window.__katKingdom.treasury,'DESIGN_ONLY');
   assert.equal(sandbox.window.__katKingdom.childhoodConcept,'COOP_FORMATION');
   assert.equal(sandbox.window.__katCoopSync.state,'UNKNOWN',
