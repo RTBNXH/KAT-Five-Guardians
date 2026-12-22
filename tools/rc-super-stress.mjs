@@ -461,10 +461,14 @@ export async function runRcSuperStress() {
       'new WebSocket', 'ws://', 'wss://'])
       attack(s, !portalNoPlaceholder.includes(sink),
         `portal sink present: ${sink}`);
-    attack(s, portal.includes("connect-src 'self';") &&
-      !/connect-src[^;"]*wss:/.test(portal),
+    // connect-src: 'self' plus at most ONE exact https gateway
+    // origin (the wired testnet tunnel); never ws/wss, never a
+    // wildcard or second host.
+    attack(s, /connect-src 'self'( https:\/\/[a-z0-9.-]+)?;/.test(portal) &&
+      !/connect-src[^;"]*(wss?:|\*)/.test(portal),
       'relay placeholder leaked into CSP connect-src');
-    attack(s, portal.includes("frame-src 'none'") &&
+    attack(s, /frame-src https:\/\/[a-z0-9.-]+;/.test(portal) &&
+      !portal.includes('allow-same-origin') &&
       portal.includes("object-src 'none'"), 'portal CSP weakened');
     for (const baseUrl of ['ws://evil.example.com',
       'wss://evil.example.com', 'https://evil.example.com',

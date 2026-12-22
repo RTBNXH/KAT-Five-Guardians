@@ -544,3 +544,127 @@ test('explorer: blocks/txs/search + enriched block/tx detail', async () => {
     assert.ok(lim.blocks.length <= 50);
   });
 });
+
+/* ---- content-type / preview / rune logo / send data (2026-12-22) ---- */
+import { safeContentType } from './testnet-gateway.mjs';
+test('safeContentType preserves charset, rejects header injection', () => {
+  assert.equal(safeContentType('text/plain;charset=utf-8'),
+    'text/plain;charset=utf-8');
+  assert.equal(safeContentType('text/html; charset="utf-8"'),
+    'text/html; charset="utf-8"');
+  assert.equal(safeContentType('image/svg+xml'), 'image/svg+xml');
+  assert.equal(safeContentType('text/plain\r\nX-Evil: 1'),
+    'application/octet-stream');
+  assert.equal(safeContentType('not a type'), 'application/octet-stream');
+  assert.equal(safeContentType(null), 'application/octet-stream');
+});
+test('content/preview serve inscribed type, preview CORS + html iframe',
+  async () => {
+    await withGateway(async (base, gw) => {
+      const txt = { ...fakeInscription(7, 1),
+        contentType: 'text/plain;charset=utf-8',
+        content: Buffer.from('hello kat'), size: 9 };
+      const html = { ...fakeInscription(8, 1),
+        contentType: 'text/html;charset=utf-8',
+        content: Buffer.from('<b>hi</b>'), size: 9 };
+      gw.indexer.inscriptions.set(txt.id, txt);
+      gw.indexer.inscriptions.set(html.id, html);
+      const c = await fetch(base + '/content/' + txt.id,
+        { headers: { origin: 'https://8ie8ieengine.xyz' } });
+      assert.equal(c.headers.get('content-type'),
+        'text/plain;charset=utf-8');
+      assert.equal(c.headers.get('access-control-allow-origin'),
+        'https://8ie8ieengine.xyz');
+      assert.equal(await c.text(), 'hello kat');
+      const p = await fetch(base + '/preview/' + html.id,
+        { headers: { origin: 'https://8ie8ieengine.xyz' } });
+      // Reveal preview: raw single-file HTML under an opaque-origin
+      // sandbox CSP (allow-scripts, never allow-same-origin); the
+      // portal iframes it with sandbox="allow-scripts" only.
+      assert.equal(p.headers.get('access-control-allow-origin'), '*');
+      assert.match(p.headers.get('content-security-policy'),
+        /sandbox allow-scripts/);
+      assert.ok(!p.headers.get('content-security-policy')
+        .includes('allow-same-origin'));
+      assert.equal(await p.text(), '<b>hi</b>');
+      const r = await (await fetch(base + '/r/inscription/' + txt.id)).json();
+      assert.equal(r.inscription.contentType, 'text/plain;charset=utf-8');
+      assert.equal(r.inscription.contentUrl, '/content/' + txt.id);
+    });
+  });
+test('rune logo linking: etch-tx, text, file; third party rejected; '
+  + 'balances/outpoints send-ready', async () => {
+  await withGateway(async (base, gw) => {
+    const idx = gw.indexer;
+    // Seed rune state directly (indexer unit shape).
+    idx.runeIndexer.state.runes['240:1'] = {
+      id: '240:1', name: 'KILLAHTOOLSTEST', spacers: 1056, number: 0,
+      divisibility: 0, symbol: 'K', premine: '0', mints: '1',
+      burned: '0', turbo: false, cenotaph: false,
+      terms: { amount: '10', cap: '100', heightStart: null,
+        heightEnd: null, offsetStart: null, offsetEnd: null },
+      etchingTxid: 'e'.repeat(64), height: 1, timestamp: 1,
+      etcher: ADDR, etcherSource: 'first-input' };
+    idx.runeIndexer.state.nameToId.KILLAHTOOLSTEST = '240:1';
+    idx.runeIndexer.state.outpoints[TX1 + ':0'] =
+      { address: ADDR, balances: { '240:1': '10' } };
+    idx.runeIndexer.height = 1;
+    // No logo on chain yet: honest null.
+    let rune = (await (await fetch(base + '/rune/240:1')).json()).rune;
+    assert.equal(rune.logo, null);
+    assert.equal(rune.logoInscriptionId, null);
+    // Third-party declaration must NOT link.
+    const declBody = Buffer.from(JSON.stringify(
+      { kind: 'rune-logo', rune: 'KILLAH•TOOLS•TEST', logoText: 'EVIL' }));
+    const evil = { ...fakeInscription(11, 1), number: 10,
+      contentType: 'application/json', content: declBody,
+      size: declBody.length, creator: 'tkat1psomeoneelse',
+      sha256: 'f'.repeat(64) };
+    idx.inscriptions.set(evil.id, evil);
+    rune = (await (await fetch(base + '/rune/KILLAHTOOLSTEST')).json()).rune;
+    assert.equal(rune.logo, null);
+    // Etcher text declaration links.
+    const goodBody = Buffer.from(JSON.stringify(
+      { kind: 'rune-logo', rune: 'KILLAHTOOLSTEST', logoText: 'KAT!' }));
+    const good = { ...fakeInscription(12, 1), number: 11,
+      contentType: 'application/json', content: goodBody,
+      size: goodBody.length, creator: ADDR, sha256: '1'.repeat(64) };
+    idx.inscriptions.set(good.id, good);
+    rune = (await (await fetch(base + '/rune/240:1')).json()).rune;
+    assert.equal(rune.logo.mode, 'text');
+    assert.equal(rune.logo.logoText, 'KAT!');
+    assert.equal(rune.logoInscriptionId, good.id);
+    assert.equal(rune.logo.contentUrl, '/content/' + good.id);
+    // Etcher file declaration pointing at etcher image wins (latest).
+    const img = { ...fakeInscription(13, 1), number: 12,
+      contentType: 'image/png', creator: ADDR, sha256: '2'.repeat(64) };
+    const fileDeclBody = Buffer.from(JSON.stringify(
+      { kind: 'rune-logo', rune: '240:1', inscriptionId: img.id }));
+    const fileDecl = { ...fakeInscription(14, 1), number: 13,
+      contentType: 'application/json', content: fileDeclBody,
+      size: fileDeclBody.length, creator: ADDR,
+      sha256: '3'.repeat(64) };
+    idx.inscriptions.set(img.id, img);
+    idx.inscriptions.set(fileDecl.id, fileDecl);
+    const runes = (await (await fetch(base + '/runes')).json()).runes;
+    assert.equal(runes[0].logo.mode, 'file');
+    assert.equal(runes[0].logo.contentType, 'image/png');
+    assert.equal(runes[0].logoInscriptionId, img.id);
+    // Balances + outpoints carry send data.
+    const ar = await (await fetch(
+      base + '/address/' + ADDR + '/runes')).json();
+    assert.equal(ar.runeBalances[0].amount, '10');
+    assert.equal(ar.runeBalances[0].logoInscriptionId, img.id);
+    assert.equal(ar.runeBalances[0].etchingTxid, 'e'.repeat(64));
+    assert.equal(ar.etchedRunes[0].logoInscriptionId, img.id);
+    const op = ar.runeOutpoints[0];
+    assert.equal(op.protected, true);
+    assert.equal(op.spendableAsPlainKat, false);
+    assert.equal(op.valueSat, 500000000); // TX1:0 in mock chain
+    assert.equal(op.balances[0].spacedName, 'KILLAH•TOOLS•TEST');
+    assert.equal(op.balances[0].logoInscriptionId, img.id);
+    const addr = await (await fetch(base + '/address/' + ADDR)).json();
+    assert.equal(addr.runeBalances[0].logoInscriptionId, img.id);
+    assert.equal(addr.utxos[0].protected, true);
+  });
+});

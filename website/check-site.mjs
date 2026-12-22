@@ -25,11 +25,11 @@ const checks=[
    &&idx.includes('insc-native')&&idx.includes('not inscribed')
    &&idx.includes('id="insc-live-count"')&&idx.includes('Live testnet inscriptions indexed')],
  ['no sibling-file viewer src',!idx.includes('src="prototype-v2.1.html"')&&!idx.includes('src="inscription.html"')
-   &&idx.includes("frame-src 'none'")],
+   &&idx.includes('frame-src https://gateway.8ie8ieengine.xyz;')&&!idx.includes('allow-same-origin')],
  ['native viewer lion data from metadata',['"id":"forge"','"id":"sentinel"','"id":"pulse"','"id":"nexus"','"id":"sovereign"',
    '"angle":0','"angle":72','"angle":144','"angle":216','"angle":288',
    '"body":"#9E6633"','"glow":"#FFCC40"','"w0":0.27','"w1":0.83'].every(s=>idx.includes(s))],
- ['index under 604kb single file (wallet modal+connected pill/dropdown+faucet+nav+inventory+fierce lion icons+composite weapon+relay hardening+downloads+embedded wallet drawer+desktop connect+explorer gateway wiring +FORGE testnet signing+fair fee model+rune etch/mint live)',Buffer.byteLength(idx)<604000],
+ ['index under 614kb single file (wallet modal+connected pill/dropdown+faucet+nav+inventory+fierce lion icons+composite weapon+relay hardening+downloads+embedded wallet drawer+desktop connect+explorer gateway wiring +FORGE testnet signing+fair fee model+rune etch/mint live)',Buffer.byteLength(idx)<614000],
  ['composite weapon right-hand alert simulation',idx.includes('Jaguar Blaze Blade')&&idx.includes('katordi.right_hand')&&idx.includes('data-lv="alert"')&&idx.includes('__katWeapon')&&idx.includes('NOT MINTED')&&idx.includes('counter-sweep')],
  ['armory modules per guardian rig shield passive',idx.includes('vision:resonance-sensors')&&idx.includes('interceptor:plasma-blasters')&&idx.includes('heavy-ordnance:micro-missiles')&&idx.includes('command:kinetic-shield-passive')&&idx.includes('Resonance Sensors')&&idx.includes('Kinetic Shield Projector')&&idx.includes('shield passive')&&idx.includes('drawModules')],
  ['armory tab read-only listener tight CSP',idx.includes('["armory","Armory"]')&&idx.includes('data-more-nav="armory"')&&idx.includes('id="armory-alert"')&&idx.includes('__katArmory')&&idx.includes('beacon-flare')&&idx.includes('RATE_LIMITED')&&idx.includes('EVENT_SCHEMA')&&/connect-src 'self'(?: https:\/\/[a-z0-9.-]+(?::\d+)?)?;/.test(idx)&&!/connect-src 'self' https:(?:\s|;)/.test(idx)&&idx.includes('No RPC, no secrets')&&idx.includes('LIVE GATEWAY WATCH')],
@@ -266,7 +266,7 @@ const checks=[
    &&idx.includes('data-detail-view')],
  ['detail safe dom no innerhtml',(()=>{const d=idx.slice(idx.indexOf('BEGIN GENERATED INSCRIPTION RUNE DETAIL JS'));
    return d.includes('createElement')&&d.includes('textContent')&&!d.includes('innerHTML');})()],
- ['security csp lockdown',/connect-src 'self'(?: https:\/\/[a-z0-9.-]+(?::\d+)?)?;/.test(idx)&&!/connect-src 'self' https:(?:\s|;)/.test(idx)&&idx.includes("object-src 'none'")&&idx.includes("form-action 'self'")&&idx.includes("frame-src 'none'")&&idx.includes("base-uri 'none'")],
+ ['security csp lockdown',/connect-src 'self'(?: https:\/\/[a-z0-9.-]+(?::\d+)?)?;/.test(idx)&&!/connect-src 'self' https:(?:\s|;)/.test(idx)&&idx.includes("object-src 'none'")&&idx.includes("form-action 'self'")&&idx.includes('frame-src https://gateway.8ie8ieengine.xyz;')&&!idx.includes('allow-same-origin')&&idx.includes("base-uri 'none'")],
  ['security gateway private reject + omit',idx.includes('credentials:"omit"')&&idx.includes('referrerPolicy:"no-referrer"')&&idx.includes('192\\.168')],
  ['security no eval/write/trackers',!idx.includes('eval(')&&!idx.includes('document.write')&&!idx.includes('google-analytics')&&!idx.includes('gtag')],
  ['security no secrets',!/ghp_[A-Za-z0-9]|github_pat_|AKIA[0-9A-Z]{16}|-----BEGIN/.test(idx)],

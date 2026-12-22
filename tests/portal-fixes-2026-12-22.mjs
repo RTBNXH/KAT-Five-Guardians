@@ -12,7 +12,9 @@ ok(idx.includes('x.fillStyle="#000"') && idx.includes('"#00e5ff"')
 ok(idx.includes('"/content/"+String(i.id).toLowerCase()')
   && idx.includes('replace("/content/","/preview/")')
   && idx.includes('replace("/content/","/r/inscription/")')
-  && idx.includes('m.controls=true') && idx.includes('Loading inscription content')
+  && idx.includes('m.controls=!o.thumb') && idx.includes('Loading inscription content')
+  && idx.includes('setAttribute("sandbox","allow-scripts")')
+  && !idx.includes('allow-same-origin')
   && idx.includes("media-src 'self' https://gateway.8ie8ieengine.xyz"),
   'viewer image/audio/video/text by type, content/preview/r links, media-src CSP');
 ok(gw.includes("parts[0] === 'content'") && gw.includes("parts[0] === 'preview'")

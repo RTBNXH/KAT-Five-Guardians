@@ -102,6 +102,20 @@
  *  reassigned from 0 on a reset/reorg rebuild.
  *  /inscription/<txid>i<n>  metadata + contentBase64
  *  /inscription/<txid>i<n>/content  raw inscribed bytes
+ *  /content/<id>  raw bytes, inscribed content-type preserved
+ *                 (incl. safe params e.g. charset), CSP sandbox
+ *  /preview/<id>  sandboxed HTML preview by content-type
+ *  /r/inscription/<id>  JSON metadata (recursive-endpoint shape)
+ * Rune views (/runes, /rune/<id>, etchedRunes, runeBalances)
+ * carry logo + logoInscriptionId: an inscription in the etching
+ * tx, or a later etcher-created declaration inscription
+ * {kind:"rune-logo",rune:<name|spaced|id>,logoText} (text),
+ * {kind:"rune-logo",rune:...,inscriptionId:<id>} (file), or a
+ * file inscription whose metadata field (tag 5) is that JSON.
+ * Third-party declarations never link (creator must be etcher);
+ * no logo on chain = logo:null, never invented. Rune outpoints
+ * carry valueSat/height/confirmations/protected for send coin
+ * selection (protected = never spend as plain KAT).
  *  POST /api/tx/broadcast {txHex} -> {ok,txid,network:'testnet'}
  *                     exact https portal Origin required, JSON
  *                     only, chain=test verified before relay
@@ -443,6 +457,21 @@ const INSCRIPTION_ID_RE = /^[0-9a-f]{64}i\d{1,6}$/;
 export function isInscriptionId(s) {
   return typeof s === 'string' && INSCRIPTION_ID_RE.test(s);
 }
+/* Inscribed content-type for the raw /content response: keep the
+ * exact type incl. safe parameters (text/plain;charset=utf-8 is
+ * 15+ live inscriptions; dropping the param to octet-stream
+ * broke text/HTML rendering). Anything that is not a bare
+ * type/subtype plus token/quoted params (CRLF/header injection,
+ * whitespace tricks) falls back to octet-stream. */
+export function safeContentType(ct) {
+  if (typeof ct !== 'string') return 'application/octet-stream';
+  const v = ct.trim();
+  const re = /^[a-z0-9!#$&^_.+-]+\/[a-z0-9!#$&^_.+-]+(?:\s*;\s*[a-z0-9!#$&^_.+-]+=(?:[a-z0-9!#$&^_.+-]+|"[a-z0-9!#$&^_.+ -]+"))*$/i;
+  return re.test(v) ? v : 'application/octet-stream';
+}
+export function contentTypeBase(ct) {
+  return safeContentType(ct).split(';')[0].trim().toLowerCase();
+}
 function scriptTokens(buf) {
   const tokens = [];
   let i = 0;
@@ -575,6 +604,11 @@ export function parseInscriptionEnvelopesDetailed(scriptHex) {
       fields, fieldList, pointer,
       parents: fieldList.filter(([t]) => t === 3)
         .map(([, v]) => decodeInscriptionIdField(v)).filter(Boolean),
+      metaprotocol: fields.has(7)
+        ? fields.get(7).toString('utf8') : null,
+      metadata: fieldList.some(([t]) => t === 5)
+        ? Buffer.concat(fieldList.filter(([t]) => t === 5)
+            .map(([, v]) => v)) : null,
       delegate: fields.has(11)
         ? decodeInscriptionIdField(fields.get(11)) : null,
       unbound: !!unboundReason, unboundReason,
@@ -1034,6 +1068,8 @@ export class BlockIndexer {
             pointerApplied, pointerIgnored,
             unbound: !!unboundReason, unboundReason,
             parents: env.parents || [], delegate: env.delegate ?? null,
+            metaprotocol: env.metaprotocol ?? null,
+            metadata: env.metadata ?? null,
           };
           this.inscriptions.set(id, insc);
           undo.inscriptionsCreated.push(id);
@@ -1173,7 +1209,7 @@ export class BlockIndexer {
     const mine = [...this.utxos.values()].filter((u) => u.address === address);
     const balanceSat = mine.reduce((s, u) => s + u.valueSat, 0);
     const insc = this.addressInscriptions(address);
-    const runes = this.runeIndexer.addressRunes(address);
+    const runes = this.addressRunes(address);
     // Protected UTXOs carry an inscription or rune balance and
     // must NEVER be selected as plain KAT by Send/FORGE coin
     // selection. Mark them here, at the indexer, so every wallet
@@ -1340,6 +1376,145 @@ export class BlockIndexer {
     }
     return out;
   }
+  /* ---- rune logo linking (see header) ---- */
+  _logoDeclaration(insc) {
+    // Parsed {kind:"rune-logo",...} from JSON body or tag-5
+    // metadata JSON; cached by id+sha (content is immutable).
+    if (!this._logoDeclCache) this._logoDeclCache = new Map();
+    const key = insc.id + ':' + (insc.sha256 || '');
+    if (this._logoDeclCache.has(key)) return this._logoDeclCache.get(key);
+    let decl = null;
+    const tryParse = (buf) => {
+      if (!buf || buf.length > 65536) return null;
+      try {
+        const j = JSON.parse(buf.toString('utf8'));
+        return j && j.kind === 'rune-logo' && typeof j.rune === 'string'
+          ? j : null;
+      } catch { return null; }
+    };
+    if (contentTypeBase(insc.contentType) === 'application/json') {
+      decl = tryParse(insc.content);
+    }
+    if (!decl) decl = tryParse(insc.metadata);
+    this._logoDeclCache.set(key, decl);
+    return decl;
+  }
+  _logoView(insc, mode, extra = {}) {
+    return {
+      inscriptionId: insc.id, mode,
+      contentType: insc.contentType ?? null,
+      size: insc.size ?? null, sha256: insc.sha256 ?? null,
+      contentUrl: '/content/' + insc.id,
+      previewUrl: '/preview/' + insc.id,
+      recursiveUrl: '/r/inscription/' + insc.id,
+      ...extra,
+    };
+  }
+  /* Map runeId -> logo view. Etch-tx inscription wins first;
+   * otherwise latest etcher-created declaration wins (etcher can
+   * update their logo; third parties cannot hijack it). */
+  runeLogoMap() {
+    const runes = this.runeIndexer.listRunes();
+    const byKey = new Map();
+    for (const r of runes) {
+      byKey.set(r.id, r); byKey.set(r.name, r);
+      byKey.set(r.spacedName, r);
+    }
+    const inscs = [...this.inscriptions.values()]
+      .sort((a, b) => (a.number ?? 0) - (b.number ?? 0));
+    const logos = new Map();
+    for (const r of runes) {
+      const inEtch = inscs.find((i) => i.txid === r.etchingTxid
+        && !i.unbound);
+      if (inEtch) logos.set(r.id, this._logoView(inEtch, 'etch-tx'));
+    }
+    for (const insc of inscs) {
+      if (insc.unbound) continue;
+      const decl = this._logoDeclaration(insc);
+      if (!decl) continue;
+      const rune = byKey.get(decl.rune)
+        || byKey.get(decl.rune.replace(/•/g, '').toUpperCase());
+      if (!rune || !rune.etcher || insc.creator !== rune.etcher) continue;
+      const targetId = decl.inscriptionId || decl.logoInscriptionId;
+      if (typeof targetId === 'string' && isInscriptionId(targetId)) {
+        const target = this.inscriptions.get(targetId);
+        if (target && !target.unbound
+            && (target.creator === rune.etcher
+              || target.owner === rune.etcher)) {
+          logos.set(rune.id, this._logoView(target, 'file',
+            { declarationInscriptionId: insc.id }));
+        }
+        continue;
+      }
+      if (typeof decl.logoText === 'string') {
+        logos.set(rune.id, this._logoView(insc, 'text',
+          { logoText: decl.logoText.slice(0, 65536) }));
+      } else if (insc.metadata && decl === this._logoDeclaration(insc)
+          && contentTypeBase(insc.contentType) !== 'application/json') {
+        // File inscription carrying the declaration in tag-5 metadata.
+        logos.set(rune.id, this._logoView(insc, 'file'));
+      }
+    }
+    return logos;
+  }
+  runeViewWithLogo(rune, logos = null) {
+    if (!rune) return null;
+    const logo = (logos || this.runeLogoMap()).get(rune.id) || null;
+    return { ...rune, logo,
+      logoInscriptionId: logo ? logo.inscriptionId : null };
+  }
+  listRunes() {
+    const logos = this.runeLogoMap();
+    return this.runeIndexer.listRunes()
+      .map((r) => this.runeViewWithLogo(r, logos));
+  }
+  getRune(idOrName) {
+    return this.runeViewWithLogo(this.runeIndexer.getRune(idOrName));
+  }
+  /* Rune balances + send-ready outpoints: every outpoint carries
+   * its KAT value/height/confirmations and protected:true so a
+   * wallet can build a rune send (edict + pointer) without a
+   * second lookup, and never selects it as plain KAT. Balances
+   * carry logo + etching/mintable metadata for display/send UI. */
+  addressRunes(address) {
+    const base = this.runeIndexer.addressRunes(address);
+    const logos = this.runeLogoMap();
+    const runeById = new Map(this.runeIndexer.listRunes()
+      .map((r) => [r.id, r]));
+    const enrichBal = (b) => {
+      const r = runeById.get(b.id);
+      const logo = logos.get(b.id) || null;
+      return { ...b, number: r ? r.number : null,
+        etchingTxid: r ? r.etchingTxid : null,
+        etchHeight: r ? r.height : null,
+        mintable: r && r.terms ? r.terms.mintable : false,
+        logo, logoInscriptionId: logo ? logo.inscriptionId : null };
+    };
+    return {
+      address,
+      runeBalances: base.runeBalances.map(enrichBal),
+      runeOutpoints: base.runeOutpoints.map((o) => {
+        const u = this.utxos.get(o.txid + ':' + o.vout);
+        return { ...o, address,
+          valueSat: u ? u.valueSat : null,
+          height: u ? u.height : null,
+          confirmations: u ? this.height - u.height + 1 : null,
+          coinbase: u ? !!u.coinbase : null,
+          protected: true, spendableAsPlainKat: false,
+          balances: o.balances.map((b) => {
+            const r = runeById.get(b.id);
+            const logo = logos.get(b.id) || null;
+            return { ...b, name: r ? r.name : null,
+              spacedName: r ? r.spacedName : null,
+              symbol: r ? r.symbol : null,
+              divisibility: r ? r.divisibility : 0,
+              logoInscriptionId: logo ? logo.inscriptionId : null };
+          }) };
+      }),
+      etchedRunes: (base.etchedRunes || [])
+        .map((r) => this.runeViewWithLogo(r, logos)),
+    };
+  }
   inscriptionView(insc, { withContent = false } = {}) {
     return {
       id: insc.id,
@@ -1362,6 +1537,9 @@ export class BlockIndexer {
       parents: insc.parents || [], delegate: insc.delegate ?? null,
       // Parent/delegate are surfaced, not authorization-checked.
       parentDelegateValidated: false,
+      metaprotocol: insc.metaprotocol ?? null,
+      metadataBase64: insc.metadata
+        ? insc.metadata.toString('base64') : null,
       contentOversized: insc.contentOversized,
       contentUrl: '/content/' + insc.id,
       previewUrl: '/preview/' + insc.id,
@@ -2123,9 +2301,35 @@ export function createGateway(cfg, deps = {}) {
           if (!insc.content) {
             return fail(req, res, 413, 'CONTENT_OVERSIZED_NOT_STORED');
           }
-          const pct = String(insc.contentType || '').toLowerCase();
+          const pct = contentTypeBase(insc.contentType);
           const src = '/content/' + id;
-          const body = /^image\//.test(pct)
+          if (pct === 'text/html' || pct === 'application/xhtml+xml') {
+            // Reveal preview: raw single-file HTML, scripts allowed
+            // ONLY inside an opaque-origin sandbox (no
+            // allow-same-origin anywhere: portal iframe is
+            // sandbox="allow-scripts", this CSP repeats it).
+            // Inline code + same-gateway /content recursion only;
+            // no external network, forms, or base hijack.
+            res.writeHead(200, {
+              'content-type': 'text/html;charset=utf-8',
+              'content-length': insc.content.length,
+              'x-content-type-options': 'nosniff',
+              'cache-control': 'no-store',
+              'content-security-policy': "sandbox allow-scripts; "
+                + "default-src 'none'; script-src 'unsafe-inline' 'self'; "
+                + "style-src 'unsafe-inline' 'self'; "
+                + "img-src 'self' data: blob:; media-src 'self' data: blob:; "
+                + "font-src 'self' data:; connect-src 'self'; "
+                + "frame-src 'self'; base-uri 'none'; form-action 'none'",
+              'access-control-allow-origin': '*',
+              vary: 'Origin', 'x-kat-inscription-id': id,
+              'x-kat-content-type': safeContentType(insc.contentType),
+            });
+            return res.end(insc.content);
+          }
+          const body = pct === 'image/svg+xml'
+            ? `<iframe sandbox="allow-scripts" src="${src}" style="width:100%;height:80vh;border:0;background:#000"></iframe>`
+            : /^image\//.test(pct)
             ? `<img src="${src}" alt="inscription" style="max-width:100%">`
             : /^audio\//.test(pct)
               ? `<audio controls src="${src}"></audio>`
@@ -2142,15 +2346,24 @@ export function createGateway(cfg, deps = {}) {
             + `<title>Inscription ${id}</title>`
             + '<body style="background:#000;color:#cffafe;font-family:system-ui">'
             + body + '</body>';
-          res.writeHead(200, {
+          const pHeaders = {
             'content-type': 'text/html;charset=utf-8',
             'content-length': Buffer.byteLength(page),
             'x-content-type-options': 'nosniff',
             'cache-control': 'no-store',
             'content-security-policy': "sandbox; default-src 'none'; "
-              + "img-src 'self'; media-src 'self'; style-src 'unsafe-inline'",
+              + "img-src 'self' data:; media-src 'self'; "
+              + "frame-src 'self'; style-src 'unsafe-inline'",
             vary: 'Origin', 'x-kat-inscription-id': id,
-          });
+            'x-kat-content-type': safeContentType(insc.contentType),
+          };
+          const pOrigin = req.headers.origin;
+          if (pOrigin && originAllowed(pOrigin, cfg.origins)) {
+            pHeaders['access-control-allow-origin'] = pOrigin;
+            pHeaders['access-control-allow-methods'] = 'GET, OPTIONS';
+            pHeaders['access-control-allow-headers'] = 'Content-Type';
+          }
+          res.writeHead(200, pHeaders);
           return res.end(page);
         }
         if (parts[0] === 'content'
@@ -2161,9 +2374,7 @@ export function createGateway(cfg, deps = {}) {
           // Raw inscribed bytes: exact content-type only when it is
           // a bare type/subtype, CSP sandbox so inscribed HTML can
           // never run in the gateway/portal origin.
-          const ct = /^[a-z0-9!#$&^_.+-]+\/[a-z0-9!#$&^_.+-]+$/i
-            .test(insc.contentType || '')
-            ? insc.contentType : 'application/octet-stream';
+          const ct = safeContentType(insc.contentType);
           const headers = {
             'content-type': ct, 'content-length': insc.content.length,
             'x-content-type-options': 'nosniff',
@@ -2172,6 +2383,7 @@ export function createGateway(cfg, deps = {}) {
             'x-kat-inscription-id': id,
             'x-kat-content-sha256': insc.sha256,
           };
+          headers['access-control-allow-origin'] = '*';
           const origin = req.headers.origin;
           if (origin && originAllowed(origin, cfg.origins)) {
             headers['access-control-allow-origin'] = origin;
@@ -2196,14 +2408,14 @@ export function createGateway(cfg, deps = {}) {
         });
       }
       if (parts[0] === 'runes' && parts.length === 1) {
-        const runes = indexer.runeIndexer.listRunes();
+        const runes = indexer.listRunes();
         return send(req, res, 200, {
           ok: true, ...label(), indexerHeight: indexer.height,
           runeCount: runes.length, runes,
         });
       }
       if (parts[0] === 'rune' && parts.length === 2) {
-        const rune = indexer.runeIndexer.getRune(parts[1]);
+        const rune = indexer.getRune(parts[1]);
         if (!rune) return fail(req, res, 404, 'RUNE_NOT_FOUND');
         return send(req, res, 200, {
           ok: true, ...label(), indexerHeight: indexer.height, rune,
@@ -2217,7 +2429,7 @@ export function createGateway(cfg, deps = {}) {
         }
         return send(req, res, 200, {
           ok: true, ...label(), indexerHeight: indexer.height,
-          ...indexer.runeIndexer.addressRunes(address),
+          ...indexer.addressRunes(address),
         });
       }
       if (parts[0] === 'address' && parts.length === 3
