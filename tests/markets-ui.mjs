@@ -143,7 +143,7 @@ test('buildBuyParams rune runestone canonical bytes', () => {
 test('buildBuyParams honest refusals', () => {
   assert.throws(() => M.buildBuyParams(
     { ...listing, sellerSigHex: null }, BUYER, buyerUtxos, 1),
-    /no sellerSigHex/);
+    /No seller signature revealed/);
   assert.throws(() => M.buildBuyParams(listing, SELLER, buyerUtxos, 1),
     /self-buy/);
   assert.throws(() => M.buildBuyParams(listing, BUYER,
@@ -165,5 +165,37 @@ test('buildCancelParams exact wallet shape', () => {
   assert.equal(p.expiresAt, 1893456000000);
   assert.ok(!('psbt' in p));
 });
+
+test('bearer warning is honest about delist vs revoke', () => {
+  assert.match(M.BEARER_WARNING, /bearer instrument/);
+  assert.match(M.BEARER_WARNING, /off-chain only/);
+  assert.match(M.BEARER_WARNING, /move the asset UTXO/);
+  assert.match(src, /Delist only \(off-chain\)/);
+  assert.match(src, /sellerSigPresent/);
+  assert.ok(!src.includes('l.sellerSigHex?'),
+    'render must not read sig from listing view');
+});
+
+sandbox.KAT_GATEWAY = 'https://gateway.example';
+let revealBody = null;
+sandbox.fetch = (url, opts) => {
+  revealBody = { url, body: JSON.parse(opts.body) };
+  return Promise.resolve({ status: 200, json: () => Promise.resolve(
+    { ok: true, sellerSigHex: 'cd'.repeat(64) }) });
+};
+const revealed = await M.revealListing(
+  { id: 'listing-1', priceSat: 1000000 }, BUYER);
+assert.equal(revealBody.url, 'https://gateway.example/markets/reveal');
+assert.deepEqual(revealBody.body,
+  { listingId: 'listing-1', buyerAddress: BUYER });
+assert.equal(revealed.sellerSigHex, 'cd'.repeat(64));
+sandbox.fetch = () => Promise.resolve({ status: 409,
+  json: () => Promise.resolve(
+    { ok: false, error: 'LISTING_NOT_ACTIVE' }) });
+await assert.rejects(
+  M.revealListing({ id: 'listing-1' }, BUYER),
+  /did not reveal.*delisted, expired, sold/);
+console.log('ok revealListing buy-time reveal + closed refusal');
+passed++;
 
 console.log(`markets-ui: ${passed} tests passed`);

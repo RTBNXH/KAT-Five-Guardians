@@ -245,7 +245,7 @@ test('fee math + operator fee recipient is valid tkat1p', () => {
     seller.program.toString('hex'));
 });
 
-test('list inscription: happy, duplicate idempotent, listings carry PSBT', async () => {
+test('list inscription: happy, duplicate idempotent, views carry no bearer sig', async () => {
   const m = freshMarkets();
   const body = listBody();
   const r = await call(m, 'POST', '/markets/list',
@@ -255,14 +255,18 @@ test('list inscription: happy, duplicate idempotent, listings carry PSBT', async
   assert.equal(r.payload.listing.feeRecipient, MARKETS_FEE_RECIPIENT_DEFAULT);
   assert.equal(r.payload.listing.status, 'active');
   assert.equal(r.payload.listing.psbtModel, 'legacy-1input');
-  assert.match(r.payload.listing.sellerSigHex, /^[0-9a-f]{128}$/);
+  assert.equal(r.payload.listing.sellerSigPresent, true);
+  assert.ok(!('sellerSigHex' in r.payload.listing));
+  assert.ok(!('psbtBase64' in r.payload.listing));
   const dup = await call(m, 'POST', '/markets/list',
     { body, origin: ORIGIN });
   assert.equal(dup.status, 200);
   assert.equal(dup.payload.duplicate, true);
   const list = await call(m, 'GET', '/markets/listings', { origin: ORIGIN });
   assert.equal(list.payload.listingCount, 1);
-  assert.ok(list.payload.listings[0].psbtBase64.length > 100);
+  assert.equal(list.payload.listings[0].sellerSigPresent, true);
+  assert.ok(!('psbtBase64' in list.payload.listings[0]));
+  assert.ok(!('sellerSigHex' in list.payload.listings[0]));
   const trades = await call(m, 'GET', '/markets/trades', {});
   assert.equal(trades.payload.tradeCount, 0);
 });
@@ -276,20 +280,30 @@ test('list wallet dummy-template: stored sellerSigHex, buy-ready indices', async
     { body, origin: ORIGIN });
   assert.equal(r.status, 201, JSON.stringify(r.payload));
   assert.equal(r.payload.listing.psbtModel, 'wallet-dummy-template');
-  assert.equal(r.payload.listing.sellerSigHex, w.sellerSigHex);
+  assert.equal(r.payload.listing.sellerSigPresent, true);
+  assert.ok(!('sellerSigHex' in r.payload.listing));
   assert.deepEqual(r.payload.listing.outpoint,
     { txid: ASSET_TXID, vout: 0 });
   assert.equal(r.payload.listing.assetValueSat, 330);
   assert.equal(r.payload.listing.feeSat, 1500000);
   const list = await call(m, 'GET', '/markets/listings',
     { origin: ORIGIN });
-  assert.equal(list.payload.listings[0].sellerSigHex, w.sellerSigHex);
+  assert.ok(!('sellerSigHex' in list.payload.listings[0]));
+  assert.ok(!('psbtBase64' in list.payload.listings[0]));
+  // Buyer-time reveal is the only sig-bearing response.
+  const rev = await call(m, 'POST', '/markets/reveal', { origin: ORIGIN,
+    body: { listingId: r.payload.listing.id,
+      buyerAddress: buyer.address } });
+  assert.equal(rev.status, 200, JSON.stringify(rev.payload));
+  assert.equal(rev.payload.sellerSigHex, w.sellerSigHex);
+  assert.equal(rev.payload.psbtBase64, w.psbtBase64);
   // sellerSigHex omitted: gateway derives + stores it from PSBT.
   const m2 = freshMarkets();
   const r2 = await call(m2, 'POST', '/markets/list', { origin: ORIGIN,
     body: listBody({ psbtBase64: w.psbtBase64 }) });
   assert.equal(r2.status, 201, JSON.stringify(r2.payload));
-  assert.equal(r2.payload.listing.sellerSigHex, w.sellerSigHex);
+  assert.equal(r2.payload.listing.sellerSigPresent, true);
+  assert.equal(m2._store.data.listings[0].sellerSigHex, w.sellerSigHex);
 });
 
 test('list wallet dummy-template refusals: dummy, postage, fee, sig', async () => {
@@ -353,7 +367,8 @@ test('rune listing via wallet dummy-template', async () => {
       sellerSigHex: w.sellerSigHex } });
   assert.equal(r.status, 201, JSON.stringify(r.payload));
   assert.equal(r.payload.listing.psbtModel, 'wallet-dummy-template');
-  assert.equal(r.payload.listing.sellerSigHex, w.sellerSigHex);
+  assert.equal(r.payload.listing.sellerSigPresent, true);
+  assert.ok(!('sellerSigHex' in r.payload.listing));
   assert.equal(r.payload.listing.feeSat, 750000); // ceil 1.5% of 0.5 KAT
 });
 
@@ -629,4 +644,136 @@ test('gateway integration: routes, origin gate, status counts, rate limit', asyn
         signatureHex: '00'.repeat(64) }) });
     assert.equal(w3.status, 429);
   } finally { await gw.stop(); }
+});
+
+/* Bearer-PSBT regression: the 0x83 seller sig must never ride
+ * a listing view, and reveal must close the moment a listing
+ * leaves active. */
+const noSigAnywhere = (payload, sigHex) => {
+  const text = JSON.stringify(payload);
+  assert.ok(!text.includes(sigHex), 'sig leaked in payload');
+  assert.ok(!text.includes('psbtBase64'), 'psbt field leaked');
+};
+test('reveal gating: origin, seller-buyer, bad fields, unknown', async () => {
+  const m = freshMarkets();
+  const w = buildWalletPsbt();
+  const { payload } = await call(m, 'POST', '/markets/list',
+    { origin: ORIGIN, body: listBody({ psbtBase64: w.psbtBase64,
+      sellerSigHex: w.sellerSigHex }) });
+  const id = payload.listing.id;
+  const reveal = (body, origin = ORIGIN) =>
+    call(m, 'POST', '/markets/reveal', { body, origin });
+  assert.equal((await reveal({ listingId: id,
+    buyerAddress: buyer.address }, null)).status, 403);
+  assert.equal((await call(m, 'GET', '/markets/reveal',
+    { origin: ORIGIN })).status, 405);
+  assert.equal((await reveal({ listingId: id,
+    buyerAddress: seller.address })).payload.error, 'BUYER_IS_SELLER');
+  assert.equal((await reveal({ listingId: id,
+    buyerAddress: 'tkat1pqqq' })).payload.error, 'BAD_BUYER_ADDRESS');
+  assert.equal((await reveal({ listingId: id,
+    buyerAddress: buyer.address, extra: 1 })).payload.error,
+    'BAD_REVEAL_FIELDS');
+  const unknown = await reveal({ listingId: '00'.repeat(16),
+    buyerAddress: buyer.address });
+  assert.equal(unknown.status, 409);
+  assert.equal(unknown.payload.error, 'LISTING_NOT_ACTIVE');
+  noSigAnywhere(unknown.payload, w.sellerSigHex);
+  // UTXO gone but spend not indexed yet: refresh cannot
+  // transition, reveal still refuses.
+  const indexer2 = mockIndexer();
+  const m2 = freshMarkets(indexer2);
+  const r2 = await call(m2, 'POST', '/markets/list', { origin: ORIGIN,
+    body: listBody({ psbtBase64: w.psbtBase64,
+      sellerSigHex: w.sellerSigHex }) });
+  indexer2.utxos.delete(ASSET_TXID + ':0');
+  const dead = await call(m2, 'POST', '/markets/reveal',
+    { origin: ORIGIN, body: { listingId: r2.payload.listing.id,
+      buyerAddress: buyer.address } });
+  assert.equal(dead.status, 409);
+  noSigAnywhere(dead.payload, w.sellerSigHex);
+});
+
+test('cancelled/expired/sold views strip sig; cancel+expiry purge store', async () => {
+  // Cancelled (seller-cancel): view stripped, store purged,
+  // reveal closed, cancel response honest about revocation.
+  const m = freshMarkets();
+  const w = buildWalletPsbt();
+  const { payload } = await call(m, 'POST', '/markets/list',
+    { origin: ORIGIN, body: listBody({ psbtBase64: w.psbtBase64,
+      sellerSigHex: w.sellerSigHex }) });
+  const id = payload.listing.id;
+  const issuedAt = nowSec();
+  const msg = sha256(Buffer.from(
+    `KAT-MARKETS-CANCEL:v1:${id}:${seller.address}:${issuedAt}`));
+  const cancelled = await call(m, 'POST', '/markets/cancel',
+    { origin: ORIGIN, body: { listingId: id,
+      sellerAddress: seller.address, issuedAt,
+      signatureHex: seller.sign(msg).toString('hex') } });
+  assert.equal(cancelled.status, 200);
+  assert.equal(cancelled.payload.revocation, 'off-chain-delist-only');
+  assert.match(cancelled.payload.warning, /move the asset UTXO/);
+  assert.equal(cancelled.payload.listing.sellerSigPresent, false);
+  noSigAnywhere(cancelled.payload, w.sellerSigHex);
+  assert.equal(m._store.data.listings[0].sellerSigHex, undefined);
+  assert.equal(m._store.data.listings[0].psbtBase64, undefined);
+  for (const q of ['status=cancelled', 'status=all']) {
+    const view = await call(m, 'GET', '/markets/listings', { query: q });
+    assert.equal(view.payload.listings[0].sellerSigPresent, false);
+    noSigAnywhere(view.payload, w.sellerSigHex);
+  }
+  const rev = await call(m, 'POST', '/markets/reveal',
+    { origin: ORIGIN, body: { listingId: id,
+      buyerAddress: buyer.address } });
+  assert.equal(rev.status, 409);
+  noSigAnywhere(rev.payload, w.sellerSigHex);
+
+  // Pre-fix store row: seller-cancelled WITH sig on disk is
+  // purged on sight and never exposed.
+  m._store.data.listings[0].sellerSigHex = w.sellerSigHex;
+  m._store.data.listings[0].psbtBase64 = w.psbtBase64;
+  const legacy = await call(m, 'GET', '/markets/listings',
+    { query: 'status=cancelled' });
+  noSigAnywhere(legacy.payload, w.sellerSigHex);
+  assert.equal(m._store.data.listings[0].sellerSigHex, undefined);
+
+  // Expired: stripped + purged + reveal closed.
+  let clock = Date.now();
+  const me = createMarkets({ indexer: mockIndexer(),
+    feeRecipient: MARKETS_FEE_RECIPIENT_DEFAULT, storePath: 'off',
+    now: () => clock });
+  const re = await call(me, 'POST', '/markets/list', { origin: ORIGIN,
+    body: listBody({ psbtBase64: w.psbtBase64,
+      sellerSigHex: w.sellerSigHex,
+      expiresAt: Math.floor(clock / 1000) + 3600 }) });
+  clock += 3601 * 1000;
+  const expired = await call(me, 'GET', '/markets/listings',
+    { query: 'status=expired' });
+  assert.equal(expired.payload.listingCount, 1);
+  assert.equal(expired.payload.listings[0].sellerSigPresent, false);
+  noSigAnywhere(expired.payload, w.sellerSigHex);
+  assert.equal(me._store.data.listings[0].sellerSigHex, undefined);
+  const revE = await call(me, 'POST', '/markets/reveal',
+    { origin: ORIGIN, body: { listingId: re.payload.listing.id,
+      buyerAddress: buyer.address } });
+  assert.equal(revE.status, 409);
+  noSigAnywhere(revE.payload, w.sellerSigHex);
+
+  // Sold: view stripped, reveal closed. Sig retained in
+  // store only, for reorg reactivation.
+  const indexer = mockIndexer();
+  const ms = freshMarkets(indexer);
+  const rs = await call(ms, 'POST', '/markets/list', { origin: ORIGIN,
+    body: listBody({ psbtBase64: w.psbtBase64,
+      sellerSigHex: w.sellerSigHex }) });
+  spendIndexer(indexer);
+  const sold = await call(ms, 'GET', '/markets/listings',
+    { query: 'status=sold' });
+  assert.equal(sold.payload.listingCount, 1);
+  noSigAnywhere(sold.payload, w.sellerSigHex);
+  const revS = await call(ms, 'POST', '/markets/reveal',
+    { origin: ORIGIN, body: { listingId: rs.payload.listing.id,
+      buyerAddress: buyer.address } });
+  assert.equal(revS.status, 409);
+  noSigAnywhere(revS.payload, w.sellerSigHex);
 });

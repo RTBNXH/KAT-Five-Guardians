@@ -39,6 +39,29 @@
  *  - Nothing here signs, holds keys, or broadcasts. Listing
  *    is free; cancel is a seller BIP340 signature proof over
  *    a canonical message (no tx, no fee).
+ *  - BEARER-SIGNATURE LIMIT (honest): the 0x83 seller sig is
+ *    a bearer instrument. It commits only the price output,
+ *    so ANYONE holding it can fill the listing at the listed
+ *    price while the asset UTXO is unspent — cancel/expiry
+ *    are gateway policy, NOT consensus revocation, and no
+ *    Bitcoin tx field gives the sig an expiry (locktime is
+ *    earliest-valid, nSequence is a relative delay). The
+ *    only true revocation is the seller spending/moving the
+ *    asset UTXO. Mitigation here is exposure control, not
+ *    binding: psbtBase64/sellerSigHex are NEVER in a listing
+ *    view (active, sold, cancelled, expired, all, list and
+ *    cancel responses alike — only sellerSigPresent), the
+ *    stored sig is purged on seller-cancel and on expiry,
+ *    and the sig is revealed only via POST /markets/reveal
+ *    at buy time (below). A buyer who was revealed the sig
+ *    while active can still hold/share/reuse it after a
+ *    later cancel until the UTXO moves; reveal cannot
+ *    cryptographically bind it to that buyer (wallet
+ *    signMessage is locked by design, so reveal takes a
+ *    buyerAddress claim, not a proof of control — it is
+ *    scrape-friction + a closed post-cancel window, not an
+ *    authorization boundary against a determined scraper
+ *    of an ACTIVE listing).
  *  - Asset ownership is checked against the gateway indexer
  *    (inscription location/owner, rune outpoint balance,
  *    UTXO set). Confirmed chain only: a mempool spend of the
@@ -47,9 +70,17 @@
  * Routes (wired by tools/testnet-gateway.mjs):
  *  GET  /markets/listings  ?status=active|sold|cancelled|
  *       expired|all &seller= &assetType=inscription|rune
- *       &limit= (cap 100). Active is the default. Each
- *       listing carries its seller-signed psbtBase64 so a
- *       buyer can construct the purchase tx.
+ *       &limit= (cap 100). Active is the default. Listing
+ *       views NEVER carry psbtBase64/sellerSigHex (bearer
+ *       sig, see above); sellerSigPresent says whether the
+ *       gateway still holds a revealable sig.
+ *  POST /markets/reveal    {listingId, buyerAddress}
+ *       exact-Origin + write rate limit. Reveals
+ *       {sellerSigHex, psbtBase64} ONLY while the listing
+ *       is active, unexpired, chain=test, indexer synced
+ *       and the asset UTXO still unspent; buyer != seller.
+ *       Cancelled/expired/sold/unknown all refuse the same
+ *       way and reveal nothing.
  *  POST /markets/list      {sellerAddress, assetType,
  *       assetId, runeAmount?, priceSat, expiresAt,
  *       psbtBase64, sellerSigHex?} exact-Origin + write rate
@@ -423,7 +454,30 @@ export function createMarkets({ indexer, feeRecipient, storePath,
   const store = marketsStore(storePath);
   const available = enabled && !!feeProgram && !store.loadError;
 
-  const listingView = (l) => ({ ...l });
+  /* Public view: NEVER the bearer sig or the signed PSBT,
+   * whatever the status (active included — bulk reads must
+   * not hand a fillable instrument to passive scrapers;
+   * buyers get it from POST /markets/reveal at buy time).
+   * sellerSigPresent is the only sig-derived field. */
+  const listingView = (l) => {
+    const { psbtBase64, sellerSigHex, ...view } = l;
+    return { ...view,
+      sellerSigPresent: typeof sellerSigHex === 'string'
+        && /^[0-9a-f]{128}$/.test(sellerSigHex) };
+  };
+  /* Drop the stored bearer sig/PSBT for good. Safe only on
+   * transitions that never reactivate: seller-cancel and
+   * expiry. Sold / utxo-spent-cancelled keep theirs in the
+   * store (never exposed) because a reorg can reactivate
+   * them; purging there would strand a live listing. */
+  const purgeSig = (l) => {
+    if (l.psbtBase64 === undefined && l.sellerSigHex === undefined) {
+      return false;
+    }
+    delete l.psbtBase64; delete l.sellerSigHex;
+    l.sigPurgedAt = new Date(now()).toISOString();
+    return true;
+  };
   function counts() {
     const d = store.data;
     return { enabled: available,
@@ -444,7 +498,16 @@ export function createMarkets({ indexer, feeRecipient, storePath,
     for (const l of store.data.listings) {
       const outpointKey = l.outpoint.txid + ':' + l.outpoint.vout;
       if (l.status === 'active' && nowSec >= l.expiresAt) {
-        l.status = 'expired'; changed = true; continue;
+        // Expired never reactivates: purge the bearer sig so
+        // neither the API nor a store leak can fill it later.
+        l.status = 'expired'; purgeSig(l); changed = true; continue;
+      }
+      if (l.status === 'expired' && purgeSig(l)) changed = true;
+      if (l.status === 'cancelled'
+          && l.cancelReason === 'seller-cancel' && purgeSig(l)) {
+        // Pre-fix store rows: seller-cancelled listings may
+        // still hold a sig on disk. Purge on sight.
+        changed = true;
       }
       if (!synced) continue;
       const unspent = indexer.utxos.has(outpointKey);
@@ -828,13 +891,91 @@ export function createMarkets({ indexer, feeRecipient, storePath,
     }
     listing.status = 'cancelled'; listing.cancelReason = 'seller-cancel';
     listing.cancelledAt = new Date(now()).toISOString();
+    // Seller-cancel never reactivates: purge the stored
+    // bearer sig/PSBT so the gateway can never reveal it
+    // again. This does NOT revoke copies already revealed
+    // or scraped while active — only moving the UTXO does.
+    purgeSig(listing);
     store.data.cancelSigs.push(sigHash);
     if (store.data.cancelSigs.length > 1000) {
       store.data.cancelSigs = store.data.cancelSigs.slice(-1000);
     }
     store.save();
     return send(req, res, 200, { ok: true, ...label(),
-      listing: listingView(listing) });
+      listing: listingView(listing),
+      revocation: 'off-chain-delist-only',
+      warning: 'Delisted and gateway signature purged, but '
+        + 'cancel is off-chain only: anyone who already '
+        + 'obtained the seller signature can still fill at '
+        + 'the listed price while the asset UTXO is unspent. '
+        + 'To truly revoke, move the asset UTXO (send it to '
+        + 'yourself) and wait for confirmation.' });
+  }
+
+  /* Buyer-time reveal of the bearer sig. Gated like a write
+   * (exact Origin + write rate bucket in handle()) and
+   * fail-closed on every doubt: listing must be active AND
+   * unexpired AND chain=test AND indexer synced AND asset
+   * UTXO still unspent at reveal time. Non-active states
+   * (sold/cancelled/expired) and unknown ids refuse
+   * identically, revealing nothing — the post-cancel /
+   * post-expiry API window is closed. buyerAddress is a
+   * claim, not proof of control (wallet signMessage is
+   * locked); the sig remains bearer once revealed. */
+  async function reveal(req, res, ctx) {
+    const { send, fail, label } = ctx;
+    let body;
+    try { body = await readJsonBody(req, 4096); }
+    catch (e) { return fail(req, res, e === 'BODY_TOO_LARGE' ? 413 : 400, e); }
+    if (!exactKeys(body, ['listingId', 'buyerAddress'],
+        ['listingId', 'buyerAddress'])
+        || typeof body.listingId !== 'string'
+        || !/^[0-9a-f]{32}$/.test(body.listingId)) {
+      return fail(req, res, 400, 'BAD_REVEAL_FIELDS');
+    }
+    if (!decodeTkatTaproot(body.buyerAddress)) {
+      return fail(req, res, 400, 'BAD_BUYER_ADDRESS');
+    }
+    if (!indexer || indexer.state !== 'synced') {
+      return fail(req, res, 502, 'INDEXER_NOT_SYNCED');
+    }
+    if (indexer.chain !== 'test') {
+      return send(req, res, 403, { ok: false,
+        error: 'CHAIN_NOT_TESTNET', ...label(),
+        detail: 'markets reveal refused: node chain is '
+          + (indexer.chain || 'UNKNOWN') + ', not test' });
+    }
+    refresh(); // expiry / sale / spend transitions first
+    const listing = store.data.listings.find((l) => l.id === body.listingId);
+    if (!listing || listing.status !== 'active'
+        || Math.floor(now() / 1000) >= listing.expiresAt) {
+      return fail(req, res, 409, 'LISTING_NOT_ACTIVE');
+    }
+    if (body.buyerAddress === listing.sellerAddress) {
+      return fail(req, res, 403, 'BUYER_IS_SELLER');
+    }
+    if (!indexer.utxos.has(
+        listing.outpoint.txid + ':' + listing.outpoint.vout)) {
+      // Spent (sale or seller move) but refresh has not
+      // transitioned it yet: never reveal into a dead UTXO.
+      return fail(req, res, 409, 'LISTING_NOT_ACTIVE');
+    }
+    if (typeof listing.sellerSigHex !== 'string'
+        || !/^[0-9a-f]{128}$/.test(listing.sellerSigHex)) {
+      return fail(req, res, 409, 'SELLER_SIG_UNAVAILABLE');
+    }
+    return send(req, res, 200, { ok: true, ...label(),
+      listingId: listing.id, buyerAddress: body.buyerAddress,
+      sellerAddress: listing.sellerAddress,
+      priceSat: listing.priceSat, feeSat: listing.feeSat,
+      expiresAt: listing.expiresAt,
+      sellerSigHex: listing.sellerSigHex,
+      psbtBase64: listing.psbtBase64 || null,
+      psbtModel: listing.psbtModel || null,
+      warning: 'Bearer signature: valid at the listed price '
+        + 'while the asset UTXO is unspent, even if the '
+        + 'listing is later delisted or expires. Complete '
+        + 'the purchase promptly; do not share it.' });
   }
 
   /* ctx from the gateway: {send, fail, label, clientIp,
@@ -842,7 +983,8 @@ export function createMarkets({ indexer, feeRecipient, storePath,
   async function handle(req, res, path, ctx) {
     const { send, fail, label } = ctx;
     if (!available) return fail(req, res, 404, 'NOT_FOUND');
-    const isWrite = path === '/markets/list' || path === '/markets/cancel';
+    const isWrite = path === '/markets/list' || path === '/markets/cancel'
+      || path === '/markets/reveal';
     const isRead = path === '/markets/listings' || path === '/markets/trades';
     if (!isWrite && !isRead) return fail(req, res, 404, 'NOT_FOUND');
     if (req.method === 'OPTIONS') {
@@ -863,6 +1005,7 @@ export function createMarkets({ indexer, feeRecipient, storePath,
         return fail(req, res, 415, 'JSON_ONLY');
       }
       return path === '/markets/list' ? list(req, res, ctx)
+        : path === '/markets/reveal' ? reveal(req, res, ctx)
         : cancel(req, res, ctx);
     }
     if (req.method !== 'GET') return fail(req, res, 405, 'METHOD_NOT_ALLOWED');

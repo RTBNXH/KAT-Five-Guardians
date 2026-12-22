@@ -29,9 +29,11 @@
  *
  * Indexer: in-memory block scan from genesis to tip, polling RPC.
  * UTXO set + tx index + per-address balance are derived locally.
- * A reorg (tip hash mismatch at an indexed height) triggers a
- * full rebuild — acceptable at alpha/regtest scale, not a design
- * for a long public chain. Scan is capped (KAT_GATEWAY_MAX_BLOCKS,
+ * A reorg/shrink rolls back incrementally to the fork point via
+ * a per-height undo journal (binary-search fork probe, tip
+ * re-probe before "synced", bounded retries, REORG_DURING_SCAN
+ * label); full genesis rebuild only if undo state is absent.
+ * Scan is capped (KAT_GATEWAY_MAX_BLOCKS,
  * default 20000); past the cap the gateway reports indexerState
  * "too_large" and refuses data endpoints rather than lying.
  *
@@ -109,7 +111,15 @@
  *       sellerSigHex?} — wallet dummy-template PSBT (asset
  *       input 1 signed 0x83 over price output 1, fee output 2
  *       exact ceil(1.5%)); legacy 1-input form also accepted.
- *       Listing stores sellerSigHex + psbtModel for buyers.
+ *       Listing stores sellerSigHex + psbtModel server-side
+ *       only: listing views never carry the bearer sig/PSBT
+ *       (any status); sellerSigPresent is the only flag.
+ *  POST /markets/reveal {listingId, buyerAddress} — reveals
+ *       sellerSigHex/psbtBase64 only while active+unexpired+
+ *       UTXO unspent (exact-Origin + write rate limit).
+ *       Cancelled/expired/sold reveal nothing; cancel purges
+ *       the stored sig and is off-chain delist only (a sig
+ *       already revealed stays fillable until UTXO moves).
  *  POST /markets/cancel {listingId, sellerAddress, message,
  *       nonce, expiresAt, signatureHex} wallet canonical
  *       BIP340 proof (legacy issuedAt form also accepted)
@@ -397,12 +407,28 @@ export function createRpcClient(cfg, fetchImpl = fetch) {
  * the indexer already scans (getblock verbosity 2 txinwitness).
  * No ord binary, no --index-sats: this is KAT's own read-back.
  * Envelope: OP_FALSE OP_IF "ord" <tag> <value> ... OP_0 <body
- * chunks...> OP_ENDIF. Tag 1 = content-type, OP_0 starts the body.
+ * chunks...> OP_ENDIF. Tag 1 = content-type, tag 0 (OP_0, a
+ * one-byte push of 0x00, or PUSHDATA of 0x00 — all the same tag)
+ * starts the body; the chunk after it is body, never a tag value.
  * Inscription id = <reveal txid>i<index within tx>. The inscribed
- * sat is the first sat of the reveal input; owner/location then
+ * sat is the first sat of the reveal input, unless a pointer
+ * field (tag 2, little-endian sat offset into the reveal tx's
+ * OUTPUT sat space, ord semantics) below the total output value
+ * redirects it; a pointer at/past total output is ignored (ord
+ * rule) and the default placement stands. Owner/location then
  * follow that sat through later spends by sat-offset accounting
  * over input/output values (no-address/OP_RETURN output = burned,
  * offset past total output value = paid to fee; owner null both).
+ * Fail-closed (redteam 2026-12-22): a well-formed envelope ord
+ * leaves unbound (unrecognized even tag, duplicate singleton
+ * field, over-long pointer, zero-value reveal input) is indexed
+ * with owner/location null + unbound:true, and the output that
+ * would have carried it stays protected; an envelope-like
+ * (OP_FALSE OP_IF "ord") script that cannot be fully classified
+ * (truncated, bad tag, non-push in fields/body) is NOT indexed
+ * as an inscription but its candidate output is protected and
+ * tracked through spends (unclassifiedEnvelopes), so no wallet
+ * coin selection silently spends/burns it as plain KAT.
  * Only witness_v1_taproot prevouts count (ord rule): envelope
  * bytes in a P2WSH witness script are not an inscription. Content
  * is held in memory with the rest of the alpha indexer; bodies
@@ -440,47 +466,129 @@ function scriptTokens(buf) {
   }
   return tokens;
 }
-// Returns [{contentType, content:Buffer, fields:Map<int,Buffer>}].
-// Malformed/truncated envelopes are skipped, never half-indexed.
-export function parseInscriptionEnvelopes(scriptHex) {
+// Ord field tags this indexer understands. Even tags are
+// "must-understand" in ord: an unrecognized even tag makes the
+// inscription unbound; unrecognized odd tags are ignored.
+// Singleton tags may not repeat (parent 3 / metadata 5 may:
+// multiple parents, chunked metadata); a duplicate singleton is
+// ambiguous, so it is unbound rather than first-wins guessed.
+const KNOWN_ENVELOPE_TAGS = new Set([0, 1, 2, 3, 5, 7, 9, 11, 13, 15]);
+const SINGLETON_ENVELOPE_TAGS = new Set([1, 2, 7, 9, 11, 13, 15]);
+// Tag of a token, any encoding: OP_0/push([0]) = 0, OP_1..OP_16,
+// or a one-byte data push. Anything else is not a tag.
+function envelopeTag(t) {
+  if (!t) return null;
+  if (t.op === 0) return 0;
+  if (t.op >= 0x51 && t.op <= 0x60) return t.op - 0x50;
+  if (t.data && t.data.length === 1) return t.data[0];
+  return null;
+}
+// Pointer field: little-endian u64 sat offset. Empty value = 0
+// (OP_0 value push). Over 8 bytes cannot be a u64: null + flag.
+function decodePointer(buf) {
+  if (!buf || buf.length > 8) return null;
+  let v = 0n;
+  for (let i = buf.length - 1; i >= 0; i--) v = (v << 8n) | BigInt(buf[i]);
+  return v;
+}
+// Parent/delegate value: 32-byte txid + 4-byte LE index (36 B),
+// surfaced for provenance; NOT validated against ownership here
+// (ord parent/delegate authorization is not enforced — labelled
+// in the view, never silently claimed).
+function decodeInscriptionIdField(buf) {
+  if (!buf || buf.length !== 36) return null;
+  const txid = Buffer.from(buf.subarray(0, 32)).reverse().toString('hex');
+  return txid + 'i' + buf.readUInt32LE(32);
+}
+/* Detailed parse: { envelopes, malformed }.
+ * envelopes: well-formed OP_FALSE OP_IF "ord" ... OP_ENDIF, each
+ *   {contentType, content, fields, fieldList, pointer (BigInt|null),
+ *    parents, delegate, unbound, unboundReason}
+ * malformed: envelope-like starts that could not be fully
+ *   classified [{reason}] in script order — the indexer protects
+ *   their candidate output instead of dropping them fail-open.
+ * Never throws on arbitrary script bytes (fuzz boundary). */
+export function parseInscriptionEnvelopesDetailed(scriptHex) {
+  const envelopes = [], malformed = [];
   if (typeof scriptHex !== 'string' || scriptHex.length % 2 !== 0
-      || !/^[0-9a-fA-F]*$/.test(scriptHex)) return [];
+      || !/^[0-9a-fA-F]*$/.test(scriptHex)) return { envelopes, malformed };
   const tokens = scriptTokens(Buffer.from(scriptHex, 'hex'));
-  if (!tokens) return [];
-  const out = [];
+  if (!tokens) {
+    // Truncated push somewhere: if an "ord" envelope start is
+    // still visible in the raw bytes, fail closed on it.
+    if (Buffer.from(scriptHex, 'hex').includes(
+      Buffer.from([0x00, 0x63, 0x03, 0x6f, 0x72, 0x64]))) {
+      malformed.push({ reason: 'TRUNCATED_SCRIPT' });
+    }
+    return { envelopes, malformed };
+  }
   for (let i = 0; i + 2 < tokens.length; i++) {
     if (tokens[i].op !== 0 || tokens[i + 1].op !== 0x63
         || !tokens[i + 2].data
         || tokens[i + 2].data.toString('utf8') !== 'ord') continue;
-    const fields = new Map();
+    const fields = new Map();       // tag -> first value (compat)
+    const fieldList = [];           // [[tag, Buffer], ...] in order
     const chunks = [];
-    let inBody = false, ok = false, j = i + 3;
+    let inBody = false, ok = false, reason = null, j = i + 3;
     while (j < tokens.length) {
       const t = tokens[j];
       if (t.op === 0x68) { ok = true; j++; break; } // OP_ENDIF
       if (inBody) {
-        if (!t.data) break;
+        if (!t.data) { reason = 'NON_PUSH_IN_BODY'; break; }
         chunks.push(t.data); j++; continue;
       }
-      if (t.op === 0) { inBody = true; j++; continue; } // OP_0: body
-      const tag = t.data && t.data.length === 1 ? t.data[0]
-        : (t.op >= 0x51 && t.op <= 0x60 ? t.op - 0x50 : null);
+      const tag = envelopeTag(t);
+      if (tag === 0) { inBody = true; j++; continue; } // body tag
       const v = tokens[j + 1];
-      if (tag === null || !v || !v.data) break;
+      if (tag === null) { reason = 'BAD_TAG'; break; }
+      if (!v || !v.data) { reason = 'MISSING_FIELD_VALUE'; break; }
+      fieldList.push([tag, v.data]);
       if (!fields.has(tag)) fields.set(tag, v.data);
       j += 2;
     }
-    if (ok) {
-      const ct = fields.get(1);
-      out.push({
-        contentType: ct ? ct.toString('utf8') : null,
-        content: Buffer.concat(chunks),
-        fields,
-      });
-      i = j - 1;
+    if (!ok) {
+      malformed.push({ reason: reason || 'UNTERMINATED_ENVELOPE' });
+      continue; // keep scanning: a later envelope may still parse
     }
+    let unboundReason = null;
+    const seen = new Set();
+    for (const [tag] of fieldList) {
+      if (!KNOWN_ENVELOPE_TAGS.has(tag) && tag % 2 === 0) {
+        unboundReason = unboundReason || 'UNRECOGNIZED_EVEN_TAG_' + tag;
+      }
+      if (SINGLETON_ENVELOPE_TAGS.has(tag) && seen.has(tag)) {
+        unboundReason = unboundReason || 'DUPLICATE_TAG_' + tag;
+      }
+      seen.add(tag);
+    }
+    let pointer = null;
+    if (fields.has(2)) {
+      pointer = decodePointer(fields.get(2));
+      if (pointer === null) {
+        unboundReason = unboundReason || 'POINTER_TOO_LONG';
+      }
+    }
+    const ct = fields.get(1);
+    envelopes.push({
+      contentType: ct ? ct.toString('utf8') : null,
+      content: Buffer.concat(chunks),
+      fields, fieldList, pointer,
+      parents: fieldList.filter(([t]) => t === 3)
+        .map(([, v]) => decodeInscriptionIdField(v)).filter(Boolean),
+      delegate: fields.has(11)
+        ? decodeInscriptionIdField(fields.get(11)) : null,
+      unbound: !!unboundReason, unboundReason,
+    });
+    i = j - 1;
   }
-  return out;
+  return { envelopes, malformed };
+}
+// Returns [{contentType, content:Buffer, fields:Map<int,Buffer>,
+// pointer, unbound, ...}] — well-formed envelopes only.
+// Malformed envelope-like scripts are reported by the Detailed
+// variant (and protected by the indexer), never half-indexed.
+export function parseInscriptionEnvelopes(scriptHex) {
+  return parseInscriptionEnvelopesDetailed(scriptHex).envelopes;
 }
 
 /* ---------------- in-memory block-scan indexer ---------------- */
@@ -530,11 +638,24 @@ export class BlockIndexer {
     this.utxos = new Map();    // "txid:vout" -> {txid,vout,address,valueSat,height,coinbase}
     this.inscriptions = new Map(); // id -> inscription record (content Buffer|null)
     this.inscriptionLocations = new Map(); // "txid:vout" -> Set of inscription ids
+    // Fail-closed candidates (redteam 2026-12-22): unbound
+    // inscriptions and unclassified envelope-like scripts keep a
+    // candidateLocation whose UTXO stays protected (never plain
+    // KAT coin selection) and is tracked through spends, even
+    // though owner/location are null / no inscription is claimed.
+    this.unclassifiedEnvelopes = new Map(); // id -> {id,txid,height,reason,candidateLocation}
+    this.protectedLocations = new Map(); // "txid:vout" -> Set of candidate keys
+    // Per-height undo journal for incremental reorg rollback:
+    // applying a block records before-images of everything it
+    // touches, so rollbackTo(fork) is O(reorg depth), not a
+    // genesis rescan (full rescan per shallow reorg was a
+    // gateway-liveness DoS lever growing with height).
+    this.undoByHeight = new Map();
     // Sequential inscription numbers from 0, assigned in
     // applyBlock in chain order (height, tx order in block,
-    // envelope index). reset() runs on reorg/shrink rebuild,
-    // so a rebuilt chain renumbers from genesis, never
-    // continuing the orphaned fork's counter.
+    // envelope index). Rollback restores the counter, so a fork
+    // renumbers from the fork point, never continuing the
+    // orphaned fork's counter. Clients must key on id, not #N.
     this.nextInscriptionNumber = 0;
     if (this.runeIndexer) this.runeIndexer.reset();
     this.state = 'empty';      // empty|syncing|synced|too_large|error
@@ -543,7 +664,105 @@ export class BlockIndexer {
     this.lastError = null;
     this.updatedAt = null;
   }
+  _rebuildLocationMaps() {
+    this.inscriptionLocations = new Map();
+    this.protectedLocations = new Map();
+    const add = (map, loc, key) => {
+      if (!loc) return;
+      const k = loc.txid + ':' + loc.vout;
+      if (!map.has(k)) map.set(k, new Set());
+      map.get(k).add(key);
+    };
+    for (const insc of this.inscriptions.values()) {
+      add(this.inscriptionLocations, insc.location, insc.id);
+      add(this.protectedLocations, insc.candidateLocation,
+        'insc:' + insc.id);
+    }
+    for (const rec of this.unclassifiedEnvelopes.values()) {
+      add(this.protectedLocations, rec.candidateLocation,
+        'unclass:' + rec.id);
+    }
+  }
+  /* Incremental rollback to `height` (inclusive) using the undo
+   * journal; rune state rolls back via its snapshots/journal.
+   * Returns true, or false after a fail-closed full reset when
+   * no undo exists for a height (state injected without
+   * applyBlock) — caller then rescans from genesis. */
+  rollbackTo(height) {
+    const target = Math.max(-1, height);
+    if (target >= this.height) return true;
+    while (this.height > target) {
+      const undo = this.undoByHeight.get(this.height);
+      if (!undo) { this.reset(); return false; }
+      this._applyUndo(undo);
+      this.undoByHeight.delete(this.height);
+      this.height -= 1;
+    }
+    this.bestHash = target >= 0
+      ? (this.hashByHeight.get(target) || null) : null;
+    if (this.runeIndexer && this.runeIndexer.height > target) {
+      this.runeIndexer.rollbackTo(target);
+    }
+    this._rebuildLocationMaps();
+    return true;
+  }
+  _applyUndo(undo) {
+    for (const [k, before] of undo.utxosBefore) {
+      if (before === null) this.utxos.delete(k);
+      else this.utxos.set(k, before);
+    }
+    for (const [k, before] of undo.txsBefore) {
+      if (before === null) this.txs.delete(k);
+      else this.txs.set(k, before);
+    }
+    for (const id of undo.inscriptionsCreated) {
+      this.inscriptions.delete(id);
+    }
+    for (const [id, before] of undo.inscriptionsBefore) {
+      const insc = this.inscriptions.get(id);
+      if (insc) Object.assign(insc, before);
+    }
+    for (const id of undo.unclassifiedCreated) {
+      this.unclassifiedEnvelopes.delete(id);
+    }
+    for (const [id, before] of undo.unclassifiedBefore) {
+      const rec = this.unclassifiedEnvelopes.get(id);
+      if (rec) Object.assign(rec, before);
+    }
+    for (const [k, before] of undo.blocksBefore) {
+      if (before === null) this.blocks.delete(k);
+      else this.blocks.set(k, before);
+    }
+    for (const [k, before] of undo.hashByHeightBefore) {
+      if (before === null) this.hashByHeight.delete(k);
+      else this.hashByHeight.set(k, before);
+    }
+    this.nextInscriptionNumber = undo.prevNextInscriptionNumber;
+  }
   applyBlock(block) {
+    // Shape validation before ANY mutation (fuzz boundary): a
+    // malformed block from RPC must fail closed, never splice
+    // partial UTXO/inscription state into the index.
+    if (!block || typeof block !== 'object'
+        || !Number.isInteger(block.height) || block.height < 0
+        || typeof block.hash !== 'string' || !block.hash
+        || !Array.isArray(block.tx)) {
+      throw new Error('BAD_BLOCK');
+    }
+    for (const tx of block.tx) {
+      if (!tx || typeof tx.txid !== 'string' || !tx.txid
+          || !Array.isArray(tx.vin) || !Array.isArray(tx.vout)) {
+        throw new Error('BAD_BLOCK');
+      }
+      for (const vin of tx.vin) {
+        if (!vin || typeof vin !== 'object') throw new Error('BAD_BLOCK');
+      }
+      for (const o of tx.vout) {
+        if (!o || typeof o !== 'object'
+            || typeof o.value !== 'number' || !Number.isFinite(o.value)
+            || o.value < 0) throw new Error('BAD_BLOCK');
+      }
+    }
     const h = block.height;
     // F-2: prevhash continuity. A block that does not extend the
     // indexed tip exactly (height+1, previousblockhash == our tip
@@ -556,6 +775,44 @@ export class BlockIndexer {
         || block.previousblockhash !== this.hashByHeight.get(h - 1)) {
       throw new Error('PREVHASH_MISMATCH');
     }
+    const undo = {
+      utxosBefore: new Map(), txsBefore: new Map(),
+      inscriptionsCreated: [], inscriptionsBefore: new Map(),
+      unclassifiedCreated: [], unclassifiedBefore: new Map(),
+      blocksBefore: new Map(), hashByHeightBefore: new Map(),
+      prevNextInscriptionNumber: this.nextInscriptionNumber,
+    };
+    const touch = (map, store, key) => {
+      if (!store.has(key)) store.set(key, map.get(key) ?? null);
+    };
+    const runeHeightBefore = this.runeIndexer.height;
+    // Pre-block rune state clone: restores a rune apply that
+    // threw mid-block (state mutated, no snapshot/journal yet)
+    // without changing src/rune-indexer.js (desktop-copy parity).
+    const runeStateBefore = runeHeightBefore === h - 1
+      ? structuredClone(this.runeIndexer.state) : null;
+    let runeApplied = false;
+    try {
+      this._applyBlockInner(block, undo, touch,
+        () => { runeApplied = true; });
+    } catch (e) {
+      // Atomicity: undo every partial mutation of this block,
+      // including a rune apply that threw mid-block.
+      this._applyUndo(undo);
+      if (runeApplied && this.runeIndexer.height === h) {
+        // Snapshot + journal entry exist: normal rollback.
+        this.runeIndexer.rollbackTo(h - 1);
+      } else if (runeStateBefore
+          && this.runeIndexer.height === h - 1) {
+        this.runeIndexer.state = runeStateBefore;
+      }
+      this._rebuildLocationMaps();
+      throw e;
+    }
+    this.undoByHeight.set(h, undo);
+  }
+  _applyBlockInner(block, undo, touch, markRuneApplied) {
+    const h = block.height;
     // Prevout addresses per tx for etcher/minter derivation
     // (rune-indexer header): from the tx index plus earlier txs
     // in this same block. Address only, no values/keys.
@@ -579,9 +836,11 @@ export class BlockIndexer {
         return spk.address || (spk.addresses && spk.addresses[0]) || null;
       });
     }
-    this.runeIndexer.applyBlock(block, { inputAddresses });
+    if (this.runeIndexer.applyBlock(block, { inputAddresses })
+        === 'applied') markRuneApplied();
     for (const tx of block.tx) {
       const outSat = tx.vout.map((o) => Math.round(o.value * 1e8));
+      const totalOutSat = outSat.reduce((s, v) => s + v, 0);
       const outAddr = tx.vout.map((o) => {
         const spk = o.scriptPubKey || {};
         return spk.address || (spk.addresses && spk.addresses[0]) || null;
@@ -602,7 +861,19 @@ export class BlockIndexer {
         }
         return { owner: null, location: null, burned: false, lostToFee: true };
       };
+      const touchInsc = (insc) => {
+        if (!undo.inscriptionsBefore.has(insc.id)
+            && !undo.inscriptionsCreated.includes(insc.id)) {
+          undo.inscriptionsBefore.set(insc.id, {
+            owner: insc.owner, location: insc.location,
+            candidateLocation: insc.candidateLocation ?? null,
+            burned: insc.burned, lostToFee: insc.lostToFee,
+            creator: insc.creator,
+          });
+        }
+      };
       const place = (insc, placed) => {
+        touchInsc(insc);
         if (insc.location) {
           const k = insc.location.txid + ':' + insc.location.vout;
           const s = this.inscriptionLocations.get(k);
@@ -618,14 +889,34 @@ export class BlockIndexer {
           this.inscriptionLocations.get(k).add(insc.id);
         }
       };
+      // Move a fail-closed candidate (unbound inscription or
+      // unclassified envelope) with its candidate sat.
+      const placeCandidate = (rec, key, placed) => {
+        if (rec.candidateLocation) {
+          const k = rec.candidateLocation.txid + ':'
+            + rec.candidateLocation.vout;
+          const s = this.protectedLocations.get(k);
+          if (s) { s.delete(key); if (!s.size) this.protectedLocations.delete(k); }
+        }
+        rec.candidateLocation = placed.location;
+        if (placed.location) {
+          const k = placed.location.txid + ':' + placed.location.vout;
+          if (!this.protectedLocations.has(k)) {
+            this.protectedLocations.set(k, new Set());
+          }
+          this.protectedLocations.get(k).add(key);
+        }
+      };
       let inputOffset = 0;
       const inputInfo = tx.vin.map((vin) => {
-        if (!vin.txid) return { valueSat: null, type: null, offset: 0 };
+        if (!vin.txid) return { valueSat: null, type: null, offset: 0,
+          prevKnown: false };
         const prev = this.utxos.get(vin.txid + ':' + vin.vout);
         const info = {
           valueSat: prev ? prev.valueSat : null,
           type: prev ? prev.type : null,
           offset: inputOffset,
+          prevKnown: !!prev,
         };
         const sitting = this.inscriptionLocations.get(vin.txid + ':' + vin.vout);
         if (sitting) {
@@ -636,6 +927,26 @@ export class BlockIndexer {
             }
           }
         }
+        const candidates = this.protectedLocations
+          .get(vin.txid + ':' + vin.vout);
+        if (candidates) {
+          for (const key of [...candidates]) {
+            const isInsc = key.startsWith('insc:');
+            const rec = isInsc
+              ? this.inscriptions.get(key.slice(5))
+              : this.unclassifiedEnvelopes.get(key.slice(8));
+            if (!rec || !rec.candidateLocation) continue;
+            if (isInsc) touchInsc(rec);
+            else if (!undo.unclassifiedBefore.has(rec.id)
+                && !undo.unclassifiedCreated.includes(rec.id)) {
+              undo.unclassifiedBefore.set(rec.id,
+                { candidateLocation: rec.candidateLocation });
+            }
+            placeCandidate(rec, key,
+              locate(inputOffset + rec.candidateLocation.offset));
+          }
+        }
+        touch(this.utxos, undo.utxosBefore, vin.txid + ':' + vin.vout);
         this.utxos.delete(vin.txid + ':' + vin.vout);
         if (prev) inputOffset += prev.valueSat;
         return info;
@@ -644,6 +955,7 @@ export class BlockIndexer {
         const spk = out.scriptPubKey || {};
         const address = spk.address || (spk.addresses && spk.addresses[0]);
         if (!address) return; // OP_RETURN etc: not spendable to an address
+        touch(this.utxos, undo.utxosBefore, tx.txid + ':' + vout);
         this.utxos.set(tx.txid + ':' + vout, {
           txid: tx.txid, vout, address, type: spk.type || null,
           valueSat: Math.round(out.value * 1e8),
@@ -653,21 +965,60 @@ export class BlockIndexer {
       // New inscriptions: ord envelopes in taproot script-path
       // witnesses. Witness is [..., script, controlBlock]; an
       // annex (last item starts 0x50) shifts the script by one.
-      let inscIndex = 0;
+      let inscIndex = 0, unclassIndex = 0;
       tx.vin.forEach((vin, vinIdx) => {
         const wit = vin.txinwitness;
         if (!Array.isArray(wit) || wit.length < 2) return;
-        if (inputInfo[vinIdx].type !== 'witness_v1_taproot') return;
+        const prevType = inputInfo[vinIdx].type;
+        // Known non-taproot prevout: ord-definitively not an
+        // inscription. Unknown prevout: cannot classify, so an
+        // envelope-like witness fails closed below instead of
+        // being dropped (its output stays protected).
+        if (prevType && prevType !== 'witness_v1_taproot') return;
         let scriptHex = wit[wit.length - 2];
         if (wit.length >= 3 && typeof wit[wit.length - 1] === 'string'
             && wit[wit.length - 1].startsWith('50')) {
           scriptHex = wit[wit.length - 3];
         }
-        for (const env of parseInscriptionEnvelopes(scriptHex)) {
+        const { envelopes, malformed } =
+          parseInscriptionEnvelopesDetailed(scriptHex);
+        const addUnclassified = (reason) => {
+          const rec = {
+            id: tx.txid + 'u' + (unclassIndex++),
+            txid: tx.txid, height: h, reason,
+            candidateLocation: null,
+          };
+          this.unclassifiedEnvelopes.set(rec.id, rec);
+          undo.unclassifiedCreated.push(rec.id);
+          placeCandidate(rec, 'unclass:' + rec.id,
+            locate(inputInfo[vinIdx].offset));
+        };
+        if (!inputInfo[vinIdx].prevKnown) {
+          for (const env of envelopes) {
+            void env; addUnclassified('UNKNOWN_PREVOUT');
+          }
+          for (const m of malformed) addUnclassified(m.reason);
+          return;
+        }
+        for (const m of malformed) addUnclassified(m.reason);
+        for (const env of envelopes) {
           const index = inscIndex++;
           const id = tx.txid + 'i' + index;
           const number = this.nextInscriptionNumber++;
           const oversized = env.content.length > INSCRIPTION_CONTENT_CAP;
+          // Pointer (tag 2): output-space sat offset when below
+          // total output value; at/past it, ord ignores it.
+          let pos = inputInfo[vinIdx].offset;
+          let pointerApplied = false, pointerIgnored = false;
+          if (env.pointer !== null && env.pointer !== undefined) {
+            if (env.pointer < BigInt(totalOutSat)) {
+              pos = Number(env.pointer); pointerApplied = true;
+            } else pointerIgnored = true;
+          }
+          let unboundReason = env.unboundReason || null;
+          if (inputInfo[vinIdx].valueSat === 0) {
+            unboundReason = unboundReason || 'ZERO_VALUE_INPUT';
+          }
           const insc = {
             id, number, inscriptionNumber: number,
             txid: tx.txid, index, height: h, blockHash: block.hash,
@@ -675,21 +1026,38 @@ export class BlockIndexer {
             sha256: createHash('sha256').update(env.content).digest('hex'),
             content: oversized ? null : env.content,
             contentOversized: oversized,
-            owner: null, location: null, burned: false, lostToFee: false,
+            owner: null, location: null, candidateLocation: null,
+            burned: false, lostToFee: false,
             creator: null,
+            pointer: env.pointer === null || env.pointer === undefined
+              ? null : env.pointer.toString(),
+            pointerApplied, pointerIgnored,
+            unbound: !!unboundReason, unboundReason,
+            parents: env.parents || [], delegate: env.delegate ?? null,
           };
           this.inscriptions.set(id, insc);
-          // Inscribed sat = first sat of the reveal input.
-          place(insc, locate(inputInfo[vinIdx].offset));
-          // Creator = initial owner (reveal destination); owner
-          // moves with later transfers, creator does not. Used
-          // to label the reveal tx 'inscribe' in activity.
-          insc.creator = insc.owner;
+          undo.inscriptionsCreated.push(id);
+          if (insc.unbound) {
+            // Indexed, owner null (ord unbound), candidate
+            // output protected fail-closed.
+            const placed = locate(pos);
+            placeCandidate(insc, 'insc:' + id, placed);
+            insc.creator = placed.owner;
+          } else {
+            place(insc, locate(pos));
+            // Creator = initial owner (reveal destination); owner
+            // moves with later transfers, creator does not. Used
+            // to label the reveal tx 'inscribe' in activity.
+            insc.creator = insc.owner;
+          }
         }
       });
+      touch(this.txs, undo.txsBefore, tx.txid);
       this.txs.set(tx.txid, { height: h, blockHash: block.hash, tx });
     }
+    touch(this.hashByHeight, undo.hashByHeightBefore, h);
     this.hashByHeight.set(h, block.hash);
+    touch(this.blocks, undo.blocksBefore, block.hash);
     this.blocks.set(block.hash, {
       height: h, hash: block.hash, previousblockhash: block.previousblockhash || null,
       time: block.time, mediantime: block.mediantime || null,
@@ -716,46 +1084,89 @@ export class BlockIndexer {
     return this._syncInFlight;
   }
   async _syncOnceInner() {
-    try {
-      const info = await this.rpc('getblockchaininfo');
-      this.chain = info.chain;
-      const tip = info.blocks;
-      if (tip + 1 > this.maxBlocks) {
-        this.state = 'too_large';
-        this.lastError = 'SCAN_CAP_EXCEEDED';
+    // Bounded retries: a reorg racing the scan re-runs fork
+    // detection + incremental rollback in the same poll instead
+    // of serving an orphan tip as synced; persistent churn
+    // surfaces as error/REORG_DURING_SCAN (data routes 502).
+    for (let attempt = 0; attempt < 3; attempt++) {
+      try {
+        const info = await this.rpc('getblockchaininfo');
+        this.chain = info.chain;
+        const tip = info.blocks;
+        if (!Number.isInteger(tip) || tip < 0) {
+          throw new Error('RPC_UNAVAILABLE');
+        }
+        if (tip + 1 > this.maxBlocks) {
+          this.state = 'too_large';
+          this.lastError = 'SCAN_CAP_EXCEEDED';
+          return this.state;
+        }
+        // Fork detection: largest height <= min(height,tip) whose
+        // canonical hash still matches ours. Fast path one probe;
+        // on mismatch binary-search the fork point (match is
+        // monotone below the fork), then roll back incrementally
+        // to it — shrink and reorg both, O(depth) undo + O(log n)
+        // hash probes, never a genesis rescan per shallow reorg.
+        if (this.height >= 0) {
+          const probe = Math.min(this.height, tip);
+          const canonical = await this.rpc('getblockhash', [probe]);
+          if (canonical !== this.hashByHeight.get(probe)) {
+            let lo = -1, hi = probe; // lo matches, hi mismatches
+            while (hi - lo > 1) {
+              const mid = (lo + hi) >> 1;
+              const hash = await this.rpc('getblockhash', [mid]);
+              if (hash === this.hashByHeight.get(mid)) lo = mid;
+              else hi = mid;
+            }
+            this.rollbackTo(lo);
+          } else if (tip < this.height) {
+            this.rollbackTo(tip); // pure shrink to an ancestor
+          }
+        }
+        this.state = 'syncing';
+        while (this.height < tip) {
+          const next = this.height + 1;
+          const hash = await this.rpc('getblockhash', [next]);
+          const block = await this.rpc('getblock', [hash, 2]);
+          if (!block || block.height !== next
+              || block.hash !== hash) {
+            throw new Error('REORG_DURING_SCAN');
+          }
+          this.applyBlock(block);
+        }
+        if (this.runeIndexer.height > this.height) {
+          this.runeIndexer.rollbackTo(this.height);
+        }
+        // Re-probe before declaring synced: a reorg between the
+        // first getblockchaininfo and scan end must not leave an
+        // orphan tip served as synced for a poll interval.
+        const info2 = await this.rpc('getblockchaininfo');
+        const canonicalTip = await this.rpc('getblockhash', [tip]);
+        if (info2.blocks !== tip || canonicalTip !== this.bestHash) {
+          this.lastError = 'REORG_DURING_SCAN';
+          continue;
+        }
+        this.state = 'synced';
+        this.lastError = null;
+        this.updatedAt = new Date().toISOString();
+        return this.state;
+      } catch (e) {
+        const msg = e && e.message;
+        const reorg = msg === 'PREVHASH_MISMATCH'
+          || msg === 'HEIGHT_MISMATCH' || msg === 'REORG_DURING_SCAN'
+          || msg === 'RUNE_HEIGHT_MISMATCH';
+        if (reorg && attempt < 2) {
+          this.lastError = 'REORG_DURING_SCAN';
+          continue;
+        }
+        this.state = this.height >= 0 ? 'error' : 'empty';
+        this.lastError = reorg ? 'REORG_DURING_SCAN'
+          : msg === 'BAD_BLOCK' ? 'BAD_BLOCK' : 'RPC_UNAVAILABLE';
         return this.state;
       }
-      // F-2: chain shrink (invalidateblock / rollback / reorg to a
-      // shorter tip). The probe below compares at min(height,tip),
-      // which MATCHES when the new tip is an ancestor we already
-      // have — orphan blocks above the tip then stayed in
-      // utxos/txs forever, served as 'synced'. Any shrink forces a
-      // full rebuild, rolling back every orphan UTXO/tx/block.
-      if (tip < this.height) this.reset();
-      // Reorg check: our hash at min(height,tip) must still be canonical.
-      if (this.height >= 0) {
-        const probe = Math.min(this.height, tip);
-        const canonical = await this.rpc('getblockhash', [probe]);
-        if (canonical !== this.hashByHeight.get(probe)) this.reset();
-      }
-      this.state = 'syncing';
-      while (this.height < tip) {
-        const next = this.height + 1;
-        const hash = await this.rpc('getblockhash', [next]);
-        const block = await this.rpc('getblock', [hash, 2]);
-        if (block.height !== next) throw new Error('HEIGHT_MISMATCH');
-        this.applyBlock(block);
-      }
-      if (this.runeIndexer.height > this.height) {
-        this.runeIndexer.rollbackTo(this.height);
-      }
-      this.state = 'synced';
-      this.lastError = null;
-      this.updatedAt = new Date().toISOString();
-    } catch (e) {
-      this.state = this.height >= 0 ? 'error' : 'empty';
-      this.lastError = 'RPC_UNAVAILABLE';
     }
+    this.state = this.height >= 0 ? 'error' : 'empty';
+    this.lastError = 'REORG_DURING_SCAN';
     return this.state;
   }
   addressView(address) {
@@ -773,8 +1184,21 @@ export class BlockIndexer {
       const k = u.txid + ':' + u.vout;
       return runeOutpoints.has(k)
         || (this.inscriptionLocations
-          && this.inscriptionLocations.has(k));
+          && this.inscriptionLocations.has(k))
+        // Fail-closed candidates: unbound inscriptions and
+        // unclassified envelope-like scripts protect their
+        // candidate UTXO exactly like a bound inscription.
+        || (this.protectedLocations
+          && this.protectedLocations.has(k));
     };
+    const unclassified = [...(this.unclassifiedEnvelopes
+      ? this.unclassifiedEnvelopes.values() : [])]
+      .filter((rec) => rec.candidateLocation
+        && this.utxos.get(rec.candidateLocation.txid + ':'
+          + rec.candidateLocation.vout)?.address === address)
+      .map((rec) => ({ id: rec.id, txid: rec.txid,
+        height: rec.height, reason: rec.reason,
+        candidateLocation: rec.candidateLocation }));
     const isSpendable = (u) => !isProtected(u)
       && (!u.coinbase || (this.height - u.height) >= COINBASE_MATURITY);
     const spendableSat = mine.filter(isSpendable)
@@ -787,6 +1211,8 @@ export class BlockIndexer {
       etchedRunes: runes.etchedRunes || [],
       inscriptionCount: insc.inscriptionCount,
       inscriptions: insc.inscriptions,
+      unclassifiedEnvelopeCount: unclassified.length,
+      unclassifiedEnvelopes: unclassified,
       balanceSat, balanceKat: balanceSat / 1e8,
       spendableSat, utxoCount: mine.length,
       protectedUtxoCount: mine.filter(isProtected).length,
@@ -927,6 +1353,15 @@ export class BlockIndexer {
       owner: insc.owner, creator: insc.creator ?? null,
       location: insc.location,
       burned: insc.burned, lostToFee: insc.lostToFee,
+      pointer: insc.pointer ?? null,
+      pointerApplied: !!insc.pointerApplied,
+      pointerIgnored: !!insc.pointerIgnored,
+      unbound: !!insc.unbound,
+      unboundReason: insc.unboundReason ?? null,
+      candidateLocation: insc.candidateLocation ?? null,
+      parents: insc.parents || [], delegate: insc.delegate ?? null,
+      // Parent/delegate are surfaced, not authorization-checked.
+      parentDelegateValidated: false,
       contentOversized: insc.contentOversized,
       contentUrl: '/content/' + insc.id,
       previewUrl: '/preview/' + insc.id,
