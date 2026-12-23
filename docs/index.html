@@ -1863,6 +1863,7 @@ collectibleCount=Number.isInteger(d.inscriptionCount)?d.inscriptionCount:null;
 runeCount=Array.isArray(d.runeBalances)?d.runeBalances.length:null;
 renderPill();return d;}catch(e){return null;}}
 function onAccountsChanged(list,simulated){
+if(mode==="web"&&!simulated)return;
 if(!Array.isArray(list)||!list.length){noAuto=true;clearSession("Wallet disconnected");
 out("Wallet disconnected. Session cleared.");return;}
 var next=list[0];
@@ -1871,6 +1872,7 @@ var changed=account&&next!==account;
 account=next;mode="extension";connecting=false;locked=false;setState("AUTHORIZED");renderPill();refreshBalance();
 if(changed||simulated)toast("Switched to "+trunc(next));}
 function onNetworkChanged(n,simulated){
+if(mode==="web"&&!simulated)return;
 if(n!=="testnet"){var was=account;clearSession("MAINNET_REJECTED — portal locked to KAT Testnet");out("MAINNET_REJECTED — network "+String(n)+" rejected; portal is locked to kat:testnet (tkat1…)."+(was?" Session cleared.":"")+" Nothing was sent.");return;}
 net="testnet";renderPill();
 toast("Network "+netLabel());}
@@ -1884,6 +1886,7 @@ async function autoReconnect(){if(noAuto||connecting||account)return;var p=provi
 attachListeners(p);
 if(connectBtn&&!account)connectBtn.textContent="Checking…";
 try{var list=typeof p.getAccounts==="function"?await withTimeout(p.getAccounts(),8000):[];
+if(account||mode==="web")return;
 if(Array.isArray(list)&&list.length&&isTkat(list[0])){
 account=list[0];mode="extension";locked=false;setState("AUTHORIZED");
 await refreshNet(p);refreshBalance();
@@ -2181,19 +2184,89 @@ autoReconnect();
 if(account||tries>=10){clearInterval(iv);return;}
 if(present())autoReconnect();},600);})();
 (function(){if(typeof setInterval==="function")setInterval(function(){if(account&&!document.hidden)refreshBalance();},15000);})();
+function webApprove(summary){
+return new Promise(function(resolve){
+var old=document.getElementById("kw-approve-modal");
+if(old)old.remove();
+var ov=document.createElement("div");
+ov.id="kw-approve-modal";ov.setAttribute("role","dialog");
+ov.setAttribute("aria-modal","true");
+ov.setAttribute("aria-label","Approve transaction");
+ov.style.cssText="position:fixed;inset:0;z-index:100000;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.78);padding:14px";
+var card=document.createElement("div");
+card.style.cssText="width:min(480px,100%);max-height:92dvh;overflow-y:auto;background:#111;border:2px solid #e10618;border-radius:16px;padding:18px;color:#fff;box-shadow:0 18px 50px rgba(0,0,0,.7)";
+var h=document.createElement("h3");h.style.cssText="margin:0 0 4px;font-size:18px";
+var sub=document.createElement("p");
+sub.style.cssText="margin:0 0 10px;font-size:13px;color:#a3a3a3";
+var body=document.createElement("pre");
+body.style.cssText="white-space:pre-wrap;word-break:break-word;font:13px/1.55 ui-monospace,monospace;background:#0a0a0a;border:1px solid #333;border-radius:10px;padding:12px;margin:0 0 14px";
+body.textContent=summary;
+var row=document.createElement("div");
+row.style.cssText="display:flex;gap:8px;flex-wrap:wrap";
+var primary=document.createElement("button");
+primary.type="button";primary.className="btn hot";
+primary.style.cssText="flex:1;min-height:52px;font-size:16px;font-weight:900";
+var secondary=document.createElement("button");
+secondary.type="button";secondary.className="btn";
+secondary.style.cssText="flex:1;min-height:52px;font-size:16px";
+row.append(secondary,primary);
+card.append(h,sub,body,row);ov.append(card);
+var step=1,done=false;
+function render(){
+if(step===1){
+h.textContent="Step 1 of 2 — Approve transaction";
+sub.textContent="Built-in web wallet · KAT TESTNET. Approving signs nothing yet.";
+primary.textContent="Approve";
+secondary.textContent="Reject";
+}else{
+h.textContent="Step 2 of 2 — Signature request";
+sub.textContent="Sign with your built-in web wallet key in this browser. Nothing is broadcast until the signature succeeds.";
+primary.textContent="Sign";
+secondary.textContent="Back";
+}
+try{primary.focus();}catch(e){}
+}
+function finish(ok){
+if(done)return;done=true;
+document.removeEventListener("keydown",onKey,true);
+ov.remove();resolve(ok);
+}
+function onKey(e){
+if(e.key==="Escape"){e.preventDefault();finish(false);}
+}
+primary.addEventListener("click",function(){
+if(step===1){step=2;render();}
+else finish(true);
+});
+secondary.addEventListener("click",function(){
+if(step===2){step=1;render();}
+else finish(false);
+});
+ov.addEventListener("click",function(e){
+if(e.target===ov)finish(false);
+});
+document.addEventListener("keydown",onKey,true);
+document.body.append(ov);
+render();
+});
+}
 async function requestSign(packet){
 if(mode==="web"){
 if(!webSigner)throw new Error("WEB_WALLET_LOCKED");
-if(packet&&packet.version===3)return signWebTransfer(packet,webSigner);
+if(packet&&packet.version===3){
+var tr=packet.transfer;
+var tsum="Approve SEND on KAT TESTNET?\nAmount: "+tr.amountSat+" sat\nTo: "+tr.destination+"\nNetwork fee: "+packet.feeSat+" sat · From: "+account+"\nTestnet coins have no value.";
+if(!(await webApprove(tsum)))throw new Error("USER_REJECTED — nothing signed or sent.");
+return signWebTransfer(packet,webSigner);}
 if(packet&&packet.version===5&&packet.runeSend){
 var rs=packet.runeSend;
 var rsum="Approve RUNE SEND on KAT TESTNET?\nRune: "+(rs.name||rs.runeId)+" ("+rs.runeId+")\nAmount (raw units): "+rs.amount+"\nTo: "+rs.destination+"\nNetwork fee: "+packet.feeSat+" sat · Leftover runes return to you.\nTestnet coins have no value.";
-if(!window.confirm(rsum))throw new Error("USER_REJECTED — nothing signed or sent.");
+if(!(await webApprove(rsum)))throw new Error("USER_REJECTED — nothing signed or sent.");
 return signWebRuneSend(packet,webSigner);}
 if(packet&&packet.version===2&&packet.forge){
 var f=packet.forge;
 var summary="Approve FORGE "+f.action+(f.phase?" "+f.phase:"")+" on KAT TESTNET?\nFee: "+packet.feeSat+" sat · From: "+account+(f.name?"\nRune: "+f.name:"")+(f.payloadBytes?"\nPayload: "+f.payloadBytes+" bytes":"")+(f.metadataBytes?"\nTag-5 rune-logo declaration for "+(f.logoRune||"rune"):"")+(f.logoRune&&!f.metadataBytes?"\nRune-logo inscription for "+f.logoRune:"")+"\nTestnet coins have no value.";
-if(!window.confirm(summary))throw new Error("USER_REJECTED");
+if(!(await webApprove(summary)))throw new Error("USER_REJECTED");
 return signWebForge(packet,webSigner);}
 throw new Error("WEB_WALLET_BAD_PACKET");}
 if(mode==="desktop")throw new Error("SEND_IN_DESKTOP_APP");
@@ -2239,14 +2312,14 @@ async function signMarket(params){
 if(mode==="web"){
 if(!webSigner)throw new Error("WEB_WALLET_LOCKED — unlock the built-in web wallet first. Nothing signed.");
 var summary="Approve MARKET "+String(params&&params.action||"?").toUpperCase()+" on KAT TESTNET?\nAsset: "+(params.asset?params.asset.kind+" "+params.asset.id:"UNKNOWN")+"\nPrice (seller set): "+params.priceSat+" sat · Marketplace fee 1.5% buyer side: "+params.marketFeeSat+" sat\nSeller: "+params.seller+(params.buyer?"\nBuyer: "+params.buyer+" (you)":"")+"\nTestnet coins have no value.";
-if(!window.confirm(summary))throw new Error("USER_REJECTED — nothing signed, listed, bought, or cancelled.");
+if(!(await webApprove(summary)))throw new Error("USER_REJECTED — nothing signed, listed, bought, or cancelled.");
 return signWebMarket(params,webSigner);}
 if(mode==="desktop")return signMarketDesktop(params);
 var p=provider();
 if(p&&typeof p.signMarketPsbt==="function")return p.signMarketPsbt(params);
 throw new Error("WALLET_UNAVAILABLE — connect extension or built-in web wallet first. Nothing signed.");}
 window.__katWallet={chains:CHAINS.slice(),relay:"RELAY_NOT_CONFIGURED",
-requestSign:requestSign,signMarket:signMarket,refreshBalance:refreshBalance,
+requestSign:requestSign,signMarket:signMarket,webApprove:webApprove,refreshBalance:refreshBalance,
 balance:()=>balanceKat,gateway:gatewayBase,
 state:()=>wstate,syncBreak:()=>window.__katTreasurySyncBreak||null,
 providerDetected:()=>!!provider(),extensionPresent:present,mode:()=>mode,
