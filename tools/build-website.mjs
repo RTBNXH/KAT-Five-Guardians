@@ -1942,9 +1942,10 @@ const walletCss = `
 header{position:relative;z-index:8700}
 header .bar{flex-wrap:nowrap}
 header .hm-connect{position:relative;z-index:2;flex:0 0 auto;min-width:96px;min-height:48px;padding:10px 16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:58vw;touch-action:manipulation;pointer-events:auto;-webkit-tap-highlight-color:transparent}
-.hm-netstat{font-size:12px;font-weight:800;color:#7ee2a8;white-space:nowrap;pointer-events:none}
-.hm-netstat.off{color:#fbbf24}
-@media(max-width:700px){.hstat{display:none}.logo{font-size:12px;letter-spacing:.02em}.hm-netstat{font-size:10px}header{padding-left:10px;padding-right:10px}header .bar{gap:8px}header .hm-connect{padding:10px 12px;max-width:46vw}}
+.hm-netstat,.hm-lightstat{font-size:12px;font-weight:800;color:#7ee2a8;white-space:nowrap;pointer-events:none}
+.hm-netstat.off,.hm-lightstat.off{color:#fbbf24}
+.hm-lightstat{color:#7dd3fc}
+@media(max-width:700px){.hstat{display:none}.logo{font-size:12px;letter-spacing:.02em}.hm-netstat,.hm-lightstat{font-size:10px}header{padding-left:10px;padding-right:10px}header .bar{gap:8px}header .hm-connect{padding:10px 12px;max-width:46vw}}
 #kw{position:fixed;left:8px;right:8px;bottom:calc(72px + env(safe-area-inset-bottom));z-index:8650;max-height:min(62vh,560px);overflow-y:auto;-webkit-overflow-scrolling:touch;margin:0;box-shadow:0 18px 50px rgba(0,0,0,.65)}
 `;
 const walletBannerHtml = `<div id="kw-testnet-banner" role="note">TESTNET · KAT Testnet (kat:testnet) locked · tkat1… · no mainnet, no real funds</div>`;
@@ -4490,8 +4491,29 @@ get("/block/0").then(function(res){
  var h=res.data&&res.data.block?res.data.block.hash:null;
  if(typeof h==="string"){genesisHash=h;updateIdentity();}
 }).catch(function(){});
+
+/* Light-client presence (2026-12-22): gateway-visible screens
+   (TV/phone wallet heartbeats, 90s window). NOT P2P peers, do
+   not relay blocks — shown separate, never merged with peers. */
+var lightEl=document.getElementById("hm-lightstat");
+function setLight(text,off,title){if(!lightEl)return;lightEl.textContent=text;
+ lightEl.className="hm-lightstat"+(off?" off":"");
+ if(lightEl.setAttribute)lightEl.setAttribute("title",title);}
+function pollPresence(){
+ get("/api/presence").then(function(res){
+  var d=res.status===200?res.data:null;
+  var n=d&&typeof d.light_clients_online==="number"&&isFinite(d.light_clients_online)&&d.light_clients_online>=0?Math.floor(d.light_clients_online):null;
+  if(n===null){setLight("Light clients online: UNKNOWN",true,
+   "Presence registry did not answer — light clients UNKNOWN. Gateway-visible screens only, NOT P2P peers.");return;}
+  var dev=d.by_device&&typeof d.by_device==="object"?Object.keys(d.by_device).filter(function(k){return typeof d.by_device[k]==="number";}).map(function(k){return k+" "+d.by_device[k];}).join(", "):"";
+  setLight("Light clients online: "+n,false,
+   "Light clients online: "+n+(dev?" ("+dev+")":"")+" — gateway-visible screens seen in last "+
+   (typeof d.window_seconds==="number"?d.window_seconds:90)+"s. NOT P2P peers, do not relay blocks; separate from node peer count.");
+ }).catch(function(){setLight("Light clients online: UNKNOWN",true,
+  "Presence registry unreachable — light clients UNKNOWN. Gateway-visible screens only, NOT P2P peers.");});}
 var statusFails=0,lastStatus=null,lastStatusAt=0,pollTick=0;
 function pollStatus(){
+ pollPresence();
  get("/status").then(function(res){
   if(res.status!==200||!res.data){var e=new Error("http "+res.status);
    e.status=res.status;e.retryAfter=res.retryAfter;throw e;}
@@ -5046,6 +5068,7 @@ spliceGenerated('KAT TESTNET BANNER', walletBannerHtml, '<div class="hm-hero">')
      2026-12-17): fed by the existing gateway /status poller,
      honest UNKNOWN when the gateway does not answer. */
   html = html.replace(/<div class="hm-netstat" id="hm-netstat"[^>]*>[^<]*<\/div>/, '');
+  html = html.replace(/<div class="hm-lightstat" id="hm-lightstat"[^>]*>[^<]*<\/div>/, '');
   const headerAnchor = ['<div class="hstat">REGTEST PROOF · MAINNET NOT LIVE</div></div></header>',
     '<div class="hstat">TESTNET · MAINNET NOT LIVE</div></div></header>']
     .find((a) => html.includes(a));
@@ -5055,6 +5078,7 @@ spliceGenerated('KAT TESTNET BANNER', walletBannerHtml, '<div class="hm-hero">')
   html = html.replace(headerAnchor,
     '<div class="hstat">TESTNET · MAINNET NOT LIVE</div>' +
     '<div class="hm-netstat" id="hm-netstat" aria-live="polite" title="Live KAT testnet anchor status">● testnet …</div>' +
+    '<div class="hm-lightstat" id="hm-lightstat" aria-live="polite" title="Light clients online: gateway-visible screens (TV/phone wallet) seen in the last 90s. NOT P2P peers, do not relay blocks — separate from the node peer count.">Light clients online: UNKNOWN</div>' +
     '<button class="hm-connect" type="button" id="hm-connect" aria-label="Connect wallet">Connect</button>' +
     '</div></header>');
 }
