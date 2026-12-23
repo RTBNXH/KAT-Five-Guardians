@@ -1045,12 +1045,13 @@ function kind(ct){ct=String(ct||"").split(";")[0].trim().toLowerCase();
  if(/^text\\//.test(ct)||ct==="application/json"||ct==="application/javascript")return"text";
  return"other";}
 function node(o){o=o||{};var k=kind(o.ct),url=safe(o.url),prev=safe(o.preview);
- if(k==="html"){var src=prev||url;if(!src)return null;
+ var ct0=String(o.ct||"").split(";")[0].trim().toLowerCase();
+ if(k==="html"||ct0==="image/svg+xml"){var src=prev||url;if(!src)return null;
   var f=document.createElement("iframe");
   f.setAttribute("sandbox","allow-scripts");
   f.setAttribute("referrerpolicy","no-referrer");
   f.loading="lazy";f.title=(o.name||"Inscription")+" \\u2014 sandboxed HTML preview";
-  f.style.cssText="width:100%;height:100%;min-height:"+(o.thumb?"120px":"320px")+";border:0;background:#000;display:block";
+  f.style.cssText="width:100%;height:100%;min-height:"+(o.thumb?"120px":"320px")+";border:0;background:#000;display:block"+(o.thumb?";pointer-events:none":"");
   f.src=src;return f;}
  if(!url)return null;
  if(k==="image"){var im=document.createElement("img");im.src=url;
@@ -1105,7 +1106,7 @@ function logoLine(r){var L=runeLogo(r);if(!L)return"";
  if(L.contentType)bits.push(L.contentType);
  if(L.bytes!=null)bits.push(L.bytes+" B");
  if(L.inscriptionId)bits.push("inscription "+L.inscriptionId);
- bits.push(L.onChain?"on-chain":"prepared locally \\u00b7 NOT inscribed/etched on-chain yet");
+ bits.push(L.onChain?"logo inscribed on KAT testnet":"logo NOT inscribed yet (prepared locally) \\u2014 finish in FORGE etch+logo with the same file");
  return bits.join(" \\u00b7 ");}
 function logoRows(r){var L=runeLogo(r);
  if(!L)return[["logo","UNKNOWN \\u2014 no logo metadata in indexer record"],
@@ -1115,8 +1116,8 @@ function logoRows(r){var L=runeLogo(r);
   ["logo_content_type",L.contentType||"UNKNOWN"],
   ["logo_bytes",L.bytes!=null?String(L.bytes):"UNKNOWN"],
   ["logo_inscription_id",L.inscriptionId||"null"],
-  ["logo_status",L.onChain?"on-chain inscription":
-   "prepared locally \\u00b7 NOT inscribed/etched on-chain yet"]];}
+  ["logo_status",L.onChain?"logo inscribed on KAT testnet":
+   "logo NOT inscribed yet (prepared locally) \\u2014 the rune itself is etched on-chain; finish the logo in FORGE etch+logo with the same file (etcher only)"]];}
 function logoNode(r,name,thumb){var L=runeLogo(r),o=gw();
  if(L&&L.text&&L.mode==="text"){var d=document.createElement("div");
   d.textContent=String(L.text).slice(0,280);
@@ -1168,12 +1169,12 @@ function artNode(e,fullScreen){
   var art=el("div","detail-art");
   var ct=String(e.contentType||(e.fields&&e.fields.contentType)||"").toLowerCase();
   if(window.__katPreview){
-    var pv=window.__katPreview.node({ct:ct,url:e.contentUrl,
-      preview:e.previewUrl,name:e.name});
-    if(pv){art.appendChild(pv);return art;}
     if(e.kind==="rune"&&e.runeRecord){
       var ln=window.__katPreview.logoNode(e.runeRecord,e.name);
-      if(ln){art.appendChild(ln);return art;}}}
+      if(ln){art.appendChild(ln);return art;}}
+    var pv=window.__katPreview.node({ct:ct,url:e.contentUrl,
+      preview:e.previewUrl,name:e.name});
+    if(pv){art.appendChild(pv);return art;}}
   if(e.img){
     var im=document.createElement("img");
     im.src=e.img;im.alt=e.name||"Inscription content";im.loading="lazy";
@@ -1303,7 +1304,14 @@ function renderDetail(route){
       (e.etchingTxid?"\\nEtching txid: "+e.etchingTxid:"")));
   }
   var prev=el("div","detail-preview");
-  prev.appendChild(artNode(e,false));root.appendChild(prev);
+  prev.appendChild(artNode(e,false));
+  prev.title="Open content — image/SVG/HTML runs here";
+  prev.style.cursor="pointer";
+  prev.addEventListener("click",function(){
+    location.hash="#"+route.panel+"/detail/"+route.id+"/content";});
+  root.appendChild(prev);
+  root.appendChild(el("p","ix-note",
+    "Tap the artwork / logo to open Content: PNG/JPEG/WebP/GIF show, SVG/HTML run interactive (sandboxed)."));
   var dl=el("dl","detail-dl");
   var parents=el("div","detail-parents");
   if(e.parents&&e.parents.length){
@@ -1375,9 +1383,13 @@ function renderFull(route){
     fullBody.appendChild(art);
     fullNote.textContent=e.status+" · rendered artwork preview";
   }else{
-    var pre=el("pre","detail-content",e.contentText||"UNKNOWN");
-    fullBody.appendChild(pre);
-    fullNote.textContent=e.status+" · raw content / honest status";
+    var art2=el("div","detail-full-art");
+    art2.appendChild(artNode(e,true));
+    fullBody.appendChild(art2);
+    var hasContent=!!(e.contentUrl||(e.runeRecord&&window.__katPreview&&window.__katPreview.runeLogo(e.runeRecord)&&window.__katPreview.runeLogo(e.runeRecord).inscriptionId));
+    fullNote.textContent=e.status+(hasContent?
+      " · live content from gateway /content — SVG/HTML interactive, sandboxed":
+      " · no on-chain content bytes for this record yet — honest status, nothing invented");
   }
 }
 function route(){
@@ -2685,7 +2697,17 @@ function render(){
     wrap.appendChild(pv);card.appendChild(wrap);}
    var meta=document.createElement("div");
    meta.textContent=(i.number!==undefined?"#"+i.number+" · ":"")+i.id+"\\n"+ct+" · "+(i.size!==undefined?i.size+" B":"size UNKNOWN")+" · height "+(i.height!==undefined?i.height:"UNKNOWN")+" · "+(i.confirmations!==undefined?i.confirmations:"?")+" conf"+(i.burned?" · BURNED":"")+(i.lostToFee?" · LOST TO FEE":"")+(i.location?"\\nlocation "+(typeof i.location==="object"?JSON.stringify(i.location):i.location):"");
-   card.appendChild(meta);body.appendChild(card);});
+   card.appendChild(meta);
+   var ob=document.createElement("button");ob.type="button";ob.className="btn hot";
+   ob.textContent="Open detail";ob.style.marginTop="8px";
+   var openI=function(){close();
+    if(window.__katOpenInsc)window.__katOpenInsc(i);
+    else location.hash="#inscriptions/detail/"+String(i.id||"").toLowerCase();};
+   ob.addEventListener("click",function(ev){ev.stopPropagation();openI();});
+   card.appendChild(ob);
+   meta.style.cursor="pointer";meta.title="Open inscription detail";
+   meta.addEventListener("click",openI);
+   body.appendChild(card);});
   if(ins.length>24){var more=document.createElement("div");
    more.textContent="Showing first 24 of "+ins.length+" inscriptions with previews.";
    body.appendChild(more);}
@@ -2728,7 +2750,17 @@ function render(){
     +(r.supply!==undefined?"\\nsupply "+r.supply:"")
     +((window.__katPreview&&window.__katPreview.logoLine(r))?"":"\\nlogo UNKNOWN — no logo etched");
    meta.style.cssText="font-size:11px;color:#a3a3a3;white-space:pre-wrap;overflow-wrap:anywhere";
-   tile.appendChild(meta);grid.appendChild(tile);});
+   tile.appendChild(meta);
+   tile.style.cursor="pointer";tile.setAttribute("role","button");
+   tile.setAttribute("tabindex","0");
+   tile.title="Open "+rname(r)+" detail";
+   var openR=function(){close();
+    if(window.__katOpenRune)window.__katOpenRune(r);
+    else location.hash="#runes/detail/"+(r.id||"");};
+   tile.addEventListener("click",openR);
+   tile.addEventListener("keydown",function(ev){
+    if(ev.key==="Enter"||ev.key===" "){ev.preventDefault();openR();}});
+   grid.appendChild(tile);});
   body.appendChild(grid);
  }else{
   body.textContent=act.length?act.map(function(x){var t=x.type||x.kind||x.label||(x.coinbase?"coinbase":"");
@@ -4308,7 +4340,7 @@ function runeEntry(r){
  return {id:String(r.id||""),kind:"rune",
   name:name+" "+numLabel(n),art:"rune",
   glyph:typeof r.symbol==="string"&&r.symbol?r.symbol:"R",
-  status:"LIVE \u00b7 KAT TESTNET \u00b7 NOT LISTED \u00b7 NO MARKET",
+  status:"ETCHED ON KAT TESTNET \u00b7 height "+num(r.height)+" \u00b7 NOT LISTED \u00b7 NO MARKET \u00b7 no price invented",
   parents:[],liveId:val(r.id),etchingTxid:val(r.etchingTxid),
   metadata:[["rune_number",numLabel(n)],["rune_id",val(r.id)],
    ["spaced_name",name],["etching_height",num(r.height)],
@@ -4335,7 +4367,8 @@ function runeEntry(r){
    "\\npremine: "+val(r.premine)+
    (window.__katPreview&&window.__katPreview.logoLine(r)?
     "\\n"+window.__katPreview.logoLine(r):"")+
-   "\\nLive KAT testnet indexer record. NOT LISTED, no market, "+
+   "\\nEtched on KAT testnet at height "+num(r.height)+
+   " (indexer-confirmed). NOT LISTED, no market, "+
    "no price or volume invented."};}
 function inscEntry(i,url){
  var n=inscNumber(i),ct=str(i.contentType);
@@ -4345,7 +4378,7 @@ function inscEntry(i,url){
   img:url&&/^image\\//i.test(ct)?url:null,contentUrl:url||null,contentType:ct,
   previewUrl:url?url.replace("/content/","/preview/"):null,
   recursiveUrl:url?url.replace("/content/","/r/inscription/"):null,
-  status:"LIVE \u00b7 KAT TESTNET \u00b7 NOT LISTED",
+  status:"INSCRIBED ON KAT TESTNET \u00b7 height "+num(i.height)+" \u00b7 NOT LISTED \u00b7 no price invented",
   parents:[],liveId:val(i.id),
   metadata:[["inscription_number",numLabel(n)],
    ["inscription_id",val(i.id)],["owner",val(i.owner)],
@@ -4372,8 +4405,20 @@ function inscEntry(i,url){
    "\\nheight: "+num(i.height)+"\\nowner: "+val(i.owner)+
    "\\ncontent_type: "+ct+
    (url?"\\ncontent_url: "+url:"")+
-   "\\nLive KAT testnet indexer record. NOT LISTED; no price "+
+   "\\nInscribed on KAT testnet at height "+num(i.height)+
+   " (indexer-confirmed). NOT LISTED; no price "+
    "or volume invented."};}
+window.__katOpenRune=function(r){
+ if(!r||!r.id)return;
+ var open=function(rec){registerLive(runeEntry(rec));openLive("runes",String(rec.id));};
+ if(r.supply!==undefined&&r.premine!==undefined&&r.mints!==undefined){open(r);return;}
+ get("/rune/"+encodeURIComponent(r.id)).then(function(res){
+  open(res&&res.data&&res.data.rune?res.data.rune:r);
+ }).catch(function(){open(r);});};
+window.__katOpenInsc=function(i){
+ if(!i||!i.id)return;
+ registerLive(inscEntry(i,inscUrl(i)));
+ openLive("inscriptions",String(i.id).toLowerCase());};
 function runeTiles(list,total,state){
  var note=document.getElementById("live-runes-note");
  var grid=document.getElementById("live-rune-tiles");
@@ -4401,10 +4446,12 @@ function runeTiles(list,total,state){
    " detail, ID "+val(r.id));
   tile.addEventListener("click",function(){
    registerLive(runeEntry(r));openLive("runes",String(r.id||""));});
-  var g=document.createElement("span");g.className="ix-glyph";
+  var ln2=window.__katPreview?window.__katPreview.logoNode(r,name,true):null;
+  if(ln2){ln2.style.width="100%";ln2.style.height="120px";tile.appendChild(ln2);}
+  else{var g=document.createElement("span");g.className="ix-glyph";
   g.setAttribute("aria-hidden","true");
   g.textContent=typeof r.symbol==="string"&&r.symbol?r.symbol:"R";
-  tile.appendChild(g);
+  tile.appendChild(g);}
   var tag=document.createElement("span");tag.className="ix-tag";
   tag.textContent="LIVE \u00b7 "+numLabel(n)+" \u00b7 h"+num(r.height);
   tile.appendChild(tag);
@@ -4551,8 +4598,9 @@ function renderInscTiles(res){
     registerLive(inscEntry(i,url));
     openLive("inscriptions",String(i.id).toLowerCase());});
    var pk=window.__katPreview?window.__katPreview.kind(ct):"other";
-   var thumb=(pk==="image"||pk==="video")&&window.__katPreview?
+   var thumb=(pk==="image"||pk==="video"||pk==="html")&&window.__katPreview?
     window.__katPreview.node({ct:ct,url:url,thumb:true,
+     preview:url?url.replace("/content/","/preview/"):null,
      name:"Inscription "+numLabel(n)}):null;
    if(thumb)tile.appendChild(thumb);
    else{var g=document.createElement("span");g.className="ix-glyph";

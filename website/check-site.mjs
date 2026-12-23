@@ -267,8 +267,10 @@ const checks=[
    &&idx.includes('4,529 bytes')&&!idx.includes('RTBNXH•GENESIS')
    &&!idx.includes('regtest proof')&&idx.includes('__katLiveSearch')],
  ['detail preview content fullscreen',idx.includes('detail-full-art')&&idx.includes('detail-content')
-   &&idx.includes('rendered artwork preview')&&idx.includes('raw content / honest status')
-   &&idx.includes('data-detail-view')],
+   &&idx.includes('rendered artwork preview')&&idx.includes('live content from gateway /content')
+   &&idx.includes('ETCHED ON KAT TESTNET')&&idx.includes('INSCRIBED ON KAT TESTNET')
+   &&idx.includes('__katOpenRune')&&idx.includes('__katOpenInsc')
+   &&idx.includes('image/svg+xml')&&idx.includes('data-detail-view')],
  ['detail safe dom no innerhtml',(()=>{const d=idx.slice(idx.indexOf('BEGIN GENERATED INSCRIPTION RUNE DETAIL JS'));
    return d.includes('createElement')&&d.includes('textContent')&&!d.includes('innerHTML');})()],
  ['security csp lockdown',/connect-src 'self'(?: https:\/\/[a-z0-9.-]+(?::\d+)?)?;/.test(idx)&&!/connect-src 'self' https:(?:\s|;)/.test(idx)&&idx.includes("object-src 'none'")&&idx.includes("form-action 'self'")&&idx.includes('frame-src https://gateway.8ie8ieengine.xyz;')&&!idx.includes('allow-same-origin')&&idx.includes("base-uri 'none'")],
