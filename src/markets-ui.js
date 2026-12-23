@@ -71,8 +71,24 @@ function nonce(){var b=new Uint8Array(16);crypto.getRandomValues(b);
 return Array.prototype.map.call(b,function(x){return x.toString(16).padStart(2,"0");}).join("");}
 function isUtxo(u){return u&&/^[0-9a-f]{64}$/.test(u.txid||"")&&Number.isInteger(u.vout)&&u.vout>=0
 &&Number.isSafeInteger(u.valueSat)&&u.valueSat>0;}
-function spendable(u){return isUtxo(u)&&!u.protected&&u.spendable!==false
-&&(!u.coinbase||(u.confirmations||0)>100);}
+/* Same protected predicate as src/coin-select.js
+   katUtxoProtected (markets-ui is embedded standalone, so it
+   carries the identical check): inscription/rune/.kat-domain/
+   locked/unclassified/spendable===false/immature coinbase
+   never selected; resulting depth (input depth+1) <=20. */
+function nonEmpty(v){return Array.isArray(v)?v.length>0:
+v&&typeof v==="object"?Object.keys(v).length>0:!!v;}
+function utxoDepth(u){var d=null;
+["ancestorCount","descendantCount","chainDepth"].forEach(function(k){
+var v=Number(u&&u[k]);if(isFinite(v)&&v>=0)d=d===null?v:Math.max(d,v);});
+if(d!==null)return Math.floor(d);
+return u&&(u.confirmations||0)>0?0:1;}
+function spendable(u){return isUtxo(u)&&!u.protected&&!u.inscribed
+&&!u.locked&&!u.domain&&!u.isDomain&&!u.katDomain&&!u.unclassified
+&&u.classification!=="unclassified"&&u.spendable!==false
+&&!nonEmpty(u.inscriptions)&&!nonEmpty(u.inscriptionIds)
+&&!nonEmpty(u.runeBalances)&&!nonEmpty(u.runes)&&!nonEmpty(u.balances)
+&&(!u.coinbase||(u.confirmations||0)>100)&&utxoDepth(u)+1<=20;}
 function addressView(addr){return getJson("/address/"+encodeURIComponent(addr));}
 /* Resolve the seller's asset UTXO from the gateway indexer:
  * inscription location + owning UTXO value, or the single rune
@@ -154,10 +170,11 @@ var wit=2;inputs.forEach(function(i){wit+=1+1+64+(i.sighashType?1:0);});
 return Math.ceil((nonWit*4+wit)/4);}
 /* Buyer coin selection: smallest spendable UTXO >=330 sat as
  * the dummy (its sats return inside the asset output), then
- * largest-first payment inputs until price+fee+network fee is
- * covered with >=330 change, or exactly covered with no
- * change. Protected (inscription/rune) and immature coinbase
- * UTXOs are never selected. */
+ * payment inputs (confirmed/lowest-depth first, then largest)
+ * until price+fee+network fee is covered with >=330 change,
+ * or exactly covered with no change. Protected (inscription/
+ * rune/.kat domain/locked), immature coinbase, and too-deep
+ * (resulting depth >20) UTXOs are never selected. */
 function buildBuyParams(l,buyer,utxos,feeRate){
 var asset=assetFromListing(l);
 if(!Number.isSafeInteger(l.priceSat)||l.priceSat<MIN_PRICE_SAT)
@@ -169,11 +186,11 @@ var f=feeSat(l.priceSat);
 if(Number.isSafeInteger(l.feeSat)&&l.feeSat!==f)
 throw new Error("Listing feeSat "+l.feeSat+" != ceil(1.5% price) "+f+" — buy refused, nothing signed.");
 var pool=(utxos||[]).filter(spendable)
-.sort(function(a,b){return a.valueSat-b.valueSat;});
+.sort(function(a,b){return utxoDepth(a)-utxoDepth(b)||a.valueSat-b.valueSat;});
 var dummy=null,payPool=[];
 pool.forEach(function(u){if(!dummy&&u.valueSat>=DUST)dummy=u;else payPool.push(u);});
 if(!dummy)throw new Error("No spendable dummy UTXO >=330 sat in your wallet (protected/immature excluded). Nothing signed.");
-payPool.sort(function(a,b){return b.valueSat-a.valueSat;});
+payPool.sort(function(a,b){return utxoDepth(a)-utxoDepth(b)||b.valueSat-a.valueSat;});
 var tail=asset.kind==="rune"
 ?[{role:"opreturn",amountSat:0,dataHex:runestoneHex(asset.runeId,asset.runeAmount)}]:[];
 var baseOutputs=[
@@ -326,6 +343,7 @@ var note=el("kmkt-gap");if(note)note.textContent=
 "List/buy/delist sign through your KATORDINALS extension, desktop wallet, or built-in web wallet (testnet only) with approval showing asset, seller-set price and 1.5% buyer fee. Listing views never carry the seller signature; the gateway reveals it to the buyer at buy time only while the listing is active. "+BEARER_WARNING+" Listing expiry is gateway policy, not consensus.";
 load();}
 window.__katMarkets={feeSat:feeSat,breakdown:breakdown,load:load,
+spendable:spendable,utxoDepth:utxoDepth,
 marketSigner:marketSigner,account:account,buildListParams:buildListParams,
 buildBuyParams:buildBuyParams,buildCancelParams:buildCancelParams,
 revealListing:revealListing,BEARER_WARNING:BEARER_WARNING,
