@@ -3378,15 +3378,13 @@ btn.disabled=total!=null&&shown>=total;btn.textContent=btn.disabled?"All inscrip
 get("/status").then(function(st){total=st.inscriptionCount;label();}).catch(label);
 btn.addEventListener("click",function(){btn.disabled=true;btn.textContent="Loading\u2026";
 list.querySelectorAll(".ix-tile").forEach(function(t){var m=(t.title||"").match(/ID ([0-9a-f]{64}i\d+)/);if(m)seen[m[1]]=1;});
-get("/inscriptions?limit=24&offset="+shown).then(function(d){
+get("/inscriptions?limit="+(shown+24)+"&offset="+shown).then(function(d){
 total=d.inscriptionCount!=null?d.inscriptionCount:total;
 var added=0;(d.inscriptions||[]).forEach(function(i){if(added<24&&tile(i))added++;});
-if(added){shown+=added;label();return;}
-var use=function(all){var n=0;all.slice(shown,shown+24).forEach(function(i){if(tile(i))n++;});
-shown+=n;if(!n&&total!=null)shown=total;label();};
-if(cache)use(cache);
-else get("/inscriptions").then(function(d2){cache=d2.inscriptions||[];
-total=d2.inscriptionCount!=null?d2.inscriptionCount:total;use(cache);});
+shown+=added;label();
+if(!added&&total!=null&&shown<total){
+btn.disabled=false;btn.textContent="Show more inscriptions";
+lab.textContent="Showing "+shown+" of "+total+" · gateway page cap reached — retry after pagination deploy.";}
 }).catch(function(){btn.disabled=false;btn.textContent="Show more inscriptions";
 lab.textContent="Gateway unreachable \u2014 try again.";});});
 new MutationObserver(function(){var n=list.querySelectorAll(".ix-tile").length;
