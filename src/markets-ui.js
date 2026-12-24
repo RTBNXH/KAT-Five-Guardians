@@ -234,16 +234,29 @@ var mkFilter="all",mkListings=[];
 function shortAddr(a){a=String(a||"UNKNOWN");return a.length>20?a.slice(0,12)+"…"+a.slice(-6):a;}
 function linkBtn(label,href){var a=document.createElement("a");a.className="btn";
 a.textContent=label;a.href=href;a.target="_blank";a.rel="noopener noreferrer";return a;}
+function absGw(u,g){if(typeof u!=="string"||!u)return null;
+ if(u.charAt(0)==="/")return g+u;
+ try{var x=new URL(u);return x.origin===new URL(g).origin?u:null;}
+ catch(e){return null;}}
 function fillArt(art,title,l){
  var g=gateway();if(!g){art.textContent="Preview UNKNOWN — no gateway configured.";return;}
+ var joinedPv=absGw(l.previewUrl,g),joinedCt=l.contentType||null,
+  joinedCu=absGw(l.contentUrl,g);
  function fail(){art.textContent="Preview UNKNOWN — gateway did not serve asset metadata. Nothing invented.";}
  if(l.assetType==="inscription"&&/^[0-9a-f]{64}i\d{1,6}$/.test(l.assetId||"")){
+  if(joinedPv&&joinedCt&&window.__katPreview){
+   var fn=window.__katPreview.node({ct:joinedCt,url:joinedCu||g+"/content/"+l.assetId,
+    preview:joinedPv,thumb:true,name:"Inscription "+String(l.assetId).slice(0,12)});
+   if(fn){art.textContent="";art.appendChild(fn);
+    title.textContent="Inscription "+(l.inscriptionNumber!=null?"#"+l.inscriptionNumber:String(l.assetId).slice(0,12)+"…")
+     +" · "+joinedCt;return;}}
   getJson("/inscription/"+encodeURIComponent(l.assetId)).then(function(d){
    var i=(d&&d.inscription)||d||{};
-   title.textContent="Inscription #"+(i.number!=null?i.number:"UNKNOWN")+" · "+String(i.contentType||"type UNKNOWN")
+   var ct=joinedCt||i.contentType;
+   title.textContent="Inscription #"+(i.number!=null?i.number:(l.inscriptionNumber!=null?l.inscriptionNumber:"UNKNOWN"))+" · "+String(ct||"type UNKNOWN")
     +(i.size!=null?" · "+i.size+" B":"")+" · "+String(l.assetId).slice(0,12)+"…";
-   var n=window.__katPreview?window.__katPreview.node({ct:i.contentType,
-    url:g+"/content/"+l.assetId,preview:g+"/preview/"+l.assetId,thumb:true,
+   var n=window.__katPreview?window.__katPreview.node({ct:ct,
+    url:joinedCu||g+"/content/"+l.assetId,preview:joinedPv||g+"/preview/"+l.assetId,thumb:true,
     name:"Inscription #"+(i.number!=null?i.number:"")}):null;
    art.textContent="";if(n)art.appendChild(n);
    else art.textContent="Preview UNKNOWN — unsupported content type "+String(i.contentType||"unknown")+". Open Content / Raw.";

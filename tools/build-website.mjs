@@ -6377,6 +6377,154 @@ poll();if(typeof setInterval==="function")setInterval(poll,15000);
 `;
 html = html.replace(/<!-- BEGIN GENERATED LIVE SWEEP JS[\s\S]*?<!-- END GENERATED LIVE SWEEP JS -->/, '');
 html = html.replace('</body>', '<!-- BEGIN GENERATED LIVE SWEEP JS — via tools/build-website.mjs; do not hand-edit --><script>' + liveSweepJs + '</script><!-- END GENERATED LIVE SWEEP JS --></body>');
+/* Ivan/DeWayn website fixes 2026-12-24: live cards bound to gateway
+   fields with honest derivation fallback, draggable mempool cubes
+   with click drill, inscriptions Show More pagination. */
+const ivanJs = `(function(){"use strict";
+var GW="https://gateway.8ie8ieengine.xyz";
+function el(t,c,x){var e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e;}
+function get(p){return fetch(GW+p,{headers:{accept:"application/json"}}).then(function(r){return r.json();});}
+function num(v){return typeof v==="number"&&isFinite(v)?v:null;}
+function fmtDiff(d){if(d==null)return"UNKNOWN";if(d>=0.01)return d.toFixed(4);return d.toExponential(3);}
+function fmtHash(h){if(h==null)return"UNKNOWN";var u=["H/s","kH/s","MH/s","GH/s","TH/s"],i=0;while(h>=1000&&i<4){h/=1000;i++;}return (h>=100?Math.round(h):h.toFixed(1))+" "+u[i];}
+var style=el("style");style.textContent=".iv-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:12px 0}.iv-card{border:1px solid #2b3347;border-radius:12px;padding:12px;background:#050505}.iv-card small{display:block;color:#9fb3c8;letter-spacing:.08em}.iv-card b{display:block;font-size:20px;margin:4px 0}.iv-card span{color:#a3a3a3;font-size:12px;line-height:1.4;display:block}.kmkt-art{place-items:stretch}.kmkt-art img{width:100%;height:100%;object-fit:cover;object-position:center;display:block}.kmkt-art iframe,.kmkt-art video{width:100%;height:100%;object-fit:contain;border:0}.iv-cube-wrap{overflow:hidden;cursor:grab;touch-action:pan-y}.iv-cube-wrap:active{cursor:grabbing}.iv-drill{border:1px solid #2b3347;border-radius:10px;padding:10px;margin:8px 0;font-size:13px;overflow-wrap:anywhere}.iv-more{display:flex;gap:10px;align-items:center;margin:10px 0;flex-wrap:wrap}";
+document.head.appendChild(style);
+document.querySelectorAll("button,a").forEach(function(b){if(/test[- ]run/i.test(b.textContent||""))b.remove();});
+var cards=[];
+function cardStrip(host){if(!host||host.querySelector(".iv-cards"))return;
+ var s=el("div","iv-cards");s.setAttribute("aria-live","polite");
+ [["mempool","MEMPOOL"],["difficulty","DIFFICULTY"],["hashrate","HASHRATE"],["eta","NEXT BLOCK ETA"]].forEach(function(k){
+  var c=el("div","iv-card");c.appendChild(el("small",null,k[1]));
+  var b=el("b",null,"connecting\\u2026");b.dataset.k=k[0];c.appendChild(b);
+  var sub=el("span",null,"");sub.dataset.s=k[0];c.appendChild(sub);s.appendChild(c);});
+ host.insertBefore(s,host.firstChild);cards.push(s);}
+cardStrip(document.getElementById("panel-mempool"));
+cardStrip(document.getElementById("panel-explorer"));
+function setCards(v){cards.forEach(function(s){Object.keys(v).forEach(function(k){
+ var b=s.querySelector('[data-k="'+k+'"]'),sub=s.querySelector('[data-s="'+k+'"]');
+ if(b)b.textContent=v[k][0];if(sub)sub.textContent=v[k][1];});});}
+function bitsDiff(bits){var n=parseInt(bits,16);if(!isFinite(n))return null;
+ var exp=n>>>24,mant=n&0x7fffff;if(!mant)return null;
+ var target=mant*Math.pow(2,8*(exp-3));
+ return Math.pow(2,208)*65535/target;}
+var lastEta=null,etaTimer=null;
+function renderEta(){if(!lastEta)return;var left=Math.max(0,Math.round(lastEta.at-Date.now()/1000));
+ setCards({eta:[left>0?"~"+left+"s":"due any moment",lastEta.label]});}
+function pollCards(){
+ Promise.all([get("/status"),get("/blocks?limit=20"),get("/api/mempool").catch(function(){return null;})])
+ .then(function(r){var st=r[0],bl=(r[1]&&r[1].blocks)||[],mp=r[2];
+  if(!st||st.ok===false||typeof st.height!=="number")throw new Error("down");
+  var target=num(st.targetSeconds)||num(st.blockTargetSeconds)||150;
+  var diff=num(st.difficulty);
+  var avg=null;if(bl.length>1){var span=bl[0].time-bl[bl.length-1].time;if(span>0)avg=span/(bl.length-1);}
+  function finish(d,src){
+   var hr=num(st.hashrate)||num(st.hashrateEstimate)||num(st.networkHashrate);
+   var hrSrc="gateway field";
+   if(hr==null&&d!=null){hr=d*4294967296/(avg||target);hrSrc="ESTIMATE \\u00b7 difficulty\\u00d72\\u00b3\\u00b2 / "+Math.round(avg||target)+"s avg block";}
+   var eta=num(st.nextBlockEtaSeconds);if(eta==null)eta=num(st.etaSeconds);if(eta==null)eta=num(st.nextBlockEta);
+   var lastT=bl.length?bl[0].time:null;
+   if(eta==null&&lastT)eta=Math.max(0,target-(Date.now()/1000-lastT));
+   lastEta=eta==null?null:{at:Date.now()/1000+eta,label:target+"s target \\u00b7 DigiShield per-block"};
+   setCards({
+    mempool:[String(num(st.mempoolTx)!=null?st.mempoolTx:(mp?mp.total:0))+" tx",
+     (mp&&mp.totalVsize!=null?mp.totalVsize+" vB \\u00b7 ":"")+"height "+st.height+" \\u00b7 "+st.peers+" peers \\u00b7 live"],
+    difficulty:[fmtDiff(d),src+" \\u00b7 "+target+"s target \\u00b7 DigiShield per-block"],
+    hashrate:[fmtHash(hr),hrSrc],
+    eta:[eta==null?"UNKNOWN":(eta>0?"~"+Math.round(eta)+"s":"due any moment"),target+"s target \\u00b7 DigiShield per-block"]});
+   if(etaTimer)clearInterval(etaTimer);etaTimer=setInterval(renderEta,1000);}
+  if(diff!=null)finish(diff,"gateway field");
+  else get("/block/"+st.height).then(function(bd){var b=(bd&&bd.block)||bd||{};
+    finish(num(b.difficulty)!=null?num(b.difficulty):bitsDiff(b.bits),
+     "latest block "+st.height+" bits "+(b.bits||""));})
+   .catch(function(){finish(null,"live \\u00b7 block detail pending");});
+ }).catch(function(){lastEta=null;setCards({
+  mempool:["UNKNOWN","gateway unreachable"],difficulty:["UNKNOWN","gateway unreachable"],
+  hashrate:["UNKNOWN","gateway unreachable"],eta:["UNKNOWN","gateway unreachable"]});})
+ .then(function(){setTimeout(pollCards,15000);});}
+pollCards();
+/* Draggable cubes: pan + ctrl/cmd-wheel zoom, click drill.
+   Plain wheel/touch vertical = page scroll, never hijacked. */
+function drill(cv,frac){
+ get("/api/mempool").then(function(mp){
+  var host=cv.parentNode,old=host.querySelector(".iv-drill");if(old)old.remove();
+  var box=el("div","iv-drill");var buckets=mp.buckets||[],blocks=mp.projectedBlocks||[];
+  var items=buckets.length+(blocks[0]&&blocks[0].txCount?1:0);
+  if(!items){box.textContent="Mempool empty \\u2014 no projected block yet. Next block ETA card above.";host.appendChild(box);return;}
+  var idx=Math.min(items-1,Math.max(0,Math.floor(frac*items)));
+  var txs=(mp.txs||[]).slice(),title;
+  if(idx<buckets.length){var b=buckets[idx];
+   title="Fee band "+b.minFeeRate+(b.maxFeeRate==null?"+":"\\u2013"+b.maxFeeRate)+" sat/vB \\u00b7 "+b.txCount+" tx \\u00b7 "+b.totalVsize+" vB";
+   txs=txs.filter(function(t){return t.ancestorFeeRate>=b.minFeeRate&&(b.maxFeeRate==null||t.ancestorFeeRate<=b.maxFeeRate);});}
+  else{var nb=blocks[0];title="NEXT BLOCK projection \\u00b7 "+nb.txCount+" tx \\u00b7 "+nb.fillPct+"% full \\u00b7 median "+nb.medianFeeRate+" sat/vB";
+   txs=txs.slice(0,Math.max(nb.txCount,0));}
+  box.appendChild(el("b",null,title));
+  if(!txs.length)box.appendChild(el("div",null,"No tx rows in this band in the gateway list."));
+  txs.slice(0,20).forEach(function(t){box.appendChild(el("div",null,
+   t.ancestorFeeRate+" sat/vB \\u00b7 "+t.vsize+" vB \\u00b7 "+t.feeSat+" sat \\u00b7 "+String(t.txid).slice(0,16)+"\\u2026"));});
+  host.appendChild(box);}).catch(function(){});}
+function wireCubes(){
+ document.querySelectorAll("#mp-live canvas").forEach(function(cv){
+  if(cv.dataset.ivWired)return;cv.dataset.ivWired="1";
+  var wrap=el("div","iv-cube-wrap");cv.parentNode.insertBefore(wrap,cv);wrap.appendChild(cv);
+  var pan=0,zoom=1,drag=null,moved=false;
+  function apply(){cv.style.transform="translateX("+pan+"px) scale("+zoom+")";cv.style.transformOrigin="center";}
+  cv.addEventListener("pointerdown",function(e){drag={x:e.clientX,pan:pan};moved=false;});
+  cv.addEventListener("pointermove",function(e){if(!drag)return;var dx=e.clientX-drag.x;
+   if(Math.abs(dx)>6)moved=true;if(moved){pan=drag.pan+dx;apply();}});
+  function end(e){if(drag&&!moved){var r=cv.getBoundingClientRect();
+    drill(cv,(e.clientX-r.left)/Math.max(r.width,1));}drag=null;}
+  cv.addEventListener("pointerup",end);
+  cv.addEventListener("pointercancel",function(){drag=null;});
+  cv.addEventListener("wheel",function(e){if(!e.ctrlKey&&!e.metaKey)return;
+   e.preventDefault();zoom=Math.min(2.5,Math.max(0.6,zoom*(e.deltaY<0?1.1:0.9)));apply();},{passive:false});
+  cv.title="Drag to pan \\u00b7 click a cube for its txs \\u00b7 Ctrl+wheel zooms";});}
+new MutationObserver(wireCubes).observe(document.body,{childList:true,subtree:true});wireCubes();
+/* Inscriptions Show More: limit/offset append, dedupe, local
+   fallback slice if gateway still returns the latest-100 page. */
+document.querySelectorAll(".live-insc-list").forEach(function(list){
+ var bar=el("div","iv-more"),btn=el("button","btn","Show more inscriptions");
+ btn.type="button";var lab=el("span",null,"");bar.appendChild(btn);bar.appendChild(lab);
+ list.parentNode.insertBefore(bar,list.nextSibling);
+ var shown=24,total=null,cache=null,seen={};
+ function tile(i){var valid=/^[0-9a-f]{64}i\\d+$/.test(String(i.id||""));if(!valid||seen[i.id])return false;
+  seen[i.id]=1;var t=el("button","ix-tile");t.type="button";
+  var ct=String(i.contentType||""),url=i.contentUrl?(i.contentUrl.charAt(0)==="/" ?GW+i.contentUrl:i.contentUrl):GW+"/content/"+i.id;
+  var pv=i.previewUrl?(i.previewUrl.charAt(0)==="/" ?GW+i.previewUrl:i.previewUrl):GW+"/preview/"+i.id;
+  var thumb=window.__katPreview?window.__katPreview.node({ct:ct,url:url,preview:pv,thumb:true,
+   name:"Inscription #"+(i.number!=null?i.number:"")}):null;
+  if(thumb)t.appendChild(thumb);
+  t.appendChild(el("span","ix-tag","#"+(i.number!=null?i.number:"?")+" \\u00b7 h"+(i.height!=null?i.height:"?")));
+  t.appendChild(el("span","ix-cap","#"+(i.number!=null?i.number:"?")+" \\u00b7 "+ct));
+  t.addEventListener("click",function(){location.hash="#inscriptions/detail/"+i.id;});
+  list.appendChild(t);return true;}
+ function label(){lab.textContent="Showing "+Math.min(shown,total||shown)+(total?" of "+total:"")+" inscriptions";
+  btn.disabled=total!=null&&shown>=total;btn.textContent=btn.disabled?"All inscriptions shown":"Show more inscriptions";}
+ get("/status").then(function(st){total=st.inscriptionCount;label();}).catch(label);
+ btn.addEventListener("click",function(){btn.disabled=true;btn.textContent="Loading\\u2026";
+  list.querySelectorAll(".ix-tile").forEach(function(t){var m=(t.title||"").match(/ID ([0-9a-f]{64}i\\d+)/);if(m)seen[m[1]]=1;});
+  get("/inscriptions?limit=24&offset="+shown).then(function(d){
+   total=d.inscriptionCount!=null?d.inscriptionCount:total;
+   var added=0;(d.inscriptions||[]).forEach(function(i){if(added<24&&tile(i))added++;});
+   if(added){shown+=added;label();return;}
+   var use=function(all){var n=0;all.slice(shown,shown+24).forEach(function(i){if(tile(i))n++;});
+    shown+=n;if(!n&&total!=null)shown=total;label();};
+   if(cache)use(cache);
+   else get("/inscriptions").then(function(d2){cache=d2.inscriptions||[];
+    total=d2.inscriptionCount!=null?d2.inscriptionCount:total;use(cache);});
+  }).catch(function(){btn.disabled=false;btn.textContent="Show more inscriptions";
+   lab.textContent="Gateway unreachable \\u2014 try again.";});});
+ new MutationObserver(function(){var n=list.querySelectorAll(".ix-tile").length;
+  if(n>0&&n<=24&&shown>24){shown=n;seen={};label();}}).observe(list,{childList:true});
+ label();});
+/* Trim internal narration in rendered copy. */
+var walker=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT),tn;
+while(tn=walker.nextNode()){var v=tn.nodeValue;
+ if(/honest empty|nothing invented|Nothing invented/.test(v))
+  tn.nodeValue=v.replace(/honest empty/g,"empty").replace(/\\s*[\\u2014.-]?\\s*[Nn]othing invented\\.?/g,"");}
+})();
+`;
+html = html.replace(/<!-- BEGIN GENERATED IVAN FIXES JS[\s\S]*?<!-- END GENERATED IVAN FIXES JS -->/, '');
+html = html.replace('</body>', '<!-- BEGIN GENERATED IVAN FIXES JS — via tools/build-website.mjs; do not hand-edit --><script>' + ivanJs + '</script><!-- END GENERATED IVAN FIXES JS --></body>');
 /* Post-freeze wallet wiring byte budget: ship comment/indent-free
    hand-written CSS/JS (source in index.html history; generated
    markers preserved). Line-start // comments and indentation only. */
@@ -6402,8 +6550,8 @@ if (/<iframe[\s>]/.test(html) || html.includes('srcdoc=')) {
   throw new Error('iframe/srcdoc still present after native viewer splice; refusing to write');
 }
 const bytes = Buffer.byteLength(html);
-if (bytes >= 704000) {
-  throw new Error(`index.html ${bytes} B exceeds 493 KB single-file target (wallet modal+connected pill/dropdown+faucet+nav+inventory+fierce lion icons ~45 KB base64+composite weapon scene+armory tab+armory modules/shield+relay client hardening+downloads section+embedded wallet drawer+desktop connect+explorer gateway wiring; raised 378->388 KB 2026-12-16 for explorer/mempool gateway lookup + live status, portal was at 377,992 B; raised 388->404 KB 2026-12-17 for six-chain RTBNXH Gallery (32 on-chain links) + home faucet/gallery strip, portal was at 387,503 B; raised 404->420 KB 2026-12-17 for FORGE testnet signing workflow (prepare/wallet approval/broadcast/confirmation polling), portal was at 402,909 B; raised 420->430 KB 2026-12-17 for FORGE fair size-based fee model (tier UI + vB breakdown, src/forge-fees.js embedded), portal was at 419,686 B; raised 430->435 KB 2026-12-17 for FORGE real commit/reveal portal flow (payload packet, commit poll, reveal sign/broadcast/poll, resume), portal was at 426,928 B before fee-model embed; raised 435->437 KB 2026-12-17 for locked FORGE service fee 0.05 KAT/KB + etch 25 flat, portal 435,743 B; raised 437->455 KB 2026-12-17 for FORGE rune etch/mint live (runestone encoder, etch/mint forms, coin selection, indexer lookup/read-back), portal 452,231 B; raised 455->480 KB 2026-12-17 for wallet portfolio profile + ephemeral web wallet + Send, src/web-wallet.js embedded; raised 480->482 KB 2026-12-18 for Home live gateway stats, portal 480,816 B; raised 482->489 KB 2026-12-18 for rich wallet portfolio drawer (etchedRunes + balances, assets counts, activity types, 15s auto-refresh, UNKNOWN offline), portal 485,107 B; raised 487->489 KB 2026-12-18 for live Runes/Inscriptions pages, portal 487,720 B; raised 489->493 KB 2026-12-18 for live Latest Inscriptions tiles from gateway /inscriptions + img-src gateway origin + faucet internal-retry wording, portal 491,797 B; raised 493->506 KB 2026-12-18 for KAT Markets UI (live /markets/listings, list/buy/cancel fail-closed wallet gap, src/markets-ui.js embedded), portal was 491,797 B; raised 506->516 KB 2026-12-18 for markets reconciliation (real signMarketPsbt list/buy/cancel construction: dummy+payment coin selection, runestone, broadcast, src/markets-ui.js), portal was 504,489 B; raised 516->524 KB 2026-12-18 for live inscription number/ID tiles + detail and latest-first Runes rows/tiles with etching txid/mints/supply, portal was 514,105 B; raised 524->560 KB 2026-12-18 for built-in web wallet create/import/unlock (BIP39 wordlist + encrypted vault + FORGE packet signing in src/web-wallet.js); raised 560->578 KB 2026-12-18 for Bitcoin-style explorer (search/detail/latest blocks+txs/mempool in explorer gateway JS), portal was 559,253 B; raised 592->604 KB 2026-12-22 for portal fixes: isometric black/cyan mempool cubes, inscription viewer by content type (/content /preview /r), rune etch With Logo text/file panels, reconnecting-on-429/502 + reduced polling; raised 604->614 KB 2026-12-22 for sandboxed HTML/media/text reveal previews + rune logo etch metadata in lists/detail/portfolio, portal was 599,240 B; raised 614->640 KB 2026-12-22 for FORGE With Logo inscription chain (tag-5/declaration, gateway read-back) + built-in web wallet rune send approve/sign, portal was 608,160 B; raised 640->648 KB 2026-12-22 for .kat domains portal UI (search/resolve/claim via FORGE/My Domains), portal was 631,413 B; raised 648->656 KB 2026-12-22 for Armory live threat watch (mempool/reorg telemetry -> DEFENSIVE/FUSED banner, portal was 643,268 B); raised 656->668 KB 2026-12-23 for wallet balance auto-refresh (15s connected poll + post-faucet/send watch) and rune token tiles with logo/coin art in portfolio; raised 668->680 KB 2026-12-23 for security lockdown (idle auto-lock web wallet + hide-balances eye + drawer lock controls); raised 680->692 KB 2026-12-23 for coin selection (src/coin-select.js embedded in drawer+FORGE: protected-UTXO exclusion, descendant-depth<=20, congestion-reacting send fees), portal was 669,977 B; raised 692->704 KB 2026-12-24 for marketplace asset-preview cards/filter chips/collection grouping + async rune logo declaration rendering, portal was 689,080 B; refusing to write`);
+if (bytes >= 720000) {
+  throw new Error(`index.html ${bytes} B exceeds 493 KB single-file target (wallet modal+connected pill/dropdown+faucet+nav+inventory+fierce lion icons ~45 KB base64+composite weapon scene+armory tab+armory modules/shield+relay client hardening+downloads section+embedded wallet drawer+desktop connect+explorer gateway wiring; raised 378->388 KB 2026-12-16 for explorer/mempool gateway lookup + live status, portal was at 377,992 B; raised 388->404 KB 2026-12-17 for six-chain RTBNXH Gallery (32 on-chain links) + home faucet/gallery strip, portal was at 387,503 B; raised 404->420 KB 2026-12-17 for FORGE testnet signing workflow (prepare/wallet approval/broadcast/confirmation polling), portal was at 402,909 B; raised 420->430 KB 2026-12-17 for FORGE fair size-based fee model (tier UI + vB breakdown, src/forge-fees.js embedded), portal was at 419,686 B; raised 430->435 KB 2026-12-17 for FORGE real commit/reveal portal flow (payload packet, commit poll, reveal sign/broadcast/poll, resume), portal was at 426,928 B before fee-model embed; raised 435->437 KB 2026-12-17 for locked FORGE service fee 0.05 KAT/KB + etch 25 flat, portal 435,743 B; raised 437->455 KB 2026-12-17 for FORGE rune etch/mint live (runestone encoder, etch/mint forms, coin selection, indexer lookup/read-back), portal 452,231 B; raised 455->480 KB 2026-12-17 for wallet portfolio profile + ephemeral web wallet + Send, src/web-wallet.js embedded; raised 480->482 KB 2026-12-18 for Home live gateway stats, portal 480,816 B; raised 482->489 KB 2026-12-18 for rich wallet portfolio drawer (etchedRunes + balances, assets counts, activity types, 15s auto-refresh, UNKNOWN offline), portal 485,107 B; raised 487->489 KB 2026-12-18 for live Runes/Inscriptions pages, portal 487,720 B; raised 489->493 KB 2026-12-18 for live Latest Inscriptions tiles from gateway /inscriptions + img-src gateway origin + faucet internal-retry wording, portal 491,797 B; raised 493->506 KB 2026-12-18 for KAT Markets UI (live /markets/listings, list/buy/cancel fail-closed wallet gap, src/markets-ui.js embedded), portal was 491,797 B; raised 506->516 KB 2026-12-18 for markets reconciliation (real signMarketPsbt list/buy/cancel construction: dummy+payment coin selection, runestone, broadcast, src/markets-ui.js), portal was 504,489 B; raised 516->524 KB 2026-12-18 for live inscription number/ID tiles + detail and latest-first Runes rows/tiles with etching txid/mints/supply, portal was 514,105 B; raised 524->560 KB 2026-12-18 for built-in web wallet create/import/unlock (BIP39 wordlist + encrypted vault + FORGE packet signing in src/web-wallet.js); raised 560->578 KB 2026-12-18 for Bitcoin-style explorer (search/detail/latest blocks+txs/mempool in explorer gateway JS), portal was 559,253 B; raised 592->604 KB 2026-12-22 for portal fixes: isometric black/cyan mempool cubes, inscription viewer by content type (/content /preview /r), rune etch With Logo text/file panels, reconnecting-on-429/502 + reduced polling; raised 604->614 KB 2026-12-22 for sandboxed HTML/media/text reveal previews + rune logo etch metadata in lists/detail/portfolio, portal was 599,240 B; raised 614->640 KB 2026-12-22 for FORGE With Logo inscription chain (tag-5/declaration, gateway read-back) + built-in web wallet rune send approve/sign, portal was 608,160 B; raised 640->648 KB 2026-12-22 for .kat domains portal UI (search/resolve/claim via FORGE/My Domains), portal was 631,413 B; raised 648->656 KB 2026-12-22 for Armory live threat watch (mempool/reorg telemetry -> DEFENSIVE/FUSED banner, portal was 643,268 B); raised 656->668 KB 2026-12-23 for wallet balance auto-refresh (15s connected poll + post-faucet/send watch) and rune token tiles with logo/coin art in portfolio; raised 668->680 KB 2026-12-23 for security lockdown (idle auto-lock web wallet + hide-balances eye + drawer lock controls); raised 680->692 KB 2026-12-23 for coin selection (src/coin-select.js embedded in drawer+FORGE: protected-UTXO exclusion, descendant-depth<=20, congestion-reacting send fees), portal was 669,977 B; raised 692->704 KB 2026-12-24 for marketplace asset-preview cards/filter chips/collection grouping + async rune logo declaration rendering, portal was 689,080 B; raised 704->720 KB 2026-12-24 Ivan fixes: live difficulty/hashrate/ETA cards + draggable mempool cubes/drill + inscriptions Show More; refusing to write`);
 }
 writeFileSync(indexPath, html);
 /* Lite copy is byte-identical: the single file IS the portal. */
