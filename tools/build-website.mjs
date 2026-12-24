@@ -1046,27 +1046,37 @@ function kind(ct){ct=String(ct||"").split(";")[0].trim().toLowerCase();
  return"other";}
 function node(o){o=o||{};var k=kind(o.ct),url=safe(o.url),prev=safe(o.preview);
  var ct0=String(o.ct||"").split(";")[0].trim().toLowerCase();
- if(k==="html"||ct0==="image/svg+xml"){var src=prev||url;if(!src)return null;
+ if(k==="html"||ct0==="image/svg+xml"){if(!url&&!prev)return null;
   var f=document.createElement("iframe");
   f.setAttribute("sandbox","allow-scripts");
   f.setAttribute("referrerpolicy","no-referrer");
-  f.loading="lazy";f.title=(o.name||"Inscription")+" \\u2014 sandboxed HTML preview";
-  f.style.cssText="width:100%;height:100%;min-height:"+(o.thumb?"120px":"320px")+";border:0;background:#000;display:block"+(o.thumb?";pointer-events:none":"");
-  f.src=src;return f;}
+  f.loading="lazy";f.title=(o.name||"Inscription")+" \\u2014 sandboxed preview";
+  f.style.cssText=o.thumb?"width:200%;height:200%;min-height:240px;transform:scale(.5);transform-origin:0 0;pointer-events:none;border:0;background:#000;display:block"
+   :"width:100%;height:100%;min-height:320px;border:0;background:#000;display:block";
+  if(url)fetch(url,{credentials:"omit",referrerPolicy:"no-referrer"})
+   .then(function(r){if(!r.ok)throw new Error(r.status);return r.text();})
+   .then(function(t){if(t.length>262144)throw new Error("big");
+    f.src=URL.createObjectURL(new Blob([t],{type:ct0}));})
+   .catch(function(){f.src=prev||url;});
+  else f.src=prev;
+  return f;}
  if(!url)return null;
  if(k==="image"){var im=document.createElement("img");im.src=url;
   im.alt=o.name||"Inscription content";im.loading="lazy";
-  im.style.cssText="width:100%;height:100%;object-fit:contain+";display:block";return im;}
+  im.style.cssText="width:100%;height:100%;object-fit:contain;display:block";return im;}
  if(k==="audio"||k==="video"){var m=document.createElement(k);m.src=url;
   m.controls=!o.thumb;m.preload="metadata";if(k==="video")m.playsInline=true;
   if(o.thumb){m.muted=true;m.style.pointerEvents="none";}
   m.style.cssText="width:100%;height:100%;object-fit:contain;background:#000;display:block";return m;}
  if(k==="text"){var pre=document.createElement("pre");pre.className="detail-content";
-  pre.textContent="Loading inscription content\\u2026";
+  if(o.thumb)pre.style.cssText="position:absolute;inset:0;font-size:9px;line-height:1.45;padding:24px 8px 36px;overflow:hidden;pointer-events:none;-webkit-mask-image:linear-gradient(#000 70%,transparent);mask-image:linear-gradient(#000 70%,transparent)";
+  pre.textContent=o.thumb?"":"Loading inscription content\\u2026";
   fetch(url,{credentials:"omit",referrerPolicy:"no-referrer"})
    .then(function(r){if(!r.ok)throw new Error(r.status);return r.text();})
-   .then(function(t){pre.textContent=t.slice(0,32768)+(t.length>32768?"\\n\\u2026 truncated in viewer; open Content / Raw for all bytes":"");})
-   .catch(function(){pre.textContent="Content UNKNOWN \\u2014 gateway did not serve /content bytes. Nothing invented.";});
+   .then(function(t){if(ct0==="application/json"){try{t=JSON.stringify(JSON.parse(t),null,1);}catch(e){}}
+    var lim=o.thumb?1400:32768;
+    pre.textContent=t.slice(0,lim)+(t.length>lim&&!o.thumb?"\\n\\u2026 truncated in viewer; open Content / Raw for all bytes":"");})
+   .catch(function(){pre.textContent=o.thumb?"content UNKNOWN":"Content UNKNOWN \\u2014 gateway did not serve /content bytes. Nothing invented.";});
   return pre;}
  return null;}
 function normName(n){return String(n||"").toUpperCase().replace(/[\\u2022\\s]/g,"");}
@@ -1109,8 +1119,8 @@ function logoLine(r){var L=runeLogo(r);if(!L)return"";
  bits.push(L.onChain?"logo inscribed on KAT testnet":"logo NOT inscribed yet (prepared locally) \\u2014 finish in FORGE etch+logo with the same file");
  return bits.join(" \\u00b7 ");}
 function logoRows(r){var L=runeLogo(r);
- if(!L)return[["logo","UNKNOWN \\u2014 no logo metadata in indexer record"],
-  ["logo_status","not recorded \\u00b7 nothing invented"]];
+ if(!L)return[["logo","no logo etched \\u2014 coin/symbol shown, nothing invented"],
+  ["logo_status","no logo inscription linked in indexer record"]];
  return[["logo_mode",L.mode||"UNKNOWN"],["logo_text",L.text||"UNKNOWN"],
   ["logo_file",L.fileName||"UNKNOWN"],
   ["logo_content_type",L.contentType||"UNKNOWN"],
@@ -1242,6 +1252,7 @@ function dlRow(dl,label,value){
 function metadataDl(items){
   var dl=el("dl","detail-dl");
   (items||[]).forEach(function(pair){
+    if(/^(preview|content|recursive)(_url|_link|Url|Link)?$/i.test(String(pair[0])))return;
     if(Array.isArray(pair[1]))dlRow(dl,pair[0],metadataDl(pair[1]));
     else dlRow(dl,pair[0],pair[1]);
   });
@@ -4037,6 +4048,33 @@ var rune=field(form,"rune").trim();if(!rune)return Promise.reject(fail("PAYLOAD_
 return Promise.resolve({kind:"rune-mint",params:{rune:rune},
 title:"Mint "+rune});}
 return null;}
+(function(){var tx=document.getElementById("fg-logo-text"),fl=document.getElementById("fg-logo-file");
+if(!tx||!fl||!tx.closest||!fl.closest)return;
+var tp=tx.closest("label"),fp=fl.closest("label"),help=fp.nextElementSibling;
+tx.rows=7;tx.style.cssText="width:100%;min-height:132px;box-sizing:border-box";
+var pv=document.createElement("div");pv.id="fg-logo-preview";
+pv.style.cssText="display:none;height:180px;background:#000;border:1px solid #333;border-radius:12px;overflow:hidden;margin:8px 0;place-items:center";
+fp.parentNode.insertBefore(pv,fp.nextSibling);var objUrl=null;
+function mode(){var r=document.querySelector('input[name="logo"]:checked');return r?r.value:"none";}
+function show(node){pv.textContent="";if(node){pv.appendChild(node);pv.style.display="grid";}else pv.style.display="none";}
+function render(){var m=mode(),v=tx.value.trim();
+ if(m==="text"&&v){if(/^<(svg|!doctype|html)/i.test(v)){
+   var f=document.createElement("iframe");f.setAttribute("sandbox","allow-scripts");
+   f.style.cssText="width:100%;height:100%;border:0;background:#000";
+   f.src=URL.createObjectURL(new Blob([v],{type:/^<svg/i.test(v)?"image/svg+xml":"text/html"}));show(f);}
+  else{var d=document.createElement("div");d.textContent=v.slice(0,280);
+   d.style.cssText="color:#ff5964;font:900 clamp(28px,8vw,56px) system-ui,sans-serif;text-align:center;padding:16px;overflow-wrap:anywhere";show(d);}return;}
+ if(m==="file"&&fl.files&&fl.files[0]){if(objUrl)URL.revokeObjectURL(objUrl);
+  objUrl=URL.createObjectURL(fl.files[0]);
+  var im=document.createElement("img");im.src=objUrl;im.alt="Logo preview";
+  im.style.cssText="width:100%;height:100%;object-fit:contain;display:block";show(im);return;}
+ show(null);}
+function sync(){var m=mode();tp.style.display=m==="text"?"":"none";
+ fp.style.display=m==="file"?"":"none";
+ if(help&&help.classList&&help.classList.contains("fg-help"))
+  help.style.display=m==="none"?"none":"";render();}
+document.querySelectorAll('input[name="logo"]').forEach(function(r){r.addEventListener("change",sync);});
+tx.addEventListener("input",render);fl.addEventListener("change",render);sync();})();
 var panel=document.getElementById?document.getElementById("panel-forge"):null;
 if(panel&&panel.addEventListener)panel.addEventListener("submit",function(e){
 var form=e.target;if(!form||!form.getAttribute)return;
@@ -4436,7 +4474,6 @@ function runeEntry(r){
  return {id:String(r.id||""),kind:"rune",
   contentUrl:lgUrl,contentType:lg?str(lg.contentType):null,
   previewUrl:lgUrl?lgUrl.replace("/content/","/preview/"):null,
-  recursiveUrl:lgUrl?lgUrl.replace("/content/","/r/inscription/"):null,
   name:name+" "+numLabel(n),art:"rune",
   glyph:typeof r.symbol==="string"&&r.symbol?r.symbol:"R",
   status:"ETCHED ON KAT TESTNET \u00b7 height "+num(r.height)+" \u00b7 NOT LISTED \u00b7 NO MARKET \u00b7 no price invented",
@@ -4476,7 +4513,6 @@ function inscEntry(i,url){
   art:"live",glyph:ct==="UNKNOWN"?"?":ct.charAt(0).toUpperCase(),
   img:url&&/^image\\//i.test(ct)?url:null,contentUrl:url||null,contentType:ct,
   previewUrl:url?url.replace("/content/","/preview/"):null,
-  recursiveUrl:url?url.replace("/content/","/r/inscription/"):null,
   status:"INSCRIBED ON KAT TESTNET \u00b7 height "+num(i.height)+" \u00b7 NOT LISTED \u00b7 no price invented",
   parents:[],liveId:val(i.id),
   metadata:[["inscription_number",numLabel(n)],
@@ -4503,7 +4539,6 @@ function inscEntry(i,url){
    "\\ninscription_number: "+numLabel(n)+
    "\\nheight: "+num(i.height)+"\\nowner: "+val(i.owner)+
    "\\ncontent_type: "+ct+
-   (url?"\\ncontent_url: "+url:"")+
    "\\nInscribed on KAT testnet at height "+num(i.height)+
    " (indexer-confirmed). NOT LISTED; no price "+
    "or volume invented."};}
@@ -4565,8 +4600,8 @@ function runeTiles(list,total,state){
    val(r.supply)+" \u00b7 etch tx "+short(val(r.etchingTxid));
   cap.appendChild(s2);
   var ll=window.__katPreview?window.__katPreview.logoLine(r):"";
-  if(ll){var s3=document.createElement("small");s3.textContent=ll;
-   cap.appendChild(s3);}
+  var s3=document.createElement("small");
+  s3.textContent=ll||"no logo etched";cap.appendChild(s3);
   tile.appendChild(cap);grid.appendChild(tile);});
  if(total>24){
   var m=document.createElement("div");m.className="mk-empty";
@@ -4627,7 +4662,10 @@ function renderRunes(rr){
   rank.title="Rune number "+numLabel(n);row.appendChild(rank);
   var item=document.createElement("span");item.className="mk-item";
   var ava=document.createElement("span");ava.className="mk-ava";
-  ava.textContent=typeof r.symbol==="string"&&r.symbol?r.symbol:"K";
+  var rln=window.__katPreview?window.__katPreview.logoNode(r,name,true):null;
+  if(rln){ava.style.cssText="width:46px;height:46px;overflow:hidden;border-radius:10px;background:#000;display:inline-grid;place-items:center;flex:0 0 auto";
+   rln.style.width="100%";rln.style.height="100%";ava.appendChild(rln);}
+  else ava.textContent=typeof r.symbol==="string"&&r.symbol?r.symbol:"K";
   item.appendChild(ava);
   var wrap=document.createElement("span");
   var nm=document.createElement("span");nm.className="mk-name";
@@ -4644,8 +4682,9 @@ function renderRunes(rr){
    (r.terms&&r.terms.mintable?" \u00b7 mintable":"");
   wrap.appendChild(sub2);
   var ll2=window.__katPreview?window.__katPreview.logoLine(r):"";
-  if(ll2){var sub3=document.createElement("span");sub3.className="mk-sub";
-   sub3.style.display="block";sub3.textContent=ll2;wrap.appendChild(sub3);}
+  var sub3=document.createElement("span");sub3.className="mk-sub";
+  sub3.style.display="block";sub3.textContent=ll2||"no logo etched";
+  wrap.appendChild(sub3);
   item.appendChild(wrap);row.appendChild(item);
   var vol=document.createElement("span");vol.className="mk-vol";
   var b=document.createElement("b");b.textContent="NOT LISTED";
@@ -4697,7 +4736,7 @@ function renderInscTiles(res){
     registerLive(inscEntry(i,url));
     openLive("inscriptions",String(i.id).toLowerCase());});
    var pk=window.__katPreview?window.__katPreview.kind(ct):"other";
-   var thumb=(pk==="image"||pk==="video"||pk==="html")&&window.__katPreview?
+   var thumb=(pk==="image"||pk==="video"||pk==="html"||pk==="text")&&window.__katPreview?
     window.__katPreview.node({ct:ct,url:url,thumb:true,
      preview:url?url.replace("/content/","/preview/"):null,
      name:"Inscription "+numLabel(n)}):null;
@@ -4705,7 +4744,7 @@ function renderInscTiles(res){
    else{var g=document.createElement("span");g.className="ix-glyph";
     g.setAttribute("aria-hidden","true");
     g.textContent=pk==="html"?"</>":pk==="audio"?"\u266a":
-     pk==="text"?"Aa":ct==="UNKNOWN"?"?":ct.charAt(0).toUpperCase();
+     pk==="text"?"\u2261":ct==="UNKNOWN"?"?":ct.charAt(0).toUpperCase();
     tile.appendChild(g);}
    var tag=document.createElement("span");tag.className="ix-tag";
    tag.textContent=numLabel(n)+" \u00b7 LIVE \u00b7 h"+num(i.height);
@@ -5644,15 +5683,15 @@ html = html.split('{signal:AbortSignal.timeout(8000)}').join(
     gwOrigin ? `connect-src 'self' ${gwOrigin};` : "connect-src 'self';");
   /* Inscription image tiles load from that same exact gateway
      origin only; null/invalid gateway restores 'self' data:. */
-  html = html.replace(/img-src 'self' data:(?: https:\/\/[a-z0-9.-]+(?::\d+)?)?;/,
-    gwOrigin ? `img-src 'self' data: ${gwOrigin};` : "img-src 'self' data:;");
+  html = html.replace(/img-src 'self' data:(?: blob:)?(?: https:\/\/[a-z0-9.-]+(?::\d+)?)?;/,
+    gwOrigin ? `img-src 'self' data: blob: ${gwOrigin};` : "img-src 'self' data: blob:;");
   html = html.replace(/media-src 'self'(?: https:\/\/[a-z0-9.-]+(?::\d+)?)?; ?/,
     gwOrigin ? `media-src 'self' ${gwOrigin}; ` : "media-src 'self'; ");
   if (!html.includes('media-src'))
     html = html.replace("frame-src 'none';",
       `frame-src 'none'; media-src 'self'${gwOrigin ? ' ' + gwOrigin : ''};`);
-  html = html.replace(/frame-src (?:'none'|https:\/\/[a-z0-9.-]+(?::\d+)?);/,
-    gwOrigin ? `frame-src ${gwOrigin};` : "frame-src 'none';");
+  html = html.replace(/frame-src (?:'none'|blob:(?: https:\/\/[a-z0-9.-]+(?::\d+)?)?|https:\/\/[a-z0-9.-]+(?::\d+)?);/,
+    gwOrigin ? `frame-src blob: ${gwOrigin};` : "frame-src 'none';");
 }
 /* Stale-copy guard: with a gateway configured, hand-written
    "gateway not deployed" copy is false and must not ship. The
@@ -5692,12 +5731,15 @@ html = html
     '<input type="text" inputmode="numeric" name="amount" value="" placeholder="per mint (decimal)" data-supply>')
   .replace('<input type="number" name="cap" min="0" value="0" data-supply>',
     '<input type="text" inputmode="numeric" name="cap" value="" placeholder="max mints (decimal)" data-supply>');
+html = html.split('<span>Logo Text panel</span>').join('<span>Logo text / SVG markup</span>')
+  .split('<span>Logo File panel (image, max 65,536 bytes)</span>')
+  .join('<span>Logo file (image/SVG, max 65,536 bytes)</span>');
 if (!html.includes('id="fg-logo-text"')) {
   const logoRow = '<div class="fg-row"><span>With Logo</span>';
   if (!html.includes(logoRow)) throw new Error('etch With Logo row anchor missing');
   const logoPanels =
-    '<label class="fg-field"><span>Logo Text panel</span><textarea id="fg-logo-text" name="logoText" maxlength="60000" placeholder="logo text / SVG markup (used when With Logo = Text)" aria-label="Rune logo text"></textarea></label>' +
-    '<label class="fg-field"><span>Logo File panel (image, max 65,536 bytes)</span><input id="fg-logo-file" type="file" name="logoFile" accept="image/*,.svg"></label>' +
+    '<label class="fg-field"><span>Logo text / SVG markup</span><textarea id="fg-logo-text" name="logoText" maxlength="60000" placeholder="logo text / SVG markup (used when With Logo = Text)" aria-label="Rune logo text"></textarea></label>' +
+    '<label class="fg-field"><span>Logo file (image/SVG, max 65,536 bytes)</span><input id="fg-logo-file" type="file" name="logoFile" accept="image/*,.svg"></label>' +
      '<p class="fg-help">Logo payload cap 65,536 bytes (KAT 65 KB moat). After the etch confirms, FORGE inscribes your logo declaration in the same flow (text: JSON inscription; file: tag-5 metadata inscription with the built-in web wallet, or file + JSON declaration with the extension), each step approved by you and paying the normal inscribe fee 0.05 KAT/KB + network. The gateway then links the logo to the rune in lists, detail, portfolio and balances. Nothing extra is signed silently.</p>';
   const rowEnd = html.indexOf('</div>', html.indexOf(logoRow));
   html = html.slice(0, rowEnd + 6) + logoPanels + html.slice(rowEnd + 6);

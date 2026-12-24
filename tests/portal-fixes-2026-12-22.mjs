@@ -11,19 +11,19 @@ ok(idx.includes('x.fillStyle="#000"') && idx.includes('"#00e5ff"')
 // inscription viewer by content type + /content /preview /r
 ok(idx.includes('"/content/"+String(i.id).toLowerCase()')
   && idx.includes('replace("/content/","/preview/")')
-  && idx.includes('replace("/content/","/r/inscription/")')
+  && !idx.includes('recursiveUrl') && idx.includes('Content / Raw')
   && idx.includes('m.controls=!o.thumb') && idx.includes('Loading inscription content')
   && idx.includes('setAttribute("sandbox","allow-scripts")')
   && !idx.includes('allow-same-origin')
   && idx.includes("media-src 'self' https://gateway.8ie8ieengine.xyz"),
-  'viewer image/audio/video/text by type, content/preview/r links, media-src CSP');
+  'viewer by type, two buttons only, media-src CSP');
 ok(gw.includes("parts[0] === 'content'") && gw.includes("parts[0] === 'preview'")
   && gw.includes("parts[1] === 'inscription'")
   && gw.includes("contentUrl: '/content/' + insc.id"),
   'gateway /content /preview /r/inscription routes');
 // rune etch With Logo text/file, 65536 cap, payload event
-ok(idx.includes('With Logo') && idx.includes('Logo Text panel')
-  && idx.includes('Logo File panel') && idx.includes('fg-logo-text')
+ok(idx.includes('With Logo') && idx.includes('Logo text / SVG markup') && idx.includes('fg-logo-preview')
+  && idx.includes('Logo file (image/SVG') && idx.includes('fg-logo-text')
   && idx.includes('kat-forge-payload') && idx.includes('cap:CAP')
   && idx.includes('logo payload') && idx.includes('exceeds cap 65,536'),
   'etch With Logo Text/File panels, 65536 cap, kat-forge-payload event');

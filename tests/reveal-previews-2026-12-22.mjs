@@ -11,9 +11,9 @@ let n = 0;
 const ok = (c, m) => { assert.ok(c, m); console.log('ok', m); n++; };
 
 // --- static portal contract ---
-ok(idx.includes('frame-src https://gateway.8ie8ieengine.xyz;')
+ok(idx.includes('frame-src blob: https://gateway.8ie8ieengine.xyz;')
   && !idx.includes("frame-src 'none'") && !/frame-src https:;/.test(idx),
-  'CSP frame-src = exact gateway origin only');
+  'CSP frame-src = blob + exact gateway origin only');
 ok(idx.includes('setAttribute("sandbox","allow-scripts")')
   && !idx.includes('allow-same-origin'),
   'HTML iframe sandbox=allow-scripts only, no same-origin anywhere');
@@ -35,8 +35,9 @@ function el(tag) {
     appendChild(c) { this.children.push(c); return c; } };
 }
 const store = {};
+URL.createObjectURL = () => 'blob:mock';
 const sandbox = {
-  console, URL, Promise,
+  console, URL, Promise, Blob,
   KAT_GATEWAY: 'https://gateway.8ie8ieengine.xyz',
   document: { createElement: el },
   localStorage: {
@@ -60,10 +61,15 @@ ok(P.kind('text/html;charset=utf-8') === 'html'
 
 const frame = P.node({ ct: 'text/html', url: GW + '/content/' + ID,
   preview: GW + '/preview/' + ID, name: 'DAW #6' });
+await new Promise((r) => setTimeout(r, 10));
 ok(frame.tag === 'iframe' && frame.attrs.sandbox === 'allow-scripts'
-  && frame.src === GW + '/preview/' + ID
+  && frame.src === 'blob:mock'
   && frame.attrs.referrerpolicy === 'no-referrer',
-  'html -> sandboxed iframe at gateway /preview');
+  'html -> fetched content in sandboxed blob iframe (no framing headers)');
+ok(!idx.includes('"Aa"') && idx.includes('no logo etched')
+  && idx.includes('fg-logo-preview') && idx.includes('Logo text / SVG markup')
+  && !idx.includes('recursiveUrl') && !idx.includes('content_url:'),
+  'round2: no Aa tiles, no-logo label, forge toggle preview, no dup url fields');
 ok(P.node({ ct: 'text/html', url: 'javascript:alert(1)' }) === null
   && P.node({ ct: 'text/html', url: 'https://evil.example/content/' + ID }) === null
   && P.node({ ct: 'text/html', url: GW + '/content/notanid' }) === null
@@ -87,7 +93,7 @@ const runeFile = { name: 'KILLAHTOOLSTEST', spacedName: 'KILLAH•TOOLS•TEST',
   logoInscriptionId: ID };
 ok(P.logoLine(runeFile).includes('logo file')
   && P.logoLine(runeFile).includes('image/png')
-  && P.logoLine(runeFile).includes('on-chain')
+  && P.logoLine(runeFile).includes('inscribed on KAT testnet')
   && P.logoNode(runeFile, 'K').tag === 'img',
   'indexer file logo: line + image node');
 const runeText = { name: 'KAT', logo: { mode: 'text', logoText: 'KAT!',
@@ -96,8 +102,8 @@ const runeText = { name: 'KAT', logo: { mode: 'text', logoText: 'KAT!',
 ok(P.logoLine(runeText).includes('KAT!')
   && P.logoNode(runeText, 'K').textContent === 'KAT!',
   'indexer text logo: line + text node');
-ok(P.logoRows({ name: 'NONE' })[0][1].includes('UNKNOWN'),
-  'no logo metadata -> honest UNKNOWN rows');
+ok(P.logoRows({ name: 'NONE' })[0][1].includes('no logo etched'),
+  'no logo -> honest no-logo-etched rows');
 P.rememberLogo('MY•RUNE', { mode: 'file', contentType: 'image/png',
   bytes: 99, title: 'logo.png' });
 const prepared = P.logoLine({ name: 'MYRUNE', spacedName: 'MY•RUNE' });

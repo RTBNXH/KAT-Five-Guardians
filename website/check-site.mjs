@@ -25,7 +25,7 @@ const checks=[
    &&idx.includes('insc-native')&&idx.includes('not inscribed')
    &&idx.includes('id="insc-live-count"')&&idx.includes('Live testnet inscriptions indexed')],
  ['no sibling-file viewer src',!idx.includes('src="prototype-v2.1.html"')&&!idx.includes('src="inscription.html"')
-   &&idx.includes('frame-src https://gateway.8ie8ieengine.xyz;')&&!idx.includes('allow-same-origin')],
+   &&idx.includes('frame-src blob: https://gateway.8ie8ieengine.xyz;')&&!idx.includes('allow-same-origin')],
  ['native viewer lion data from metadata',['"id":"forge"','"id":"sentinel"','"id":"pulse"','"id":"nexus"','"id":"sovereign"',
    '"angle":0','"angle":72','"angle":144','"angle":216','"angle":288',
    '"body":"#9E6633"','"glow":"#FFCC40"','"w0":0.27','"w1":0.83'].every(s=>idx.includes(s))],
@@ -141,7 +141,7 @@ const checks=[
  ['indexer local builds section removed',!idx.includes('Local builds &amp; placeholder art')&&idx.includes('live-insc-list')&&idx.includes('Latest Inscriptions')],
  ['indexer no fake size tiles',!idx.includes('16kB')&&idx.includes('65 KB')],
  ['indexer guardian katordi emblem tiles',idx.includes('Five Guardians viewer')&&idx.includes('Katordi fusion')&&idx.includes('KAT emblem')],
- ['indexer live inscriptions honest',idx.includes('"/inscriptions"')&&idx.includes('honest empty')&&idx.includes('Live tiles below come from the gateway indexer')&&(!gwOrigin||idx.includes("img-src 'self' data: "+gwOrigin+';'))],
+ ['indexer live inscriptions honest',idx.includes('"/inscriptions"')&&idx.includes('honest empty')&&idx.includes('Live tiles below come from the gateway indexer')&&(!gwOrigin||idx.includes("img-src 'self' data: blob: "+gwOrigin+';'))],
  ['indexer empty placeholder tiles removed',!idx.includes('ix-tile empty')],
  ['runes latest indexer section',idx.includes('Latest Runes')&&idx.includes('KAT Runes<sup>beta</sup>')&&idx.includes('ix-rune-tile')],
  ['runes indexer live only',!idx.includes('RTBNXH•GENESIS')&&!idx.includes('regtest proof')&&idx.includes('etched live on KAT testnet')],
@@ -266,8 +266,9 @@ const checks=[
  ['detail honest not-inscribed data',idx.includes('NOT INSCRIBED')&&idx.includes('inscription_id')
    &&idx.includes('4,529 bytes')&&!idx.includes('RTBNXH•GENESIS')
    &&!idx.includes('regtest proof')&&idx.includes('__katLiveSearch')],
- ['detail preview content real gateway links',idx.includes('Preview — open rendered preview (/preview)')
-   &&idx.includes('Content — open raw content (/content)')
+ ['detail preview content real gateway links',idx.includes('"Preview"')
+   &&idx.includes('Content / Raw')&&!idx.includes('recursiveUrl')
+   &&!idx.includes('content_url:')&&!idx.includes('"Aa"')
    &&idx.includes('lgUrl.replace("/content/","/preview/")')
    &&!idx.includes('\"button\",\"detail-link\",\"link\"')],
  ['detail preview content fullscreen',idx.includes('detail-full-art')&&idx.includes('detail-content')
@@ -277,7 +278,7 @@ const checks=[
    &&idx.includes('image/svg+xml')&&idx.includes('data-detail-view')],
  ['detail safe dom no innerhtml',(()=>{const d=idx.slice(idx.indexOf('BEGIN GENERATED INSCRIPTION RUNE DETAIL JS'));
    return d.includes('createElement')&&d.includes('textContent')&&!d.includes('innerHTML');})()],
- ['security csp lockdown',/connect-src 'self'(?: https:\/\/[a-z0-9.-]+(?::\d+)?)?;/.test(idx)&&!/connect-src 'self' https:(?:\s|;)/.test(idx)&&idx.includes("object-src 'none'")&&idx.includes("form-action 'self'")&&idx.includes('frame-src https://gateway.8ie8ieengine.xyz;')&&!idx.includes('allow-same-origin')&&idx.includes("base-uri 'none'")],
+ ['security csp lockdown',/connect-src 'self'(?: https:\/\/[a-z0-9.-]+(?::\d+)?)?;/.test(idx)&&!/connect-src 'self' https:(?:\s|;)/.test(idx)&&idx.includes("object-src 'none'")&&idx.includes("form-action 'self'")&&idx.includes('frame-src blob: https://gateway.8ie8ieengine.xyz;')&&!idx.includes('allow-same-origin')&&idx.includes("base-uri 'none'")],
  ['security gateway private reject + omit',idx.includes('credentials:"omit"')&&idx.includes('referrerPolicy:"no-referrer"')&&idx.includes('192\\.168')],
  ['security no eval/write/trackers',!idx.includes('eval(')&&!idx.includes('document.write')&&!idx.includes('google-analytics')&&!idx.includes('gtag')],
  ['security no secrets',!/ghp_[A-Za-z0-9]|github_pat_|AKIA[0-9A-Z]{16}|-----BEGIN/.test(idx)],
