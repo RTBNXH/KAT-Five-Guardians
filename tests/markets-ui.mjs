@@ -168,9 +168,12 @@ test('buildCancelParams exact wallet shape', () => {
 
 test('bearer warning is honest about delist vs revoke', () => {
   assert.match(M.BEARER_WARNING, /bearer instrument/);
-  assert.match(M.BEARER_WARNING, /off-chain only/);
+  assert.match(M.BEARER_WARNING, /orderbook \(off-chain\)/);
   assert.match(M.BEARER_WARNING, /move the asset UTXO/);
-  assert.match(src, /Delist only \(off-chain\)/);
+  assert.match(src, /Delist offer/);
+  assert.match(src, /Listing = signed offer in orderbook \(off-chain\)\. Sale settles on-chain in one tx\. Delist removes offer; to fully revoke signed offer move the UTXO\./);
+  assert.match(src, /kmkt-art/);
+  assert.match(src, /Content \/ Raw/);
   assert.match(src, /sellerSigPresent/);
   assert.ok(!src.includes('l.sellerSigHex?'),
     'render must not read sig from listing view');

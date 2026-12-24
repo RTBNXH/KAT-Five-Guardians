@@ -229,29 +229,129 @@ var asset=assetFromListing(l);
 return{action:"cancel",asset:asset,seller:seller,priceSat:l.priceSat,
 marketFeeSat:feeSat(l.priceSat),listingId:l.id,
 nonce:nonceValue,expiresAt:expiresAt};}
+var EXPLAIN="Listing = signed offer in orderbook (off-chain). Sale settles on-chain in one tx. Delist removes offer; to fully revoke signed offer move the UTXO.";
+var mkFilter="all",mkListings=[];
+function shortAddr(a){a=String(a||"UNKNOWN");return a.length>20?a.slice(0,12)+"…"+a.slice(-6):a;}
+function linkBtn(label,href){var a=document.createElement("a");a.className="btn";
+a.textContent=label;a.href=href;a.target="_blank";a.rel="noopener noreferrer";return a;}
+function fillArt(art,title,l){
+ var g=gateway();if(!g){art.textContent="Preview UNKNOWN — no gateway configured.";return;}
+ function fail(){art.textContent="Preview UNKNOWN — gateway did not serve asset metadata. Nothing invented.";}
+ if(l.assetType==="inscription"&&/^[0-9a-f]{64}i\d{1,6}$/.test(l.assetId||"")){
+  getJson("/inscription/"+encodeURIComponent(l.assetId)).then(function(d){
+   var i=(d&&d.inscription)||d||{};
+   title.textContent="Inscription #"+(i.number!=null?i.number:"UNKNOWN")+" · "+String(i.contentType||"type UNKNOWN")
+    +(i.size!=null?" · "+i.size+" B":"")+" · "+String(l.assetId).slice(0,12)+"…";
+   var n=window.__katPreview?window.__katPreview.node({ct:i.contentType,
+    url:g+"/content/"+l.assetId,preview:g+"/preview/"+l.assetId,thumb:true,
+    name:"Inscription #"+(i.number!=null?i.number:"")}):null;
+   art.textContent="";if(n)art.appendChild(n);
+   else art.textContent="Preview UNKNOWN — unsupported content type "+String(i.contentType||"unknown")+". Open Content / Raw.";
+  }).catch(fail);return;}
+ if(l.assetType==="rune"&&/^\d{1,10}:\d{1,6}$/.test(l.assetId||"")){
+  getJson("/rune/"+encodeURIComponent(l.assetId)).then(function(d){
+   var r=(d&&d.rune)||d||{},name=String(r.spacedName||r.name||l.assetId);
+   title.textContent=name+" · rune "+l.assetId
+    +(l.runeAmount?" · amount "+l.runeAmount+" (raw units)":"");
+   var ln=window.__katPreview?window.__katPreview.logoNode(r,name,true):null;
+   art.textContent="";
+   if(ln)art.appendChild(ln);
+   else{var coin=document.createElement("div");
+    coin.textContent=String(r.symbol||"K");
+    coin.style.cssText="display:grid;place-items:center;width:96px;height:96px;border-radius:50%;font:900 40px system-ui,sans-serif;color:#fff;background:radial-gradient(circle at 32% 28%,#f59e0b,#92400e 70%)";
+    var wrap=document.createElement("div");wrap.style.cssText="display:grid;place-items:center;gap:8px";
+    wrap.appendChild(coin);
+    var nl=document.createElement("div");nl.textContent="no logo etched";wrap.appendChild(nl);
+    art.appendChild(wrap);}
+  }).catch(fail);return;}
+ art.textContent="Preview UNKNOWN — asset type/id not recognized. Nothing invented.";}
+function card(l){var g=gateway();
+ var c=document.createElement("div");c.className="kmkt-card";
+ var art=document.createElement("div");art.className="kmkt-art";
+ art.textContent="Loading asset preview…";c.appendChild(art);
+ var t=document.createElement("b");
+ t.textContent=String(l.assetType||"asset")+" · "+String(l.assetId||"UNKNOWN asset")
+  +(l.assetType==="rune"&&l.runeAmount?" · amount "+l.runeAmount+" (raw units)":"");
+ c.appendChild(t);
+ var lines=document.createElement("div");lines.className="kmkt-lines";
+ if(!Number.isSafeInteger(l.priceSat)){lines.textContent="Price: UNKNOWN — gateway listing carried no priceSat.";}
+ else{var b=breakdown(l.priceSat);
+  lines.textContent="Price: "+kat(b.priceSat)+" · Marketplace fee (1.5% buyer side): "
+   +kat(Number.isSafeInteger(l.feeSat)?l.feeSat:b.feeSat)
+   +" · Total before network fee: "+kat(b.totalSat)
+   +" · Seller: "+shortAddr(l.sellerAddress)
+   +" · Status: "+String(l.status||"UNKNOWN")
+   +(l.expiresAt?" · Expires: "+new Date(l.expiresAt*1000).toISOString():"")
+   +" · KAT testnet — coins have no value.";
+  lines.title="Seller "+String(l.sellerAddress||"UNKNOWN")
+   +" · Seller signature: "+(l.sellerSigPresent?"held by gateway, revealed to buyer at buy time only":"MISSING (buy refused)");}
+ c.appendChild(lines);
+ var row=document.createElement("div");row.className="kmkt-row";
+ if(g&&l.assetType==="inscription"&&/^[0-9a-f]{64}i\d{1,6}$/.test(l.assetId||"")){
+  row.appendChild(linkBtn("Preview",g+"/preview/"+l.assetId));
+  row.appendChild(linkBtn("Content / Raw",g+"/content/"+l.assetId));}
+ var buy=document.createElement("button");buy.type="button";buy.className="btn hot";buy.textContent="Buy (testnet)";
+ buy.addEventListener("click",function(){buyListing(l);});row.appendChild(buy);
+ var cancel=document.createElement("button");cancel.type="button";cancel.className="btn";
+ cancel.textContent="Delist offer";cancel.title=EXPLAIN;
+ cancel.addEventListener("click",function(){cancelListing(l);});row.appendChild(cancel);
+ c.appendChild(row);
+ var ex=document.createElement("p");ex.className="kmkt-explain";ex.textContent=EXPLAIN;c.appendChild(ex);
+ fillArt(art,t,l);
+ /* Rune logo Preview/Content buttons appear once logo known. */
+ if(g&&l.assetType==="rune"&&/^\d{1,10}:\d{1,6}$/.test(l.assetId||"")){
+  getJson("/rune/"+encodeURIComponent(l.assetId)).then(function(d){
+   var r=(d&&d.rune)||d||{},lid=r.logoInscriptionId||(r.logo&&r.logo.inscriptionId);
+   if(lid&&/^[0-9a-f]{64}i\d{1,6}$/.test(lid)){
+    row.insertBefore(linkBtn("Content / Raw",g+"/content/"+lid),buy);
+    row.insertBefore(linkBtn("Preview",g+"/preview/"+lid),row.children[row.children.length-3]||buy);}
+  }).catch(function(){});}
+ return c;}
 function render(listings){var box=el("kmkt-list");if(!box)return;
-while(box.firstChild)box.removeChild(box.firstChild);
-if(!listings.length){var e=document.createElement("p");e.className="kmkt-empty";
-e.textContent="No active listings on KAT testnet right now. Empty means empty — no placeholder listings, floors, or volumes are invented.";
-box.appendChild(e);return;}
-listings.forEach(function(l){var card=document.createElement("div");card.className="kmkt-card";
-var t=document.createElement("b");
-t.textContent=String(l.assetType||"asset")+" · "+String(l.assetId||"UNKNOWN asset")
-+(l.assetType==="rune"&&l.runeAmount?" · amount "+l.runeAmount+" (raw units)":"");
-card.appendChild(t);var lines=document.createElement("div");lines.className="kmkt-lines";
-if(!Number.isSafeInteger(l.priceSat)){lines.textContent="Price: UNKNOWN — gateway listing carried no priceSat.";}
-else{var b=breakdown(l.priceSat);
-lines.textContent="Price: "+kat(b.priceSat)+" · Marketplace fee (1.5% buyer side): "+kat(Number.isSafeInteger(l.feeSat)?l.feeSat:b.feeSat)+
-" · Total before network fee: "+kat(b.totalSat)+" · Seller: "+String(l.sellerAddress||"UNKNOWN")+
-" · Status: "+String(l.status||"UNKNOWN")+(l.expiresAt?" · Expires: "+new Date(l.expiresAt*1000).toISOString():"")+
-" · Seller signature: "+(l.sellerSigPresent?"held by gateway, revealed to the buyer at buy time only":"MISSING (buy refused)")+
-" · KAT testnet — coins have no value.";}
-card.appendChild(lines);var row=document.createElement("div");row.className="kmkt-row";
-var buy=document.createElement("button");buy.type="button";buy.className="btn hot";buy.textContent="Buy (testnet)";
-buy.addEventListener("click",function(){buyListing(l);});row.appendChild(buy);
-var cancel=document.createElement("button");cancel.type="button";cancel.className="btn";cancel.textContent="Delist only (off-chain)";
-cancel.addEventListener("click",function(){cancelListing(l);});row.appendChild(cancel);
-card.appendChild(row);box.appendChild(card);});}
+ mkListings=Array.isArray(listings)?listings:[];
+ while(box.firstChild)box.removeChild(box.firstChild);
+ if(!mkListings.length){var e=document.createElement("p");e.className="kmkt-empty";
+  e.textContent="No active listings on KAT testnet right now. Empty means empty — no placeholder listings, floors, or volumes are invented.";
+  box.appendChild(e);return;}
+ var counts={all:mkListings.length,
+  inscription:mkListings.filter(function(l){return l.assetType==="inscription";}).length,
+  rune:mkListings.filter(function(l){return l.assetType==="rune";}).length};
+ var chips=document.createElement("div");chips.className="kmkt-chips";
+ [["all","All"],["inscription","Inscriptions"],["rune","Runes"]].forEach(function(pair){
+  var b=document.createElement("button");b.type="button";b.className="btn";
+  b.textContent=pair[1]+" ("+counts[pair[0]]+")";
+  b.setAttribute("aria-pressed",mkFilter===pair[0]?"true":"false");
+  b.addEventListener("click",function(){mkFilter=pair[0];render(mkListings);});
+  chips.appendChild(b);});
+ box.appendChild(chips);
+ var shown=mkListings.filter(function(l){return mkFilter==="all"||l.assetType===mkFilter;});
+ if(!shown.length){var e2=document.createElement("p");e2.className="kmkt-empty";
+  e2.textContent="No active "+(mkFilter==="rune"?"rune":"inscription")+" listings right now. Switch filter or refresh — nothing invented.";
+  box.appendChild(e2);return;}
+ /* Collection grouping: rune listings grouped by rune (name
+    resolved on the card + header once fetched), inscriptions
+    under one collection header. */
+ var groups=[],byKey={};
+ shown.forEach(function(l){var key=l.assetType==="rune"?"rune:"+l.assetId:"inscriptions";
+  if(!byKey[key]){byKey[key]={key:key,type:l.assetType,id:l.assetId,items:[]};groups.push(byKey[key]);}
+  byKey[key].items.push(l);});
+ groups.forEach(function(gr){
+  var h=document.createElement("h4");h.className="kmkt-group";
+  var floor=Math.min.apply(null,gr.items.map(function(l){
+   return Number.isSafeInteger(l.priceSat)?l.priceSat:Infinity;}));
+  h.textContent=(gr.type==="rune"?"Rune collection · "+gr.id:"Inscriptions collection")
+   +" · "+gr.items.length+" listing(s)"
+   +(isFinite(floor)?" · floor "+kat(floor):" · floor UNKNOWN");
+  box.appendChild(h);
+  if(gr.type==="rune"&&gateway()){
+   getJson("/rune/"+encodeURIComponent(gr.id)).then(function(d){
+    var r=(d&&d.rune)||d||{};
+    if(r.spacedName||r.name)h.textContent="Rune collection · "+String(r.spacedName||r.name)
+     +" ("+gr.id+") · "+gr.items.length+" listing(s)"
+     +(isFinite(floor)?" · floor "+kat(floor):" · floor UNKNOWN")
+     +((r.logoInscriptionId||(r.logo&&r.logo.inscriptionId))?" · logo etched":" · no logo etched");
+   }).catch(function(){});}
+  gr.items.forEach(function(l){box.appendChild(card(l));});});}
 function load(){status("Loading live listings from gateway /markets/listings …");
 return req("GET","/markets/listings?status=active").then(function(r){
 if(r.status===404){status("UNKNOWN — gateway /markets/listings answered 404. Listings UNKNOWN, nothing invented.");render([]);return;}
@@ -281,7 +381,7 @@ return req("POST","/api/tx/broadcast",{txHex:signed.txHex});})
 throw new Error("Broadcast refused: HTTP "+r.status+" "+((r.data&&r.data.error)||"UNKNOWN")+" — sale NOT broadcast; listing unchanged.");
 out("Broadcast on KAT testnet. Txid: "+String(r.data.txid||"UNKNOWN")+" — sale/fee verified only when the indexer reads it back.");load();})
 .catch(function(e){out(String(e.message||e));});}
-var BEARER_WARNING="The seller signature is a bearer instrument: anyone holding it can fill at the listed price while the asset UTXO is unspent, even after delisting or expiry. Delisting is off-chain only — to truly revoke a listing, move the asset UTXO (send it to yourself) and wait for confirmation.";
+var BEARER_WARNING="Listing = signed offer in orderbook (off-chain). Sale settles on-chain in one tx. Delist removes offer; to fully revoke signed offer move the UTXO. The seller signature is a bearer instrument: anyone holding it can fill at the listed price while the asset UTXO is unspent, even after delisting or expiry — move the asset UTXO (send it to yourself) and wait for confirmation to truly revoke.";
 function revealListing(l,buyer){
 return req("POST","/markets/reveal",{listingId:l.id,buyerAddress:buyer})
 .then(function(r){
@@ -291,7 +391,7 @@ var copy={};Object.keys(l).forEach(function(k){copy[k]=l[k];});
 copy.sellerSigHex=r.data.sellerSigHex;return copy;});}
 function cancelListing(l){
 var p=marketSigner();if(!p){out(NO_WALLET);return;}
-out("Delist listing "+String(l.id)+" (off-chain only) — wallet asks your approval to sign the canonical cancel proof; gateway verifies it, removes the listing and purges its stored signature. No tx, no fee. "+BEARER_WARNING);
+out("Delist offer for listing "+String(l.id)+" (removes the orderbook offer) — wallet asks your approval to sign the canonical cancel proof; gateway verifies it, removes the listing and purges its stored signature. No tx, no fee. "+BEARER_WARNING);
 var n=nonce(),expiresAt=Date.now()+300000;
 account().then(function(addr){
 if(addr!==l.sellerAddress)throw new Error("Connected wallet "+addr+" is not the listing seller "+l.sellerAddress+" — cancel refused, nothing signed.");
@@ -302,7 +402,7 @@ return req("POST","/markets/cancel",{listingId:l.id,sellerAddress:addr,
 message:s.message,nonce:n,expiresAt:expiresAt,signatureHex:s.signatureHex});});})
 .then(function(r){if(r.status!==200||!r.data||r.data.ok===false)
 throw new Error("Cancel refused by gateway: HTTP "+r.status+" "+((r.data&&r.data.error)||"UNKNOWN")+". Listing unchanged.");
-out("Gateway confirmed delist for listing "+String(l.id)+" and purged its stored signature. This is off-chain delist only, NOT revocation: "+BEARER_WARNING);load();})
+out("Gateway confirmed delist for listing "+String(l.id)+" and purged its stored signature. Offer removed, NOT revocation: "+BEARER_WARNING);load();})
 .catch(function(e){out(String(e.message||e));});}
 function listAsset(){var id=(el("kmkt-asset").value||"").trim();
 var type=el("kmkt-type").value;var katVal=parseFloat(el("kmkt-price").value);
