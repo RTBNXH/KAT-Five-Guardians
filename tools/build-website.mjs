@@ -998,7 +998,7 @@ const detailCss = `
 .detail-dl dd{margin:2px 0 0 34px;color:#d7dce8;overflow-wrap:anywhere}
 .detail-dl dl{margin:0}.detail-dl dl dt{margin-top:10px}.detail-dl dl dd{margin-left:34px}
 .detail-link{background:none;border:0;padding:0;color:#5b8cff;font:inherit;cursor:pointer;text-decoration:none}
-.detail-link:hover{text-decoration:underline}
+.detail-link:hover{text-decoration:underline} .detail-actions{display:flex;gap:12px;justify-content:center;margin:14px auto 4px;flex-wrap:wrap} .detail-action{display:inline-flex;align-items:center;justify-content:center;min-height:48px;padding:10px 26px;border:2px solid #e10618;border-radius:10px;background:#160607;color:#fff;font:800 16px system-ui,sans-serif;text-decoration:none;cursor:pointer} .detail-action:hover,.detail-action:focus-visible{background:#e10618;outline:none}
 .detail-parents{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
 .detail-parent-thumb{width:92px;height:92px;display:grid;place-items:center;background:#000;border:1px solid #2b2b2b;color:#f5b83d;font-weight:900;text-align:center;padding:8px}
 .detail-none{color:#98a2ad}
@@ -1056,16 +1056,16 @@ function node(o){o=o||{};var k=kind(o.ct),url=safe(o.url),prev=safe(o.preview);
  if(!url)return null;
  if(k==="image"){var im=document.createElement("img");im.src=url;
   im.alt=o.name||"Inscription content";im.loading="lazy";
-  im.style.cssText="width:100%;height:100%;object-fit:"+(o.thumb?"cover":"contain")+";display:block";return im;}
+  im.style.cssText="width:100%;height:100%;object-fit:contain+";display:block";return im;}
  if(k==="audio"||k==="video"){var m=document.createElement(k);m.src=url;
   m.controls=!o.thumb;m.preload="metadata";if(k==="video")m.playsInline=true;
   if(o.thumb){m.muted=true;m.style.pointerEvents="none";}
-  m.style.cssText="width:100%;height:100%;background:#000;display:block";return m;}
+  m.style.cssText="width:100%;height:100%;object-fit:contain;background:#000;display:block";return m;}
  if(k==="text"){var pre=document.createElement("pre");pre.className="detail-content";
   pre.textContent="Loading inscription content\\u2026";
   fetch(url,{credentials:"omit",referrerPolicy:"no-referrer"})
    .then(function(r){if(!r.ok)throw new Error(r.status);return r.text();})
-   .then(function(t){pre.textContent=t.slice(0,32768)+(t.length>32768?"\\n\\u2026 truncated in viewer; open raw content for all bytes":"");})
+   .then(function(t){pre.textContent=t.slice(0,32768)+(t.length>32768?"\\n\\u2026 truncated in viewer; open Content / Raw for all bytes":"");})
    .catch(function(){pre.textContent="Content UNKNOWN \\u2014 gateway did not serve /content bytes. Nothing invented.";});
   return pre;}
  return null;}
@@ -1305,13 +1305,30 @@ function renderDetail(route){
   }
   var prev=el("div","detail-preview");
   prev.appendChild(artNode(e,false));
-  prev.title="Open content — image/SVG/HTML runs here";
+  prev.title="Preview — rendered view (image fits, SVG/HTML runs sandboxed)";
   prev.style.cursor="pointer";
   prev.addEventListener("click",function(){
-    location.hash="#"+route.panel+"/detail/"+route.id+"/content";});
+    if(e.previewUrl&&e.previewUrl.indexOf("https://")===0)
+      window.open(e.previewUrl,"_blank","noopener");
+    else location.hash="#"+route.panel+"/detail/"+route.id+"/preview";});
   root.appendChild(prev);
+  /* TWO buttons only (2026-12-24 lockdown): Preview = rendered,
+     Content / Raw = exact raw bytes. No recursive/raw-data links. */
+  var actions=el("div","detail-actions");
+  [["preview",e.previewUrl,"Preview"],
+   ["content",e.contentUrl,"Content / Raw"]].forEach(function(t){
+    if(t[1]&&t[1].indexOf("https://")===0){
+      var a=el("a","detail-action",t[2]);
+      a.href=t[1];a.target="_blank";a.rel="noopener noreferrer";
+      a.setAttribute("data-detail-view",t[0]);actions.appendChild(a);return;}
+    var b=el("button","detail-action",t[2]);
+    b.type="button";b.setAttribute("data-detail-view",t[0]);
+    b.addEventListener("click",function(){
+      location.hash="#"+route.panel+"/detail/"+route.id+"/"+t[0];});
+    actions.appendChild(b);});
+  root.appendChild(actions);
   root.appendChild(el("p","ix-note",
-    "Tap the artwork / logo to open Content: PNG/JPEG/WebP/GIF show, SVG/HTML run interactive (sandboxed)."));
+    "Tap artwork / logo for Preview. Preview renders it (image fits whole, SVG/HTML interactive sandboxed, audio/video/text/code readable). Content / Raw is the exact inscribed file bytes."));
   var dl=el("dl","detail-dl");
   var parents=el("div","detail-parents");
   if(e.parents&&e.parents.length){
@@ -1340,29 +1357,6 @@ function renderDetail(route){
   dlRow(dl,"value",f.value||"UNKNOWN");
   dlRow(dl,"sat",f.sat||"UNKNOWN");
   dlRow(dl,"sat name",f.satName||"UNKNOWN");
-  /* Preview/Content rows ARE the real gateway URLs (2026-12-24:
-     hash-only "link" buttons opened an in-site view, so the
-     preview/content pages themselves looked blank/wrong, and rune
-     entries carried no URLs at all). Absolute gateway hrefs only;
-     apex /content|/preview is GitHub Pages 404. Hash full-screen
-     stays as fallback for records with no on-chain bytes. */
-  [["preview",e.previewUrl,"Preview \u2014 open rendered preview (/preview)"],
-   ["content",e.contentUrl,"Content \u2014 open raw content (/content)"]]
-  .forEach(function(t){
-    if(t[1]&&t[1].indexOf("https://")===0){
-      var a=el("a","detail-link",t[2]);
-      a.href=t[1];a.target="_blank";a.rel="noopener noreferrer";
-      a.setAttribute("data-detail-view",t[0]);
-      dlRow(dl,t[0],a);return;}
-    var b=el("button","detail-link",t[0]+" (in-site \u2014 no on-chain content URL yet)");
-    b.type="button";b.setAttribute("data-detail-view",t[0]);
-    b.addEventListener("click",function(){
-      location.hash="#"+route.panel+"/detail/"+route.id+"/"+t[0];});
-    dlRow(dl,t[0],b);});
-  if(e.recursiveUrl&&e.recursiveUrl.indexOf("https://")===0){
-    var ra=el("a","detail-link","open recursive record (/r)");
-    ra.href=e.recursiveUrl;ra.target="_blank";
-    ra.rel="noopener noreferrer";dlRow(dl,"recursive url",ra);}
   dlRow(dl,"content length",f.contentLength||"UNKNOWN");
   dlRow(dl,"content type",f.contentType||"UNKNOWN");
   dlRow(dl,"timestamp",f.timestamp||"UNKNOWN");

@@ -2550,9 +2550,8 @@ export function createGateway(cfg, deps = {}) {
           const bar = '<div style="display:flex;gap:14px;align-items:center;'
             + 'padding:10px 14px;background:#0b0b0b;'
             + 'border-bottom:1px solid #222;font:700 14px system-ui">'
-            + '<span style="color:#0f9">Preview</span>'
-            + `<a href="/preview/${id}" style="color:#5b8cff">preview</a>`
-            + `<a href="${src}" style="color:#5b8cff">content</a>`
+            + `<a href="/preview/${id}" aria-current="page" style="color:#fff;background:#e10618;padding:7px 16px;border-radius:8px;text-decoration:none">Preview</a>`
+            + `<a href="${src}" style="color:#fff;border:2px solid #e10618;padding:5px 14px;border-radius:8px;text-decoration:none">Content / Raw</a>`
             + '<span style="color:#888;font-weight:400;overflow:hidden;'
             + `text-overflow:ellipsis;white-space:nowrap">${id}</span></div>`;
           const fill = 'width:100%;height:calc(100vh - 45px);border:0;'
@@ -2576,7 +2575,7 @@ export function createGateway(cfg, deps = {}) {
                       .replace(/&/g, '&amp;').replace(/</g, '&lt;')
                       .slice(0, 65536)}</pre>`
                   : `<p>Content type ${pct.replace(/[<>&"]/g, '') || 'UNKNOWN'}`
-                    + ` \u2014 <a href="${src}">open raw content</a></p>`;
+                    + ` \u2014 <a href="${src}">Content / Raw</a></p>`;
           const page = '<!doctype html><meta charset="utf-8">'
             + '<meta name="viewport" content="width=device-width,initial-scale=1">'
             + `<title>Preview ${id}</title>`
