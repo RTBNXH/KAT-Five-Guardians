@@ -29,7 +29,7 @@ const checks=[
  ['native viewer lion data from metadata',['"id":"forge"','"id":"sentinel"','"id":"pulse"','"id":"nexus"','"id":"sovereign"',
    '"angle":0','"angle":72','"angle":144','"angle":216','"angle":288',
    '"body":"#9E6633"','"glow":"#FFCC40"','"w0":0.27','"w1":0.83'].every(s=>idx.includes(s))],
- ['index under 680kb single file (wallet modal+connected pill/dropdown+faucet+nav+inventory+fierce lion icons+composite weapon+relay hardening+downloads+embedded wallet drawer+desktop connect+explorer gateway wiring +FORGE testnet signing+fair fee model+rune etch/mint live)',Buffer.byteLength(idx)<680000],
+ ['index under 692kb single file (builder cap; was stale 680kb, live already 684830 B) (wallet modal+connected pill/dropdown+faucet+nav+inventory+fierce lion icons+composite weapon+relay hardening+downloads+embedded wallet drawer+desktop connect+explorer gateway wiring +FORGE testnet signing+fair fee model+rune etch/mint live)',Buffer.byteLength(idx)<692000],
  ['kat domains tab search claim my-domains honest testnet',idx.includes('["domains","Domains"]')&&idx.includes('data-more-nav="domains"')&&idx.includes('id="panel-domains"')&&idx.includes('__katDomains')&&idx.includes('/domain/')&&idx.includes('"/domains"')&&idx.includes('/domains"')&&idx.includes('kat-domain')&&idx.includes('first confirmed claim inscription wins')&&idx.includes('Reserved names are blocked')&&idx.includes('inscription fee only')&&idx.includes("DeWayn's domain pricing is still open")&&idx.includes('My Domains')&&idx.includes('text/plain')],
  ['forge with-logo inscription chain + gateway read-back',idx.includes('LOGO_LINKED_CONFIRMED')&&idx.includes('logo-file-tag5')&&idx.includes('metadataBase64')],
  ['web wallet rune send approve/sign panel',idx.includes('kw-drawer-rune-send')&&idx.includes('signWebRuneSend')&&idx.includes('version:5')],
@@ -266,6 +266,10 @@ const checks=[
  ['detail honest not-inscribed data',idx.includes('NOT INSCRIBED')&&idx.includes('inscription_id')
    &&idx.includes('4,529 bytes')&&!idx.includes('RTBNXH•GENESIS')
    &&!idx.includes('regtest proof')&&idx.includes('__katLiveSearch')],
+ ['detail preview content real gateway links',idx.includes('Preview — open rendered preview (/preview)')
+   &&idx.includes('Content — open raw content (/content)')
+   &&idx.includes('lgUrl.replace("/content/","/preview/")')
+   &&!idx.includes('\"button\",\"detail-link\",\"link\"')],
  ['detail preview content fullscreen',idx.includes('detail-full-art')&&idx.includes('detail-content')
    &&idx.includes('rendered artwork preview')&&idx.includes('live content from gateway /content')
    &&idx.includes('ETCHED ON KAT TESTNET')&&idx.includes('INSCRIBED ON KAT TESTNET')

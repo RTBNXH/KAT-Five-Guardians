@@ -1340,22 +1340,29 @@ function renderDetail(route){
   dlRow(dl,"value",f.value||"UNKNOWN");
   dlRow(dl,"sat",f.sat||"UNKNOWN");
   dlRow(dl,"sat name",f.satName||"UNKNOWN");
-  [["preview","preview"],["content","content"]].forEach(function(pair){
-    var b=el("button","detail-link","link");b.type="button";
-    b.setAttribute("data-detail-view",pair[1]);
-    b.setAttribute("aria-label","Open "+pair[0]+" full-screen");
+  /* Preview/Content rows ARE the real gateway URLs (2026-12-24:
+     hash-only "link" buttons opened an in-site view, so the
+     preview/content pages themselves looked blank/wrong, and rune
+     entries carried no URLs at all). Absolute gateway hrefs only;
+     apex /content|/preview is GitHub Pages 404. Hash full-screen
+     stays as fallback for records with no on-chain bytes. */
+  [["preview",e.previewUrl,"Preview \u2014 open rendered preview (/preview)"],
+   ["content",e.contentUrl,"Content \u2014 open raw content (/content)"]]
+  .forEach(function(t){
+    if(t[1]&&t[1].indexOf("https://")===0){
+      var a=el("a","detail-link",t[2]);
+      a.href=t[1];a.target="_blank";a.rel="noopener noreferrer";
+      a.setAttribute("data-detail-view",t[0]);
+      dlRow(dl,t[0],a);return;}
+    var b=el("button","detail-link",t[0]+" (in-site \u2014 no on-chain content URL yet)");
+    b.type="button";b.setAttribute("data-detail-view",t[0]);
     b.addEventListener("click",function(){
-      location.hash="#"+route.panel+"/detail/"+route.id+"/"+pair[1];
-    });
-    dlRow(dl,pair[0],b);
-  });
-  [["content url",e.contentUrl,"open raw content (/content)"],
-    ["preview url",e.previewUrl,"open rendered preview (/preview)"],
-    ["recursive url",e.recursiveUrl,"open recursive record (/r)"]]
-   .forEach(function(t){if(!t[1])return;
-    var ca=el("a","detail-link",t[2]);
-    ca.href=t[1];ca.target="_blank";ca.rel="noopener noreferrer";
-    dlRow(dl,t[0],ca);});
+      location.hash="#"+route.panel+"/detail/"+route.id+"/"+t[0];});
+    dlRow(dl,t[0],b);});
+  if(e.recursiveUrl&&e.recursiveUrl.indexOf("https://")===0){
+    var ra=el("a","detail-link","open recursive record (/r)");
+    ra.href=e.recursiveUrl;ra.target="_blank";
+    ra.rel="noopener noreferrer";dlRow(dl,"recursive url",ra);}
   dlRow(dl,"content length",f.contentLength||"UNKNOWN");
   dlRow(dl,"content type",f.contentType||"UNKNOWN");
   dlRow(dl,"timestamp",f.timestamp||"UNKNOWN");
@@ -4421,7 +4428,21 @@ function openLive(panel,id){
  try{location.hash="#"+panel+"/detail/"+id;}catch(e){}}
 function runeEntry(r){
  var n=intOrNull(r.number),name=str(r.spacedName||r.name);
+ /* Rune Preview/Content = its logo inscription URLs (file-upload
+    or text logo), absolute gateway hrefs. No logo inscription =
+    null, detail falls back to in-site view, nothing invented. */
+ var lg=r&&r.logo&&typeof r.logo==="object"?r.logo:null;
+ var lgId=lg&&(lg.inscriptionId||lg.id)||r.logoInscriptionId||null;
+ var lgUrl=null;
+ if(gw&&typeof lgId==="string"&&/^[0-9a-fA-F]{64}i\\d+$/.test(lgId))
+  lgUrl=gw+"/content/"+lgId.toLowerCase();
+ else if(gw&&lg&&typeof lg.contentUrl==="string"
+  &&/^\\/content\\/[0-9a-fA-F]{64}i\\d+$/.test(lg.contentUrl))
+  lgUrl=gw+lg.contentUrl.toLowerCase();
  return {id:String(r.id||""),kind:"rune",
+  contentUrl:lgUrl,contentType:lg?str(lg.contentType):null,
+  previewUrl:lgUrl?lgUrl.replace("/content/","/preview/"):null,
+  recursiveUrl:lgUrl?lgUrl.replace("/content/","/r/inscription/"):null,
   name:name+" "+numLabel(n),art:"rune",
   glyph:typeof r.symbol==="string"&&r.symbol?r.symbol:"R",
   status:"ETCHED ON KAT TESTNET \u00b7 height "+num(r.height)+" \u00b7 NOT LISTED \u00b7 NO MARKET \u00b7 no price invented",

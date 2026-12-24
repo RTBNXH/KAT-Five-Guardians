@@ -123,26 +123,47 @@ ALLOWED_ORIGINS = {
 def preview_html(insc_id: str, insc: dict) -> bytes:
     ct = insc['content_type'].split(';')[0].strip().lower()
     src = '/content/' + insc_id
+    prev = '/preview/' + insc_id
+    # Full-viewport render (2026-12-24): 80vh iframe / uncentred img
+    # read as blank on phones. Header carries the real Preview and
+    # Content links so the page itself shows what it is; the content
+    # (image/logo/HTML/text) fills the rest of the screen.
+    bar = (f'<div style="display:flex;gap:14px;align-items:center;'
+           f'padding:10px 14px;background:#0b0b0b;border-bottom:1px solid #222;'
+           f'font:700 14px system-ui">'
+           f'<span style="color:#0f9">Preview</span>'
+           f'<a href="{prev}" style="color:#5b8cff">preview</a>'
+           f'<a href="{src}" style="color:#5b8cff">content</a>'
+           f'<span style="color:#888;font-weight:400;overflow:hidden;'
+           f'text-overflow:ellipsis;white-space:nowrap">{insc_id}</span></div>')
+    fill = 'width:100%;height:calc(100vh - 45px);border:0;display:block;background:#000'
     if ct.startswith('image/') and ct != 'image/svg+xml':
-        inner = f'<img src="{src}" alt="inscription" style="max-width:100%;height:auto">'
+        inner = (f'<div style="display:grid;place-items:center;'
+                 f'height:calc(100vh - 45px);background:#000">'
+                 f'<img src="{src}" alt="inscription content" '
+                 f'style="max-width:100%;max-height:100%;object-fit:contain"></div>')
     elif ct in ('text/html', 'image/svg+xml'):
         # Sandboxed: scripts allowed for interactive inscriptions, but no
         # same-origin access to portal/wallet.
-        inner = (f'<iframe sandbox="allow-scripts" src="{src}" '
-                 f'style="width:100%;height:80vh;border:0;background:#000"></iframe>')
+        inner = f'<iframe sandbox="allow-scripts" src="{src}" style="{fill}"></iframe>'
     elif ct.startswith('audio/'):
-        inner = f'<audio controls src="{src}"></audio>'
+        inner = (f'<div style="display:grid;place-items:center;'
+                 f'height:calc(100vh - 45px)"><audio controls src="{src}"></audio></div>')
     elif ct.startswith('video/'):
-        inner = f'<video controls src="{src}" style="max-width:100%"></video>'
+        inner = f'<video controls playsinline src="{src}" style="{fill};object-fit:contain"></video>'
     else:
         text = insc['content'].decode('utf-8', 'replace')
         if ct == 'application/json':
             try: text = json.dumps(json.loads(text), indent=2)
             except Exception: pass
-        inner = f'<pre style="white-space:pre-wrap;word-break:break-word">{html.escape(text)}</pre>'
-    page = (f'<!doctype html><meta charset="utf-8"><title>{insc_id}</title>'
+        inner = (f'<pre style="white-space:pre-wrap;word-break:break-word;'
+                 f'margin:0;padding:18px;font:14px/1.65 ui-monospace,monospace">'
+                 f'{html.escape(text)}</pre>')
+    page = (f'<!doctype html><meta charset="utf-8">'
+            f'<meta name="viewport" content="width=device-width,initial-scale=1">'
+            f'<title>Preview {insc_id}</title>'
             f'<body style="margin:0;background:#050505;color:#eee;font-family:system-ui">'
-            f'{inner}</body>')
+            f'{bar}{inner}</body>')
     return page.encode()
 
 def make_handler(fetch_tx):

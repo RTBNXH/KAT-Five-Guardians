@@ -2545,31 +2545,49 @@ export function createGateway(cfg, deps = {}) {
             });
             return res.end(insc.content);
           }
+          // Full-viewport render + real Preview/Content links on
+          // the page itself (2026-12-24, matches reveal service).
+          const bar = '<div style="display:flex;gap:14px;align-items:center;'
+            + 'padding:10px 14px;background:#0b0b0b;'
+            + 'border-bottom:1px solid #222;font:700 14px system-ui">'
+            + '<span style="color:#0f9">Preview</span>'
+            + `<a href="/preview/${id}" style="color:#5b8cff">preview</a>`
+            + `<a href="${src}" style="color:#5b8cff">content</a>`
+            + '<span style="color:#888;font-weight:400;overflow:hidden;'
+            + `text-overflow:ellipsis;white-space:nowrap">${id}</span></div>`;
+          const fill = 'width:100%;height:calc(100vh - 45px);border:0;'
+            + 'display:block;background:#000';
           const body = pct === 'image/svg+xml'
-            ? `<iframe sandbox="allow-scripts" src="${src}" style="width:100%;height:80vh;border:0;background:#000"></iframe>`
+            ? `<iframe sandbox="allow-scripts" src="${src}" style="${fill}"></iframe>`
             : /^image\//.test(pct)
-            ? `<img src="${src}" alt="inscription" style="max-width:100%">`
+            ? '<div style="display:grid;place-items:center;'
+              + 'height:calc(100vh - 45px);background:#000">'
+              + `<img src="${src}" alt="inscription content" `
+              + 'style="max-width:100%;max-height:100%;object-fit:contain"></div>'
             : /^audio\//.test(pct)
-              ? `<audio controls src="${src}"></audio>`
+              ? '<div style="display:grid;place-items:center;'
+                + `height:calc(100vh - 45px)"><audio controls src="${src}"></audio></div>`
               : /^video\//.test(pct)
-                ? `<video controls src="${src}" style="max-width:100%"></video>`
+                ? `<video controls playsinline src="${src}" style="${fill};object-fit:contain"></video>`
                 : /^(text\/|application\/(json|javascript))/.test(pct)
-                  ? `<pre>${insc.content.toString('utf8')
+                  ? '<pre style="white-space:pre-wrap;word-break:break-word;'
+                    + 'margin:0;padding:18px;font:14px/1.65 ui-monospace,monospace">'
+                    + `${insc.content.toString('utf8')
                       .replace(/&/g, '&amp;').replace(/</g, '&lt;')
                       .slice(0, 65536)}</pre>`
                   : `<p>Content type ${pct.replace(/[<>&"]/g, '') || 'UNKNOWN'}`
                     + ` \u2014 <a href="${src}">open raw content</a></p>`;
           const page = '<!doctype html><meta charset="utf-8">'
             + '<meta name="viewport" content="width=device-width,initial-scale=1">'
-            + `<title>Inscription ${id}</title>`
-            + '<body style="background:#000;color:#cffafe;font-family:system-ui">'
-            + body + '</body>';
+            + `<title>Preview ${id}</title>`
+            + '<body style="margin:0;background:#000;color:#cffafe;font-family:system-ui">'
+            + bar + body + '</body>';
           const pHeaders = {
             'content-type': 'text/html;charset=utf-8',
             'content-length': Buffer.byteLength(page),
             'x-content-type-options': 'nosniff',
             'cache-control': 'no-store',
-            'content-security-policy': "sandbox; default-src 'none'; "
+            'content-security-policy': "sandbox allow-scripts; default-src 'none'; "
               + "img-src 'self' data:; media-src 'self'; "
               + "frame-src 'self'; style-src 'unsafe-inline'",
             vary: 'Origin', 'x-kat-inscription-id': id,
