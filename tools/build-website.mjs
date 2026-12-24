@@ -5019,7 +5019,9 @@ function renderMempool(d){
     fmtRate(b.minFeeRate)+" \\u2013 "+fmtRate(b.maxFeeRate)+" sat/vB":"no txs projected"));
    c.appendChild(mpEl("div","total",(b.totalFeeSat/1e8).toFixed(8)+" KAT fees"));
    c.appendChild(mpEl("div","txs",b.txCount+" transactions \\u00b7 "+b.totalVsize+" vB"));
-   c.appendChild(mpEl("div","eta",b.label+" \\u00b7 "+b.fillPct+"% full"));
+   c.appendChild(mpEl("div","eta",b.label+" \\u00b7 "+b.fillPct+"% full \\u00b7 ETA "+
+    (bi===0?(window.__katNextEtaText||"~150s target"):
+     "~"+(150*(bi+1))+"s target")));
    cubes.appendChild(c);});}
  var note=mpPanel.querySelector(".mp-note");
  if(note)note.textContent=d.total===0?
@@ -5962,6 +5964,17 @@ html = html
 /* forge name cards get rune-name hooks */
 html = html.replace(/<button class="fg-name" type="button" data-live-action="name" data-rune-name="([a-z0-9]+)"><b>([a-z0-9]+)<\/b><span>View details<\/span><\/button>/g,
   '<button class="fg-name" type="button" data-live-action="name" data-rune-name="$1"><b>$2</b><span>Checking live index…</span></button>');
+/* mempool static placeholders: connecting, never UNKNOWN — live
+   wiring (renderMempool + card poll + goggles) fills these in */
+html = html
+  .split('ETA UNKNOWN').join('ETA connecting…')
+  .split('UNKNOWN sat/vB').join('connecting…')
+  .split('fee range UNKNOWN').join('fee range connecting…')
+  .split('transactions UNKNOWN').join('transactions connecting…')
+  .split('<b>UNKNOWN %</b>').join('<b>connecting…</b>')
+  .split('Previous: UNKNOWN').join('Previous: connecting…')
+  .split('proof average').join('connecting…')
+  .split('<span class="u">UNKNOWN</span>').join('<span class="u">connecting…</span>');
 /* mempool goggles -> fee bands */
 html = html
   .replace('<button type="button" data-g="all" aria-pressed="true">All</button>',
@@ -6084,22 +6097,63 @@ function drawBars(cv,values,label,color){
  values.forEach(function(v,i){var h=Math.max(3,(v/max)*(H-110));
   x.fillRect(60+i*bw+2,H-46-h,Math.max(3,bw-5),h);});
  x.fillStyle="#eef1f8";x.font="700 15px system-ui";x.fillText(label,60,26);}
-function drawTreemap(txs,band){
+function mpRate(t){return t.ancestorFeeRate!=null?t.ancestorFeeRate:
+ (t.feeRate!=null?t.feeRate:(t.vsize?t.feeSat/t.vsize:null));}
+function drawTreemap(txs,band,meta){
+ band=band||"all";meta=meta||{};
  var cv=$("mp-treemap");if(!cv||!cv.getContext)return;
  var x=null;try{x=cv.getContext("2d");}catch(e){}if(!x)return;
  var W=cv.width,H=cv.height;x.fillStyle="#0b0e14";x.fillRect(0,0,W,H);
- var list=(txs||[]).filter(function(t){
-  var r=t.ancestorFeeRate!=null?t.ancestorFeeRate:(t.feeRate!=null?t.feeRate:(t.vsize?t.feeSat/t.vsize:null));
-  if(band==="low")return r!==null&&r<2;if(band==="med")return r!==null&&r>=2&&r<5;
+ var all=txs||[],counts={all:all.length,low:0,med:0,high:0};
+ all.forEach(function(t){var r=mpRate(t);if(r===null)return;
+  if(r<2)counts.low++;else if(r<5)counts.med++;else counts.high++;});
+ var labels={all:"All",low:"Under 2 sat/vB",med:"2-5 sat/vB",high:"5+ sat/vB"};
+ document.querySelectorAll("[data-mp-band]").forEach(function(b){
+  var k=b.getAttribute("data-mp-band");
+  b.textContent=labels[k]+" ("+counts[k]+")";
+  b.setAttribute("aria-pressed",k===band?"true":"false");});
+ var total=meta.total!=null?meta.total:all.length;
+ var note=$("mp-goggle-note");
+ function say(t){if(note)note.textContent=t;}
+ function center(lines){x.textAlign="center";lines.forEach(function(s,i){
+  x.fillStyle=i?"#9aa5bb":"#eef1f8";x.font=(i?"13px":"700 17px")+" system-ui";
+  x.fillText(s,W/2,H/2-10+i*24);});x.textAlign="left";}
+ if(txs===null){center(["NEXT BLOCK","connecting to live mempool…"]);
+  say("Live mempool connecting… cubes appear by fee band.");return;}
+ var stale=meta.stale?" · stale — gateway flap, last known":"";
+ if(total===0){
+  var cx=W/2-70,cy=H/2-95;
+  x.strokeStyle="#00e5ff";x.lineWidth=2;x.strokeRect(cx,cy,140,120);
+  x.beginPath();x.moveTo(cx,cy);x.lineTo(cx+22,cy-22);x.lineTo(cx+162,cy-22);
+  x.lineTo(cx+140,cy);x.moveTo(cx+140,cy);x.lineTo(cx+162,cy-22);
+  x.lineTo(cx+162,cy+98);x.lineTo(cx+140,cy+120);x.stroke();
+  center(["NEXT BLOCK","0 tx waiting"+(meta.lastBlock?
+   " · last block h"+meta.lastBlock.height+" · "+meta.lastBlock.nTx+" tx":"")+stale]);
+  say("0 tx waiting for the next block"+(meta.lastBlock?
+   " · last block h"+meta.lastBlock.height+" carried "+meta.lastBlock.nTx+" tx":"")+
+   ". Squares stack here by fee band when txs arrive."+stale);return;}
+ var rates=all.map(mpRate).filter(function(r){return r!==null;})
+  .sort(function(a,b){return a-b;});
+ var median=rates.length?rates[Math.floor(rates.length/2)]:null;
+ say(total+" tx waiting · Under 2: "+counts.low+" · 2-5: "+counts.med+
+  " · 5+: "+counts.high+" sat/vB"+(median!==null?
+  " · median fee ~"+(Math.round(median*10)/10)+" sat/vB":"")+
+  ". Tap a band to filter the cubes."+stale);
+ var list=all.filter(function(t){var r=mpRate(t);
+  if(band==="low")return r!==null&&r<2;
+  if(band==="med")return r!==null&&r>=2&&r<5;
   if(band==="high")return r!==null&&r>=5;return true;}).slice(0,48);
- x.fillStyle="#9aa5bb";x.font="14px system-ui";
- if(!list.length){x.fillText(txs&&txs.length?"No mempool txs in this fee band right now.":"Mempool empty — honest empty. Squares appear when txs wait for a block.",24,H/2);return;}
- var cols=Math.ceil(Math.sqrt(list.length*W/H)),rows=Math.ceil(list.length/cols);
- var cw=W/cols,ch=H/rows;
- list.forEach(function(t,i){
-  var r=t.ancestorFeeRate!=null?t.ancestorFeeRate:(t.feeRate!=null?t.feeRate:1);
+ if(!list.length){center(["0 tx in "+labels[band]+" right now",
+  counts.low+" under 2 · "+counts.med+" in 2-5 · "+counts.high+
+  " at 5+ sat/vB — tap All or the band with txs"+stale]);return;}
+ x.fillStyle="#eef1f8";x.font="700 14px system-ui";
+ x.fillText(counts[band]+" tx · "+labels[band]+
+  (counts[band]>list.length?" · showing "+list.length:"")+stale,14,22);
+ var cols=Math.ceil(Math.sqrt(list.length*W/(H-36))),
+  rows=Math.ceil(list.length/cols),cw=W/cols,ch=(H-36)/rows;
+ list.forEach(function(t,i){var r=mpRate(t);if(r===null)r=1;
   x.fillStyle=r>=5?"#e8323a":r>=2?"#f5a623":"#2fbf8f";
-  x.fillRect((i%cols)*cw+2,Math.floor(i/cols)*ch+2,cw-4,ch-4);});}
+  x.fillRect((i%cols)*cw+2,36+Math.floor(i/cols)*ch+2,cw-4,ch-4);});}
 
 /* ---- marketplace live rows ---- */
 function listingLine(l){
@@ -6200,7 +6254,7 @@ function trustOffline(){
   "node. Testnet only.");}
 
 /* ---- main poll ---- */
-var lastMempool=null;
+var lastMempool=null,lastMpMeta=null;
 function poll(){
  var t0=Date.now();
  return Promise.all([
@@ -6217,6 +6271,9 @@ function poll(){
    set("insc-live-count","UNKNOWN — gateway offline");
    set("fusion-reason","Fusion state: UNKNOWN — gateway offline. Health alone never reads as fusion. Visual assembly: try it in the Guardians viewer.");
    set("king-view","King view: UNKNOWN — gateway offline. Nothing invented.");
+   if(lastMempool)drawTreemap(lastMempool.txs||[],
+    window.__katMpBand||"all",{total:lastMpMeta?lastMpMeta.total:null,
+     lastBlock:lastMpMeta?lastMpMeta.lastBlock:null,stale:true});
    return state;}
   var latency=Date.now()-t0;
   state={ok:true,height:st.height,peers:st.peers,mempoolTx:st.mempoolTx,
@@ -6295,7 +6352,12 @@ function poll(){
    set("mp-sentinel",(st.mempoolTx>=50?"CONGESTED":st.mempoolTx>0?"WATCHING":"NOMINAL")+
     " on live KAT testnet · depth "+st.mempoolTx+" · height "+st.height+
     " · telemetry; Guardian finality locked design, not yet active.");
-   drawTreemap(txs,window.__katMpBand||"all");}
+   lastMpMeta={total:mp.total,lastBlock:blocks.length?
+    {height:st.height,nTx:blocks[blocks.length-1].nTx}:null};
+   drawTreemap(txs,window.__katMpBand||"all",lastMpMeta);}
+  else if(lastMempool){var sm={total:lastMpMeta?lastMpMeta.total:null,
+    lastBlock:lastMpMeta?lastMpMeta.lastBlock:null,stale:true};
+   drawTreemap(lastMempool.txs||[],window.__katMpBand||"all",sm);}
   /* markets */
   var listings=li&&Array.isArray(li.listings)?li.listings:[];
   var trades=tr&&typeof tr.tradeCount==="number"?tr.tradeCount
@@ -6371,7 +6433,9 @@ document.querySelectorAll("[data-mp-band]").forEach(function(b){
   window.__katMpBand=b.getAttribute("data-mp-band");
   document.querySelectorAll("[data-mp-band]").forEach(function(x){
    x.setAttribute("aria-pressed",x===b?"true":"false");});
-  if(lastMempool)drawTreemap(lastMempool.txs||[],window.__katMpBand);});});
+  drawTreemap(lastMempool?lastMempool.txs||[]:null,
+   window.__katMpBand,lastMpMeta);});});
+drawTreemap(null,window.__katMpBand||"all",null);
 poll();if(typeof setInterval==="function")setInterval(poll,15000);
 })();
 `;
@@ -6387,7 +6451,7 @@ function get(p){return fetch(GW+p,{headers:{accept:"application/json"}}).then(fu
 function num(v){return typeof v==="number"&&isFinite(v)?v:null;}
 function fmtDiff(d){if(d==null)return"UNKNOWN";if(d>=0.01)return d.toFixed(4);return d.toExponential(3);}
 function fmtHash(h){if(h==null)return"UNKNOWN";var u=["H/s","kH/s","MH/s","GH/s","TH/s"],i=0;while(h>=1000&&i<4){h/=1000;i++;}return (h>=100?Math.round(h):h.toFixed(1))+" "+u[i];}
-var style=el("style");style.textContent=".iv-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:12px 0}.iv-card{border:1px solid #2b3347;border-radius:12px;padding:12px;background:#050505}.iv-card small{display:block;color:#9fb3c8;letter-spacing:.08em}.iv-card b{display:block;font-size:20px;margin:4px 0}.iv-card span{color:#a3a3a3;font-size:12px;line-height:1.4;display:block}.kmkt-art{place-items:stretch}.kmkt-art img{width:100%;height:100%;object-fit:cover;object-position:center;display:block}.kmkt-art iframe,.kmkt-art video{width:100%;height:100%;object-fit:contain;border:0}.iv-cube-wrap{overflow:hidden;cursor:grab;touch-action:pan-y}.iv-cube-wrap:active{cursor:grabbing}.iv-drill{border:1px solid #2b3347;border-radius:10px;padding:10px;margin:8px 0;font-size:13px;overflow-wrap:anywhere}.iv-more{display:flex;gap:10px;align-items:center;margin:10px 0;flex-wrap:wrap}";
+var style=el("style");style.textContent=".iv-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:12px 0}.iv-card{border:1px solid #2b3347;border-radius:12px;padding:12px;background:#050505}.iv-card small{display:block;color:#9fb3c8;letter-spacing:.08em}.iv-card b{display:block;font-size:20px;margin:4px 0}.iv-card span{color:#a3a3a3;font-size:12px;line-height:1.4;display:block}.kmkt-art{place-items:stretch}.kmkt-art img{width:100%;height:100%;object-fit:cover;object-position:center;display:block}.kmkt-art iframe,.kmkt-art video{width:100%;height:100%;object-fit:contain;border:0}.iv-cube-wrap{overflow:hidden;cursor:grab;touch-action:pan-y}.iv-cube-wrap:active{cursor:grabbing}.iv-drill{border:1px solid #2b3347;border-radius:10px;padding:10px;margin:8px 0;font-size:13px;overflow-wrap:anywhere}.iv-more{display:flex;gap:10px;align-items:center;margin:10px 0;flex-wrap:wrap}#mp-goggle-chips{position:relative;z-index:3}#mp-goggle-chips button{pointer-events:auto;touch-action:manipulation}";
 document.head.appendChild(style);
 document.querySelectorAll("button,a").forEach(function(b){if(/test[- ]run/i.test(b.textContent||""))b.remove();});
 var cards=[];
@@ -6407,9 +6471,30 @@ function bitsDiff(bits){var n=parseInt(bits,16);if(!isFinite(n))return null;
  var exp=n>>>24,mant=n&0x7fffff;if(!mant)return null;
  var target=mant*Math.pow(2,8*(exp-3));
  return Math.pow(2,208)*65535/target;}
-var lastEta=null,etaTimer=null;
-function renderEta(){if(!lastEta)return;var left=Math.max(0,Math.round(lastEta.at-Date.now()/1000));
- setCards({eta:[left>0?"~"+left+"s":"due any moment",lastEta.label]});}
+var lastEta=null,etaTimer=null,lastVals=null,lastOkAt=0,prevDiff=null;
+function etaText(left){return left>0?"~"+left+"s":"due any moment";}
+function renderEta(){if(!lastEta)return;
+ var left=Math.max(0,Math.round(lastEta.at-Date.now()/1000));
+ window.__katNextEtaText=etaText(left);
+ setCards({eta:[etaText(left),lastEta.label]});
+ var cells=document.querySelectorAll(".mp-diff > div");
+ if(cells[1]){var b=cells[1].querySelector("b");
+  if(b)b.textContent="ETA "+etaText(left);}}
+function wireDiffPanel(d,eta,target){
+ var cells=document.querySelectorAll(".mp-diff > div");
+ if(cells[0]){var b0=cells[0].querySelector("b"),p0=cells[0].querySelector(".prev");
+  if(b0)b0.textContent=d!=null?fmtDiff(d):"per-block retarget";
+  if(p0)p0.textContent="Previous poll: "+(prevDiff!=null?fmtDiff(prevDiff):"—")+
+   " · DigiShield retargets every block, no 2016-block epoch";}
+ if(cells[1]){var b1=cells[1].querySelector("b"),p1=cells[1].querySelector(".prev");
+  if(b1)b1.textContent="ETA "+etaText(Math.round(eta));
+  if(p1)p1.textContent="KAT uses DigiShield per-block retarget — "+
+   target+"s target, difficulty adjusts every block.";}
+ var bar=document.querySelector(".mp-diff")&&
+  document.querySelector(".mp-diff").parentNode.querySelector(".mp-bar i");
+ if(bar)bar.style.width=Math.max(2,Math.min(100,
+  Math.round((target-eta)/target*100)))+"%";
+ if(d!=null)prevDiff=d;}
 function pollCards(){
  Promise.all([get("/status"),get("/blocks?limit=20"),get("/api/mempool").catch(function(){return null;})])
  .then(function(r){var st=r[0],bl=(r[1]&&r[1].blocks)||[],mp=r[2];
@@ -6418,28 +6503,39 @@ function pollCards(){
   var diff=num(st.difficulty);
   var avg=null;if(bl.length>1){var span=bl[0].time-bl[bl.length-1].time;if(span>0)avg=span/(bl.length-1);}
   function finish(d,src){
+   if(d==null)d=prevDiff;
    var hr=num(st.hashrate)||num(st.hashrateEstimate)||num(st.networkHashrate);
    var hrSrc="gateway field";
-   if(hr==null&&d!=null){hr=d*4294967296/(avg||target);hrSrc="ESTIMATE \\u00b7 difficulty\\u00d72\\u00b3\\u00b2 / "+Math.round(avg||target)+"s avg block";}
+   if(hr==null&&d!=null){hr=d*4294967296/(avg||target);hrSrc="ESTIMATE \u00b7 difficulty\u00d72\u00b3\u00b2 / "+Math.round(avg||target)+"s avg block";}
    var eta=num(st.nextBlockEtaSeconds);if(eta==null)eta=num(st.etaSeconds);if(eta==null)eta=num(st.nextBlockEta);
    var lastT=bl.length?bl[0].time:null;
    if(eta==null&&lastT)eta=Math.max(0,target-(Date.now()/1000-lastT));
-   lastEta=eta==null?null:{at:Date.now()/1000+eta,label:target+"s target \\u00b7 DigiShield per-block"};
-   setCards({
+   if(eta==null)eta=target;
+   lastEta={at:Date.now()/1000+eta,label:target+"s target \u00b7 DigiShield per-block"};
+   window.__katNextEtaText=etaText(Math.round(eta));
+   lastVals={
     mempool:[String(num(st.mempoolTx)!=null?st.mempoolTx:(mp?mp.total:0))+" tx",
-     (mp&&mp.totalVsize!=null?mp.totalVsize+" vB \\u00b7 ":"")+"height "+st.height+" \\u00b7 "+st.peers+" peers \\u00b7 live"],
-    difficulty:[fmtDiff(d),src+" \\u00b7 "+target+"s target \\u00b7 DigiShield per-block"],
-    hashrate:[fmtHash(hr),hrSrc],
-    eta:[eta==null?"UNKNOWN":(eta>0?"~"+Math.round(eta)+"s":"due any moment"),target+"s target \\u00b7 DigiShield per-block"]});
+     (mp&&mp.totalVsize!=null?mp.totalVsize+" vB \u00b7 ":"")+"height "+st.height+" \u00b7 "+st.peers+" peers \u00b7 live"],
+    difficulty:[d!=null?fmtDiff(d):"per-block retarget",src+" \u00b7 "+target+"s target \u00b7 DigiShield per-block"],
+    hashrate:[hr!=null?fmtHash(hr):"retargeting\u2026",hrSrc],
+    eta:[etaText(Math.round(eta)),target+"s target \u00b7 DigiShield per-block"]};
+   lastOkAt=Date.now();setCards(lastVals);wireDiffPanel(d,eta,target);
    if(etaTimer)clearInterval(etaTimer);etaTimer=setInterval(renderEta,1000);}
   if(diff!=null)finish(diff,"gateway field");
   else get("/block/"+st.height).then(function(bd){var b=(bd&&bd.block)||bd||{};
     finish(num(b.difficulty)!=null?num(b.difficulty):bitsDiff(b.bits),
      "latest block "+st.height+" bits "+(b.bits||""));})
-   .catch(function(){finish(null,"live \\u00b7 block detail pending");});
- }).catch(function(){lastEta=null;setCards({
-  mempool:["UNKNOWN","gateway unreachable"],difficulty:["UNKNOWN","gateway unreachable"],
-  hashrate:["UNKNOWN","gateway unreachable"],eta:["UNKNOWN","gateway unreachable"]});})
+   .catch(function(){finish(null,"live \u00b7 last known difficulty");});
+ }).catch(function(){
+  if(lastVals){var age=Math.round((Date.now()-lastOkAt)/1000),v={};
+   Object.keys(lastVals).forEach(function(k){
+    v[k]=[lastVals[k][0],lastVals[k][1]+" \u00b7 stale "+age+"s, gateway flap \u2014 last known"];});
+   setCards(v);}
+  else setCards({
+   mempool:["connecting\u2026","gateway unreachable, retrying"],
+   difficulty:["connecting\u2026","gateway unreachable, retrying"],
+   hashrate:["connecting\u2026","gateway unreachable, retrying"],
+   eta:["connecting\u2026","150s target \u00b7 DigiShield per-block \u00b7 retrying"]});})
  .then(function(){setTimeout(pollCards,15000);});}
 pollCards();
 /* Draggable cubes: pan + ctrl/cmd-wheel zoom, click drill.
