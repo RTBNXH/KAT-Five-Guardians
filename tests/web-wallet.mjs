@@ -46,6 +46,27 @@ const reveal = await signWebForge({ ...base, forge: forgeMeta('reveal'),
   outputs: [{ role: 'destination', address: w.address, amountSat: 330 }],
   feeSat: 170 }, w);
 assert.equal(reveal.inscriptionId, reveal.txid + 'i0');
+/* Domain site fee: extraServiceFeeSat exactly 8 KAT whitelisted,
+   fee output = 5000*bytes + 800,000,000; other extras rejected. */
+const siteCommit = await signWebForge({ ...base,
+  inputs: [{ txid: 'bb'.repeat(32), vout: 0,
+    amountSat: 900000000, address: w.address }],
+  forge: { ...forgeMeta('commit'), extraServiceFeeSat: 800000000,
+    serviceFeeSat: 45000 + 800000000 },
+  outputs: [{ role: 'commit', amountSat: 500 },
+    { role: 'forge-fee', address: FORGE_FEE_RECIPIENT,
+      amountSat: 45000 + 800000000 },
+    { role: 'change', address: w.address, amountSat: 99954000 }],
+  feeSat: 500 }, w);
+assert.equal(siteCommit.phase, 'commit');
+await assert.rejects(signWebForge({ ...base,
+  forge: { ...forgeMeta('commit'), extraServiceFeeSat: 12345 },
+  outputs: [{ role: 'commit', amountSat: 500 },
+    { role: 'forge-fee', address: FORGE_FEE_RECIPIENT,
+      amountSat: 45000 + 12345 },
+    { role: 'change', address: w.address, amountSat: 941655 }],
+  feeSat: 500 }, w), /FORGE_COMMIT_OUTPUTS_MISMATCH/);
+
 /* Regression: envelope script must push the 32-byte internal key
    (0x20 prefix) before OP_CHECKSIG, matching the extension wallet;
    a bare key makes the reveal script unparseable/unspendable. */
