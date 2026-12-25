@@ -1303,8 +1303,8 @@ function headerNode(e){
   var logo=el("div","ix-logo",e.kind==="rune"?"KAT Runes":"KATORDINALS");
   logo.appendChild(el("sup",null,"beta"));head.appendChild(logo);
   var icons=el("div","ix-icons");
-  [["inscriptions","Inscriptions","▣"],["explorer","Blocks — Explorer","◇"],
-   ["ordinals","Sats — Ordinals","◎"],["runes","Runes","▦"],
+  [["ordinals","KATORDINALS Indexer","▣"],["explorer","Blocks — Explorer","◇"],
+   ["runes","Runes","▦"],
    ["mempool","Recent — Mempool","◷"],["marketplace","Rare — Marketplace","◆"],
    ["overview","Docs — Overview","▤"]].forEach(function(t){
     var b=el("button","ix-icon",t[2]);b.type="button";
@@ -1463,9 +1463,9 @@ function route(){
 document.querySelectorAll("[data-detail-id]").forEach(function(card){
   function open(){
     var panelEl=card.closest?card.closest("section.panel"):null;
-    var panel=panelEl?panelEl.id.replace("panel-",""):"inscriptions";
+    var panel=panelEl?panelEl.id.replace("panel-",""):"ordinals";
     if(["ordinals","inscriptions","runes","marketplace"].indexOf(panel)<0)
-      panel=card.getAttribute("data-detail-kind")==="rune"?"runes":"inscriptions";
+      panel=card.getAttribute("data-detail-kind")==="rune"?"runes":"ordinals";
     location.hash="#"+panel+"/detail/"+card.getAttribute("data-detail-id");
   }
   card.addEventListener("click",open);
@@ -1475,12 +1475,12 @@ document.querySelectorAll("[data-detail-id]").forEach(function(card){
 });
 var backBtn=document.getElementById("detail-back");
 if(backBtn)backBtn.addEventListener("click",function(){
-  location.hash="#"+(current?current.panel:"inscriptions");
+  location.hash="#"+(current?current.panel:"ordinals");
 });
 var fullBack=document.getElementById("detail-full-back");
 if(fullBack)fullBack.addEventListener("click",function(){
   if(current)location.hash="#"+current.panel+"/detail/"+current.id;
-  else location.hash="#inscriptions";
+  else location.hash="#ordinals/indexer";
 });
 document.addEventListener("keydown",function(ev){
   if(ev.key!=="Escape"||!current)return;
@@ -2742,7 +2742,7 @@ window.__katWallet={chains:CHAINS.slice(),relay:"RELAY_NOT_CONFIGURED",lockNow:l
 })();
 `;
 
-const moreNav=[["guardians","Guardians"],["katordi","Katordi"],["explorer","Explorer"],["mempool","Mempool"],["inscriptions","Inscriptions"],["marketplace","Marketplace"],["kingdom","Kingdom"],["gallery","Gallery"],["domains",".kat Domains"]]
+const moreNav=[["guardians","Guardians"],["katordi","Katordi"],["explorer","Explorer"],["mempool","Mempool"],["ordinals","KATORDINALS"],["marketplace","Marketplace"],["kingdom","Kingdom"],["gallery","Gallery"],["domains",".kat Domains"]]
   .map(([id,label])=>`<button type="button" data-more-nav="${id}" style="min-height:44px">${label}</button>`).join('');
 const menuCss = `
 /* More menu + faucet: fixed sheets ABOVE the bottom nav (never in-flow,
@@ -4634,7 +4634,7 @@ window.__katOpenRune=function(r){
 window.__katOpenInsc=function(i){
  if(!i||!i.id)return;
  registerLive(inscEntry(i,inscUrl(i)));
- openLive("inscriptions",String(i.id).toLowerCase());};
+ openLive("ordinals",String(i.id).toLowerCase());};
 /* Satflow-style Runes view (DeWayn 2026-12-24): feature banner of
    latest etchings/mint activity, real-data stats, table columns,
    right activity feed. Presentation only — same gateway endpoints,
@@ -5035,7 +5035,7 @@ function renderInscTiles(res){
     " detail, ID "+val(i.id));
    if(valid)tile.addEventListener("click",function(){
     registerLive(inscEntry(i,url));
-    openLive("inscriptions",String(i.id).toLowerCase());});
+    openLive("ordinals",String(i.id).toLowerCase());});
    var pk=window.__katPreview?window.__katPreview.kind(ct):"other";
    var thumb=(pk==="image"||pk==="video"||pk==="html"||pk==="text")&&window.__katPreview?
     window.__katPreview.node({ct:ct,url:url,thumb:true,
@@ -5903,6 +5903,208 @@ if (!html.includes('id="sf-subtabs"')) {
       || !html.includes('data-sfview="indexer"'))
     throw new Error('runes sub-tabs transform failed');
 }
+
+/* KATORDINALS merge (DeWayn voice 2026-12-24): Inscriptions tab
+   folds into Ordinals, renamed KATORDINALS everywhere visible.
+   Sub-tabs Market | Indexer | Create | Lookup, one panel visible,
+   no doom-scroll. Single copy: the duplicate ix indexer block from
+   Inscriptions is dropped (identical live grid/note classes);
+   NEXUS presence kept once, FORGE presence moves to Create,
+   Tier A viewer + lion slots + lookup move under Indexer/Lookup.
+   Idempotent: ko-subtabs anchor vanishes after first build. */
+if (!html.includes('id="ko-subtabs"')) {
+  const koSection = (id) => {
+    const start = html.indexOf(
+      `<section class="panel" role="tabpanel" id="panel-${id}"`);
+    if (start < 0) throw new Error(`ko merge: panel-${id} not found`);
+    const open = html.indexOf('>', start) + 1;
+    const next = html.indexOf('<section class="panel"', open);
+    const close = html.lastIndexOf('</section>', next < 0 ? html.length : next);
+    return { start, end: close + '</section>'.length,
+             inner: html.slice(open, close) };
+  };
+  const ord = koSection('ordinals');
+  const insc = koSection('inscriptions');
+  const mkAt = ord.inner.indexOf('<div class="mk">');
+  const ixAt = ord.inner.indexOf('<div class="ix">');
+  if (mkAt < 0 || ixAt < 0) throw new Error('ko merge: ordinals mk/ix anchors missing');
+  const nexusBtn = ord.inner.slice(0, mkAt);
+  const mkBlock = ord.inner.slice(mkAt, ixAt)
+    .replace('<h2 class="mk-title">Ordinals Markets</h2>','');
+  const ixBlock = ord.inner.slice(ixAt);
+  const forgeBtnM = insc.inner.match(
+    /<button class="g-presence"[^>]*data-lion="forge"[\s\S]*?<\/button>/);
+  if (!forgeBtnM) throw new Error('ko merge: FORGE presence button missing');
+  const tierAt = insc.inner.indexOf('<h2><span>Inscriptions</span></h2>');
+  const lookupAt = insc.inner.indexOf('Inscription <span>lookup</span>');
+  if (tierAt < 0 || lookupAt < 0) throw new Error('ko merge: tier/lookup anchors missing');
+  const lookupStart = insc.inner.lastIndexOf('<h2', lookupAt);
+  const tierBlock = insc.inner.slice(tierAt, lookupStart);
+  const lookupBlock = insc.inner.slice(lookupStart);
+  const koCss = '<style>.ko-subtabs{display:flex;gap:8px;margin:14px 0 4px;position:sticky;top:0;z-index:5;background:#050505;padding:8px 0}' +
+    '.ko-subtab{flex:1;min-height:48px;border-radius:12px;border:1px solid #333;background:#111;color:#c9cfdd;font-size:15px;font-weight:800;cursor:pointer;padding:6px 2px}' +
+    '.ko-subtab.on{background:linear-gradient(90deg,#f5c04a,#e07b24);color:#1a1200;border-color:#e07b24}' +
+    '.ko-hero{margin:14px 0 4px}.ko-hero h2{margin:0;font-size:clamp(28px,7vw,40px);font-weight:900}' +
+    '.ko-hero p{margin:4px 0 0;color:#9aa5bb}' +
+    '#ko-banner{display:flex;gap:10px;overflow-x:auto;padding:8px 2px 12px;scrollbar-width:thin}' +
+    '.ko-tile{flex:0 0 150px;text-align:left;background:#101010;border:1px solid #262626;border-radius:12px;padding:8px;color:#eef1f8;cursor:pointer;font:inherit}' +
+    '.ko-art{display:grid;place-items:center;height:110px;background:radial-gradient(circle at 50% 35%,#2a1a05,#000);border-radius:9px;overflow:hidden;position:relative}' +
+    '.ko-art img,.ko-art iframe,.ko-art video{width:100%;height:100%;object-fit:cover;border:0;pointer-events:none}' +
+    '.ko-tname{display:block;margin-top:6px;font-weight:800;font-size:13px;overflow-wrap:anywhere}' +
+    '.ko-tsub{color:#9aa5bb;font-size:11px;display:block}' +
+    '.ko-stats{display:flex;gap:10px;flex-wrap:wrap;margin:2px 0 12px}' +
+    '.ko-stat{flex:1 1 120px;border:1px solid #262626;border-radius:12px;padding:10px 12px;background:#0d0d0d}' +
+    '.ko-stat b{display:block;font-size:19px}.ko-stat span{color:#9aa5bb;font-size:12px}' +
+    '@media(max-width:560px){.ko-subtab{font-size:13px}}</style>';
+  const koNav = '<div class="ko-subtabs" id="ko-subtabs" role="tablist" aria-label="KATORDINALS views">' +
+    '<button type="button" class="ko-subtab on" role="tab" aria-selected="true" data-koview="market">Market</button>' +
+    '<button type="button" class="ko-subtab" role="tab" aria-selected="false" data-koview="indexer">Indexer</button>' +
+    '<button type="button" class="ko-subtab" role="tab" aria-selected="false" data-koview="create">Create / FORGE</button>' +
+    '<button type="button" class="ko-subtab" role="tab" aria-selected="false" data-koview="lookup">Lookup</button></div>';
+  const koMarket = '<div id="ko-view-market">' +
+    '<div class="ko-hero"><h2>KATORDINALS Markets</h2>' +
+    '<p>Inscription listings &amp; latest activity · live NEXUS indexer · TESTNET — mainnet not live</p></div>' +
+    '<div id="ko-banner" aria-live="polite"></div>' +
+    '<div class="ko-stats" id="ko-stats" aria-live="polite"></div>' +
+    mkBlock + '</div>';
+  const koIndexer = '<div id="ko-view-indexer" hidden>' + ixBlock + tierBlock + '</div>';
+  const koCreate = '<div id="ko-view-create" hidden>' + forgeBtnM[0] +
+    '<h2 style="margin-top:18px">Create in <span>FORGE</span></h2>' +
+    '<p class="sub">Inscribe art, SVG, HTML, audio, text or files on KAT testnet — commit/reveal with wallet approval, service fee 0.05 KAT/KB + network. Etch names and runes in the same FORGE tab.</p>' +
+    '<div class="mk-actions"><button class="mk-btn gold" type="button" data-goto="forge">Open FORGE — inscribe</button>' +
+    '<button class="mk-btn" type="button" data-ko-goto="indexer">Browse KATORDINALS Indexer</button></div></div>';
+  const koLookup = '<div id="ko-view-lookup" hidden>' + lookupBlock + '</div>';
+  const koInner = nexusBtn + koCss + koNav + koMarket + koIndexer + koCreate + koLookup;
+  const koPanel = '<section class="panel" role="tabpanel" id="panel-ordinals" aria-labelledby="tab-ordinals" hidden>' +
+    koInner + '</section>';
+  /* Replace ordinals panel, delete inscriptions panel (order in
+     document: ordinals ... runes ... inscriptions ... forge). */
+  html = html.slice(0, ord.start) + koPanel + html.slice(ord.end);
+  const insc2 = koSection('inscriptions');
+  html = html.slice(0, insc2.start) + html.slice(insc2.end);
+  if (html.includes('id="panel-inscriptions"') || !html.includes('id="ko-subtabs"'))
+    throw new Error('ko merge: panel surgery failed');
+}
+/* KATORDINALS rename + tab removal (idempotent): visible Ordinals
+   becomes KATORDINALS; code ids/hashes (panel-ordinals, #ordinals,
+   data-goto) stay as routing identifiers. */
+html = html.split('Ordinals').join('KATORDINALS')
+  .split('Search ordinals by').join('Search KATORDINALS by')
+  .split('ordinals, runes, inscriptions, Forge')
+    .join('KATORDINALS, runes, inscriptions, Forge')
+  .split('["inscriptions","Inscriptions"],').join('')
+  .split('data-goto="inscriptions"').join('data-goto="ordinals"')
+  .split('Open Inscription Viewer').join('Open KATORDINALS Indexer')
+  .split('aria-label="Inscriptions" title="Inscriptions"')
+    .join('aria-label="KATORDINALS Indexer" title="KATORDINALS Indexer" data-ko-goto="indexer"')
+  .split('aria-label="Sats — KATORDINALS" title="Sats — KATORDINALS"')
+    .join('aria-label="KATORDINALS Market" title="KATORDINALS Market" data-ko-goto="market"');
+/* Alias routing: #inscriptions[/<sub>|/<lion>] and
+   #ordinals/<sub> land on KATORDINALS with the right sub-panel. */
+if (!html.includes('var koSub=null')) {
+  html = html.replace(
+    'var kmSub=null;if(id==="command"||id==="armory"){kmSub=id;id="kingdom";}if(id==="kingdom"&&lionPart)kmSub=lionPart;',
+    'var kmSub=null;if(id==="command"||id==="armory"){kmSub=id;id="kingdom";}if(id==="kingdom"&&lionPart)kmSub=lionPart;' +
+    'var koSub=null;var koSubs=["market","indexer","create","lookup"];' +
+    'if(id==="inscriptions"){id="ordinals";koSub=koSubs.indexOf(lionPart)>=0?lionPart:"indexer";}' +
+    'if(id==="ordinals"&&lionPart&&koSubs.indexOf(lionPart)>=0)koSub=lionPart;');
+  html = html.replace(
+    'history.replaceState(null,"","#"+id+(kmSub?"/"+kmSub:""));if(kmSub&&window.__katKingdomSub)window.__katKingdomSub(kmSub);',
+    'history.replaceState(null,"","#"+id+((kmSub||koSub)?"/"+(kmSub||koSub):""));if(kmSub&&window.__katKingdomSub)window.__katKingdomSub(kmSub);if(koSub&&window.__katKoSub)window.__katKoSub(koSub);');
+  html = html.replace(
+    'if((id==="marketplace"||id==="inscriptions")&&lionPart&&window.__highlightLion)window.__highlightLion(id,lionPart);',
+    'if((id==="marketplace"||id==="ordinals")&&lionPart&&window.__highlightLion)window.__highlightLion(id,lionPart);');
+  html = html.replace('/^#(marketplace|inscriptions)\\/([a-z]+)$/',
+    '/^#(marketplace|ordinals|inscriptions)\\/([a-z]+)$/');
+  if (!html.includes('var koSub=null'))
+    throw new Error('ko merge: select() alias anchor not found');
+}
+const koJs = `(function(){"use strict";
+var subs=["market","indexer","create","lookup"];
+function show(name){
+ if(subs.indexOf(name)<0)name="market";
+ subs.forEach(function(n){
+  var p=document.getElementById("ko-view-"+n);
+  if(p)p.hidden=n!==name;});
+ document.querySelectorAll("[data-koview]").forEach(function(b){
+  var on=b.getAttribute("data-koview")===name;
+  b.classList.toggle("on",on);
+  b.setAttribute("aria-selected",on?"true":"false");});
+ window.__katKoSubCurrent=name;
+ var panel=document.getElementById("panel-ordinals");
+ if(panel&&!panel.hidden&&history.replaceState)
+  history.replaceState(null,"","#ordinals/"+name);
+}
+document.querySelectorAll("[data-koview]").forEach(function(b){
+ b.addEventListener("click",function(){show(b.getAttribute("data-koview"));});});
+document.querySelectorAll("[data-ko-goto]").forEach(function(b){
+ b.addEventListener("click",function(){show(b.getAttribute("data-ko-goto"));});});
+window.__katKoSub=show;
+/* Market banner + stats: real gateway listings with real previews
+   (previewUrl/contentType), floor/count from live data only. */
+function gw(){try{var g=(typeof KAT_GATEWAY!=="undefined"&&KAT_GATEWAY)||"https://gateway.8ie8ieengine.xyz";
+ var u=new URL(g);return u.protocol==="https:"?u.origin:null;}catch(e){return null;}}
+function el(tag,cls,text){var e=document.createElement(tag);
+ if(cls)e.className=cls;if(text!=null)e.textContent=text;return e;}
+function fmtKat(sat){return (sat/1e8).toLocaleString(undefined,
+ {minimumFractionDigits:0,maximumFractionDigits:8})+" KAT";}
+function renderMarket(){
+ var banner=document.getElementById("ko-banner");
+ var stats=document.getElementById("ko-stats");
+ var origin=gw();if(!banner||!origin)return;
+ fetch(origin+"/markets/listings?status=active&limit=100",
+  {credentials:"omit",referrerPolicy:"no-referrer"})
+ .then(function(r){if(!r.ok)throw new Error(r.status);return r.json();})
+ .then(function(d){
+  var list=(d&&d.listings)||[];
+  var insc=list.filter(function(l){
+   return /^[0-9a-f]{64}i\\d+$/.test(String(l.assetId||""));});
+  banner.textContent="";
+  if(!insc.length){
+   banner.appendChild(el("div","mk-empty",
+    "No inscription listings live right now — honest empty. List one from Marketplace."));}
+  insc.slice(0,10).forEach(function(l){
+   var tile=el("button","ko-tile");tile.type="button";
+   var art=el("span","ko-art");
+   var pv=l.previewUrl?(l.previewUrl.charAt(0)==="/"?
+     origin+l.previewUrl:l.previewUrl):origin+"/preview/"+l.assetId;
+   var cu=l.contentUrl?(l.contentUrl.charAt(0)==="/"?
+     origin+l.contentUrl:l.contentUrl):origin+"/content/"+l.assetId;
+   var thumb=window.__katPreview?window.__katPreview.node(
+    {ct:l.contentType||"",url:cu,preview:pv,thumb:true,
+     name:"Inscription "+String(l.assetId).slice(0,10)}):null;
+   if(thumb)art.appendChild(thumb);
+   else art.appendChild(el("span","ix-glyph","\\u25c9"));
+   tile.appendChild(art);
+   tile.appendChild(el("span","ko-tname",
+    "#"+(l.number!=null?l.number:String(l.assetId).slice(0,8)+"\\u2026")));
+   tile.appendChild(el("span","ko-tsub",
+    (typeof l.priceSat==="number"?fmtKat(l.priceSat):"price UNKNOWN")+
+    (l.contentType?" \\u00b7 "+String(l.contentType).split(";")[0]:"")));
+   tile.addEventListener("click",function(){
+    location.hash="#ordinals/detail/"+l.assetId;});
+   banner.appendChild(tile);});
+  if(stats){
+   stats.textContent="";
+   var prices=insc.map(function(l){return l.priceSat;})
+    .filter(function(p){return typeof p==="number";});
+   [["Inscription listings",String(insc.length)],
+    ["Floor",prices.length?fmtKat(Math.min.apply(null,prices)):"NOT LISTED"],
+    ["All active listings",String(list.length)]].forEach(function(pair){
+     var s=el("div","ko-stat");s.appendChild(el("b",null,pair[1]));
+     s.appendChild(el("span",null,pair[0]));stats.appendChild(s);});}
+ })
+ .catch(function(){
+  banner.textContent="";
+  banner.appendChild(el("div","mk-empty",
+   "Listings UNKNOWN — gateway unreachable. Nothing invented."));
+  if(stats)stats.textContent="";});
+}
+renderMarket();setInterval(renderMarket,60000);
+})();`;
+spliceGenerated('KATORDINALS MERGE JS',
+  `<script>${stripComments(koJs).replace(/\n\s*/g,'')}</script>`, '</body>');
+
 spliceGenerated('KATORDINALS WALLET JS', `<script>${stripComments(walletJs).replace(/\n[ \t]+/g,'\n')}</script>`, '</body>');
 /* Mobile Connect fallback (DeWayn 2026-12-18: tap did nothing on
    phone). Independent of the wallet script: if a tap/click on the
@@ -6934,7 +7136,7 @@ document.querySelectorAll(".live-insc-list").forEach(function(list){
   if(thumb)t.appendChild(thumb);
   t.appendChild(el("span","ix-tag","#"+(i.number!=null?i.number:"?")+" \\u00b7 h"+(i.height!=null?i.height:"?")));
   t.appendChild(el("span","ix-cap","#"+(i.number!=null?i.number:"?")+" \\u00b7 "+ct));
-  t.addEventListener("click",function(){location.hash="#inscriptions/detail/"+i.id;});
+  t.addEventListener("click",function(){location.hash="#ordinals/detail/"+i.id;});
   list.appendChild(t);return true;}
  function label(){lab.textContent="Showing "+Math.min(shown,total||shown)+(total?" of "+total:"")+" inscriptions";
   btn.disabled=total!=null&&shown>=total;btn.textContent=btn.disabled?"All inscriptions shown":"Show more inscriptions";}
