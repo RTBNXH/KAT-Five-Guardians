@@ -5462,7 +5462,7 @@ window.addEventListener("pageshow",function(){
    availability. Reserved names are blocked here and the gateway
    stays authoritative. */
 const domainsCss = `.kd-row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:10px 0}.kd-row input{flex:1 1 200px;min-height:44px;font-size:16px;padding:8px 10px}.kd-row button{min-height:44px}.kd-list{display:grid;gap:8px;margin:10px 0}.kd-item{text-align:left;width:100%;min-height:44px;padding:10px 12px;word-break:break-all}.kd-item b{font-size:16px}.kd-drop{border:2px dashed #7a1620;border-radius:12px;padding:16px;text-align:center;margin:10px 0;cursor:pointer;min-height:44px}.kd-drop.kd-over{border-color:#e10618;background:#1a070a}.kd-code{width:100%;box-sizing:border-box;min-height:110px;font:13px ui-monospace,monospace;padding:10px}.kd-frame{width:100%;height:min(62vh,520px);border:1px solid #7a1620;border-radius:12px;background:#fff}.kd-site-meta{white-space:pre-wrap;word-break:break-word;margin:8px 0}.kd-perm{border:2px solid #e10618;background:#2a0508;border-radius:12px;padding:12px;margin:10px 0;font-weight:700}.kd-preview-mobile .kd-frame{max-width:390px;margin:0 auto;display:block}.kd-ver{flex:0 1 130px!important}`;
-const domainsHtml = `<section class="panel" role="tabpanel" id="panel-domains" aria-labelledby="tab-domains" hidden><h2 style="margin:0">.kat Domains</h2><p class="fg-help">Claim a name like <b>yourname.kat</b> on KAT <b>testnet</b> — testnet names and coins have <b>no value</b>, mainnet is not live. A claim is a tiny inscription: the <b>first confirmed claim inscription wins</b>, and the owner is whoever currently owns that inscription (send the inscription, send the name). Reserved names are blocked. Attach a <b>single-file website</b> (HTML/CSS/JS or standalone SVG, max 65,000 bytes total claim) and it lives in the claim inscription — resolving the name renders it sandboxed. Price: <b>inscription fee only</b> — FORGE 0.05 KAT/KB + network. With a website: <b>domain site fee 8 KAT</b> + inscription size fee 0.05 KAT/KB + network, to the existing FORGE fee address. Name-only claim: inscription fee only. Testnet, no value.</p><div class="kd-row"><input id="kd-name" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="yourname or yourname.kat" aria-label=".kat domain name"><button type="button" class="btn hot" id="kd-check">Check / Resolve</button></div><div class="kd-row"><input id="kd-url" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="Optional website URL record (https, saved with the claim)" aria-label="Optional URL record"></div><div class="kd-perm">ON-CHAIN PERMANENT — make it look good. A published website version cannot be edited or deleted; publish a new version inscription to update, the old version stays in history forever. Preview desktop + mobile before approve/sign.</div><div class="kd-row"><button type="button" class="btn" id="kd-view-desktop">Preview: Desktop</button><button type="button" class="btn" id="kd-view-mobile">Preview: Mobile</button><input class="kd-ver" id="kd-site-version" type="number" min="1" max="1000000" step="1" value="1" aria-label="Website version"></div><div class="kd-drop" id="kd-drop" tabindex="0" role="button" aria-label="Drop a single-file website">Drop your single-file website here (.html / .svg, HTML+CSS+JS in one file, max 65,000 bytes) — or tap to pick a file</div><input type="file" id="kd-site-file" accept=".html,.htm,.svg,text/html,image/svg+xml" hidden><textarea class="kd-code" id="kd-site-code" placeholder="…or paste single-file HTML / SVG code here (optional — a name alone still claims)" aria-label="Paste single-file website code" spellcheck="false"></textarea><div class="kd-row"><button type="button" class="btn" id="kd-site-clear">Clear website</button><button type="button" class="btn hot" id="kd-site-update" disabled>Publish new version (owner)</button></div><div class="out kd-site-meta" id="kd-site-meta" aria-live="polite">No website attached — claim is name (+ optional URL record) only.</div><div id="kd-site-preview"></div><div id="kd-resolve-site"></div><div class="out" id="kd-out" aria-live="polite">Enter a name (3-32 chars, lowercase a-z 0-9 -, no leading/trailing/double hyphen) to check availability or resolve its owner and records. UNKNOWN until the gateway answers.</div><div class="kd-row"><button type="button" class="btn hot" id="kd-claim" disabled>Claim with connected wallet</button><button type="button" class="btn" id="kd-mine-btn">My Domains</button><button type="button" class="btn" id="kd-list-btn">All claimed</button></div><h3>My Domains</h3><div class="kd-list" id="kd-mine"><div class="fg-help">Connect a tkat1p wallet, then My Domains loads from the gateway.</div></div><h3>Claimed .kat domains (live testnet indexer)</h3><div class="kd-list" id="kd-list"><div class="fg-help">UNKNOWN — not loaded yet.</div></div></section>`;
+const domainsHtml = `<section class="panel" role="tabpanel" id="panel-domains" aria-labelledby="tab-domains" hidden><h2 style="margin:0">.kat Domains</h2><p class="fg-help">Claim a name like <b>yourname.kat</b> on KAT <b>testnet</b> — testnet names and coins have <b>no value</b>, mainnet is not live. A claim is a tiny inscription: the <b>first confirmed claim inscription wins</b>, and the owner is whoever currently owns that inscription (send the inscription, send the name). Reserved names are blocked. Attach a <b>single-file website</b> (HTML/CSS/JS or standalone SVG, max 65,000 bytes total claim) and it lives in the claim inscription — resolving the name renders it sandboxed. Price: <b>inscription fee only</b> — FORGE 0.05 KAT/KB + network. With a website: <b>domain site fee 8 KAT</b> + inscription size fee 0.05 KAT/KB + network, to the existing FORGE fee address. Name-only claim: inscription fee only. Testnet, no value.</p><div class="kd-row"><input id="kd-name" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="yourname or yourname.kat" aria-label=".kat domain name"><button type="button" class="btn hot" id="kd-check">Check / Resolve</button></div><div class="kd-row"><input id="kd-url" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="Optional website URL record (https, saved with the claim)" aria-label="Optional URL record"></div><div class="kd-perm">ON-CHAIN PERMANENT — make it look good. A published website version cannot be edited or deleted; publish a new version inscription to update, the old version stays in history forever. Preview desktop + mobile before approve/sign.</div><div class="kd-row"><button type="button" class="btn" id="kd-view-desktop">Preview: Desktop</button><button type="button" class="btn" id="kd-view-mobile">Preview: Mobile</button><input class="kd-ver" id="kd-site-version" type="number" min="1" max="1000000" step="1" value="1" aria-label="Website version"></div><div class="kd-drop" id="kd-drop" tabindex="0" role="button" aria-label="Drop a single-file website">Drop your single-file website here (.html / .svg, HTML+CSS+JS in one file, max 65,000 bytes) — or tap to pick a file</div><input type="file" id="kd-site-file" accept=".html,.htm,.svg,text/html,image/svg+xml" hidden><textarea class="kd-code" id="kd-site-code" placeholder="…or paste single-file HTML / SVG code here (optional — a name alone still claims)" aria-label="Paste single-file website code" spellcheck="false"></textarea><div class="kd-row"><button type="button" class="btn" id="kd-site-clear">Clear website</button><button type="button" class="btn hot" id="kd-site-update" disabled>Publish new version (owner)</button></div><div class="out kd-site-meta" id="kd-site-meta" aria-live="polite">No website attached — claim is name (+ optional URL record) only.</div><div id="kd-site-preview"></div><div id="kd-resolve-site"></div><div class="out" id="kd-out" aria-live="polite">Enter a name (3-32 chars, lowercase a-z 0-9 -, no leading/trailing/double hyphen) to check availability or resolve its owner and records. UNKNOWN until the gateway answers.</div><div class="kd-row"><button type="button" class="btn hot" id="kd-claim">Click to claim</button><button type="button" class="btn" id="kd-mine-btn">My Domains</button><button type="button" class="btn" id="kd-list-btn">All claimed</button></div><h3>My Domains</h3><div class="kd-list" id="kd-mine"><div class="fg-help">Connect a tkat1p wallet, then My Domains loads from the gateway.</div></div><h3>Claimed .kat domains (live testnet indexer)</h3><div class="kd-list" id="kd-list"><div class="fg-help">UNKNOWN — not loaded yet.</div></div></section>`;
 const domainsJs = `(function(){"use strict";
 var RESERVED={"kat":1,"rtbnxh":1,"forge":1,"sentinel":1,"pulse":1,"nexus":1,"sovereign":1,"katordi":1,"killah":1,"8ie8ie":1,"admin":1,"root":1,"www":1,"api":1,"gateway":1,"faucet":1,"wallet":1,"explorer":1,"marketplace":1,"domains":1,"domain":1,"testnet":1,"mainnet":1,"dewayn":1,"next-hustle":1,"nexthustle":1};
 var DOMAIN_SITE_FEE_KAT=8; /* LOCKED DeWayn 2026-12-24: domain site build fee, separate from inscription KB fee. Recipient: existing FORGE fee address. */
@@ -5578,6 +5578,12 @@ function out(lines){var el=$("kd-out");if(el)el.textContent=(Array.isArray(lines
 function domOf(d){if(!d||typeof d!=="object")return null;
 var x=d.domain&&typeof d.domain==="object"?d.domain:d;
 return x&&(x.name||x.owner)?x:null;}
+function domainState(res){var d=domOf(res&&res.data),x=(res&&res.data)||{};
+if(x.reserved===true||x.status==="reserved")return"reserved";
+if(x.available===true||x.claimable===true||x.status==="available")return"available";
+if(d&&(d.owner||d.inscriptionId||x.status==="claimed"))return"claimed";
+if(res&&res.status===404)return"available";
+return"unknown";}
 function arrOf(d){if(Array.isArray(d))return d;
 if(d&&Array.isArray(d.domains))return d.domains;
 if(d&&Array.isArray(d.items))return d.items;return null;}
@@ -5592,24 +5598,24 @@ if(d.inscriptionId)lines.push("Claim inscription: "+d.inscriptionId);
 if(d.height!==undefined&&d.height!==null)lines.push("Claim height: "+d.height);
 return lines;}
 var checked=null,busy=false,resolved=null;
-function setClaim(){var b=$("kd-claim");if(b)b.disabled=!(checked&&!busy);
-if(b)b.textContent=checked?("Claim "+checked+" — approve in wallet"):"Claim with connected wallet";}
+function setClaim(){var b=$("kd-claim");if(!b)return;b.disabled=!!busy;
+b.textContent=busy?"Claim working…":checked?("Claim "+checked+" — approve in wallet"):"Click to claim";}
 function check(){var n=norm($("kd-name")?$("kd-name").value:"");
 checked=null;setClaim();
 if(n.error){out("INVALID NAME — "+n.error+" Nothing checked, nothing claimed.");return Promise.resolve(null);}
 if(n.reserved){out(n.full+" — RESERVED. Reserved names are blocked and cannot be claimed.");return Promise.resolve(null);}
 out("Checking "+n.full+" on the live testnet gateway…");
 return get("/domain/"+encodeURIComponent(n.full)).then(function(res){
-var d=domOf(res.data),err=res.data&&res.data.error;
-if(res.status===200&&d){resolved=d;out(recLines(d));renderResolve(d);syncUpdateBtn();return d;}
-if(res.status===404||(res.data&&res.data.available===true&&!d)){
+var d=domOf(res.data),err=res.data&&res.data.error,st=domainState(res);
+if(st==="claimed"&&d){resolved=d;checked=null;setClaim();out(recLines(d));renderResolve(d);syncUpdateBtn();return d;}
+if(st==="available"){
 checked=n.full;resolved=null;setClaim();renderResolve(null);syncUpdateBtn();
 out([n.full+" — AVAILABLE on KAT testnet (no value).",
 "First confirmed claim inscription wins — someone else can still beat you to confirmation.",
 "Price: inscription fee only (FORGE 0.05 KAT/KB + network, tiny). No extra domain price is set; DeWayn's domain pricing is still open.",
 "Connect a tkat1p wallet, optionally add a URL record and/or drop a single-file website above, then Claim — you approve commit and reveal in your wallet (approve, then sign). With website: domain site fee 8 KAT + inscription 0.05 KAT/KB + network. Name-only: inscription fee only. Testnet, no value."]);
 return null;}
-if(err&&/RESERVED/.test(String(err))){out(n.full+" — RESERVED. Reserved names are blocked and cannot be claimed.");return null;}
+if(st==="reserved"||(err&&/RESERVED/.test(String(err)))){out(n.full+" — RESERVED. Reserved names are blocked and cannot be claimed.");return null;}
 out(n.full+" — UNKNOWN. The gateway domains route did not answer clearly (HTTP "+res.status+"). Availability is never invented — try again when the gateway is up. Nothing claimed.");
 return null;});}
 function renderList(el,arr,empty){if(!el)return;el.textContent="";
@@ -5659,20 +5665,27 @@ out(["Publish "+resolved.name+" v"+ver+" — FORGE stage "+(st&&st.stage?st.stag
 if(st&&st.stage==="INSCRIBED_CONFIRMED")setTimeout(check,1500);return st;},
 function(e){clearInterval(mirror);throw e;});})
 .catch(function(e){busy=false;syncUpdateBtn();out("Update failed: "+((e&&e.code)||(e&&e.message)||"UNKNOWN")+" — nothing changes until a reveal confirms and the gateway reads it back.");});}
-function claim(){if(busy||!checked)return Promise.resolve();
+function claim(){if(busy){out("Claim already working — wait for the wallet/FORGE stage above. Nothing new sent.");return Promise.resolve();}
+var inputNorm=norm($("kd-name")?$("kd-name").value:"");
+if(checked&&(!inputNorm.full||inputNorm.full!==checked))checked=null;
+if(!checked){out("Checking availability before claim — one moment…");setClaim();
+return check().then(function(){if(checked)return claim();
+out(($("kd-out")?$("kd-out").textContent:"")+" Claim not started — fix the name/status above, then press Click to claim again.");return null;});}
 var n=norm(checked),url=String(($("kd-url")||{}).value||"").trim(),a=account();
 if(n.error||n.reserved){out("INVALID OR RESERVED NAME — nothing claimed.");return Promise.resolve();}
 if(url&&!/^https:\\/\\//.test(url)){out("URL record must start with https:// — fix it or clear it. Nothing claimed.");return Promise.resolve();}
 if(!a||!/^tkat1p[ac-hj-np-z02-9]{58}$/.test(a)){
-out("Connect the KATORDINALS extension or built-in web wallet with a tkat1p testnet account first — no request sent, nothing claimed.");return Promise.resolve();}
+out("WALLET NOT CONNECTED — opening wallet connect. Connect/unlock a tkat1p testnet account, then press Claim "+n.full+" again. No request sent, nothing claimed.");
+try{if(window.__katWallet&&window.__katWallet.openModal)window.__katWallet.openModal();}catch(e){}
+return Promise.resolve();}
 if(!window.__katForge||!window.__katForge.prepare||!window.__katForge.signAndBroadcast){
 out("FORGE signing unavailable in this build — nothing claimed.");return Promise.resolve();}
 busy=true;setClaim();out("Re-checking "+n.full+" before signing…");
 return get("/domain/"+encodeURIComponent(n.full)).then(function(res){
-var d=domOf(res.data);
-if(res.status===200&&d){busy=false;checked=null;setClaim();
+var d=domOf(res.data),st=domainState(res);
+if(st==="claimed"&&d){busy=false;checked=null;setClaim();
 out(recLines(d).concat(["Claim stopped — already claimed. Nothing signed."]));return null;}
-if(res.status!==404&&!(res.data&&res.data.available===true)){
+if(st!=="available"){
 busy=false;setClaim();
 out(n.full+" — UNKNOWN on re-check (HTTP "+res.status+"). Claim stopped; availability is never invented. Nothing signed.");return null;}
 var pf=payloadFor(n.full,a,url),payload=pf.payload,ct=pf.contentType;
