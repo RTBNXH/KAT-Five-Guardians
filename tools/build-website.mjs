@@ -4656,8 +4656,26 @@ function sfArt(r,name){var ln=window.__katPreview?
  g.title="No logo etched \u2014 honest placeholder";return g;}
 function sfOpen(r){registerLive(runeEntry(r));
  openLive("runes",String(r.id||""));}
-var sfTradesCache=null,sfTradesAt=0;
-function sfRender(list,total,ok){
+var sfTradesCache=null,sfTradesAt=0,sfTabsInit=false;
+function sfInitTabs(){if(sfTabsInit)return;sfTabsInit=true;
+ var btns=document.querySelectorAll("[data-sfview]");
+ btns.forEach(function(b){b.addEventListener("click",function(){
+  var v=b.getAttribute("data-sfview");
+  btns.forEach(function(x){var on=x===b;
+   x.setAttribute("aria-selected",on?"true":"false");
+   x.className="sf-subtab"+(on?" on":"");});
+  var mk=document.getElementById("sf-view-markets"),
+   ix=document.getElementById("sf-view-indexer");
+  if(mk)mk.hidden=v!=="markets";
+  if(ix)ix.hidden=v!=="indexer";});});}
+function sfRender(list,total,ok,ixHeight){
+ sfInitTabs();
+ var ixState=document.getElementById("sf-ix-state");
+ if(ixState)ixState.textContent=ok?
+  "Indexer: "+total+" runes indexed \u00b7 indexer height "+
+   (typeof ixHeight==="number"?ixHeight:"UNKNOWN")+
+   " \u00b7 latest first \u00b7 KAT testnet, mainnet not live":
+  "Indexer: UNKNOWN \u2014 gateway did not answer. Nothing invented.";
  var banner=document.getElementById("sf-banner"),
   stats=document.getElementById("sf-stats"),
   feed=document.getElementById("sf-feed");
@@ -4865,7 +4883,7 @@ function renderRunes(rr){
     return val(r.id)+" etching txid "+val(r.etchingTxid);
    }).join("\\n");}}
  runeTiles(list,total,!ok?"unknown":!list.length?"empty":"ok");
- sfRender(list,total,ok);
+ sfRender(list,total,ok,ok?rr.data.indexerHeight:null);
  var e=document.getElementById("live-runes");if(!e)return;
  if(!ok){liveBox("live-runes",
   ["Gateway unreachable \u2014 live runes UNKNOWN. Nothing is invented."]);
@@ -5843,6 +5861,33 @@ if (!html.includes('id="sf-banner"')) {
   if (html === sfBefore || !html.includes('id="sf-feed"')
       || !html.includes('id="sf-stats"'))
     throw new Error('satflow runes layout transform failed');
+}
+
+/* Runes sub-tabs (DeWayn 2026-12-24 20:14): Markets | Indexer
+   inside the Runes section — one tap to the runes indexer view
+   (all indexed runes latest-first, indexer height/state/count,
+   search). Presentation only, indexer untouched. Idempotent. */
+if (!html.includes('id="sf-subtabs"')) {
+  const sfTabBefore = html;
+  html = html.replace('<div class="mk"><h2 class="mk-title">Runes Markets</h2>',
+    '<style>.sf-subtabs{display:flex;gap:8px;margin:14px 0 4px}' +
+    '.sf-subtab{flex:1;min-height:48px;border-radius:12px;border:1px solid #333;background:#111;color:#c9cfdd;font-size:16px;font-weight:800;cursor:pointer}' +
+    '.sf-subtab.on{background:linear-gradient(90deg,#f5c04a,#e07b24);color:#1a1200;border-color:#e07b24}' +
+    '#sf-ix-state{border:1px solid #262626;border-radius:12px;background:#0d0d0d;padding:10px 12px;margin:10px 0;color:#c9cfdd}</style>' +
+    '<div class="sf-subtabs" id="sf-subtabs" role="tablist" aria-label="Runes views">' +
+    '<button type="button" class="sf-subtab on" role="tab" aria-selected="true" data-sfview="markets">Markets</button>' +
+    '<button type="button" class="sf-subtab" role="tab" aria-selected="false" data-sfview="indexer">Indexer</button></div>' +
+    '<div class="mk" id="sf-view-markets"><h2 class="mk-title">Runes Markets</h2>');
+  html = html.replace(
+    '<div class="ix"><div class="ix-head"><div class="ix-logo">KAT Runes<sup>beta</sup></div>',
+    '<div class="ix" id="sf-view-indexer" hidden><div class="ix-head"><div class="ix-logo">KAT Runes<sup>beta</sup> Indexer</div>');
+  html = html.replace('<form class="ix-search" data-lookup="Runes indexer">',
+    '<div id="sf-ix-state" aria-live="polite">Indexer: connecting\u2026 UNKNOWN until the gateway answers.</div>' +
+    '<form class="ix-search" data-lookup="Runes indexer">');
+  if (html === sfTabBefore || !html.includes('id="sf-view-indexer"')
+      || !html.includes('id="sf-ix-state"')
+      || !html.includes('data-sfview="indexer"'))
+    throw new Error('runes sub-tabs transform failed');
 }
 spliceGenerated('KATORDINALS WALLET JS', `<script>${stripComments(walletJs).replace(/\n[ \t]+/g,'\n')}</script>`, '</body>');
 /* Mobile Connect fallback (DeWayn 2026-12-18: tap did nothing on
