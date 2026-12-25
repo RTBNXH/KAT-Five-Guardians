@@ -51,3 +51,36 @@ rate/size limited) — deploy step 1 now includes it behind the TLS
 proxy when hosting is authorized; nothing deployed yet. Polling
 defaults regtest-calibrated: 15s poll, STALE after 45s
 (THRESHOLD-CALIBRATION-2026-12-13.md).
+
+## Update 2026-12-25 — anchor gateway live; Caddy body limit MUST be 512KB
+
+The public testnet gateway now runs on the anchor host: systemd
+`kat-gateway.service` (`node /opt/kat-services/testnet-gateway.mjs`, flat
+deps beside it incl. `kat-domains.js`), Caddy TLS front at
+`gateway.8ie8ieengine.xyz`. Env/secrets live in unit overrides on the host
+only — never in this repo.
+
+**Critical proxy setting (learned the expensive way, 2026-12-25):** Caddy
+`request_body max_size` must be **512KB**, not 64KB. A .kat domain-website
+reveal (40,409 B payload) broadcasts as ~81 KB of JSON; at 64KB Caddy
+returned HTTP 413 with an empty body and no CORS headers, the browser fetch
+rejected, and the portal could only show a generic failure — after the
+commit had already been paid. Gateway app limit is 270,000 B; the proxy
+must not be tighter than the app. Example (hostnames/ports are examples,
+no credentials):
+
+```caddyfile
+gateway.example.xyz {
+    request_body {
+        max_size 512KB
+    }
+    reverse_proxy 127.0.0.1:<gateway-port>
+}
+```
+
+Verify after any proxy change: an ~81 KB broadcast body must reach the
+gateway and return JSON (e.g. `BROADCAST_REJECTED` for an invalid test tx)
+**with** CORS headers — a bare 413 means the limit regressed. Domain-site
+parser check: `GET /domains` entries must include a `siteHistory` array
+(empty = claimed, no website yet); killah.kat v1 (height 2398,
+inscription #497) is the live reference. Testnet only; mainnet NO-GO.
