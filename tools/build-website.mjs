@@ -4657,10 +4657,21 @@ function sfArt(r,name){var ln=window.__katPreview?
 function sfOpen(r){registerLive(runeEntry(r));
  openLive("runes",String(r.id||""));}
 var sfTradesCache=null,sfTradesAt=0,sfTabsInit=false;
-function sfInitTabs(){if(sfTabsInit)return;sfTabsInit=true;
+/* Bug fix (DeWayn 2026-12-24 20:22, tapped Indexer = missing):
+   in the shipped markup #sf-view-indexer is NESTED inside
+   #sf-view-markets, so hiding Markets hid the Indexer with it.
+   Un-nest it to a sibling before any toggle, and wire the tabs
+   immediately (not only after gateway data renders) so a tap
+   works even while data is still loading/offline. */
+function sfUnnest(){var mk=document.getElementById("sf-view-markets"),
+  ix=document.getElementById("sf-view-indexer");
+ if(mk&&ix&&mk.contains(ix)&&mk.parentNode)
+  mk.parentNode.insertBefore(ix,mk.nextSibling);}
+function sfInitTabs(){if(sfTabsInit)return;
  var btns=document.querySelectorAll("[data-sfview]");
+ if(!btns.length)return;sfTabsInit=true;sfUnnest();
  btns.forEach(function(b){b.addEventListener("click",function(){
-  var v=b.getAttribute("data-sfview");
+  var v=b.getAttribute("data-sfview");sfUnnest();
   btns.forEach(function(x){var on=x===b;
    x.setAttribute("aria-selected",on?"true":"false");
    x.className="sf-subtab"+(on?" on":"");});
@@ -4668,6 +4679,9 @@ function sfInitTabs(){if(sfTabsInit)return;sfTabsInit=true;
    ix=document.getElementById("sf-view-indexer");
   if(mk)mk.hidden=v!=="markets";
   if(ix)ix.hidden=v!=="indexer";});});}
+if(document.readyState==="loading")
+ document.addEventListener("DOMContentLoaded",sfInitTabs);
+else sfInitTabs();
 function sfRender(list,total,ok,ixHeight){
  sfInitTabs();
  var ixState=document.getElementById("sf-ix-state");
