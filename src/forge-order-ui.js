@@ -1,0 +1,1109 @@
+/* FORGE order UI (2026-12-25, DeWayn UniSat-style reference):
+   presentation + order layer over the EXISTING forge signing flow.
+   It never signs or broadcasts itself: Pay calls
+   window.__katForge.signAndBroadcast(), so the in-page Step 1
+   Approve -> Step 2 Sign web-wallet flow and the extension popup
+   stay exactly as confirmed working. Fees are the locked model
+   (inscribe 0.05 KAT/KB = 5000 sat/byte, etch 0.001 KAT flat,
+   mint network-only, 330 sat postage pinned by the wallet packet).
+   Destination is wallet-bound in the packet, so a receiving
+   address that is not the connected tkat1p blocks Pay honestly
+   instead of pretending to redirect. Delegate/parent-child and
+   reinscription have no wallet envelope support yet: labelled
+   NOT LIVE, never faked. Testnet only, no USD price invented. */
+export var forgeOrderMath = {
+  serviceSat: function (kind, bytes) {
+    if (kind === 'rune-etch') return 100000;
+    if (kind === 'rune-mint') return 0;
+    return Math.max(0, Math.floor(bytes) || 0) * 5000;
+  },
+  breakdown: function (kind, bytes, rate, extraSat) {
+    var b = Math.max(0, Math.floor(bytes) || 0);
+    var r = Number(rate);
+    var service = forgeOrderMath.serviceSat(kind, b) +
+      (extraSat || 0);
+    var postage = 330;
+    var vsize = null, network = null;
+    if (isFinite(r) && r > 0) {
+      if (kind === 'rune-etch' || kind === 'rune-mint') {
+        vsize = 197;
+      } else {
+        vsize = 197 + Math.ceil(b / 4) + 250;
+      }
+      network = Math.ceil(vsize * r);
+    }
+    return { kind: kind, bytes: b, rate: isFinite(r) && r > 0 ? r : null,
+      vsize: vsize, networkSat: network, postageSat: postage,
+      serviceSat: service,
+      totalSat: network === null ? null : network + postage + service };
+  },
+  validTkat: function (a) {
+    return typeof a === 'string' &&
+      /^tkat1p[ac-hj-np-z02-9]{58}$/.test(a.trim());
+  }
+};
+(function () {
+  'use strict';
+  if (typeof document === 'undefined' || !document.getElementById) return;
+  var panel = document.getElementById('panel-forge');
+  if (!panel || panel.__fgx) return;
+  panel.__fgx = true;
+  function el(tag, cls, text) {
+    var e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text !== undefined && text !== null) e.textContent = text;
+    return e;
+  }
+  function q(sel, root) {
+    try { return (root || panel).querySelector(sel); }
+    catch (e) { return null; }
+  }
+  function qa(sel, root) {
+    try {
+      return Array.prototype.slice.call(
+        (root || panel).querySelectorAll(sel));
+    } catch (e) { return []; }
+  }
+  function on(e, ev, fn, cap) {
+    if (e && e.addEventListener) e.addEventListener(ev, fn, !!cap);
+  }
+  function fmt(n) {
+    if (n === null || n === undefined || !isFinite(n)) return 'UNKNOWN';
+    return String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+  }
+  function kat(sat) {
+    if (sat === null || sat === undefined) return 'UNKNOWN';
+    return (sat / 100000000).toFixed(8).replace(/0+$/, '')
+      .replace(/\.$/, '.0') + ' KAT';
+  }
+  function gateway() {
+    try {
+      if (typeof KAT_GATEWAY !== 'undefined' && KAT_GATEWAY)
+        return String(KAT_GATEWAY).replace(/\/$/, '');
+    } catch (e) {}
+    return 'https://gateway.8ie8ieengine.xyz';
+  }
+  var css = [
+    '#panel-forge .fg-subtabs{background:#141414;border:1px solid #2c2c2c;border-radius:14px;padding:6px;gap:6px}',
+    '#panel-forge .fg-subtabs button{border:0;border-radius:10px;padding:12px 18px;font-size:17px}',
+    '#panel-forge .fg-subtabs button[aria-selected=true]{background:linear-gradient(90deg,#f5a623,#e07b24);color:#1a1200}',
+    '.fgx-cols{display:grid;grid-template-columns:1fr 1.15fr;gap:16px;align-items:start}',
+    '.fgx-left,.fgx-right{min-width:0}',
+    '.fgx-left{grid-row:1/span 10}',
+    '@media(max-width:760px){.fgx-left{grid-row:auto}}',
+    '.fgx-item{display:flex;gap:10px;align-items:center;background:#101010;border:1px solid #2c2c2c;border-radius:12px;padding:12px;margin:0 0 10px;overflow-wrap:anywhere}',
+    '.fgx-prev{height:180px;background:#000;border:1px solid #2c2c2c;border-radius:12px;display:grid;place-items:center;overflow:hidden;margin:0 0 10px;color:#9aa5bb;text-align:center;padding:10px}',
+    '.fgx-prev img{width:100%;height:100%;object-fit:contain}',
+    '.fgx-prev pre{white-space:pre-wrap;overflow:auto;max-height:160px;text-align:left;font-size:13px}',
+    '.fgx-adv{border:1px solid #2c2c2c;border-radius:12px;padding:10px 12px;margin-top:14px;background:#101010}',
+    '.fgx-adv summary{cursor:pointer;font-weight:800;min-height:44px;display:flex;align-items:center}',
+    '.fgx-tog{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:10px 0;border-top:1px solid #222;flex-wrap:wrap}',
+    '.fgx-tog small{display:block;color:#9aa5bb}',
+    '.fgx-switch{width:52px;height:30px;accent-color:#f5a623;flex:0 0 auto}',
+    '.fgx-addr{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}',
+    '.fgx-addr input{flex:1 1 220px;min-height:48px;font-size:16px;padding:10px;border-radius:10px;border:1px solid #b97d10;background:#0a0a0a;color:#fff;box-sizing:border-box}',
+    '.fgx-tabs2{display:flex;gap:18px;margin-top:14px;flex-wrap:wrap}',
+    '.fgx-tabs2 button{background:none;border:0;border-bottom:3px solid transparent;color:#d7dce8;font:inherit;font-weight:800;padding:10px 2px;cursor:pointer}',
+    '.fgx-tabs2 button[aria-pressed=true]{color:#f5a623;border-bottom-color:#f5a623}',
+    '.fgx-feecards{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:12px}',
+    '.fgx-feecard{background:#101010;border:1px solid #3a3a3a;border-radius:12px;color:#d7dce8;font:inherit;padding:14px 8px;cursor:pointer;text-align:center;min-height:76px}',
+    '.fgx-feecard b{display:block;font-size:17px}',
+    '.fgx-feecard[aria-pressed=true]{border-color:#f5a623;background:#241a08;color:#f5c04a}',
+    '.fgx-slider{width:100%;accent-color:#7ee787;min-height:44px}',
+    '.fgx-rows{margin-top:12px;border-top:1px solid #2c2c2c}',
+    '.fgx-row{display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-bottom:1px dashed #2c2c2c;flex-wrap:wrap}',
+    '.fgx-row b{color:#f5a623}',
+    '.fgx-risk{display:flex;gap:10px;align-items:flex-start;margin-top:14px;color:#c9cfdd}',
+    '.fgx-risk input{width:24px;height:24px;accent-color:#f5a623;flex:0 0 auto}',
+    '.fgx-note{color:#9aa5bb;font-size:14px;line-height:1.45;margin-top:8px}',
+    '.fgx-warnbox{border:1px solid #b97d10;background:#241a08;border-radius:12px;padding:12px;margin-top:12px;color:#f5c04a;font-weight:700}',
+    '.fgx-modal{position:fixed;inset:0;z-index:99000;background:rgba(0,0,0,.8);display:grid;place-items:center;padding:14px;overflow:auto}',
+    '.fgx-modal[hidden]{display:none}',
+    '.fgx-box{background:#171a21;border:1px solid #333a47;border-radius:18px;max-width:560px;width:100%;padding:20px;box-sizing:border-box;max-height:92vh;overflow:auto}',
+    '.fgx-box h3{text-align:center;margin:0 36px 14px;font-size:22px}',
+    '.fgx-x{float:right;width:40px;height:40px;border-radius:50%;border:1px solid #3a4052;background:#10131a;color:#fff;font-size:18px;cursor:pointer}',
+    '.fgx-steps{display:flex;align-items:center;gap:8px;justify-content:space-between;margin:0 0 16px;flex-wrap:wrap}',
+    '.fgx-step{display:flex;align-items:center;gap:7px;color:#9aa5bb;font-weight:700;font-size:14px}',
+    '.fgx-step i{width:28px;height:28px;border-radius:50%;border:2px solid #3a4052;display:grid;place-items:center;font-style:normal;flex:0 0 auto}',
+    '.fgx-step.on{color:#f5c04a}.fgx-step.on i{border-color:#f5a623;color:#f5a623}',
+    '.fgx-step.done{color:#7ee787}.fgx-step.done i{border-color:#7ee787;color:#7ee787}',
+    '.fgx-meta{background:#10131a;border:1px solid #2c3342;border-radius:12px;padding:12px;margin-bottom:12px;overflow-wrap:anywhere}',
+    '.fgx-payopt{display:flex;gap:10px;align-items:center;padding:14px;border:1px solid #2c3342;border-radius:12px;margin-top:10px;cursor:pointer}',
+    '.fgx-payopt input{width:22px;height:22px;accent-color:#f5a623}',
+    '.fgx-pay{display:block;width:100%;border:0;border-radius:12px;background:linear-gradient(90deg,#f5c04a,#e07b24);color:#1a1200;font:inherit;font-size:19px;font-weight:900;padding:16px;margin-top:16px;cursor:pointer;min-height:56px}',
+    '.fgx-pay[disabled]{opacity:.45;cursor:not-allowed}',
+    '.fgx-status{white-space:pre-wrap;overflow-wrap:anywhere;color:#c9cfdd;margin-top:12px;font-size:14px;line-height:1.5}',
+    '.fgx-orders{margin-top:18px}',
+    '.fgx-orders h3{margin:0 0 4px}',
+    '.fgx-ordtools{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}',
+    '.fgx-ordtools input,.fgx-ordtools select{min-height:44px;font-size:16px;padding:8px 10px;border-radius:10px;border:1px solid #3a3a3a;background:#0a0a0a;color:#fff}',
+    '.fgx-ordtools input{flex:1 1 180px}',
+    '.fgx-order{border:1px solid #2c2c2c;border-radius:12px;padding:12px;margin:0 0 10px;background:#101010;overflow-wrap:anywhere}',
+    '.fgx-order a{color:#f5c04a}',
+    '.fgx-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px;margin-top:12px}',
+    '.fgx-tile{border:1px solid #2c2c2c;border-radius:12px;padding:10px;background:#101010;overflow-wrap:anywhere;font-size:13px}',
+    '.fgx-tile a{color:#f5c04a}',
+    '@media(max-width:760px){.fgx-cols{grid-template-columns:1fr}.fgx-feecards{grid-template-columns:repeat(3,1fr)}.fgx-box{padding:16px 14px}}'
+  ].join('\n');
+  try {
+    var style = el('style');
+    style.textContent = css;
+    (document.head || panel).appendChild(style);
+  } catch (e) {}
+  var ORD_KEY = 'kat-forge-orders-v1';
+  function loadOrders() {
+    try {
+      var raw = localStorage.getItem(ORD_KEY);
+      var arr = raw ? JSON.parse(raw) : [];
+      return Array.isArray(arr) ? arr : [];
+    } catch (e) { return []; }
+  }
+  function saveOrders(list) {
+    try { localStorage.setItem(ORD_KEY, JSON.stringify(list.slice(0, 100))); }
+    catch (e) {}
+  }
+  function newOrderId() {
+    var d = new Date();
+    var p = function (n) { return String(n).padStart(2, '0'); };
+    var rnd = '';
+    try {
+      var a = new Uint8Array(4);
+      crypto.getRandomValues(a);
+      rnd = Array.prototype.map.call(a, function (b) {
+        return b.toString(36).toUpperCase().padStart(2, '0');
+      }).join('').slice(0, 8);
+    } catch (e) { rnd = String(Date.now() % 100000000); }
+    return d.getFullYear() + p(d.getMonth() + 1) + '-KAT-' + rnd;
+  }
+  var orders = loadOrders();
+  var current = null;
+  var bulkQueue = [];
+  var lastPreparedKey = '';
+  var modal = el('div', 'fgx-modal');
+  modal.id = 'fgx-order-modal';
+  modal.hidden = true;
+  modal.setAttribute('role', 'dialog');
+  modal.setAttribute('aria-modal', 'true');
+  modal.setAttribute('aria-label', 'Inscribing order');
+  var box = el('div', 'fgx-box');
+  var closeBtn = el('button', 'fgx-x', '×');
+  closeBtn.type = 'button';
+  closeBtn.setAttribute('aria-label', 'Close order');
+  var mTitle = el('h3', null, 'Inscribing Order');
+  var stepsEl = el('div', 'fgx-steps');
+  var stepNames = ['Payment', 'Payment Result', 'Start Inscribing'];
+  var stepEls = stepNames.map(function (name, i) {
+    var s = el('span', 'fgx-step');
+    s.appendChild(el('i', null, String(i + 1)));
+    s.appendChild(el('span', null, name));
+    stepsEl.appendChild(s);
+    return s;
+  });
+  var metaEl = el('div', 'fgx-meta');
+  var rowsEl = el('div', 'fgx-rows');
+  var payKatLabel = el('label', 'fgx-payopt');
+  var payKat = el('input'); payKat.type = 'radio';
+  payKat.name = 'fgx-pay'; payKat.value = 'kat';
+  payKatLabel.appendChild(payKat);
+  payKatLabel.appendChild(el('span', null,
+    'Pay with KAT (testnet — coins have no value)'));
+  var payWalletLabel = el('label', 'fgx-payopt');
+  var payWallet = el('input'); payWallet.type = 'radio';
+  payWallet.name = 'fgx-pay'; payWallet.value = 'wallet';
+  payWallet.checked = true;
+  payWalletLabel.appendChild(payWallet);
+  payWalletLabel.appendChild(el('span', null,
+    'Pay with Wallet (Step 1 Approve → Step 2 Sign)'));
+  var payBtn = el('button', 'fgx-pay', 'Pay with Wallet');
+  payBtn.type = 'button';
+  payBtn.id = 'fgx-pay-btn';
+  var mStatus = el('div', 'fgx-status');
+  mStatus.setAttribute('aria-live', 'polite');
+  var filesDetails = document.createElement('details');
+  filesDetails.className = 'fgx-adv';
+  var filesSummary = el('summary', null, 'Files (1)');
+  var filesBody = el('div', 'fgx-note');
+  filesDetails.appendChild(filesSummary);
+  filesDetails.appendChild(filesBody);
+  var nextBulkBtn = el('button', 'fgx-pay',
+    'Prepare next bulk item');
+  nextBulkBtn.type = 'button';
+  nextBulkBtn.hidden = true;
+  box.appendChild(closeBtn);
+  box.appendChild(mTitle);
+  box.appendChild(stepsEl);
+  box.appendChild(metaEl);
+  box.appendChild(rowsEl);
+  box.appendChild(payKatLabel);
+  box.appendChild(payWalletLabel);
+  box.appendChild(payBtn);
+  box.appendChild(mStatus);
+  box.appendChild(filesDetails);
+  box.appendChild(nextBulkBtn);
+  modal.appendChild(box);
+  panel.appendChild(modal);
+  on(closeBtn, 'click', function () { modal.hidden = true; });
+  on(modal, 'click', function (e) {
+    if (e.target === modal) modal.hidden = true;
+  });
+  function setSteps(n) {
+    stepEls.forEach(function (s, i) {
+      s.className = 'fgx-step' + (i < n ? ' done' : i === n ? ' on' : '');
+    });
+  }
+  function forge() { return window.__katForge || null; }
+  function pendingNow() {
+    var f = forge();
+    try { return f && f.pending ? f.pending() : null; }
+    catch (e) { return null; }
+  }
+  function stageNow() {
+    var f = forge();
+    try { return f && f.state ? f.state() : { stage: 'IDLE', lines: [] }; }
+    catch (e) { return { stage: 'IDLE', lines: [] }; }
+  }
+  function rateNow() {
+    var f = forge();
+    try {
+      var sel = f && f.feeSelection ? f.feeSelection() : null;
+      return sel && typeof sel.rate === 'number' ? sel.rate : null;
+    } catch (e) { return null; }
+  }
+  function accountNow() {
+    try {
+      if (window.__katWallet && window.__katWallet.account)
+        return window.__katWallet.account() || '';
+    } catch (e) {}
+    return '';
+  }
+  function breakdownFor(p) {
+    if (!p) return null;
+    var bytes = p.payloadBytes ? p.payloadBytes.length : 0;
+    return forgeOrderMath.breakdown(p.kind, bytes, rateNow(),
+      p.extraServiceFeeSat || 0);
+  }
+  function row(label, value, bold) {
+    var r = el('div', 'fgx-row');
+    r.appendChild(el('span', null, label));
+    r.appendChild(el(bold ? 'b' : 'span', null, value));
+    return r;
+  }
+  function renderRows(p) {
+    rowsEl.textContent = '';
+    var bd = breakdownFor(p);
+    if (!bd) return bd;
+    var rateLabel = bd.rate === null
+      ? 'live rate UNKNOWN — Pay fails closed until the gateway estimate loads (or pick Custom)'
+      : bd.rate + ' sat/vB';
+    rowsEl.appendChild(row('Network Fee (' + rateLabel + ')',
+      bd.networkSat === null ? 'UNKNOWN'
+        : fmt(bd.networkSat) + ' sats · ~' + fmt(bd.vsize) + ' vB'));
+    rowsEl.appendChild(row('Sats In Item (postage, wallet-pinned)',
+      '1 × 330 sats'));
+    rowsEl.appendChild(row(p.kind === 'rune-etch'
+      ? 'Service Fee (etch 0.001 KAT flat)'
+      : p.kind === 'rune-mint' ? 'Service Fee (mint: none)'
+      : 'Service Fee (inscribe 0.05 KAT/KB)',
+      fmt(bd.serviceSat) + ' sats (' + kat(bd.serviceSat) + ')'));
+    rowsEl.appendChild(row('Total',
+      bd.totalSat === null ? 'UNKNOWN — no live fee rate'
+        : fmt(bd.totalSat) + ' sats · ' + kat(bd.totalSat) +
+          ' testnet, no USD price', true));
+    return bd;
+  }
+  function upsertOrder(patch) {
+    if (!current) return;
+    Object.keys(patch).forEach(function (k) { current[k] = patch[k]; });
+    var found = false;
+    orders = orders.map(function (o) {
+      if (o.id === current.id) { found = true; return current; }
+      return o;
+    });
+    if (!found) orders.unshift(current);
+    saveOrders(orders);
+    renderOrders();
+  }
+  function openOrder(p) {
+    var bd = breakdownFor(p);
+    current = {
+      id: newOrderId(), kind: p.kind,
+      title: p.title || p.kind, status: 'Pending',
+      time: new Date().toISOString(),
+      bytes: p.payloadBytes ? p.payloadBytes.length : 0,
+      contentType: p.contentType || '',
+      totalSat: bd ? bd.totalSat : null,
+      txid: '', inscriptionId: ''
+    };
+    upsertOrder({});
+    metaEl.textContent = '';
+    metaEl.appendChild(el('div', null,
+      'Order ID: ' + current.id + ' (local order — this device only)'));
+    metaEl.appendChild(el('div', null,
+      'Status: Pending · Time: ' +
+      new Date(current.time).toLocaleString()));
+    metaEl.appendChild(el('div', null,
+      'Destination: ' + (accountNow() ||
+        'connected tkat1p wallet (connect before Pay)') +
+      ' · wallet-bound, testnet only'));
+    metaEl.appendChild(el('div', null,
+      'Kind: ' + current.kind + ' · ' + current.title +
+      (current.bytes ? ' · ' + fmt(current.bytes) + ' bytes' : '')));
+    renderRows(p);
+    filesSummary.textContent = 'Files (1)';
+    filesBody.textContent = (current.title || current.kind) +
+      (current.bytes ? ' · ' + fmt(current.bytes) + ' bytes' : '') +
+      (current.contentType ? ' · ' + current.contentType : '') +
+      (p.payloadSha256 ? ' · SHA-256 ' + p.payloadSha256 : '');
+    mStatus.textContent = bulkQueue.length
+      ? 'Bulk queue: ' + bulkQueue.length +
+        ' more item(s) after this one — each is its own inscription and its own approval.'
+      : '';
+    nextBulkBtn.hidden = true;
+    payBtn.disabled = false;
+    payBtn.textContent = 'Pay with Wallet';
+    setSteps(0);
+    modal.hidden = false;
+    try { closeBtn.focus({ preventScroll: true }); } catch (e) {}
+  }
+  var ordersSection = el('div', 'fgx-orders');
+  ordersSection.id = 'fgx-local-orders';
+  ordersSection.appendChild(el('h3', null, 'Local Orders'));
+  ordersSection.appendChild(el('div', 'fgx-note',
+    'My Orders on this device only (localStorage). ' +
+    'Only orders from the last 2 months are displayed. ' +
+    'Nothing here is a chain record — txid links are.'));
+  var ordTools = el('div', 'fgx-ordtools');
+  var ordSearch = el('input');
+  ordSearch.type = 'search';
+  ordSearch.placeholder = 'Search by order id';
+  ordSearch.setAttribute('aria-label', 'Search by order id');
+  var ordFilter = document.createElement('select');
+  ordFilter.setAttribute('aria-label', 'Order status filter');
+  ['All', 'Pending', 'Broadcast', 'Confirmed', 'Failed'].forEach(
+    function (v) {
+      var o = el('option', null, v);
+      o.value = v;
+      ordFilter.appendChild(o);
+    });
+  ordTools.appendChild(ordSearch);
+  ordTools.appendChild(ordFilter);
+  var ordList = el('div');
+  ordList.id = 'fgx-orders-list';
+  ordersSection.appendChild(ordTools);
+  ordersSection.appendChild(ordList);
+  var orderBtn = q('[data-live-action="orders"]');
+  if (orderBtn && orderBtn.parentNode) {
+    orderBtn.parentNode.insertBefore(ordersSection, orderBtn);
+    on(orderBtn, 'click', function (e) {
+      e.preventDefault();
+      try {
+        ordersSection.scrollIntoView({ behavior: 'smooth' });
+      } catch (err) {}
+    });
+  } else {
+    panel.appendChild(ordersSection);
+  }
+  function renderOrders() {
+    if (!ordList) return;
+    ordList.textContent = '';
+    var cutoff = Date.now() - 62 * 24 * 3600 * 1000;
+    var needle = String(ordSearch.value || '').toLowerCase();
+    var filter = ordFilter.value || 'All';
+    var shown = orders.filter(function (o) {
+      if (new Date(o.time).getTime() < cutoff) return false;
+      if (filter !== 'All' && o.status !== filter) return false;
+      if (needle && String(o.id).toLowerCase().indexOf(needle) < 0 &&
+          String(o.title || '').toLowerCase().indexOf(needle) < 0)
+        return false;
+      return true;
+    });
+    if (!shown.length) {
+      ordList.appendChild(el('div', 'fgx-note',
+        'No local orders yet — prepare an inscription or etch above and it lands here.'));
+      return;
+    }
+    shown.forEach(function (o) {
+      var card = el('div', 'fgx-order');
+      card.appendChild(el('div', null,
+        o.id + ' · ' + o.kind + ' · ' + o.status));
+      card.appendChild(el('div', 'fgx-note',
+        (o.title || '') + ' · ' +
+        new Date(o.time).toLocaleString() +
+        (o.totalSat ? ' · total ' + fmt(o.totalSat) + ' sats (' +
+          kat(o.totalSat) + ')' : '')));
+      if (o.txid) {
+        var line = el('div', 'fgx-note', 'Txid: ' + o.txid + ' ');
+        card.appendChild(line);
+      }
+      if (o.inscriptionId) {
+        var links = el('div');
+        [['Preview', '/preview/'], ['Content', '/content/']]
+          .forEach(function (x, i) {
+            var a = el('a', null, x[0]);
+            a.href = gateway() + x[1] + o.inscriptionId;
+            a.target = '_blank';
+            a.rel = 'noopener noreferrer';
+            links.appendChild(a);
+            if (!i) links.appendChild(el('span', null, ' · '));
+          });
+        links.appendChild(el('span', 'fgx-note',
+          ' · ' + o.inscriptionId));
+        card.appendChild(links);
+      }
+      ordList.appendChild(card);
+    });
+  }
+  on(ordSearch, 'input', renderOrders);
+  on(ordFilter, 'change', renderOrders);
+  renderOrders();
+  function receivingValue() {
+    var inp = document.getElementById('fgx-receive');
+    return inp ? String(inp.value || '').trim() : '';
+  }
+  on(payBtn, 'click', function () {
+    var f = forge();
+    var p = pendingNow();
+    if (!f || !p) {
+      mStatus.textContent =
+        'Nothing prepared — go back, fill the form, tap Next first.';
+      return;
+    }
+    var recv = receivingValue();
+    if (recv && !forgeOrderMath.validTkat(recv)) {
+      mStatus.textContent =
+        'Receiving address invalid — tkat1p testnet only. Nothing signed.';
+      return;
+    }
+    var acct = accountNow();
+    if (recv && acct && recv !== acct) {
+      mStatus.textContent =
+        'Destination is wallet-bound: the inscription lands in the ' +
+        'signing wallet (' + acct.slice(0, 12) + '…), not ' +
+        recv.slice(0, 12) + '…. Connect that wallet or clear the ' +
+        'receiving field. Nothing signed.';
+      return;
+    }
+    if (payKat.checked) {
+      mStatus.textContent =
+        'Pay with KAT still signs in your wallet — there is no ' +
+        'custodial payment address on KAT testnet. Opening wallet ' +
+        'approval (Step 1 Approve → Step 2 Sign)…';
+    }
+    payBtn.disabled = true;
+    setSteps(1);
+    upsertOrder({ status: 'Pending' });
+    var result;
+    try { result = f.signAndBroadcast(); }
+    catch (e) { result = Promise.reject(e); }
+    Promise.resolve(result).then(function () {
+      syncStage(true);
+    }).catch(function (e) {
+      payBtn.disabled = false;
+      setSteps(0);
+      mStatus.textContent = 'Payment did not complete: ' +
+        (e && e.code ? e.code : 'SIGN_FAILED') +
+        (e && e.detail ? ' — ' + e.detail : '') +
+        '. Nothing extra was broadcast by this order layer.';
+      upsertOrder({ status: 'Failed' });
+    });
+  });
+  on(nextBulkBtn, 'click', function () {
+    var next = bulkQueue.shift();
+    if (!next) { nextBulkBtn.hidden = true; return; }
+    var f = forge();
+    if (!f) return;
+    lastPreparedKey = '';
+    f.prepare({
+      kind: 'inscribe-text',
+      contentType: 'text/plain;charset=utf-8',
+      payloadBytes: new TextEncoder().encode(next),
+      title: 'Ordinal text inscription (bulk)'
+    }).catch(function (e) {
+      mStatus.textContent = 'Bulk item failed to prepare: ' +
+        (e && e.code ? e.code : 'PREPARE_FAILED');
+    });
+  });
+  var CONFIRMED = ['INSCRIBED_CONFIRMED', 'ETCH_CONFIRMED',
+    'MINT_CONFIRMED', 'LOGO_LINKED_CONFIRMED'];
+  function syncStage(force) {
+    var st = stageNow();
+    var p = pendingNow();
+    if (st.stage === 'PREPARED' && p) {
+      var key = p.kind + '|' + (p.payloadSha256 || '') + '|' +
+        (p.title || '') + '|' +
+        (p.payloadBytes ? p.payloadBytes.length : 0);
+      if (force || key !== lastPreparedKey) {
+        lastPreparedKey = key;
+        openOrder(p);
+      }
+      return;
+    }
+    if (!current || modal.hidden) return;
+    var lines = (st.lines || []).join('\n');
+    var txMatch = lines.match(/[0-9a-f]{64}/);
+    var inscMatch = lines.match(/[0-9a-f]{64}i\d+/);
+    if (/BROADCAST|CONFIRMATION_PENDING|COMMIT_/.test(st.stage)) {
+      setSteps(2);
+      upsertOrder({ status: 'Broadcast',
+        txid: txMatch ? txMatch[0] : current.txid });
+      mStatus.textContent = lines ||
+        'Broadcast — waiting for confirmation. Honest pending until the chain confirms.';
+    } else if (CONFIRMED.indexOf(st.stage) >= 0) {
+      setSteps(3);
+      upsertOrder({ status: 'Confirmed',
+        txid: txMatch ? txMatch[0] : current.txid,
+        inscriptionId: inscMatch ? inscMatch[0]
+          : current.inscriptionId });
+      mStatus.textContent = lines;
+      payBtn.disabled = true;
+      payBtn.textContent = 'Confirmed on KAT testnet';
+      nextBulkBtn.hidden = !bulkQueue.length;
+      if (bulkQueue.length)
+        nextBulkBtn.textContent = 'Prepare next bulk item (' +
+          bulkQueue.length + ' left)';
+    } else if (/REJECTED|FAILED|NO_SIGNED|INSUFFICIENT|UNAVAILABLE|INVALID|MISMATCH|TOO_HIGH|NOT_OPEN|NAME_TAKEN/.test(st.stage)) {
+      setSteps(0);
+      payBtn.disabled = false;
+      mStatus.textContent = lines ||
+        (st.stage + ' — nothing was broadcast by this order layer.');
+      upsertOrder({ status: 'Failed' });
+    } else if (st.stage !== 'IDLE' && lines) {
+      mStatus.textContent = lines;
+    }
+  }
+  if (typeof setInterval === 'function')
+    setInterval(function () { syncStage(false); }, 700);
+  window.__katForgeOrder = {
+    orders: function () { return orders.slice(); },
+    open: function () {
+      var p = pendingNow();
+      if (p) openOrder(p);
+      return !!p;
+    },
+    breakdown: breakdownFor,
+    bulkQueue: function () { return bulkQueue.slice(); }
+  };
+  var subtabs = q('.fg-subtabs');
+  if (subtabs && !q('[data-fgx-names]', subtabs)) {
+    var namesPill = el('button', null, 'Names (.kat)');
+    namesPill.type = 'button';
+    namesPill.setAttribute('data-fgx-names', '1');
+    namesPill.setAttribute('aria-selected', 'false');
+    on(namesPill, 'click', function () {
+      var tab = document.getElementById('tab-domains');
+      if (tab && tab.click) tab.click();
+      else {
+        try { location.hash = '#domains'; } catch (e) {}
+      }
+    });
+    subtabs.appendChild(namesPill);
+  }
+  var fileForm = q('form[data-ordpanel="files"]');
+  var feeCards = {};
+  var feeSlider = null;
+  var fileRows = null;
+  var metaState = { enabled: false, bytes: null, appliedFor: '' };
+  function tierRate(id) {
+    var f = forge();
+    var tiers = f && f.fees ? f.fees.tiers : [];
+    for (var i = 0; i < tiers.length; i++)
+      if (tiers[i].id === id) return tiers[i].satPerVb;
+    return null;
+  }
+  function refreshFeeCards() {
+    [['economy', 'Sub'], ['normal', 'Normal'], ['fast', 'Fast']]
+      .forEach(function (x) {
+        var card = feeCards[x[0]];
+        if (!card) return;
+        var r = tierRate(x[0]);
+        card.textContent = '';
+        card.appendChild(el('b', null, x[1]));
+        card.appendChild(el('span', null,
+          r === null ? 'UNKNOWN live rate' : r + ' sat/vB'));
+        var sel = forge() && forge().feeSelection
+          ? forge().feeSelection() : null;
+        card.setAttribute('aria-pressed',
+          sel && sel.tier === x[0] ? 'true' : 'false');
+      });
+    renderFileRows();
+  }
+  function currentFile() {
+    var input = document.getElementById('fg-file');
+    return input && input.files && input.files[0]
+      ? input.files[0] : null;
+  }
+  function renderFileRows() {
+    if (!fileRows) return;
+    fileRows.textContent = '';
+    var file = currentFile();
+    var bytes = file ? file.size : 0;
+    var bd = forgeOrderMath.breakdown('inscribe-file', bytes,
+      rateNow(), 0);
+    fileRows.appendChild(row('Sats In Item (postage, wallet-pinned)',
+      '330 sats'));
+    fileRows.appendChild(row('Network Fee',
+      bd.networkSat === null
+        ? 'UNKNOWN — live rate not loaded; FORGE fails closed'
+        : fmt(bd.networkSat) + ' sats · ~' + fmt(bd.vsize) +
+          ' vB · ' + bd.rate + ' sat/vB'));
+    fileRows.appendChild(row('Service Fee (0.05 KAT/KB)',
+      fmt(bd.serviceSat) + ' sats (' + kat(bd.serviceSat) + ')'));
+    fileRows.appendChild(row('Total',
+      bd.totalSat === null ? 'UNKNOWN'
+        : fmt(bd.totalSat) + ' sats · ' + kat(bd.totalSat) +
+          ' testnet', true));
+  }
+  if (fileForm) {
+    fileForm.classList.add('fgx-cols');
+    var left = el('div', 'fgx-left');
+    var itemBox = el('div', 'fgx-item', 'No file selected yet — 1 item max per order, 65,536 byte cap.');
+    itemBox.id = 'fgx-file-item';
+    var prevBox = el('div', 'fgx-prev', 'Preview appears here after you pick a file.');
+    prevBox.id = 'fgx-file-preview';
+    var feeHist = el('div', 'fgx-item');
+    feeHist.id = 'fgx-fee-live';
+    feeHist.textContent = 'Live fee tiers from the gateway mempool — no fake history chart.';
+    left.appendChild(itemBox);
+    left.appendChild(prevBox);
+    left.appendChild(feeHist);
+    fileForm.insertBefore(left, fileForm.firstChild);
+    qa(':scope > *', fileForm).forEach(function (child) {
+      if (child !== left) child.classList.add('fgx-right');
+    });
+    var nextBtn = q('.fg-next', fileForm);
+    var adv = document.createElement('details');
+    adv.className = 'fgx-adv fgx-right';
+    adv.appendChild(el('summary', null,
+      'Advanced — Parent/Child · Title & Traits · Metadata · Reinscription'));
+    function toggleRow(label, note, disabled) {
+      var r = el('div', 'fgx-tog');
+      var lab = el('span');
+      lab.appendChild(el('b', null, label));
+      lab.appendChild(el('small', null, note));
+      var sw = el('input', 'fgx-switch');
+      sw.type = 'checkbox';
+      if (disabled) sw.disabled = true;
+      r.appendChild(lab);
+      r.appendChild(sw);
+      adv.appendChild(r);
+      return sw;
+    }
+    toggleRow('Parent/Child',
+      'NOT LIVE — wallet envelope has no parent tag yet. Disabled, not faked.', true);
+    var titleToggle = toggleRow('Title & Traits',
+      'Wired: rides as tag-5 metadata (max 1,024 bytes), wallet-verified.');
+    var titleInput = el('input');
+    titleInput.type = 'text';
+    titleInput.placeholder = 'Title (optional)';
+    titleInput.id = 'fgx-meta-title';
+    titleInput.style.cssText = 'width:100%;min-height:44px;font-size:16px;padding:8px;box-sizing:border-box;margin:6px 0';
+    adv.appendChild(titleInput);
+    var traitsInput = el('input');
+    traitsInput.type = 'text';
+    traitsInput.placeholder = 'Traits JSON, e.g. {"color":"red"} (optional)';
+    traitsInput.id = 'fgx-meta-traits';
+    traitsInput.style.cssText = titleInput.style.cssText;
+    adv.appendChild(traitsInput);
+    var metaToggle = toggleRow('Metadata',
+      'Wired: raw JSON tag-5 metadata (max 1,024 bytes). Overrides Title & Traits.');
+    var metaInput = document.createElement('textarea');
+    metaInput.placeholder = '{"key":"value"}';
+    metaInput.id = 'fgx-meta-json';
+    metaInput.rows = 3;
+    metaInput.style.cssText = 'width:100%;font-size:15px;padding:8px;box-sizing:border-box;margin:6px 0';
+    adv.appendChild(metaInput);
+    toggleRow('Reinscription',
+      'NOT LIVE — no reinscription flow in the wallet yet. Disabled, not faked.', true);
+    function collectMetadata() {
+      metaState.enabled = !!(titleToggle.checked || metaToggle.checked);
+      metaState.bytes = null;
+      if (!metaState.enabled) return;
+      var obj = null;
+      if (metaToggle.checked && metaInput.value.trim()) {
+        try { obj = JSON.parse(metaInput.value); }
+        catch (e) { obj = { metadata: metaInput.value.trim() }; }
+      } else {
+        obj = {};
+        if (titleInput.value.trim()) obj.title = titleInput.value.trim();
+        if (traitsInput.value.trim()) {
+          try { obj.traits = JSON.parse(traitsInput.value); }
+          catch (e) { obj.traits = traitsInput.value.trim(); }
+        }
+        if (!Object.keys(obj).length) obj = null;
+      }
+      if (obj) {
+        var bytes = new TextEncoder().encode(JSON.stringify(obj));
+        if (bytes.length <= 1024) metaState.bytes = bytes;
+        else metaState.bytes = 'TOO_LARGE';
+      }
+    }
+    [titleToggle, metaToggle].forEach(function (t) {
+      on(t, 'change', collectMetadata);
+    });
+    [titleInput, traitsInput, metaInput].forEach(function (t) {
+      on(t, 'input', collectMetadata);
+    });
+    var recvWrap = el('div', 'fgx-right');
+    var addrTabs = el('div', 'fgx-tabs2');
+    var singleBtn = el('button', null, 'To Single Address');
+    singleBtn.type = 'button';
+    singleBtn.setAttribute('aria-pressed', 'true');
+    var multiBtn = el('button', null, 'To Multiple Addresses');
+    multiBtn.type = 'button';
+    multiBtn.setAttribute('aria-pressed', 'false');
+    multiBtn.disabled = true;
+    multiBtn.title = 'NOT LIVE — one destination per FORGE packet';
+    addrTabs.appendChild(singleBtn);
+    addrTabs.appendChild(multiBtn);
+    recvWrap.appendChild(addrTabs);
+    recvWrap.appendChild(el('div', 'fgx-note',
+      'Multiple addresses: NOT LIVE — one wallet-bound destination per packet.'));
+    var addrRow = el('div', 'fgx-addr');
+    var recvInput = el('input');
+    recvInput.id = 'fgx-receive';
+    recvInput.placeholder = 'Receiving tkat1p address (blank = connected wallet)';
+    recvInput.setAttribute('aria-label', 'Receiving tkat1 address');
+    recvInput.autocomplete = 'off';
+    addrRow.appendChild(recvInput);
+    recvWrap.appendChild(addrRow);
+    var recvNote = el('div', 'fgx-note',
+      'Destination is wallet-bound in the signing packet: if you enter an address, it must be the connected tkat1p wallet or Pay blocks honestly.');
+    recvWrap.appendChild(recvNote);
+    on(recvInput, 'input', function () {
+      var v = recvInput.value.trim();
+      recvNote.textContent = !v
+        ? 'Blank = inscription lands in the connected wallet.'
+        : forgeOrderMath.validTkat(v)
+          ? 'Valid tkat1p shape — must match the connected signing wallet at Pay.'
+          : 'Invalid — tkat1p testnet address only (62 chars).';
+    });
+    var feeWrap = el('div', 'fgx-right');
+    feeWrap.appendChild(el('div', null,
+      'Select the network fee you want to pay:'));
+    var cards = el('div', 'fgx-feecards');
+    [['economy', 'Sub'], ['normal', 'Normal'], ['fast', 'Fast']]
+      .forEach(function (x) {
+        var card = el('button', 'fgx-feecard');
+        card.type = 'button';
+        card.setAttribute('data-fgx-tier', x[0]);
+        card.setAttribute('aria-pressed', 'false');
+        on(card, 'click', function () {
+          var f = forge();
+          if (f && f.setFeeTier) f.setFeeTier(x[0]);
+          refreshFeeCards();
+          var p = pendingNow();
+          if (p && !modal.hidden) renderRows(p);
+        });
+        feeCards[x[0]] = card;
+        cards.appendChild(card);
+      });
+    feeWrap.appendChild(cards);
+    feeSlider = el('input', 'fgx-slider');
+    feeSlider.type = 'range';
+    feeSlider.min = '0.1';
+    feeSlider.max = '20';
+    feeSlider.step = '0.1';
+    feeSlider.value = '1';
+    feeSlider.setAttribute('aria-label',
+      'Custom fee rate satoshis per virtual byte');
+    var sliderLabel = el('div', 'fgx-note',
+      'Custom bid: 1 sat/vB (slider sets Custom tier)');
+    on(feeSlider, 'input', function () {
+      var f = forge();
+      if (f && f.setFeeTier) f.setFeeTier('custom', feeSlider.value);
+      sliderLabel.textContent =
+        'Custom bid: ' + feeSlider.value + ' sat/vB';
+      refreshFeeCards();
+      var p = pendingNow();
+      if (p && !modal.hidden) renderRows(p);
+    });
+    feeWrap.appendChild(feeSlider);
+    feeWrap.appendChild(sliderLabel);
+    fileRows = el('div', 'fgx-rows');
+    feeWrap.appendChild(fileRows);
+    var risk = el('label', 'fgx-risk fgx-right');
+    var riskBox = el('input');
+    riskBox.type = 'checkbox';
+    riskBox.id = 'fgx-risk';
+    risk.appendChild(riskBox);
+    risk.appendChild(el('span', null,
+      'I have read and agreed to the risk warning: testnet only, ' +
+      'coins have no value, inscription is permanent once the ' +
+      'reveal confirms, fees are estimates until the wallet packet.'));
+    if (nextBtn) {
+      fileForm.insertBefore(adv, nextBtn);
+      fileForm.insertBefore(recvWrap, nextBtn);
+      fileForm.insertBefore(feeWrap, nextBtn);
+      fileForm.insertBefore(risk, nextBtn);
+      nextBtn.textContent = 'Submit & Pay invoice';
+      on(nextBtn, 'click', function (e) {
+        collectMetadata();
+        if (metaState.bytes === 'TOO_LARGE') {
+          e.preventDefault();
+          e.stopPropagation();
+          itemBox.textContent =
+            'Metadata over 1,024 bytes — shrink Title/Traits/Metadata. Nothing prepared.';
+          return;
+        }
+        if (!riskBox.checked) {
+          e.preventDefault();
+          e.stopPropagation();
+          itemBox.textContent =
+            'Tick the risk warning first — then Submit & Pay invoice.';
+          try { riskBox.focus(); } catch (err) {}
+        }
+      }, true);
+    }
+    var fileInput = document.getElementById('fg-file');
+    function showFile() {
+      var file = currentFile();
+      renderFileRows();
+      if (!file) return;
+      itemBox.textContent = '1 · ' + file.name + ' · ' +
+        fmt(file.size) + ' bytes' +
+        (file.size > 65536
+          ? ' — OVER the 65,536 byte KAT cap, will refuse'
+          : ' · within 65,536 byte cap') +
+        ' · ' + (file.type || 'unknown type');
+      prevBox.textContent = '';
+      if (/^image\//.test(file.type || '') &&
+          typeof URL !== 'undefined' && URL.createObjectURL) {
+        var img = el('img');
+        img.alt = 'File preview';
+        try { img.src = URL.createObjectURL(file); } catch (e) {}
+        prevBox.appendChild(img);
+      } else if (/^(text\/|application\/json)/.test(file.type || '') &&
+          file.text) {
+        file.text().then(function (t) {
+          prevBox.textContent = '';
+          prevBox.appendChild(el('pre', null, t.slice(0, 2000)));
+        }).catch(function () {
+          prevBox.textContent = file.name;
+        });
+      } else {
+        prevBox.textContent = file.name + ' — preview after inscription via Preview link.';
+      }
+    }
+    on(fileInput, 'change', showFile);
+    var drop = q('.fg-drop', fileForm);
+    if (drop) {
+      on(drop, 'dragover', function (e) { e.preventDefault(); });
+      on(drop, 'drop', function (e) {
+        e.preventDefault();
+        try {
+          if (e.dataTransfer && e.dataTransfer.files &&
+              e.dataTransfer.files.length && fileInput) {
+            fileInput.files = e.dataTransfer.files;
+            showFile();
+          }
+        } catch (err) {}
+      });
+    }
+    refreshFeeCards();
+    if (typeof setInterval === 'function')
+      setInterval(refreshFeeCards, 5000);
+  }
+  if (typeof setInterval === 'function') {
+    setInterval(function () {
+      var p = pendingNow();
+      if (!p || modal.hidden || !metaState.enabled ||
+          !metaState.bytes || metaState.bytes === 'TOO_LARGE')
+        return;
+      if (p.kind !== 'inscribe-file' && p.kind !== 'inscribe-text' &&
+          p.kind !== 'audio-svg') return;
+      var key = p.payloadSha256 || p.title;
+      if (metaState.appliedFor === key && p.metadataBytes) return;
+      metaState.appliedFor = key;
+      payBtn.disabled = true;
+      mStatus.textContent = 'Attaching tag-5 metadata…';
+      var bytes = metaState.bytes;
+      var done = function (hash) {
+        p.metadataBytes = bytes;
+        p.metadataSha256 = hash;
+        payBtn.disabled = false;
+        mStatus.textContent =
+          'Tag-5 metadata attached (' + bytes.length +
+          ' bytes) — wallet verifies it in the packet.';
+        renderRows(p);
+      };
+      try {
+        crypto.subtle.digest('SHA-256', bytes).then(function (d) {
+          done(Array.prototype.map.call(new Uint8Array(d),
+            function (b) {
+              return b.toString(16).padStart(2, '0');
+            }).join(''));
+        }).catch(function () { payBtn.disabled = false; });
+      } catch (e) { payBtn.disabled = false; }
+    }, 400);
+  }
+  var namesPanel = q('[data-ordpanel="names"]');
+  if (namesPanel && !document.getElementById('fgx-kat-name')) {
+    var katBox = el('div', 'fg-card');
+    katBox.appendChild(el('h3', null, 'Names — claim a .kat domain'));
+    katBox.appendChild(el('p', 'fg-help',
+      'Real .kat claims live in the Domains tab (first confirmed claim wins, inscription fee only for a name; domain site 8 KAT + inscription). Check availability live here, then claim there.'));
+    var katRow = el('div', 'fgx-addr');
+    var katInput = el('input');
+    katInput.id = 'fgx-kat-name';
+    katInput.placeholder = 'yourname.kat';
+    katInput.autocomplete = 'off';
+    var katCheck = el('button', 'fg-next', 'Check');
+    katCheck.type = 'button';
+    katCheck.style.cssText = 'width:auto;margin:0;padding:12px 22px';
+    var katClaim = el('button', 'fg-next', 'Claim in Domains →');
+    katClaim.type = 'button';
+    katClaim.style.cssText = 'width:auto;margin:0;padding:12px 22px';
+    katRow.appendChild(katInput);
+    katRow.appendChild(katCheck);
+    katRow.appendChild(katClaim);
+    katBox.appendChild(katRow);
+    var katNote = el('div', 'fgx-note', '');
+    katBox.appendChild(katNote);
+    namesPanel.insertBefore(katBox, namesPanel.firstChild);
+    function katName() {
+      var v = String(katInput.value || '').trim().toLowerCase();
+      if (v && v.slice(-4) !== '.kat') v += '.kat';
+      return v;
+    }
+    on(katCheck, 'click', function () {
+      var name = katName();
+      if (!/^[a-z0-9-]+\.kat$/.test(name)) {
+        katNote.textContent = 'Enter a name like yourname.kat';
+        return;
+      }
+      katNote.textContent = 'Checking ' + name + ' on the gateway…';
+      fetch(gateway() + '/domain/' + encodeURIComponent(name), {
+        cache: 'no-store', credentials: 'omit'
+      }).then(function (r) {
+        return r.json().catch(function () { return null; })
+          .then(function (d) { return { status: r.status, d: d }; });
+      }).then(function (res) {
+        if (res.status === 404)
+          katNote.textContent = name +
+            ' — no claim found on the indexer. First confirmed claim wins; claim in Domains.';
+        else if (res.status === 200 && res.d)
+          katNote.textContent = name + ' — claimed. Owner: ' +
+            (res.d.owner || (res.d.domain && res.d.domain.owner) ||
+             'UNKNOWN');
+        else
+          katNote.textContent = name +
+            ' — availability UNKNOWN (gateway HTTP ' + res.status +
+            '), nothing invented.';
+      }).catch(function () {
+        katNote.textContent = name +
+          ' — availability UNKNOWN, gateway unreachable.';
+      });
+    });
+    on(katClaim, 'click', function () {
+      var name = katName();
+      var tab = document.getElementById('tab-domains');
+      if (tab && tab.click) tab.click();
+      else {
+        try { location.hash = '#domains'; } catch (e) {}
+      }
+      setTimeout(function () {
+        var inp = document.getElementById('kd-name');
+        if (inp && name) {
+          inp.value = name;
+          try {
+            inp.dispatchEvent(new Event('input', { bubbles: true }));
+          } catch (e) {}
+        }
+      }, 300);
+    });
+  }
+  var delegateForm = q('form[data-ordpanel="delegate"]');
+  if (delegateForm && !q('.fgx-warnbox', delegateForm)) {
+    var dWarn = el('div', 'fgx-warnbox',
+      'Delegate — NOT LIVE on KAT yet: the wallet envelope has no delegate tag, so this cannot inscribe honestly today. Form kept for layout; Next is disabled until the wallet supports it.');
+    delegateForm.insertBefore(dWarn, delegateForm.firstChild);
+    var dNext = q('.fg-next', delegateForm);
+    if (dNext) {
+      dNext.disabled = true;
+      dNext.textContent = 'Delegate — NOT LIVE yet';
+    }
+  }
+  var galleryForm = q('form[data-ordpanel="gallery"]');
+  if (galleryForm && !document.getElementById('fgx-gallery-live')) {
+    var gBox = el('div');
+    gBox.id = 'fgx-gallery-live';
+    gBox.appendChild(el('h3', null, 'Your gallery — live inscriptions'));
+    var gNote = el('div', 'fgx-note',
+      'Loading latest inscriptions from the gateway indexer…');
+    var gGrid = el('div', 'fgx-grid');
+    gBox.appendChild(gNote);
+    gBox.appendChild(gGrid);
+    galleryForm.appendChild(gBox);
+    var gWarn = el('div', 'fgx-warnbox',
+      'Gallery inscription (traits JSON on-chain) is preparation-only today — the tiles below are real indexed inscriptions with Preview/Content; the JSON form above does not broadcast.');
+    galleryForm.insertBefore(gWarn, galleryForm.firstChild);
+    fetch(gateway() + '/inscriptions?limit=24', {
+      cache: 'no-store', credentials: 'omit'
+    }).then(function (r) { return r.json(); }).then(function (d) {
+      var list = d && Array.isArray(d.inscriptions)
+        ? d.inscriptions : [];
+      var acct = accountNow();
+      var mine = acct
+        ? list.filter(function (i) { return i.owner === acct; })
+        : [];
+      var show = mine.length ? mine : list.slice(0, 12);
+      gNote.textContent = mine.length
+        ? mine.length + ' inscription(s) owned by your connected wallet (latest page).'
+        : 'Latest indexed inscriptions (connect a wallet to filter yours): ' +
+          (typeof d.inscriptionCount === 'number'
+            ? d.inscriptionCount + ' total indexed.' : '');
+      if (!show.length) {
+        gNote.textContent =
+          'No inscriptions returned — UNKNOWN/empty, nothing invented.';
+        return;
+      }
+      show.forEach(function (i) {
+        if (!/^[0-9a-f]{64}i\d+$/.test(String(i.id || ''))) return;
+        var tile = el('div', 'fgx-tile');
+        tile.appendChild(el('div', null,
+          '#' + (i.number !== undefined ? i.number : '?') + ' · ' +
+          (i.contentType || 'unknown type')));
+        [['Preview', '/preview/'], ['Content', '/content/']]
+          .forEach(function (x, idx) {
+            var a = el('a', null, x[0]);
+            a.href = gateway() + x[1] + i.id;
+            a.target = '_blank';
+            a.rel = 'noopener noreferrer';
+            tile.appendChild(a);
+            if (!idx) tile.appendChild(el('span', null, ' · '));
+          });
+        gGrid.appendChild(tile);
+      });
+    }).catch(function () {
+      gNote.textContent =
+        'Gallery UNKNOWN — gateway unreachable, nothing invented.';
+    });
+  }
+  on(panel, 'submit', function (e) {
+    var form = e.target;
+    if (!form || !form.getAttribute) return;
+    if (form.getAttribute('data-ordpanel') !== 'text') return;
+    var bulk = q('input[name="bulk"]:checked', form);
+    if (!bulk || bulk.value !== 'bulk') return;
+    var ta = q('textarea[name="text"]', form);
+    var lines = String(ta ? ta.value : '').split('\n')
+      .map(function (s) { return s.trim(); })
+      .filter(Boolean);
+    if (lines.length < 2) return;
+    bulkQueue = lines.slice(1);
+    lastPreparedKey = '';
+    var f = forge();
+    if (!f) return;
+    f.prepare({
+      kind: 'inscribe-text',
+      contentType: 'text/plain;charset=utf-8',
+      payloadBytes: new TextEncoder().encode(lines[0]),
+      title: 'Ordinal text inscription (bulk 1/' + lines.length + ')'
+    }).catch(function (err) {
+      var out = document.getElementById('fg-out');
+      if (out) out.textContent =
+        (err && err.code ? err.code : 'PREPARE_FAILED') +
+        ' — bulk item 1 not prepared, nothing signed.';
+    });
+  }, true);
+})();
