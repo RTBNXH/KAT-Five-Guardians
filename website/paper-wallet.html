@@ -5,28 +5,58 @@
 <title>KAT Paper Wallet Generator — 8IE8IE Engine</title>
 <style>
 body{background:#030203;color:#fff5f5;font-family:system-ui,sans-serif;margin:0;padding:16px}
-main{max-width:760px;margin:0 auto}h1{font-size:26px;margin:8px 0}
+main{max-width:1180px;margin:0 auto}h1{font-size:26px;margin:8px 0}
 .emblem{width:84px;height:84px;border-radius:50%;border:2px solid #6d1420;display:block}
 .warn{border:2px solid #e10618;background:#2a0408;border-radius:12px;padding:12px 14px;margin:12px 0;line-height:1.5}
 .card{border:1px solid #45131a;background:#120607;border-radius:12px;padding:14px;margin:12px 0}
 button{min-height:48px;padding:10px 16px;border-radius:10px;border:1px solid #6d2a31;background:#1c070a;color:#fff;font-weight:700;margin:4px 4px 4px 0}
 button.hot{background:#4a060d;border-color:#ffb3b8}button[aria-pressed=true]{background:#4a060d;border-color:#ffd7da}
 textarea,input,select{width:100%;box-sizing:border-box;background:#0a0304;color:#fff;border:1px solid #6d2a31;border-radius:10px;padding:12px;font-size:16px}
-.addr{word-break:break-all;font-family:monospace;font-size:17px}
+.addr,.wif{word-break:break-all;font-family:monospace;font-size:12.5px;line-height:1.45;margin:8px 0}
 .seed{font-family:monospace;font-size:18px;line-height:1.9;word-spacing:6px}
-#pw-qr{background:#fff;width:240px;height:240px;margin:10px auto;border-radius:12px;overflow:hidden}
-#pw-qr svg,#pw-qr table,#pw-qr img{display:block;width:100%;height:100%}
 small{color:#c2a7aa}.ok{color:#7dff9a}.bad{color:#ff5964}
-@media print{body{background:#fff;color:#000}.noprint{display:none!important}
- .card,.warn{border-color:#000;background:#fff;color:#000}small{color:#333}}
+.pw-sheet-wrap{overflow-x:auto;padding:4px 0}
+.pw-sheet{display:grid;grid-template-columns:repeat(4,minmax(210px,1fr));min-width:880px;border:3px solid #8f0f1d;background:#000}
+.pw-panel{padding:20px 16px;text-align:center;min-height:360px;box-sizing:border-box;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;background:radial-gradient(ellipse at 50% 38%,#2b050a 0%,#0a0203 62%,#000 100%);border-right:2px dashed #e10618;position:relative}
+.pw-panel:last-child{border-right:none}
+.pw-panel h3{margin:0;font-size:21px;letter-spacing:.04em}
+.pw-panel .sub{margin:0;font-size:14px;color:#f3d9dc}
+.pw-qrbox{background:#fff;width:172px;height:172px;border-radius:4px;overflow:hidden;flex:none}
+.pw-qrbox svg{display:block;width:100%;height:100%}
+.pw-emblem{width:168px;height:168px;border-radius:50%;object-fit:cover;border:3px solid #1c4ed8;box-shadow:0 0 24px rgba(225,6,24,.55)}
+.pw-panel-brand{border-top:6px solid #1c4ed8;border-bottom:6px solid #1c4ed8}
+.pw-title{font-size:23px;font-weight:900;font-style:italic;letter-spacing:.03em;color:#fff;text-shadow:0 0 10px rgba(60,120,255,.8)}
+.pw-brand-sub{font-size:16px;margin:0}
+.pw-amount-row{font-size:17px;font-weight:700}
+#pw-amount{display:inline-block;width:130px;background:transparent;border:none;border-bottom:3px solid #fff;border-radius:0;padding:2px 6px;font-size:19px;font-weight:900;text-align:center;color:#fff}
+.pw-net-banner{color:#ff1e2d;font-weight:900;font-size:19px;letter-spacing:.03em;margin:2px 0 0}
+.pw-secret-head{color:#ff1e2d;font-size:18px!important}
+.pw-panel-secret{background:repeating-linear-gradient(45deg,#120102 0 16px,#4a060d 16px 32px)}
+.pw-secret-side{font-size:21px;font-weight:900;letter-spacing:.05em;margin:6px 0 0}
+.pw-fold-note{font-size:13px;color:#c2a7aa;text-align:center;margin:8px 0 0}
+details{margin:12px 0}summary{cursor:pointer;font-weight:700;min-height:44px}
+@media(max-width:760px){.pw-sheet{grid-template-columns:1fr;min-width:0}.pw-panel{border-right:none;border-bottom:2px dashed #e10618;min-height:320px}.pw-panel:last-child{border-bottom:none}}
+@page{size:landscape;margin:8mm}
+@media print{body{background:#fff;padding:0}main>*{display:none!important}
+ #pw-result{display:block!important;border:none;background:#fff;padding:0;margin:0}
+ #pw-result .noprint{display:none!important}
+ .pw-sheet-wrap{overflow:visible;padding:0}
+ .pw-sheet{min-width:0;width:100%;grid-template-columns:repeat(4,1fr);-webkit-print-color-adjust:exact;print-color-adjust:exact}
+ .pw-panel{min-height:0;height:118mm;padding:12px 10px}
+ .pw-qrbox{width:38mm;height:38mm}.pw-emblem{width:40mm;height:40mm}
+ .addr,.wif{font-size:9.5pt}small{color:#e8c9cd}
+ #pw-seed-wrap{display:none}
+ body.print-seed #pw-seed-wrap{display:block!important;border:2px solid #000;color:#000;background:#fff;padding:10px;margin-top:8px}
+ body.print-seed #pw-seed-wrap summary{display:none}
+ #pw-amount{color:#fff}}
 </style></head><body><main>
 <img class="emblem" alt="KAT emblem" src="data:image/webp;base64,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">
 <h1>KAT Paper Wallet Generator</h1>
 <p><b>8IE8IE Engine · KILLAH AUDIO TOOLS</b> — offline seed + Taproot address generator.</p>
 <div class="warn"><b>⚠ SECURITY — READ FIRST</b><br>
 • Best practice: <b>download this single file, disconnect from the internet (air-gapped), then generate.</b> Generating on an online device is risky — malware or a compromised browser can steal the seed.<br>
-• This page makes <b>no network calls</b> (CSP connect-src 'none'), stores <b>nothing</b> (no localStorage/sessionStorage/cookies), runs <b>no analytics</b>, and never logs your seed. Verify in your browser dev tools.<br>
-• <b>Anyone with the seed words controls the funds.</b> Never photograph, email, message, or type them into any website. Nobody from RTBNXH will ever ask for them.<br>
+• This page makes <b>no network calls</b> (CSP connect-src 'none'), stores <b>nothing</b> (no localStorage/sessionStorage/cookies), runs <b>no analytics</b>, and never logs your seed or WIF. Verify in your browser dev tools.<br>
+• <b>Anyone with the seed words or the WIF private key controls the funds.</b> Never photograph, email, message, or type them into any website. Nobody from RTBNXH will ever ask for them.<br>
 • Print or hand-write the seed, store it somewhere safe and private. Paper burns, floods, and fades — consider a second copy in a separate safe place.<br>
 • <b>TESTNET is default: test coins have NO value.</b> KAT mainnet is <b>NOT LIVE (NO-GO)</b> — mainnet addresses below are for future use only, do not send real funds anywhere expecting KAT mainnet.</div>
 <div class="card noprint"><h2>1 · Network &amp; generate</h2>
@@ -34,25 +64,39 @@ small{color:#c2a7aa}.ok{color:#7dff9a}.bad{color:#ff5964}
 <button type="button" id="pw-net-main" aria-pressed="false">MAINNET · kat1 · coin 3001 (NOT LIVE)</button>
 <p><label>Words <select id="pw-words"><option value="24" selected>24 words (stronger)</option><option value="12">12 words</option></select></label></p>
 <button type="button" class="hot" id="pw-gen">Generate new paper wallet</button>
-<label><input type="checkbox" id="pw-autoclear" checked style="width:auto"> Auto-clear seed from screen after 120 seconds</label>
+<label><input type="checkbox" id="pw-autoclear" checked style="width:auto"> Auto-clear seed + WIF from screen after 120 seconds</label>
 <p id="pw-status" aria-live="polite"></p></div>
 <div class="card" id="pw-result" hidden>
-<h2>2 · Your paper wallet <span id="pw-net-label"></span></h2>
-<div id="pw-qr" aria-label="Address QR code"></div>
-<p>Address (safe to share — QR encodes address only):</p>
-<p class="addr" id="pw-address"></p>
-<p><small id="pw-path"></small></p>
-<div class="warn"><b>SECRET SEED — print/hand-write now, never share:</b>
-<p class="seed" id="pw-seed"></p></div>
-<button type="button" class="noprint" id="pw-print">Print paper wallet</button>
-<button type="button" class="noprint" id="pw-clear">Clear seed from screen now</button>
+<h2 class="noprint">2 · Your paper wallet <span id="pw-net-label"></span></h2>
+<div class="pw-sheet-wrap"><div class="pw-sheet" aria-label="KAT paper wallet, four panels">
+<section class="pw-panel"><h3>KAT</h3><p class="sub">Load &amp; Verify · Taproot address</p>
+<div class="pw-qrbox" id="pw-qr" aria-label="Address QR code"></div>
+<p class="addr" id="pw-address"></p><p><small id="pw-path"></small></p></section>
+<section class="pw-panel pw-panel-brand"><img class="pw-emblem" alt="KAT lion emblem">
+<p class="pw-title">K.A.T. PAPER WALLET</p><p class="pw-brand-sub">Killah Audio Tools</p>
+<p class="pw-amount-row">Amount: <input id="pw-amount" autocomplete="off" inputmode="decimal" placeholder="____" aria-label="Amount written on paper wallet (never transmitted)"></p>
+<p class="pw-net-banner" id="pw-net-banner">TESTNET: NO VALUE</p></section>
+<section class="pw-panel"><h3 class="pw-secret-head">PRIVATE KEY: PLAINTEXT WIF</h3>
+<div class="pw-qrbox" id="pw-wif-qr" aria-label="Private key WIF QR code"></div>
+<p class="wif" id="pw-wif"></p><p class="sub">Spend · scan private key</p>
+<p><small>BIP86 internal key — import into KAT wallet (applies TapTweak) to reach the address at left. Anyone with this key controls the funds.</small></p></section>
+<section class="pw-panel pw-panel-secret"><img class="pw-emblem" alt="KAT lion emblem">
+<p class="pw-secret-side">SECRET SIDE</p><p class="sub">Fold over private key. Seal with tamper tape.</p></section>
+</div></div>
+<p class="pw-fold-note">✂ Cut along the outer border · dashed lines are fold guides · fold SECRET SIDE over the PRIVATE KEY panel and seal with tamper tape before storing.</p>
+<details id="pw-seed-wrap"><summary>SECRET SEED WORDS — backup (collapsed; same funds as WIF, never share)</summary>
+<div class="warn"><b>Seed backup — print/hand-write separately from the wallet if you keep it. Anyone with these words controls the funds:</b>
+<p class="seed" id="pw-seed"></p></div></details>
+<label class="noprint"><input type="checkbox" id="pw-print-seed" style="width:auto"> Also print seed words below the wallet (separate secret — store apart)</label><br>
+<button type="button" class="noprint" id="pw-print">Print paper wallet (landscape)</button>
+<button type="button" class="noprint" id="pw-clear">Clear seed + WIF from screen now</button>
 </div>
 <div class="card noprint"><h2>3 · Verify / import check (local only)</h2>
-<p>Re-enter the seed to confirm it derives the same address before you fund it. Entered words stay on this device, are never transmitted or stored, and are cleared on demand.</p>
-<textarea id="pw-import" rows="3" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="Enter seed words to verify…"></textarea>
+<p>Re-enter the seed words OR the WIF private key to confirm it derives the same address before you fund it. Entered words stay on this device, are never transmitted or stored, and are cleared on demand.</p>
+<textarea id="pw-import" rows="3" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="Enter seed words or WIF private key to verify…"></textarea>
 <p><input id="pw-expect" autocomplete="off" placeholder="Optional: expected address to compare"></p>
-<button type="button" class="hot" id="pw-verify">Verify seed → address</button>
-<button type="button" id="pw-clear-import">Clear entered seed</button>
+<button type="button" class="hot" id="pw-verify">Verify seed / WIF → address</button>
+<button type="button" id="pw-clear-import">Clear entered secret</button>
 <p id="pw-verify-out" aria-live="polite"></p></div>
 <p><small>Derivation m/86'/coin'/0'/0/0 Taproot key-path (BIP86). Testnet coin type 1, mainnet coin type 3001 (SLIP-0044). Entropy: crypto.getRandomValues. BIP39 English wordlist, checksum validated on import. This generator is pre-audit — testnet use; mainnet only after independent audit + DeWayn's go.</small></p>
 </main>
@@ -125,6 +169,48 @@ function pwBech32m(hrp,ver,prog){var data=[ver],acc=0,bits=0,i;
  for(i=0;i<data.length;i++)out+=PW_B32[data[i]];
  for(i=0;i<6;i++)out+=PW_B32[(chk>>(5*(5-i)))&31];
  return out;}
+
+/* WIF (base58check, compressed): KAT chainparams SECRET_KEY prefix
+   mainnet 203 (0xCB), testnet 241 (0xF1) — NOT Bitcoin 128/239.
+   Encodes the BIP86 internal private key; KAT wallet import applies
+   the TapTweak to reach the printed Taproot address. */
+var PW_B58='123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz';
+function pwB58Encode(bytes){var n=pwBig(bytes),out='';
+ if(n===0n)out='';while(n>0n){out=PW_B58[Number(n%58n)]+out;n/=58n;}
+ for(var i=0;i<bytes.length&&bytes[i]===0;i++)out='1'+out;return out;}
+function pwB58Decode(str){var n=0n,i,idx;
+ for(i=0;i<str.length;i++){idx=PW_B58.indexOf(str[i]);
+  if(idx<0)throw new Error('INVALID_WIF');n=n*58n+BigInt(idx);}
+ var bytes=[];while(n>0n){bytes.unshift(Number(n&255n));n>>=8n;}
+ for(i=0;i<str.length&&str[i]==='1';i++)bytes.unshift(0);
+ return new Uint8Array(bytes);}
+async function pwWifEncode(priv,network){
+ var prefix=(network==='mainnet')?203:241;
+ var body=new Uint8Array(34);body[0]=prefix;body.set(priv,1);body[33]=1;
+ var chk=(await pwSha(await pwSha(body))).slice(0,4);
+ var out=pwB58Encode(pwCat(body,chk));body.fill(0);chk.fill(0);return out;}
+async function pwWifDecode(wif,network){
+ var raw=pwB58Decode(String(wif||'').trim());
+ if(raw.length!==38)throw new Error('INVALID_WIF');
+ var body=raw.slice(0,34),chk=raw.slice(34);
+ var expect=(await pwSha(await pwSha(body))).slice(0,4);
+ var ok=true;for(var i=0;i<4;i++)if(chk[i]!==expect[i])ok=false;
+ expect.fill(0);
+ var prefix=(network==='mainnet')?203:241;
+ if(!ok||body[0]!==prefix||body[33]!==1){body.fill(0);throw new Error('INVALID_WIF');}
+ var priv=body.slice(1,33);body.fill(0);
+ var d=pwMod(pwBig(priv),PW_N);
+ if(d===0n){priv.fill(0);throw new Error('INVALID_WIF');}
+ return priv;}
+async function pwAddressFromPriv(priv,network){
+ var hrp=(network==='mainnet')?'kat':'tkat';
+ var d=pwMod(pwBig(priv),PW_N);if(d===0n)throw new Error('KEY_FAIL');
+ var internal=pwMul(d),xonly=pwBytes(internal.x);
+ var tweak=await pwTagged('TapTweak',xonly);
+ var d0=(internal.y&1n)===0n?d:PW_N-d;
+ var tweaked=pwMod(d0+pwBig(tweak),PW_N);tweak.fill(0);
+ if(tweaked===0n||tweaked>=PW_N)throw new Error('TWEAK_FAIL');
+ return pwBech32m(hrp,1,pwBytes(pwMul(tweaked).x));}
 async function pwDerive(mnemonic,network){
  var phrase=pwNorm(mnemonic);
  if(!(await pwValidate(phrase)))throw new Error('INVALID_MNEMONIC');
@@ -146,12 +232,14 @@ async function pwDerive(mnemonic,network){
   var tweaked=pwMod(d0+pwBig(tweak),PW_N);tweak.fill(0);
   if(tweaked===0n||tweaked>=PW_N)throw new Error('TWEAK_FAIL');
   var outPt=pwMul(tweaked),outputKey=pwBytes(outPt.x);
-  return{address:pwBech32m(hrp,1,outputKey),network:network,coinType:coin,
+  var wif=await pwWifEncode(node.priv,network);
+  return{address:pwBech32m(hrp,1,outputKey),wif:wif,network:network,coinType:coin,
    path:"m/86'/"+coin+"'/0'/0/0"};
  }finally{seed.fill(0);if(node){node.priv.fill(0);node.chain.fill(0);}}}
 if(typeof module!=='undefined'&&module.exports){module.exports={
  pwGenerate:pwGenerate,pwValidate:pwValidate,pwDerive:pwDerive,
- pwMnemonicFromEntropy:pwMnemonicFromEntropy,PW_WORDS:PW_WORDS};}
+ pwMnemonicFromEntropy:pwMnemonicFromEntropy,PW_WORDS:PW_WORDS,
+ pwWifEncode:pwWifEncode,pwWifDecode:pwWifDecode,pwAddressFromPriv:pwAddressFromPriv};}
 </script>
 <script>
 (function(){"use strict";
@@ -166,15 +254,18 @@ function setNet(n){network=n;
 el('pw-net-test').addEventListener('click',function(){setNet('testnet');});
 el('pw-net-main').addEventListener('click',function(){setNet('mainnet');});
 function clearSeed(){currentSeed='';el('pw-seed').textContent='';
+ el('pw-wif').textContent='';el('pw-address').textContent='';
+ el('pw-qr').textContent='';el('pw-wif-qr').textContent='';el('pw-amount').value='';
+ el('pw-seed-wrap').open=false;
  el('pw-result').hidden=true;if(timer){clearTimeout(timer);timer=null;}
- el('pw-status').textContent='Seed cleared from screen. Paper copy is now the only copy — guard it.';}
+ el('pw-status').textContent='Seed + WIF cleared from screen. Paper copy is now the only copy — guard it.';}
 el('pw-clear').addEventListener('click',clearSeed);
-function renderQr(addr){var box=el('pw-qr');box.textContent='';
- try{var qr=qrcode(0,'M');qr.addData(addr);qr.make();
+function renderQr(id,text){var box=el(id);box.textContent='';
+ try{var qr=qrcode(0,'M');qr.addData(text);qr.make();
   var svg=qr.createSvgTag({cellSize:6,margin:24});
   var doc=new DOMParser().parseFromString(svg,'image/svg+xml');
   box.appendChild(document.importNode(doc.documentElement,true));
- }catch(e){box.textContent='QR unavailable — use the address text.';}}
+ }catch(e){box.textContent='QR unavailable — use the printed text.';}}
 el('pw-gen').addEventListener('click',async function(){
  try{el('pw-status').textContent='Generating locally…';
   currentSeed=await pwGenerate(parseInt(el('pw-words').value,10));
@@ -183,25 +274,39 @@ el('pw-gen').addEventListener('click',async function(){
   el('pw-path').textContent='Path '+d.path+' · '+d.network+' · coin type '+d.coinType;
   el('pw-net-label').textContent='— '+d.network.toUpperCase()+(d.network==='testnet'?' (no value)':' (NOT LIVE)');
   el('pw-seed').textContent=currentSeed;
-  renderQr(d.address);el('pw-result').hidden=false;
-  el('pw-status').textContent='Generated offline in this page. Print/hand-write the seed, verify below, then clear.';
+  el('pw-wif').textContent=d.wif;
+  el('pw-net-banner').textContent=d.network==='testnet'?'TESTNET: NO VALUE':'MAINNET: NOT LIVE / NO-GO';
+  renderQr('pw-qr',d.address);renderQr('pw-wif-qr',d.wif);
+  el('pw-result').hidden=false;
+  el('pw-status').textContent='Generated offline in this page. Print the wallet, fold SECRET SIDE over the WIF panel, verify below, then clear.';
   if(timer)clearTimeout(timer);
   if(el('pw-autoclear').checked)timer=setTimeout(clearSeed,120000);
- }catch(e){currentSeed='';el('pw-seed').textContent='';
+ }catch(e){currentSeed='';el('pw-seed').textContent='';el('pw-wif').textContent='';
   el('pw-status').textContent='Generation failed safely — nothing stored or sent. Try a modern browser over HTTPS or a downloaded copy.';}});
-el('pw-print').addEventListener('click',function(){window.print();});
+el('pw-print').addEventListener('click',function(){
+ document.body.classList.toggle('print-seed',el('pw-print-seed').checked);
+ window.print();});
 el('pw-clear-import').addEventListener('click',function(){
  el('pw-import').value='';el('pw-expect').value='';el('pw-verify-out').textContent='Entered seed cleared.';});
 el('pw-verify').addEventListener('click',async function(){
  var out=el('pw-verify-out');
- try{var d=await pwDerive(el('pw-import').value,network);
+ try{var input=el('pw-import').value.trim(),addr,kind;
+  if(/^[1-9A-HJ-NP-Za-km-z]{50,52}$/.test(input)){
+   var priv=await pwWifDecode(input,network);
+   try{addr=await pwAddressFromPriv(priv,network);}finally{priv.fill(0);}
+   kind='Valid WIF ('+network+' prefix + checksum). ';
+  }else{var d=await pwDerive(input,network);addr=d.address;
+   kind='Valid seed. ';}
   var exp=el('pw-expect').value.trim();
-  var match=exp?(exp===d.address?' — MATCHES expected address ✓':' — DOES NOT match expected address ✗'):'';
-  out.textContent='Valid seed. '+d.network+' address: '+d.address+' ('+d.path+')'+match;
-  out.className=exp&&exp!==d.address?'bad':'ok';
- }catch(e){out.textContent='Invalid seed (wordlist/checksum) — check every word and order. Nothing was sent or stored.';
+  var match=exp?(exp===addr?' — MATCHES expected address ✓':' — DOES NOT match expected address ✗'):'';
+  out.textContent=kind+network+' Taproot address: '+addr+match;
+  out.className=exp&&exp!==addr?'bad':'ok';
+ }catch(e){out.textContent='Invalid seed or WIF (wordlist/checksum/prefix) — check every character. Nothing was sent or stored.';
   out.className='bad';}});
+var emblemSrc=document.querySelector('.emblem').src;
+document.querySelectorAll('.pw-emblem').forEach(function(img){img.src=emblemSrc;});
 window.addEventListener('beforeunload',function(){currentSeed='';
- el('pw-seed').textContent='';el('pw-import').value='';});
+ el('pw-seed').textContent='';el('pw-wif').textContent='';
+ el('pw-import').value='';el('pw-amount').value='';});
 })();
 </script></body></html>
