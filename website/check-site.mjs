@@ -1,6 +1,7 @@
 import {readFileSync,existsSync} from 'node:fs';
 import vm from 'node:vm';
 const idx=readFileSync(new URL('./index.html',import.meta.url),'utf8');
+const pwHtml=existsSync(new URL('./paper-wallet.html',import.meta.url))?readFileSync(new URL('./paper-wallet.html',import.meta.url),'utf8'):'';
 /* Native inline lion viewer (tools/build-website.mjs): no iframe,
    no srcdoc, no sibling file — lions must render in the single-file
    mobile preview. Generated blocks are checked in place below. */
@@ -60,6 +61,7 @@ const checks=[
  ['no mainnet claim',idx.includes('Mainnet not live')],
  ['coin unification primary1 legacy3001 dual scan no silent switch',idx.includes('Legacy 3001')&&idx.includes("m/86'/1'/0'/0/0")&&idx.includes('scanDualAddresses')&&idx.includes('resolveWebWalletMnemonic')],
  ['paper wallet MORE entry offline generator',idx.includes('id="paper-wallet-link"')&&idx.includes('href="paper-wallet.html"')&&existsSync(new URL('./paper-wallet.html',import.meta.url))],
+ ['paper wallet style A/B picker same-key print-selected logos offline',pwHtml.includes('id="pw-style-a"')&&pwHtml.includes('id="pw-style-b"')&&pwHtml.includes('Style B · Classic Bifold')&&pwHtml.includes('pw-b-address')&&pwHtml.includes('body[data-pw-style="b"] #pw-sheet-a-wrap')&&pwHtml.includes('id="pw-wordmark"')&&pwHtml.includes('pw-b-wordmark')&&(pwHtml.match(/data:image\/webp;base64,/g)||[]).length===2&&pwHtml.includes("connect-src 'none'")&&!/fetch\(|XMLHttpRequest|WebSocket|sendBeacon/.test(pwHtml)],
  ['inscription full-screen link retained',idx.includes('href="inscription.html"')],
  ['external refs only github (+svg xmlns, exact portal/gateway origins, loopback callback)',[...idx.matchAll(/https?:\/\/[^"' ]+/g)].every(m=>m[0].startsWith('https://github.com/RTBNXH')||['https://fractal-static.unisat.space/preview/','https://static.unisat.space/preview/','https://ord.chikun.market/content/','https://objkt.com/','https://uniscan.cc/inscription/'].some(h=>m[0].startsWith(h))||m[0]==='http://www.w3.org/2000/svg'||m[0]==='https://8ie8ieengine.xyz'||m[0]==='https://rtbnxh.github.io'||m[0]==='http://127.0.0.1:17331/callback?nonce='||(gwOrigin&&(m[0]===gwOrigin||m[0]===gwOrigin+';')))],
  ['tablist role',idx.includes('role="tablist"')],
