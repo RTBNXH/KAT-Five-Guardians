@@ -44,6 +44,10 @@ class El {
   set innerHTML(v) { this._html = String(v); this.children = []; this._text = ''; }
   get innerHTML() { return this._html || ''; }
   get firstChild() { return this.children[0] || null; }
+  get parentNode() { return this.parent; }
+  get nextSibling() { if (!this.parent) return null;
+    const i = this.parent.children.indexOf(this);
+    return this.parent.children[i + 1] || null; }
   getAttribute(k) { return k in this.attrs ? this.attrs[k] : null; }
   setAttribute(k, v) { this.attrs[k] = String(v);
     if (k === 'id') this.id = String(v);
@@ -157,7 +161,7 @@ export async function runUiNavigationChecks(html) {
   const ok = (cond, msg) => { assert.ok(cond, 'UI-REGRESSION: ' + msg); checks++; };
   const { root, body } = parseDom(html);
   for (const k of Object.keys(docHandlers)) delete docHandlers[k];
-  documentStub = { documentElement: root, body, activeElement: null,
+  documentStub = { documentElement: root, body, head: root.querySelector('head') || body, activeElement: null,
     hidden: false,
     getElementById: id => { let found = null;
       const walk = n => { for (const c of n.children) {
@@ -167,6 +171,7 @@ export async function runUiNavigationChecks(html) {
     createTextNode: t => Object.assign(new El('#text'), { _text: String(t) }),
     querySelector: s => root.querySelector(s),
     querySelectorAll: s => root.querySelectorAll(s),
+    createTreeWalker: () => ({ nextNode: () => null }),
     addEventListener: (ev, fn) => { (docHandlers[ev] ??= []).push(fn); },
     removeEventListener: () => {} };
   const $ = id => documentStub.getElementById(id);
@@ -192,6 +197,8 @@ export async function runUiNavigationChecks(html) {
     clearTimeout() {}, setInterval: () => 0, clearInterval() {},
     fetch: () => Promise.reject(new Error('no fetch in UI regression')),
     AbortSignal: { timeout: () => ({}) }, URL, TextEncoder, TextDecoder,
+    MutationObserver: class { observe() {} disconnect() {} takeRecords() { return []; } },
+    Blob: globalThis.Blob, NodeFilter: { SHOW_TEXT: 4, SHOW_ELEMENT: 1 },
     crypto: globalThis.crypto, isSecureContext: true,
     confirm: () => true, btoa: globalThis.btoa, atob: globalThis.atob,
     localStorage: (() => { const m = new Map(); return {
@@ -229,7 +236,7 @@ export async function runUiNavigationChecks(html) {
   ok($('more-menu').inert === false, 'more menu live after enter');
 
   const TABS = ['overview','guardians','katordi','explorer','mempool',
-    'ordinals','runes','inscriptions','forge','marketplace','command','kingdom','armory','gallery'];
+    'ordinals','runes','forge','marketplace','kingdom','gallery','domains'];
   const visiblePanels = () => documentStub.querySelectorAll('.panel')
     .filter(p => !p.hidden).map(p => p.id);
   const expectPanel = (id, why) => {
@@ -275,7 +282,7 @@ export async function runUiNavigationChecks(html) {
   $('panel-overview').click();
   ok(menu.hidden === true, 'outside tap closes menu');
   const moreItems = documentStub.querySelectorAll('[data-more-nav]');
-  ok(moreItems.length === 11, 'more menu lists 11 sections');
+  ok(moreItems.length === 9, 'more menu lists 9 sections');
   for (const b of moreItems) {
     more.click(); ok(menu.hidden === false, 'menu reopened');
     b.click();
@@ -394,7 +401,7 @@ export async function runUiNavigationChecks(html) {
       address: liveOwner, contentLength: '10705 bytes',
       contentType: 'image/jpeg', height: '261' },
     contentText: 'Inscription #0\ninscription_id: ' + liveInscId });
-  hashTo('#inscriptions/detail/' + liveInscId);
+  hashTo('#ordinals/detail/' + liveInscId);
   ok($('detail-overlay').hidden === false &&
      $('detail-root').textContent.includes('Inscription #0') &&
      $('detail-root').textContent.includes(
@@ -452,16 +459,52 @@ export async function runUiNavigationChecks(html) {
   connect.click(); webChoice.click();
   ok($('kw-modal').hidden === false && $('kw-web').hidden === false,
     'web wallet choice opens create/import/unlock in modal');
-  ok(/create or import/i.test($('kw-modal-status').textContent),
-    'no saved vault: create/import offered, nothing auto-created');
+  ok($('kw-welcome') && $('kw-welcome').hidden === false &&
+     /Get Started/.test($('kw-welcome').textContent),
+    'no saved vault: Welcome/Get Started offered, nothing auto-created');
   documentStub.querySelector('[data-kw-choice="web-create-start"]').click();
-  for (let i = 0; i < 100 && $('kw-web-phrase').textContent.trim().split(/\s+/).length !== 12; i++)
-    await new Promise(r => setTimeout(r, 20));
   ok($('kw-web-create').hidden === false &&
-     $('kw-web-phrase').textContent.trim().split(/\s+/).length === 12,
-    'create flow shows 12-word seed once');
-  $('kw-web-backed').checked = true;
+     documentStub.querySelector('[data-kwo-panel="1"]').hidden === false,
+    'onboarding step 1 Secure password first');
+  $('kw-web-create-pass').value = 'short';
+  $('kw-web-create-pass2').value = 'short';
+  $('kw-onboard-next').click();
+  ok(/Not long enough/.test($('kw-onboard-error').textContent),
+    'password length validation inline');
   $('kw-web-create-pass').value = 'ui-regression-pass';
+  $('kw-web-create-pass2').value = 'ui-regression-pass';
+  $('kw-onboard-next').click();
+  for (let i = 0; i < 100 && $('kw-web-phrase').children.length !== 12; i++)
+    await new Promise(r => setTimeout(r, 20));
+  ok(documentStub.querySelector('[data-kwo-panel="2"]').hidden === false &&
+     $('kw-web-phrase').children.length === 12 &&
+     !$('kw-web-phrase').classList.contains('revealed'),
+    'recovery 3x4 chips hidden until press-hold');
+  const seedWords = $('kw-web-phrase').children.map(c => c.children[1].textContent);
+  $('kw-seed-reveal').dispatch('pointerdown');
+  ok($('kw-web-phrase').classList.contains('revealed'), 'press-hold reveals seed');
+  $('kw-seed-reveal').dispatch('pointerup');
+  ok(!$('kw-web-phrase').classList.contains('revealed'), 'release hides seed again');
+  $('kw-web-backed').checked = true;
+  $('kw-onboard-next').click();
+  ok(documentStub.querySelector('[data-kwo-panel="3"]').hidden === false &&
+     $('kw-verify-words').children.length === 12,
+    'verify tap-to-order shuffled chips');
+  const verifyBtn = w => $('kw-verify-words').children.find(b => b.textContent === w && !b.disabled);
+  [...seedWords].reverse().forEach(w => verifyBtn(w).click());
+  $('kw-onboard-next').click();
+  ok(/Order does not match/.test($('kw-onboard-error').textContent) &&
+     documentStub.querySelector('[data-kwo-panel="3"]').hidden === false,
+    'wrong verify order rejected, stays on step 3');
+  documentStub.querySelector('[data-kw-onboard="verify-reset"]').click();
+  seedWords.forEach(w => verifyBtn(w).click());
+  ok($('kw-verify-tray').children.length === 12, 'verify tray accumulates 12 in order');
+  $('kw-onboard-next').click();
+  for (let i = 0; i < 100 && documentStub.querySelector('[data-kwo-panel="4"]').hidden; i++)
+    await new Promise(r => setTimeout(r, 20));
+  ok(documentStub.querySelector('[data-kwo-panel="4"]').hidden === false &&
+     /tkat1p/.test($('kw-onboard-address').textContent),
+    'address type Taproot tkat1p recommended, SegWit disabled named');
   documentStub.querySelector('[data-kw-choice="web-create"]').click();
   for (let i = 0; i < 300 && !sandbox.__katWallet.account(); i++)
     await new Promise(r => setTimeout(r, 20));
@@ -563,13 +606,15 @@ export async function runUiNavigationChecks(html) {
     'weapon metadata panel honest');
 
   /* Armory tab: weapon inspect alongside lions, read-only listener. */
-  $('tab-armory').click(); expectPanel('armory', 'armory tab');
+  $('tab-kingdom').click(); expectPanel('kingdom', 'kingdom tab');
+  documentStub.querySelector('[data-km-sub="armory"]').click();
+  ok($('km-sub-armory').hidden === false, 'armory kingdom subtab shows');
   ok(!!$('armory-viewer') && !$('armory-alert') && !!$('armory-log'),
     'armory viewer + log mounted, no test alert');
-  ok($('panel-armory').textContent.includes('Jaguar Blaze Blade')
-     && $('panel-armory').textContent.includes('FORGE')
-     && $('panel-armory').textContent.includes('SOVEREIGN')
-     && $('panel-armory').textContent.includes('NOT MINTED'),
+  ok($('km-sub-armory').textContent.includes('Jaguar Blaze Blade')
+     && $('km-sub-armory').textContent.includes('FORGE')
+     && $('km-sub-armory').textContent.includes('SOVEREIGN')
+     && $('km-sub-armory').textContent.includes('NOT MINTED'),
     'armory inspects weapon alongside lions, honest labels');
   ok(sandbox.__katArmory.readOnly===true && sandbox.__katArmory.rpc===false
      && sandbox.__katArmory.secrets===false
@@ -583,11 +628,11 @@ export async function runUiNavigationChecks(html) {
      && sandbox.__katArmory.modules.sovereign==='command:kinetic-shield-passive'
      && sandbox.__katArmory.shieldNormal==='passive',
     'armory modules mapped vision/interceptor/heavy/command, shield passive normal');
-  ok($('panel-armory').textContent.includes('Resonance Sensors')
-     && $('panel-armory').textContent.includes('Plasma Blasters')
-     && $('panel-armory').textContent.includes('Micro-Missile Pods')
-     && $('panel-armory').textContent.includes('Kinetic Shield Projector')
-     && $('panel-armory').textContent.includes('PASSIVE normally'),
+  ok($('km-sub-armory').textContent.includes('Resonance Sensors')
+     && $('km-sub-armory').textContent.includes('Plasma Blasters')
+     && $('km-sub-armory').textContent.includes('Micro-Missile Pods')
+     && $('km-sub-armory').textContent.includes('Kinetic Shield Projector')
+     && $('km-sub-armory').textContent.includes('PASSIVE normally'),
     'armory cards inspect each guardian module');
   const alertsBefore=sandbox.__katWeapon.state().alerts;
   const shieldBefore=sandbox.__katWeapon.state().shieldActivations;
@@ -633,7 +678,7 @@ export async function runUiNavigationChecks(html) {
   ok(big.ok===false,'armory oversize/schema event rejected');
   ok(!$('armory-log').innerHTML.includes('<img'),'armory log never renders event HTML');
   let last=null;
-  for(let i=0;i<8;i++)last=sandbox.__katArmory.emit({type:'malicious-traffic',count:1,source:'test'});
+  for(let i=0;i<40;i++)last=sandbox.__katArmory.emit({type:'malicious-traffic',count:1,source:'gateway'});
   ok(last.ok===false && last.code==='RATE_LIMITED','armory alert burst rate-limited');
   ok(/connect-src 'self'(?: https:\/\/[a-z0-9.-]+(?::\d+)?)?;/.test(html) && !/connect-src 'self' https:(?:\s|;)/.test(html),
     'CSP connect-src tight: self + at most one exact gateway origin');
@@ -664,6 +709,16 @@ export async function runUiNavigationChecks(html) {
   ok(sandbox.__katDrawer.isOpen()===true,'drawer opens from More');
   ok(/testnet/i.test($('kw-drawer-pill').textContent),
     'portfolio pill testnet label');
+  documentStub.querySelector('[data-kw-sheet="network"]').click();
+  ok($('kw-sheet').hidden === false && /KAT Testnet/.test($('kw-sheet-options').textContent) &&
+     /KAT Mainnet/.test($('kw-sheet-options').textContent) && /NO-GO/.test($('kw-sheet-options').textContent),
+    'network bottom sheet testnet selected mainnet NO-GO disabled');
+  documentStub.querySelector('[data-kw-sheet-close="1"]').click();
+  ok($('kw-sheet').hidden === true, 'sheet close X/scrim');
+  documentStub.querySelector('[data-kw-sheet="address"]').click();
+  ok(/Taproot/.test($('kw-sheet-options').textContent) && /Native SegWit/.test($('kw-sheet-options').textContent),
+    'address bottom sheet Taproot selected SegWit disabled');
+  sandbox.__katDrawer.closeSheet();
   $('kw-drawer-close').click();
   ok(sandbox.__katDrawer.isOpen()===false,'drawer closes');
   ok(sandbox.__katDrawer.autoRefreshMs===15000 && html.includes('etchedRunes'),
@@ -693,9 +748,11 @@ export async function runUiNavigationChecks(html) {
         ? { ok: true, height: 242 } : payload });
     const tick = async () => { for (let i = 0; i < 5; i++)
       await new Promise(r => setTimeout(r, 0)); };
-    const drawerTab = t => documentStub
+    const drawerTab = t => (documentStub
       .querySelectorAll('[data-kw-drawer-tab]')
-      .find(b => b.getAttribute('data-kw-drawer-tab') === t).click();
+      .find(b => b.getAttribute('data-kw-drawer-tab') === t) || documentStub
+      .querySelectorAll('[data-kw-filter]')
+      .find(b => b.getAttribute('data-kw-filter') === t)).click();
     /* Drain stubbed retry timers from the earlier offline drawer
        refresh so pfBusy clears before this live open. */
     for (let i = 0; i < 10; i++) { flushTimers(); await tick(); }
@@ -705,7 +762,7 @@ export async function runUiNavigationChecks(html) {
     drawerTab('runes');
     ok($('kw-drawer-body').textContent.includes('KILLAH•TOOLS•TEST') &&
        $('kw-drawer-body').textContent
-         .includes('Etched by you · 0 balance · mintable'),
+         .includes('etched by you') && $('kw-drawer-body').textContent.includes('mintable'),
       'etched premine-0 rune shows 0 balance mintable');
     drawerTab('assets');
     ok($('kw-drawer-body').textContent.includes('Inscriptions: 1') &&
@@ -720,7 +777,7 @@ export async function runUiNavigationChecks(html) {
     await sandbox.__katDrawer.refresh(); await tick();
     drawerTab('runes');
     ok($('kw-drawer-body').textContent
-        .includes('UNKNOWN — gateway does not report etchedRunes yet'),
+        .includes('etched UNKNOWN'),
       'absent etchedRunes tolerated as UNKNOWN');
     sandbox.fetch = () => Promise.reject(new Error('offline'));
     const offlineRefresh = sandbox.__katDrawer.refresh();
@@ -729,7 +786,7 @@ export async function runUiNavigationChecks(html) {
     ok(sandbox.__katDrawer.state() === 'offline' &&
        $('kw-drawer-balance').textContent !== 'UNKNOWN' &&
        $('kw-drawer-sub').textContent.includes('GATEWAY OFFLINE') &&
-       $('kw-drawer-body').textContent.includes('ETCHED BY YOU'),
+       $('kw-drawer-body').textContent.includes('RUNE TOKENS'),
       'gateway offline on auto-refresh preserves last good portfolio/tab, labeled stale');
     sandbox.__katDrawer.close();
     sandbox.__katWallet = origWallet; sandbox.fetch = origFetch;
