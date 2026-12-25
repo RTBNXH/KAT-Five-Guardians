@@ -7413,7 +7413,7 @@ writeFileSync(litePath, html);
 const docsDir = join(root, 'docs');
 mkdirSync(docsDir, { recursive: true });
 writeFileSync(join(docsDir, 'index.html'), html);
-for (const sibling of ['inscription.html', 'prototype-v2.1.html', 'kat-emblem.webp']) {
+for (const sibling of ['inscription.html', 'prototype-v2.1.html', 'kat-emblem.webp', 'tv.html']) {
   const from = join(root, 'website', sibling);
   if (existsSync(from)) copyFileSync(from, join(docsDir, sibling));
 }
