@@ -1,11 +1,43 @@
 import assert from 'node:assert';
+import { readFileSync } from 'node:fs';
 import { createWebWalletFromMnemonic, createWebWalletFromPrivateKey,
+  createWebWalletDual, resolveWebWalletMnemonic,
   generateMnemonic, validateMnemonic, parsePrivateKeyInput,
   encryptWebVault, decryptWebVault, signWebForge, signWebTransfer,
   FORGE_FEE_RECIPIENT } from '../src/web-wallet.js';
 const phrase = 'abandon '.repeat(11) + 'about';
 const w = await createWebWalletFromMnemonic(phrase);
-assert.equal(w.address, 'tkat1p7rljyt78cmevxwy7ewv4sv2ntfdefrhngmp924upxjmas2v5c6jsr0ff6s');
+/* Primary testnet coin 1 (Paper Wallet spec) known vector. */
+assert.equal(w.address, 'tkat1p8wpt9v4frpf3tkn0srd97pksgsxc5hs52lafxwru9kgeephvs7rqjluzml');
+assert.equal(w.coinType, 1); assert.equal(w.derivationPath, "m/86'/1'/0'/0/0");
+assert.equal(w.legacy, false);
+/* Legacy 3001 known vector = pre-unification web wallet address. */
+const wLegacy = await createWebWalletFromMnemonic(phrase, '', 3001);
+assert.equal(wLegacy.address, 'tkat1p7rljyt78cmevxwy7ewv4sv2ntfdefrhngmp924upxjmas2v5c6jsr0ff6s');
+assert.equal(wLegacy.legacy, true);
+await assert.rejects(createWebWalletFromMnemonic(phrase, '', 0), /BAD_COIN_TYPE/);
+/* Dual + stored-address resolution: legacy stored wallet unchanged. */
+const dual = await createWebWalletDual(phrase);
+assert.equal(dual.primary.address, w.address);
+assert.equal(dual.legacy.address, wLegacy.address);
+const rLegacy = await resolveWebWalletMnemonic(phrase, { storedAddress: wLegacy.address });
+assert.equal(rLegacy.signer.address, wLegacy.address); assert.equal(rLegacy.legacy, true);
+assert.equal(rLegacy.matchedStored, true); rLegacy.signer.destroy(); rLegacy.other.destroy();
+const rNew = await resolveWebWalletMnemonic(phrase, {});
+assert.equal(rNew.signer.address, w.address); rNew.signer.destroy(); rNew.other.destroy();
+await assert.rejects(resolveWebWalletMnemonic(phrase, { storedAddress: 'tkat1pqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq' }), /VAULT_ADDRESS_MISMATCH/);
+/* Paper Wallet roundtrip: extract offline core, same seed -> same coin-1 tkat1. */
+const paperHtml = readFileSync(new URL('../website/paper-wallet.html', import.meta.url), 'utf8');
+const coreStart = paperHtml.indexOf('/* KAT PAPER WALLET CORE');
+const coreEnd = paperHtml.indexOf('</script>', coreStart);
+assert.ok(coreStart > 0 && coreEnd > coreStart);
+const paperModule = { exports: {} };
+new Function('module', 'exports', paperHtml.slice(coreStart, coreEnd))(paperModule, paperModule.exports);
+const paper = await paperModule.exports.pwDerive(phrase, 'testnet');
+assert.equal(paper.coinType, 1); assert.equal(paper.path, "m/86'/1'/0'/0/0");
+assert.equal(paper.address, w.address, 'paper -> web import same tkat1 coin1');
+const paperMain = await paperModule.exports.pwDerive(phrase, 'mainnet');
+assert.equal(paperMain.coinType, 3001); assert.ok(paperMain.address.startsWith('kat1p'));
 assert.ok(await validateMnemonic(await generateMnemonic(128)));
 assert.ok(!(await validateMnemonic('abandon '.repeat(12))));
 const priv = await parsePrivateKeyInput('11'.repeat(32));
