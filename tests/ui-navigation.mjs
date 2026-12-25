@@ -792,6 +792,188 @@ export async function runUiNavigationChecks(html) {
     sandbox.__katWallet = origWallet; sandbox.fetch = origFetch;
   }
 
+  /* Send mechanics: checksum/.kat/Paste/Scan, available+MAX,
+     Slow/Avg/Fast/Custom, review, duplicate guard, Pending,
+     Receive QR/share, History pending row. No live broadcast:
+     sign+broadcast are stubs. */
+  {
+    const own = 'tkat1pgdhylxk09yusx3yv5v9nhlk675a4xzgfup2h4z6w27egdt4umsdssj5xez';
+    const dest = 'tkat1pq78g5yzw72v239uq4wpl32q6cswkdje5tj40tzve0uqqkj4jv54qrwvl0a';
+    const txid = 'b'.repeat(64);
+    const origWallet2 = sandbox.__katWallet, origFetch2 = sandbox.fetch;
+    let signCalls = 0, broadcastCalls = 0, copied = '', shared = null, broadcastMode = 'ok';
+    const payload2 = { ok: true, address: own, balanceSat: 150000330,
+      balanceKat: 1.5000033, spendableSat: 150000000, utxoCount: 3,
+      protectedUtxoCount: 1, inscriptionCount: 1, inscriptions: [],
+      runeBalances: [], etchedRunes: [],
+      utxos: [
+        { txid: 'c'.repeat(64), vout: 0, valueSat: 100000000, confirmations: 5, spendable: true },
+        { txid: 'd'.repeat(64), vout: 1, valueSat: 50000000, confirmations: 5, spendable: true },
+        { txid: 'e'.repeat(64), vout: 0, valueSat: 330, confirmations: 5, protected: true, spendable: false }],
+      activity: [{ type: 'transfer', deltaSat: -1000000, height: 300,
+        confirmations: 2, receivedSat: 0, sentSat: 1000000, txid: 'a'.repeat(64) }] };
+    sandbox.__katWallet = { account: () => own, mode: () => 'web',
+      gateway: () => 'https://gateway.example', refreshBalance() {},
+      requestSign: async packet => { signCalls++;
+        await new Promise(r => setTimeout(r, 0));
+        return { txHex: '00ff', txid, phase: 'transfer',
+          destination: packet.transfer.destination,
+          amountSat: packet.transfer.amountSat }; } };
+    sandbox.navigator.clipboard = {
+      writeText: async t => { copied = t; },
+      readText: async () => '  ' + dest + '  ' };
+    sandbox.navigator.share = async x => { shared = x; };
+    sandbox.fetch = (url, opts) => {
+      const u = String(url);
+      const json = data => Promise.resolve({ ok: true, status: 200, json: async () => data });
+      if (u.endsWith('/status')) return json({ ok: true, height: 302 });
+      if (u.endsWith('/api/mempool')) return json({ ok: true, txCount: 0, totalVsize: 0,
+        feeEstimate: { tiers: [
+          { id: 'economy', satPerVb: 1 }, { id: 'normal', satPerVb: 2 },
+          { id: 'fast', satPerVb: 5 }] } });
+      if (u.includes('/domain/killah.kat')) return json({ ok: true,
+        name: 'killah.kat', owner: dest, inscriptionId: 'f'.repeat(64) + 'i0',
+        records: { kat: dest } });
+      if (u.endsWith('/api/tx/broadcast')) { broadcastCalls++;
+        if (broadcastMode === '500') return Promise.resolve({ ok: false, status: 500,
+          json: async () => ({ ok: false, error: 'gateway exploded' }) });
+        return json({ ok: true, txid }); }
+      return json(payload2);
+    };
+    const tick2 = async () => { for (let i = 0; i < 8; i++)
+      await new Promise(r => setTimeout(r, 0)); };
+    const setVal = (id, v) => { const el = $(id); el.value = v;
+      el.dispatch('input'); return el; };
+    sandbox.__katDrawer.open(); await tick2();
+    $('kw-drawer-send-btn').click(); await tick2();
+    ok($('kw-view-send').hidden === false && $('kw-send-available').textContent.includes('Available 1.50000000 KAT')
+      && $('kw-send-available').textContent.includes('protected'),
+      'send shows available spendable, not total/protected');
+    ok(documentStub.querySelector('[data-kw-fee="avg"]').classList.contains('sel')
+      && $('kw-send-fee-note').textContent.includes('Live mempool tiers'),
+      'Avg preselected with live fee tiers');
+    setVal('kw-send-dest', dest.slice(0, -1) + 'q'); setVal('kw-send-amount', '0.5');
+    ok($('kw-send-dest-msg').textContent.includes('checksum')
+      && $('kw-send-dest').getAttribute('aria-invalid') === 'true'
+      && $('kw-send-prepare').disabled === true,
+      'bad checksum inline red/aria, Next muted with reason');
+    setVal('kw-send-dest', 'kat1pq78g5yzw72v239uq4wpl32q6cswkdje5tj40tzve0uqqkj4jv54qgpgpsg');
+    ok($('kw-send-dest-msg').textContent.includes('Wrong network'),
+      'mainnet kat1 wrong-network inline');
+    setVal('kw-send-dest', own);
+    ok($('kw-send-dest-msg').textContent.includes('Self-send'),
+      'self-send warning inline');
+    $('kw-send-paste').click(); await tick2();
+    ok($('kw-send-dest').value === dest
+      && $('kw-send-dest-msg').textContent.includes('Valid KAT Testnet'),
+      'Paste trims + validates recipient');
+    $('kw-send-scan').click(); await tick2();
+    ok($('kw-send-status').textContent.includes('Scan QR unavailable'),
+      'Scan QR named unavailable without camera API');
+    setVal('kw-send-amount', '0.123456789');
+    ok($('kw-send-amount-msg').textContent.includes('8 decimal'), 'amount decimals validation');
+    setVal('kw-send-amount', '0.000001');
+    ok($('kw-send-amount-msg').textContent.includes('dust'), 'amount dust validation');
+    setVal('kw-send-amount', '1.5');
+    ok($('kw-send-amount-msg').textContent.includes('Insufficient available')
+      && $('kw-send-prepare').disabled === true,
+      'amount+fee insufficient specific, protected cannot pay');
+    $('kw-send-max').click(); await tick2();
+    ok($('kw-send-amount').value === '1.49999663'
+      && $('kw-send-amount-msg').textContent.includes('MAX')
+      && $('kw-send-amount-msg').textContent.includes('337 sat'),
+      'MAX = listed spendable minus Avg fee, no change: ' + $('kw-send-amount').value);
+    documentStub.querySelector('[data-kw-fee="fast"]').click(); await tick2();
+    ok($('kw-send-amount').value === '1.49999157'
+      && documentStub.querySelector('[data-kw-fee="fast"]').classList.contains('sel'),
+      'fee change recalculates MAX at Fast: ' + $('kw-send-amount').value);
+    documentStub.querySelector('[data-kw-fee="custom"]').click(); await tick2();
+    ok($('kw-sheet').hidden === false && $('kw-sheet-title').textContent.includes('Custom'),
+      'Custom fee bottom sheet opens');
+    const customInp = $('kw-fee-custom-rate'); customInp.value = '150';
+    customInp.dispatch('input');
+    ok($('kw-sheet-options').textContent.includes('EXTREME fee'),
+      'custom extreme fee warning + total/ETA');
+    [...$('kw-sheet-options').querySelectorAll('button')]
+      .find(b => b.textContent.includes('Apply extreme')).click(); await tick2();
+    ok($('kw-send-rate').value === '150'
+      && documentStub.querySelector('[data-kw-fee="custom"]').classList.contains('sel'),
+      'custom fee applied, tile selected');
+    documentStub.querySelector('[data-kw-fee="avg"]').click(); await tick2();
+    setVal('kw-send-dest', 'killah.kat'); setVal('kw-send-amount', '0.5');
+    await sandbox.__katDrawer.sendMechanics.resolveDest(true); await tick2();
+    ok($('kw-send-resolved').hidden === false
+      && $('kw-send-resolved').textContent.includes(dest)
+      && $('kw-send-prepare').disabled === false,
+      '.kat resolves via gateway, Next bright when valid');
+    $('kw-send-prepare').click(); await tick2();
+    ok($('kw-send-review-box').hidden === false
+      && $('kw-send-review').textContent.includes('killah.kat → ' + dest)
+      && $('kw-send-review').textContent.includes('Service fee: 0 sat')
+      && $('kw-send-review').textContent.includes('Total debit:')
+      && $('kw-send-review').textContent.includes('Remaining available after send:')
+      && $('kw-send-review').textContent.includes('protected excluded 1'),
+      'review full to/from amount network/service/total/remaining/protected');
+    $('kw-send-edit').click(); await tick2();
+    ok($('kw-send-review-box').hidden === true, 'review Back/Edit discards packet');
+    $('kw-send-prepare').click(); await tick2();
+    $('kw-send-confirm').click(); $('kw-send-confirm').click(); await tick2();
+    ok(signCalls === 1 && broadcastCalls === 1,
+      'duplicate Confirm tap guard: one sign, one broadcast');
+    ok($('kw-send-success').hidden === false
+      && $('kw-send-success-text').textContent.includes('Pending')
+      && $('kw-send-success-text').textContent.includes('NOT confirmed')
+      && $('kw-send-success-text').textContent.includes(txid),
+      'success is Pending with txid, never completed unconfirmed');
+    $('kw-send-copy-txid').click(); await tick2();
+    ok(copied === txid, 'copy txid');
+    $('kw-send-view-history').click(); await tick2();
+    ok($('kw-drawer-body').textContent.includes('Pending')
+      && $('kw-drawer-body').textContent.includes('killah.kat')
+      && $('kw-drawer-body').textContent.includes('Confirmed')
+      && $('kw-drawer-body').textContent.includes('counterparty UNKNOWN'),
+      'history rows Pending local + Confirmed, absent counterparty UNKNOWN');
+    const histRow = $('kw-drawer-body').querySelectorAll('.kwd-hist')[0];
+    histRow.click();
+    ok(histRow.textContent.includes(txid), 'history row detail expands txid');
+    $('kw-drawer-receive-btn').click(); await tick2();
+    ok($('kw-view-receive').hidden === false
+      && $('kw-receive-qr').children.length >= 1
+      && $('kw-drawer-addr').textContent === own,
+      'receive QR + account address');
+    $('kw-receive-qr').click(); await tick2();
+    ok(copied === own, 'receive QR tap copies address + toast path');
+    $('kw-receive-share').click(); await tick2();
+    ok(shared && shared.text.includes(own) && shared.text.includes('no value'),
+      'receive Share with testnet warning text');
+    $('kw-drawer-send-btn').click(); await tick2();
+    setVal('kw-send-dest', dest); setVal('kw-send-amount', '0.5');
+    $('kw-send-prepare').click(); await tick2();
+    sandbox.__katWallet.requestSign = async () => { signCalls++;
+      throw new Error('User rejected the request'); };
+    $('kw-send-confirm').click(); await tick2();
+    ok($('kw-send-status').textContent.includes('Cancelled')
+      && $('kw-send-status').textContent.includes('Nothing was broadcast')
+      && broadcastCalls === 1 && $('kw-send-confirm').disabled === false,
+      'sign cancel distinct, nothing broadcast, retry allowed');
+    const txid2 = '9'.repeat(64); broadcastMode = '500';
+    sandbox.__katWallet.requestSign = async packet => { signCalls++;
+      return { txHex: '00ff', txid: txid2, phase: 'transfer',
+        destination: packet.transfer.destination,
+        amountSat: packet.transfer.amountSat }; };
+    $('kw-send-confirm').click(); await tick2();
+    const signAfterUncertain = signCalls;
+    $('kw-send-confirm').click(); await tick2();
+    ok($('kw-send-success-text').textContent.includes('UNCERTAIN')
+      && $('kw-send-success-text').textContent.includes('Do NOT send again')
+      && $('kw-send-success-text').textContent.includes(txid2)
+      && signCalls === signAfterUncertain,
+      'broadcast 500 uncertain, packet locked against duplicate resend');
+    sandbox.__katDrawer.close();
+    sandbox.__katWallet = origWallet2; sandbox.fetch = origFetch2;
+    delete sandbox.navigator.clipboard; delete sandbox.navigator.share;
+  }
+
   /* RTBNXH Gallery: 32 pieces, chain filter, detail sheet, faucet strip. */
   ok(sandbox.__katGallery && sandbox.__katGallery.count === 32,
     'gallery carries 32 on-chain links');
