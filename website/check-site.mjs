@@ -11,7 +11,7 @@ const lite=readFileSync(new URL('../../8ie8ie-portal-lite.html',import.meta.url)
 const gwMatch=idx.match(/var KAT_GATEWAY=(null|"(https:\/\/[a-z0-9.-]+)");/);
 const gwOrigin=gwMatch&&gwMatch[2]?gwMatch[2]:null;
 const gwConfigOk=!!gwMatch&&(!gwOrigin||idx.includes("connect-src 'self' "+gwOrigin+";"));
-const tabs=['overview','guardians','katordi','explorer','mempool','ordinals','runes','inscriptions','forge','marketplace','command','kingdom','armory','gallery','domains'];
+const tabs=['overview','guardians','katordi','explorer','mempool','ordinals','runes','inscriptions','forge','marketplace','kingdom','gallery','domains'];
 const checks=[
  ['index exists',true],
  ['inscription exists',existsSync(new URL('./inscription.html',import.meta.url))],
@@ -19,7 +19,7 @@ const checks=[
  ['native lion viewer x3 no iframe no srcdoc',(idx.match(/data-lion-viewer=/g)||[]).length===3
    &&!/<iframe[\s>]/.test(idx)&&!idx.includes('srcdoc=')
    &&idx.includes('BEGIN GENERATED HOME NATIVE LION VIEWER')
-   &&idx.includes('BEGIN GENERATED GUARDIANS NATIVE LION VIEWER')&&idx.includes('BEGIN GENERATED ARMORY')&&idx.includes('id="panel-armory"')
+   &&idx.includes('BEGIN GENERATED GUARDIANS NATIVE LION VIEWER')&&idx.includes('id="km-sub-armory"')&&idx.includes('id="armory-viewer"')&&!idx.includes('id="panel-armory"')&&!idx.includes('id="panel-command"')
    &&idx.includes('BEGIN GENERATED NATIVE LION VIEWER JS')],
  ['inscription native status panel honest',idx.includes('BEGIN GENERATED INSCRIPTION NATIVE STATUS PANEL')
    &&idx.includes('insc-native')&&idx.includes('not inscribed')
@@ -35,7 +35,7 @@ const checks=[
  ['web wallet rune send approve/sign panel',idx.includes('kw-drawer-rune-send')&&idx.includes('signWebRuneSend')&&idx.includes('version:5')],
  ['composite weapon right-hand measured alert only',idx.includes('Jaguar Blaze Blade')&&idx.includes('katordi.right_hand')&&!idx.includes('data-lv="alert"')&&idx.includes('__katWeapon')&&idx.includes('NOT MINTED')&&idx.includes('counter-sweep')],
  ['armory modules per guardian rig shield passive',idx.includes('vision:resonance-sensors')&&idx.includes('interceptor:plasma-blasters')&&idx.includes('heavy-ordnance:micro-missiles')&&idx.includes('command:kinetic-shield-passive')&&idx.includes('Resonance Sensors')&&idx.includes('Kinetic Shield Projector')&&idx.includes('shield passive')&&idx.includes('drawModules')],
- ['armory tab read-only listener tight CSP',idx.includes('["armory","Armory"]')&&idx.includes('data-more-nav="armory"')&&!idx.includes('id="armory-alert"')&&!idx.includes('Test node alert')&&idx.includes('__katArmory')&&idx.includes('beacon-flare')&&idx.includes('RATE_LIMITED')&&idx.includes('EVENT_SCHEMA')&&/connect-src 'self'(?: https:\/\/[a-z0-9.-]+(?::\d+)?)?;/.test(idx)&&!/connect-src 'self' https:(?:\s|;)/.test(idx)&&idx.includes('No RPC, no secrets')&&idx.includes('LIVE GATEWAY WATCH')],
+ ['armory kingdom subtab read-only listener tight CSP',!idx.includes('["armory","Armory"]')&&!idx.includes('data-more-nav="armory"')&&idx.includes('data-km-sub="armory"')&&idx.includes('data-km-sub="command"')&&!idx.includes('["command","Command"]')&&!idx.includes('data-more-nav="command"')&&!idx.includes('id="armory-alert"')&&!idx.includes('Test node alert')&&idx.includes('__katArmory')&&idx.includes('beacon-flare')&&idx.includes('RATE_LIMITED')&&idx.includes('EVENT_SCHEMA')&&/connect-src 'self'(?: https:\/\/[a-z0-9.-]+(?::\d+)?)?;/.test(idx)&&!/connect-src 'self' https:(?:\s|;)/.test(idx)&&idx.includes('No RPC, no secrets')&&idx.includes('LIVE GATEWAY WATCH')],
  ['rtbnxh gallery six chains 32 links honest',idx.includes('["gallery","Gallery"]')&&idx.includes('data-more-nav="gallery"')&&idx.includes('id="panel-gallery"')&&idx.includes('__katGallery')&&(idx.match(/\["F","/g)||[]).length===17&&(idx.match(/\["B","/g)||[]).length===3&&(idx.match(/\["L","/g)||[]).length===7&&(idx.match(/\["Z","/g)||[]).length===5&&idx.includes('Doginals')&&idx.includes('exploration only, not deployed')&&idx.includes('Ethereum/EVM')&&idx.includes('Buy / Open on-chain')&&idx.includes('Listing/price: UNKNOWN')&&idx.includes('Not a marketplace')&&!idx.includes('gallery-detail-open" href="http')],
  ['armory live gateway threat watch DEFENSIVE/FUSED banner',idx.includes('__katGatewayPoll')&&idx.includes('id="armory-relay"')&&idx.includes('id="armory-threat-banner"')&&idx.includes('DEFENSIVE')&&idx.includes('FUSED')&&idx.includes('REORG detected')&&idx.includes('/api/mempool')&&!idx.includes('SIMULATION')&&!idx.includes('simulateAlert')&&idx.includes('measuredAlert')&&!idx.includes('non-consensus visualizer')&&!idx.includes('visual only, no authority')&&idx.includes('finality locked design, not yet active')&&!idx.includes('relay.invalid')&&idx.includes('Gateway watch')&&/connect-src 'self'(?: https:\/\/[a-z0-9.-]+(?::\d+)?)?;/.test(idx)&&!idx.includes("connect-src 'self' wss:")&&!/localStorage[^;]*token|sessionStorage[^;]*token/i.test(idx)],
  ['guardian state keys finality locked design not yet active UNKNOWN offline',['guardian.forge','guardian.sentinel','guardian.pulse','guardian.nexus','guardian.sovereign'].every(k=>idx.includes('Guardian state key: '+k+'; finality signer in locked design, NOT YET ACTIVE')&&idx.includes('"'+k+'"'))&&idx.includes('__katGuardianState')&&idx.includes('authority:"LOCKED_DESIGN_NOT_YET_ACTIVE"')&&idx.includes('Armory listener: UNKNOWN — connecting')&&idx.includes('Gateway watch: UNKNOWN — gateway unreachable, no alert invented')&&idx.includes("connect-src 'self' https://gateway.8ie8ieengine.xyz;")&&idx.includes('LIVE · READ-ONLY HTTPS')],
@@ -175,7 +175,7 @@ const checks=[
    const i=idx.slice(idx.indexOf('id="panel-inscriptions"'),idx.indexOf('id="panel-forge"'));
    return f.includes('g-presence')&&f.includes('FORGE')&&i.includes('FORGE');})()],
  ['lions presence pulse overview command',(()=>{const o=idx.slice(idx.indexOf('id="panel-overview"'),idx.indexOf('id="panel-guardians"'));
-   const c=idx.slice(idx.indexOf('id="panel-command"'));
+   const c=idx.slice(idx.indexOf('id="km-sub-command"'));
    return o.includes('PULSE')&&c.includes('g-presence')&&c.includes('PULSE');})()],
  ['guardians native viewer + fullscreen prototype link',idx.includes('BEGIN GENERATED GUARDIANS NATIVE LION VIEWER')
    &&idx.includes('id="g-viewer"')&&idx.includes('data-lion-viewer="guardians"')
@@ -212,7 +212,7 @@ const checks=[
    &&idx.includes('protocol:[["explorer"')],
  ['guardians function line prominent',idx.includes('g-function')&&idx.includes('WHAT "+L.name+" IS')
    &&['FORGE creates','SENTINEL protects','PULSE is the heartbeat','NEXUS connects','SOVEREIGN leads'].every(t=>idx.includes(t))],
- ['lion collectible slot deep-link attrs',(()=>{const m=idx.slice(idx.indexOf('id="panel-marketplace"'),idx.indexOf('id="panel-command"'));
+ ['lion collectible slot deep-link attrs',(()=>{const m=idx.slice(idx.indexOf('id="panel-marketplace"'),idx.indexOf('id="panel-kingdom"'));
    const i=idx.slice(idx.indexOf('id="panel-inscriptions"'),idx.indexOf('id="panel-forge"'));
    return ['forge','sentinel','pulse','nexus','sovereign'].every(id=>
      m.includes('data-collectible="'+id+'"')&&i.includes('data-inscription-slot="'+id+'"'));})()],
@@ -228,7 +228,7 @@ const checks=[
    &&p.includes('Fuse into Katordi')&&p.includes('highlights it in the viewer')
    &&p.includes('id="g-viewer"')&&p.includes('id="g-viewer-link"')
    &&p.includes('class="lv-canvas"');})()],
-['marketplace five lion collectibles',(()=>{const p=idx.slice(idx.indexOf('id="panel-marketplace"'),idx.indexOf('id="panel-command"'));
+['marketplace five lion collectibles',(()=>{const p=idx.slice(idx.indexOf('id="panel-marketplace"'),idx.indexOf('id="panel-kingdom"'));
    return p.includes('Five Lions — collectibles')&&(p.match(/INSCRIPTION-READY/g)||[]).length>=5
    &&(p.match(/NOT INSCRIBED/g)||[]).length>=5&&(p.match(/FLOOR: NOT LISTED/g)||[]).length>=5
    &&(p.match(/FINAL 3D: PENDING/g)||[]).length>=5;})()],

@@ -1168,8 +1168,14 @@ function logoNode(r,name,thumb){var L=runeLogo(r),o=gw();
     im.src=URL.createObjectURL(x.blob);im.alt=(name||"Rune")+" logo";
     im.style.cssText="width:100%;height:100%;object-fit:contain;display:block";
     box.appendChild(im);return;}
-   box.textContent="logo UNKNOWN \u2014 unsupported type "+(x.ct||"unknown");})
-  .catch(function(){box.textContent="logo UNKNOWN \u2014 gateway did not serve logo bytes";});
+   box.textContent=(String(name||"R").replace(/[^A-Za-z0-9]/g,"")
+    .charAt(0)||"R").toUpperCase();
+   box.title="Logo bytes unsupported type "+(x.ct||"unknown")+
+    " \u2014 honest initial shown";})
+  .catch(function(){
+   box.textContent=(String(name||"R").replace(/[^A-Za-z0-9]/g,"")
+    .charAt(0)||"R").toUpperCase();
+   box.title="Gateway did not serve logo bytes \u2014 honest initial shown";});
  return box;}
 window.__katPreview={kind:kind,node:node,safeUrl:safe,gateway:gw,
  runeLogo:runeLogo,logoLine:logoLine,logoRows:logoRows,logoNode:logoNode,
@@ -1734,10 +1740,16 @@ const kingdomCss = `
 .km-mirror{width:100%;height:auto;display:block;border:1px solid #5a1420;border-radius:14px;background:#050607}
 .km-stasis{opacity:.45;filter:grayscale(.7)}
 .km-lit{border-color:#c99a3f;box-shadow:0 0 18px rgba(201,154,63,.45)}
+.km-subnav{position:sticky;top:0;z-index:6;display:flex;gap:6px;overflow-x:auto;padding:8px 0;background:var(--bg,#030203);scrollbar-width:none}
+.km-subnav button{flex:1 0 auto;min-height:44px;padding:10px 14px;border-radius:999px;border:1px solid #5c1a21;background:#1a070a;color:#f3e3e5;font:inherit;font-weight:800;cursor:pointer;touch-action:manipulation;white-space:nowrap}
+.km-subnav button[aria-selected="true"]{background:#4a060d;color:#fff;border-color:#e10618}
+.km-subpanel[hidden]{display:none}
 `;
 const kingdomHtml = `<section class="panel" role="tabpanel" id="panel-kingdom" aria-labelledby="tab-kingdom" hidden>
 <h2>Autonomous <span>Kingdom</span></h2>
 <p class="sub">Ministries report to the King — DeWayn Blaze, Pioneer &amp; Creator. Ministries report telemetry; Guardian consensus finality is a locked design, NOT YET ACTIVE. Never treasury. Princess: reserved, inactive.</p>
+<nav class="km-subnav" role="tablist" aria-label="Kingdom sections"><button type="button" role="tab" data-km-sub="ministries" aria-selected="true">Ministries</button><button type="button" role="tab" data-km-sub="command" aria-selected="false">Command</button><button type="button" role="tab" data-km-sub="armory" aria-selected="false">Armory</button><button type="button" role="tab" data-km-sub="telemetry" aria-selected="false">Telemetry</button><button type="button" role="tab" data-km-sub="fees" aria-selected="false">Fees &amp; Treasury</button></nav>
+<div class="km-subpanel" id="km-sub-ministries">
 <div class="grid">
 <button type="button" class="card km-card" data-goto="forge" aria-label="FORGE — open forge"><h3>FORGE</h3><div class="role">ARMORER · RIGHT ARM</div><p>Etch/inscribe readiness. Node layer creates UTXOs.</p><div class="km-status" id="km-forge">STATUS: UNKNOWN</div></button>
 <button type="button" class="card km-card" data-goto="mempool" aria-label="SENTINEL — open mempool"><h3>SENTINEL</h3><div class="role">WARDEN · LEFT ARM</div><p>Mempool depth/fees/anomaly telemetry; finality signer in locked design, not yet active.</p><div class="km-status" id="km-sentinel">STATUS: UNKNOWN</div></button>
@@ -1745,6 +1757,10 @@ const kingdomHtml = `<section class="panel" role="tabpanel" id="panel-kingdom" a
 <button type="button" class="card km-card" data-goto="ordinals" aria-label="NEXUS — open ordinals"><h3>NEXUS</h3><div class="role">SORCERESS · HIPS &amp; LEGS</div><p>Beacon of truth — state proofs. Executes nothing.</p><div class="km-status" id="km-nexus">STATUS: UNKNOWN</div></button>
 <button type="button" class="card km-card" data-goto="explorer" aria-label="SOVEREIGN — open explorer"><h3>SOVEREIGN</h3><div class="role">MONARCH · HEAD</div><p>Gateway + explorer verification; reports to King.</p><div class="km-status" id="km-sovereign">STATUS: UNKNOWN</div></button>
 </div>
+</div>
+<div class="km-subpanel" id="km-sub-command" hidden><!--KM-COMMAND-INNER--></div>
+<div class="km-subpanel" id="km-sub-armory" hidden><!--KM-ARMORY-INNER--></div>
+<div class="km-subpanel" id="km-sub-telemetry" hidden>
 <h2>Telemetry <span>Mesh</span></h2>
 <div class="mono" id="km-mesh" aria-live="polite">Gateway: connecting to live KAT testnet gateway… UNKNOWN until it answers.
 Telemetry visual — Guardian finality locked design, not yet active.</div>
@@ -1754,6 +1770,8 @@ Telemetry visual — Guardian finality locked design, not yet active.</div>
 <h2>Sovereign <span>Gateway Link</span></h2>
 <canvas class="km-mirror" id="km-bridge" width="640" height="180" role="img" aria-label="Sovereign gateway link telemetry visualization"></canvas>
 <div class="mono" id="km-bridge-status" aria-live="polite">Gateway link: UNKNOWN — connecting…</div>
+</div>
+<div class="km-subpanel" id="km-sub-fees" hidden>
 <h2>Fees <span>&amp; Treasury</span></h2>
 <p class="sub">Live fee recipient + marketplace counters from the gateway. No transfers happen here.</p>
 <div class="grid">
@@ -1763,6 +1781,7 @@ Telemetry visual — Guardian finality locked design, not yet active.</div>
 <div class="card"><h3>FAUCET</h3><div class="role">LIVE FROM GATEWAY</div><p id="km-faucet-state">UNKNOWN — connecting…</p></div>
 </div>
 <p class="sub">Native UTXO only. Specs in repo.</p>
+</div>
 </section>`;
 const kingdomJs = `
 /* Kingdom telemetry mirror: same source as battle banner, so views
@@ -1887,6 +1906,29 @@ if(!reduced&&window.requestAnimationFrame)
   if(!document.hidden&&panel&&!panel.hidden)drawBridge(t);
   requestAnimationFrame(bridgeLoop);})(0);
 })();
+/* Kingdom sub-tabs (Ivan declutter 2026-12-24): Command + Armory live
+   here as sub-panels, one visible at a time, no doom-scroll. */
+(function(){
+"use strict";
+var subs=["ministries","command","armory","telemetry","fees"];
+function show(name){
+ if(subs.indexOf(name)<0)name="ministries";
+ subs.forEach(function(n){
+  var p=document.getElementById("km-sub-"+n);
+  if(p)p.hidden=n!==name;});
+ document.querySelectorAll("[data-km-sub]").forEach(function(b){
+  b.setAttribute("aria-selected",
+   b.getAttribute("data-km-sub")===name?"true":"false");});
+ window.__katKingdomSubCurrent=name;
+ var panel=document.getElementById("panel-kingdom");
+ if(panel&&!panel.hidden&&history.replaceState)
+  history.replaceState(null,"","#kingdom/"+name);
+}
+document.querySelectorAll("[data-km-sub]").forEach(function(b){
+ b.addEventListener("click",function(){
+  show(b.getAttribute("data-km-sub"));});});
+window.__katKingdomSub=show;
+})();
 `;
 
 
@@ -1951,6 +1993,13 @@ if(relayBtn)relayBtn.addEventListener("click",function(){
  if(window.__katGatewayPoll)window.__katGatewayPoll.poll();});
 })();
 `;
+/* Declutter: Armory markup moves inside Kingdom sub-panel (single
+   copy, same ids/handlers); no separate Armory top panel/tab. */
+const armoryInner = armoryHtml
+  .replace(/^<section[^>]*>/, '')
+  .replace(/<\/section>$/, '');
+const kingdomPanelHtml = kingdomHtml.replace(
+  '<!--KM-ARMORY-INNER-->', () => armoryInner);
 
 /* KATORDINALS WALLET portal wiring (post-freeze; 183fd3c baseline
    untouched historically). Request-only: portal never stores or
@@ -2693,7 +2742,7 @@ window.__katWallet={chains:CHAINS.slice(),relay:"RELAY_NOT_CONFIGURED",lockNow:l
 })();
 `;
 
-const moreNav=[["guardians","Guardians"],["katordi","Katordi"],["explorer","Explorer"],["mempool","Mempool"],["inscriptions","Inscriptions"],["marketplace","Marketplace"],["command","Command"],["kingdom","Kingdom"],["armory","Armory"],["gallery","Gallery"],["domains",".kat Domains"]]
+const moreNav=[["guardians","Guardians"],["katordi","Katordi"],["explorer","Explorer"],["mempool","Mempool"],["inscriptions","Inscriptions"],["marketplace","Marketplace"],["kingdom","Kingdom"],["gallery","Gallery"],["domains",".kat Domains"]]
   .map(([id,label])=>`<button type="button" data-more-nav="${id}" style="min-height:44px">${label}</button>`).join('');
 const menuCss = `
 /* More menu + faucet: fixed sheets ABOVE the bottom nav (never in-flow,
@@ -4617,7 +4666,9 @@ function runeTiles(list,total,state){
   if(ln2){ln2.style.width="100%";ln2.style.height="120px";tile.appendChild(ln2);}
   else{var g=document.createElement("span");g.className="ix-glyph";
   g.setAttribute("aria-hidden","true");
-  g.textContent=typeof r.symbol==="string"&&r.symbol?r.symbol:"R";
+  g.textContent=typeof r.symbol==="string"&&r.symbol?r.symbol:
+   (name.replace(/[^A-Za-z0-9]/g,"").charAt(0)||"R").toUpperCase();
+  g.title="No logo etched \u2014 honest initial";
   tile.appendChild(g);}
   var tag=document.createElement("span");tag.className="ix-tag";
   tag.textContent="LIVE \u00b7 "+numLabel(n)+" \u00b7 h"+num(r.height);
@@ -4698,7 +4749,9 @@ function renderRunes(rr){
   var rln=window.__katPreview?window.__katPreview.logoNode(r,name,true):null;
   if(rln){ava.style.cssText="width:46px;height:46px;overflow:hidden;border-radius:10px;background:#000;display:inline-grid;place-items:center;flex:0 0 auto";
    rln.style.width="100%";rln.style.height="100%";ava.appendChild(rln);}
-  else ava.textContent=typeof r.symbol==="string"&&r.symbol?r.symbol:"K";
+  else{ava.textContent=typeof r.symbol==="string"&&r.symbol?r.symbol:
+   (name.replace(/[^A-Za-z0-9]/g,"").charAt(0)||"R").toUpperCase();
+   ava.title="No logo etched \u2014 honest initial";}
   item.appendChild(ava);
   var wrap=document.createElement("span");
   var nm=document.createElement("span");nm.className="mk-name";
@@ -4720,11 +4773,44 @@ function renderRunes(rr){
   wrap.appendChild(sub3);
   item.appendChild(wrap);row.appendChild(item);
   var vol=document.createElement("span");vol.className="mk-vol";
-  var b=document.createElement("b");b.textContent="NOT LISTED";
+  vol.setAttribute("data-rune-vol",name);
+  vol.setAttribute("data-rune-id",String(r.id||""));
+  var b=document.createElement("b");b.textContent="checking listings\u2026";
   var sm=document.createElement("small");
-  sm.textContent="live testnet \u00b7 no market";
+  sm.textContent="live marketplace";
   vol.appendChild(b);vol.appendChild(sm);row.appendChild(vol);
-  e.appendChild(row);});}
+  e.appendChild(row);});
+ /* Marketplace-aware: real floor/count from live listings; NOT
+    LISTED only when this rune truly has no active listing. */
+ get("/markets/listings?status=active").then(function(res){
+  var ls=res&&res.status===200&&res.data&&
+   Array.isArray(res.data.listings)?res.data.listings:null;
+  document.querySelectorAll("[data-rune-vol]").forEach(function(vol){
+   var b=vol.querySelector("b"),sm=vol.querySelector("small");
+   if(!b||!sm)return;
+   if(!ls){b.textContent="NOT LISTED";
+    sm.textContent="marketplace UNKNOWN \u00b7 gateway";return;}
+   var nm=vol.getAttribute("data-rune-vol"),
+    rid=vol.getAttribute("data-rune-id");
+   var mine=ls.filter(function(x){
+    return (x.assetType==="rune"&&
+     (String(x.assetId)===rid||x.runeName===nm||x.name===nm))||
+     String(x.assetId)===rid;});
+   var floor=ls.length?Math.min.apply(null,
+    ls.map(function(x){return x.priceSat;})):null;
+   if(mine.length){
+    var mf=Math.min.apply(null,mine.map(function(x){return x.priceSat;}));
+    b.textContent="floor "+(mf/1e8)+" KAT";
+    sm.textContent=mine.length+" listed \u00b7 live marketplace";}
+   else{b.textContent="NOT LISTED";
+    sm.textContent=ls.length?("marketplace: "+ls.length+
+     " inscription listings \u00b7 floor "+(floor/1e8)+" KAT"):
+     "marketplace empty \u00b7 live testnet";}});})
+ .catch(function(){
+  document.querySelectorAll("[data-rune-vol]").forEach(function(vol){
+   var b=vol.querySelector("b"),sm=vol.querySelector("small");
+   if(b)b.textContent="NOT LISTED";
+   if(sm)sm.textContent="marketplace UNKNOWN \u00b7 gateway";});});}
 function renderInsc(n){var ord=document.getElementById("live-insc-ord");
  var notes=document.querySelectorAll(".live-insc-note");
  if(n===null){if(ord)ord.textContent="Gateway unreachable \u2014 live inscriptions UNKNOWN.";
@@ -5377,8 +5463,20 @@ spliceGenerated('INSCRIPTION RUNE DETAIL JS', `<script>${stripComments(detailJs)
 spliceGenerated('KAT BATTLE STATE', battleHtml, '</body>');
 spliceGenerated('KAT BATTLE STATE JS', `<script>${stripComments(battleJs).replace(/\n\s*/g,'')}</script>`, '</body>');
 spliceGenerated('EXPLORER GATEWAY JS', `<script>${stripComments(explorerGatewayJs).replace(/\n\s*/g,'')}</script>`, '</body>');
-spliceGenerated('KINGDOM MINISTRY TELEMETRY', kingdomHtml, '</main>');
-spliceGenerated('ARMORY', armoryHtml, '</main>');
+/* Declutter move (idempotent): Command inner comes from the base
+   panel-command section on first build, from km-sub-command on
+   rebuilds; the section/top tab are removed, content single-copy. */
+let commandInner = null;
+{
+  const base = html.match(/<section class="panel" role="tabpanel" id="panel-command"[^>]*>([\s\S]*?)<\/section>/);
+  const moved = html.match(/id="km-sub-command" hidden>([\s\S]*?)<\/div><div class="km-subpanel" id="km-sub-armory"/);
+  if (base) { commandInner = base[1]; html = html.replace(base[0], ''); }
+  else if (moved && moved[1].trim()) commandInner = moved[1];
+  if (!commandInner) throw new Error('declutter: Command content not found');
+  html = html.replace(/<!-- BEGIN GENERATED ARMORY[\s\S]*?<!-- END GENERATED ARMORY -->/, '');
+}
+spliceGenerated('KINGDOM MINISTRY TELEMETRY', kingdomPanelHtml, '</main>');
+html = html.replace('<!--KM-COMMAND-INNER-->', () => commandInner);
 spliceGenerated('RTBNXH GALLERY', galleryHtml, '</main>');
 spliceGenerated('KAT DOMAINS', domainsHtml, '</main>');
 spliceGenerated('HOME FAUCET GALLERY STRIP', homeStripHtml, '<div class="hm-hero">');
@@ -5466,7 +5564,9 @@ html = html
   .split('<div><b>121</b><div class="l">Blocks (regtest proof)</div></div>')
   .join('<div><b id="hm-eco-h">UNKNOWN</b><div class="l">Latest block (live testnet)</div></div>')
   .split('<div><b>UNKNOWN</b><div class="l">Hashrate (not in proof record)</div></div>')
-  .join('<div><b>UNKNOWN</b><div class="l">Hashrate (not reported by gateway)</div></div>')
+  .join('<div><b id="hm-eco-hr">connecting\u2026</b><div class="l">Hashrate (live testnet)</div></div>')
+  .split('<div><b>UNKNOWN</b><div class="l">Hashrate (not reported by gateway)</div></div>')
+  .join('<div><b id="hm-eco-hr">connecting\u2026</b><div class="l">Hashrate (live testnet)</div></div>')
   .split('<div><b>~1.3 sat/vB</b><div class="l">Avg fee rate (proof-derived)</div></div>')
   .join('<div><b id="hm-eco-fee">UNKNOWN</b><div class="l">Fee rate estimate (live testnet)</div></div>')
   .split('<div><b>11 TXs</b><div class="l">Mempool (regtest proof)</div></div>')
@@ -5482,7 +5582,7 @@ html = html
   .split('<div class="ex-big"><b>121</b><span class="ago">(regtest proof 2026-12-12 · live UNKNOWN)</span>')
   .join('<div class="ex-big"><b id="ex-height">UNKNOWN</b><span class="ago" id="ex-height-sub">(live testnet · gateway)</span>')
   .split('<span class="ago">(not in proof record · live value in Explorer status)</span>')
-  .join('<span class="ago">(not reported by gateway)</span>')
+  .join('<span class="ago">(live hashrate in cards above)</span>')
   .split('<div class="d">DigiShield per-block retarget · value not in proof record</div>')
   .join('<div class="d">DigiShield per-block retarget · value not reported by gateway</div>')
   .split('<div class="ex-lab">MEMPOOL TRANSACTIONS</div><div class="v">11</div><div class="d">Regtest proof 2026-12-12 · 130,321 sats fees</div>')
@@ -5638,40 +5738,42 @@ spliceGenerated('MULTICHAIN INVENTORY', inventoryHtml, '<nav class="bottomnav"')
 spliceGenerated('MULTICHAIN INVENTORY JS', `<script>${stripComments(inventoryJs).replace(/\n\s*/g,'')}</script>`, '</body>');
 spliceGenerated('KAT WALLET DRAWER', drawerHtml, '<nav class="bottomnav"');
 spliceGenerated('KAT WALLET DRAWER JS', `<script>${stripComments(drawerJs).replace(/\n\s*/g,'')}</script>`, '</body>');
-/* Kingdom tab registration (idempotent): panel is generated above;
-   the hand-written TABS table gains the entry exactly once. */
+/* Declutter tab registration (Ivan 2026-12-24): Command + Armory
+   top tabs removed (sub-tabs inside Kingdom); Kingdom/Gallery/
+   Domains ensured exactly once. Idempotent. */
+html = html.split('["command","Command"],').join('')
+           .split('["armory","Armory"],').join('');
 if (!html.includes('["kingdom","Kingdom"]')) {
-  if (!html.includes('["command","Command"]]')) {
+  if (!html.includes('["marketplace","Marketplace"]]') &&
+      !html.includes('["marketplace","Marketplace"],')) {
     throw new Error('TABS table anchor not found for kingdom tab');
   }
-  html = html.replace('["command","Command"]]',
-    '["command","Command"],["kingdom","Kingdom"]]');
+  html = html.replace('["marketplace","Marketplace"]]',
+    '["marketplace","Marketplace"],["kingdom","Kingdom"]]');
 }
-/* Armory tab registration (idempotent, approved blueprint). */
-if (!html.includes('["armory","Armory"]')) {
-  if (!html.includes('["kingdom","Kingdom"]]')) {
-    throw new Error('TABS table anchor not found for armory tab');
-  }
-  html = html.replace('["kingdom","Kingdom"]]',
-    '["kingdom","Kingdom"],["armory","Armory"]]');
-}
-
-/* Gallery tab registration (idempotent, DeWayn 2026-12-17). */
 if (!html.includes('["gallery","Gallery"]')) {
-  if (!html.includes('["armory","Armory"]]')) {
-    throw new Error('TABS table anchor not found for gallery tab');
-  }
-  html = html.replace('["armory","Armory"]]',
-    '["armory","Armory"],["gallery","Gallery"]]');
+  html = html.replace('["kingdom","Kingdom"]]',
+    '["kingdom","Kingdom"],["gallery","Gallery"]]');
 }
-
-/* .kat Domains tab registration (idempotent, testnet only). */
 if (!html.includes('["domains","Domains"]')) {
-  if (!html.includes('["gallery","Gallery"]]')) {
-    throw new Error('TABS table anchor not found for domains tab');
-  }
   html = html.replace('["gallery","Gallery"]]',
     '["gallery","Gallery"],["domains","Domains"]]');
+}
+/* Hash/data-goto aliases: #command, #armory, #kingdom/<sub> route to
+   Kingdom with the right sub-panel. Idempotent string patches. */
+if (!html.includes('var kmSub=null')) {
+  html = html.replace(
+    'if(id&&id.indexOf("/")>0){var pp=id.split("/");id=pp[0];lionPart=pp[1];}',
+    'if(id&&id.indexOf("/")>0){var pp=id.split("/");id=pp[0];lionPart=pp[1];}' +
+    'var kmSub=null;if(id==="command"||id==="armory"){kmSub=id;id="kingdom";}' +
+    'if(id==="kingdom"&&lionPart)kmSub=lionPart;');
+  html = html.replace(
+    'if(focusHash&&location.hash!=="#"+id)history.replaceState(null,"","#"+id);',
+    'if(focusHash&&location.hash!=="#"+id+(kmSub?"/"+kmSub:""))' +
+    'history.replaceState(null,"","#"+id+(kmSub?"/"+kmSub:""));' +
+    'if(kmSub&&window.__katKingdomSub)window.__katKingdomSub(kmSub);');
+  if (!html.includes('var kmSub=null'))
+    throw new Error('declutter: select() alias anchor not found');
 }
 
 /* Frames: only the exact gateway origin, only for sandboxed
@@ -6520,6 +6622,9 @@ function pollCards(){
     hashrate:[hr!=null?fmtHash(hr):"retargeting\u2026",hrSrc],
     eta:[etaText(Math.round(eta)),target+"s target \u00b7 DigiShield per-block"]};
    lastOkAt=Date.now();setCards(lastVals);wireDiffPanel(d,eta,target);
+   var hrEl=document.getElementById("hm-eco-hr");
+   if(hrEl&&hr!=null)hrEl.textContent=fmtHash(hr)+
+    (hrSrc.indexOf("ESTIMATE")===0?" est.":"");
    if(etaTimer)clearInterval(etaTimer);etaTimer=setInterval(renderEta,1000);}
   if(diff!=null)finish(diff,"gateway field");
   else get("/block/"+st.height).then(function(bd){var b=(bd&&bd.block)||bd||{};
