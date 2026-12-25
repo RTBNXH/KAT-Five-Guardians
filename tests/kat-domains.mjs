@@ -103,7 +103,7 @@ const jsonClaim = (obj) => JSON.stringify(obj);
 assert.deepEqual(parseKatDomainClaim('application/json', jsonClaim({
   p: 'kat-domain', op: 'claim', name: 'alice.kat',
   records: { kat: VALID_TKAT, url: 'http://nope.example', text: 'hi' },
-})), { name: 'alice.kat', label: 'alice', format: 'json',
+})), { name: 'alice.kat', label: 'alice', op: 'claim', format: 'json',
   records: { kat: VALID_TKAT, text: 'hi' } },
 'bad record field dropped, claim stands');
 assert.equal(parseKatDomainClaim('text/plain', jsonClaim({
@@ -123,9 +123,88 @@ for (const obj of [
 }
 assert.equal(parseKatDomainClaim('application/json', jsonClaim({
   p: 'kat-domain', op: 'claim', name: 'alice.kat',
-  records: { text: 'x'.repeat(9000) },
+  records: { text: 'x'.repeat(66000) },
 })), null, 'oversized claim body');
 console.log('ok claim parsing (text + JSON, .kat only)');
+/* ---- single-file website record ---- */
+{
+  const site = { contentType: 'text/html',
+    data: '<!doctype html><h1>hi</h1><script>1</script>' };
+  const c = parseKatDomainClaim('application/json', jsonClaim({
+    p: 'kat-domain', op: 'claim', name: 'site.kat',
+    records: { kat: VALID_TKAT, site } }));
+  assert.deepEqual(c.records.site, { ...site, version: 1 }, 'site record kept');
+  for (const badSite of [
+    { contentType: 'text/javascript', data: 'x' },
+    { contentType: 'text/html', data: '' },
+    { contentType: 'text/html', data: 'x', extra: 1 },
+    { contentType: 'image/svg+xml', data: 'x'.repeat(65001) },
+    'https://example.com', null]) {
+    const bc = parseKatDomainClaim('application/json', jsonClaim({
+      p: 'kat-domain', op: 'claim', name: 'site.kat',
+      records: { site: badSite } }));
+    // Oversized site pushes whole payload past 65,000 cap: no claim.
+    if (badSite && badSite.data && badSite.data.length > 65000)
+      assert.equal(bc, null, 'oversized payload is not a claim');
+    else assert.equal(bc.records.site, undefined,
+      'bad site dropped, claim stands: ' + JSON.stringify(badSite)?.slice(0, 40));
+  }
+  const reg = buildKatDomainRegistry([{
+    id: 'a'.repeat(64) + 'i0', number: 7, inscriptionNumber: 7,
+    height: 107, contentType: 'application/json',
+    content: Buffer.from(jsonClaim({ p: 'kat-domain', op: 'claim',
+      name: 'site.kat', records: { site } })),
+    owner: OWNER, creator: OWNER, burned: false,
+    lostToFee: false, unbound: false }]);
+  const full = resolveKatDomain(reg, 'site.kat', { withSiteData: true });
+  assert.deepEqual(full.records.site, { ...site, version: 1 }, 'resolve carries site data');
+  const listed = listKatDomains(reg).domains[0];
+  assert.equal(listed.records.site.hasSite, true);
+  assert.equal(listed.records.site.data, undefined,
+    'list view summarizes site, no data dump');
+  assert.equal(listed.records.site.bytes,
+    Buffer.byteLength(site.data));
+}
+console.log('ok single-file website record (html/svg, cap, summary)');
+/* ---- site versions: owner update supersedes, history kept ---- */
+{
+  const mk = (number, obj, creator) => ({
+    id: String(number).padStart(64, 'f') + 'i0', number,
+    inscriptionNumber: number, height: 100 + number,
+    contentType: 'application/json',
+    content: Buffer.from(jsonClaim(obj)),
+    owner: OWNER, creator, burned: false, lostToFee: false,
+    unbound: false });
+  const reg = buildKatDomainRegistry([
+    mk(20, { p: 'kat-domain', op: 'claim', name: 'ver.kat',
+      records: { site: { contentType: 'text/html',
+        data: '<h1>v1</h1>', version: 1 } } }, OWNER),
+    mk(21, { p: 'kat-domain', op: 'site', name: 'ver.kat',
+      records: { site: { contentType: 'text/html',
+        data: '<h1>v2</h1>', version: 2 } } }, OWNER),
+    mk(22, { p: 'kat-domain', op: 'site', name: 'ver.kat',
+      records: { site: { contentType: 'text/html',
+        data: '<h1>evil v3</h1>', version: 3 } } }, OWNER3),
+    mk(23, { p: 'kat-domain', op: 'site', name: 'ghost.kat',
+      records: { site: { contentType: 'text/html',
+        data: '<h1>x</h1>', version: 1 } } }, OWNER),
+  ]);
+  const view = resolveKatDomain(reg, 'ver.kat', { withSiteData: true });
+  assert.equal(view.records.site.version, 2, 'latest authorized wins');
+  assert.equal(view.records.site.data, '<h1>v2</h1>');
+  assert.deepEqual(view.siteHistory.map((h) => h.version), [1, 2],
+    'history keeps old, unauthorized v3 excluded');
+  assert.equal(resolveKatDomain(reg, 'ghost.kat').available, true,
+    'site update alone never claims');
+  const listed = listKatDomains(reg).domains
+    .find((d) => d.name === 'ver.kat');
+  assert.equal(listed.records.site.version, 2);
+  assert.equal(listed.records.site.data, undefined);
+  assert.equal(listed.siteHistory.length, 2);
+}
+console.log('ok site versions (owner-authorized latest + history)');
+
+
 
 /* ---- registry: first wins, duplicates, fail-closed states ---- */
 const fake = (number, body, extra = {}) => ({

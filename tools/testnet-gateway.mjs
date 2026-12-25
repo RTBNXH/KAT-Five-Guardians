@@ -1744,7 +1744,8 @@ export class BlockIndexer {
   }
   resolveKatDomain(name) {
     return resolveKatDomainView(this.katDomainRegistry(), name,
-      { indexerHeight: this.height, withDuplicates: true });
+      { indexerHeight: this.height, withDuplicates: true,
+        withSiteData: true });
   }
   addressKatDomains(address) {
     return addressKatDomainViews(this.katDomainRegistry(), address,
