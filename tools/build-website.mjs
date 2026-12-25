@@ -5145,8 +5145,10 @@ function pollPresence(){
    (typeof d.window_seconds==="number"?d.window_seconds:90)+"s. NOT P2P peers, do not relay blocks; separate from node peer count.");
  }).catch(function(){setLight("Light clients online: UNKNOWN",true,
   "Presence registry unreachable — light clients UNKNOWN. Gateway-visible screens only, NOT P2P peers.");});}
-var statusFails=0,lastStatus=null,lastStatusAt=0,pollTick=0;
+var statusFails=0,lastStatus=null,lastStatusAt=0,pollTick=0,statusTimer=null,statusBusy=false;
+function schedStatus(ms){if(statusTimer)clearTimeout(statusTimer);statusTimer=setTimeout(pollStatus,ms);}
 function pollStatus(){
+ if(statusBusy)return;statusBusy=true;
  pollPresence();
  get("/status").then(function(res){
   if(res.status!==200||!res.data){var e=new Error("http "+res.status);
@@ -5160,7 +5162,7 @@ function pollStatus(){
    str(d.indexerState)+" \\u00b7 "+identity);
   setHome("hm-h",num(d.height));setHome("hm-eco-h",num(d.height));
   setHome("ex-height",num(d.height));
-  setHome("ex-height-sub","(live testnet \u00b7 indexer "+str(d.indexerState)+" @ "+num(d.indexerHeight)+")");
+  setHome("ex-height-sub","(live testnet \u00b7 indexer "+str(d.indexerState)+" @ "+num(d.indexerHeight)+" - updated "+new Date().toLocaleTimeString()+")");
   setHome("hm-m",num(d.mempoolTx));setHome("hm-eco-m",num(d.mempoolTx));
   setHome("ex-mempool",num(d.mempoolTx));
   var insc=typeof d.inscriptionCount==="number"?d.inscriptionCount:
@@ -5195,8 +5197,9 @@ function pollStatus(){
    "\\nSource: SINGLE operator gateway (trusted oracle, not cross-checked against any independent source), "+identity+
    (genesisNote?"; "+genesisNote:"")+
    ". Testnet coins have no value; no price or market data.";
-  setTimeout(pollStatus,30000);
+  statusBusy=false;schedStatus(15000);
  }).catch(function(e){
+  statusBusy=false;
   statusFails++;
   var wait=backoff(statusFails,e&&e.retryAfter);
   var recon=transient(e&&e.status)&&statusFails<5;
@@ -5206,6 +5209,8 @@ function pollStatus(){
     "Gateway busy/unreachable (HTTP "+((e&&e.status)||"network")+
     ") \\u2014 reconnecting, showing last known height/peers from "+
     new Date(lastStatusAt).toLocaleTimeString());
+   setHome("ex-height-sub","(STALE - last known h"+num(lastStatus.height)+" - "+Math.max(0,Math.round((Date.now()-lastStatusAt)/1000))+"s ago - reconnecting)");
+   setHome("hm-s","STALE - last known height "+num(lastStatus.height)+" - gateway reconnecting - Mainnet not live");
    if(statusEl)statusEl.textContent=
     "Live chain status: reconnecting\\u2026 gateway answered HTTP "+
     ((e&&e.status)||"network error")+" (rate-limited or restarting)"+
@@ -5227,7 +5232,7 @@ function pollStatus(){
     "Live chain status: gateway offline after "+statusFails+
     " tries \\u2014 live height UNKNOWN. Gateway: "+gw+
     " \\u00b7 retry in "+Math.round(wait/1000)+"s\\u2026";}
-  setTimeout(pollStatus,wait);});}
+  schedStatus(wait);});}
 /* Live mempool cubes: fee-band buckets + projected blocks from
    gateway /api/mempool (ancestor feerate, CPFP-aware). Honest
    empty/offline states; textContent only for gateway data. */
@@ -5431,6 +5436,10 @@ function pollExplorer(){
 pollExplorer();
 pollMempool();
 pollStatus();
+document.addEventListener("visibilitychange",function(){
+ if(!document.hidden&&Date.now()-lastStatusAt>10000){pollStatus();pollExplorer();pollMempool();}});
+window.addEventListener("pageshow",function(){
+ if(Date.now()-lastStatusAt>10000){pollStatus();pollExplorer();pollMempool();}});
 })();
 `;
 /* Generated output ships comment-free: single-file byte budget.
@@ -6296,7 +6305,7 @@ function koIx(){koUnnest();
   v.insertBefore(s,v.firstChild);}
  var o=gw();
  if(!o){s.textContent="KATORDINALS Indexer: UNKNOWN \\u2014 gateway not configured.";return;}
- function fj(u){return fetch(o+u,{credentials:"omit",referrerPolicy:"no-referrer"})
+ function fj(u){return fetch(o+u,{credentials:"omit",cache:"no-store",referrerPolicy:"no-referrer"})
   .then(function(r){return r.json();}).catch(function(){return null;});}
  Promise.all([fj("/status"),fj("/inscriptions?limit=24")]).then(function(a){
   var st=a[0],ins=a[1];
@@ -6326,7 +6335,7 @@ function koIx(){koUnnest();
     if(!k)p.appendChild(el("span",null," \\u00b7 "));});
    s.appendChild(p);}});}
 renderMarket();koIx();
-setInterval(function(){renderMarket();koIx();},60000);
+setInterval(function(){renderMarket();koIx();},30000);
 })();`;
 spliceGenerated('KATORDINALS MERGE JS',
   `<script>${stripComments(koJs).replace(/\n\s*/g,'')}</script>`, '</body>');
@@ -6802,7 +6811,7 @@ function $(id){return document.getElementById(id);}
 function set(id,text){var e=$(id);if(e)e.textContent=text;}
 function esc(s){return String(s==null?"UNKNOWN":s);}
 function kat(sat){return (Number(sat||0)/1e8).toFixed(8).replace(/0+$/,"").replace(/\.$/,".0")+" KAT";}
-function get(path){return fetch(GW+path,{signal:AbortSignal.timeout(8000),credentials:"omit",referrerPolicy:"no-referrer"})
+function get(path){return fetch(GW+path,{signal:AbortSignal.timeout(8000),credentials:"omit",cache:"no-store",referrerPolicy:"no-referrer"})
  .then(function(r){return r.json().catch(function(){return null;}).then(function(d){return{status:r.status,data:d};});});}
 var state={ok:false};window.__katLiveState=state;
 
@@ -7039,6 +7048,8 @@ function poll(){
    set("insc-live-count","UNKNOWN — gateway offline");
    set("fusion-reason","Fusion state: UNKNOWN — gateway offline. Health alone never reads as fusion. Visual assembly: try it in the Guardians viewer.");
    set("king-view","King view: UNKNOWN — gateway offline. Nothing invented.");
+   ["km-pulse","km-nexus","km-sentinel","km-sovereign","km-forge"].forEach(function(id){
+    set(id,"STATUS: UNKNOWN - gateway offline, last height stale/cleared");});
    if(lastMempool)drawTreemap(lastMempool.txs||[],
     window.__katMpBand||"all",{total:lastMpMeta?lastMpMeta.total:null,
      lastBlock:lastMpMeta?lastMpMeta.lastBlock:null,stale:true});
@@ -7215,7 +7226,7 @@ html = html.replace('</body>', '<!-- BEGIN GENERATED LIVE SWEEP JS — via tools
 const ivanJs = `(function(){"use strict";
 var GW="https://gateway.8ie8ieengine.xyz";
 function el(t,c,x){var e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e;}
-function get(p){return fetch(GW+p,{headers:{accept:"application/json"}}).then(function(r){return r.json();});}
+function get(p){return fetch(GW+p,{cache:"no-store",credentials:"omit",headers:{accept:"application/json"}}).then(function(r){return r.json();});}
 function num(v){return typeof v==="number"&&isFinite(v)?v:null;}
 function fmtDiff(d){if(d==null)return"UNKNOWN";if(d>=0.01)return d.toFixed(4);return d.toExponential(3);}
 function fmtHash(h){if(h==null)return"UNKNOWN";var u=["H/s","kH/s","MH/s","GH/s","TH/s"],i=0;while(h>=1000&&i<4){h/=1000;i++;}return (h>=100?Math.round(h):h.toFixed(1))+" "+u[i];}

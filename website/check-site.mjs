@@ -374,6 +374,7 @@ const checks=[
    &&idx.includes('single-gateway data, not cross-checked')
    &&!idx.includes('cross-checked and verified')],
  ['live mempool cubes',idx.includes('pollMempool')&&idx.includes('/api/mempool')&&idx.includes('NEXT BLOCK')&&idx.includes('Mempool empty')&&idx.includes('ancestor-feerate')],
+ ['stale tip guard: 15s status poll, STALE label, repoll on return',idx.includes('STALE - last known h')&&idx.includes('schedStatus(15000)')&&idx.includes('pageshow')&&idx.includes('visibilitychange')&&idx.includes('last height stale/cleared')],
  ['no doom scroll layout',idx.includes('overflow:hidden')&&idx.includes('.panel[hidden]')],
 ];
 let fail=0;for(const[n,ok]of checks){console.log((ok?'ok ':'FAIL ')+n);if(!ok)fail++}
