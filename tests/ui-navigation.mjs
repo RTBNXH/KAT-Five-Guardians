@@ -1009,5 +1009,109 @@ export async function runUiNavigationChecks(html) {
   ok($('faucet').hidden === false, 'home faucet strip opens claim sheet');
   $('faucet-close').click();
 
+  /* .kat Domains Indexer: sub-tabs, cards, search/filter, viewer sandbox. */
+  {
+    const tickD = async () => { for (let i = 0; i < 8; i++)
+      await new Promise(r => setTimeout(r, 0)); };
+    const walkD = (n, out = []) => { out.push(n);
+      (n.children || []).forEach(c => walkD(c, out)); return out; };
+    const killah = { name: 'killah.kat', owner: 'tkat1phzj7ykj2d8hyjvyjslnzsk429a0f3qyq5d9wrpuvj2maj0zr6k0qwznn8h',
+      height: 2325, number: 482, inscriptionId: '0767b898i0', records: {} };
+    const nexth = { name: 'nexthustle.kat', owner: 'tkat1pq78g5yzw72v239uq4wpl32q6cswkdje5tj40tzve0uqqkj4jv54qrwvl0a',
+      height: 2339, number: 483, inscriptionId: 'c84e7c96i0', records: {} };
+    const sitey = { name: 'sitey.kat', owner: killah.owner, height: 2400,
+      number: 500, inscriptionId: 'aaaa1111i0',
+      records: { site: { contentType: 'text/html', version: 2,
+        data: '<!doctype html><html><body><h1>Sitey</h1><script>1</script></body></html>' } } };
+    let mode = 'nosite';
+    const origFetchD = sandbox.fetch;
+    sandbox.fetch = async url => { const u = String(url);
+      const json = d => ({ status: 200, json: async () => d });
+      if (u.includes('/domains?limit=100')) {
+        if (mode === 'fail') return { status: 502, json: async () => ({}) };
+        return json({ indexerHeight: 2349, domainCount: mode === 'site' ? 3 : 16,
+          domainsTruncated: mode !== 'site',
+          domains: mode === 'site' ? [sitey, killah] : [nexth, killah] }); }
+      if (u.includes('/domain/killah.kat')) return json(killah);
+      return { status: 404, json: async () => ({ available: true }) }; };
+    $('tab-domains').click(); expectPanel('domains', 'domains tab for indexer');
+    documentStub.querySelectorAll('[data-kd-sub]')
+      .find(b => b.getAttribute('data-kd-sub') === 'indexer').click();
+    await tickD();
+    ok(location.hash === '#domains/indexer', 'indexer subtab hash route');
+    ok(documentStub.querySelectorAll('[data-kd-panel]')
+      .filter(p => !p.hidden).length === 1 &&
+      documentStub.querySelectorAll('[data-kd-panel]')
+        .find(p => !p.hidden).getAttribute('data-kd-panel') === 'indexer',
+      'indexer one panel visible');
+    ok($('kd-idx-grid').children.length === 2 &&
+      $('kd-idx-grid').textContent.includes('killah.kat') &&
+      $('kd-idx-grid').textContent.includes('NO WEBSITE YET'),
+      'indexer cards killah claimed no website honest');
+    ok($('kd-idx-status').textContent.includes('16 claimed') &&
+      $('kd-idx-status').textContent.includes('gateway truncated') &&
+      $('kd-idx-status').textContent.includes('SITE_PARSER_NOT_DEPLOYED') &&
+      $('kd-idx-status').textContent.includes('killahaudio.kat is not indexed'),
+      'indexer total/truncation/parser/killahaudio honest status');
+    documentStub.querySelectorAll('[data-kd-filter]')
+      .find(b => b.getAttribute('data-kd-filter') === 'websites').click();
+    ok($('kd-idx-grid').textContent.includes('No websites indexed yet'),
+      'indexer websites filter honest empty');
+    documentStub.querySelectorAll('[data-kd-filter]')
+      .find(b => b.getAttribute('data-kd-filter') === 'all').click();
+    const search = $('kd-idx-search'); search.value = 'killah';
+    (search.handlers.input || []).forEach(fn => fn.call(search, { type: 'input' }));
+    ok($('kd-idx-grid').children.length === 1, 'indexer search filters to killah');
+    search.value = '';
+    (search.handlers.input || []).forEach(fn => fn.call(search, { type: 'input' }));
+    ok(sandbox.__katDomains.indexerFilter([nexth, killah], '', 'all', 'name', [])
+      .map(d => d.name).join() === 'killah.kat,nexthustle.kat',
+      'indexer name sort');
+    mode = 'site'; await sandbox.__katDomains.loadIndexer(); await tickD();
+    const frames = walkD($('kd-idx-grid')).filter(e => e.tagName === 'IFRAME');
+    ok(frames.length === 1 && frames[0].getAttribute('sandbox') === 'allow-scripts' &&
+      frames[0].getAttribute('loading') === 'lazy' &&
+      frames[0].getAttribute('referrerpolicy') === 'no-referrer' &&
+      frames[0].getAttribute('allow').includes("camera 'none'") &&
+      frames[0].getAttribute('allow').includes("payment 'none'"),
+      'indexer site thumbnail sandboxed lazy deny-permissions');
+    const openBtn = walkD($('kd-idx-grid'))
+      .find(e => e.tagName === 'BUTTON' && e.textContent === 'Open Website');
+    openBtn.click(); await tickD();
+    const vframes = walkD($('kd-v-body')).filter(e => e.tagName === 'IFRAME');
+    ok($('kd-viewer').hidden === false && $('kd-v-name').textContent === 'sitey.kat' &&
+      vframes.length === 1 && vframes[0].getAttribute('sandbox') === 'allow-scripts' &&
+      $('kd-v-warn').textContent.includes('no same-origin, popups, forms, downloads'),
+      'fullscreen viewer modal sandboxed allow-scripts only');
+    let fsCalled = false;
+    $('kd-viewer').requestFullscreen = async () => { fsCalled = true; };
+    $('kd-v-full').click(); await tickD();
+    ok(fsCalled === true, 'viewer Fullscreen API button');
+    (docHandlers.keydown || []).forEach(fn => fn({ key: 'Escape' }));
+    ok($('kd-viewer').hidden === true, 'viewer Esc closes');
+    await sandbox.__katDomains.openViewer(killah); await tickD();
+    ok($('kd-viewer').hidden === false &&
+      $('kd-v-body').textContent.includes('killah.kat') &&
+      $('kd-v-warn').textContent.includes('NO WEBSITE YET'),
+      'viewer no-site named state');
+    $('kd-v-close').click();
+    ok($('kd-viewer').hidden === true, 'viewer Close button');
+    const hideBtn = walkD($('kd-idx-grid'))
+      .find(e => e.tagName === 'BUTTON' && e.textContent === 'Hide');
+    hideBtn.click(); await tickD();
+    ok(!$('kd-idx-grid').textContent.includes('sitey.kat') &&
+      sandbox.__katDomains.hiddenDomains().includes('sitey.kat') &&
+      $('kd-idx-unhide').hidden === false,
+      'indexer local hide/report-block list');
+    $('kd-idx-unhide').click(); await tickD();
+    ok($('kd-idx-grid').textContent.includes('sitey.kat'), 'indexer unhide all');
+    mode = 'fail'; await sandbox.__katDomains.loadIndexer(); await tickD();
+    ok($('kd-idx-status').textContent.includes('UNKNOWN'),
+      'indexer gateway failure UNKNOWN named');
+    sandbox.fetch = origFetchD;
+    documentStub.querySelectorAll('[data-kd-sub]')
+      .find(b => b.getAttribute('data-kd-sub') === 'claim').click();
+  }
+
   return checks;
 }
