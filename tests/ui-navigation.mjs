@@ -1246,7 +1246,7 @@ export async function runUiNavigationChecks(html) {
       builtCss.includes('body.kd-focus-mode nav.tabs') &&
       builtCss.includes('grid-template-columns:repeat(5,1fr)') &&
       builtCss.includes('.kd-publishbar{display:grid;grid-template-columns:1fr auto') &&
-      builtCss.includes('-webkit-line-clamp:2') &&
+      builtCss.includes('.kd-pill span{white-space:pre-wrap;overflow:visible}')&&!builtCss.includes('-webkit-line-clamp:2') &&
       builtCss.includes('.kd-preview-shell{height:36vh'),
       'mobile focus CSS: chrome hidden, 5 equal tabs, publish row, pill wrap, 36vh preview');
     ok($('kd-detail-back') && $('kd-detail').textContent.includes('killah.kat') &&
@@ -1261,7 +1261,7 @@ export async function runUiNavigationChecks(html) {
     $('kd-detail').querySelectorAll('[data-kd-detail-tab]')
       .find(b => b.getAttribute('data-kd-detail-tab') === 'publish').click();
     parserSupported = true;
-    $('kd-dpub-publish').click(); await tickD();
+    $('kd-dpub-publish').click(); await tickD(); await tickD(); await tickD();
     ok(forgePrepare && forgePrepare.extraServiceFeeSat === 800000000 &&
       new TextDecoder().decode(forgePrepare.payloadBytes)
         .includes('killah.kat') &&

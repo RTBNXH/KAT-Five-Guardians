@@ -107,6 +107,47 @@ assert.ok(reveal.txHex.includes('20' + w.internalKeyHex + 'ac0063'),
 await assert.rejects(signWebForge({ ...base, chainId: 'kat-mainnet',
   forge: { action: 'mint', phase: 'mint', destination: w.address },
   outputs: [], feeSat: 0 }, w), /FORGE_BAD_PACKET/);
+/* Regression 2026-12-25: 40,409-byte domain-site reveal signs
+   (killah.kat v1 size); failure was gateway Caddy 64KB body limit
+   on broadcast, not signing. Reveal txHex body must exceed 64KB,
+   proving the gateway limit had to rise. */
+{
+  const siteData = 'x'.repeat(38908);
+  const bigPayload = new TextEncoder().encode(JSON.stringify({
+    p: 'kat-domain', op: 'site', name: 'killah.kat',
+    records: { site: { contentType: 'text/html', data: siteData, version: 1 } } }));
+  assert.ok(bigPayload.length > 39000);
+  const bigHash = [...new Uint8Array(await crypto.subtle.digest('SHA-256', bigPayload))]
+    .map((b) => b.toString(16).padStart(2, '0')).join('');
+  let bin = '';
+  for (let i = 0; i < bigPayload.length; i += 32768)
+    bin += String.fromCharCode.apply(null, bigPayload.subarray(i, i + 32768));
+  const bigMeta = (phase) => ({ action: 'inscribe', phase,
+    contentType: 'application/json', contentHash: bigHash, destination: w.address,
+    payloadBase64: btoa(bin), payloadBytes: bigPayload.length,
+    postageSat: 330, feeRateSatPerVb: 1,
+    serviceFeeSat: 5000 * bigPayload.length + 800000000,
+    extraServiceFeeSat: 800000000, serviceFeeRecipient: FORGE_FEE_RECIPIENT,
+    name: 'Publish killah.kat v1' });
+  const bigCommit = await signWebForge({ ...base,
+    inputs: [{ txid: 'cc'.repeat(32), vout: 0, amountSat: 2000000000, address: w.address }],
+    forge: bigMeta('commit'),
+    outputs: [{ role: 'commit', amountSat: 10627 },
+      { role: 'forge-fee', address: FORGE_FEE_RECIPIENT,
+        amountSat: 5000 * bigPayload.length + 800000000 },
+      { role: 'change', address: w.address,
+        amountSat: 2000000000 - 10627 - (5000 * bigPayload.length + 800000000) - 197 }],
+    feeSat: 197 }, w);
+  const bigReveal = await signWebForge({ ...base,
+    inputs: [{ txid: bigCommit.txid, vout: 0, amountSat: 10627,
+      address: bigCommit.commitAddress }],
+    forge: bigMeta('reveal'),
+    outputs: [{ role: 'destination', address: w.address, amountSat: 330 }],
+    feeSat: 10297 }, w);
+  assert.equal(bigReveal.inscriptionId, bigReveal.txid + 'i0');
+  assert.ok(bigReveal.txHex.length + 12 > 64000,
+    'reveal broadcast body exceeds old 64KB Caddy limit');
+}
 console.log('web-wallet PASS', w.address);
 
 // Market list/buy/cancel via built-in web wallet (seller sets price,

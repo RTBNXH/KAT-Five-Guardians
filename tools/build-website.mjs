@@ -2643,14 +2643,15 @@ autoReconnect();
    fine). Step 1 Approve signs nothing; Step 2 Sign is the actual
    signature request. Reject/Back/Escape at either step. Overlay
    z-index above drawer (9600) and connect modal (9500). */
-function webApprove(summary){
+function webApprove(summary,opts){
+ opts=opts||{};
  return new Promise(function(resolve){
   var old=document.getElementById("kw-approve-modal");
   if(old)old.remove();
   var ov=document.createElement("div");
   ov.id="kw-approve-modal";ov.setAttribute("role","dialog");
   ov.setAttribute("aria-modal","true");
-  ov.setAttribute("aria-label","Approve transaction");
+  ov.setAttribute("aria-label",opts.title||"Approve transaction");
   ov.style.cssText="position:fixed;inset:0;z-index:100000;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.78);padding:14px";
   var card=document.createElement("div");
   card.style.cssText="width:min(480px,100%);max-height:92dvh;overflow-y:auto;background:#111;border:2px solid #e10618;border-radius:16px;padding:18px;color:#fff;box-shadow:0 18px 50px rgba(0,0,0,.7)";
@@ -2673,13 +2674,13 @@ function webApprove(summary){
   var step=1,done=false;
   function render(){
    if(step===1){
-    h.textContent="Step 1 of 2 — Approve transaction";
-    sub.textContent="Built-in web wallet · KAT TESTNET. Approving signs nothing yet.";
+    h.textContent=opts.title?opts.title+" — Approve":"Step 1 of 2 — Approve transaction";
+    sub.textContent=opts.approveSub||"Built-in web wallet · KAT TESTNET. Approving signs nothing yet.";
     primary.textContent="Approve";
     secondary.textContent="Reject";
    }else{
-    h.textContent="Step 2 of 2 — Signature request";
-    sub.textContent="Sign with your built-in web wallet key in this browser. Nothing is broadcast until the signature succeeds.";
+    h.textContent=opts.title?opts.title+" — Sign":"Step 2 of 2 — Signature request";
+    sub.textContent=opts.signSub||"Sign with your built-in web wallet key in this browser. Nothing is broadcast until the signature succeeds.";
     primary.textContent="Sign";
     secondary.textContent="Back";
    }
@@ -2724,8 +2725,34 @@ async function requestSign(packet){
    return signWebRuneSend(packet,webSigner);}
   if(packet&&packet.version===2&&packet.forge){
    var f=packet.forge;
-   var summary="Approve FORGE "+f.action+(f.phase?" "+f.phase:"")+" on KAT TESTNET?\\nFee: "+packet.feeSat+" sat · From: "+account+(f.name?"\\nRune: "+f.name:"")+(f.payloadBytes?"\\nPayload: "+f.payloadBytes+" bytes":"")+(f.metadataBytes?"\\nTag-5 rune-logo declaration for "+(f.logoRune||"rune"):"")+(f.logoRune&&!f.metadataBytes?"\\nRune-logo inscription for "+f.logoRune:"")+"\\nTestnet coins have no value.";
-   if(!(await webApprove(summary)))throw new Error("USER_REJECTED");
+   /* Domain-website publish clarity (DeWayn 2026-12-25): the two
+      FORGE prompts must never read as a repeated charge. Commit
+      pays 8 KAT + size + network and reserves; Reveal pays tiny
+      network only and publishes the actual bytes. UX text only —
+      packet, fees, recipient and payload are untouched. */
+   var domSite=f.action==="inscribe"&&f.extraServiceFeeSat===800000000;
+   var domName=domSite?String(f.name||"").replace(/^Publish /,"").replace(/^Claim /,"domain claim + website: "):"";
+   var katFmt=function(sat){return (sat/100000000).toFixed(8).replace(/0+$/,"").replace(/\.$/,"");};
+   var summary,approveOpts=null;
+   if(domSite&&f.phase==="commit"){
+    var sizeSat=(f.serviceFeeSat||0)-800000000;
+    summary="You are publishing a website: Domain website: "+domName+" on KAT TESTNET.\\n\\nTHIS IS PROMPT 1 OF 2 — COMMIT (approve, then sign).\\nWhat it does: reserves your website inscription. The website bytes are NOT live yet.\\nYou pay NOW: 8 KAT domain site fee + "+katFmt(sizeSat)+" KAT inscription size (0.05 KAT/KB, payload "+(f.payloadBytes||0).toLocaleString()+" bytes) + "+packet.feeSat+" sat commit network fee.\\nFee recipient: "+(f.serviceFeeRecipient||"FORGE fee address")+"\\nFrom: "+account+"\\n\\nWhat happens next: wait ~1 block for Commit to confirm, then PROMPT 2 OF 2 — REVEAL appears automatically in this same flow. Reveal is a tiny network fee ONLY — it is NOT a second 8 KAT or size charge.\\nKeep this page open. Do NOT press Publish again.\\nTestnet coins have no value.";
+    approveOpts={title:"Wallet prompt 1 of 2 — Commit: reserve website",
+     approveSub:"KAT TESTNET · Commit pays 8 KAT + size + network and reserves the inscription. Approving signs nothing yet.",
+     signSub:"Sign the Commit with your built-in web wallet key. Then wait ~1 block — Prompt 2 (Reveal, tiny network fee only) follows automatically. Keep this page open."};
+   }else if(domSite&&f.phase==="reveal"){
+    summary="You are publishing a website: Domain website: "+domName+" on KAT TESTNET.\\n\\nTHIS IS PROMPT 2 OF 2 — REVEAL (approve, then sign).\\nWhat it does: publishes the actual website bytes on-chain.\\nYou pay NOW: network fee ONLY — "+packet.feeSat+" sat ("+katFmt(packet.feeSat)+" KAT).\\nNOT a duplicate charge: the 8 KAT domain site fee and inscription size fee were already paid in Prompt 1 (Commit). They are NOT charged again here.\\nPayload: "+(f.payloadBytes||0).toLocaleString()+" bytes · From: "+account+"\\n\\nWhat happens next: after you sign, the Reveal broadcasts; wait ~1 block for it to confirm, then the website is live and the indexer registers it.\\nKeep this page open until it says Website live. Do NOT press Publish again.\\nTestnet coins have no value.";
+    approveOpts={title:"Wallet prompt 2 of 2 — Reveal website",
+     approveSub:"KAT TESTNET · Reveal pays tiny network fee only — no second 8 KAT/size charge. Approving signs nothing yet.",
+     signSub:"Sign the Reveal with your built-in web wallet key. This publishes the actual website bytes; wait ~1 block, then Website live. Keep this page open."};
+   }else{
+    var itemLabel=f.action==="etch"?"Rune":(f.logoRune?"Rune-logo inscription":"Item");
+    summary="Approve FORGE "+f.action+(f.phase?" "+f.phase:"")+" on KAT TESTNET?\\nFee: "+packet.feeSat+" sat · From: "+account+(f.name?"\\n"+itemLabel+": "+f.name:"")+(f.payloadBytes?"\\nPayload: "+f.payloadBytes+" bytes":"")+(f.metadataBytes?"\\nTag-5 rune-logo declaration for "+(f.logoRune||"rune"):"")+(f.logoRune&&!f.metadataBytes?"\\nRune-logo inscription for "+f.logoRune:"")+"\\nTestnet coins have no value.";
+    if(f.action==="inscribe"&&(f.phase==="commit"||f.phase==="reveal"))
+     approveOpts={title:f.phase==="commit"?"Wallet prompt 1 of 2 — Commit: reserve inscription":"Wallet prompt 2 of 2 — Reveal inscription",
+      approveSub:f.phase==="commit"?"KAT TESTNET · Commit pays inscription size + network and reserves it. Reveal (tiny network fee only) follows after ~1 block. Approving signs nothing yet.":"KAT TESTNET · Reveal pays tiny network fee only — size fee was already paid in Commit, not charged again. Approving signs nothing yet."};
+   }
+   if(!(await webApprove(summary,approveOpts)))throw new Error("USER_REJECTED");
    return signWebForge(packet,webSigner);}
   throw new Error("WEB_WALLET_BAD_PACKET");}
  if(mode==="desktop")throw new Error("SEND_IN_DESKTOP_APP");
@@ -4172,6 +4199,77 @@ function b64(bytes){var s="";for(var i=0;i<bytes.length;i+=32768)
 s+=String.fromCharCode.apply(null,bytes.subarray(i,i+32768));return btoa(s);}
 function getJson(url){return fetch(url,{signal:AbortSignal.timeout(10000),credentials:"omit",cache:"no-store",referrerPolicy:"no-referrer"})
 .then(function(r){return r.json().catch(function(){return null;}).then(function(d){return{status:r.status,data:d};});});}
+/* Funded-commit recovery (DeWayn 2026-12-25): once a commit is
+   broadcast, the session is saved locally (payload + commit
+   outpoint only, NO keys) so refresh/retry can only REVEAL —
+   never pay the domain/size fee again. Cleared on reveal confirm
+   or explicit abandon. */
+var RECOVERY_KEY="kat_forge_recovery_v1";
+function saveRecovery(){try{if(!pending||!pending.commit||!pending.payloadBytes)return;
+localStorage.setItem(RECOVERY_KEY,JSON.stringify({v:1,kind:pending.kind,
+contentType:pending.contentType,title:pending.title,
+payloadBase64:b64(pending.payloadBytes),payloadSha256:pending.payloadSha256,
+extraServiceFeeSat:pending.extraServiceFeeSat||0,
+metadataBase64:pending.metadataBytes?b64(pending.metadataBytes):null,
+metadataSha256:pending.metadataSha256||null,
+commit:pending.commit,ts:Date.now()}));}catch(e){}}
+function clearRecovery(){try{localStorage.removeItem(RECOVERY_KEY);}catch(e){}}
+function readRecovery(){try{var r=JSON.parse(localStorage.getItem(RECOVERY_KEY)||"null");
+if(!r||r.v!==1||!r.commit||!/^[0-9a-f]{64}$/.test(r.commit.txid||"")
+||!isTkat(r.commit.address||"")||!(r.commit.amountSat>=330))return null;
+return r;}catch(e){return null;}}
+function unb64(t){var bin=atob(t||""),out=new Uint8Array(bin.length);
+for(var i=0;i<bin.length;i++)out[i]=bin.charCodeAt(i);return out;}
+function restoreRecovery(){if(pending&&pending.commit)return pending;
+var r=readRecovery();if(!r)return null;
+try{var bytes=unb64(r.payloadBase64);
+if(!bytes.length||bytes.length>CAP)return null;
+pending={kind:r.kind||"inscribe-text",contentType:r.contentType||"application/json",
+payloadBytes:bytes,payloadSha256:r.payloadSha256,params:null,
+title:r.title||"inscription",metadataBytes:r.metadataBase64?unb64(r.metadataBase64):null,
+metadataSha256:r.metadataSha256,extraServiceFeeSat:r.extraServiceFeeSat||0,
+logoOf:null,logoQueue:null,logoRole:null,commit:r.commit};
+setStage("RECOVERY_COMMIT_FUNDED",
+["RETRY REVEAL ONLY — a funded commit already exists for "+pending.title,
+"Commit: "+r.commit.txid+":"+r.commit.vout+" · "+r.commit.amountSat+" sat reserve",
+"Domain/size fees were already paid in that commit. Reveal pays tiny network fee only.",
+"Do NOT publish/prepare again (double charge). Use RETRY REVEAL, or explicitly abandon the funded commit."]);
+showSignButton();return pending;}catch(e){return null;}}
+function recoveryInfo(){var p=(pending&&pending.commit)?pending:restoreRecovery();
+if(!p||!p.commit)return null;
+return{title:p.title,commit:p.commit,extraServiceFeeSat:p.extraServiceFeeSat||0,
+payloadBytes:p.payloadBytes?p.payloadBytes.length:0};}
+function abandonRecovery(){var info=recoveryInfo();clearRecovery();
+if(pending&&pending.commit)pending=null;
+setStage("RECOVERY_ABANDONED",
+["Funded-commit recovery abandoned by you"+(info?" for "+info.title:"")+".",
+info?"Commit "+info.commit.txid+" reserve ("+info.commit.amountSat+" sat) stays at the commit address; fees already paid are NOT refunded and the website/inscription will not publish from this record.":"Nothing was abandoned.",
+"A fresh publish will pay the full fee again."]);
+showSignButton();return info;}
+function adoptCommit(commit){if(!pending||pending.commit||!commit
+||!/^[0-9a-f]{64}$/.test(commit.txid||"")||!isTkat(commit.address||"")
+||!(commit.amountSat>=330)||!Number.isInteger(commit.vout))
+throw fail("ADOPT_COMMIT_INVALID","funded commit record failed validation — nothing adopted, nothing signed");
+pending.commit={txid:commit.txid,vout:commit.vout,amountSat:commit.amountSat,
+address:commit.address,feeRate:commit.feeRate||1,
+feeRecipient:commit.feeRecipient||ETCH_FEE_ADDR};
+saveRecovery();showSignButton();return pending.commit;}
+/* Named failure reasons: a bare FORGE_FAILED hid the real cause
+   (2026-12-25: Caddy 64KB body limit -> 413 without CORS ->
+   browser fetch TypeError). Always surface phase + original text. */
+function classifyForgeError(e,phase){
+var msg=String((e&&e.message)||e||"unknown error").slice(0,240);
+var code=(e&&e.code)||(/^[A-Z][A-Z0-9_]{2,60}$/.test(msg)?msg:null);
+var detail=(e&&e.detail)||"";
+if(!code){
+if(/USER_REJECTED|rejected|denied|cancel/i.test(msg))code="SIGN_REJECTED_BY_USER";
+else if(e&&e.name==="AbortError"||/timed? ?out|abort/i.test(msg))
+code=(phase?phase.toUpperCase()+"_":"")+"GATEWAY_TIMEOUT";
+else if(/failed to fetch|network|load failed|fetch/i.test(msg))
+code=(phase?phase.toUpperCase()+"_":"")+"BROADCAST_UNREACHABLE";
+else code=(phase?phase.toUpperCase()+"_":"")+"FORGE_ERROR";
+detail=msg+(phase==="reveal"?" — reveal broadcast may not have reached the gateway (large reveal txs need the gateway body limit above the tx size). Commit stays funded; RETRY REVEAL ONLY, no new domain/size charge.":"");}
+return{code:code,detail:detail};}
 function cleanContentType(ct){var base=String(ct||"").split(";")[0].trim().toLowerCase();
 return /^[\\w.+-]+\\/[\\w.+-]+$/.test(base)&&base.length<=64?base:"application/octet-stream";}
 function cleanName(t){var s=String(t||"").replace(/[^\\x20-\\x7e]/g,"").replace(/[<>"'\`\\\\]/g,"").trim().slice(0,64);
@@ -4319,6 +4417,9 @@ var wit=1+65+(sl<253?1:sl<=65535?3:5)+sl+34;
 var stripped=4+1+41+1+(change?2:1)*43+4;
 return Math.ceil((stripped*4+2+wit)/4);}
 function prepare(spec){
+var funded=recoveryInfo();
+if(funded)return Promise.reject(fail("COMMIT_ALREADY_FUNDED_REVEAL_PENDING",
+"a funded commit already exists for "+funded.title+" ("+funded.commit.txid+"). Fresh prepare/publish is blocked to prevent a double charge — RETRY REVEAL ONLY (tiny network fee), or explicitly abandon the funded commit first."));
 if(!spec||["inscribe-text","inscribe-file","audio-svg","rune-etch","rune-mint"].indexOf(spec.kind)<0)
 return Promise.reject(fail("FORGE_KIND_UNSUPPORTED","etch/mint/inscribe only; nothing prepared"));
 if(spec.kind==="rune-etch"||spec.kind==="rune-mint"){
@@ -4399,7 +4500,7 @@ if(!btn){btn=document.createElement("button");btn.id="fg-sign-btn";btn.type="but
 btn.className="fg-next";btn.addEventListener("click",function(){signAndBroadcast();});
 el.parentNode.insertBefore(btn,el.nextSibling);}
 btn.textContent=pending&&pending.commit
-?"Request reveal signature — KAT testnet (tkat1p only)"
+?"RETRY REVEAL ONLY — tiny network fee, no new domain/size charge" 
 :"Request wallet signature — KAT testnet (tkat1p only)";btn.hidden=false;}
 var feeSel={tier:"economy",custom:1};
 function renderLiveTiers(note){try{FORGE_FEE_TIERS.forEach(function(t){
@@ -4682,11 +4783,12 @@ setStage("LOGO_INSCRIBED_LINK_PENDING",
 "Rune: "+logoOf.rune,"Logo inscription ID: "+inscriptionId,
 "Check the Runes tab once the gateway answers."]);
 return state;});}
-function signAndBroadcast(opts){opts=opts||{};var broadcastTxid=null;
+function signAndBroadcast(opts){opts=opts||{};var broadcastTxid=null,forgePhase=null;
 if(opts.feeTier!==undefined||opts.customSatPerVb!==undefined)
 setFeeTier(opts.feeTier||feeSel.tier,opts.customSatPerVb);
-function stageErr(e){var code=(e&&e.code)||(e&&/^[A-Z][A-Z0-9_]{2,60}$/.test(e.message||"")?e.message:"FORGE_FAILED");
-setStage(code,[code+(e&&e.detail?" — "+e.detail:""),
+function stageErr(e){var cls=classifyForgeError(e,forgePhase),code=cls.code;
+if(pending&&pending.commit)saveRecovery();
+setStage(code,[code+(cls.detail?" — "+cls.detail:""),
 broadcastTxid?"Txid: "+broadcastTxid:"Nothing was broadcast.",
 pending&&pending.commit&&code!=="INSCRIBED_CONFIRMED"
 ?"Commit is funded ("+pending.commit.txid+":"+pending.commit.vout+"); reveal can be retried from this page — not inscribed yet.":"",
@@ -4718,7 +4820,7 @@ var gw=gateway();
 if(!gw)return Promise.resolve(stageErr(fail("GATEWAY_UNAVAILABLE",
 "no testnet gateway configured — not signing a tx that cannot broadcast")));
 setStage("VERIFYING_GATEWAY",["Verifying testnet gateway identity before signing…"]);
-function revealFlow(){
+function revealFlow(){forgePhase="reveal";
 var packet=buildRevealPacket(account,Date.now());
 setStage("WALLET_APPROVAL_PENDING",
 ["REVEAL SIGNING REQUEST — approve in the wallet only",
@@ -4735,7 +4837,7 @@ throw fail("WALLET_BAD_SIGNED_TX","reveal commit address does not match funded c
 return broadcast(gw,r,"reveal").then(function(txid){
 broadcastTxid=txid;
 return poll(txid,opts.poll,"reveal").then(function(res){
-if(res.confirmed){pending.reveal={txid:txid,inscriptionId:r.inscriptionId};
+if(res.confirmed){clearRecovery();pending.reveal={txid:txid,inscriptionId:r.inscriptionId};
 if(pending.logoOf){var logoOf=pending.logoOf,queue=pending.logoQueue||[];
 if(queue.length){var job=queue[0];
 if(job.declFor)job={role:job.role,kind:"inscribe-text",
@@ -4860,6 +4962,7 @@ return revealFlow();});}
 return getJson(gw+"/address/"+encodeURIComponent(account)).then(function(res){
 if(res.status!==200||!res.data||!Array.isArray(res.data.utxos))
 throw fail("UTXO_LOOKUP_FAILED","gateway returned no UTXO list — nothing signed");
+forgePhase="commit";
 var packet=buildCommitPacket(account,res.data.utxos,feeRate,Date.now(),st.forgeFeeRecipient||ETCH_FEE_ADDR);
 setStage("WALLET_APPROVAL_PENDING",
 ["COMMIT SIGNING REQUEST — approve in the wallet only",
@@ -4876,6 +4979,7 @@ return broadcast(gw,r,"commit").then(function(txid){
 broadcastTxid=txid;
 pending.commit={txid:txid,vout:r.commitVout,amountSat:r.commitAmountSat,
 address:r.commitAddress,feeRate:feeRate,feeRecipient:packet.forge.serviceFeeRecipient};
+saveRecovery();
 return poll(txid,opts.poll,"commit").then(function(res){
 if(!res.confirmed){
 setStage("COMMIT_UNCONFIRMED_REVEAL_PENDING",
@@ -4994,7 +5098,8 @@ specP.then(prepare).catch(function(err){
 setStage(err&&err.code?err.code:"PREPARE_FAILED",
 [(err&&err.code?err.code:"PREPARE_FAILED")+(err&&err.detail?" — "+err.detail:""),
 "Nothing was signed or broadcast."]);});},true);
-window.__katForge={prepare:prepare,signAndBroadcast:signAndBroadcast,
+restoreRecovery();
+window.__katForge={prepare:prepare,signAndBroadcast:signAndBroadcast,recovery:recoveryInfo,abandonRecovery:abandonRecovery,adoptCommit:adoptCommit,classifyError:classifyForgeError,
 buildPacket:function(a,u,f,r){return buildCommitPacket(a,u,f,Date.now(),r);},
 buildCommitPacket:function(a,u,f,r){return buildCommitPacket(a,u,f,Date.now(),r);},
 buildRevealPacket:function(a){return buildRevealPacket(a,Date.now());},
@@ -6284,7 +6389,7 @@ const domainsCss = `.kd-row{display:flex;gap:8px;flex-wrap:wrap;align-items:cent
 .kd-publishbar button{flex:1 1 180px;min-height:48px;font-size:16px}
 .kd-publish-status{font-size:13px}.kd-site-meta{margin:4px 0;font-size:13px}
 .kd-pill{display:flex;align-items:center;gap:6px;background:#2a1a05;border:1px solid #b97a12;color:#ffd27a;border-radius:999px;padding:5px 8px 5px 12px;font-weight:750}
-.kd-pill span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.kd-pill span{flex:1;min-width:0;overflow-wrap:anywhere;white-space:pre-wrap}.kd-checklist{border:1px solid #b97a12;border-radius:10px;padding:8px 10px;margin:8px 0;font-size:13px;line-height:1.45;background:#1a1002;white-space:pre-wrap;overflow-wrap:anywhere}
 .kd-ibtn{flex:0 0 auto;width:32px;height:32px;min-height:32px!important;border-radius:50%;padding:0}
 .kd-feetable{width:100%;border-collapse:collapse;font-size:14px}
 .kd-feetable td{padding:3px 4px;border-bottom:1px solid #351016}
@@ -6332,13 +6437,13 @@ body.kd-focus-mode .bottomnav button .ic{font-size:16px}
 .kd-publishbar button{flex:none;min-height:48px;font-size:15px;padding:6px 10px;white-space:normal;line-height:1.15}
 .kd-publish-status{grid-column:1/-1}
 .kd-pill{border-radius:12px;padding:6px 6px 6px 10px;font-size:13px;line-height:1.3}
-.kd-pill span{white-space:normal;overflow:hidden;text-overflow:clip;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.kd-pill span{white-space:pre-wrap;overflow:visible}
 .kd-modal{padding:10px}.kd-modalbox{padding:12px;max-height:84dvh}
 .kd-modalbox h3{font-size:17px;overflow-wrap:anywhere;line-height:1.25}
 .kd-feetable{font-size:13px}.kd-feetable td{padding:2px 4px}
 .kd-row button{min-height:40px}
 }`;
-const domainsHtml = `<section class="panel" role="tabpanel" id="panel-domains" aria-labelledby="tab-domains" hidden><h2 style="margin:0">.kat Domains</h2><div class="kd-subtabs" role="tablist" aria-label=".kat Domains sections"><button type="button" class="btn kd-subtab" role="tab" data-kd-sub="claim" aria-selected="true">Claim</button><button type="button" class="btn kd-subtab" role="tab" data-kd-sub="mine" aria-selected="false">My Domains</button><button type="button" class="btn kd-subtab" role="tab" data-kd-sub="indexer" aria-selected="false">Indexer</button><button type="button" class="btn kd-subtab" role="tab" data-kd-sub="all" aria-selected="false">All Claimed</button></div><div id="kd-detail" hidden></div><div data-kd-panel="claim"><p class="fg-help" style="margin:4px 0">Claim <b>yourname.kat</b> · testnet, no value · first confirmed claim wins.</p><details class="kd-info"><summary>ⓘ How .kat claims and website fees work</summary><div>A claim is a tiny inscription: the first confirmed claim inscription wins, and the owner is whoever currently owns that inscription (send the inscription, send the name). Reserved names are blocked. Attach a single-file website (HTML/CSS/JS or standalone SVG, max 65,000 bytes total claim) and resolving the name renders it sandboxed. Price: inscription fee only — FORGE 0.05 KAT/KB + network. With a website: domain site fee 8 KAT + inscription size fee 0.05 KAT/KB + network, to the existing FORGE fee address. Name-only claim: inscription fee only. Testnet, no value. DeWayn's domain pricing is still open.</div></details><div class="kd-row"><input id="kd-name" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="yourname or yourname.kat" aria-label=".kat domain name"><button type="button" class="btn hot" id="kd-check">Check / Resolve</button></div><div class="kd-row"><input id="kd-url" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="Optional website URL record (https, saved with the claim)" aria-label="Optional URL record"></div><div class="kd-wizard" id="kd-publish-wizard"><details class="kd-acc" data-kd-step="1" open><summary>Step 1 — Choose your single-file website</summary><div class="kd-accbody"><div class="kd-drop" id="kd-drop" tabindex="0" role="button" aria-label="Drop a single-file website">Drop your single-file website here (.html / .svg, HTML+CSS+JS in one file, max 65,000 bytes) — or tap to pick a file</div><input type="file" id="kd-site-file" accept=".html,.htm,.svg,text/html,image/svg+xml" hidden><textarea class="kd-code" id="kd-site-code" placeholder="…or paste single-file HTML / SVG code here (optional for a name-only claim; required to publish a website)" aria-label="Paste single-file website code" spellcheck="false"></textarea><div class="kd-row"><button type="button" class="btn" id="kd-site-clear">Clear website</button><button type="button" class="btn" id="kd-save-draft">Save draft on this device</button><button type="button" class="btn" id="kd-restore-draft">Restore saved draft</button></div><div class="out kd-site-meta" id="kd-site-meta" aria-live="polite">No website attached — name-only claim.</div></details><details class="kd-acc" data-kd-step="2"><summary>Step 2 — Preview exact size</summary><div class="kd-accbody"><div class="kd-row kd-preview-controls"><button type="button" class="btn" id="kd-view-desktop" data-kd-preview-mode="desktop" aria-pressed="true">Desktop</button><button type="button" class="btn" id="kd-view-mobile" data-kd-preview-mode="mobile" aria-pressed="false">Mobile</button><button type="button" class="btn" data-kd-preview-zoom="fit" aria-pressed="true">Fit</button><button type="button" class="btn" data-kd-preview-zoom="100" aria-pressed="false">100%</button></div><div class="kd-preview-meta" id="kd-preview-meta">Desktop 1280×800 · Fit · exact bytes, never stretched ⓘ in Step 3</div><div id="kd-site-preview"></div><div class="kd-row"><button type="button" class="btn hot" data-kd-gostep="3">Looks good → Fee &amp; publish</button></div></div></details><details class="kd-acc" data-kd-step="3"><summary>Step 3 — Fee, permanence, publish</summary><div class="kd-accbody"><details class="kd-info"><summary>ⓘ Permanent on-chain — this version can't be edited/deleted</summary><div>ON-CHAIN PERMANENT — make it look good. A published website version cannot be edited or deleted; publish a new version inscription to update, the old version stays in history forever. Preview desktop + mobile before approve/sign.</div></details><div class="kd-row"><label>Version <input class="kd-ver" id="kd-site-version" type="number" min="1" max="1000000" step="1" value="1" aria-label="Website version"></label></div><div class="out kd-site-meta" id="kd-publish-fee" aria-live="polite">Attach a file for the exact fee table.</div></div></details><div class="kd-publishbar"><button type="button" class="btn hot" id="kd-site-update">PUBLISH WEBSITE</button><button type="button" class="btn" id="kd-save-draft-bar">Save draft</button><div class="kd-publish-status" id="kd-publish-status" aria-live="polite">Choose a file → preview → PUBLISH. Every press explains the next step.</div></div></div><div id="kd-resolve-site"></div><div class="out" id="kd-out" aria-live="polite">Enter a name (3-32 chars, lowercase a-z 0-9 -, no leading/trailing/double hyphen) to check availability or resolve its owner and records. UNKNOWN until the gateway answers.</div><div class="kd-row"><button type="button" class="btn hot" id="kd-claim">Click to claim</button></div></div><div data-kd-panel="mine" hidden><h3>My Domains</h3><div class="kd-list" id="kd-mine"><div class="fg-help">Connect a tkat1p wallet, then My Domains loads from the gateway.</div></div></div><div data-kd-panel="indexer" hidden><h3 style="margin:4px 0">.kat Indexer</h3><p class="fg-help" style="margin:2px 0">Tap a card for detail/share. Websites render sandboxed (scripts only). Hide any domain locally.</p><div class="kd-filters"><input id="kd-idx-search" type="search" placeholder="Search name or owner…" aria-label="Search .kat indexer"><button type="button" class="btn kd-idx-filter" data-kd-filter="all" aria-pressed="true">All</button><button type="button" class="btn kd-idx-filter" data-kd-filter="websites" aria-pressed="false">Websites</button><button type="button" class="btn kd-idx-filter" data-kd-filter="nosite" aria-pressed="false">No website</button><select id="kd-idx-sort" aria-label="Sort indexer"><option value="newest">Newest first</option><option value="name">Name A–Z</option><option value="oldest">Oldest first</option></select><button type="button" class="btn" id="kd-idx-refresh">Refresh</button></div><div class="out" id="kd-idx-status" aria-live="polite">UNKNOWN — indexer not loaded yet.</div><div class="kd-grid" id="kd-idx-grid"></div><div class="kd-row"><button type="button" class="btn" id="kd-idx-more" hidden>Show more</button><button type="button" class="btn" id="kd-idx-unhide" hidden>Unhide all hidden</button></div></div><div data-kd-panel="all" hidden><h3>Claimed .kat domains (live testnet indexer)</h3><div class="kd-list" id="kd-list"><div class="fg-help">UNKNOWN — not loaded yet.</div></div></div><div class="kd-modal" id="kd-modal" role="dialog" aria-modal="true" aria-labelledby="kd-modal-title" hidden><div class="kd-modalbox"><button type="button" class="btn kd-modalx" id="kd-modal-x" aria-label="Close">✕</button><h3 id="kd-modal-title">Info</h3><div class="kd-mtext" id="kd-modal-text"></div></div></div><div class="kd-viewer" id="kd-viewer" role="dialog" aria-modal="true" aria-label=".kat website viewer" hidden><div class="kd-vbar"><b id="kd-v-name">.kat</b><button type="button" class="btn" id="kd-v-copy">Copy Open Website link</button><button type="button" class="btn" id="kd-v-qr-btn">QR</button><button type="button" class="btn" id="kd-v-detail">Open detail</button><button type="button" class="btn" id="kd-v-full">Fullscreen</button><button type="button" class="btn" id="kd-v-hide">Hide domain</button><button type="button" class="btn hot" id="kd-v-close">✕ Close</button></div><div class="kd-vwarn" id="kd-v-warn"></div><div class="kd-qr" id="kd-v-qr" hidden></div><div id="kd-v-body" style="flex:1;display:flex;flex-direction:column;min-height:0"></div></div></section>`;
+const domainsHtml = `<section class="panel" role="tabpanel" id="panel-domains" aria-labelledby="tab-domains" hidden><h2 style="margin:0">.kat Domains</h2><div class="kd-subtabs" role="tablist" aria-label=".kat Domains sections"><button type="button" class="btn kd-subtab" role="tab" data-kd-sub="claim" aria-selected="true">Claim</button><button type="button" class="btn kd-subtab" role="tab" data-kd-sub="mine" aria-selected="false">My Domains</button><button type="button" class="btn kd-subtab" role="tab" data-kd-sub="indexer" aria-selected="false">Indexer</button><button type="button" class="btn kd-subtab" role="tab" data-kd-sub="all" aria-selected="false">All Claimed</button></div><div id="kd-detail" hidden></div><div data-kd-panel="claim"><p class="fg-help" style="margin:4px 0">Claim <b>yourname.kat</b> · testnet, no value · first confirmed claim wins.</p><details class="kd-info"><summary>ⓘ How .kat claims and website fees work</summary><div>A claim is a tiny inscription: the first confirmed claim inscription wins, and the owner is whoever currently owns that inscription (send the inscription, send the name). Reserved names are blocked. Attach a single-file website (HTML/CSS/JS or standalone SVG, max 65,000 bytes total claim) and resolving the name renders it sandboxed. Price: inscription fee only — FORGE 0.05 KAT/KB + network. With a website: domain site fee 8 KAT + inscription size fee 0.05 KAT/KB + network, to the existing FORGE fee address. Name-only claim: inscription fee only. Testnet, no value. DeWayn's domain pricing is still open.</div></details><div class="kd-row"><input id="kd-name" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="yourname or yourname.kat" aria-label=".kat domain name"><button type="button" class="btn hot" id="kd-check">Check / Resolve</button></div><div class="kd-row"><input id="kd-url" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="Optional website URL record (https, saved with the claim)" aria-label="Optional URL record"></div><div class="kd-wizard" id="kd-publish-wizard"><details class="kd-acc" data-kd-step="1" open><summary>Step 1 — Choose your single-file website</summary><div class="kd-accbody"><div class="kd-drop" id="kd-drop" tabindex="0" role="button" aria-label="Drop a single-file website">Drop your single-file website here (.html / .svg, HTML+CSS+JS in one file, max 65,000 bytes) — or tap to pick a file</div><input type="file" id="kd-site-file" accept=".html,.htm,.svg,text/html,image/svg+xml" hidden><textarea class="kd-code" id="kd-site-code" placeholder="…or paste single-file HTML / SVG code here (optional for a name-only claim; required to publish a website)" aria-label="Paste single-file website code" spellcheck="false"></textarea><div class="kd-row"><button type="button" class="btn" id="kd-site-clear">Clear website</button><button type="button" class="btn" id="kd-save-draft">Save draft on this device</button><button type="button" class="btn" id="kd-restore-draft">Restore saved draft</button></div><div class="out kd-site-meta" id="kd-site-meta" aria-live="polite">No website attached — name-only claim.</div></details><details class="kd-acc" data-kd-step="2"><summary>Step 2 — Preview exact size</summary><div class="kd-accbody"><div class="kd-row kd-preview-controls"><button type="button" class="btn" id="kd-view-desktop" data-kd-preview-mode="desktop" aria-pressed="true">Desktop</button><button type="button" class="btn" id="kd-view-mobile" data-kd-preview-mode="mobile" aria-pressed="false">Mobile</button><button type="button" class="btn" data-kd-preview-zoom="fit" aria-pressed="true">Fit</button><button type="button" class="btn" data-kd-preview-zoom="100" aria-pressed="false">100%</button></div><div class="kd-preview-meta" id="kd-preview-meta">Desktop 1280×800 · Fit · exact bytes, never stretched ⓘ in Step 3</div><div id="kd-site-preview"></div><div class="kd-row"><button type="button" class="btn hot" data-kd-gostep="3">Looks good → Fee &amp; publish</button></div></div></details><details class="kd-acc" data-kd-step="3"><summary>Step 3 — Fee, permanence, publish</summary><div class="kd-accbody"><details class="kd-info"><summary>ⓘ Permanent on-chain — this version can't be edited/deleted</summary><div>ON-CHAIN PERMANENT — make it look good. A published website version cannot be edited or deleted; publish a new version inscription to update, the old version stays in history forever. Preview desktop + mobile before approve/sign.</div></details><div class="kd-row"><label>Version <input class="kd-ver" id="kd-site-version" type="number" min="1" max="1000000" step="1" value="1" aria-label="Website version"></label></div><div class="out kd-site-meta" id="kd-publish-fee" aria-live="polite">Attach a file for the exact fee table.</div></div></details><div class="kd-publishbar"><button type="button" class="btn hot" id="kd-site-update">PUBLISH WEBSITE</button><button type="button" class="btn" id="kd-save-draft-bar">Save draft</button><button type="button" class="btn" id="kd-abandon-commit" hidden>Abandon funded commit</button><div class="kd-publish-status" id="kd-publish-status" aria-live="polite">Choose a file → preview → PUBLISH. Every press explains the next step.</div></div></div><div id="kd-resolve-site"></div><div class="out" id="kd-out" aria-live="polite">Enter a name (3-32 chars, lowercase a-z 0-9 -, no leading/trailing/double hyphen) to check availability or resolve its owner and records. UNKNOWN until the gateway answers.</div><div class="kd-row"><button type="button" class="btn hot" id="kd-claim">Click to claim</button></div></div><div data-kd-panel="mine" hidden><h3>My Domains</h3><div class="kd-list" id="kd-mine"><div class="fg-help">Connect a tkat1p wallet, then My Domains loads from the gateway.</div></div></div><div data-kd-panel="indexer" hidden><h3 style="margin:4px 0">.kat Indexer</h3><p class="fg-help" style="margin:2px 0">Tap a card for detail/share. Websites render sandboxed (scripts only). Hide any domain locally.</p><div class="kd-filters"><input id="kd-idx-search" type="search" placeholder="Search name or owner…" aria-label="Search .kat indexer"><button type="button" class="btn kd-idx-filter" data-kd-filter="all" aria-pressed="true">All</button><button type="button" class="btn kd-idx-filter" data-kd-filter="websites" aria-pressed="false">Websites</button><button type="button" class="btn kd-idx-filter" data-kd-filter="nosite" aria-pressed="false">No website</button><select id="kd-idx-sort" aria-label="Sort indexer"><option value="newest">Newest first</option><option value="name">Name A–Z</option><option value="oldest">Oldest first</option></select><button type="button" class="btn" id="kd-idx-refresh">Refresh</button></div><div class="out" id="kd-idx-status" aria-live="polite">UNKNOWN — indexer not loaded yet.</div><div class="kd-grid" id="kd-idx-grid"></div><div class="kd-row"><button type="button" class="btn" id="kd-idx-more" hidden>Show more</button><button type="button" class="btn" id="kd-idx-unhide" hidden>Unhide all hidden</button></div></div><div data-kd-panel="all" hidden><h3>Claimed .kat domains (live testnet indexer)</h3><div class="kd-list" id="kd-list"><div class="fg-help">UNKNOWN — not loaded yet.</div></div></div><div class="kd-modal" id="kd-modal" role="dialog" aria-modal="true" aria-labelledby="kd-modal-title" hidden><div class="kd-modalbox"><button type="button" class="btn kd-modalx" id="kd-modal-x" aria-label="Close">✕</button><h3 id="kd-modal-title">Info</h3><div class="kd-mtext" id="kd-modal-text"></div></div></div><div class="kd-viewer" id="kd-viewer" role="dialog" aria-modal="true" aria-label=".kat website viewer" hidden><div class="kd-vbar"><b id="kd-v-name">.kat</b><button type="button" class="btn" id="kd-v-copy">Copy Open Website link</button><button type="button" class="btn" id="kd-v-qr-btn">QR</button><button type="button" class="btn" id="kd-v-detail">Open detail</button><button type="button" class="btn" id="kd-v-full">Fullscreen</button><button type="button" class="btn" id="kd-v-hide">Hide domain</button><button type="button" class="btn hot" id="kd-v-close">✕ Close</button></div><div class="kd-vwarn" id="kd-v-warn"></div><div class="kd-qr" id="kd-v-qr" hidden></div><div id="kd-v-body" style="flex:1;display:flex;flex-direction:column;min-height:0"></div></div></section>`;
 const domainsJs = `(function(){"use strict";
 ${qrJs}
 window.__katQr=qrcode;
@@ -6425,7 +6530,26 @@ var sp=document.createElement("span");sp.textContent=short;sp.title=short;pill.a
 var b=document.createElement("button");b.type="button";b.className="btn kd-ibtn";b.textContent="ⓘ";b.setAttribute("aria-label","Details: "+short);
 b.addEventListener("click",function(){openInfo(short.split(" — ")[0],full);});pill.appendChild(b);el.appendChild(pill);}
 function shortStatus(t){if(t.indexOf("SITE_PARSER_NOT_DEPLOYED")===0)return "⚠ Parser not deployed — draft saved, no charge";
-var first=t.split("\\n")[0];return first.length>110?first.slice(0,107)+"…":first;}
+return t.split("\\n")[0];}
+/* Guided publish timeline: beginner always sees which of the two
+   wallet prompts they are on and that Reveal is not a re-charge. */
+function publishTimeline(stage,lines){
+var txt=(lines||[]).join("\\n"),cur=0;
+if(stage==="INSCRIBED_CONFIRMED")cur=4;
+else if(stage==="REVEAL_BROADCAST_UNCONFIRMED"||/BROADCAST reveal/.test(txt))cur=3;
+else if(stage==="COMMIT_CONFIRMED"||stage==="RECOVERY_COMMIT_FUNDED"||/REVEAL SIGNING REQUEST/.test(txt))cur=2;
+else if(stage==="COMMIT_UNCONFIRMED_REVEAL_PENDING"||/BROADCAST commit/.test(txt))cur=1;
+else if(stage==="WALLET_APPROVAL_PENDING"&&/REVEAL/.test(txt))cur=2;
+else if(stage==="WALLET_APPROVAL_PENDING")cur=0;
+else if(pendingRecovery())cur=2;
+var nodes=["Commit pending/confirmed","Reveal approval (Prompt 2 of 2)","Reveal pending/confirmed","Website live"];
+return nodes.map(function(n,i){return (i<cur?"✓ ":i===cur?"● ":"○ ")+n;}).join(" → ");}
+function pendingRecovery(){try{return window.__katForge&&window.__katForge.recovery?window.__katForge.recovery():null;}catch(e){return null;}}
+function publishChecklist(bytes){var f=feeBreakdown(bytes,true),fmt=function(x){return x.toFixed(5).replace(/0+$/,"").replace(/\.$/,"");};
+return "HOW PUBLISHING WORKS — 2 wallet prompts, one guided flow:\\n"
++"1) COMMIT (approve + sign): pays 8 KAT domain site + "+fmt(f.inscriptionFeeKat)+" KAT inscription size (0.05 KAT/KB) + commit network fee. Reserves your website inscription — not live yet. Wait ~1 block.\\n"
++"2) REVEAL (approve + sign): tiny network fee ONLY. Publishes the actual website bytes. NOT a duplicate domain/size charge.\\n"
++"Total estimate: "+fmt(f.subtotalKat)+" KAT + 2 small network fees (exact sat shown in each prompt). Keep this page open until Website live. Do NOT press Publish again.";}
 function publishSay(lines){var t=(Array.isArray(lines)?lines:[lines]).join("\\n");
 /* ONE status render (publish bar pill + ⓘ modal). Never mirror into kd-out/share: that was the duplicated paragraph wall. */
 ["kd-publish-status","kd-dpub-status"].forEach(function(id){statusPill($(id),shortStatus(t),t);});return t;}
@@ -6468,7 +6592,8 @@ var rec=document.createElement("div");rec.className="kd-recip";
 var rs=document.createElement("span");rs.textContent="Fee recipient "+truncAddr(f.recipient)+" · testnet, no value · checks before charge";rec.appendChild(rs);
 var ib=document.createElement("button");ib.type="button";ib.className="btn kd-ibtn";ib.textContent="ⓘ";ib.setAttribute("aria-label","Fee recipient details");
 ib.addEventListener("click",function(){openInfo("Fee recipient","Domain site fee: 8 KAT\\n"+feeLines(pb,true)+"\\nFile: "+site.name+" ("+site.bytes.toLocaleString()+" B); estimated inscription payload "+pb.toLocaleString()+" B.\\nON-CHAIN PERMANENT — this version cannot be edited/deleted. Parser/wallet/owner checks run before any charge or signing.");});
-rec.appendChild(ib);b.appendChild(rec);});}
+rec.appendChild(ib);b.appendChild(rec);
+var chk=document.createElement("div");chk.className="kd-checklist";chk.textContent=publishChecklist(pb);b.appendChild(chk);});}
 function payloadFor(full,account,url){var records={kat:account};
 if(url)records.url=url;
 if(site)records.site={contentType:site.contentType,data:site.data,version:site.version||1};
@@ -6592,18 +6717,75 @@ return get("/address/"+encodeURIComponent(a)+"/domains").then(function(res){
 renderList(el,res.status===200?arrOf(res.data):null,
 "No .kat domains owned by "+a+" yet.");});}
 function syncUpdateBtn(){var target=resolved||detailData,label="PUBLISH WEBSITE";
-if(busy)label="PUBLISHING… (press for status)";
+var rec=pendingRecovery();
+if(rec&&!busy)label="RETRY REVEAL ONLY — NO NEW 8 KAT/SIZE CHARGE";
+else if(busy)label="PUBLISHING… (press for status)";
 else if(target&&target.name)label="PUBLISH TO "+target.name.toUpperCase();
 else if(checked)label="CLAIM + PUBLISH TO "+checked.toUpperCase();
 ["kd-site-update","kd-dpub-publish"].forEach(function(id){var b=$(id);if(!b)return;b.disabled=false;b.textContent=label;});
+["kd-abandon-commit","kd-dpub-abandon"].forEach(function(id){var b=$(id);if(b)b.hidden=!rec;});
 var os=ownerState(target),line;
-if(!target||!target.owner)line="Owner: open/check a claimed domain (connected: "+(os.account?truncAddr(os.account):"none")+").";
+if(rec)line="⚠ FUNDED COMMIT PENDING REVEAL for "+rec.title+" — fresh publish is BLOCKED (double-charge guard). Press RETRY REVEAL ONLY (tiny network fee) or Abandon funded commit.";
+else if(!target||!target.owner)line="Owner: open/check a claimed domain (connected: "+(os.account?truncAddr(os.account):"none")+").";
 else if(os.state==="owner")line="✓ Owner check PASS — "+truncAddr(os.account);
 else if(os.state==="wrong")line="⚠ WRONG OWNER — connected "+truncAddr(os.account)+" ≠ owner "+truncAddr(os.owner)+". Switch wallet; nothing charged.";
 else line="⚠ WALLET NOT CONNECTED — owner "+truncAddr(os.owner)+". Connect/unlock it to publish.";
 ["kd-ownerline","kd-dpub-owner"].forEach(function(id){var el=$(id);if(el)el.textContent=line;});
 updatePublishFee();}
-function updateSite(){if(busy){publishSay("PUBLISH ALREADY WORKING — wait for the FORGE/wallet stage. Nothing new was sent.");return Promise.resolve();}
+
+function retryReveal(){var rec=pendingRecovery();
+if(!rec){publishSay("NO FUNDED COMMIT SESSION — nothing to retry. Choose a website and press PUBLISH WEBSITE.");syncUpdateBtn();return Promise.resolve();}
+if(busy){publishSay("REVEAL ALREADY WORKING — wait for the wallet prompt. Nothing new was sent.");return Promise.resolve();}
+busy=true;syncUpdateBtn();
+publishSay([publishTimeline("RECOVERY_COMMIT_FUNDED",[]),
+"RETRY REVEAL ONLY for "+rec.title+" — Wallet prompt 2 of 2 (approve, then sign). Tiny network fee only; NO new 8 KAT domain site or inscription size charge — already paid in the funded commit.",
+"Commit: "+rec.commit.txid+":"+rec.commit.vout+" · reserve "+rec.commit.amountSat+" sat",
+"Keep this page open until Website live. Do NOT press Publish again."]);
+var mirror=setInterval(function(){try{var fst=window.__katForge.state();
+if(fst&&fst.lines)publishSay([publishTimeline(fst.stage,fst.lines)+" · "+fst.stage,
+"Publishing "+rec.title+" — stage "+fst.stage].concat(fst.lines));}catch(e){}},1200);
+return window.__katForge.signAndBroadcast().then(function(fst){
+clearInterval(mirror);busy=false;syncUpdateBtn();
+var stage=fst&&fst.stage?fst.stage:"UNKNOWN",lines=(fst&&fst.lines)||[];
+publishSay([publishTimeline(stage,lines)+" · "+stage].concat(lines).concat(
+stage==="INSCRIBED_CONFIRMED"?["✓ Website live — indexer verify: refreshing from the gateway now."]
+:["Reveal not confirmed yet — the button stays RETRY REVEAL ONLY. Do NOT publish again (double charge)."]));
+if(stage==="INSCRIBED_CONFIRMED"){clearDraft();
+setTimeout(function(){check();mine();listAll();if(idxData)loadIndexer();},1500);}
+return fst;},function(e){clearInterval(mirror);busy=false;syncUpdateBtn();
+publishSay([publishTimeline("RECOVERY_COMMIT_FUNDED",[]),
+"REVEAL RETRY FAILED: "+((e&&e.code)||(e&&e.message)||"UNKNOWN")+" — commit stays funded; press RETRY REVEAL ONLY again. No new domain/size charge."]);});}
+function abandonFundedCommit(){var rec=pendingRecovery();if(!rec){syncUpdateBtn();return;}
+if(!window.confirm("Abandon the funded commit for "+rec.title+"?\nCommit: "+rec.commit.txid+"\nWARNING: the 8 KAT domain site fee + inscription size fee already paid are NOT refunded, the "+rec.commit.amountSat+" sat reserve stays at the commit address, and the website will NOT publish from this recovery record. A fresh publish pays the full fee again.\nOnly abandon if you accept losing that commit. Continue?")){
+publishSay("Abandon cancelled — funded commit kept. Press RETRY REVEAL ONLY to finish publishing; no new domain/size charge.");return;}
+window.__katForge.abandonRecovery();syncUpdateBtn();
+publishSay("Funded commit abandoned by you for "+rec.title+". Fees already paid are not refunded; reserve stays at the commit address. Fresh publish is unblocked and will pay the full 8 KAT + size + network again.");}
+/* Reconstruct a funded commit after refresh/old page: exact fee
+   output (8 KAT + 5000*payloadBytes to FORGE recipient) + unspent
+   commit reserve output 0 + change to owner + owner input. Match
+   is exact-amount, so adopting it can only reveal the same payload. */
+function scanFundedCommit(d,bytes){var feeSat=800000000+5000*bytes;
+return get("/address/"+encodeURIComponent(d.owner)).then(function(res){
+var act=res.data&&res.data.activity;if(!Array.isArray(act))return null;
+var txids=act.slice(0,12).map(function(a){return a&&a.txid;}).filter(Boolean);
+return Promise.all(txids.map(function(t){return get("/tx/"+t);})).then(function(rs){
+var matches=[];
+rs.forEach(function(r){var tx=r.data&&r.data.tx;if(!tx||!tx.vout)return;
+var feeOut=tx.vout.filter(function(o){return o.address===FORGE_FEE_RECIPIENT&&o.valueSat===feeSat;});
+var commitOut=tx.vout.filter(function(o){return o.n===0&&!o.spent&&o.valueSat>330&&o.valueSat<100000&&o.address!==d.owner&&o.address!==FORGE_FEE_RECIPIENT;});
+var changeOut=tx.vout.filter(function(o){return o.address===d.owner;});
+var inOwner=(tx.vin||[]).some(function(i){return i.address===d.owner;});
+if(feeOut.length&&commitOut.length&&changeOut.length&&inOwner)
+matches.push({tx:tx,commitOut:commitOut[0]});});
+if(!matches.length)return null;
+matches.sort(function(a,b){return (b.tx.height||0)-(a.tx.height||0);});
+var m=matches[0],reserve=m.commitOut.valueSat;
+var feeRate=Math.max(1,(reserve-330)/(Math.ceil(bytes/4)+260));
+return{commit:{txid:m.tx.txid,vout:m.commitOut.n,amountSat:reserve,
+address:m.commitOut.address,feeRate:feeRate,feeRecipient:FORGE_FEE_RECIPIENT},
+matches:matches.length,height:m.tx.height};});}).catch(function(){return null;});}
+function updateSite(){if(pendingRecovery())return retryReveal();
+if(busy){publishSay("PUBLISH ALREADY WORKING — wait for the FORGE/wallet stage. Nothing new was sent.");return Promise.resolve();}
 var target=resolved||detailData;
 if(!target||!target.name){publishSay("NO DOMAIN SELECTED — check/open a claimed .kat domain first, then press PUBLISH WEBSITE. Nothing signed.");return Promise.resolve();}
 if(!site){publishSay("NO WEBSITE FILE — Step 1 is empty. Choose or paste your single-file HTML/SVG, preview it in Step 2, then press PUBLISH WEBSITE TO "+target.name.toUpperCase()+". Nothing signed.");
@@ -6627,19 +6809,31 @@ var payload=JSON.stringify({p:"kat-domain",op:"site",name:d.name,records:{site:{
 var bytes=byteLen(payload);
 if(bytes>SITE_CAP){publishSay("PAYLOAD TOO BIG — "+bytes.toLocaleString()+" bytes is over the 65,000-byte cap. Shrink the website file. Nothing signed; 8 KAT not charged.");return null;}
 var warn=siteWarnings(site.data);
-if(!window.confirm("Publish "+d.name+" website v"+ver+" on KAT TESTNET?\nPayload: "+bytes.toLocaleString()+" bytes · "+site.contentType+"\nON-CHAIN PERMANENT — make it look good. This version cannot be edited or deleted; publish another version to update, old versions stay in history.\n"+feeLines(bytes,true)+(warn.length?"\nWARNING: "+warn.join("\nWARNING: "):"")+"\nNext: FORGE packet opens — approve commit, then sign reveal in your wallet.")){
+return scanFundedCommit(d,bytes).then(function(found){
+if(found){publishSay([publishTimeline("RECOVERY_COMMIT_FUNDED",[]),
+"FUNDED COMMIT FOUND on-chain for this exact website payload — you already paid 8 KAT + size. Fresh publish stopped to prevent a double charge.",
+"Using latest funded commit "+found.commit.txid+" (height "+found.height+", reserve "+found.commit.amountSat+" sat)"+(found.matches>1?"; "+found.matches+" funded commits match this payload — reveal only once, older reserves stay at the commit address":"")+".",
+"Now RETRY REVEAL ONLY: Wallet prompt 2 of 2, tiny network fee only."]);
+return window.__katForge.prepare({kind:"inscribe-text",contentType:"application/json",payloadBytes:new TextEncoder().encode(payload),extraServiceFeeSat:DOMAIN_SITE_FEE_SAT,title:"Publish "+d.name+" v"+ver})
+.then(function(){window.__katForge.adoptCommit(found.commit);syncUpdateBtn();return retryReveal();});}
+return proceedPublish();});
+function proceedPublish(){
+if(!window.confirm("Publish "+d.name+" website v"+ver+" on KAT TESTNET?\nPayload: "+bytes.toLocaleString()+" bytes · "+site.contentType+"\nON-CHAIN PERMANENT — make it look good. This version cannot be edited or deleted; publish another version to update, old versions stay in history.\n"+feeLines(bytes,true)+(warn.length?"\nWARNING: "+warn.join("\nWARNING: "):"")+"\n"+publishChecklist(bytes))){
 publishSay("Publish cancelled at confirmation — nothing signed, broadcast, or charged.");return null;}
-busy=true;syncUpdateBtn();publishSay("Preparing FORGE packet for "+d.name+" website v"+ver+" — approve commit, then sign reveal in your wallet…");
+busy=true;syncUpdateBtn();publishSay([publishTimeline("WALLET_APPROVAL_PENDING",[]),"Preparing publish for "+d.name+" website v"+ver+" — Wallet prompt 1 of 2 COMMIT next (8 KAT + size + network, reserves inscription). Prompt 2 REVEAL after ~1 block is tiny network fee only. Keep page open; do not press Publish again."]);
 return window.__katForge.prepare({kind:"inscribe-text",contentType:"application/json",payloadBytes:new TextEncoder().encode(payload),extraServiceFeeSat:DOMAIN_SITE_FEE_SAT,title:"Publish "+d.name+" v"+ver})
 .then(function(){publishSay("FORGE packet ready for "+d.name+" v"+ver+" — opening wallet approval/signing now. Approve commit, then reveal.");
-var mirror=setInterval(function(){try{var fst=window.__katForge.state();if(fst&&fst.lines)publishSay(["Publishing "+d.name+" v"+ver+" — FORGE stage "+fst.stage].concat(fst.lines));}catch(e){}},1200);
+var mirror=setInterval(function(){try{var fst=window.__katForge.state();if(fst&&fst.lines)publishSay([publishTimeline(fst.stage,fst.lines)+" · "+fst.stage,"Publishing "+d.name+" v"+ver+" — stage "+fst.stage].concat(fst.lines));}catch(e){}},1200);
 return window.__katForge.signAndBroadcast().then(function(fst){clearInterval(mirror);busy=false;syncUpdateBtn();
 var stage=fst&&fst.stage?fst.stage:"UNKNOWN",lines=(fst&&fst.lines)||[];
-publishSay(["Publish "+d.name+" v"+ver+" — FORGE stage "+stage].concat(lines).concat(stage==="INSCRIBED_CONFIRMED"?["Indexer verify: refreshing "+d.name+" from the gateway now."]:["PENDING/UNKNOWN — do not publish again until the txid above is checked in Explorer/History and the indexer reads it back."]));
+publishSay([publishTimeline(stage,lines)+" · "+stage,"Publish "+d.name+" v"+ver+" — stage "+stage].concat(lines).concat(stage==="INSCRIBED_CONFIRMED"?["✓ Website live — indexer verify: refreshing "+d.name+" from the gateway now."]:["PENDING/UNKNOWN — do not publish again. If a commit was funded, use RETRY REVEAL ONLY (tiny network fee, no new 8 KAT/size charge)."]));syncUpdateBtn();
 if(stage==="INSCRIBED_CONFIRMED"){clearDraft();setTimeout(function(){check();mine();listAll();if(idxData)loadIndexer();},1500);}
 return fst;},function(e){clearInterval(mirror);throw e;});})
-.catch(function(e){busy=false;syncUpdateBtn();publishSay("Publish failed: "+((e&&e.code)||(e&&e.message)||"UNKNOWN")+" — nothing changes until a reveal confirms and the gateway indexer reads it back. If a commit txid was shown, finish/retry reveal from FORGE instead of paying again.");});});}
-function publishWebsite(source){if(busy){publishSay("PUBLISH ALREADY WORKING — wait for the FORGE/wallet stage. Nothing new was sent.");return Promise.resolve();}
+.catch(function(e){busy=false;syncUpdateBtn();publishSay([publishTimeline(pendingRecovery()?"RECOVERY_COMMIT_FUNDED":"IDLE",[]),
+"Publish failed: "+((e&&e.code)||(e&&e.message)||"UNKNOWN")+" — nothing changes until a reveal confirms and the gateway indexer reads it back. If a commit was funded, the button is now RETRY REVEAL ONLY — do NOT publish again."]);syncUpdateBtn();});}
+});}
+function publishWebsite(source){if(pendingRecovery())return retryReveal();
+if(busy){publishSay("PUBLISH ALREADY WORKING — wait for the FORGE/wallet stage. Nothing new was sent.");return Promise.resolve();}
 var target=(source==="detail"&&detailData&&detailData.name)?detailData:(resolved&&resolved.name?resolved:null);
 if(!site){publishSay("NO WEBSITE FILE — Step 1 is empty. Choose or paste your single-file HTML/SVG, preview Desktop + Mobile in Step 2, then press PUBLISH WEBSITE. Nothing signed or charged.");
 if(source==="detail")showDetailTab("publish");var drop=$(source==="detail"?"kd-dpub-drop":"kd-drop");if(drop&&drop.focus)drop.focus();return Promise.resolve();}
@@ -6658,7 +6852,8 @@ if(checked===n.full){
 if(!account()){saveDraft(n.full,"wallet-not-connected");publishSay("WALLET NOT CONNECTED — "+n.full+" is available. Opening wallet connect; connect/unlock tkat1p, then press CLAIM + PUBLISH WEBSITE again. Draft saved; nothing charged.");openWalletModal();return null;}
 return claim();}
 publishSay((($("kd-out")||{}).textContent||n.full+" status UNKNOWN")+"\nPublish not started — fix the status above, then press PUBLISH WEBSITE again. Nothing signed or charged.");return null;});}
-function claim(){if(busy){out("Claim already working — wait for the wallet/FORGE stage above. Nothing new sent.");return Promise.resolve();}
+function claim(){if(pendingRecovery()){publishSay("FUNDED COMMIT PENDING REVEAL — fresh claim/publish blocked (double-charge guard). Finishing the reveal only.");return retryReveal();}
+if(busy){out("Claim already working — wait for the wallet/FORGE stage above. Nothing new sent.");return Promise.resolve();}
 var inputNorm=norm($("kd-name")?$("kd-name").value:"");
 if(checked&&(!inputNorm.full||inputNorm.full!==checked))checked=null;
 if(!checked){out("Checking availability before claim — one moment…");setClaim();
@@ -6775,6 +6970,8 @@ var bar=el("div","kd-publishbar");
 var pub=el("button","btn hot","PUBLISH WEBSITE");pub.type="button";pub.id="kd-dpub-publish";
 pub.addEventListener("click",function(){publishWebsite("detail");});bar.appendChild(pub);
 var sdb=el("button","btn","Save draft");sdb.type="button";sdb.addEventListener("click",function(){saveDraft(targetName,"manual");});bar.appendChild(sdb);
+var ab=el("button","btn","Abandon funded commit");ab.type="button";ab.id="kd-dpub-abandon";ab.hidden=true;
+ab.addEventListener("click",function(){abandonFundedCommit();});bar.appendChild(ab);
 var status=el("div","kd-publish-status");status.id="kd-dpub-status";status.setAttribute("aria-live","polite");
 var draft=readDraft();
 status.textContent=draft&&draft.data?("Draft saved: "+(draft.fileName||"website")+" · "+(draft.bytes||byteLen(draft.data)).toLocaleString()+" B — Restore, preview, PUBLISH.")
@@ -6987,6 +7184,7 @@ if($("kd-modal"))$("kd-modal").addEventListener("click",function(e){if(e.target=
 document.addEventListener("keydown",function(e){if(e.key==="Escape")closeInfo();});
 document.querySelectorAll("[data-kd-gostep]").forEach(function(b){b.addEventListener("click",function(){openStep(Number(b.getAttribute("data-kd-gostep")));});});
 if($("kd-save-draft-bar"))$("kd-save-draft-bar").addEventListener("click",function(){saveDraft(null,"manual");});
+if($("kd-abandon-commit"))$("kd-abandon-commit").addEventListener("click",function(){abandonFundedCommit();});
 if($("kd-check"))$("kd-check").addEventListener("click",check);
 if($("kd-name"))$("kd-name").addEventListener("keydown",function(e){if(e.key==="Enter"){e.preventDefault();check();}});
 if($("kd-claim"))$("kd-claim").addEventListener("click",claim);
@@ -8757,8 +8955,8 @@ if (/<iframe[\s>]/.test(staticHtml) || staticHtml.includes('srcdoc=')) {
   throw new Error('static iframe/srcdoc still present after native viewer splice; refusing to write');
 }
 const bytes = Buffer.byteLength(html);
-if (bytes >= 956000) {
-  throw new Error(`index.html ${bytes} B exceeds 956 KB single-file target (wallet modal+connected pill/dropdown+faucet+nav+inventory+fierce lion icons ~45 KB base64+composite weapon scene+armory tab+armory modules/shield+relay client hardening+downloads section+embedded wallet drawer+desktop connect+explorer gateway wiring; raised 378->388 KB 2026-12-16 for explorer/mempool gateway lookup + live status, portal was at 377,992 B; raised 388->404 KB 2026-12-17 for six-chain RTBNXH Gallery (32 on-chain links) + home faucet/gallery strip, portal was at 387,503 B; raised 404->420 KB 2026-12-17 for FORGE testnet signing workflow (prepare/wallet approval/broadcast/confirmation polling), portal was at 402,909 B; raised 420->430 KB 2026-12-17 for FORGE fair size-based fee model (tier UI + vB breakdown, src/forge-fees.js embedded), portal was at 419,686 B; raised 430->435 KB 2026-12-17 for FORGE real commit/reveal portal flow (payload packet, commit poll, reveal sign/broadcast/poll, resume), portal was at 426,928 B before fee-model embed; raised 435->437 KB 2026-12-17 for locked FORGE service fee 0.05 KAT/KB + etch 25 flat, portal 435,743 B; raised 437->455 KB 2026-12-17 for FORGE rune etch/mint live (runestone encoder, etch/mint forms, coin selection, indexer lookup/read-back), portal 452,231 B; raised 455->480 KB 2026-12-17 for wallet portfolio profile + ephemeral web wallet + Send, src/web-wallet.js embedded; raised 480->482 KB 2026-12-18 for Home live gateway stats, portal 480,816 B; raised 482->489 KB 2026-12-18 for rich wallet portfolio drawer (etchedRunes + balances, assets counts, activity types, 15s auto-refresh, UNKNOWN offline), portal 485,107 B; raised 487->489 KB 2026-12-18 for live Runes/Inscriptions pages, portal 487,720 B; raised 489->493 KB 2026-12-18 for live Latest Inscriptions tiles from gateway /inscriptions + img-src gateway origin + faucet internal-retry wording, portal 491,797 B; raised 493->506 KB 2026-12-18 for KAT Markets UI (live /markets/listings, list/buy/cancel fail-closed wallet gap, src/markets-ui.js embedded), portal was 491,797 B; raised 506->516 KB 2026-12-18 for markets reconciliation (real signMarketPsbt list/buy/cancel construction: dummy+payment coin selection, runestone, broadcast, src/markets-ui.js), portal was 504,489 B; raised 516->524 KB 2026-12-18 for live inscription number/ID tiles + detail and latest-first Runes rows/tiles with etching txid/mints/supply, portal was 514,105 B; raised 524->560 KB 2026-12-18 for built-in web wallet create/import/unlock (BIP39 wordlist + encrypted vault + FORGE packet signing in src/web-wallet.js); raised 560->578 KB 2026-12-18 for Bitcoin-style explorer (search/detail/latest blocks+txs/mempool in explorer gateway JS), portal was 559,253 B; raised 592->604 KB 2026-12-22 for portal fixes: isometric black/cyan mempool cubes, inscription viewer by content type (/content /preview /r), rune etch With Logo text/file panels, reconnecting-on-429/502 + reduced polling; raised 604->614 KB 2026-12-22 for sandboxed HTML/media/text reveal previews + rune logo etch metadata in lists/detail/portfolio, portal was 599,240 B; raised 614->640 KB 2026-12-22 for FORGE With Logo inscription chain (tag-5/declaration, gateway read-back) + built-in web wallet rune send approve/sign, portal was 608,160 B; raised 640->648 KB 2026-12-22 for .kat domains portal UI (search/resolve/claim via FORGE/My Domains), portal was 631,413 B; raised 648->656 KB 2026-12-22 for Armory live threat watch (mempool/reorg telemetry -> DEFENSIVE/FUSED banner, portal was 643,268 B); raised 656->668 KB 2026-12-23 for wallet balance auto-refresh (15s connected poll + post-faucet/send watch) and rune token tiles with logo/coin art in portfolio; raised 668->680 KB 2026-12-23 for security lockdown (idle auto-lock web wallet + hide-balances eye + drawer lock controls); raised 680->692 KB 2026-12-23 for coin selection (src/coin-select.js embedded in drawer+FORGE: protected-UTXO exclusion, descendant-depth<=20, congestion-reacting send fees), portal was 669,977 B; raised 692->704 KB 2026-12-24 for marketplace asset-preview cards/filter chips/collection grouping + async rune logo declaration rendering, portal was 689,080 B; raised 704->720 KB 2026-12-24 Ivan fixes: live difficulty/hashrate/ETA cards + draggable mempool cubes/drill + inscriptions Show More; raised 720->732 KB 2026-12-24 Satflow-style Runes banner/stats/table/activity-feed (presentation only, indexer untouched); raised 732->734 KB 2026-12-24 KATORDINALS Indexer un-nest fix + indexer state/latest Preview-Content line (presentation only, indexer untouched), portal was 730,685 B; raised 734->752 KB 2026-12-24 .kat domain single-file websites (drop/paste/preview desktop-mobile/version/update/resolve sandboxed, domain site fee 8 KAT locked), portal 748,705 B; raised 752->758 KB 2026-12-25 paper wallet MORE + coin-type unification dual derivation/scan, portal 755,099 B; raised 758->782 KB 2026-12-25 .kat domain detail/share page (neat #domain/name.kat link, QR qrcode-generator core, copy/share, wallet Domains tab, site-parser preflight before 8 KAT charge), portal 757,064 B; raised 782->800 KB 2026-12-25 Data Trust info bubble + browser wallet HD/gold-card redesign (asset tabs/filter pills/protected-UTXO explain/action grid/bottom nav, handlers preserved), portal 781,016 B; raised 800->816 KB 2026-12-25 browser wallet interaction pass (Welcome/Get Started, 4-step HD onboarding password/recovery press-hold/verify tap-order/address type, network/account/address bottom sheets, modular Send stages/success, copy toast, reduced-motion), portal 792,513 B; raised 816->864 KB 2026-12-25 Send mechanics completion (recipient checksum/.kat resolve/Paste/Scan, available+MAX after fee, Slow/Avg/Fast/Custom tiles+sheet, review/sign/pending/uncertain states, Receive QR/share, History rows/detail), portal 813,593 B; raised 864->884 KB 2026-12-25 .kat Domains Indexer tab (Claim/My Domains/Indexer/All Claimed sub-tabs, search/filter/sort cards, sandboxed scaled previews, fullscreen viewer modal+Fullscreen API, local hide list), portal 853,441 B; raised 884->912 KB 2026-12-25 .kat publish wizard/detail tabs/exact-viewport srcdoc preview/QR open route/local draft (never-silent Publish), portal 870,362 B; raised 912->956 KB 2026-12-25 UniSat-style Forge order UI (protocol pills incl Names .kat, file two-column + Advanced/receiving/fee cards+slider, Inscribing Order modal Payment->Result->Start wired to existing Approve/Sign, Local Orders localStorage, bulk queue, honest NOT LIVE delegate/parent-child/reinscription), portal was 905,255 B; refusing to write`);
+if (bytes >= 972000) {
+  throw new Error(`index.html ${bytes} B exceeds 972 KB single-file target (wallet modal+connected pill/dropdown+faucet+nav+inventory+fierce lion icons ~45 KB base64+composite weapon scene+armory tab+armory modules/shield+relay client hardening+downloads section+embedded wallet drawer+desktop connect+explorer gateway wiring; raised 378->388 KB 2026-12-16 for explorer/mempool gateway lookup + live status, portal was at 377,992 B; raised 388->404 KB 2026-12-17 for six-chain RTBNXH Gallery (32 on-chain links) + home faucet/gallery strip, portal was at 387,503 B; raised 404->420 KB 2026-12-17 for FORGE testnet signing workflow (prepare/wallet approval/broadcast/confirmation polling), portal was at 402,909 B; raised 420->430 KB 2026-12-17 for FORGE fair size-based fee model (tier UI + vB breakdown, src/forge-fees.js embedded), portal was at 419,686 B; raised 430->435 KB 2026-12-17 for FORGE real commit/reveal portal flow (payload packet, commit poll, reveal sign/broadcast/poll, resume), portal was at 426,928 B before fee-model embed; raised 435->437 KB 2026-12-17 for locked FORGE service fee 0.05 KAT/KB + etch 25 flat, portal 435,743 B; raised 437->455 KB 2026-12-17 for FORGE rune etch/mint live (runestone encoder, etch/mint forms, coin selection, indexer lookup/read-back), portal 452,231 B; raised 455->480 KB 2026-12-17 for wallet portfolio profile + ephemeral web wallet + Send, src/web-wallet.js embedded; raised 480->482 KB 2026-12-18 for Home live gateway stats, portal 480,816 B; raised 482->489 KB 2026-12-18 for rich wallet portfolio drawer (etchedRunes + balances, assets counts, activity types, 15s auto-refresh, UNKNOWN offline), portal 485,107 B; raised 487->489 KB 2026-12-18 for live Runes/Inscriptions pages, portal 487,720 B; raised 489->493 KB 2026-12-18 for live Latest Inscriptions tiles from gateway /inscriptions + img-src gateway origin + faucet internal-retry wording, portal 491,797 B; raised 493->506 KB 2026-12-18 for KAT Markets UI (live /markets/listings, list/buy/cancel fail-closed wallet gap, src/markets-ui.js embedded), portal was 491,797 B; raised 506->516 KB 2026-12-18 for markets reconciliation (real signMarketPsbt list/buy/cancel construction: dummy+payment coin selection, runestone, broadcast, src/markets-ui.js), portal was 504,489 B; raised 516->524 KB 2026-12-18 for live inscription number/ID tiles + detail and latest-first Runes rows/tiles with etching txid/mints/supply, portal was 514,105 B; raised 524->560 KB 2026-12-18 for built-in web wallet create/import/unlock (BIP39 wordlist + encrypted vault + FORGE packet signing in src/web-wallet.js); raised 560->578 KB 2026-12-18 for Bitcoin-style explorer (search/detail/latest blocks+txs/mempool in explorer gateway JS), portal was 559,253 B; raised 592->604 KB 2026-12-22 for portal fixes: isometric black/cyan mempool cubes, inscription viewer by content type (/content /preview /r), rune etch With Logo text/file panels, reconnecting-on-429/502 + reduced polling; raised 604->614 KB 2026-12-22 for sandboxed HTML/media/text reveal previews + rune logo etch metadata in lists/detail/portfolio, portal was 599,240 B; raised 614->640 KB 2026-12-22 for FORGE With Logo inscription chain (tag-5/declaration, gateway read-back) + built-in web wallet rune send approve/sign, portal was 608,160 B; raised 640->648 KB 2026-12-22 for .kat domains portal UI (search/resolve/claim via FORGE/My Domains), portal was 631,413 B; raised 648->656 KB 2026-12-22 for Armory live threat watch (mempool/reorg telemetry -> DEFENSIVE/FUSED banner, portal was 643,268 B); raised 656->668 KB 2026-12-23 for wallet balance auto-refresh (15s connected poll + post-faucet/send watch) and rune token tiles with logo/coin art in portfolio; raised 668->680 KB 2026-12-23 for security lockdown (idle auto-lock web wallet + hide-balances eye + drawer lock controls); raised 680->692 KB 2026-12-23 for coin selection (src/coin-select.js embedded in drawer+FORGE: protected-UTXO exclusion, descendant-depth<=20, congestion-reacting send fees), portal was 669,977 B; raised 692->704 KB 2026-12-24 for marketplace asset-preview cards/filter chips/collection grouping + async rune logo declaration rendering, portal was 689,080 B; raised 704->720 KB 2026-12-24 Ivan fixes: live difficulty/hashrate/ETA cards + draggable mempool cubes/drill + inscriptions Show More; raised 720->732 KB 2026-12-24 Satflow-style Runes banner/stats/table/activity-feed (presentation only, indexer untouched); raised 732->734 KB 2026-12-24 KATORDINALS Indexer un-nest fix + indexer state/latest Preview-Content line (presentation only, indexer untouched), portal was 730,685 B; raised 734->752 KB 2026-12-24 .kat domain single-file websites (drop/paste/preview desktop-mobile/version/update/resolve sandboxed, domain site fee 8 KAT locked), portal 748,705 B; raised 752->758 KB 2026-12-25 paper wallet MORE + coin-type unification dual derivation/scan, portal 755,099 B; raised 758->782 KB 2026-12-25 .kat domain detail/share page (neat #domain/name.kat link, QR qrcode-generator core, copy/share, wallet Domains tab, site-parser preflight before 8 KAT charge), portal 757,064 B; raised 782->800 KB 2026-12-25 Data Trust info bubble + browser wallet HD/gold-card redesign (asset tabs/filter pills/protected-UTXO explain/action grid/bottom nav, handlers preserved), portal 781,016 B; raised 800->816 KB 2026-12-25 browser wallet interaction pass (Welcome/Get Started, 4-step HD onboarding password/recovery press-hold/verify tap-order/address type, network/account/address bottom sheets, modular Send stages/success, copy toast, reduced-motion), portal 792,513 B; raised 816->864 KB 2026-12-25 Send mechanics completion (recipient checksum/.kat resolve/Paste/Scan, available+MAX after fee, Slow/Avg/Fast/Custom tiles+sheet, review/sign/pending/uncertain states, Receive QR/share, History rows/detail), portal 813,593 B; raised 864->884 KB 2026-12-25 .kat Domains Indexer tab (Claim/My Domains/Indexer/All Claimed sub-tabs, search/filter/sort cards, sandboxed scaled previews, fullscreen viewer modal+Fullscreen API, local hide list), portal 853,441 B; raised 884->912 KB 2026-12-25 .kat publish wizard/detail tabs/exact-viewport srcdoc preview/QR open route/local draft (never-silent Publish), portal 870,362 B; raised 912->956 KB 2026-12-25 UniSat-style Forge order UI (protocol pills incl Names .kat, file two-column + Advanced/receiving/fee cards+slider, Inscribing Order modal Payment->Result->Start wired to existing Approve/Sign, Local Orders localStorage, bulk queue, honest NOT LIVE delegate/parent-child/reinscription), portal was 905,255 B; raised 956->972 KB 2026-12-25 domain publish clarity + funded-commit RETRY REVEAL recovery (guided Commit/Reveal prompts, timeline, local recovery record, funded-commit reconstruction scan, named broadcast errors), portal was 945,337 B; refusing to write`);
 }
 writeFileSync(indexPath, html);
 /* Lite copy is byte-identical: the single file IS the portal. */
