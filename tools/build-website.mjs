@@ -6021,7 +6021,17 @@ if (!html.includes('var koSub=null')) {
 }
 const koJs = `(function(){"use strict";
 var subs=["market","indexer","create","lookup"];
+/* Bug fix (DeWayn 2026-12-24 21:25, KATORDINALS Indexer missing):
+   #ko-view-indexer is NESTED inside #ko-view-market in shipped
+   markup (unclosed mk divs), so hiding Market hid Indexer too —
+   same class as Runes sfUnnest. Move every ko view to a direct
+   child of #panel-ordinals before any toggle, every tap. */
+function koUnnest(){var p=document.getElementById("panel-ordinals");
+ if(!p)return;subs.forEach(function(n){
+  var v=document.getElementById("ko-view-"+n);
+  if(v&&v.parentNode!==p)p.appendChild(v);});}
 function show(name){
+ koUnnest();
  if(subs.indexOf(name)<0)name="market";
  subs.forEach(function(n){
   var p=document.getElementById("ko-view-"+n);
@@ -6035,10 +6045,15 @@ function show(name){
  if(panel&&!panel.hidden&&history.replaceState)
   history.replaceState(null,"","#ordinals/"+name);
 }
-document.querySelectorAll("[data-koview]").forEach(function(b){
- b.addEventListener("click",function(){show(b.getAttribute("data-koview"));});});
-document.querySelectorAll("[data-ko-goto]").forEach(function(b){
- b.addEventListener("click",function(){show(b.getAttribute("data-ko-goto"));});});
+var koWired=false;
+function koWire(){if(koWired)return;
+ var btns=document.querySelectorAll("[data-koview],[data-ko-goto]");
+ if(!btns.length)return;koWired=true;koUnnest();
+ btns.forEach(function(b){b.addEventListener("click",function(){
+  show(b.getAttribute("data-koview")||b.getAttribute("data-ko-goto"));});});}
+koWire();
+if(document.readyState==="loading")
+ document.addEventListener("DOMContentLoaded",koWire);
 window.__katKoSub=show;
 /* Market banner + stats: real gateway listings with real previews
    (previewUrl/contentType), floor/count from live data only. */
@@ -6100,7 +6115,48 @@ function renderMarket(){
    "Listings UNKNOWN — gateway unreachable. Nothing invented."));
   if(stats)stats.textContent="";});
 }
-renderMarket();setInterval(renderMarket,60000);
+/* Indexer state line: count + indexer height/state from existing
+   /status + /inscriptions only; latest inscription gets real
+   gateway Preview/Content anchors. UNKNOWN when gateway silent. */
+function koIx(){koUnnest();
+ var v=document.getElementById("ko-view-indexer");if(!v)return;
+ var s=document.getElementById("ko-ix-state");
+ if(!s){s=el("div");s.id="ko-ix-state";s.setAttribute("aria-live","polite");
+  s.style.cssText="border:1px solid #262626;border-radius:12px;background:#0d0d0d;padding:10px 12px;margin:10px 0;color:#c9cfdd";
+  v.insertBefore(s,v.firstChild);}
+ var o=gw();
+ if(!o){s.textContent="KATORDINALS Indexer: UNKNOWN \\u2014 gateway not configured.";return;}
+ function fj(u){return fetch(o+u,{credentials:"omit",referrerPolicy:"no-referrer"})
+  .then(function(r){return r.json();}).catch(function(){return null;});}
+ Promise.all([fj("/status"),fj("/inscriptions?limit=24")]).then(function(a){
+  var st=a[0],ins=a[1];
+  if(!st||typeof st.height!=="number"){
+   s.textContent="KATORDINALS Indexer: UNKNOWN \\u2014 gateway did not answer. Nothing invented.";return;}
+  var n=ins&&typeof ins.inscriptionCount==="number"?
+   ins.inscriptionCount:st.inscriptionCount;
+  s.textContent="";
+  s.appendChild(el("div",null,"KATORDINALS Indexer: "+
+   (typeof n==="number"?n:"UNKNOWN")+" inscriptions indexed \\u00b7 indexer "+
+   (st.indexerState||"UNKNOWN")+" @ "+
+   (typeof st.indexerHeight==="number"?st.indexerHeight:"UNKNOWN")+
+   " \\u00b7 height "+st.height+
+   " \\u00b7 latest first \\u00b7 KAT testnet, mainnet not live"));
+  var list=ins&&Array.isArray(ins.inscriptions)?
+   ins.inscriptions.filter(function(i){
+    return /^[0-9a-f]{64}i\\d+$/.test(String(i.id||""));}) :[];
+  list.sort(function(x,y){return (y.number||0)-(x.number||0);});
+  if(list.length){var i=list[0],p=el("div");
+   p.appendChild(el("span",null,
+    "Latest #"+(i.number!=null?i.number:"?")+": "));
+   [["Preview","/preview/"],["Content","/content/"]]
+   .forEach(function(x,k){var a2=el("a",null,x[0]);
+    a2.href=o+x[1]+i.id;a2.target="_blank";
+    a2.rel="noopener noreferrer";a2.style.color="#f5c04a";
+    p.appendChild(a2);
+    if(!k)p.appendChild(el("span",null," \\u00b7 "));});
+   s.appendChild(p);}});}
+renderMarket();koIx();
+setInterval(function(){renderMarket();koIx();},60000);
 })();`;
 spliceGenerated('KATORDINALS MERGE JS',
   `<script>${stripComments(koJs).replace(/\n\s*/g,'')}</script>`, '</body>');
@@ -7191,8 +7247,8 @@ if (/<iframe[\s>]/.test(html) || html.includes('srcdoc=')) {
   throw new Error('iframe/srcdoc still present after native viewer splice; refusing to write');
 }
 const bytes = Buffer.byteLength(html);
-if (bytes >= 732000) {
-  throw new Error(`index.html ${bytes} B exceeds 493 KB single-file target (wallet modal+connected pill/dropdown+faucet+nav+inventory+fierce lion icons ~45 KB base64+composite weapon scene+armory tab+armory modules/shield+relay client hardening+downloads section+embedded wallet drawer+desktop connect+explorer gateway wiring; raised 378->388 KB 2026-12-16 for explorer/mempool gateway lookup + live status, portal was at 377,992 B; raised 388->404 KB 2026-12-17 for six-chain RTBNXH Gallery (32 on-chain links) + home faucet/gallery strip, portal was at 387,503 B; raised 404->420 KB 2026-12-17 for FORGE testnet signing workflow (prepare/wallet approval/broadcast/confirmation polling), portal was at 402,909 B; raised 420->430 KB 2026-12-17 for FORGE fair size-based fee model (tier UI + vB breakdown, src/forge-fees.js embedded), portal was at 419,686 B; raised 430->435 KB 2026-12-17 for FORGE real commit/reveal portal flow (payload packet, commit poll, reveal sign/broadcast/poll, resume), portal was at 426,928 B before fee-model embed; raised 435->437 KB 2026-12-17 for locked FORGE service fee 0.05 KAT/KB + etch 25 flat, portal 435,743 B; raised 437->455 KB 2026-12-17 for FORGE rune etch/mint live (runestone encoder, etch/mint forms, coin selection, indexer lookup/read-back), portal 452,231 B; raised 455->480 KB 2026-12-17 for wallet portfolio profile + ephemeral web wallet + Send, src/web-wallet.js embedded; raised 480->482 KB 2026-12-18 for Home live gateway stats, portal 480,816 B; raised 482->489 KB 2026-12-18 for rich wallet portfolio drawer (etchedRunes + balances, assets counts, activity types, 15s auto-refresh, UNKNOWN offline), portal 485,107 B; raised 487->489 KB 2026-12-18 for live Runes/Inscriptions pages, portal 487,720 B; raised 489->493 KB 2026-12-18 for live Latest Inscriptions tiles from gateway /inscriptions + img-src gateway origin + faucet internal-retry wording, portal 491,797 B; raised 493->506 KB 2026-12-18 for KAT Markets UI (live /markets/listings, list/buy/cancel fail-closed wallet gap, src/markets-ui.js embedded), portal was 491,797 B; raised 506->516 KB 2026-12-18 for markets reconciliation (real signMarketPsbt list/buy/cancel construction: dummy+payment coin selection, runestone, broadcast, src/markets-ui.js), portal was 504,489 B; raised 516->524 KB 2026-12-18 for live inscription number/ID tiles + detail and latest-first Runes rows/tiles with etching txid/mints/supply, portal was 514,105 B; raised 524->560 KB 2026-12-18 for built-in web wallet create/import/unlock (BIP39 wordlist + encrypted vault + FORGE packet signing in src/web-wallet.js); raised 560->578 KB 2026-12-18 for Bitcoin-style explorer (search/detail/latest blocks+txs/mempool in explorer gateway JS), portal was 559,253 B; raised 592->604 KB 2026-12-22 for portal fixes: isometric black/cyan mempool cubes, inscription viewer by content type (/content /preview /r), rune etch With Logo text/file panels, reconnecting-on-429/502 + reduced polling; raised 604->614 KB 2026-12-22 for sandboxed HTML/media/text reveal previews + rune logo etch metadata in lists/detail/portfolio, portal was 599,240 B; raised 614->640 KB 2026-12-22 for FORGE With Logo inscription chain (tag-5/declaration, gateway read-back) + built-in web wallet rune send approve/sign, portal was 608,160 B; raised 640->648 KB 2026-12-22 for .kat domains portal UI (search/resolve/claim via FORGE/My Domains), portal was 631,413 B; raised 648->656 KB 2026-12-22 for Armory live threat watch (mempool/reorg telemetry -> DEFENSIVE/FUSED banner, portal was 643,268 B); raised 656->668 KB 2026-12-23 for wallet balance auto-refresh (15s connected poll + post-faucet/send watch) and rune token tiles with logo/coin art in portfolio; raised 668->680 KB 2026-12-23 for security lockdown (idle auto-lock web wallet + hide-balances eye + drawer lock controls); raised 680->692 KB 2026-12-23 for coin selection (src/coin-select.js embedded in drawer+FORGE: protected-UTXO exclusion, descendant-depth<=20, congestion-reacting send fees), portal was 669,977 B; raised 692->704 KB 2026-12-24 for marketplace asset-preview cards/filter chips/collection grouping + async rune logo declaration rendering, portal was 689,080 B; raised 704->720 KB 2026-12-24 Ivan fixes: live difficulty/hashrate/ETA cards + draggable mempool cubes/drill + inscriptions Show More; raised 720->732 KB 2026-12-24 Satflow-style Runes banner/stats/table/activity-feed (presentation only, indexer untouched); refusing to write`);
+if (bytes >= 734000) {
+  throw new Error(`index.html ${bytes} B exceeds 493 KB single-file target (wallet modal+connected pill/dropdown+faucet+nav+inventory+fierce lion icons ~45 KB base64+composite weapon scene+armory tab+armory modules/shield+relay client hardening+downloads section+embedded wallet drawer+desktop connect+explorer gateway wiring; raised 378->388 KB 2026-12-16 for explorer/mempool gateway lookup + live status, portal was at 377,992 B; raised 388->404 KB 2026-12-17 for six-chain RTBNXH Gallery (32 on-chain links) + home faucet/gallery strip, portal was at 387,503 B; raised 404->420 KB 2026-12-17 for FORGE testnet signing workflow (prepare/wallet approval/broadcast/confirmation polling), portal was at 402,909 B; raised 420->430 KB 2026-12-17 for FORGE fair size-based fee model (tier UI + vB breakdown, src/forge-fees.js embedded), portal was at 419,686 B; raised 430->435 KB 2026-12-17 for FORGE real commit/reveal portal flow (payload packet, commit poll, reveal sign/broadcast/poll, resume), portal was at 426,928 B before fee-model embed; raised 435->437 KB 2026-12-17 for locked FORGE service fee 0.05 KAT/KB + etch 25 flat, portal 435,743 B; raised 437->455 KB 2026-12-17 for FORGE rune etch/mint live (runestone encoder, etch/mint forms, coin selection, indexer lookup/read-back), portal 452,231 B; raised 455->480 KB 2026-12-17 for wallet portfolio profile + ephemeral web wallet + Send, src/web-wallet.js embedded; raised 480->482 KB 2026-12-18 for Home live gateway stats, portal 480,816 B; raised 482->489 KB 2026-12-18 for rich wallet portfolio drawer (etchedRunes + balances, assets counts, activity types, 15s auto-refresh, UNKNOWN offline), portal 485,107 B; raised 487->489 KB 2026-12-18 for live Runes/Inscriptions pages, portal 487,720 B; raised 489->493 KB 2026-12-18 for live Latest Inscriptions tiles from gateway /inscriptions + img-src gateway origin + faucet internal-retry wording, portal 491,797 B; raised 493->506 KB 2026-12-18 for KAT Markets UI (live /markets/listings, list/buy/cancel fail-closed wallet gap, src/markets-ui.js embedded), portal was 491,797 B; raised 506->516 KB 2026-12-18 for markets reconciliation (real signMarketPsbt list/buy/cancel construction: dummy+payment coin selection, runestone, broadcast, src/markets-ui.js), portal was 504,489 B; raised 516->524 KB 2026-12-18 for live inscription number/ID tiles + detail and latest-first Runes rows/tiles with etching txid/mints/supply, portal was 514,105 B; raised 524->560 KB 2026-12-18 for built-in web wallet create/import/unlock (BIP39 wordlist + encrypted vault + FORGE packet signing in src/web-wallet.js); raised 560->578 KB 2026-12-18 for Bitcoin-style explorer (search/detail/latest blocks+txs/mempool in explorer gateway JS), portal was 559,253 B; raised 592->604 KB 2026-12-22 for portal fixes: isometric black/cyan mempool cubes, inscription viewer by content type (/content /preview /r), rune etch With Logo text/file panels, reconnecting-on-429/502 + reduced polling; raised 604->614 KB 2026-12-22 for sandboxed HTML/media/text reveal previews + rune logo etch metadata in lists/detail/portfolio, portal was 599,240 B; raised 614->640 KB 2026-12-22 for FORGE With Logo inscription chain (tag-5/declaration, gateway read-back) + built-in web wallet rune send approve/sign, portal was 608,160 B; raised 640->648 KB 2026-12-22 for .kat domains portal UI (search/resolve/claim via FORGE/My Domains), portal was 631,413 B; raised 648->656 KB 2026-12-22 for Armory live threat watch (mempool/reorg telemetry -> DEFENSIVE/FUSED banner, portal was 643,268 B); raised 656->668 KB 2026-12-23 for wallet balance auto-refresh (15s connected poll + post-faucet/send watch) and rune token tiles with logo/coin art in portfolio; raised 668->680 KB 2026-12-23 for security lockdown (idle auto-lock web wallet + hide-balances eye + drawer lock controls); raised 680->692 KB 2026-12-23 for coin selection (src/coin-select.js embedded in drawer+FORGE: protected-UTXO exclusion, descendant-depth<=20, congestion-reacting send fees), portal was 669,977 B; raised 692->704 KB 2026-12-24 for marketplace asset-preview cards/filter chips/collection grouping + async rune logo declaration rendering, portal was 689,080 B; raised 704->720 KB 2026-12-24 Ivan fixes: live difficulty/hashrate/ETA cards + draggable mempool cubes/drill + inscriptions Show More; raised 720->732 KB 2026-12-24 Satflow-style Runes banner/stats/table/activity-feed (presentation only, indexer untouched); raised 732->734 KB 2026-12-24 KATORDINALS Indexer un-nest fix + indexer state/latest Preview-Content line (presentation only, indexer untouched), portal was 730,685 B; refusing to write`);
 }
 writeFileSync(indexPath, html);
 /* Lite copy is byte-identical: the single file IS the portal. */
