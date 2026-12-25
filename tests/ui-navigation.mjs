@@ -1023,7 +1023,7 @@ export async function runUiNavigationChecks(html) {
       number: 500, inscriptionId: 'aaaa1111i0',
       records: { site: { contentType: 'text/html', version: 2,
         data: '<!doctype html><html><body><h1>Sitey</h1><script>1</script></body></html>' } } };
-    let mode = 'nosite';
+    let mode = 'nosite', parserSupported = false;
     const origFetchD = sandbox.fetch;
     sandbox.fetch = async url => { const u = String(url);
       const json = d => ({ status: 200, json: async () => d });
@@ -1032,7 +1032,8 @@ export async function runUiNavigationChecks(html) {
         return json({ indexerHeight: 2349, domainCount: mode === 'site' ? 3 : 16,
           domainsTruncated: mode !== 'site',
           domains: mode === 'site' ? [sitey, killah] : [nexth, killah] }); }
-      if (u.includes('/domain/killah.kat')) return json(killah);
+      if (u.includes('/domain/killah.kat')) return json(parserSupported ? { ...killah, siteHistory: [] } : killah);
+      if (u.includes('/domain/sitey.kat')) return json({ ...sitey, siteHistory: [{ version: 2, height: 2400, bytes: 80, inscriptionId: 'aaaa1111i0' }] });
       return { status: 404, json: async () => ({ available: true }) }; };
     $('tab-domains').click(); expectPanel('domains', 'domains tab for indexer');
     documentStub.querySelectorAll('[data-kd-sub]')
@@ -1108,6 +1109,116 @@ export async function runUiNavigationChecks(html) {
     mode = 'fail'; await sandbox.__katDomains.loadIndexer(); await tickD();
     ok($('kd-idx-status').textContent.includes('UNKNOWN'),
       'indexer gateway failure UNKNOWN named');
+
+    /* Publish wizard: never-silent click matrix, exact preview, QR /open. */
+    mode = 'nosite'; parserSupported = false;
+    const origWalletD = sandbox.__katWallet, origForgeD = sandbox.__katForge;
+    let modalCalls = 0, forgePrepare = null, forgeSignCalls = 0;
+    sandbox.__katForge = {
+      prepare: async packet => { forgePrepare = packet; },
+      signAndBroadcast: async () => { forgeSignCalls++;
+        return { stage: 'INSCRIBED_CONFIRMED',
+          lines: ['Reveal txid: ' + 'b'.repeat(64), 'Height: 2401'] }; },
+      state: () => ({ stage: 'WALLET_APPROVAL_PENDING', lines: ['approve'] }) };
+    await sandbox.__katDomains.openDomain('killah.kat'); await tickD();
+    ok(documentStub.querySelectorAll('[data-kd-detail-panel]')
+        .filter(p => !p.hidden).length === 1 &&
+      documentStub.querySelectorAll('[data-kd-detail-panel]')
+        .find(p => !p.hidden).getAttribute('data-kd-detail-panel') === 'publish',
+      'killah claimed-no-site detail opens Publish tab, one panel only');
+    ok(['Website','Share / QR','Records','History','Publish'].every(t =>
+        $('kd-detail').textContent.includes(t)),
+      'domain detail sticky tabs Website/Share/Records/History/Publish');
+    ok(sandbox.__katDomains.shareUrl('killah.kat', true)
+        .endsWith('/#domain/killah.kat/open') &&
+      sandbox.__katDomains.parseRoute('#domain/killah.kat/open').open === true &&
+      sandbox.__katDomains.parseRoute('#domains/killah.kat').full === 'killah.kat',
+      'QR/share Open Website route #domain/name.kat/open parses');
+    $('kd-detail').querySelectorAll('[data-kd-detail-tab]')
+      .find(b => b.getAttribute('data-kd-detail-tab') === 'share').click();
+    ok($('kd-detail').textContent.includes('#domain/killah.kat/open') &&
+      $('kd-detail').textContent.includes('Copy Open Website link') &&
+      documentStub.querySelectorAll('[data-kd-detail-panel]')
+        .filter(p => !p.hidden).length === 1,
+      'Share/QR panel shows Open Website link, one panel');
+    $('kd-detail').querySelectorAll('[data-kd-detail-tab]')
+      .find(b => b.getAttribute('data-kd-detail-tab') === 'publish').click();
+    sandbox.__katWallet = { account: () => killah.owner,
+      openModal: () => { modalCalls++; } };
+    sandbox.__katDomains.setSite('');
+    ok($('kd-dpub-publish').disabled === false &&
+      $('kd-site-update').disabled === false,
+      'Publish buttons never disabled/silent');
+    $('kd-dpub-publish').click(); await tickD();
+    ok($('kd-dpub-status').textContent.includes('NO WEBSITE FILE') &&
+      forgePrepare === null,
+      'publish click no-file named, nothing signed');
+    const exactSite = '<!doctype html><html><head><meta name="viewport" content="width=1280,initial-scale=1"><style>body{margin:0}</style></head><body><h1>Exact Killah</h1></body></html>';
+    sandbox.__katDomains.setSite(exactSite, 'killah.html', 'text/html');
+    let pframes = walkD($('kd-dpub-preview')).filter(e => e.tagName === 'IFRAME');
+    ok(pframes.length === 1 && pframes[0].srcdoc === exactSite &&
+      pframes[0].style.width === '1280px' && pframes[0].style.height === '800px' &&
+      pframes[0].getAttribute('sandbox') === 'allow-scripts',
+      'desktop preview exact 1280x800 srcdoc bytes, sandboxed');
+    $('kd-detail').querySelectorAll('[data-kd-preview-mode]')
+      .find(b => b.getAttribute('data-kd-preview-mode') === 'mobile').click();
+    pframes = walkD($('kd-dpub-preview')).filter(e => e.tagName === 'IFRAME');
+    ok(pframes[0].srcdoc === exactSite &&
+      pframes[0].style.width === '390px' && pframes[0].style.height === '844px',
+      'mobile preview exact 390x844 srcdoc bytes, no stretch');
+    $('kd-detail').querySelectorAll('[data-kd-preview-zoom]')
+      .find(b => b.getAttribute('data-kd-preview-zoom') === '100').click();
+    pframes = walkD($('kd-dpub-preview')).filter(e => e.tagName === 'IFRAME');
+    ok(pframes[0].style.transform === 'scale(1)',
+      'preview Zoom 100% exact scale, scroll inside shell');
+    $('kd-detail').querySelectorAll('[data-kd-preview-mode]')
+      .find(b => b.getAttribute('data-kd-preview-mode') === 'desktop').click();
+    $('kd-detail').querySelectorAll('[data-kd-preview-zoom]')
+      .find(b => b.getAttribute('data-kd-preview-zoom') === 'fit').click();
+    sandbox.__katWallet = { account: () => null,
+      openModal: () => { modalCalls++; } };
+    $('kd-dpub-publish').click(); await tickD();
+    ok($('kd-dpub-status').textContent.includes('WALLET NOT CONNECTED') &&
+      modalCalls > 0 && forgePrepare === null &&
+      sandbox.__katDomains.readDraft().name === 'killah.kat' &&
+      sandbox.__katDomains.readDraft().data === exactSite,
+      'publish click no-wallet opens connect, saves local draft, no charge');
+    sandbox.__katWallet = { account: () => ' ' + nexth.owner.toUpperCase() + ' ',
+      openModal: () => { modalCalls++; } };
+    $('kd-dpub-publish').click(); await tickD();
+    ok($('kd-dpub-status').textContent.includes('WRONG OWNER') &&
+      $('kd-dpub-status').textContent.includes(killah.owner) &&
+      forgePrepare === null,
+      'publish click wrong-owner named connected vs owner, no charge');
+    sandbox.__katWallet = { account: () => ' ' + killah.owner.toUpperCase() + ' ',
+      openModal: () => { modalCalls++; } };
+    ok(sandbox.__katDomains.sameAddr(' ' + killah.owner.toUpperCase() + ' ',
+        killah.owner) === true,
+      'owner detection exact address normalized case/space');
+    $('kd-dpub-publish').click(); await tickD();
+    ok($('kd-dpub-status').textContent.includes('SITE_PARSER_NOT_DEPLOYED') &&
+      $('kd-dpub-status').textContent.includes('BEFORE charging 8 KAT') &&
+      $('kd-dpub-status').textContent.includes('draft is saved') &&
+      forgePrepare === null && forgeSignCalls === 0,
+      'publish click parser-blocked pre-charge, draft saved, no fake tx');
+    parserSupported = true;
+    $('kd-dpub-publish').click(); await tickD();
+    ok(forgePrepare && forgePrepare.extraServiceFeeSat === 800000000 &&
+      new TextDecoder().decode(forgePrepare.payloadBytes)
+        .includes('killah.kat') &&
+      new TextDecoder().decode(forgePrepare.payloadBytes)
+        .includes('Exact Killah') && forgeSignCalls === 1 &&
+      $('kd-dpub-status').textContent.includes('INSCRIBED_CONFIRMED') &&
+      $('kd-dpub-status').textContent.includes('Indexer verify') &&
+      sandbox.__katDomains.readDraft() === null,
+      'owner+parser publish opens FORGE packet/sign, 8 KAT fee, confirmed status');
+    location.hash = '#domain/sitey.kat/open'; await tickD();
+    const oframes = walkD($('kd-v-body')).filter(e => e.tagName === 'IFRAME');
+    ok($('kd-viewer').hidden === false && $('kd-v-name').textContent === 'sitey.kat' &&
+      oframes.length === 1 && oframes[0].srcdoc === sitey.records.site.data,
+      'QR /open route opens fullscreen website viewer exact srcdoc');
+    $('kd-v-close').click();
+    sandbox.__katWallet = origWalletD; sandbox.__katForge = origForgeD;
     sandbox.fetch = origFetchD;
     documentStub.querySelectorAll('[data-kd-sub]')
       .find(b => b.getAttribute('data-kd-sub') === 'claim').click();

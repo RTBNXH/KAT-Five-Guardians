@@ -6265,8 +6265,8 @@ window.addEventListener("pageshow",function(){
    availability. Reserved names are blocked here and the gateway
    stays authoritative. */
 const qrJs = readFileSync(join(root, 'src', 'qrcode-generator.js'), 'utf8');
-const domainsCss = `.kd-row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:10px 0}.kd-row input{flex:1 1 200px;min-height:44px;font-size:16px;padding:8px 10px}.kd-row button{min-height:44px}.kd-list{display:grid;gap:8px;margin:10px 0}.kd-item{text-align:left;width:100%;min-height:44px;padding:10px 12px;word-break:break-all}.kd-item b{font-size:16px}.kd-drop{border:2px dashed #7a1620;border-radius:12px;padding:16px;text-align:center;margin:10px 0;cursor:pointer;min-height:44px}.kd-drop.kd-over{border-color:#e10618;background:#1a070a}.kd-code{width:100%;box-sizing:border-box;min-height:110px;font:13px ui-monospace,monospace;padding:10px}.kd-frame{width:100%;height:min(62vh,520px);border:1px solid #7a1620;border-radius:12px;background:#fff}.kd-site-meta{white-space:pre-wrap;word-break:break-word;margin:8px 0}.kd-perm{border:2px solid #e10618;background:#2a0508;border-radius:12px;padding:12px;margin:10px 0;font-weight:700}.kd-preview-mobile .kd-frame{max-width:390px;margin:0 auto;display:block}.kd-ver{flex:0 1 130px!important}.kd-detail{border:2px solid #7a1620;border-radius:16px;padding:16px;margin:12px 0;background:radial-gradient(560px 300px at 15% 0,rgba(225,6,24,.22),transparent),#0d0304}.kd-hero{display:flex;gap:16px;align-items:center;flex-wrap:wrap}.kd-emblem{width:96px;height:96px;border-radius:50%;background:var(--kat-emblem) center/cover;border:2px solid #e10618;flex:0 0 auto}.kd-big{font-size:clamp(34px,8vw,56px);font-weight:900;overflow-wrap:anywhere;line-height:1.05}.kd-share{font-family:ui-monospace,monospace;word-break:break-all;background:#160507;border:1px solid #5c1a21;border-radius:10px;padding:10px;margin:12px 0}.kd-meta{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:8px;margin:12px 0}.kd-meta>div{background:#160507;border:1px solid #351016;border-radius:10px;padding:10px;word-break:break-all}.kd-qr{background:#fff;padding:10px;border-radius:12px;width:196px;height:196px;margin:12px 0}.kd-qr canvas{width:176px;height:176px;display:block}.kd-subtabs{display:flex;gap:6px;flex-wrap:wrap;position:sticky;top:0;z-index:5;background:#0d0304;padding:8px 0}.kd-subtab{min-height:44px;padding:8px 14px;border-radius:999px}.kd-subtab[aria-selected="true"]{background:#e10618;color:#fff;border-color:#e10618;font-weight:800}.kd-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px;margin:12px 0}.kd-card{border:1px solid #5c1a21;border-radius:14px;overflow:hidden;background:#160507;cursor:pointer;text-align:left;padding:0;color:inherit;width:100%}.kd-card:focus-visible{outline:2px solid #e10618}.kd-thumb{height:150px;overflow:hidden;background:radial-gradient(300px 150px at 50% 0,rgba(225,6,24,.35),transparent),#0d0304;position:relative;pointer-events:none}.kd-thumb iframe{width:400%;height:600px;border:0;transform:scale(.25);transform-origin:0 0;pointer-events:none;background:#fff}.kd-thumb .kd-emblem{width:72px;height:72px;margin:24px auto 6px}.kd-thumb .kd-nosite{text-align:center;font-weight:800;letter-spacing:.08em}.kd-cardbody{padding:10px 12px}.kd-badge{display:inline-block;padding:2px 8px;border-radius:999px;border:1px solid #7a1620;font-size:11px;font-weight:800}.kd-badge.site{background:#e10618;color:#fff}.kd-cardbtns{display:flex;gap:6px;flex-wrap:wrap;padding:0 12px 12px}.kd-cardbtns button{min-height:44px}.kd-viewer{position:fixed;inset:0;z-index:9999;background:#050102;display:flex;flex-direction:column}.kd-viewer[hidden]{display:none}.kd-vbar{display:flex;gap:6px;flex-wrap:wrap;align-items:center;padding:8px;background:#160507;border-bottom:1px solid #5c1a21}.kd-vbar b{font-size:18px;margin-right:auto;overflow-wrap:anywhere}.kd-vbar button{min-height:44px}.kd-vwarn{padding:6px 10px;font-size:13px;background:#2a0508}.kd-vframe{flex:1;width:100%;border:0;background:#fff}.kd-vmsg{flex:1;display:grid;place-items:center;text-align:center;padding:20px}.kd-filters{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:10px 0}.kd-filters input,.kd-filters select{min-height:44px;font-size:16px;padding:8px}.kd-filters input{flex:1 1 180px}`;
-const domainsHtml = `<section class="panel" role="tabpanel" id="panel-domains" aria-labelledby="tab-domains" hidden><h2 style="margin:0">.kat Domains</h2><div class="kd-subtabs" role="tablist" aria-label=".kat Domains sections"><button type="button" class="btn kd-subtab" role="tab" data-kd-sub="claim" aria-selected="true">Claim</button><button type="button" class="btn kd-subtab" role="tab" data-kd-sub="mine" aria-selected="false">My Domains</button><button type="button" class="btn kd-subtab" role="tab" data-kd-sub="indexer" aria-selected="false">Indexer</button><button type="button" class="btn kd-subtab" role="tab" data-kd-sub="all" aria-selected="false">All Claimed</button></div><div id="kd-detail" hidden></div><div data-kd-panel="claim"><p class="fg-help">Claim a name like <b>yourname.kat</b> on KAT <b>testnet</b> — testnet names and coins have <b>no value</b>, mainnet is not live. A claim is a tiny inscription: the <b>first confirmed claim inscription wins</b>, and the owner is whoever currently owns that inscription (send the inscription, send the name). Reserved names are blocked. Attach a <b>single-file website</b> (HTML/CSS/JS or standalone SVG, max 65,000 bytes total claim) and it lives in the claim inscription — resolving the name renders it sandboxed. Price: <b>inscription fee only</b> — FORGE 0.05 KAT/KB + network. With a website: <b>domain site fee 8 KAT</b> + inscription size fee 0.05 KAT/KB + network, to the existing FORGE fee address. Name-only claim: inscription fee only. Testnet, no value.</p><div class="kd-row"><input id="kd-name" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="yourname or yourname.kat" aria-label=".kat domain name"><button type="button" class="btn hot" id="kd-check">Check / Resolve</button></div><div class="kd-row"><input id="kd-url" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="Optional website URL record (https, saved with the claim)" aria-label="Optional URL record"></div><div class="kd-perm">ON-CHAIN PERMANENT — make it look good. A published website version cannot be edited or deleted; publish a new version inscription to update, the old version stays in history forever. Preview desktop + mobile before approve/sign.</div><div class="kd-row"><button type="button" class="btn" id="kd-view-desktop">Preview: Desktop</button><button type="button" class="btn" id="kd-view-mobile">Preview: Mobile</button><input class="kd-ver" id="kd-site-version" type="number" min="1" max="1000000" step="1" value="1" aria-label="Website version"></div><div class="kd-drop" id="kd-drop" tabindex="0" role="button" aria-label="Drop a single-file website">Drop your single-file website here (.html / .svg, HTML+CSS+JS in one file, max 65,000 bytes) — or tap to pick a file</div><input type="file" id="kd-site-file" accept=".html,.htm,.svg,text/html,image/svg+xml" hidden><textarea class="kd-code" id="kd-site-code" placeholder="…or paste single-file HTML / SVG code here (optional — a name alone still claims)" aria-label="Paste single-file website code" spellcheck="false"></textarea><div class="kd-row"><button type="button" class="btn" id="kd-site-clear">Clear website</button><button type="button" class="btn hot" id="kd-site-update" disabled>Publish new version (owner)</button></div><div class="out kd-site-meta" id="kd-site-meta" aria-live="polite">No website attached — claim is name (+ optional URL record) only.</div><div id="kd-site-preview"></div><div id="kd-resolve-site"></div><div class="out" id="kd-out" aria-live="polite">Enter a name (3-32 chars, lowercase a-z 0-9 -, no leading/trailing/double hyphen) to check availability or resolve its owner and records. UNKNOWN until the gateway answers.</div><div class="kd-row"><button type="button" class="btn hot" id="kd-claim">Click to claim</button><button type="button" class="btn" id="kd-mine-btn">My Domains</button><button type="button" class="btn" id="kd-list-btn">All claimed</button></div></div><div data-kd-panel="mine" hidden><h3>My Domains</h3><div class="kd-list" id="kd-mine"><div class="fg-help">Connect a tkat1p wallet, then My Domains loads from the gateway.</div></div></div><div data-kd-panel="indexer" hidden><h3>.kat Indexer — domains &amp; websites</h3><p class="fg-help">Every claimed .kat name people are building on, live from the testnet gateway. Tap a card for detail/share; Open Website renders the latest owner-authorized version in a locked sandbox (scripts only — no same-origin, popups, forms, downloads, camera/mic/location/payment). Hide any domain locally on this device.</p><div class="kd-filters"><input id="kd-idx-search" type="search" placeholder="Search name or owner…" aria-label="Search .kat indexer"><button type="button" class="btn kd-idx-filter" data-kd-filter="all" aria-pressed="true">All</button><button type="button" class="btn kd-idx-filter" data-kd-filter="websites" aria-pressed="false">Websites</button><button type="button" class="btn kd-idx-filter" data-kd-filter="nosite" aria-pressed="false">No website</button><select id="kd-idx-sort" aria-label="Sort indexer"><option value="newest">Newest first</option><option value="name">Name A–Z</option><option value="oldest">Oldest first</option></select><button type="button" class="btn" id="kd-idx-refresh">Refresh</button></div><div class="out" id="kd-idx-status" aria-live="polite">UNKNOWN — indexer not loaded yet.</div><div class="kd-grid" id="kd-idx-grid"></div><div class="kd-row"><button type="button" class="btn" id="kd-idx-more" hidden>Show more</button><button type="button" class="btn" id="kd-idx-unhide" hidden>Unhide all hidden</button></div></div><div data-kd-panel="all" hidden><h3>Claimed .kat domains (live testnet indexer)</h3><div class="kd-list" id="kd-list"><div class="fg-help">UNKNOWN — not loaded yet.</div></div></div><div class="kd-viewer" id="kd-viewer" role="dialog" aria-modal="true" aria-label=".kat website viewer" hidden><div class="kd-vbar"><b id="kd-v-name">.kat</b><button type="button" class="btn" id="kd-v-copy">Copy share link</button><button type="button" class="btn" id="kd-v-qr-btn">QR</button><button type="button" class="btn" id="kd-v-detail">Open detail</button><button type="button" class="btn" id="kd-v-full">Fullscreen</button><button type="button" class="btn" id="kd-v-hide">Hide domain</button><button type="button" class="btn hot" id="kd-v-close">✕ Close</button></div><div class="kd-vwarn" id="kd-v-warn"></div><div class="kd-qr" id="kd-v-qr" hidden></div><div id="kd-v-body" style="flex:1;display:flex;flex-direction:column;min-height:0"></div></div></section>`;
+const domainsCss = `.kd-row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:10px 0}.kd-row input{flex:1 1 200px;min-height:44px;font-size:16px;padding:8px 10px}.kd-row button{min-height:44px}.kd-list{display:grid;gap:8px;margin:10px 0}.kd-item{text-align:left;width:100%;min-height:44px;padding:10px 12px;word-break:break-all}.kd-item b{font-size:16px}.kd-drop{border:2px dashed #7a1620;border-radius:12px;padding:16px;text-align:center;margin:10px 0;cursor:pointer;min-height:44px}.kd-drop.kd-over{border-color:#e10618;background:#1a070a}.kd-code{width:100%;box-sizing:border-box;min-height:110px;max-height:190px;overflow:auto;font:13px ui-monospace,monospace;padding:10px}.kd-frame{border:0;background:#fff}.kd-preview-shell{overflow:auto;max-height:min(72vh,860px);border:1px solid #7a1620;border-radius:12px;background:#222;scrollbar-gutter:stable}.kd-preview-stage{position:relative;margin:0 auto;flex:0 0 auto}.kd-preview-stage iframe{position:absolute;left:0;top:0;border:0;background:#fff;transform-origin:0 0}.kd-preview-meta{font:12px ui-monospace,monospace;margin:6px 0;overflow-wrap:anywhere}.kd-wizard{border:1px solid #5c1a21;border-radius:14px;padding:12px;margin:12px 0;background:#120406}.kd-step{font-size:18px;font-weight:900;margin:14px 0 6px}.kd-step:first-child{margin-top:0}.kd-publishbar{position:sticky;bottom:0;z-index:8;background:#160507;border:2px solid #e10618;border-radius:14px;padding:10px;margin:12px 0;display:flex;gap:8px;flex-wrap:wrap;align-items:center;box-shadow:0 -8px 24px rgba(0,0,0,.55)}.kd-publishbar button{flex:1 1 220px;min-height:58px;font-size:19px;font-weight:950;letter-spacing:.02em}.kd-publish-status{flex:1 1 100%;white-space:pre-wrap;overflow-wrap:anywhere}.kd-detailtabs{display:flex;gap:6px;flex-wrap:nowrap;overflow-x:auto;position:sticky;top:0;z-index:7;background:#0d0304;padding:8px 0;scrollbar-width:thin}.kd-detailtab{flex:1 0 auto;min-height:48px;padding:8px 12px;border-radius:999px}.kd-detailtab[aria-selected="true"]{background:#e10618;color:#fff;border-color:#e10618;font-weight:900}.kd-detail-panel{padding:4px 0 8px}.kd-info{border:1px solid #5c1a21;border-radius:12px;padding:8px 10px;margin:10px 0;background:#160507}.kd-info summary{min-height:44px;display:flex;align-items:center;cursor:pointer;font-weight:800}.kd-info div{white-space:pre-wrap;overflow-wrap:anywhere;padding:4px 0 8px}.kd-ownerline{border:1px solid #5c1a21;border-radius:10px;padding:10px;margin:10px 0;overflow-wrap:anywhere;white-space:pre-wrap}.kd-site-meta{white-space:pre-wrap;word-break:break-word;margin:8px 0}.kd-perm{border:2px solid #e10618;background:#2a0508;border-radius:12px;padding:12px;margin:10px 0;font-weight:700}.kd-preview-mobile .kd-preview-shell{max-width:430px;margin:0 auto}.kd-ver{flex:0 1 130px!important}.kd-detail{border:2px solid #7a1620;border-radius:16px;padding:16px;margin:12px 0;background:radial-gradient(560px 300px at 15% 0,rgba(225,6,24,.22),transparent),#0d0304}.kd-hero{display:flex;gap:16px;align-items:center;flex-wrap:wrap}.kd-emblem{width:96px;height:96px;border-radius:50%;background:var(--kat-emblem) center/cover;border:2px solid #e10618;flex:0 0 auto}.kd-big{font-size:clamp(34px,8vw,56px);font-weight:900;overflow-wrap:anywhere;line-height:1.05}.kd-share{font-family:ui-monospace,monospace;word-break:break-all;background:#160507;border:1px solid #5c1a21;border-radius:10px;padding:10px;margin:12px 0}.kd-meta{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:8px;margin:12px 0}.kd-meta>div{background:#160507;border:1px solid #351016;border-radius:10px;padding:10px;word-break:break-all;white-space:pre-wrap}.kd-qr{background:#fff;padding:10px;border-radius:12px;width:196px;height:196px;margin:12px 0}.kd-qr canvas{width:176px;height:176px;display:block}.kd-subtabs{display:flex;gap:6px;flex-wrap:wrap;position:sticky;top:0;z-index:5;background:#0d0304;padding:8px 0}.kd-subtab{min-height:44px;padding:8px 14px;border-radius:999px}.kd-subtab[aria-selected="true"]{background:#e10618;color:#fff;border-color:#e10618;font-weight:800}.kd-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px;margin:12px 0}.kd-card{border:1px solid #5c1a21;border-radius:14px;overflow:hidden;background:#160507;cursor:pointer;text-align:left;padding:0;color:inherit;width:100%}.kd-card:focus-visible{outline:2px solid #e10618}.kd-thumb{height:150px;overflow:hidden;background:radial-gradient(300px 150px at 50% 0,rgba(225,6,24,.35),transparent),#0d0304;position:relative;pointer-events:none}.kd-thumb iframe{width:1280px;height:800px;border:0;transform:scale(.2);transform-origin:0 0;pointer-events:none;background:#fff}.kd-thumb .kd-emblem{width:72px;height:72px;margin:24px auto 6px}.kd-thumb .kd-nosite{text-align:center;font-weight:800;letter-spacing:.08em}.kd-cardbody{padding:10px 12px}.kd-badge{display:inline-block;padding:2px 8px;border-radius:999px;border:1px solid #7a1620;font-size:11px;font-weight:800}.kd-badge.site{background:#e10618;color:#fff}.kd-cardbtns{display:flex;gap:6px;flex-wrap:wrap;padding:0 12px 12px}.kd-cardbtns button{min-height:44px}.kd-viewer{position:fixed;inset:0;z-index:9999;background:#050102;display:flex;flex-direction:column}.kd-viewer[hidden]{display:none}.kd-vbar{display:flex;gap:6px;flex-wrap:wrap;align-items:center;padding:8px;background:#160507;border-bottom:1px solid #5c1a21}.kd-vbar b{font-size:18px;margin-right:auto;overflow-wrap:anywhere}.kd-vbar button{min-height:44px}.kd-vwarn{padding:6px 10px;font-size:13px;background:#2a0508}.kd-vframe{flex:1;width:100%;border:0;background:#fff}.kd-vmsg{flex:1;display:grid;place-items:center;text-align:center;padding:20px}.kd-filters{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:10px 0}.kd-filters input,.kd-filters select{min-height:44px;font-size:16px;padding:8px}.kd-filters input{flex:1 1 180px}@media(max-width:640px){.kd-detail{padding:12px}.kd-emblem{width:64px;height:64px}.kd-big{font-size:36px}.kd-publishbar{bottom:64px}.kd-preview-shell{max-height:62vh}}`;
+const domainsHtml = `<section class="panel" role="tabpanel" id="panel-domains" aria-labelledby="tab-domains" hidden><h2 style="margin:0">.kat Domains</h2><div class="kd-subtabs" role="tablist" aria-label=".kat Domains sections"><button type="button" class="btn kd-subtab" role="tab" data-kd-sub="claim" aria-selected="true">Claim</button><button type="button" class="btn kd-subtab" role="tab" data-kd-sub="mine" aria-selected="false">My Domains</button><button type="button" class="btn kd-subtab" role="tab" data-kd-sub="indexer" aria-selected="false">Indexer</button><button type="button" class="btn kd-subtab" role="tab" data-kd-sub="all" aria-selected="false">All Claimed</button></div><div id="kd-detail" hidden></div><div data-kd-panel="claim"><p class="fg-help">Claim <b>yourname.kat</b> on KAT <b>testnet</b> (no value). First confirmed claim wins; owner = current inscription owner.</p><details class="kd-info"><summary>ⓘ How .kat claims and website fees work</summary><div>A claim is a tiny inscription: the first confirmed claim inscription wins, and the owner is whoever currently owns that inscription (send the inscription, send the name). Reserved names are blocked. Attach a single-file website (HTML/CSS/JS or standalone SVG, max 65,000 bytes total claim) and resolving the name renders it sandboxed. Price: inscription fee only — FORGE 0.05 KAT/KB + network. With a website: domain site fee 8 KAT + inscription size fee 0.05 KAT/KB + network, to the existing FORGE fee address. Name-only claim: inscription fee only. Testnet, no value. DeWayn's domain pricing is still open.</div></details><div class="kd-row"><input id="kd-name" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="yourname or yourname.kat" aria-label=".kat domain name"><button type="button" class="btn hot" id="kd-check">Check / Resolve</button></div><div class="kd-row"><input id="kd-url" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="Optional website URL record (https, saved with the claim)" aria-label="Optional URL record"></div><div class="kd-wizard" id="kd-publish-wizard"><div class="kd-step">Step 1 — Choose your single-file website</div><div class="kd-drop" id="kd-drop" tabindex="0" role="button" aria-label="Drop a single-file website">Drop your single-file website here (.html / .svg, HTML+CSS+JS in one file, max 65,000 bytes) — or tap to pick a file</div><input type="file" id="kd-site-file" accept=".html,.htm,.svg,text/html,image/svg+xml" hidden><textarea class="kd-code" id="kd-site-code" placeholder="…or paste single-file HTML / SVG code here (optional for a name-only claim; required to publish a website)" aria-label="Paste single-file website code" spellcheck="false"></textarea><div class="kd-row"><button type="button" class="btn" id="kd-site-clear">Clear website</button><button type="button" class="btn" id="kd-save-draft">Save draft on this device</button><button type="button" class="btn" id="kd-restore-draft">Restore saved draft</button></div><div class="out kd-site-meta" id="kd-site-meta" aria-live="polite">No website attached — claim is name (+ optional URL record) only. To publish a website, choose or paste one file above.</div><div class="kd-step">Step 2 — Preview exact size</div><div class="kd-row"><button type="button" class="btn" id="kd-view-desktop" data-kd-preview-mode="desktop" aria-pressed="true">Desktop 1280×800</button><button type="button" class="btn" id="kd-view-mobile" data-kd-preview-mode="mobile" aria-pressed="false">Mobile 390×844</button><button type="button" class="btn" data-kd-preview-zoom="fit" aria-pressed="true">Zoom: Fit</button><button type="button" class="btn" data-kd-preview-zoom="100" aria-pressed="false">Zoom: 100%</button><label>Version <input class="kd-ver" id="kd-site-version" type="number" min="1" max="1000000" step="1" value="1" aria-label="Website version"></label></div><div class="kd-preview-meta" id="kd-preview-meta">Desktop viewport 1280×800 · Fit scales the whole exact viewport proportionally; 100% scrolls inside the preview only. No CSS is injected and your file is not stretched.</div><div id="kd-site-preview"></div><div class="kd-step">Step 3 — Fee, permanence, publish</div><details class="kd-info"><summary>ⓘ ON-CHAIN PERMANENT — read before publishing</summary><div>ON-CHAIN PERMANENT — make it look good. A published website version cannot be edited or deleted; publish a new version inscription to update, the old version stays in history forever. Preview desktop + mobile before approve/sign.</div></details><div class="out kd-site-meta" id="kd-publish-fee" aria-live="polite">Website fee: domain site fee 8 KAT + inscription 0.05 KAT/KB + network. Attach a file for the exact subtotal before network.</div><div class="kd-publishbar"><button type="button" class="btn hot" id="kd-site-update">PUBLISH WEBSITE</button><div class="kd-publish-status" id="kd-publish-status" aria-live="polite">Choose a file, preview it, then press PUBLISH WEBSITE. Every press explains the next step — it never silently does nothing.</div></div></div><div id="kd-resolve-site"></div><div class="out" id="kd-out" aria-live="polite">Enter a name (3-32 chars, lowercase a-z 0-9 -, no leading/trailing/double hyphen) to check availability or resolve its owner and records. UNKNOWN until the gateway answers.</div><div class="kd-row"><button type="button" class="btn hot" id="kd-claim">Click to claim</button><button type="button" class="btn" id="kd-mine-btn">My Domains</button><button type="button" class="btn" id="kd-list-btn">All claimed</button></div></div><div data-kd-panel="mine" hidden><h3>My Domains</h3><div class="kd-list" id="kd-mine"><div class="fg-help">Connect a tkat1p wallet, then My Domains loads from the gateway.</div></div></div><div data-kd-panel="indexer" hidden><h3>.kat Indexer — domains &amp; websites</h3><p class="fg-help">Every claimed .kat name people are building on, live from the testnet gateway. Tap a card for detail/share; Open Website renders the latest owner-authorized version in a locked sandbox (scripts only — no same-origin, popups, forms, downloads, camera/mic/location/payment). Hide any domain locally on this device.</p><div class="kd-filters"><input id="kd-idx-search" type="search" placeholder="Search name or owner…" aria-label="Search .kat indexer"><button type="button" class="btn kd-idx-filter" data-kd-filter="all" aria-pressed="true">All</button><button type="button" class="btn kd-idx-filter" data-kd-filter="websites" aria-pressed="false">Websites</button><button type="button" class="btn kd-idx-filter" data-kd-filter="nosite" aria-pressed="false">No website</button><select id="kd-idx-sort" aria-label="Sort indexer"><option value="newest">Newest first</option><option value="name">Name A–Z</option><option value="oldest">Oldest first</option></select><button type="button" class="btn" id="kd-idx-refresh">Refresh</button></div><div class="out" id="kd-idx-status" aria-live="polite">UNKNOWN — indexer not loaded yet.</div><div class="kd-grid" id="kd-idx-grid"></div><div class="kd-row"><button type="button" class="btn" id="kd-idx-more" hidden>Show more</button><button type="button" class="btn" id="kd-idx-unhide" hidden>Unhide all hidden</button></div></div><div data-kd-panel="all" hidden><h3>Claimed .kat domains (live testnet indexer)</h3><div class="kd-list" id="kd-list"><div class="fg-help">UNKNOWN — not loaded yet.</div></div></div><div class="kd-viewer" id="kd-viewer" role="dialog" aria-modal="true" aria-label=".kat website viewer" hidden><div class="kd-vbar"><b id="kd-v-name">.kat</b><button type="button" class="btn" id="kd-v-copy">Copy Open Website link</button><button type="button" class="btn" id="kd-v-qr-btn">QR</button><button type="button" class="btn" id="kd-v-detail">Open detail</button><button type="button" class="btn" id="kd-v-full">Fullscreen</button><button type="button" class="btn" id="kd-v-hide">Hide domain</button><button type="button" class="btn hot" id="kd-v-close">✕ Close</button></div><div class="kd-vwarn" id="kd-v-warn"></div><div class="kd-qr" id="kd-v-qr" hidden></div><div id="kd-v-body" style="flex:1;display:flex;flex-direction:column;min-height:0"></div></div></section>`;
 const domainsJs = `(function(){"use strict";
 ${qrJs}
 window.__katQr=qrcode;
@@ -6276,7 +6276,7 @@ var DOMAIN_SITE_FEE_SAT=800000000;
 var FORGE_FEE_RECIPIENT="tkat1p7tcc4f0hgaxnta4c2lhmp44azwjerzcu9cnmzyxu0cmedwgcv7qqsmnajj";
 function feeBreakdown(payloadBytes,withSite){var insc=payloadBytes*0.00005;var siteFee=withSite?DOMAIN_SITE_FEE_KAT:0;return{domainSiteFeeKat:siteFee,inscriptionFeeKat:insc,networkFee:"exact sat/vB at wallet approval",subtotalKat:siteFee+insc,recipient:FORGE_FEE_RECIPIENT,testnet:true};}
 function feeLines(payloadBytes,withSite){var f=feeBreakdown(payloadBytes,withSite);var fmt=function(x){return x.toFixed(5).replace(/0+$/,"").replace(/\.$/,"");};return (withSite?"Domain site fee: 8 KAT\n":"")+"Inscription size fee: "+fmt(f.inscriptionFeeKat)+" KAT (0.05 KAT/KB exact)\nNetwork fee: exact sat/vB shown at wallet approval\nSubtotal before network: "+fmt(f.subtotalKat)+" KAT\nFee recipient: "+f.recipient+" (existing FORGE fee address) \u2014 testnet, no value";}
-var SITE_CAP=65000,site=null,siteBlobUrl=null,resolveBlobUrl=null;
+var SITE_CAP=65000,site=null,siteBlobUrl=null,resolveBlobUrl=null,previewMode="desktop",previewZoom="fit",detailTab="website";
 function $(id){return document.getElementById(id);}
 function byteLen(t){return new TextEncoder().encode(t).length;}
 function detectSite(data,hint){var t=String(data||"").trim();
@@ -6294,38 +6294,88 @@ if(ext.length)w.push("External resources (loaded by visitors' browsers, not on-c
 if(/javascript\\s*:/i.test(data))w.push("Contains javascript: links — review before claiming.");
 if(/<form[\\s>]/i.test(data))w.push("Contains a form — forms are blocked in the sandboxed preview/resolve frame.");
 return w;}
+function previewDims(){return previewMode==="mobile"?{w:390,h:844,label:"Mobile 390×844"}:{w:1280,h:800,label:"Desktop 1280×800"};}
+function isHiddenEl(el){var n=el;while(n){if(n.hidden)return true;n=n.parentNode||n.parent;}return false;}
 function previewInto(el,st){if(!el)return;el.textContent="";
-if(!st||!st.data)return;
+if(!st||!st.data)return null;
+var d=previewDims(),shell=document.createElement("div");shell.className="kd-preview-shell";
+shell.setAttribute("aria-label",d.label+" exact-viewport sandboxed preview; scroll inside preview only");
+var stage=document.createElement("div");stage.className="kd-preview-stage";
+var avail=(el.clientWidth||390)-2;if(!isFinite(avail)||avail<240)avail=388;
+var scale=previewZoom==="100"?1:Math.min(1,avail/d.w);
+stage.style.width=Math.round(d.w*scale)+"px";stage.style.height=Math.round(d.h*scale)+"px";
+stage.setAttribute("data-viewport-width",String(d.w));stage.setAttribute("data-viewport-height",String(d.h));
+stage.setAttribute("data-preview-scale",String(scale));
 var f=document.createElement("iframe");f.className="kd-frame";
 f.setAttribute("sandbox","allow-scripts");
 f.setAttribute("allow","camera 'none'; microphone 'none'; geolocation 'none'; payment 'none'; usb 'none'");
 f.setAttribute("referrerpolicy","no-referrer");f.setAttribute("loading","lazy");
-f.title="Sandboxed .kat website preview";
-var url=URL.createObjectURL(new Blob([st.data],{type:st.contentType}));
-f.src=url;el.appendChild(f);return url;}
-function setSite(data,name,hint,fromCode){var meta=$("kd-site-meta");
-if(!String(data||"").trim()){site=null;
-if(siteBlobUrl){URL.revokeObjectURL(siteBlobUrl);siteBlobUrl=null;}
-previewInto($("kd-site-preview"),null);
-if(meta)meta.textContent="No website attached — claim is name (+ optional URL record) only.";
+f.title="Sandboxed .kat website preview at exact "+d.label+" viewport";
+f.style.width=d.w+"px";f.style.height=d.h+"px";f.style.transform="scale("+scale+")";
+f.setAttribute("width",String(d.w));f.setAttribute("height",String(d.h));
+/* Exact user bytes via srcdoc: no wrapper, no injected CSS/reset, viewport meta preserved.
+   Sandbox has allow-scripts only (no allow-same-origin), so the frame gets an opaque origin. */
+f.srcdoc=st.data;
+stage.appendChild(f);shell.appendChild(stage);el.appendChild(shell);return f;}
+function renderSitePreviews(){["kd-site-preview","kd-dpub-preview"].forEach(function(id){var el=$(id);if(!el)return;
+if(site&&isHiddenEl(el)){el.textContent="Preview ready — open this Publish tab to render the exact "+previewDims().label+" viewport.";return;}
+previewInto(el,site);});
+var d=previewDims(),msg=d.label+" exact viewport · "+(previewZoom==="100"?"100% (scroll inside preview only)":"Fit (whole viewport scaled proportionally, never stretched)")+" · srcdoc exact bytes, no injected CSS.";
+["kd-preview-meta","kd-dpub-preview-meta"].forEach(function(id){var el=$(id);if(el)el.textContent=msg;});
+document.querySelectorAll("[data-kd-preview-mode]").forEach(function(b){b.setAttribute("aria-pressed",b.getAttribute("data-kd-preview-mode")===previewMode?"true":"false");});
+document.querySelectorAll("[data-kd-preview-zoom]").forEach(function(b){b.setAttribute("aria-pressed",b.getAttribute("data-kd-preview-zoom")===previewZoom?"true":"false");});}
+function setSite(data,name,hint,fromCode){var metas=[$("kd-site-meta"),$("kd-dpub-meta")].filter(Boolean);
+function sayMeta(t){metas.forEach(function(m){m.textContent=t;});}
+if(!String(data||"").trim()){site=null;renderSitePreviews();
+sayMeta("No website attached — claim is name (+ optional URL record) only. To publish a website, choose or paste one file in Step 1.");
 syncUpdateBtn();return null;}
 var ct=detectSite(data,hint),bytes=byteLen(data);
-if(!ct){site=null;previewInto($("kd-site-preview"),null);
-if(meta)meta.textContent="REJECTED — not recognized as single-file HTML or standalone SVG. Nothing attached.";
-return null;}
-if(bytes>SITE_CAP){site=null;previewInto($("kd-site-preview"),null);
-if(meta)meta.textContent="REJECTED — "+bytes.toLocaleString()+" bytes exceeds the 65,000-byte cap by "+(bytes-SITE_CAP).toLocaleString()+" bytes. Shrink the file; nothing attached.";
-return null;}
+if(!ct){site=null;renderSitePreviews();
+sayMeta("REJECTED — not recognized as single-file HTML or standalone SVG. Nothing attached; choose an .html/.svg file or paste complete code.");
+syncUpdateBtn();return null;}
+if(bytes>SITE_CAP){site=null;renderSitePreviews();
+sayMeta("REJECTED — "+bytes.toLocaleString()+" bytes exceeds the 65,000-byte cap by "+(bytes-SITE_CAP).toLocaleString()+" bytes. Shrink the file; nothing attached.");
+syncUpdateBtn();return null;}
 var verEl=$("kd-site-version"),ver=verEl?parseInt(verEl.value,10):1;
 if(!isFinite(ver)||ver<1)ver=1;
 site={data:String(data),contentType:ct,name:name||"pasted code",bytes:bytes,version:ver};
-var code=$("kd-site-code");if(code&&!fromCode)code.value=site.data;
-if(siteBlobUrl)URL.revokeObjectURL(siteBlobUrl);
-siteBlobUrl=previewInto($("kd-site-preview"),site);
+["kd-site-code","kd-dpub-code"].forEach(function(id){var code=$(id);if(code&&fromCode!==id)code.value=site.data;});
+renderSitePreviews();
 var w=siteWarnings(site.data);
-if(meta)meta.textContent="Website v"+site.version+" attached: "+site.name+" · "+ct+" · "+bytes.toLocaleString()+" / 65,000 bytes. FORGE service fee for the full claim payload is 0.05 KAT/KB + network (exact total shown at claim). Domain site fee 8 KAT + inscription size fee 0.05 KAT/KB + network (exact breakdown at claim), recipient existing FORGE fee address. Testnet, no value. ON-CHAIN PERMANENT once published — cannot edit/delete this version. Preview below is sandboxed (allow-scripts only; no same-origin, forms, popups or top navigation). Toggle Desktop/Mobile above and check both before approve/sign."
-+(w.length?"\\nWARNING: "+w.join("\\nWARNING: "):"\\nNo external resources found — fully self-contained.");
+sayMeta("Step 1 done: "+site.name+" · "+ct+" · "+bytes.toLocaleString()+" / 65,000 bytes. Step 2: check Desktop 1280×800 and Mobile 390×844. Step 3: press the big PUBLISH WEBSITE button. Domain site fee 8 KAT + inscription 0.05 KAT/KB + network. ON-CHAIN PERMANENT once published — cannot edit/delete this version. Preview is sandboxed (allow-scripts only; no same-origin, forms, popups or top navigation)."
++(w.length?"\nWARNING: "+w.join("\nWARNING: "):"\nNo external resources found — fully self-contained."));
 syncUpdateBtn();return site;}
+function publishSay(lines){var t=(Array.isArray(lines)?lines:[lines]).join("\n");out(t);
+["kd-publish-status","kd-dpub-status","kd-share-status"].forEach(function(id){var el=$(id);if(el)el.textContent=t;});return t;}
+function normAddr(a){return String(a||"").trim().toLowerCase();}
+function sameAddr(a,b){return !!a&&!!b&&normAddr(a)===normAddr(b);}
+function ownerState(d){var a=account(),owner=d&&d.owner?String(d.owner):null;
+if(!a)return{state:"none",account:null,owner:owner};
+if(owner&&sameAddr(a,owner))return{state:"owner",account:a,owner:owner};
+return{state:"wrong",account:a,owner:owner};}
+function openWalletModal(){try{if(window.__katWallet&&window.__katWallet.openModal)window.__katWallet.openModal();}catch(e){}}
+function draftKey(){return "kat_domain_site_draft";}
+function readDraft(){try{return JSON.parse(localStorage.getItem(draftKey())||"null");}catch(e){return null;}}
+function saveDraft(name,reason){if(!site){publishSay("NO WEBSITE FILE — choose or paste a single-file website in Step 1 before saving a draft. Nothing saved.");return null;}
+var target=name||(detailData&&detailData.name)||(resolved&&resolved.name)||(($("kd-name")||{}).value||"");
+var n=norm(target);var draft={name:n.full||String(target||""),fileName:site.name,contentType:site.contentType,data:site.data,bytes:site.bytes,version:site.version||1,savedAt:Date.now(),reason:reason||"manual"};
+try{localStorage.setItem(draftKey(),JSON.stringify(draft));}catch(e){publishSay("DRAFT SAVE FAILED — browser storage unavailable/full. Keep your original file; nothing was charged or signed.");return null;}
+publishSay("Draft saved on this device only: "+(draft.name||"no domain selected")+" · "+draft.fileName+" · "+draft.bytes.toLocaleString()+" bytes. It is NOT published and no fee was charged. After the gateway parser deploy, restore the draft and press PUBLISH WEBSITE once.");return draft;}
+function restoreDraft(){var d=readDraft();
+if(!d||!d.data){publishSay("NO SAVED DRAFT on this device — choose or paste your single-file website in Step 1.");return null;}
+if(d.name&&$("kd-name"))$("kd-name").value=d.name;
+var restored=setSite(d.data,d.fileName||"saved draft",d.contentType);
+if(restored)publishSay("Draft restored: "+(d.name||"domain not selected")+(d.name&&detailName&&d.name!==detailName?" — WARNING: draft was saved for "+d.name+", but the open detail is "+detailName+"; the Publish button label names the actual target. Open "+d.name+" before publishing if that is the intended domain.":"")+" · "+restored.name+" · "+restored.bytes.toLocaleString()+" bytes. Preview Desktop + Mobile, connect the owner wallet, then press PUBLISH WEBSITE. Fee: 8 KAT + 0.05 KAT/KB + network.");
+return restored;}
+function clearDraft(){try{localStorage.removeItem(draftKey());}catch(e){}}
+function publishPayloadBytes(){if(!site)return 0;var target=resolved||detailData;
+try{if(target&&target.name)return byteLen(JSON.stringify({p:"kat-domain",op:"site",name:target.name,records:{site:{contentType:site.contentType,data:site.data,version:site.version||1}}}));
+var n=norm(($("kd-name")||{}).value||detailName||"");if(n.full)return payloadFor(n.full,account()||"tkat1p000000000000000000000000000000000000000000000000000000000",String(($("kd-url")||{}).value||"").trim()).bytes;}catch(e){}
+return site.bytes+320;}
+function updatePublishFee(){var boxes=[$("kd-publish-fee"),$("kd-dpub-fee")].filter(Boolean);if(!boxes.length)return;
+var t=site?("Step 3 fee for "+site.name+" ("+site.bytes.toLocaleString()+" file bytes; estimated inscription payload "+publishPayloadBytes().toLocaleString()+" bytes):\n"+feeLines(publishPayloadBytes(),true)+"\nON-CHAIN PERMANENT — this version cannot be edited/deleted. Parser/wallet/owner checks run before any charge or signing.")
+:"Website fee: domain site fee 8 KAT + inscription 0.05 KAT/KB + network. Attach a file in Step 1 for the exact subtotal before network.";
+boxes.forEach(function(b){b.textContent=t;});}
 function payloadFor(full,account,url){var records={kat:account};
 if(url)records.url=url;
 if(site)records.site={contentType:site.contentType,data:site.data,version:site.version||1};
@@ -6333,7 +6383,7 @@ if(!url&&!site)return{payload:full,contentType:"text/plain",bytes:byteLen(full)}
 var payload=JSON.stringify({p:"kat-domain",op:"claim",name:full,records:records});
 return{payload:payload,contentType:"application/json",bytes:byteLen(payload)};}
 function renderResolve(d,targetId){var el=targetId&&typeof targetId!=="string"?targetId:$(targetId||"kd-resolve-site");if(!el)return;
-el.textContent="";if(resolveBlobUrl){URL.revokeObjectURL(resolveBlobUrl);resolveBlobUrl=null;}
+el.textContent="";resolveBlobUrl=null;
 if(!d)return;var r=d.records||{},st=r.site;
 var head=document.createElement("h3");
 head.textContent=(d.name||"Domain")+" website";
@@ -6342,7 +6392,7 @@ if(st&&st.data){var info=document.createElement("div");info.className="fg-help";
 info.textContent="Latest owner-authorized site v"+(st.version||1)+": "+st.contentType+" · "+byteLen(st.data).toLocaleString()+" bytes · owner "+(d.owner||"UNKNOWN")+(d.height!==undefined&&d.height!==null?" · height "+d.height:"")+". Rendered sandboxed (allow-scripts only).";
 el.appendChild(info);
 var frameBox=document.createElement("div");el.appendChild(frameBox);
-resolveBlobUrl=previewInto(frameBox,st);
+previewInto(frameBox,st);
 var row=document.createElement("div");row.className="kd-row";
 var raw=document.createElement("button");raw.type="button";raw.className="btn";raw.textContent="Open raw site";
 raw.addEventListener("click",function(){var u=URL.createObjectURL(new Blob([st.data],{type:st.contentType}));window.open(u,"_blank","noopener");});
@@ -6448,32 +6498,73 @@ if(!a){if(el)el.textContent="Connect a tkat1p wallet first — My Domains reads 
 return get("/address/"+encodeURIComponent(a)+"/domains").then(function(res){
 renderList(el,res.status===200?arrOf(res.data):null,
 "No .kat domains owned by "+a+" yet.");});}
-function syncUpdateBtn(){var b=$("kd-site-update");if(!b)return;
-var a=account();b.disabled=!(resolved&&site&&a&&resolved.owner===a&&!busy);
-b.textContent=resolved?("Publish new version of "+resolved.name+" (owner)"):"Publish new version (owner)";}
-function updateSite(){if(busy||!resolved||!site)return Promise.resolve();
-if(lastSiteSupport&&!lastSiteSupport.supported){out("SITE_PARSER_NOT_DEPLOYED — gateway domain view has no siteHistory/capability (old parser), so a site update would not register. Publish stopped before charging 8 KAT; nothing signed. Wait for the gateway deploy, then publish.");return Promise.resolve();}
-var a=account();
-if(!a||resolved.owner!==a){out("Connect the owner wallet for "+resolved.name+" first — site updates are owner-authorized only. Nothing signed.");return Promise.resolve();}
-if(!window.__katForge||!window.__katForge.prepare||!window.__katForge.signAndBroadcast){out("FORGE signing unavailable in this build — nothing published.");return Promise.resolve();}
-var cur=(resolved.records&&resolved.records.site&&resolved.records.site.version)||0;
-var histMax=0;(resolved.siteHistory||[]).forEach(function(h){if(h.version>histMax)histMax=h.version;});
+function syncUpdateBtn(){var target=resolved||detailData,label="PUBLISH WEBSITE";
+if(busy)label="PUBLISHING… (press for status)";
+else if(target&&target.name)label="PUBLISH WEBSITE TO "+target.name.toUpperCase();
+else if(checked)label="CLAIM + PUBLISH WEBSITE TO "+checked.toUpperCase();
+["kd-site-update","kd-dpub-publish"].forEach(function(id){var b=$(id);if(!b)return;b.disabled=false;b.textContent=label;});
+var os=ownerState(target),line;
+if(!target||!target.owner)line="Owner check: open/check a claimed domain, or claim an available name with the website. Connected wallet: "+(os.account||"none")+".";
+else if(os.state==="owner")line="Owner check PASS — connected "+os.account+" matches owner "+os.owner+" (case/space-insensitive).";
+else if(os.state==="wrong")line="WRONG OWNER — connected "+os.account+" does not match owner "+os.owner+". Switch/import the owner wallet before publishing; nothing will be charged.";
+else line="WALLET NOT CONNECTED — owner is "+os.owner+". Connect/unlock that tkat1p wallet before publishing.";
+["kd-ownerline","kd-dpub-owner"].forEach(function(id){var el=$(id);if(el)el.textContent=line;});
+updatePublishFee();}
+function updateSite(){if(busy){publishSay("PUBLISH ALREADY WORKING — wait for the FORGE/wallet stage. Nothing new was sent.");return Promise.resolve();}
+var target=resolved||detailData;
+if(!target||!target.name){publishSay("NO DOMAIN SELECTED — check/open a claimed .kat domain first, then press PUBLISH WEBSITE. Nothing signed.");return Promise.resolve();}
+if(!site){publishSay("NO WEBSITE FILE — Step 1 is empty. Choose or paste your single-file HTML/SVG, preview it in Step 2, then press PUBLISH WEBSITE TO "+target.name.toUpperCase()+". Nothing signed.");
+if(detailData&&detailData.name===target.name)showDetailTab("publish");var drop=$("kd-dpub-drop")||$("kd-drop");if(drop&&drop.focus)drop.focus();return Promise.resolve();}
+var os=ownerState(target);
+if(os.state==="none"){saveDraft(target.name,"wallet-not-connected");publishSay("WALLET NOT CONNECTED — opening wallet connect. Connect/unlock the owner wallet "+target.owner+", then press PUBLISH WEBSITE again. Draft saved on this device; nothing charged or signed.");openWalletModal();return Promise.resolve();}
+if(os.state==="wrong"){saveDraft(target.name,"wrong-owner");publishSay("WRONG OWNER — connected wallet "+os.account+" is not the owner of "+target.name+". Owner is "+target.owner+". Switch/import the owner wallet, then press PUBLISH WEBSITE again. Draft saved; nothing charged or signed.");openWalletModal();return Promise.resolve();}
+publishSay("Checking "+target.name+" owner + gateway site parser before any charge…");
+return get("/domain/"+encodeURIComponent(target.name)).then(function(res){
+var d=domOf(res.data),st=domainState(res);
+if(st!=="claimed"||!d){publishSay(target.name+" — UNKNOWN on fresh gateway check (HTTP "+res.status+"). Publish stopped before charging 8 KAT; nothing signed. Try again when the gateway answers.");return null;}
+resolved=d;detailData=d;lastSiteSupport=siteSupport(res.data);
+var fresh=ownerState(d);
+if(fresh.state!=="owner"){saveDraft(d.name,"wrong-owner-fresh");publishSay("WRONG OWNER — fresh gateway owner is "+d.owner+", connected wallet is "+(fresh.account||"none")+". Switch/import the owner wallet. Draft saved; nothing charged or signed.");openWalletModal();syncUpdateBtn();return null;}
+if(!lastSiteSupport.supported){saveDraft(d.name,"site-parser-not-deployed");publishSay("SITE_PARSER_NOT_DEPLOYED — gateway domain view has no siteHistory/capability (old parser), so this website would NOT register. Publish stopped BEFORE charging 8 KAT; nothing signed. SideKick/AWS gateway parser deploy is needed. Your draft is saved on this device — after deploy, restore it and press PUBLISH WEBSITE once.");syncUpdateBtn();return null;}
+if(!window.__katForge||!window.__katForge.prepare||!window.__katForge.signAndBroadcast){publishSay("FORGE SIGNING UNAVAILABLE in this build — nothing published or charged. Draft remains in Step 1; save it before leaving.");return null;}
+var cur=(d.records&&d.records.site&&d.records.site.version)||0,histMax=0;
+(d.siteHistory||[]).forEach(function(h){if(h.version>histMax)histMax=h.version;});
 var ver=Math.max(site.version||1,cur+1,histMax+1);
-var payload=JSON.stringify({p:"kat-domain",op:"site",name:resolved.name,records:{site:{contentType:site.contentType,data:site.data,version:ver}}});
+var payload=JSON.stringify({p:"kat-domain",op:"site",name:d.name,records:{site:{contentType:site.contentType,data:site.data,version:ver}}});
 var bytes=byteLen(payload);
-if(bytes>SITE_CAP){out("Update payload is "+bytes.toLocaleString()+" bytes — over the 65,000-byte cap. Shrink the website. Nothing signed.");return Promise.resolve();}
-var svcKat=(bytes*0.00005).toFixed(5).replace(/0+$/,"").replace(/\\.$/,"");
+if(bytes>SITE_CAP){publishSay("PAYLOAD TOO BIG — "+bytes.toLocaleString()+" bytes is over the 65,000-byte cap. Shrink the website file. Nothing signed; 8 KAT not charged.");return null;}
 var warn=siteWarnings(site.data);
-if(!window.confirm("Publish "+resolved.name+" website v"+ver+" on KAT TESTNET?\\nPayload: "+bytes.toLocaleString()+" bytes · "+site.contentType+"\\nON-CHAIN PERMANENT — make it look good. This version cannot be edited or deleted; publish another version to update, old versions stay in history.\\n"+feeLines(bytes,true)+""+(warn.length?"\\nWARNING: "+warn.join("\\nWARNING: "):"")+"\\nYou approve commit, then reveal, in your wallet (approve, then sign).")){
-out("Update cancelled — nothing signed or broadcast.");return Promise.resolve();}
-busy=true;syncUpdateBtn();out("Preparing "+resolved.name+" website v"+ver+" via FORGE…");
-return window.__katForge.prepare({kind:"inscribe-text",contentType:"application/json",payloadBytes:new TextEncoder().encode(payload),extraServiceFeeSat:DOMAIN_SITE_FEE_SAT,title:"Update "+resolved.name+" v"+ver})
-.then(function(){var mirror=setInterval(function(){try{var st=window.__katForge.state();if(st&&st.lines)out(["Publishing "+resolved.name+" v"+ver+" — FORGE stage "+st.stage].concat(st.lines));}catch(e){}},1200);
-return window.__katForge.signAndBroadcast().then(function(st){clearInterval(mirror);busy=false;syncUpdateBtn();
-out(["Publish "+resolved.name+" v"+ver+" — FORGE stage "+(st&&st.stage?st.stage:"UNKNOWN")].concat((st&&st.lines)||[]));
-if(st&&st.stage==="INSCRIBED_CONFIRMED")setTimeout(check,1500);return st;},
-function(e){clearInterval(mirror);throw e;});})
-.catch(function(e){busy=false;syncUpdateBtn();out("Update failed: "+((e&&e.code)||(e&&e.message)||"UNKNOWN")+" — nothing changes until a reveal confirms and the gateway reads it back.");});}
+if(!window.confirm("Publish "+d.name+" website v"+ver+" on KAT TESTNET?\nPayload: "+bytes.toLocaleString()+" bytes · "+site.contentType+"\nON-CHAIN PERMANENT — make it look good. This version cannot be edited or deleted; publish another version to update, old versions stay in history.\n"+feeLines(bytes,true)+(warn.length?"\nWARNING: "+warn.join("\nWARNING: "):"")+"\nNext: FORGE packet opens — approve commit, then sign reveal in your wallet.")){
+publishSay("Publish cancelled at confirmation — nothing signed, broadcast, or charged.");return null;}
+busy=true;syncUpdateBtn();publishSay("Preparing FORGE packet for "+d.name+" website v"+ver+" — approve commit, then sign reveal in your wallet…");
+return window.__katForge.prepare({kind:"inscribe-text",contentType:"application/json",payloadBytes:new TextEncoder().encode(payload),extraServiceFeeSat:DOMAIN_SITE_FEE_SAT,title:"Publish "+d.name+" v"+ver})
+.then(function(){publishSay("FORGE packet ready for "+d.name+" v"+ver+" — opening wallet approval/signing now. Approve commit, then reveal.");
+var mirror=setInterval(function(){try{var fst=window.__katForge.state();if(fst&&fst.lines)publishSay(["Publishing "+d.name+" v"+ver+" — FORGE stage "+fst.stage].concat(fst.lines));}catch(e){}},1200);
+return window.__katForge.signAndBroadcast().then(function(fst){clearInterval(mirror);busy=false;syncUpdateBtn();
+var stage=fst&&fst.stage?fst.stage:"UNKNOWN",lines=(fst&&fst.lines)||[];
+publishSay(["Publish "+d.name+" v"+ver+" — FORGE stage "+stage].concat(lines).concat(stage==="INSCRIBED_CONFIRMED"?["Indexer verify: refreshing "+d.name+" from the gateway now."]:["PENDING/UNKNOWN — do not publish again until the txid above is checked in Explorer/History and the indexer reads it back."]));
+if(stage==="INSCRIBED_CONFIRMED"){clearDraft();setTimeout(function(){check();mine();listAll();if(idxData)loadIndexer();},1500);}
+return fst;},function(e){clearInterval(mirror);throw e;});})
+.catch(function(e){busy=false;syncUpdateBtn();publishSay("Publish failed: "+((e&&e.code)||(e&&e.message)||"UNKNOWN")+" — nothing changes until a reveal confirms and the gateway indexer reads it back. If a commit txid was shown, finish/retry reveal from FORGE instead of paying again.");});});}
+function publishWebsite(source){if(busy){publishSay("PUBLISH ALREADY WORKING — wait for the FORGE/wallet stage. Nothing new was sent.");return Promise.resolve();}
+var target=(source==="detail"&&detailData&&detailData.name)?detailData:(resolved&&resolved.name?resolved:null);
+if(!site){publishSay("NO WEBSITE FILE — Step 1 is empty. Choose or paste your single-file HTML/SVG, preview Desktop + Mobile in Step 2, then press PUBLISH WEBSITE. Nothing signed or charged.");
+if(source==="detail")showDetailTab("publish");var drop=$(source==="detail"?"kd-dpub-drop":"kd-drop");if(drop&&drop.focus)drop.focus();return Promise.resolve();}
+if(target&&target.owner)return updateSite();
+var raw=target&&target.name?target.name:(source==="detail"&&detailName?detailName:(($("kd-name")||{}).value||""));
+var n=norm(raw);
+if(n.error){publishSay("INVALID DOMAIN — "+n.error+" Enter the .kat name, check it, then press PUBLISH WEBSITE. Nothing signed.");showSub("claim");var ni=$("kd-name");if(ni&&ni.focus)ni.focus();return Promise.resolve();}
+if($("kd-name"))$("kd-name").value=n.full;
+if(checked===n.full){
+if(!account()){saveDraft(n.full,"wallet-not-connected");publishSay("WALLET NOT CONNECTED — opening wallet connect. Connect/unlock a tkat1p wallet, then press CLAIM + PUBLISH WEBSITE again. Draft saved; nothing charged.");openWalletModal();return Promise.resolve();}
+return claim();}
+publishSay("Checking "+n.full+" before publish — claimed names publish as owner update; available names claim + publish in one flow…");
+return check().then(function(d){
+if(resolved&&resolved.name===n.full)return updateSite();
+if(checked===n.full){
+if(!account()){saveDraft(n.full,"wallet-not-connected");publishSay("WALLET NOT CONNECTED — "+n.full+" is available. Opening wallet connect; connect/unlock tkat1p, then press CLAIM + PUBLISH WEBSITE again. Draft saved; nothing charged.");openWalletModal();return null;}
+return claim();}
+publishSay((($("kd-out")||{}).textContent||n.full+" status UNKNOWN")+"\nPublish not started — fix the status above, then press PUBLISH WEBSITE again. Nothing signed or charged.");return null;});}
 function claim(){if(busy){out("Claim already working — wait for the wallet/FORGE stage above. Nothing new sent.");return Promise.resolve();}
 var inputNorm=norm($("kd-name")?$("kd-name").value:"");
 if(checked&&(!inputNorm.full||inputNorm.full!==checked))checked=null;
@@ -6484,7 +6575,7 @@ var n=norm(checked),url=String(($("kd-url")||{}).value||"").trim(),a=account();
 if(n.error||n.reserved){out("INVALID OR RESERVED NAME — nothing claimed.");return Promise.resolve();}
 if(url&&!/^https:\\/\\//.test(url)){out("URL record must start with https:// — fix it or clear it. Nothing claimed.");return Promise.resolve();}
 if(!a||!/^tkat1p[ac-hj-np-z02-9]{58}$/.test(a)){
-out("WALLET NOT CONNECTED — opening wallet connect. Connect/unlock a tkat1p testnet account, then press Claim "+n.full+" again. No request sent, nothing claimed.");
+if(site)saveDraft(n.full,"wallet-not-connected");publishSay("WALLET NOT CONNECTED — opening wallet connect. Connect/unlock a tkat1p testnet account, then press "+(site?"CLAIM + PUBLISH WEBSITE":"Claim "+n.full)+" again. "+(site?"Draft saved on this device. ":"")+"No request sent, nothing claimed or charged.");
 try{if(window.__katWallet&&window.__katWallet.openModal)window.__katWallet.openModal();}catch(e){}
 return Promise.resolve();}
 if(!window.__katForge||!window.__katForge.prepare||!window.__katForge.signAndBroadcast){
@@ -6503,7 +6594,7 @@ out(n.full+" — UNKNOWN on re-check (HTTP "+res.status+"). Claim stopped; avail
 var pf=payloadFor(n.full,a,url),payload=pf.payload,ct=pf.contentType;
 var sup=siteSupport(res.data);lastSiteSupport=sup;
 if(site&&!sup.supported){busy=false;setClaim();
-out("SITE_PARSER_NOT_DEPLOYED — gateway domain view has no siteHistory/capability (old site parser), so this website claim would not register. Claim stopped BEFORE charging the 8 KAT domain site fee; nothing signed. Options: Clear website and claim the name only now (publish the site after the gateway deploy), or wait for the deploy and claim with the site.");return null;}
+saveDraft(n.full,"site-parser-not-deployed");publishSay("SITE_PARSER_NOT_DEPLOYED — gateway domain view has no siteHistory/capability (old site parser), so this website claim would not register. Claim stopped BEFORE charging the 8 KAT domain site fee; nothing signed. SideKick/AWS gateway parser deploy is needed. Draft saved on this device — after deploy, restore it and press CLAIM + PUBLISH WEBSITE once. Or Clear website and claim the name only now.");return null;}
 var cap=site?sup.cap:SITE_CAP;
 if(pf.bytes>cap){busy=false;setClaim();
 out("Claim payload is "+pf.bytes.toLocaleString()+" bytes \u2014 over the "+cap.toLocaleString()+"-byte cap by "+(pf.bytes-cap).toLocaleString()+" bytes (JSON wrapping counts). Shrink the website file. Nothing signed, 8 KAT not charged.");return null;}
@@ -6530,8 +6621,8 @@ return st;},function(e){clearInterval(mirror);throw e;});});
 out("Claim failed: "+((e&&e.code)||(e&&e.message)||"UNKNOWN")+" — see the FORGE tab for the signing stage. Nothing is claimed until a reveal confirms and the gateway reads it back.");});}
 
 var detailName=null,detailData=null,lastSiteSupport=null;
-function shareUrl(full){var p=location.pathname||"/";if(p.slice(-10)==="/index.html")p=p.slice(0,-10);if(p==="/")p="";return location.origin+p+"/#domain/"+full;}
-function parseRoute(hash){var m=String(hash||"").match(/^#domains?\\/(.+)$/);if(!m)return null;var raw=m[1];try{raw=decodeURIComponent(raw);}catch(e){}var n=norm(raw);return n.error?{error:n.error,raw:raw}:n;}
+function shareUrl(full,open){var p=location.pathname||"/";if(p.slice(-10)==="/index.html")p=p.slice(0,-10);if(p==="/")p="";return location.origin+p+"/#domain/"+full+(open?"/open":"");}
+function parseRoute(hash){var m=String(hash||"").match(/^#domains?\\/([^/?#]+)(\\/open)?\\/?$/);if(!m)return null;var raw=m[1];try{raw=decodeURIComponent(raw);}catch(e){}var n=norm(raw);return n.error?{error:n.error,raw:raw,open:!!m[2]}:{label:n.label,full:n.full,reserved:n.reserved,open:!!m[2]};}
 function siteSupport(data){if(!data||typeof data!=="object")return{supported:false,cap:SITE_CAP,reason:"no gateway domain view"};
 var cap=Number(data.domainSiteCap||(data.capabilities&&data.capabilities.domainSiteCap))||SITE_CAP;
 var ok=Array.isArray(data.siteHistory)||!!data.domainSiteCap||!!(data.capabilities&&data.capabilities.domainSite);
@@ -6544,35 +6635,113 @@ function fallback(){try{var ta=document.createElement("textarea");ta.value=t;doc
 if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(t).then(function(){done(true);},fallback);else fallback();}
 function drawQr(box,text){box.textContent="";try{var qr=qrcode(0,"M");qr.addData(text);qr.make();var n=qr.getModuleCount(),cv=document.createElement("canvas");cv.width=cv.height=(n+8)*6;cv.setAttribute("role","img");cv.setAttribute("aria-label","QR code for "+text);var ctx=cv.getContext("2d");ctx.fillStyle="#fff";ctx.fillRect(0,0,cv.width,cv.height);ctx.fillStyle="#000";for(var r=0;r<n;r++)for(var c=0;c<n;c++)if(qr.isDark(r,c))ctx.fillRect((c+4)*6,(r+4)*6,6,6);box.appendChild(cv);}catch(e){box.textContent="QR unavailable — use the share link above.";}}
 function metaBox(parent,label,value){var d=el("div");d.appendChild(el("b",null,label));d.appendChild(el("div",null,value));parent.appendChild(d);}
+function showDetailTab(name){detailTab=name;var box=$("kd-detail");if(!box)return;
+box.querySelectorAll("[data-kd-detail-panel]").forEach(function(p){p.hidden=p.getAttribute("data-kd-detail-panel")!==name;});
+box.querySelectorAll("[data-kd-detail-tab]").forEach(function(t){t.setAttribute("aria-selected",t.getAttribute("data-kd-detail-tab")===name?"true":"false");});
+if(name==="publish"){renderSitePreviews();syncUpdateBtn();}
+if(name==="website"&&detailData){var sb=$("kd-detail-site");if(sb)renderResolve(detailData,sb);}}
+function attachPreviewControls(root){if(!root||!root.querySelectorAll)return;
+root.querySelectorAll("[data-kd-preview-mode]").forEach(function(b){b.addEventListener("click",function(){previewMode=b.getAttribute("data-kd-preview-mode");
+var p=$("panel-domains");if(p)p.classList.toggle("kd-preview-mobile",previewMode==="mobile");renderSitePreviews();
+var sb=$("kd-detail-site");if(sb&&detailData&&detailTab==="website")renderResolve(detailData,sb);});});
+root.querySelectorAll("[data-kd-preview-zoom]").forEach(function(b){b.addEventListener("click",function(){previewZoom=b.getAttribute("data-kd-preview-zoom");renderSitePreviews();
+var sb=$("kd-detail-site");if(sb&&detailData&&detailTab==="website")renderResolve(detailData,sb);});});}
+function buildPublishWizard(container,targetName){container.textContent="";
+var wiz=el("div","kd-wizard");wiz.id="kd-detail-publish-wizard";
+wiz.appendChild(el("div","kd-step","Step 1 — Choose your single-file website"));
+var drop=el("div","kd-drop","Drop your single-file website here (.html / .svg, max 65,000 bytes) — or tap to pick a file");
+drop.id="kd-dpub-drop";drop.tabIndex=0;drop.setAttribute("role","button");drop.setAttribute("aria-label","Drop a single-file website for "+targetName);wiz.appendChild(drop);
+var fileIn=document.createElement("input");fileIn.type="file";fileIn.id="kd-dpub-file";fileIn.accept=".html,.htm,.svg,text/html,image/svg+xml";fileIn.hidden=true;wiz.appendChild(fileIn);
+var codeIn=document.createElement("textarea");codeIn.className="kd-code";codeIn.id="kd-dpub-code";codeIn.placeholder="…or paste single-file HTML / SVG code here";codeIn.setAttribute("aria-label","Paste single-file website code");codeIn.setAttribute("spellcheck","false");wiz.appendChild(codeIn);
+var row=el("div","kd-row");
+function wbtn(label,fn){var b=el("button","btn",label);b.type="button";b.addEventListener("click",fn);row.appendChild(b);return b;}
+wbtn("Clear website",function(){["kd-site-code","kd-dpub-code"].forEach(function(id){var c=$(id);if(c)c.value="";});["kd-site-file","kd-dpub-file"].forEach(function(id){var f=$(id);if(f)f.value="";});setSite("");publishSay("Website cleared — Step 1 is empty. Choose or paste a file to publish.");});
+wbtn("Save draft on this device",function(){saveDraft(targetName,"manual");});
+wbtn("Restore saved draft",function(){restoreDraft();});
+wiz.appendChild(row);
+var meta=el("div","out kd-site-meta");meta.id="kd-dpub-meta";meta.setAttribute("aria-live","polite");
+meta.textContent=site?"Website attached — preview in Step 2, then press PUBLISH WEBSITE.":"No website attached yet — choose or paste one file in Step 1.";wiz.appendChild(meta);
+wiz.appendChild(el("div","kd-step","Step 2 — Preview exact size"));
+var prow=el("div","kd-row");
+[["Desktop 1280×800","desktop"],["Mobile 390×844","mobile"]].forEach(function(x){var b=el("button","btn",x[0]);b.type="button";b.setAttribute("data-kd-preview-mode",x[1]);b.setAttribute("aria-pressed",previewMode===x[1]?"true":"false");prow.appendChild(b);});
+[["Zoom: Fit","fit"],["Zoom: 100%","100"]].forEach(function(x){var b=el("button","btn",x[0]);b.type="button";b.setAttribute("data-kd-preview-zoom",x[1]);b.setAttribute("aria-pressed",previewZoom===x[1]?"true":"false");prow.appendChild(b);});
+wiz.appendChild(prow);
+var pmeta=el("div","kd-preview-meta");pmeta.id="kd-dpub-preview-meta";wiz.appendChild(pmeta);
+var prev=el("div");prev.id="kd-dpub-preview";wiz.appendChild(prev);
+wiz.appendChild(el("div","kd-step","Step 3 — Fee, permanence, publish"));
+var info=document.createElement("details");info.className="kd-info";
+var sum=document.createElement("summary");sum.textContent="ⓘ ON-CHAIN PERMANENT — read before publishing";info.appendChild(sum);
+info.appendChild(el("div",null,"ON-CHAIN PERMANENT — make it look good. A published website version cannot be edited or deleted; publish a new version inscription to update, the old version stays in history forever. Preview desktop + mobile before approve/sign."));
+wiz.appendChild(info);
+var fee=el("div","out kd-site-meta");fee.id="kd-dpub-fee";fee.setAttribute("aria-live","polite");wiz.appendChild(fee);
+var owner=el("div","kd-ownerline");owner.id="kd-dpub-owner";wiz.appendChild(owner);
+var bar=el("div","kd-publishbar");
+var pub=el("button","btn hot","PUBLISH WEBSITE");pub.type="button";pub.id="kd-dpub-publish";
+pub.addEventListener("click",function(){publishWebsite("detail");});bar.appendChild(pub);
+var status=el("div","kd-publish-status");status.id="kd-dpub-status";status.setAttribute("aria-live","polite");
+var draft=readDraft();
+status.textContent=draft&&draft.data?("Saved draft on this device: "+(draft.name||targetName)+" · "+(draft.fileName||"website")+" · "+(draft.bytes||byteLen(draft.data)).toLocaleString()+" bytes. Press Restore saved draft, preview, then PUBLISH WEBSITE.")
+:"Choose a file, preview it, then press PUBLISH WEBSITE. Every press explains the next step — wallet, owner, parser, fee, or signing — it never silently does nothing.";
+bar.appendChild(status);wiz.appendChild(bar);container.appendChild(wiz);
+drop.addEventListener("click",function(){fileIn.click();});
+drop.addEventListener("keydown",function(e){if(e.key==="Enter"||e.key===" "){e.preventDefault();fileIn.click();}});
+["dragenter","dragover"].forEach(function(ev){drop.addEventListener(ev,function(e){e.preventDefault();drop.classList.add("kd-over");});});
+["dragleave","drop"].forEach(function(ev){drop.addEventListener(ev,function(e){e.preventDefault();drop.classList.remove("kd-over");});});
+drop.addEventListener("drop",function(e){var f=e.dataTransfer&&e.dataTransfer.files&&e.dataTransfer.files[0];
+if(f)readSiteFile(f);else{var t=e.dataTransfer&&e.dataTransfer.getData("text");if(t)setSite(t,"dropped code");}});
+fileIn.addEventListener("change",function(){readSiteFile(fileIn.files&&fileIn.files[0]);});
+var timer=null;codeIn.addEventListener("input",function(){clearTimeout(timer);
+timer=setTimeout(function(){setSite(codeIn.value,"pasted code",null,"kd-dpub-code");},350);});
+attachPreviewControls(wiz);
+if(site){codeIn.value=site.data;setSite(site.data,site.name,site.contentType,"kd-dpub-code");}
+else{renderSitePreviews();syncUpdateBtn();}
+return wiz;}
 function renderDetail(full,status,d,msg){var box=$("kd-detail");if(!box)return;detailName=full;detailData=d||null;box.hidden=false;box.className="kd-detail";box.textContent="";
-var r=(d&&d.records)||{},st=r.site||null,url=shareUrl(full);
+var r=(d&&d.records)||{},st=r.site||null,openUrl=shareUrl(full,true),detailUrl=shareUrl(full,false);
 var hero=el("div","kd-hero");hero.appendChild(el("div","kd-emblem"));
 var ht=el("div");ht.appendChild(el("div","kd-big",full));
 ht.appendChild(el("div","fg-help",status+" · KAT testnet · no value · mainnet not live"));
-if(msg)ht.appendChild(el("div","fg-help",msg));hero.appendChild(ht);box.appendChild(hero);
-box.appendChild(el("div","kd-share",url));
+hero.appendChild(ht);box.appendChild(hero);
+if(msg){var info=document.createElement("details");info.className="kd-info";
+var sum=document.createElement("summary");sum.textContent="ⓘ What this status means";info.appendChild(sum);
+info.appendChild(el("div",null,msg));box.appendChild(info);}
 var row=el("div","kd-row"),statusEl=el("div","fg-help");statusEl.id="kd-share-status";statusEl.setAttribute("aria-live","polite");
-function btn(label,fn,hot){var b=el("button","btn"+(hot?" hot":""),label);b.type="button";b.addEventListener("click",fn);row.appendChild(b);return b;}
-btn("Copy share link",function(){copyText(url,statusEl);},true);
-btn("Share",function(){var text=full+" on KAT testnet (no value) — "+url;
-if(navigator.share)navigator.share({title:full,text:text,url:url}).then(function(){statusEl.textContent="Shared "+full;},function(){copyText(url,statusEl);});
-else copyText(url,statusEl);});
-if(d){var ow=btn(st&&st.data?"Open Website":r.url?"Open URL record":"No website yet",function(){
-if(st&&st.data)openViewer(d);
-else if(r.url)openViewer(d);},!!(st&&st.data||r.url));
-if(!st&&!r.url)ow.disabled=true;
-var mineOwner=account()&&d.owner&&account()===d.owner;
-var pub=btn("Publish new version (owner)",function(){
-if(!mineOwner){statusEl.textContent="Owner only — connect the owner wallet ("+(d.owner||"UNKNOWN")+") to publish a new website version. Nothing signed.";return;}
-statusEl.textContent="Attach the new single-file website in the drop/paste box below, preview desktop+mobile, then press Publish new version. 8 KAT site fee + size + network; gateway site-parser preflight runs before any charge.";
-var drop=$("kd-drop");if(drop&&drop.scrollIntoView)drop.scrollIntoView({behavior:"smooth",block:"center"});if(drop&&drop.focus)drop.focus();});
-if(!mineOwner)pub.title="Connect the owner wallet to publish";}
-btn("Back to My Domains",function(){var b=$("kd-detail");if(b)b.hidden=true;detailName=null;
-showSub("mine");
-var m=$("kd-mine");if(m&&m.scrollIntoView)m.scrollIntoView({behavior:"smooth",block:"start"});});
+function btn(label,fn,hot,id){var b=el("button","btn"+(hot?" hot":""),label);b.type="button";if(id)b.id=id;b.addEventListener("click",fn);row.appendChild(b);return b;}
+btn(st&&st.data?"Open Website":r.url?"Open URL record":"No website yet — Publish",function(){
+if(d&&(st&&st.data||r.url))openViewer(d);
+else{showDetailTab("publish");publishSay(full+" has no website yet. Step 1: choose/paste your single file. Step 2: preview exact Desktop/Mobile. Step 3: press PUBLISH WEBSITE. Fee 8 KAT + 0.05 KAT/KB + network; owner/parser checks run before any charge.");var drop=$("kd-dpub-drop");if(drop&&drop.focus)drop.focus();}},true,"kd-detail-open-website");
+btn("Publish Website",function(){showDetailTab("publish");
+publishSay(site?"Website attached. Check the exact preview, then press the big PUBLISH WEBSITE button in Step 3.":"Publish wizard open below. Step 1 choose/paste file, Step 2 preview, Step 3 press PUBLISH WEBSITE. Every press explains wallet/owner/parser/fee/signing — never silent.");
+var target=site?$("kd-dpub-publish"):$("kd-dpub-drop");if(target&&target.focus)target.focus();},false,"kd-detail-publish-top");
+btn("Back to My Domains",function(){var b=$("kd-detail");if(b)b.hidden=true;detailName=null;detailData=null;
+showSub("mine");var m=$("kd-mine");if(m&&m.scrollIntoView)m.scrollIntoView({behavior:"smooth",block:"start"});});
 box.appendChild(row);box.appendChild(statusEl);
-var qrBox=el("div","kd-qr");drawQr(qrBox,url);box.appendChild(qrBox);
-box.appendChild(el("div","fg-help","Scan to open "+full+" — neat share link above is the public address; raw inscription content stays secondary below."));
+var tabs=el("div","kd-detailtabs");tabs.setAttribute("role","tablist");tabs.setAttribute("aria-label",full+" detail sections");
+var panels={};
+[["website","Website"],["share","Share / QR"],["records","Records"],["history","History"],["publish","Publish"]].forEach(function(x){
+var t=el("button","btn kd-detailtab",x[1]);t.type="button";t.setAttribute("role","tab");
+t.setAttribute("data-kd-detail-tab",x[0]);t.setAttribute("aria-selected","false");
+t.addEventListener("click",function(){showDetailTab(x[0]);});tabs.appendChild(t);});
+box.appendChild(tabs);
+["website","share","records","history","publish"].forEach(function(name){
+var p=el("div","kd-detail-panel");p.setAttribute("data-kd-detail-panel",name);p.hidden=true;panels[name]=p;box.appendChild(p);});
+/* Website panel */
+if(d){var siteBox=el("div");siteBox.id="kd-detail-site";siteBox.textContent="Open the Website tab to render the exact-viewport sandboxed preview.";panels.website.appendChild(siteBox);}
+else panels.website.appendChild(el("div","fg-help",status+" — no website to render. Use Publish to claim + publish, or Share / QR for the neat link."));
+/* Share panel: QR/copy go straight to fullscreen website viewer via /open */
+panels.share.appendChild(el("div","fg-help","QR and Open Website link scan straight into the fullscreen website viewer when a site exists; with no site they open this name and say NO WEBSITE YET."));
+panels.share.appendChild(el("div","kd-share",openUrl));
+var srow=el("div","kd-row");
+function sbtn(label,fn,hot){var b=el("button","btn"+(hot?" hot":""),label);b.type="button";b.addEventListener("click",fn);srow.appendChild(b);return b;}
+sbtn("Copy Open Website link",function(){copyText(openUrl,statusEl);},true);
+sbtn("Copy detail link",function(){copyText(detailUrl,statusEl);});
+sbtn("Share",function(){var text=full+" on KAT testnet (no value) — open website: "+openUrl;
+if(navigator.share)navigator.share({title:full,text:text,url:openUrl}).then(function(){statusEl.textContent="Shared "+full+" Open Website link";},function(){copyText(openUrl,statusEl);});
+else copyText(openUrl,statusEl);});
+panels.share.appendChild(srow);
+var qrBox=el("div","kd-qr");drawQr(qrBox,openUrl);panels.share.appendChild(qrBox);
+panels.share.appendChild(el("div","fg-help","Scan to open "+full+" website fullscreen. Detail link: "+detailUrl));
+/* Records panel */
 if(d){var meta=el("div","kd-meta");
 metaBox(meta,"Owner",d.owner||"UNKNOWN");
 metaBox(meta,"Claim height",d.height!==undefined&&d.height!==null?String(d.height):"UNKNOWN");
@@ -6580,26 +6749,39 @@ metaBox(meta,"Inscription",(d.number!==undefined&&d.number!==null?"#"+d.number+"
 metaBox(meta,"Website version",st?("v"+(st.version||1)+" · "+st.contentType+" · "+(st.data?byteLen(st.data):st.bytes||"UNKNOWN")+" bytes"):"none — claimed, no website yet");
 metaBox(meta,"Fee model",st?"Domain site fee 8 KAT + inscription 0.05 KAT/KB + network (locked model; exact paid fee UNKNOWN — gateway does not report it)":"Name-only: inscription fee 0.05 KAT/KB + network (exact paid fee UNKNOWN — gateway does not report it)");
 metaBox(meta,"Records",[r.kat?"kat: "+r.kat:null,r.url?"url: "+r.url:null,st?"site: "+st.contentType+" v"+(st.version||1):null].filter(Boolean).join("\n")||"none set — resolves to owner");
-if(d.siteHistory&&d.siteHistory.length)metaBox(meta,"Version history",d.siteHistory.map(function(h){return "v"+h.version+" · height "+(h.height===null||h.height===undefined?"UNKNOWN":h.height)+" · "+h.bytes+" B";}).join("\n"));
-box.appendChild(meta);
-var siteBox=el("div");siteBox.id="kd-detail-site";box.appendChild(siteBox);
-renderResolve(d,siteBox);}}
+panels.records.appendChild(meta);}
+else panels.records.appendChild(el("div","fg-help","No owner/records indexed for "+full+" yet — status: "+status+". Nothing invented."));
+/* History panel */
+var hist=el("div","kd-meta");
+metaBox(hist,"Claim",d?("height "+(d.height!==undefined&&d.height!==null?d.height:"UNKNOWN")+" · inscription "+(d.number!==undefined&&d.number!==null?"#"+d.number+" · ":"")+(d.inscriptionId||"UNKNOWN")):"not claimed / not indexed");
+metaBox(hist,"Website versions",d&&d.siteHistory&&d.siteHistory.length?d.siteHistory.map(function(h){return "v"+h.version+" · height "+(h.height===null||h.height===undefined?"UNKNOWN":h.height)+" · "+h.bytes+" B · "+h.inscriptionId;}).join("\n"):(st?"v"+(st.version||1)+" current · full history UNKNOWN until gateway site parser reports siteHistory":"none yet — first publish creates v1; every version stays permanent in history"));
+panels.history.appendChild(hist);
+var hinfo=document.createElement("details");hinfo.className="kd-info";
+var hsum=document.createElement("summary");hsum.textContent="ⓘ Why old versions stay forever";hinfo.appendChild(hsum);
+hinfo.appendChild(el("div",null,"Each publish is a new permanent inscription. Updating points the name at the latest owner-authorized version; old versions remain in history and cannot be edited or deleted."));
+panels.history.appendChild(hinfo);
+/* Publish panel */
+buildPublishWizard(panels.publish,full);
+var startTab=(d&&st&&st.data)?"website":(status==="RESERVED"?"share":"publish");
+showDetailTab(startTab);syncUpdateBtn();}
 function showDomainsPanel(){document.querySelectorAll('[role="tabpanel"]').forEach(function(p){p.hidden=p.id!=="panel-domains";});
 document.querySelectorAll('[role="tab"]').forEach(function(t){var on=t.id==="tab-domains";t.setAttribute("aria-selected",on?"true":"false");t.tabIndex=on?0:-1;});
 document.querySelectorAll("[data-nav]").forEach(function(b){if(b.getAttribute("data-nav")==="domains")b.setAttribute("aria-current","true");else b.removeAttribute("aria-current");});}
 function resolveDetail(n){showDomainsPanel();var i=$("kd-name");if(i)i.value=n.full;
 renderDetail(n.full,"LOADING",null,"Resolving on the live testnet gateway…");
-return check();}
-function openDomain(name){var n=norm(name);
+return check().then(function(d){if(n.open)openViewer(d||detailData||{name:n.full,records:{}});return d;});}
+function openDomain(name,openAfter){var n=norm(name);
 if(n.error){showDomainsPanel();renderDetail(String(name||"UNKNOWN"),"INVALID NAME",null,n.error);return Promise.resolve(null);}
 showDomainsPanel();var i=$("kd-name");if(i)i.value=n.full;
-if(location.hash!=="#domain/"+n.full){location.hash="#domain/"+n.full;return Promise.resolve(null);}
-return resolveDetail(n);}
-function routeDomain(){var sm=String(location.hash||"").match(/^#domains\\\/(claim|mine|indexer|all)$/);
+var hash="#domain/"+n.full+(openAfter?"/open":"");
+if(location.hash!==hash){location.hash=hash;return Promise.resolve(null);}
+return resolveDetail({label:n.label,full:n.full,reserved:n.reserved,open:!!openAfter});}
+function routeDomain(){var sm=String(location.hash||"").match(/^#domains\\/(claim|mine|indexer|all)$/);
 if(sm){showDomainsPanel();showSub(sm[1],true);return;}
 var r=parseRoute(location.hash);
-if(r){if(r.error){showDomainsPanel();renderDetail(r.raw,"INVALID NAME",null,r.error);return;}resolveDetail(r);return;}
-if(location.hash==="#domains"){var b=$("kd-detail");if(b)b.hidden=true;detailName=null;showSub("claim",true);}}
+if(r){if(/[?&]open=website(?:&|$)/.test(String(location.search||"")))r.open=true;
+if(r.error){showDomainsPanel();renderDetail(r.raw,"INVALID NAME",null,r.error);return;}resolveDetail(r);return;}
+if(location.hash==="#domains"){var b=$("kd-detail");if(b)b.hidden=true;detailName=null;detailData=null;showSub("claim",true);}}
 
 var kdSub="claim",idxData=null,idxMeta={},idxFilter="all",idxSort="newest",idxQuery="",idxShow=24,idxUrls=[],viewerData=null,viewerUrl=null;
 function siteOf(d){return d&&d.records&&d.records.site?d.records.site:null;}
@@ -6621,7 +6803,7 @@ document.querySelectorAll("[data-kd-sub]").forEach(function(t){t.setAttribute("a
 if(!noHash){var h=name==="claim"?"#domains":"#domains/"+name;if(location.hash!==h)location.hash=h;}
 if(name==="indexer"&&!idxData)loadIndexer();
 if(name==="all")listAll();
-if(name==="mine")mine();}
+if(name==="mine")mine();renderSitePreviews();syncUpdateBtn();}
 function loadIndexer(){var st=$("kd-idx-status");if(st)st.textContent="Loading .kat indexer from the live testnet gateway…";
 return get("/domains?limit=100").then(function(res){var arr=res.status===200?arrOf(res.data):null;
 if(!arr){idxData=null;if(st)st.textContent="UNKNOWN — gateway domains route unavailable (HTTP "+res.status+"). Nothing invented; tap Refresh when the gateway is up.";var g=$("kd-idx-grid");if(g)g.textContent="";return null;}
@@ -6643,8 +6825,8 @@ card.tabIndex=0;card.setAttribute("role","button");card.setAttribute("aria-label
 var th=el("div","kd-thumb");
 if(stt&&stt.data){var f=document.createElement("iframe");f.setAttribute("sandbox","allow-scripts");
 f.setAttribute("allow","camera 'none'; microphone 'none'; geolocation 'none'; payment 'none'; usb 'none'");
-f.setAttribute("referrerpolicy","no-referrer");f.setAttribute("loading","lazy");f.title=d.name+" website preview (sandboxed)";
-var u=URL.createObjectURL(new Blob([stt.data],{type:stt.contentType||"text/html"}));idxUrls.push(u);f.src=u;th.appendChild(f);}
+f.setAttribute("referrerpolicy","no-referrer");f.setAttribute("loading","lazy");f.title=d.name+" website preview (sandboxed exact 1280x800 viewport, scaled proportionally)";
+f.style.width="1280px";f.style.height="800px";f.style.transform="scale("+((th.clientWidth||240)/1280)+")";f.srcdoc=stt.data;th.appendChild(f);if(window.requestAnimationFrame)requestAnimationFrame(function(){if(th.clientWidth)f.style.transform="scale("+(th.clientWidth/1280)+")";});}
 else{th.appendChild(el("div","kd-emblem"));th.appendChild(el("div","kd-nosite",hasSite(d)?"WEBSITE — OPEN TO LOAD":"NO WEBSITE YET"));}
 card.appendChild(th);
 var body=el("div","kd-cardbody");
@@ -6672,19 +6854,19 @@ if(!v||!body)return Promise.resolve(null);
 v.hidden=false;body.textContent="";if(qr)qr.hidden=true;
 if(viewerUrl){URL.revokeObjectURL(viewerUrl);viewerUrl=null;}
 $("kd-v-name").textContent=d.name;
-var stt=siteOf(d),url=shareUrl(d.name);
+var stt=siteOf(d),url=shareUrl(d.name,true);
 if(stt&&stt.data){var w=siteWarnings(stt.data);
 warn.textContent="Sandboxed viewer — allow-scripts ONLY: no same-origin, popups, forms, downloads, top navigation, camera/mic/geolocation/payment/USB. Latest owner-authorized v"+(stt.version||1)+" · owner "+(d.owner||"UNKNOWN")+" · testnet, no value."+(w.length?" WARNING: "+w.join(" WARNING: "):" No external resources found.");
 var f=document.createElement("iframe");f.className="kd-vframe";f.setAttribute("sandbox","allow-scripts");
 f.setAttribute("allow","camera 'none'; microphone 'none'; geolocation 'none'; payment 'none'; usb 'none'");
 f.setAttribute("referrerpolicy","no-referrer");f.title=d.name+" website (sandboxed fullscreen viewer)";
-viewerUrl=URL.createObjectURL(new Blob([stt.data],{type:stt.contentType||"text/html"}));f.src=viewerUrl;body.appendChild(f);}
+f.srcdoc=stt.data;body.appendChild(f);}
 else if(d.records&&d.records.url){warn.textContent="URL record (external https, NOT on-chain): "+d.records.url+" — external sites are never framed here; open it in a new tab only if you trust the owner. Share link: "+url;
 var m=el("div","kd-vmsg");var inner=el("div");inner.appendChild(el("h3",null,d.name+" — URL record only"));
 var ob=el("button","btn hot","Open URL record in new tab");ob.type="button";
 ob.addEventListener("click",function(){window.open(d.records.url,"_blank","noopener");});
 inner.appendChild(ob);m.appendChild(inner);body.appendChild(m);}
-else{warn.textContent="CLAIMED — NO WEBSITE YET. Nothing to render; owner can publish a single-file website (8 KAT + size + network, gateway parser preflight first).";
+else{warn.textContent=(d.owner?"CLAIMED — NO WEBSITE YET. Nothing to render; owner can publish a single-file website (8 KAT + size + network, gateway parser preflight first).":"NOT CLAIMED / NOT INDEXED — NO WEBSITE YET. Open detail to claim + publish; nothing rendered or invented.");
 var m2=el("div","kd-vmsg");var inner2=el("div");inner2.appendChild(el("div","kd-emblem"));
 inner2.appendChild(el("h3",null,d.name));inner2.appendChild(el("div","fg-help","Owner "+(d.owner||"UNKNOWN")+" · height "+(d.height!==undefined&&d.height!==null?d.height:"UNKNOWN")));
 var db=el("button","btn hot","Open detail / share");db.type="button";
@@ -6697,7 +6879,7 @@ var lastAcct="__none",wasVisible=false;
 function tick(){var p=$("panel-domains");if(!p)return;
 var vis=!p.hidden,a=account()||"";
 if(vis&&!wasVisible){if(kdSub==="indexer"&&!idxData)loadIndexer();else if(kdSub==="all")listAll();else if(kdSub==="mine")mine();}
-else if(vis&&a!==lastAcct)mine();
+else if(vis&&a!==lastAcct){mine();syncUpdateBtn();}
 wasVisible=vis;lastAcct=a;}
 if($("kd-check"))$("kd-check").addEventListener("click",check);
 if($("kd-name"))$("kd-name").addEventListener("keydown",function(e){if(e.key==="Enter"){e.preventDefault();check();}});
@@ -6719,13 +6901,17 @@ else{var t=e.dataTransfer&&e.dataTransfer.getData("text");if(t)setSite(t,"droppe
 fileIn.addEventListener("change",function(){readSiteFile(fileIn.files&&fileIn.files[0]);});}
 var codeTimer=null;
 if(codeIn)codeIn.addEventListener("input",function(){clearTimeout(codeTimer);
-codeTimer=setTimeout(function(){setSite(codeIn.value,"pasted code",null,true);},350);});
-if($("kd-view-desktop"))$("kd-view-desktop").addEventListener("click",function(){var p=$("panel-domains");if(p)p.classList.remove("kd-preview-mobile");});
-if($("kd-view-mobile"))$("kd-view-mobile").addEventListener("click",function(){var p=$("panel-domains");if(p)p.classList.add("kd-preview-mobile");});
+codeTimer=setTimeout(function(){setSite(codeIn.value,"pasted code",null,"kd-site-code");},350);});
+attachPreviewControls(document);
+if($("kd-save-draft"))$("kd-save-draft").addEventListener("click",function(){saveDraft(null,"manual");});
+if($("kd-restore-draft"))$("kd-restore-draft").addEventListener("click",function(){restoreDraft();});
 if($("kd-site-version"))$("kd-site-version").addEventListener("change",function(){if(site)setSite(site.data,site.name,site.contentType);});
-if($("kd-site-update"))$("kd-site-update").addEventListener("click",updateSite);
+if($("kd-site-update"))$("kd-site-update").addEventListener("click",function(){publishWebsite("claim");});
 if($("kd-site-clear"))$("kd-site-clear").addEventListener("click",function(){
-if(codeIn)codeIn.value="";if(fileIn)fileIn.value="";setSite("");});
+["kd-site-code","kd-dpub-code"].forEach(function(id){var c=$(id);if(c)c.value="";});
+["kd-site-file","kd-dpub-file"].forEach(function(id){var f=$(id);if(f)f.value="";});
+setSite("");publishSay("Website cleared — Step 1 is empty. Choose or paste a file to publish.");});
+syncUpdateBtn();
 
 document.querySelectorAll("[data-kd-sub]").forEach(function(t){t.addEventListener("click",function(){showSub(t.getAttribute("data-kd-sub"));});});
 document.querySelectorAll("[data-kd-filter]").forEach(function(t){t.addEventListener("click",function(){idxFilter=t.getAttribute("data-kd-filter");idxShow=24;
@@ -6736,8 +6922,8 @@ if($("kd-idx-refresh"))$("kd-idx-refresh").addEventListener("click",loadIndexer)
 if($("kd-idx-more"))$("kd-idx-more").addEventListener("click",function(){idxShow+=24;renderIndexer();});
 if($("kd-idx-unhide"))$("kd-idx-unhide").addEventListener("click",function(){setHiddenDomains([]);renderIndexer();});
 if($("kd-v-close"))$("kd-v-close").addEventListener("click",closeViewer);
-if($("kd-v-copy"))$("kd-v-copy").addEventListener("click",function(){if(viewerData)copyText(shareUrl(viewerData.name),$("kd-v-warn"));});
-if($("kd-v-qr-btn"))$("kd-v-qr-btn").addEventListener("click",function(){var q=$("kd-v-qr");if(!q||!viewerData)return;q.hidden=!q.hidden;if(!q.hidden)drawQr(q,shareUrl(viewerData.name));});
+if($("kd-v-copy"))$("kd-v-copy").addEventListener("click",function(){if(viewerData)copyText(shareUrl(viewerData.name,true),$("kd-v-warn"));});
+if($("kd-v-qr-btn"))$("kd-v-qr-btn").addEventListener("click",function(){var q=$("kd-v-qr");if(!q||!viewerData)return;q.hidden=!q.hidden;if(!q.hidden)drawQr(q,shareUrl(viewerData.name,true));});
 if($("kd-v-detail"))$("kd-v-detail").addEventListener("click",function(){if(viewerData){var n=viewerData.name;closeViewer();openDomain(n);}});
 if($("kd-v-hide"))$("kd-v-hide").addEventListener("click",function(){if(viewerData){var n=viewerData.name;closeViewer();hideDomain(n);}});
 if($("kd-v-full"))$("kd-v-full").addEventListener("click",function(){var v=$("kd-viewer");
@@ -6747,7 +6933,7 @@ document.addEventListener("keydown",function(e){if(e.key==="Escape"){var v=$("kd
 setInterval(tick,4000);
 window.addEventListener("hashchange",routeDomain);
 routeDomain();
-window.__katDomains={check:check,claim:claim,mine:mine,list:listAll,normalize:norm,reserved:RESERVED,setSite:setSite,detectSite:detectSite,payloadFor:payloadFor,renderResolve:renderResolve,updateSite:updateSite,openDomain:openDomain,parseRoute:parseRoute,shareUrl:shareUrl,siteSupport:siteSupport,renderDetail:renderDetail,renderList:renderList,routeDomain:routeDomain,showSub:showSub,loadIndexer:loadIndexer,renderIndexer:renderIndexer,indexerFilter:indexerFilter,openViewer:openViewer,closeViewer:closeViewer,hiddenDomains:hiddenDomains,hideDomain:hideDomain,hasSite:hasSite,domainSiteFeeKat:DOMAIN_SITE_FEE_KAT,feeBreakdown:feeBreakdown,feeRecipient:FORGE_FEE_RECIPIENT,siteCap:SITE_CAP};
+window.__katDomains={check:check,claim:claim,mine:mine,list:listAll,normalize:norm,reserved:RESERVED,setSite:setSite,detectSite:detectSite,payloadFor:payloadFor,renderResolve:renderResolve,updateSite:updateSite,openDomain:openDomain,parseRoute:parseRoute,shareUrl:shareUrl,siteSupport:siteSupport,renderDetail:renderDetail,renderList:renderList,routeDomain:routeDomain,showSub:showSub,loadIndexer:loadIndexer,renderIndexer:renderIndexer,indexerFilter:indexerFilter,openViewer:openViewer,closeViewer:closeViewer,publishWebsite:publishWebsite,showDetailTab:showDetailTab,saveDraft:saveDraft,restoreDraft:restoreDraft,readDraft:readDraft,previewDims:previewDims,ownerState:ownerState,sameAddr:sameAddr,renderSitePreviews:renderSitePreviews,hiddenDomains:hiddenDomains,hideDomain:hideDomain,hasSite:hasSite,domainSiteFeeKat:DOMAIN_SITE_FEE_KAT,feeBreakdown:feeBreakdown,feeRecipient:FORGE_FEE_RECIPIENT,siteCap:SITE_CAP};
 })();`;
 const stripComments = (code) => code
   .replace(/\/\*[\s\S]*?\*\//g, '')
@@ -7529,8 +7715,10 @@ html = html.split('{signal:AbortSignal.timeout(8000)}').join(
   if (!html.includes('media-src'))
     html = html.replace("frame-src 'none';",
       `frame-src 'none'; media-src 'self'${gwOrigin ? ' ' + gwOrigin : ''};`);
-  html = html.replace(/frame-src (?:'none'|blob:(?: https:\/\/[a-z0-9.-]+(?::\d+)?)?|https:\/\/[a-z0-9.-]+(?::\d+)?);/,
-    gwOrigin ? `frame-src blob: ${gwOrigin};` : "frame-src 'none';");
+  /* 'self' permits about:srcdoc exact-byte domain previews; those frames are
+     sandboxed allow-scripts only (opaque origin, no allow-same-origin). */
+  html = html.replace(/frame-src (?:'none'|'self'(?: blob:)?(?: https:\/\/[a-z0-9.-]+(?::\d+)?)?|blob:(?: https:\/\/[a-z0-9.-]+(?::\d+)?)?|https:\/\/[a-z0-9.-]+(?::\d+)?);/,
+    gwOrigin ? `frame-src 'self' blob: ${gwOrigin};` : "frame-src 'self';");
 }
 /* Stale-copy guard: with a gateway configured, hand-written
    "gateway not deployed" copy is false and must not ship. The
@@ -8453,12 +8641,15 @@ html = html
   .join('The five lions watch the KAT chain and fuse into Katordi. Guardian consensus finality is a locked design, NOT YET ACTIVE: 4-of-5 checkpoints every 50 blocks, 50-deep, fail-open, SINGLE-OPERATOR TESTNET — activation pending key ceremony + DeWayn\'s go. This is the native lion viewer')
   .split('UNKNOWN — connecting to live gateway… monitoring, not consensus security.')
   .join('UNKNOWN — connecting to live gateway… telemetry; Guardian finality locked design, not yet active.');
-if (/<iframe[\s>]/.test(html) || html.includes('srcdoc=')) {
-  throw new Error('iframe/srcdoc still present after native viewer splice; refusing to write');
+/* Static markup must stay iframe/srcdoc-free (native lion viewer). Dynamic
+   domain previews assign f.srcdoc in JS with sandbox allow-scripts only. */
+const staticHtml = html.replace(/<script>[\s\S]*?<\/script>/g, '');
+if (/<iframe[\s>]/.test(staticHtml) || staticHtml.includes('srcdoc=')) {
+  throw new Error('static iframe/srcdoc still present after native viewer splice; refusing to write');
 }
 const bytes = Buffer.byteLength(html);
-if (bytes >= 884000) {
-  throw new Error(`index.html ${bytes} B exceeds 884 KB single-file target (wallet modal+connected pill/dropdown+faucet+nav+inventory+fierce lion icons ~45 KB base64+composite weapon scene+armory tab+armory modules/shield+relay client hardening+downloads section+embedded wallet drawer+desktop connect+explorer gateway wiring; raised 378->388 KB 2026-12-16 for explorer/mempool gateway lookup + live status, portal was at 377,992 B; raised 388->404 KB 2026-12-17 for six-chain RTBNXH Gallery (32 on-chain links) + home faucet/gallery strip, portal was at 387,503 B; raised 404->420 KB 2026-12-17 for FORGE testnet signing workflow (prepare/wallet approval/broadcast/confirmation polling), portal was at 402,909 B; raised 420->430 KB 2026-12-17 for FORGE fair size-based fee model (tier UI + vB breakdown, src/forge-fees.js embedded), portal was at 419,686 B; raised 430->435 KB 2026-12-17 for FORGE real commit/reveal portal flow (payload packet, commit poll, reveal sign/broadcast/poll, resume), portal was at 426,928 B before fee-model embed; raised 435->437 KB 2026-12-17 for locked FORGE service fee 0.05 KAT/KB + etch 25 flat, portal 435,743 B; raised 437->455 KB 2026-12-17 for FORGE rune etch/mint live (runestone encoder, etch/mint forms, coin selection, indexer lookup/read-back), portal 452,231 B; raised 455->480 KB 2026-12-17 for wallet portfolio profile + ephemeral web wallet + Send, src/web-wallet.js embedded; raised 480->482 KB 2026-12-18 for Home live gateway stats, portal 480,816 B; raised 482->489 KB 2026-12-18 for rich wallet portfolio drawer (etchedRunes + balances, assets counts, activity types, 15s auto-refresh, UNKNOWN offline), portal 485,107 B; raised 487->489 KB 2026-12-18 for live Runes/Inscriptions pages, portal 487,720 B; raised 489->493 KB 2026-12-18 for live Latest Inscriptions tiles from gateway /inscriptions + img-src gateway origin + faucet internal-retry wording, portal 491,797 B; raised 493->506 KB 2026-12-18 for KAT Markets UI (live /markets/listings, list/buy/cancel fail-closed wallet gap, src/markets-ui.js embedded), portal was 491,797 B; raised 506->516 KB 2026-12-18 for markets reconciliation (real signMarketPsbt list/buy/cancel construction: dummy+payment coin selection, runestone, broadcast, src/markets-ui.js), portal was 504,489 B; raised 516->524 KB 2026-12-18 for live inscription number/ID tiles + detail and latest-first Runes rows/tiles with etching txid/mints/supply, portal was 514,105 B; raised 524->560 KB 2026-12-18 for built-in web wallet create/import/unlock (BIP39 wordlist + encrypted vault + FORGE packet signing in src/web-wallet.js); raised 560->578 KB 2026-12-18 for Bitcoin-style explorer (search/detail/latest blocks+txs/mempool in explorer gateway JS), portal was 559,253 B; raised 592->604 KB 2026-12-22 for portal fixes: isometric black/cyan mempool cubes, inscription viewer by content type (/content /preview /r), rune etch With Logo text/file panels, reconnecting-on-429/502 + reduced polling; raised 604->614 KB 2026-12-22 for sandboxed HTML/media/text reveal previews + rune logo etch metadata in lists/detail/portfolio, portal was 599,240 B; raised 614->640 KB 2026-12-22 for FORGE With Logo inscription chain (tag-5/declaration, gateway read-back) + built-in web wallet rune send approve/sign, portal was 608,160 B; raised 640->648 KB 2026-12-22 for .kat domains portal UI (search/resolve/claim via FORGE/My Domains), portal was 631,413 B; raised 648->656 KB 2026-12-22 for Armory live threat watch (mempool/reorg telemetry -> DEFENSIVE/FUSED banner, portal was 643,268 B); raised 656->668 KB 2026-12-23 for wallet balance auto-refresh (15s connected poll + post-faucet/send watch) and rune token tiles with logo/coin art in portfolio; raised 668->680 KB 2026-12-23 for security lockdown (idle auto-lock web wallet + hide-balances eye + drawer lock controls); raised 680->692 KB 2026-12-23 for coin selection (src/coin-select.js embedded in drawer+FORGE: protected-UTXO exclusion, descendant-depth<=20, congestion-reacting send fees), portal was 669,977 B; raised 692->704 KB 2026-12-24 for marketplace asset-preview cards/filter chips/collection grouping + async rune logo declaration rendering, portal was 689,080 B; raised 704->720 KB 2026-12-24 Ivan fixes: live difficulty/hashrate/ETA cards + draggable mempool cubes/drill + inscriptions Show More; raised 720->732 KB 2026-12-24 Satflow-style Runes banner/stats/table/activity-feed (presentation only, indexer untouched); raised 732->734 KB 2026-12-24 KATORDINALS Indexer un-nest fix + indexer state/latest Preview-Content line (presentation only, indexer untouched), portal was 730,685 B; raised 734->752 KB 2026-12-24 .kat domain single-file websites (drop/paste/preview desktop-mobile/version/update/resolve sandboxed, domain site fee 8 KAT locked), portal 748,705 B; raised 752->758 KB 2026-12-25 paper wallet MORE + coin-type unification dual derivation/scan, portal 755,099 B; raised 758->782 KB 2026-12-25 .kat domain detail/share page (neat #domain/name.kat link, QR qrcode-generator core, copy/share, wallet Domains tab, site-parser preflight before 8 KAT charge), portal 757,064 B; raised 782->800 KB 2026-12-25 Data Trust info bubble + browser wallet HD/gold-card redesign (asset tabs/filter pills/protected-UTXO explain/action grid/bottom nav, handlers preserved), portal 781,016 B; raised 800->816 KB 2026-12-25 browser wallet interaction pass (Welcome/Get Started, 4-step HD onboarding password/recovery press-hold/verify tap-order/address type, network/account/address bottom sheets, modular Send stages/success, copy toast, reduced-motion), portal 792,513 B; raised 816->864 KB 2026-12-25 Send mechanics completion (recipient checksum/.kat resolve/Paste/Scan, available+MAX after fee, Slow/Avg/Fast/Custom tiles+sheet, review/sign/pending/uncertain states, Receive QR/share, History rows/detail), portal 813,593 B; raised 864->884 KB 2026-12-25 .kat Domains Indexer tab (Claim/My Domains/Indexer/All Claimed sub-tabs, search/filter/sort cards, sandboxed scaled previews, fullscreen viewer modal+Fullscreen API, local hide list), portal 853,441 B; refusing to write`);
+if (bytes >= 912000) {
+  throw new Error(`index.html ${bytes} B exceeds 912 KB single-file target (wallet modal+connected pill/dropdown+faucet+nav+inventory+fierce lion icons ~45 KB base64+composite weapon scene+armory tab+armory modules/shield+relay client hardening+downloads section+embedded wallet drawer+desktop connect+explorer gateway wiring; raised 378->388 KB 2026-12-16 for explorer/mempool gateway lookup + live status, portal was at 377,992 B; raised 388->404 KB 2026-12-17 for six-chain RTBNXH Gallery (32 on-chain links) + home faucet/gallery strip, portal was at 387,503 B; raised 404->420 KB 2026-12-17 for FORGE testnet signing workflow (prepare/wallet approval/broadcast/confirmation polling), portal was at 402,909 B; raised 420->430 KB 2026-12-17 for FORGE fair size-based fee model (tier UI + vB breakdown, src/forge-fees.js embedded), portal was at 419,686 B; raised 430->435 KB 2026-12-17 for FORGE real commit/reveal portal flow (payload packet, commit poll, reveal sign/broadcast/poll, resume), portal was at 426,928 B before fee-model embed; raised 435->437 KB 2026-12-17 for locked FORGE service fee 0.05 KAT/KB + etch 25 flat, portal 435,743 B; raised 437->455 KB 2026-12-17 for FORGE rune etch/mint live (runestone encoder, etch/mint forms, coin selection, indexer lookup/read-back), portal 452,231 B; raised 455->480 KB 2026-12-17 for wallet portfolio profile + ephemeral web wallet + Send, src/web-wallet.js embedded; raised 480->482 KB 2026-12-18 for Home live gateway stats, portal 480,816 B; raised 482->489 KB 2026-12-18 for rich wallet portfolio drawer (etchedRunes + balances, assets counts, activity types, 15s auto-refresh, UNKNOWN offline), portal 485,107 B; raised 487->489 KB 2026-12-18 for live Runes/Inscriptions pages, portal 487,720 B; raised 489->493 KB 2026-12-18 for live Latest Inscriptions tiles from gateway /inscriptions + img-src gateway origin + faucet internal-retry wording, portal 491,797 B; raised 493->506 KB 2026-12-18 for KAT Markets UI (live /markets/listings, list/buy/cancel fail-closed wallet gap, src/markets-ui.js embedded), portal was 491,797 B; raised 506->516 KB 2026-12-18 for markets reconciliation (real signMarketPsbt list/buy/cancel construction: dummy+payment coin selection, runestone, broadcast, src/markets-ui.js), portal was 504,489 B; raised 516->524 KB 2026-12-18 for live inscription number/ID tiles + detail and latest-first Runes rows/tiles with etching txid/mints/supply, portal was 514,105 B; raised 524->560 KB 2026-12-18 for built-in web wallet create/import/unlock (BIP39 wordlist + encrypted vault + FORGE packet signing in src/web-wallet.js); raised 560->578 KB 2026-12-18 for Bitcoin-style explorer (search/detail/latest blocks+txs/mempool in explorer gateway JS), portal was 559,253 B; raised 592->604 KB 2026-12-22 for portal fixes: isometric black/cyan mempool cubes, inscription viewer by content type (/content /preview /r), rune etch With Logo text/file panels, reconnecting-on-429/502 + reduced polling; raised 604->614 KB 2026-12-22 for sandboxed HTML/media/text reveal previews + rune logo etch metadata in lists/detail/portfolio, portal was 599,240 B; raised 614->640 KB 2026-12-22 for FORGE With Logo inscription chain (tag-5/declaration, gateway read-back) + built-in web wallet rune send approve/sign, portal was 608,160 B; raised 640->648 KB 2026-12-22 for .kat domains portal UI (search/resolve/claim via FORGE/My Domains), portal was 631,413 B; raised 648->656 KB 2026-12-22 for Armory live threat watch (mempool/reorg telemetry -> DEFENSIVE/FUSED banner, portal was 643,268 B); raised 656->668 KB 2026-12-23 for wallet balance auto-refresh (15s connected poll + post-faucet/send watch) and rune token tiles with logo/coin art in portfolio; raised 668->680 KB 2026-12-23 for security lockdown (idle auto-lock web wallet + hide-balances eye + drawer lock controls); raised 680->692 KB 2026-12-23 for coin selection (src/coin-select.js embedded in drawer+FORGE: protected-UTXO exclusion, descendant-depth<=20, congestion-reacting send fees), portal was 669,977 B; raised 692->704 KB 2026-12-24 for marketplace asset-preview cards/filter chips/collection grouping + async rune logo declaration rendering, portal was 689,080 B; raised 704->720 KB 2026-12-24 Ivan fixes: live difficulty/hashrate/ETA cards + draggable mempool cubes/drill + inscriptions Show More; raised 720->732 KB 2026-12-24 Satflow-style Runes banner/stats/table/activity-feed (presentation only, indexer untouched); raised 732->734 KB 2026-12-24 KATORDINALS Indexer un-nest fix + indexer state/latest Preview-Content line (presentation only, indexer untouched), portal was 730,685 B; raised 734->752 KB 2026-12-24 .kat domain single-file websites (drop/paste/preview desktop-mobile/version/update/resolve sandboxed, domain site fee 8 KAT locked), portal 748,705 B; raised 752->758 KB 2026-12-25 paper wallet MORE + coin-type unification dual derivation/scan, portal 755,099 B; raised 758->782 KB 2026-12-25 .kat domain detail/share page (neat #domain/name.kat link, QR qrcode-generator core, copy/share, wallet Domains tab, site-parser preflight before 8 KAT charge), portal 757,064 B; raised 782->800 KB 2026-12-25 Data Trust info bubble + browser wallet HD/gold-card redesign (asset tabs/filter pills/protected-UTXO explain/action grid/bottom nav, handlers preserved), portal 781,016 B; raised 800->816 KB 2026-12-25 browser wallet interaction pass (Welcome/Get Started, 4-step HD onboarding password/recovery press-hold/verify tap-order/address type, network/account/address bottom sheets, modular Send stages/success, copy toast, reduced-motion), portal 792,513 B; raised 816->864 KB 2026-12-25 Send mechanics completion (recipient checksum/.kat resolve/Paste/Scan, available+MAX after fee, Slow/Avg/Fast/Custom tiles+sheet, review/sign/pending/uncertain states, Receive QR/share, History rows/detail), portal 813,593 B; raised 864->884 KB 2026-12-25 .kat Domains Indexer tab (Claim/My Domains/Indexer/All Claimed sub-tabs, search/filter/sort cards, sandboxed scaled previews, fullscreen viewer modal+Fullscreen API, local hide list), portal 853,441 B; raised 884->912 KB 2026-12-25 .kat publish wizard/detail tabs/exact-viewport srcdoc preview/QR open route/local draft (never-silent Publish), portal 870,362 B; refusing to write`);
 }
 writeFileSync(indexPath, html);
 /* Lite copy is byte-identical: the single file IS the portal. */
@@ -8477,4 +8668,4 @@ for (const sibling of ['inscription.html', 'prototype-v2.1.html', 'kat-emblem.we
   const from = join(root, 'website', sibling);
   if (existsSync(from)) copyFileSync(from, join(docsDir, sibling));
 }
-console.log(`built ${indexPath}: ${bytes} B KAT emblem boot + red/black theme + native lion viewer x3 + inscription/rune detail pages, sandboxed-HTML preview iframe (allow-scripts only, gateway origin), no srcdoc; lite copy identical ${litePath}: ${bytes} B; docs/ (GitHub Pages) synced byte-identical, docs/CNAME untouched`);
+console.log(`built ${indexPath}: ${bytes} B KAT emblem boot + red/black theme + native lion viewer x3 + inscription/rune detail pages, sandboxed-HTML preview iframe (allow-scripts only, exact-byte srcdoc + gateway origin); lite copy identical ${litePath}: ${bytes} B; docs/ (GitHub Pages) synced byte-identical, docs/CNAME untouched`);

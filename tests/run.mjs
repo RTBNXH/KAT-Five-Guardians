@@ -412,8 +412,10 @@ t('website lions native inline viewer (single-file mobile preview)',()=>{
   const idx=readFileSync(new URL('../website/index.html',import.meta.url),'utf8');
   const lite=readFileSync(new URL('../../8ie8ie-portal-lite.html',import.meta.url),'utf8');
   assert.equal(lite,idx,'lite copy byte-identical to index (single file is the portal)');
-  assert.ok(!/<iframe[\s>]/.test(idx),'no iframe anywhere in portal');
-  assert.ok(!idx.includes('srcdoc='),'no srcdoc anywhere in portal');
+  const staticIdx=idx.replace(/<script>[\s\S]*?<\/script>/g,'');
+  assert.ok(!/<iframe[\s>]/.test(staticIdx),'no static iframe in portal markup (dynamic domain previews only)');
+  assert.ok(!staticIdx.includes('srcdoc='),'no static srcdoc in portal markup (dynamic exact-byte domain srcdoc sandboxed)');
+  assert.ok(idx.includes('.srcdoc=')&&idx.includes('sandbox","allow-scripts"'),'dynamic domain srcdoc sandboxed allow-scripts only');
   assert.ok(!idx.includes('src="prototype-v2.1.html"'),'no sibling-file viewer src');
   assert.ok(!idx.includes('src="inscription.html"'),'no sibling-file inscription src');
   assert.equal((idx.match(/data-lion-viewer=/g)||[]).length,3,'home + guardians + armory native viewers');
@@ -422,8 +424,8 @@ t('website lions native inline viewer (single-file mobile preview)',()=>{
   assert.ok(idx.includes('BEGIN GENERATED GUARDIANS NATIVE LION VIEWER'),'guardians viewer generated');
   assert.ok(idx.includes('BEGIN GENERATED NATIVE LION VIEWER JS'),'viewer JS generated');
   assert.ok(idx.includes('BEGIN GENERATED INSCRIPTION NATIVE STATUS PANEL'),'inscription native panel generated');
-  assert.ok(idx.includes('frame-src blob: https://gateway.8ie8ieengine.xyz;')&&!idx.includes('allow-same-origin'),'CSP frames only exact gateway, sandboxed HTML no same-origin');
-  assert.ok(Buffer.byteLength(idx)<656000,'index under 656 KB single-file target (…+FORGE signing+fee model+rune etch/mint+domains+Armory threat watch 2026-12-22): '+Buffer.byteLength(idx));
+  assert.ok(idx.includes("frame-src 'self' blob: https://gateway.8ie8ieengine.xyz;")&&!idx.includes('allow-same-origin'),'CSP frames only exact gateway, sandboxed HTML no same-origin');
+  assert.ok(Buffer.byteLength(idx)<912000,'index under 912 KB single-file target (cap history in tools/build-website.mjs; publish wizard 2026-12-25): '+Buffer.byteLength(idx));
   assert.ok(idx.includes('BEGIN GENERATED KAT EMBLEM BOOT'),'emblem boot generated');
   assert.ok(idx.includes('BEGIN GENERATED DOWNLOADS')&&idx.includes('id="downloads"')&&idx.includes('id="downloads-link"'),'downloads section + More link generated');
   assert.ok(idx.includes('https://github.com/RTBNXH/KATORDINALS-WALLET/releases/download/v0.4.3/katordinals-wallet-0.4.3-windows.zip')&&idx.includes('https://github.com/RTBNXH/KATORDINALS-WALLET/releases/download/v0.4.3/katordinals-wallet-extension-v0.4.2.zip')&&idx.includes('https://github.com/RTBNXH/KATORDINALS-WALLET/releases/download/v0.4.3/katordinals-wallet-0.4.0-debug.apk'),'downloads direct v0.4.3 release links');
