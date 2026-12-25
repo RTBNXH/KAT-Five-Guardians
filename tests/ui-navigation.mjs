@@ -6,6 +6,7 @@
    layering assertions). No browser, no network, deterministic. */
 import assert from 'node:assert';
 import vm from 'node:vm';
+import { readFileSync } from 'node:fs';
 
 const VOID = new Set(['meta','link','input','br','hr','img','source']);
 let documentStub;
@@ -1130,7 +1131,7 @@ export async function runUiNavigationChecks(html) {
       documentStub.querySelectorAll('[data-kd-detail-panel]')
         .find(p => !p.hidden).getAttribute('data-kd-detail-panel') === 'publish',
       'killah claimed-no-site detail opens Publish tab, one panel only');
-    ok(['Website','Share / QR','Records','History','Publish'].every(t =>
+    ok(['Website','Share','Records','History','Publish'].every(t =>
         $('kd-detail').textContent.includes(t)),
       'domain detail sticky tabs Website/Share/Records/History/Publish');
     ok(sandbox.__katDomains.shareUrl('killah.kat', true)
@@ -1203,7 +1204,7 @@ export async function runUiNavigationChecks(html) {
         killah.owner) === true,
       'owner detection exact address normalized case/space');
     $('kd-dpub-publish').click(); await tickD();
-    ok($('kd-dpub-status').textContent.includes('SITE_PARSER_NOT_DEPLOYED') &&
+    ok($('kd-dpub-status').textContent.includes('Parser not deployed — draft saved, no charge') &&
       forgePrepare === null && forgeSignCalls === 0,
       'publish click parser-blocked pre-charge, draft saved, no fake tx');
     /* Compact one-screen: ONE parser pill, no duplicated paragraph in kd-out,
@@ -1237,6 +1238,28 @@ export async function runUiNavigationChecks(html) {
     ok($('panel-domains').className.includes('kd-focus') &&
       !$('kd-mine-btn') && !$('kd-list-btn'),
       'detail focus mode hides claim panel; duplicate My/All footer removed');
+    /* True mobile focus (390x844 screenshot regression): body class hides
+       DataTrust/top tabs, hero one line w/ Back, 5 short tabs, pill wraps. */
+    const builtCss = readFileSync(new URL('../website/index.html', import.meta.url), 'utf8');
+    ok(documentStub.body.className.includes('kd-focus-mode') &&
+      builtCss.includes('body.kd-focus-mode #gw-trust') &&
+      builtCss.includes('body.kd-focus-mode nav.tabs') &&
+      builtCss.includes('grid-template-columns:repeat(5,1fr)') &&
+      builtCss.includes('.kd-publishbar{display:grid;grid-template-columns:1fr auto') &&
+      builtCss.includes('-webkit-line-clamp:2') &&
+      builtCss.includes('.kd-preview-shell{height:36vh'),
+      'mobile focus CSS: chrome hidden, 5 equal tabs, publish row, pill wrap, 36vh preview');
+    ok($('kd-detail-back') && $('kd-detail').textContent.includes('killah.kat') &&
+      $('kd-detail').querySelectorAll('[data-kd-detail-tab]')
+        .map(b => b.textContent).join(',') === 'Website,Share,Records,History,Publish',
+      'detail hero name + Back present; tabs short labels all fit');
+    $('kd-detail-back').click(); await tickD();
+    ok(!documentStub.body.className.includes('kd-focus-mode') &&
+      $('kd-detail').hidden === true,
+      'Back exits mobile focus mode, portal chrome restored');
+    await sandbox.__katDomains.openDomain('killah.kat'); await tickD();
+    $('kd-detail').querySelectorAll('[data-kd-detail-tab]')
+      .find(b => b.getAttribute('data-kd-detail-tab') === 'publish').click();
     parserSupported = true;
     $('kd-dpub-publish').click(); await tickD();
     ok(forgePrepare && forgePrepare.extraServiceFeeSat === 800000000 &&
