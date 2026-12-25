@@ -1050,10 +1050,14 @@ export async function runUiNavigationChecks(html) {
       $('kd-idx-grid').textContent.includes('NO WEBSITE YET'),
       'indexer cards killah claimed no website honest');
     ok($('kd-idx-status').textContent.includes('16 claimed') &&
-      $('kd-idx-status').textContent.includes('gateway truncated') &&
       $('kd-idx-status').textContent.includes('SITE_PARSER_NOT_DEPLOYED') &&
-      $('kd-idx-status').textContent.includes('killahaudio.kat is not indexed'),
-      'indexer total/truncation/parser/killahaudio honest status');
+      $('kd-idx-status').textContent.length < 110,
+      'indexer status ONE compact pill (total/parser)');
+    walkD($('kd-idx-status')).find(e => e.tagName === 'BUTTON').click();
+    ok($('kd-modal-text').textContent.includes('gateway truncated') &&
+      $('kd-modal-text').textContent.includes('killahaudio.kat is not indexed'),
+      'indexer pill ⓘ modal truncation/killahaudio honest details');
+    $('kd-modal-x').click();
     documentStub.querySelectorAll('[data-kd-filter]')
       .find(b => b.getAttribute('data-kd-filter') === 'websites').click();
     ok($('kd-idx-grid').textContent.includes('No websites indexed yet'),
@@ -1187,9 +1191,12 @@ export async function runUiNavigationChecks(html) {
       openModal: () => { modalCalls++; } };
     $('kd-dpub-publish').click(); await tickD();
     ok($('kd-dpub-status').textContent.includes('WRONG OWNER') &&
-      $('kd-dpub-status').textContent.includes(killah.owner) &&
       forgePrepare === null,
-      'publish click wrong-owner named connected vs owner, no charge');
+      'publish click wrong-owner pill named, no charge');
+    walkD($('kd-dpub-status')).find(e => e.tagName === 'BUTTON').click();
+    ok($('kd-modal-text').textContent.includes(killah.owner),
+      'wrong-owner ⓘ modal names full owner address');
+    $('kd-modal-x').click();
     sandbox.__katWallet = { account: () => ' ' + killah.owner.toUpperCase() + ' ',
       openModal: () => { modalCalls++; } };
     ok(sandbox.__katDomains.sameAddr(' ' + killah.owner.toUpperCase() + ' ',
@@ -1197,10 +1204,39 @@ export async function runUiNavigationChecks(html) {
       'owner detection exact address normalized case/space');
     $('kd-dpub-publish').click(); await tickD();
     ok($('kd-dpub-status').textContent.includes('SITE_PARSER_NOT_DEPLOYED') &&
-      $('kd-dpub-status').textContent.includes('BEFORE charging 8 KAT') &&
-      $('kd-dpub-status').textContent.includes('draft is saved') &&
       forgePrepare === null && forgeSignCalls === 0,
       'publish click parser-blocked pre-charge, draft saved, no fake tx');
+    /* Compact one-screen: ONE parser pill, no duplicated paragraph in kd-out,
+       fee table, accordion, focus mode, ⓘ modal carries full text. */
+    ok(walkD($('kd-dpub-status')).filter(e => e.className === 'kd-pill').length === 1 &&
+      !$('kd-out').textContent.includes('SITE_PARSER_NOT_DEPLOYED') &&
+      $('kd-dpub-status').textContent.length < 90,
+      'parser status ONE compact amber pill, not duplicated paragraph wall');
+    walkD($('kd-dpub-status')).find(e => e.tagName === 'BUTTON').click();
+    ok($('kd-modal').hidden === false &&
+      $('kd-modal-text').textContent.includes('BEFORE charging 8 KAT') &&
+      $('kd-modal-text').textContent.includes('draft is saved'),
+      'parser pill ⓘ opens details modal with full pre-charge/draft text');
+    $('kd-modal-x').click();
+    ok($('kd-modal').hidden === true, 'info modal closes');
+    ok($('kd-dpub-fee').textContent.includes('Domain site fee') &&
+      $('kd-dpub-fee').textContent.includes('8 KAT') &&
+      $('kd-dpub-fee').textContent.includes('at wallet approval') &&
+      $('kd-dpub-fee').textContent.includes('Subtotal before network') &&
+      !$('kd-dpub-fee').textContent.includes('tkat1p7tcc4f0hgaxnta4c2lhmp44azwjerzcu9cnmzyxu0cmedwgcv7qqsmnajj'),
+      'fee compact table Site/Size/Network/Subtotal, recipient truncated');
+    const accs = $('kd-detail').querySelectorAll('[data-kd-step]');
+    ok(accs.filter(d => d.open).length === 1 &&
+      accs.find(d => d.open).getAttribute('data-kd-step') === '2',
+      'publish wizard accordion only current step expanded (preview)');
+    $('kd-detail').querySelectorAll('[data-kd-gostep]')
+      .find(b => b.getAttribute('data-kd-gostep') === '3').click();
+    ok(accs.filter(d => d.open).length === 1 &&
+      accs.find(d => d.open).getAttribute('data-kd-step') === '3',
+      'Looks good advances accordion to fee step only');
+    ok($('panel-domains').className.includes('kd-focus') &&
+      !$('kd-mine-btn') && !$('kd-list-btn'),
+      'detail focus mode hides claim panel; duplicate My/All footer removed');
     parserSupported = true;
     $('kd-dpub-publish').click(); await tickD();
     ok(forgePrepare && forgePrepare.extraServiceFeeSat === 800000000 &&
@@ -1209,7 +1245,6 @@ export async function runUiNavigationChecks(html) {
       new TextDecoder().decode(forgePrepare.payloadBytes)
         .includes('Exact Killah') && forgeSignCalls === 1 &&
       $('kd-dpub-status').textContent.includes('INSCRIBED_CONFIRMED') &&
-      $('kd-dpub-status').textContent.includes('Indexer verify') &&
       sandbox.__katDomains.readDraft() === null,
       'owner+parser publish opens FORGE packet/sign, 8 KAT fee, confirmed status');
     location.hash = '#domain/sitey.kat/open'; await tickD();
