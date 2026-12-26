@@ -152,6 +152,23 @@ export const KATLAS_CHAR_LAYERS = [
     /* MYSTERIOUS line. */
     { id: 'eclipse-coat', name: 'Eclipse Coat Set', line: 'Mysterious', primary: '#241b33', accent: '#8a4bd6', pants: '#17121f', long: true, set: { head: 'eclipse-cowl', feet: 'eclipse-boots' } },
     { id: 'shadow-robe', name: 'Shadow Robe Set', line: 'Mysterious', primary: '#101014', accent: '#3a3a40', pants: '#0d0d10', long: true, set: { head: 'hood-shadow', feet: 'shadow-wraps' } },
+    /* 2026-12-26 REMIXED families (original designs, style
+     * reference only — no copied assets). */
+    /* TECHWEAR / RACER — moto jackets + cargo joggers. */
+    { id: 'tech-racer', name: 'Tech Racer Set — Red/Black', line: 'Techwear', primary: '#8c0f16', accent: '#17171a', pants: '#17171a', set: { head: 'tech-visor', feet: 'racer-hightops' } },
+    { id: 'tech-racer-blue', name: 'Tech Racer Set — Black/Blue', line: 'Techwear', primary: '#12233f', accent: '#29b6ff', pants: '#10131c', set: { head: 'racer-beanie', feet: 'racer-hightops' } },
+    /* NEON CIRCUIT — RTBNXH circuit line, purple/cyan, with
+     * a KAT-gold colourway. */
+    { id: 'neon-circuit', name: 'Neon Circuit Set', line: 'RTBNXH', primary: '#2a1052', accent: '#22e6ff', pants: '#1b0b38', emblem: 'wave', set: { head: 'neon-visor', feet: 'neon-runners' } },
+    { id: 'neon-circuit-gold', name: 'Neon Circuit Set — KAT Gold', line: 'RTBNXH', primary: '#2a1052', accent: '#f4c542', pants: '#1b0b38', emblem: 'wave', set: { head: 'neon-visor', feet: 'gold-runners' } },
+    /* SHADOW OPS — black tactical (extends Mysterious). */
+    { id: 'shadow-ops-pro', name: 'Shadow Ops Pro Set', line: 'Mysterious', primary: '#0d0d10', accent: '#23272e', pants: '#0d0d10', set: { head: 'ops-mask', feet: 'ops-boots' } },
+    /* GOLD HOOD / ADVENTURER. */
+    { id: 'gold-hood-set', name: 'Gold Hood Adventurer Set', line: 'RTBNXH', primary: '#2e2a1a', accent: '#f4c542', pants: '#3a3a40', set: { head: 'gold-hood', feet: 'gold-runners' } },
+    /* CAVALIER — flamboyant performer line. */
+    { id: 'cavalier', name: 'Cavalier Performer Set', line: 'Cavalier', primary: '#7a1f4d', accent: '#2e9e5b', pants: '#241f31', set: { head: 'cavalier-hat', feet: 'buckle-boots' } },
+    /* GUARDIAN ARMOR — Five Guardians red/gold plate. */
+    { id: 'guardian-armor', name: 'Guardian Armor Set', line: 'Guardians', primary: '#8c0f16', accent: '#f4c542', pants: '#5e0a10', set: { head: 'guardian-helm', feet: 'guardian-boots' } },
   ] },
   { key: 'accessory', name: 'Accessory', options: [
     { id: 'none', name: 'None' },
@@ -206,6 +223,21 @@ export const KATLAS_CHAR_LAYERS = [
     { id: 'hood-shadow', name: 'Shadow Hood', line: 'Mysterious', kind: 'hood', main: '#101014', trim: '#3a3a40' },
     { id: 'eclipse-cowl', name: 'Eclipse Cowl', line: 'Mysterious', kind: 'hood', main: '#241b33', trim: '#8a4bd6' },
     { id: 'void-mask', name: 'Void Mask', line: 'Mysterious', kind: 'mask', main: '#101014', trim: '#8a4bd6' },
+    /* 2026-12-26 REMIXED families — individual pieces. */
+    /* TECHWEAR / RACER */
+    { id: 'tech-visor', name: 'Tech Racer Visor', line: 'Techwear', kind: 'visor', main: '#17171a', trim: '#e10618' },
+    { id: 'racer-beanie', name: 'Racer Beanie', line: 'Techwear', kind: 'beanie', main: '#12233f', trim: '#29b6ff' },
+    { id: 'racer-headset', name: 'Racer Headset', line: 'Techwear', kind: 'band', main: '#17171a', trim: '#e10618' },
+    /* NEON CIRCUIT */
+    { id: 'neon-visor', name: 'Neon Circuit Visor', line: 'RTBNXH', kind: 'visor', main: '#2a1052', trim: '#22e6ff' },
+    /* SHADOW OPS */
+    { id: 'ops-mask', name: 'Shadow Ops Mask', line: 'Mysterious', kind: 'mask', main: '#0d0d10', trim: '#23272e' },
+    /* GOLD HOOD / ADVENTURER */
+    { id: 'gold-hood', name: 'Gold Hood', line: 'RTBNXH', kind: 'hood', main: '#8a6d1f', trim: '#f4c542' },
+    /* CAVALIER */
+    { id: 'cavalier-hat', name: 'Cavalier Feather Hat', line: 'Cavalier', kind: 'cap', main: '#7a1f4d', trim: '#2e9e5b' },
+    /* GUARDIAN ARMOR */
+    { id: 'guardian-helm', name: 'Guardian Helm', line: 'Guardians', kind: 'hood', main: '#8c0f16', trim: '#f4c542' },
   ] },
   { key: 'footwear', name: 'Footwear', options: [
     { id: 'auto', name: 'Auto — outfit set match' },
@@ -226,6 +258,17 @@ export const KATLAS_CHAR_LAYERS = [
     { id: 'shadow-wraps', name: 'Shadow Wraps', line: 'Mysterious', main: '#101014', sole: '#0d0d10', accent: '#3a3a40' },
     { id: 'eclipse-boots', name: 'Eclipse Boots', line: 'Mysterious', main: '#241b33', sole: '#17121f', accent: '#8a4bd6' },
     { id: 'silent-slippers', name: 'Silent Slippers', line: 'Mysterious', main: '#5b2a86', sole: '#241f31', accent: '#b26bff' },
+    /* 2026-12-26 REMIXED families — individual pieces. */
+    /* TECHWEAR / RACER */
+    { id: 'racer-hightops', name: 'Racer High-Tops', line: 'Techwear', main: '#17171a', sole: '#e10618', accent: '#f5f5f7' },
+    /* NEON CIRCUIT */
+    { id: 'neon-runners', name: 'Neon Circuit Runners', line: 'RTBNXH', main: '#2a1052', sole: '#22e6ff', accent: '#22e6ff' },
+    /* SHADOW OPS */
+    { id: 'ops-boots', name: 'Shadow Ops Boots', line: 'Mysterious', main: '#0d0d10', sole: '#17171a', accent: '#23272e' },
+    /* CAVALIER */
+    { id: 'buckle-boots', name: 'Cavalier Buckle Boots', line: 'Cavalier', main: '#241f31', sole: '#17171a', accent: '#f4c542' },
+    /* GUARDIAN ARMOR */
+    { id: 'guardian-boots', name: 'Guardian Plate Boots', line: 'Guardians', main: '#8c0f16', sole: '#3a3a40', accent: '#f4c542' },
   ] },
 ];
 

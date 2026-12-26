@@ -33,7 +33,7 @@ import {
 const product = KATLAS_CHAR_LAYERS.reduce((p, l) => p * l.options.length, 1);
 assert.equal(KATLAS_CHAR_COMBINATIONS, product,
   'exported combinations == product of layer sizes');
-assert.equal(KATLAS_CHAR_COMBINATIONS, 78382080000);
+assert.equal(KATLAS_CHAR_COMBINATIONS, 217479168000);
 assert.ok(KATLAS_CHAR_COMBINATIONS >= 1000000, 'at least one million combinations');
 assert.equal(KATLAS_CHAR_LAYERS.length, 10, 'ten trait layers (8 base + headwear + footwear)');
 console.log('ok combinations: ' + KATLAS_CHAR_COMBINATIONS.toLocaleString()
@@ -77,6 +77,16 @@ assert.equal(characterSpecKey(SPEC),
   'spec key is canonical layer-ordered JSON');
 assert.equal(characterTraitSummary(SPEC),
   'Female — Tall · Honey · Mohawk · Gold · Fierce · Gold Set · Headphones · Gold Glow');
+/* REMIXED families (2026-12-26): sets resolve their own gear */
+assert.equal(characterGear({ ...SPEC, outfit: 'guardian-armor' }).head.id, 'guardian-helm');
+assert.equal(characterGear({ ...SPEC, outfit: 'guardian-armor' }).feet.id, 'guardian-boots');
+assert.equal(characterGear({ ...SPEC, outfit: 'neon-circuit-gold' }).head.id, 'neon-visor');
+assert.equal(characterGear({ ...SPEC, outfit: 'neon-circuit-gold' }).feet.id, 'gold-runners');
+assert.equal(characterGear({ ...SPEC, outfit: 'cavalier' }).head.id, 'cavalier-hat');
+assert.equal(characterGear({ ...SPEC, outfit: 'cavalier' }).feet.id, 'buckle-boots');
+assert.equal(characterGear({ ...SPEC, outfit: 'tech-racer-blue', headwear: 'racer-headset', footwear: 'neon-runners' }).head.id, 'racer-headset');
+assert.equal(characterGear({ ...SPEC, outfit: 'tech-racer-blue', headwear: 'racer-headset', footwear: 'neon-runners' }).feet.id, 'neon-runners');
+assert.ok(buildCharacterModel({ ...SPEC, outfit: 'guardian-armor', headwear: 'guardian-helm', footwear: 'guardian-boots' }).length > 200, 'guardian armor renders');
 console.log('ok spec round-trip: model ' + model.length + ' blocks, hash ' + h0);
 
 /* ---------- canonical: strict validation + parser ---------- */

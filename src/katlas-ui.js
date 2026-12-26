@@ -74,173 +74,1218 @@
    * "traits":{...}}; first confirmed claim wins the combo;
    * claiming costs inscription size fee + network ONLY. ---- */
   var CHAR_LAYERS = [
-  { key: 'body', name: 'Body', options: [
-    { id: 'male', name: 'Male', legLen: 4, torsoLen: 5, torsoW: 6, hipW: 4, shoulderW: 6 },
-    { id: 'female', name: 'Female', legLen: 4, torsoLen: 5, torsoW: 4, hipW: 6, shoulderW: 4 },
-    { id: 'male-tall', name: 'Male — Tall', legLen: 5, torsoLen: 6, torsoW: 6, hipW: 4, shoulderW: 6 },
-    { id: 'female-tall', name: 'Female — Tall', legLen: 5, torsoLen: 6, torsoW: 4, hipW: 6, shoulderW: 4 },
-    { id: 'male-broad', name: 'Male — Broad', legLen: 4, torsoLen: 5, torsoW: 6, hipW: 6, shoulderW: 8 },
-    { id: 'female-broad', name: 'Female — Broad', legLen: 4, torsoLen: 5, torsoW: 6, hipW: 8, shoulderW: 6 },
-  ] },
-  { key: 'skin', name: 'Skin tone', options: [
-    { id: 'porcelain', name: 'Porcelain', color: '#f6d7b8' },
-    { id: 'fair', name: 'Fair', color: '#f0c8a0' },
-    { id: 'sand', name: 'Sand', color: '#e6b98c' },
-    { id: 'honey', name: 'Honey', color: '#d9a05f' },
-    { id: 'tan', name: 'Tan', color: '#c98a4b' },
-    { id: 'bronze', name: 'Bronze', color: '#a96f35' },
-    { id: 'amber', name: 'Amber', color: '#8a5527' },
-    { id: 'umber', name: 'Umber', color: '#6e421c' },
-    { id: 'deep', name: 'Deep', color: '#52300f' },
-    { id: 'espresso', name: 'Espresso', color: '#38200a' },
-  ] },
-  { key: 'hair', name: 'Hair style', options: [
-    { id: 'bald', name: 'Bald' },
-    { id: 'buzz', name: 'Buzz Cut' },
-    { id: 'fade', name: 'Fade' },
-    { id: 'spikes', name: 'Spikes' },
-    { id: 'mohawk', name: 'Mohawk' },
-    { id: 'waves', name: 'Waves' },
-    { id: 'bun', name: 'Top Bun' },
-    { id: 'ponytail', name: 'Ponytail' },
-    { id: 'braids', name: 'Braids' },
-    { id: 'dreads', name: 'Dreads' },
-    { id: 'long', name: 'Long' },
-    { id: 'afro', name: 'Afro' },
-  ] },
-  { key: 'hairColor', name: 'Hair colour', options: [
-    { id: 'black', name: 'Black', color: '#17171a' },
-    { id: 'brown', name: 'Brown', color: '#6b4a26' },
-    { id: 'blonde', name: 'Blonde', color: '#e8cf7a' },
-    { id: 'red', name: 'Red', color: '#b03a1e' },
-    { id: 'orange', name: 'Orange', color: '#e06a1b' },
-    { id: 'gold', name: 'Gold', color: '#f4c542' },
-    { id: 'pink', name: 'Pink', color: '#ff6bd5' },
-    { id: 'purple', name: 'Purple', color: '#8a4bd6' },
-    { id: 'blue', name: 'Blue', color: '#29b6ff' },
-    { id: 'green', name: 'Green', color: '#2fa84f' },
-    { id: 'silver', name: 'Silver', color: '#c9c9ce' },
-    { id: 'white', name: 'White', color: '#f5f5f7' },
-  ] },
-  { key: 'face', name: 'Face', options: [
-    { id: 'determined', name: 'Determined', eye: '#17171a', mouth: '#7a2a1a', mouthShape: 'flat', mouthW: 2, brows: true, blush: false },
-    { id: 'chill', name: 'Chill', eye: '#17171a', mouth: '#8a5a2b', mouthShape: 'flat', mouthW: 1, brows: false, blush: false },
-    { id: 'fierce', name: 'Fierce', eye: '#e10618', mouth: '#9e1220', mouthShape: 'frown', mouthW: 2, brows: true, blush: false },
-    { id: 'happy', name: 'Happy', eye: '#17171a', mouth: '#c4552a', mouthShape: 'grin', mouthW: 2, teeth: true, brows: false, blush: true },
-    { id: 'cool', name: 'Cool', eye: '#29b6ff', mouth: '#5a3a6b', mouthShape: 'flat', mouthW: 1, brows: false, blush: false },
-    { id: 'royal', name: 'Royal', eye: '#27408b', mouth: '#7a2a1a', mouthShape: 'flat', mouthW: 1, brows: true, blush: false },
-    { id: 'sly', name: 'Sly', eye: '#2fa84f', mouth: '#2e7d32', mouthShape: 'smirk', mouthW: 2, brows: true, blush: false },
-    { id: 'sweet', name: 'Sweet', eye: '#52300f', mouth: '#ff6bd5', mouthShape: 'grin', mouthW: 2, teeth: false, brows: false, blush: true },
-    { id: 'stoic', name: 'Stoic', eye: '#3a3a40', mouth: '#3a3a40', mouthShape: 'flat', mouthW: 1, brows: true, blush: false },
-    { id: 'star', name: 'Star', eye: '#f4c542', mouth: '#c4552a', mouthShape: 'grin', mouthW: 2, teeth: true, brows: false, blush: true },
-  ] },
-  { key: 'outfit', name: 'Outfit', options: [
-    /* Original 14 sets (ids locked — claimed specs use them).
-     * set.head / set.feet = the coordinated "auto" gear. */
-    { id: 'hoodie', name: 'Hoodie', primary: '#2e7d32', accent: '#f5f5f7', pants: '#27408b', set: { head: 'none', feet: 'hightops' } },
-    { id: 'denim', name: 'Denim Jacket', primary: '#27408b', accent: '#d8d8dc', pants: '#17171a', set: { head: 'none', feet: 'work-boots' } },
-    { id: 'leather', name: 'Leather Jacket', primary: '#241f31', accent: '#8a5a2b', pants: '#17171a', set: { head: 'leather-band', feet: 'leather-boots' } },
-    { id: 'armor', name: 'Knight Armor', primary: '#8d8d93', accent: '#f4c542', pants: '#6e6e73', set: { head: 'none', feet: 'eclipse-boots' } },
-    { id: 'robe', name: 'Sorcerer Robe', primary: '#5b2a86', accent: '#b26bff', pants: '#241f31', long: true, set: { head: 'hood-shadow', feet: 'silent-slippers' } },
-    { id: 'tee', name: 'Classic Tee', primary: '#f5f5f7', accent: '#e10618', pants: '#8a5a2b', sleeve: 'short', set: { head: 'snapback', feet: 'hightops' } },
-    { id: 'suit', name: 'Midnight Suit', primary: '#141821', accent: '#f4c542', pants: '#141821', set: { head: 'none', feet: 'chelsea-boots' } },
-    { id: 'crimson', name: 'Crimson Street', primary: '#9e1220', accent: '#17171a', pants: '#17171a', set: { head: 'bandana-rock', feet: 'studded-boots' } },
-    { id: 'goldset', name: 'Gold Set', primary: '#f4c542', accent: '#17171a', pants: '#241f31', set: { head: 'kat-cap-gold', feet: 'gold-runners' } },
-    { id: 'neon', name: 'Neon Suit', primary: '#10131c', accent: '#29b6ff', pants: '#10131c', set: { head: 'sentinel-visor', feet: 'circuit-kicks' } },
-    { id: 'forest', name: 'Forest Kit', primary: '#4a6741', accent: '#8a5a2b', pants: '#6b4a26', set: { head: 'bucket-camo', feet: 'work-boots' } },
-    { id: 'royal', name: 'Royal Fit', primary: '#27408b', accent: '#f4c542', pants: '#1a2a52', set: { head: 'none', feet: 'chelsea-boots' } },
-    { id: 'sunset', name: 'Sunset Set', primary: '#ff7a00', accent: '#ff6bd5', pants: '#5b2a86', set: { head: 'waveform-beanie', feet: 'retro-runners' } },
-    { id: 'shadow', name: 'Shadow Ops', primary: '#17171a', accent: '#3a3a40', pants: '#0d0d10', set: { head: 'eclipse-cowl', feet: 'shadow-wraps' } },
-    /* RTBNXH / BLOCKCHAIN line (original designs). */
-    { id: 'genesis-hoodie', name: 'Genesis Hoodie Set', line: 'RTBNXH', primary: '#141416', accent: '#f4c542', pants: '#1c1c20', emblem: 'medallion', set: { head: 'genesis-hood', feet: 'gold-runners' } },
-    { id: 'rune-jacket', name: 'Rune-Etched Jacket Set', line: 'RTBNXH', primary: '#1a2340', accent: '#f4c542', pants: '#10131c', emblem: 'rune', set: { head: 'none', feet: 'circuit-kicks' } },
-    { id: 'circuit-bomber', name: 'Circuit Bomber Set', line: 'RTBNXH', primary: '#101820', accent: '#29b6ff', pants: '#17171a', emblem: 'wave', set: { head: 'waveform-beanie', feet: 'circuit-kicks' } },
-    { id: 'forge-crew', name: 'FORGE Hammer Tee Set', line: 'RTBNXH', primary: '#232733', accent: '#ff7a00', pants: '#3a2e22', emblem: 'hammer', sleeve: 'short', set: { head: 'none', feet: 'work-boots' } },
-    /* URBAN HIP-HOP line. */
-    { id: 'camo-set', name: 'Camo Field Set', line: 'Urban', primary: '#4a6741', accent: '#8a5a2b', pants: '#55613f', set: { head: 'bucket-camo', feet: 'hightops' } },
-    { id: 'varsity', name: 'Varsity Jacket Set', line: 'Urban', primary: '#9e1220', accent: '#f5f5f7', pants: '#27408b', set: { head: 'snapback', feet: 'retro-runners' } },
-    /* ROCK'N'ROLL line. */
-    { id: 'band-tee', name: 'RTBNXH Band Tee Set', line: 'Rock', primary: '#17171a', accent: '#e10618', pants: '#27408b', detail: 'rips', sleeve: 'short', set: { head: 'bandana-rock', feet: 'studded-boots' } },
-    { id: 'denim-vest', name: 'Denim Vest Set', line: 'Rock', primary: '#3a5a8c', accent: '#d8d8dc', pants: '#17171a', sleeve: 'vest', set: { head: 'leather-band', feet: 'leather-boots' } },
-    /* MYSTERIOUS line. */
-    { id: 'eclipse-coat', name: 'Eclipse Coat Set', line: 'Mysterious', primary: '#241b33', accent: '#8a4bd6', pants: '#17121f', long: true, set: { head: 'eclipse-cowl', feet: 'eclipse-boots' } },
-    { id: 'shadow-robe', name: 'Shadow Robe Set', line: 'Mysterious', primary: '#101014', accent: '#3a3a40', pants: '#0d0d10', long: true, set: { head: 'hood-shadow', feet: 'shadow-wraps' } },
-  ] },
-  { key: 'accessory', name: 'Accessory', options: [
-    { id: 'none', name: 'None' },
-    { id: 'chain', name: 'Gold Chain' },
-    { id: 'headphones', name: 'Headphones' },
-    { id: 'crown', name: 'Crown' },
-    { id: 'cap', name: 'Cap' },
-    { id: 'shades', name: 'Shades' },
-    { id: 'mic', name: 'Hand Mic' },
-    { id: 'sword', name: 'Sword' },
-    { id: 'shield', name: 'Shield' },
-    { id: 'halo', name: 'Halo' },
-    { id: 'earrings', name: 'Earrings' },
-    { id: 'bandana', name: 'Bandana' },
-    /* 2026-12-26 gear expansion (original designs). */
-    { id: 'gold-medallion', name: 'KAT-Gold Medallion' },
-    { id: 'vinyl-charm', name: 'Vinyl Charm' },
-    { id: 'glow-wristband', name: 'Glow Wristband' },
-    { id: 'side-bag', name: 'Side Bag' },
-    { id: 'black-halo', name: 'Black Halo' },
-    { id: 'scroll-case', name: 'Scroll Case' },
-  ] },
-  { key: 'aura', name: 'Aura', options: [
-    { id: 'none', name: 'None', color: null, ring: null },
-    { id: 'gold-glow', name: 'Gold Glow', color: '#f4c542', ring: 'feet' },
-    { id: 'neon-red', name: 'Neon Red', color: '#ff1e2d', ring: 'feet' },
-    { id: 'neon-blue', name: 'Neon Blue', color: '#29b6ff', ring: 'feet' },
-    { id: 'neon-green', name: 'Neon Green', color: '#39ff6a', ring: 'feet' },
-    { id: 'neon-pink', name: 'Neon Pink', color: '#ff6bd5', ring: 'feet' },
-    { id: 'purple-haze', name: 'Purple Haze', color: '#b26bff', ring: 'posts' },
-    { id: 'frost', name: 'Frost', color: '#bfe9ef', ring: 'posts' },
-    { id: 'shadow', name: 'Shadow', color: '#3a3a40', ring: 'posts' },
-    { id: 'white-halo', name: 'White Halo', color: '#f5f5f7', ring: 'top' },
-  ] },
-  { key: 'headwear', name: 'Headwear', options: [
-    { id: 'auto', name: 'Auto — outfit set match' },
-    { id: 'none', name: 'None' },
-    /* RTBNXH / BLOCKCHAIN */
-    { id: 'kat-cap-gold', name: 'KAT-Gold Cap', line: 'RTBNXH', kind: 'cap', main: '#f4c542', trim: '#17171a' },
-    { id: 'genesis-hood', name: 'Genesis Hood', line: 'RTBNXH', kind: 'hood', main: '#141416', trim: '#f4c542' },
-    { id: 'sentinel-visor', name: 'SENTINEL Visor', line: 'RTBNXH', kind: 'visor', main: '#141821', trim: '#f4c542' },
-    { id: 'waveform-beanie', name: 'Waveform Beanie', line: 'RTBNXH', kind: 'beanie', main: '#232733', trim: '#29b6ff' },
-    /* URBAN HIP-HOP */
-    { id: 'snapback', name: 'Crimson Snapback', line: 'Urban', kind: 'cap', main: '#9e1220', trim: '#17171a' },
-    { id: 'beanie-grey', name: 'Grey Beanie', line: 'Urban', kind: 'beanie', main: '#4a4a52', trim: '#d8d8dc' },
-    { id: 'bucket-camo', name: 'Camo Bucket Hat', line: 'Urban', kind: 'bucket', main: '#4a6741', trim: '#8a5a2b' },
-    { id: 'fitted-royal', name: 'Royal Fitted Cap', line: 'Urban', kind: 'cap', main: '#27408b', trim: '#f4c542' },
-    /* ROCK'N'ROLL */
-    { id: 'leather-band', name: 'Leather Headband', line: 'Rock', kind: 'band', main: '#241f31', trim: '#8a5a2b' },
-    { id: 'bandana-rock', name: 'Rock Bandana', line: 'Rock', kind: 'bandana', main: '#17171a', trim: '#e10618' },
-    /* MYSTERIOUS */
-    { id: 'hood-shadow', name: 'Shadow Hood', line: 'Mysterious', kind: 'hood', main: '#101014', trim: '#3a3a40' },
-    { id: 'eclipse-cowl', name: 'Eclipse Cowl', line: 'Mysterious', kind: 'hood', main: '#241b33', trim: '#8a4bd6' },
-    { id: 'void-mask', name: 'Void Mask', line: 'Mysterious', kind: 'mask', main: '#101014', trim: '#8a4bd6' },
-  ] },
-  { key: 'footwear', name: 'Footwear', options: [
-    { id: 'auto', name: 'Auto — outfit set match' },
-    { id: 'barefoot', name: 'Barefoot' },
-    /* RTBNXH / BLOCKCHAIN */
-    { id: 'gold-runners', name: 'Gold Runners', line: 'RTBNXH', main: '#f4c542', sole: '#f5f5f7', accent: '#17171a' },
-    { id: 'circuit-kicks', name: 'Circuit Kicks', line: 'RTBNXH', main: '#101820', sole: '#29b6ff', accent: '#29b6ff' },
-    { id: 'genesis-boots', name: 'Genesis Boots', line: 'RTBNXH', main: '#141416', sole: '#3a3a40', accent: '#f4c542' },
-    /* URBAN HIP-HOP */
-    { id: 'hightops', name: 'High-Top Sneakers', line: 'Urban', main: '#f5f5f7', sole: '#e10618', accent: '#17171a' },
-    { id: 'retro-runners', name: 'Retro Runners', line: 'Urban', main: '#e8cf7a', sole: '#f5f5f7', accent: '#9e1220' },
-    { id: 'work-boots', name: 'Work Boots', line: 'Urban', main: '#8a5a2b', sole: '#3a2a16', accent: '#d8d8dc' },
-    /* ROCK'N'ROLL */
-    { id: 'leather-boots', name: 'Leather Boots', line: 'Rock', main: '#241f31', sole: '#17171a', accent: '#8a5a2b' },
-    { id: 'studded-boots', name: 'Studded Boots', line: 'Rock', main: '#17171a', sole: '#101014', accent: '#d8d8dc' },
-    { id: 'chelsea-boots', name: 'Chelsea Boots', line: 'Rock', main: '#3a3a40', sole: '#17171a', accent: '#6e6e73' },
-    /* MYSTERIOUS */
-    { id: 'shadow-wraps', name: 'Shadow Wraps', line: 'Mysterious', main: '#101014', sole: '#0d0d10', accent: '#3a3a40' },
-    { id: 'eclipse-boots', name: 'Eclipse Boots', line: 'Mysterious', main: '#241b33', sole: '#17121f', accent: '#8a4bd6' },
-    { id: 'silent-slippers', name: 'Silent Slippers', line: 'Mysterious', main: '#5b2a86', sole: '#241f31', accent: '#b26bff' },
-  ] },
-];
+ {
+  'key': 'body',
+  'name': 'Body',
+  'options': [
+   {
+    'id': 'male',
+    'name': 'Male',
+    'legLen': 4,
+    'torsoLen': 5,
+    'torsoW': 6,
+    'hipW': 4,
+    'shoulderW': 6
+   },
+   {
+    'id': 'female',
+    'name': 'Female',
+    'legLen': 4,
+    'torsoLen': 5,
+    'torsoW': 4,
+    'hipW': 6,
+    'shoulderW': 4
+   },
+   {
+    'id': 'male-tall',
+    'name': 'Male — Tall',
+    'legLen': 5,
+    'torsoLen': 6,
+    'torsoW': 6,
+    'hipW': 4,
+    'shoulderW': 6
+   },
+   {
+    'id': 'female-tall',
+    'name': 'Female — Tall',
+    'legLen': 5,
+    'torsoLen': 6,
+    'torsoW': 4,
+    'hipW': 6,
+    'shoulderW': 4
+   },
+   {
+    'id': 'male-broad',
+    'name': 'Male — Broad',
+    'legLen': 4,
+    'torsoLen': 5,
+    'torsoW': 6,
+    'hipW': 6,
+    'shoulderW': 8
+   },
+   {
+    'id': 'female-broad',
+    'name': 'Female — Broad',
+    'legLen': 4,
+    'torsoLen': 5,
+    'torsoW': 6,
+    'hipW': 8,
+    'shoulderW': 6
+   }
+  ]
+ },
+ {
+  'key': 'skin',
+  'name': 'Skin tone',
+  'options': [
+   {
+    'id': 'porcelain',
+    'name': 'Porcelain',
+    'color': '#f6d7b8'
+   },
+   {
+    'id': 'fair',
+    'name': 'Fair',
+    'color': '#f0c8a0'
+   },
+   {
+    'id': 'sand',
+    'name': 'Sand',
+    'color': '#e6b98c'
+   },
+   {
+    'id': 'honey',
+    'name': 'Honey',
+    'color': '#d9a05f'
+   },
+   {
+    'id': 'tan',
+    'name': 'Tan',
+    'color': '#c98a4b'
+   },
+   {
+    'id': 'bronze',
+    'name': 'Bronze',
+    'color': '#a96f35'
+   },
+   {
+    'id': 'amber',
+    'name': 'Amber',
+    'color': '#8a5527'
+   },
+   {
+    'id': 'umber',
+    'name': 'Umber',
+    'color': '#6e421c'
+   },
+   {
+    'id': 'deep',
+    'name': 'Deep',
+    'color': '#52300f'
+   },
+   {
+    'id': 'espresso',
+    'name': 'Espresso',
+    'color': '#38200a'
+   }
+  ]
+ },
+ {
+  'key': 'hair',
+  'name': 'Hair style',
+  'options': [
+   {
+    'id': 'bald',
+    'name': 'Bald'
+   },
+   {
+    'id': 'buzz',
+    'name': 'Buzz Cut'
+   },
+   {
+    'id': 'fade',
+    'name': 'Fade'
+   },
+   {
+    'id': 'spikes',
+    'name': 'Spikes'
+   },
+   {
+    'id': 'mohawk',
+    'name': 'Mohawk'
+   },
+   {
+    'id': 'waves',
+    'name': 'Waves'
+   },
+   {
+    'id': 'bun',
+    'name': 'Top Bun'
+   },
+   {
+    'id': 'ponytail',
+    'name': 'Ponytail'
+   },
+   {
+    'id': 'braids',
+    'name': 'Braids'
+   },
+   {
+    'id': 'dreads',
+    'name': 'Dreads'
+   },
+   {
+    'id': 'long',
+    'name': 'Long'
+   },
+   {
+    'id': 'afro',
+    'name': 'Afro'
+   }
+  ]
+ },
+ {
+  'key': 'hairColor',
+  'name': 'Hair colour',
+  'options': [
+   {
+    'id': 'black',
+    'name': 'Black',
+    'color': '#17171a'
+   },
+   {
+    'id': 'brown',
+    'name': 'Brown',
+    'color': '#6b4a26'
+   },
+   {
+    'id': 'blonde',
+    'name': 'Blonde',
+    'color': '#e8cf7a'
+   },
+   {
+    'id': 'red',
+    'name': 'Red',
+    'color': '#b03a1e'
+   },
+   {
+    'id': 'orange',
+    'name': 'Orange',
+    'color': '#e06a1b'
+   },
+   {
+    'id': 'gold',
+    'name': 'Gold',
+    'color': '#f4c542'
+   },
+   {
+    'id': 'pink',
+    'name': 'Pink',
+    'color': '#ff6bd5'
+   },
+   {
+    'id': 'purple',
+    'name': 'Purple',
+    'color': '#8a4bd6'
+   },
+   {
+    'id': 'blue',
+    'name': 'Blue',
+    'color': '#29b6ff'
+   },
+   {
+    'id': 'green',
+    'name': 'Green',
+    'color': '#2fa84f'
+   },
+   {
+    'id': 'silver',
+    'name': 'Silver',
+    'color': '#c9c9ce'
+   },
+   {
+    'id': 'white',
+    'name': 'White',
+    'color': '#f5f5f7'
+   }
+  ]
+ },
+ {
+  'key': 'face',
+  'name': 'Face',
+  'options': [
+   {
+    'id': 'determined',
+    'name': 'Determined',
+    'eye': '#17171a',
+    'mouth': '#7a2a1a',
+    'mouthShape': 'flat',
+    'mouthW': 2,
+    'brows': true,
+    'blush': false
+   },
+   {
+    'id': 'chill',
+    'name': 'Chill',
+    'eye': '#17171a',
+    'mouth': '#8a5a2b',
+    'mouthShape': 'flat',
+    'mouthW': 1,
+    'brows': false,
+    'blush': false
+   },
+   {
+    'id': 'fierce',
+    'name': 'Fierce',
+    'eye': '#e10618',
+    'mouth': '#9e1220',
+    'mouthShape': 'frown',
+    'mouthW': 2,
+    'brows': true,
+    'blush': false
+   },
+   {
+    'id': 'happy',
+    'name': 'Happy',
+    'eye': '#17171a',
+    'mouth': '#c4552a',
+    'mouthShape': 'grin',
+    'mouthW': 2,
+    'teeth': true,
+    'brows': false,
+    'blush': true
+   },
+   {
+    'id': 'cool',
+    'name': 'Cool',
+    'eye': '#29b6ff',
+    'mouth': '#5a3a6b',
+    'mouthShape': 'flat',
+    'mouthW': 1,
+    'brows': false,
+    'blush': false
+   },
+   {
+    'id': 'royal',
+    'name': 'Royal',
+    'eye': '#27408b',
+    'mouth': '#7a2a1a',
+    'mouthShape': 'flat',
+    'mouthW': 1,
+    'brows': true,
+    'blush': false
+   },
+   {
+    'id': 'sly',
+    'name': 'Sly',
+    'eye': '#2fa84f',
+    'mouth': '#2e7d32',
+    'mouthShape': 'smirk',
+    'mouthW': 2,
+    'brows': true,
+    'blush': false
+   },
+   {
+    'id': 'sweet',
+    'name': 'Sweet',
+    'eye': '#52300f',
+    'mouth': '#ff6bd5',
+    'mouthShape': 'grin',
+    'mouthW': 2,
+    'teeth': false,
+    'brows': false,
+    'blush': true
+   },
+   {
+    'id': 'stoic',
+    'name': 'Stoic',
+    'eye': '#3a3a40',
+    'mouth': '#3a3a40',
+    'mouthShape': 'flat',
+    'mouthW': 1,
+    'brows': true,
+    'blush': false
+   },
+   {
+    'id': 'star',
+    'name': 'Star',
+    'eye': '#f4c542',
+    'mouth': '#c4552a',
+    'mouthShape': 'grin',
+    'mouthW': 2,
+    'teeth': true,
+    'brows': false,
+    'blush': true
+   }
+  ]
+ },
+ {
+  'key': 'outfit',
+  'name': 'Outfit',
+  'options': [
+   {
+    'id': 'hoodie',
+    'name': 'Hoodie',
+    'primary': '#2e7d32',
+    'accent': '#f5f5f7',
+    'pants': '#27408b',
+    'set': {
+     'head': 'none',
+     'feet': 'hightops'
+    }
+   },
+   {
+    'id': 'denim',
+    'name': 'Denim Jacket',
+    'primary': '#27408b',
+    'accent': '#d8d8dc',
+    'pants': '#17171a',
+    'set': {
+     'head': 'none',
+     'feet': 'work-boots'
+    }
+   },
+   {
+    'id': 'leather',
+    'name': 'Leather Jacket',
+    'primary': '#241f31',
+    'accent': '#8a5a2b',
+    'pants': '#17171a',
+    'set': {
+     'head': 'leather-band',
+     'feet': 'leather-boots'
+    }
+   },
+   {
+    'id': 'armor',
+    'name': 'Knight Armor',
+    'primary': '#8d8d93',
+    'accent': '#f4c542',
+    'pants': '#6e6e73',
+    'set': {
+     'head': 'none',
+     'feet': 'eclipse-boots'
+    }
+   },
+   {
+    'id': 'robe',
+    'name': 'Sorcerer Robe',
+    'primary': '#5b2a86',
+    'accent': '#b26bff',
+    'pants': '#241f31',
+    'long': true,
+    'set': {
+     'head': 'hood-shadow',
+     'feet': 'silent-slippers'
+    }
+   },
+   {
+    'id': 'tee',
+    'name': 'Classic Tee',
+    'primary': '#f5f5f7',
+    'accent': '#e10618',
+    'pants': '#8a5a2b',
+    'sleeve': 'short',
+    'set': {
+     'head': 'snapback',
+     'feet': 'hightops'
+    }
+   },
+   {
+    'id': 'suit',
+    'name': 'Midnight Suit',
+    'primary': '#141821',
+    'accent': '#f4c542',
+    'pants': '#141821',
+    'set': {
+     'head': 'none',
+     'feet': 'chelsea-boots'
+    }
+   },
+   {
+    'id': 'crimson',
+    'name': 'Crimson Street',
+    'primary': '#9e1220',
+    'accent': '#17171a',
+    'pants': '#17171a',
+    'set': {
+     'head': 'bandana-rock',
+     'feet': 'studded-boots'
+    }
+   },
+   {
+    'id': 'goldset',
+    'name': 'Gold Set',
+    'primary': '#f4c542',
+    'accent': '#17171a',
+    'pants': '#241f31',
+    'set': {
+     'head': 'kat-cap-gold',
+     'feet': 'gold-runners'
+    }
+   },
+   {
+    'id': 'neon',
+    'name': 'Neon Suit',
+    'primary': '#10131c',
+    'accent': '#29b6ff',
+    'pants': '#10131c',
+    'set': {
+     'head': 'sentinel-visor',
+     'feet': 'circuit-kicks'
+    }
+   },
+   {
+    'id': 'forest',
+    'name': 'Forest Kit',
+    'primary': '#4a6741',
+    'accent': '#8a5a2b',
+    'pants': '#6b4a26',
+    'set': {
+     'head': 'bucket-camo',
+     'feet': 'work-boots'
+    }
+   },
+   {
+    'id': 'royal',
+    'name': 'Royal Fit',
+    'primary': '#27408b',
+    'accent': '#f4c542',
+    'pants': '#1a2a52',
+    'set': {
+     'head': 'none',
+     'feet': 'chelsea-boots'
+    }
+   },
+   {
+    'id': 'sunset',
+    'name': 'Sunset Set',
+    'primary': '#ff7a00',
+    'accent': '#ff6bd5',
+    'pants': '#5b2a86',
+    'set': {
+     'head': 'waveform-beanie',
+     'feet': 'retro-runners'
+    }
+   },
+   {
+    'id': 'shadow',
+    'name': 'Shadow Ops',
+    'primary': '#17171a',
+    'accent': '#3a3a40',
+    'pants': '#0d0d10',
+    'set': {
+     'head': 'eclipse-cowl',
+     'feet': 'shadow-wraps'
+    }
+   },
+   {
+    'id': 'genesis-hoodie',
+    'name': 'Genesis Hoodie Set',
+    'line': 'RTBNXH',
+    'primary': '#141416',
+    'accent': '#f4c542',
+    'pants': '#1c1c20',
+    'emblem': 'medallion',
+    'set': {
+     'head': 'genesis-hood',
+     'feet': 'gold-runners'
+    }
+   },
+   {
+    'id': 'rune-jacket',
+    'name': 'Rune-Etched Jacket Set',
+    'line': 'RTBNXH',
+    'primary': '#1a2340',
+    'accent': '#f4c542',
+    'pants': '#10131c',
+    'emblem': 'rune',
+    'set': {
+     'head': 'none',
+     'feet': 'circuit-kicks'
+    }
+   },
+   {
+    'id': 'circuit-bomber',
+    'name': 'Circuit Bomber Set',
+    'line': 'RTBNXH',
+    'primary': '#101820',
+    'accent': '#29b6ff',
+    'pants': '#17171a',
+    'emblem': 'wave',
+    'set': {
+     'head': 'waveform-beanie',
+     'feet': 'circuit-kicks'
+    }
+   },
+   {
+    'id': 'forge-crew',
+    'name': 'FORGE Hammer Tee Set',
+    'line': 'RTBNXH',
+    'primary': '#232733',
+    'accent': '#ff7a00',
+    'pants': '#3a2e22',
+    'emblem': 'hammer',
+    'sleeve': 'short',
+    'set': {
+     'head': 'none',
+     'feet': 'work-boots'
+    }
+   },
+   {
+    'id': 'camo-set',
+    'name': 'Camo Field Set',
+    'line': 'Urban',
+    'primary': '#4a6741',
+    'accent': '#8a5a2b',
+    'pants': '#55613f',
+    'set': {
+     'head': 'bucket-camo',
+     'feet': 'hightops'
+    }
+   },
+   {
+    'id': 'varsity',
+    'name': 'Varsity Jacket Set',
+    'line': 'Urban',
+    'primary': '#9e1220',
+    'accent': '#f5f5f7',
+    'pants': '#27408b',
+    'set': {
+     'head': 'snapback',
+     'feet': 'retro-runners'
+    }
+   },
+   {
+    'id': 'band-tee',
+    'name': 'RTBNXH Band Tee Set',
+    'line': 'Rock',
+    'primary': '#17171a',
+    'accent': '#e10618',
+    'pants': '#27408b',
+    'detail': 'rips',
+    'sleeve': 'short',
+    'set': {
+     'head': 'bandana-rock',
+     'feet': 'studded-boots'
+    }
+   },
+   {
+    'id': 'denim-vest',
+    'name': 'Denim Vest Set',
+    'line': 'Rock',
+    'primary': '#3a5a8c',
+    'accent': '#d8d8dc',
+    'pants': '#17171a',
+    'sleeve': 'vest',
+    'set': {
+     'head': 'leather-band',
+     'feet': 'leather-boots'
+    }
+   },
+   {
+    'id': 'eclipse-coat',
+    'name': 'Eclipse Coat Set',
+    'line': 'Mysterious',
+    'primary': '#241b33',
+    'accent': '#8a4bd6',
+    'pants': '#17121f',
+    'long': true,
+    'set': {
+     'head': 'eclipse-cowl',
+     'feet': 'eclipse-boots'
+    }
+   },
+   {
+    'id': 'shadow-robe',
+    'name': 'Shadow Robe Set',
+    'line': 'Mysterious',
+    'primary': '#101014',
+    'accent': '#3a3a40',
+    'pants': '#0d0d10',
+    'long': true,
+    'set': {
+     'head': 'hood-shadow',
+     'feet': 'shadow-wraps'
+    }
+   },
+   {
+    'id': 'tech-racer',
+    'name': 'Tech Racer Set — Red/Black',
+    'line': 'Techwear',
+    'primary': '#8c0f16',
+    'accent': '#17171a',
+    'pants': '#17171a',
+    'set': {
+     'head': 'tech-visor',
+     'feet': 'racer-hightops'
+    }
+   },
+   {
+    'id': 'tech-racer-blue',
+    'name': 'Tech Racer Set — Black/Blue',
+    'line': 'Techwear',
+    'primary': '#12233f',
+    'accent': '#29b6ff',
+    'pants': '#10131c',
+    'set': {
+     'head': 'racer-beanie',
+     'feet': 'racer-hightops'
+    }
+   },
+   {
+    'id': 'neon-circuit',
+    'name': 'Neon Circuit Set',
+    'line': 'RTBNXH',
+    'primary': '#2a1052',
+    'accent': '#22e6ff',
+    'pants': '#1b0b38',
+    'emblem': 'wave',
+    'set': {
+     'head': 'neon-visor',
+     'feet': 'neon-runners'
+    }
+   },
+   {
+    'id': 'neon-circuit-gold',
+    'name': 'Neon Circuit Set — KAT Gold',
+    'line': 'RTBNXH',
+    'primary': '#2a1052',
+    'accent': '#f4c542',
+    'pants': '#1b0b38',
+    'emblem': 'wave',
+    'set': {
+     'head': 'neon-visor',
+     'feet': 'gold-runners'
+    }
+   },
+   {
+    'id': 'shadow-ops-pro',
+    'name': 'Shadow Ops Pro Set',
+    'line': 'Mysterious',
+    'primary': '#0d0d10',
+    'accent': '#23272e',
+    'pants': '#0d0d10',
+    'set': {
+     'head': 'ops-mask',
+     'feet': 'ops-boots'
+    }
+   },
+   {
+    'id': 'gold-hood-set',
+    'name': 'Gold Hood Adventurer Set',
+    'line': 'RTBNXH',
+    'primary': '#2e2a1a',
+    'accent': '#f4c542',
+    'pants': '#3a3a40',
+    'set': {
+     'head': 'gold-hood',
+     'feet': 'gold-runners'
+    }
+   },
+   {
+    'id': 'cavalier',
+    'name': 'Cavalier Performer Set',
+    'line': 'Cavalier',
+    'primary': '#7a1f4d',
+    'accent': '#2e9e5b',
+    'pants': '#241f31',
+    'set': {
+     'head': 'cavalier-hat',
+     'feet': 'buckle-boots'
+    }
+   },
+   {
+    'id': 'guardian-armor',
+    'name': 'Guardian Armor Set',
+    'line': 'Guardians',
+    'primary': '#8c0f16',
+    'accent': '#f4c542',
+    'pants': '#5e0a10',
+    'set': {
+     'head': 'guardian-helm',
+     'feet': 'guardian-boots'
+    }
+   }
+  ]
+ },
+ {
+  'key': 'accessory',
+  'name': 'Accessory',
+  'options': [
+   {
+    'id': 'none',
+    'name': 'None'
+   },
+   {
+    'id': 'chain',
+    'name': 'Gold Chain'
+   },
+   {
+    'id': 'headphones',
+    'name': 'Headphones'
+   },
+   {
+    'id': 'crown',
+    'name': 'Crown'
+   },
+   {
+    'id': 'cap',
+    'name': 'Cap'
+   },
+   {
+    'id': 'shades',
+    'name': 'Shades'
+   },
+   {
+    'id': 'mic',
+    'name': 'Hand Mic'
+   },
+   {
+    'id': 'sword',
+    'name': 'Sword'
+   },
+   {
+    'id': 'shield',
+    'name': 'Shield'
+   },
+   {
+    'id': 'halo',
+    'name': 'Halo'
+   },
+   {
+    'id': 'earrings',
+    'name': 'Earrings'
+   },
+   {
+    'id': 'bandana',
+    'name': 'Bandana'
+   },
+   {
+    'id': 'gold-medallion',
+    'name': 'KAT-Gold Medallion'
+   },
+   {
+    'id': 'vinyl-charm',
+    'name': 'Vinyl Charm'
+   },
+   {
+    'id': 'glow-wristband',
+    'name': 'Glow Wristband'
+   },
+   {
+    'id': 'side-bag',
+    'name': 'Side Bag'
+   },
+   {
+    'id': 'black-halo',
+    'name': 'Black Halo'
+   },
+   {
+    'id': 'scroll-case',
+    'name': 'Scroll Case'
+   }
+  ]
+ },
+ {
+  'key': 'aura',
+  'name': 'Aura',
+  'options': [
+   {
+    'id': 'none',
+    'name': 'None',
+    'color': null,
+    'ring': null
+   },
+   {
+    'id': 'gold-glow',
+    'name': 'Gold Glow',
+    'color': '#f4c542',
+    'ring': 'feet'
+   },
+   {
+    'id': 'neon-red',
+    'name': 'Neon Red',
+    'color': '#ff1e2d',
+    'ring': 'feet'
+   },
+   {
+    'id': 'neon-blue',
+    'name': 'Neon Blue',
+    'color': '#29b6ff',
+    'ring': 'feet'
+   },
+   {
+    'id': 'neon-green',
+    'name': 'Neon Green',
+    'color': '#39ff6a',
+    'ring': 'feet'
+   },
+   {
+    'id': 'neon-pink',
+    'name': 'Neon Pink',
+    'color': '#ff6bd5',
+    'ring': 'feet'
+   },
+   {
+    'id': 'purple-haze',
+    'name': 'Purple Haze',
+    'color': '#b26bff',
+    'ring': 'posts'
+   },
+   {
+    'id': 'frost',
+    'name': 'Frost',
+    'color': '#bfe9ef',
+    'ring': 'posts'
+   },
+   {
+    'id': 'shadow',
+    'name': 'Shadow',
+    'color': '#3a3a40',
+    'ring': 'posts'
+   },
+   {
+    'id': 'white-halo',
+    'name': 'White Halo',
+    'color': '#f5f5f7',
+    'ring': 'top'
+   }
+  ]
+ },
+ {
+  'key': 'headwear',
+  'name': 'Headwear',
+  'options': [
+   {
+    'id': 'auto',
+    'name': 'Auto — outfit set match'
+   },
+   {
+    'id': 'none',
+    'name': 'None'
+   },
+   {
+    'id': 'kat-cap-gold',
+    'name': 'KAT-Gold Cap',
+    'line': 'RTBNXH',
+    'kind': 'cap',
+    'main': '#f4c542',
+    'trim': '#17171a'
+   },
+   {
+    'id': 'genesis-hood',
+    'name': 'Genesis Hood',
+    'line': 'RTBNXH',
+    'kind': 'hood',
+    'main': '#141416',
+    'trim': '#f4c542'
+   },
+   {
+    'id': 'sentinel-visor',
+    'name': 'SENTINEL Visor',
+    'line': 'RTBNXH',
+    'kind': 'visor',
+    'main': '#141821',
+    'trim': '#f4c542'
+   },
+   {
+    'id': 'waveform-beanie',
+    'name': 'Waveform Beanie',
+    'line': 'RTBNXH',
+    'kind': 'beanie',
+    'main': '#232733',
+    'trim': '#29b6ff'
+   },
+   {
+    'id': 'snapback',
+    'name': 'Crimson Snapback',
+    'line': 'Urban',
+    'kind': 'cap',
+    'main': '#9e1220',
+    'trim': '#17171a'
+   },
+   {
+    'id': 'beanie-grey',
+    'name': 'Grey Beanie',
+    'line': 'Urban',
+    'kind': 'beanie',
+    'main': '#4a4a52',
+    'trim': '#d8d8dc'
+   },
+   {
+    'id': 'bucket-camo',
+    'name': 'Camo Bucket Hat',
+    'line': 'Urban',
+    'kind': 'bucket',
+    'main': '#4a6741',
+    'trim': '#8a5a2b'
+   },
+   {
+    'id': 'fitted-royal',
+    'name': 'Royal Fitted Cap',
+    'line': 'Urban',
+    'kind': 'cap',
+    'main': '#27408b',
+    'trim': '#f4c542'
+   },
+   {
+    'id': 'leather-band',
+    'name': 'Leather Headband',
+    'line': 'Rock',
+    'kind': 'band',
+    'main': '#241f31',
+    'trim': '#8a5a2b'
+   },
+   {
+    'id': 'bandana-rock',
+    'name': 'Rock Bandana',
+    'line': 'Rock',
+    'kind': 'bandana',
+    'main': '#17171a',
+    'trim': '#e10618'
+   },
+   {
+    'id': 'hood-shadow',
+    'name': 'Shadow Hood',
+    'line': 'Mysterious',
+    'kind': 'hood',
+    'main': '#101014',
+    'trim': '#3a3a40'
+   },
+   {
+    'id': 'eclipse-cowl',
+    'name': 'Eclipse Cowl',
+    'line': 'Mysterious',
+    'kind': 'hood',
+    'main': '#241b33',
+    'trim': '#8a4bd6'
+   },
+   {
+    'id': 'void-mask',
+    'name': 'Void Mask',
+    'line': 'Mysterious',
+    'kind': 'mask',
+    'main': '#101014',
+    'trim': '#8a4bd6'
+   },
+   {
+    'id': 'tech-visor',
+    'name': 'Tech Racer Visor',
+    'line': 'Techwear',
+    'kind': 'visor',
+    'main': '#17171a',
+    'trim': '#e10618'
+   },
+   {
+    'id': 'racer-beanie',
+    'name': 'Racer Beanie',
+    'line': 'Techwear',
+    'kind': 'beanie',
+    'main': '#12233f',
+    'trim': '#29b6ff'
+   },
+   {
+    'id': 'racer-headset',
+    'name': 'Racer Headset',
+    'line': 'Techwear',
+    'kind': 'band',
+    'main': '#17171a',
+    'trim': '#e10618'
+   },
+   {
+    'id': 'neon-visor',
+    'name': 'Neon Circuit Visor',
+    'line': 'RTBNXH',
+    'kind': 'visor',
+    'main': '#2a1052',
+    'trim': '#22e6ff'
+   },
+   {
+    'id': 'ops-mask',
+    'name': 'Shadow Ops Mask',
+    'line': 'Mysterious',
+    'kind': 'mask',
+    'main': '#0d0d10',
+    'trim': '#23272e'
+   },
+   {
+    'id': 'gold-hood',
+    'name': 'Gold Hood',
+    'line': 'RTBNXH',
+    'kind': 'hood',
+    'main': '#8a6d1f',
+    'trim': '#f4c542'
+   },
+   {
+    'id': 'cavalier-hat',
+    'name': 'Cavalier Feather Hat',
+    'line': 'Cavalier',
+    'kind': 'cap',
+    'main': '#7a1f4d',
+    'trim': '#2e9e5b'
+   },
+   {
+    'id': 'guardian-helm',
+    'name': 'Guardian Helm',
+    'line': 'Guardians',
+    'kind': 'hood',
+    'main': '#8c0f16',
+    'trim': '#f4c542'
+   }
+  ]
+ },
+ {
+  'key': 'footwear',
+  'name': 'Footwear',
+  'options': [
+   {
+    'id': 'auto',
+    'name': 'Auto — outfit set match'
+   },
+   {
+    'id': 'barefoot',
+    'name': 'Barefoot'
+   },
+   {
+    'id': 'gold-runners',
+    'name': 'Gold Runners',
+    'line': 'RTBNXH',
+    'main': '#f4c542',
+    'sole': '#f5f5f7',
+    'accent': '#17171a'
+   },
+   {
+    'id': 'circuit-kicks',
+    'name': 'Circuit Kicks',
+    'line': 'RTBNXH',
+    'main': '#101820',
+    'sole': '#29b6ff',
+    'accent': '#29b6ff'
+   },
+   {
+    'id': 'genesis-boots',
+    'name': 'Genesis Boots',
+    'line': 'RTBNXH',
+    'main': '#141416',
+    'sole': '#3a3a40',
+    'accent': '#f4c542'
+   },
+   {
+    'id': 'hightops',
+    'name': 'High-Top Sneakers',
+    'line': 'Urban',
+    'main': '#f5f5f7',
+    'sole': '#e10618',
+    'accent': '#17171a'
+   },
+   {
+    'id': 'retro-runners',
+    'name': 'Retro Runners',
+    'line': 'Urban',
+    'main': '#e8cf7a',
+    'sole': '#f5f5f7',
+    'accent': '#9e1220'
+   },
+   {
+    'id': 'work-boots',
+    'name': 'Work Boots',
+    'line': 'Urban',
+    'main': '#8a5a2b',
+    'sole': '#3a2a16',
+    'accent': '#d8d8dc'
+   },
+   {
+    'id': 'leather-boots',
+    'name': 'Leather Boots',
+    'line': 'Rock',
+    'main': '#241f31',
+    'sole': '#17171a',
+    'accent': '#8a5a2b'
+   },
+   {
+    'id': 'studded-boots',
+    'name': 'Studded Boots',
+    'line': 'Rock',
+    'main': '#17171a',
+    'sole': '#101014',
+    'accent': '#d8d8dc'
+   },
+   {
+    'id': 'chelsea-boots',
+    'name': 'Chelsea Boots',
+    'line': 'Rock',
+    'main': '#3a3a40',
+    'sole': '#17171a',
+    'accent': '#6e6e73'
+   },
+   {
+    'id': 'shadow-wraps',
+    'name': 'Shadow Wraps',
+    'line': 'Mysterious',
+    'main': '#101014',
+    'sole': '#0d0d10',
+    'accent': '#3a3a40'
+   },
+   {
+    'id': 'eclipse-boots',
+    'name': 'Eclipse Boots',
+    'line': 'Mysterious',
+    'main': '#241b33',
+    'sole': '#17121f',
+    'accent': '#8a4bd6'
+   },
+   {
+    'id': 'silent-slippers',
+    'name': 'Silent Slippers',
+    'line': 'Mysterious',
+    'main': '#5b2a86',
+    'sole': '#241f31',
+    'accent': '#b26bff'
+   },
+   {
+    'id': 'racer-hightops',
+    'name': 'Racer High-Tops',
+    'line': 'Techwear',
+    'main': '#17171a',
+    'sole': '#e10618',
+    'accent': '#f5f5f7'
+   },
+   {
+    'id': 'neon-runners',
+    'name': 'Neon Circuit Runners',
+    'line': 'RTBNXH',
+    'main': '#2a1052',
+    'sole': '#22e6ff',
+    'accent': '#22e6ff'
+   },
+   {
+    'id': 'ops-boots',
+    'name': 'Shadow Ops Boots',
+    'line': 'Mysterious',
+    'main': '#0d0d10',
+    'sole': '#17171a',
+    'accent': '#23272e'
+   },
+   {
+    'id': 'buckle-boots',
+    'name': 'Cavalier Buckle Boots',
+    'line': 'Cavalier',
+    'main': '#241f31',
+    'sole': '#17171a',
+    'accent': '#f4c542'
+   },
+   {
+    'id': 'guardian-boots',
+    'name': 'Guardian Plate Boots',
+    'line': 'Guardians',
+    'main': '#8c0f16',
+    'sole': '#3a3a40',
+    'accent': '#f4c542'
+   }
+  ]
+ }
+];;
   var CHAR_COMBINATIONS = CHAR_LAYERS.reduce(function (p, l) {
     return p * l.options.length;
   }, 1);

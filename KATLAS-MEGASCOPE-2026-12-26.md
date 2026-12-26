@@ -68,6 +68,19 @@ hostile fixture name parses as data and displays as text.
 Specs without a name display "KATLAS Citizen" (#619 included;
 its spec key and identity are unchanged).
 
+Named-claim proof (`katlas-named-claim-2026-12-26/`): a fresh
+generator claim with name "Blaze Runner" and the new gear
+layers (circuit-bomber outfit, sentinel-visor headwear,
+circuit-kicks footwear, payload 274 B) confirmed as
+inscription
+`8622ccd863d15dd6ddf348c8e19c108e97a16c8c7d170d0f94f02bf4fbbac28fi0`
+#626 at h2947; the on-chain envelope carries
+`"name":"Blaze Runner"` and both gear keys; the spend
+reconciled to the sat (1,370,732 sat = 274 B x 5,000 size fee
++ 330 postage + commit/reveal fees, delta 0, size fee only —
+no protocol fee on character claims); the registry view
+shows the citizen under the name "Blaze Runner".
+
 ## 3. Clothing expansion + renderer v2 (done together)
 
 Outfits 14 -> **24**: the original 14 keep their ids, each now
@@ -103,6 +116,30 @@ Layer counts: body 6 x skin 10 x hair 12 x hairColor 12 x
 face 10 x outfit 24 x accessory 18 x aura 10 x headwear 15 x
 footwear 14 = **78,382,080,000 combinations** (computed product
 in code, displayed in the UI).
+
+**REMIXED families addendum (DeWayn 14:04, three more style
+sheets — original designs only):** six more coordinated sets,
+each also split into individual headwear/footwear pieces:
+- TECHWEAR / RACER: Tech Racer Set — Red/Black and
+  Black/Blue colourways (moto jackets, cargo joggers);
+  pieces: Tech Racer Visor, Racer Beanie, Racer Headset,
+  Racer High-Tops.
+- NEON CIRCUIT (RTBNXH line): Neon Circuit Set in
+  purple/cyan plus a KAT Gold colourway; pieces: Neon
+  Circuit Visor, Neon Circuit Runners.
+- SHADOW OPS (extends Mysterious): Shadow Ops Pro Set;
+  pieces: Shadow Ops Mask, Shadow Ops Boots.
+- GOLD HOOD / ADVENTURER: Gold Hood Adventurer Set;
+  pieces: Gold Hood (headwear), Gold Runners (footwear,
+  shared with the Genesis line).
+- CAVALIER (performer line): Cavalier Performer Set;
+  pieces: Cavalier Feather Hat, Cavalier Buckle Boots.
+- GUARDIAN ARMOR (Five Guardians): Guardian Armor Set;
+  pieces: Guardian Helm, Guardian Plate Boots.
+Updated counts: outfit 32, headwear 23, footwear 19 ->
+**217,479,168,000 combinations**. #619's spec key and gear
+resolution are unchanged (asserted in tests); the wallet
+character mirror carries the new ids too.
 
 Backward compatibility: absent headwear/footwear keys resolve
 to 'auto' = the outfit set's matching pieces, and explicit
@@ -185,9 +222,29 @@ and the flow offers the next available plot with a named
 message. Funded steps resume through the shipped FORGE
 recovery logic — never a double charge. Tap path:
 **KATLAS -> Claim a Plot -> Pick for me -> Claim**.
-Proof: `katlas-guide-proof-2026-12-26/` (branch wallet claim
-entirely through the guided path, negative tests first,
-reconciled to the sat; map flow regression-checked).
+Proof: `katlas-guide-proof-2026-12-26/`. Negative tests all
+passed first: no wallet -> [Connect wallet] named state;
+unreadable balance -> named state; zero balance -> named
+message + [Get testnet KAT] faucet link, no Claim button;
+taken-mid-flow (plot 50005000, already claimed) -> named
+reroute "Plot 5000, 5000 was just taken — someone claimed it
+first" offering the next available plot. Happy path: Pick
+for me offered plot 49994999, [Show me another] rerolled to
+plot 49995000; the price card matched the FORGE estimate to
+the sat (payload 43 B, size fee 215,000 sat, total
+100,215,788 sat incl. the 1 KAT claim fee); the claim
+completed through the guided path — inscription
+`c35d323b8e726c89b364c9a89f5800b3a50a7b8f04edeebb7d28db2a1b913783i0`
+#625, confirmed h2943; the FORGE fee output was exactly
+100,215,000 sat and the wallet spend reconciled to the sat
+(100,215,673 sat, delta 0). Honest note: the harness's own
+"Step 2 of 2" progress sighting raced its 200 ms poll (the
+guide reached its success phase; the end state above is
+independently verified on-chain by proof-verify.mjs), and
+the map-flow regression is covered by the static suites
+(katlas-guide + katlas-local-index) since the map flow code
+was not touched. inscribe0 was restored to 10,758,582 sat
+after the proof series.
 
 ## 7. Wallet v0.5.5 packages
 
