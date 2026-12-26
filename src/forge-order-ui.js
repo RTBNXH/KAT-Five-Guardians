@@ -117,6 +117,23 @@ export var forgeOrderMath = {
     '.fgx-risk input{width:24px;height:24px;accent-color:#f5a623;flex:0 0 auto}',
     '.fgx-note{color:#9aa5bb;font-size:14px;line-height:1.45;margin-top:8px}',
     '.fgx-warnbox{border:1px solid #b97d10;background:#241a08;border-radius:12px;padding:12px;margin-top:12px;color:#f5c04a;font-weight:700}',
+    '.fgx-over{border:2px solid #e07b24;background:#2a1602;border-radius:12px;padding:12px;margin:0 0 10px;color:#ffd9a0}',
+    '.fgx-over[hidden]{display:none}',
+    '.fgx-over b{color:#ffb84d}',
+    '.fgx-comp{border:1px solid #b97d10;background:#14100a;border-radius:12px;padding:12px;margin:0 0 10px;color:#e8e2d4}',
+    '.fgx-comp[hidden]{display:none}',
+    '.fgx-comp h4{margin:0 0 6px;color:#f5c04a}',
+    '.fgx-cbtns{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}',
+    '.fgx-cbtn{background:#101010;border:1px solid #b97d10;border-radius:10px;color:#f5c04a;font:inherit;font-weight:800;padding:12px 14px;cursor:pointer;min-height:48px}',
+    '.fgx-cbtn.hot{background:linear-gradient(90deg,#f5c04a,#e07b24);color:#1a1200;border:0}',
+    '.fgx-cbtn[disabled]{opacity:.45;cursor:not-allowed}',
+    '.fgx-compgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}',
+    '.fgx-compprev{background:#000;border:1px solid #2c2c2c;border-radius:10px;min-height:110px;display:grid;place-items:center;overflow:hidden;padding:6px;text-align:center;color:#9aa5bb;font-size:13px}',
+    '.fgx-compprev img,.fgx-compprev video{max-width:100%;max-height:150px;object-fit:contain}',
+    '.fgx-compprev audio{width:100%}',
+    '.fgx-compbar{height:10px;background:#2c2c2c;border-radius:6px;overflow:hidden;margin-top:8px}',
+    '.fgx-compbar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#f5c04a,#e07b24)}',
+    '.fgx-comp input[type=range]{width:100%;accent-color:#f5a623;min-height:44px}',
     '.fgx-modal{position:fixed;inset:0;z-index:99000;background:rgba(0,0,0,.8);display:grid;place-items:center;padding:14px;overflow:auto}',
     '.fgx-modal[hidden]{display:none}',
     '.fgx-box{background:#171a21;border:1px solid #333a47;border-radius:18px;max-width:560px;width:100%;padding:20px;box-sizing:border-box;max-height:92vh;overflow:auto}',
@@ -656,7 +673,7 @@ export var forgeOrderMath = {
   if (fileForm) {
     fileForm.classList.add('fgx-cols');
     var left = el('div', 'fgx-left');
-    var itemBox = el('div', 'fgx-item', 'No file selected yet — 1 item max per order, 65,536 byte cap.');
+    var itemBox = el('div', 'fgx-item', 'No file selected yet — 1 item max per order, 60,000 byte FORGE target (65,000 hard cap).');
     itemBox.id = 'fgx-file-item';
     var prevBox = el('div', 'fgx-prev', 'Preview appears here after you pick a file.');
     prevBox.id = 'fgx-file-preview';
@@ -861,9 +878,10 @@ export var forgeOrderMath = {
       if (!file) return;
       itemBox.textContent = '1 · ' + file.name + ' · ' +
         fmt(file.size) + ' bytes' +
-        (file.size > 65536
-          ? ' — OVER the 65,536 byte KAT cap, will refuse'
-          : ' · within 65,536 byte cap') +
+        (file.size > 60000
+          ? ' — OVER the 60,000-byte FORGE target: compress ' +
+            'below (panel under the preview) or pick another file'
+          : ' · within the 60,000-byte FORGE target') +
         ' · ' + (file.type || 'unknown type');
       prevBox.textContent = '';
       if (/^image\//.test(file.type || '') &&
@@ -898,6 +916,432 @@ export var forgeOrderMath = {
           }
         } catch (err) {}
       });
+    }
+    // FORGE compressor UI (2026-12-26): oversized uploads get a
+    // warning banner + compressor panel instead of a dead end.
+    // Engine: window.__katForgeCompress (src/forge-compress.js).
+    var comp = { key: '', orig: null, result: null, busy: false,
+      open: false, nextStep: 0, audioStep: -1, videoStep: -1,
+      videoCtl: null, appliedKey: '', appliedSummary: '',
+      summaryOrderId: '' };
+    var overBanner = el('div', 'fgx-over');
+    overBanner.id = 'fgx-over-banner';
+    overBanner.hidden = true;
+    var overText = el('div');
+    overBanner.appendChild(overText);
+    var overBtns = el('div', 'fgx-cbtns');
+    var compOpenBtn = el('button', 'fgx-cbtn hot', 'Compress to fit');
+    compOpenBtn.type = 'button';
+    var compDiffBtn = el('button', 'fgx-cbtn', 'Choose different file');
+    compDiffBtn.type = 'button';
+    overBtns.appendChild(compOpenBtn);
+    overBtns.appendChild(compDiffBtn);
+    overBanner.appendChild(overBtns);
+    var compPanel = el('div', 'fgx-comp');
+    compPanel.id = 'fgx-compress-panel';
+    compPanel.hidden = true;
+    compPanel.appendChild(el('h4', null, 'Compressor — shrink it to fit'));
+    var compStatus = el('div', 'fgx-note',
+      'Nothing compressed yet.');
+    compPanel.appendChild(compStatus);
+    var compInfo = el('div', 'fgx-note');
+    compPanel.appendChild(compInfo);
+    var compGrid = el('div', 'fgx-compgrid');
+    var compPrevA = el('div', 'fgx-compprev', 'Before');
+    var compPrevB = el('div', 'fgx-compprev', 'After');
+    compGrid.appendChild(compPrevA);
+    compGrid.appendChild(compPrevB);
+    compPanel.appendChild(compGrid);
+    var compBar = el('div', 'fgx-compbar');
+    var compBarFill = el('i');
+    compBar.appendChild(compBarFill);
+    compBar.hidden = true;
+    compPanel.appendChild(compBar);
+    var compTrimRow = el('div');
+    compTrimRow.hidden = true;
+    var compTrimLabel = el('div', 'fgx-note');
+    var compTrim = el('input');
+    compTrim.type = 'range';
+    compTrim.min = '1'; compTrim.max = '5'; compTrim.value = '5';
+    compTrim.setAttribute('aria-label', 'Trim audio to first N seconds');
+    var compTrimBtn = el('button', 'fgx-cbtn hot', 'Trim & compress');
+    compTrimBtn.type = 'button';
+    compTrimRow.appendChild(compTrimLabel);
+    compTrimRow.appendChild(compTrim);
+    compTrimRow.appendChild(compTrimBtn);
+    compPanel.appendChild(compTrimRow);
+    var compBtns = el('div', 'fgx-cbtns');
+    var compUseBtn = el('button', 'fgx-cbtn hot', 'Use compressed');
+    compUseBtn.type = 'button'; compUseBtn.disabled = true;
+    var compHardBtn = el('button', 'fgx-cbtn', 'Try harder');
+    compHardBtn.type = 'button'; compHardBtn.hidden = true;
+    var compRasterBtn = el('button', 'fgx-cbtn',
+      'Convert to WebP image');
+    compRasterBtn.type = 'button'; compRasterBtn.hidden = true;
+    var compCancelBtn = el('button', 'fgx-cbtn',
+      'Cancel — keep original');
+    compCancelBtn.type = 'button';
+    var compVidCancelBtn = el('button', 'fgx-cbtn', 'Cancel transcode');
+    compVidCancelBtn.type = 'button'; compVidCancelBtn.hidden = true;
+    compBtns.appendChild(compUseBtn);
+    compBtns.appendChild(compHardBtn);
+    compBtns.appendChild(compRasterBtn);
+    compBtns.appendChild(compVidCancelBtn);
+    compBtns.appendChild(compCancelBtn);
+    compPanel.appendChild(compBtns);
+    left.insertBefore(overBanner, feeHist);
+    left.insertBefore(compPanel, feeHist);
+    function compModule() {
+      return (typeof window !== 'undefined' &&
+        window.__katForgeCompress) || null;
+    }
+    function fileKey(f) {
+      return f ? f.name + '|' + f.size + '|' + (f.lastModified || 0)
+        : '';
+    }
+    function setCompPreview(boxEl, blob, type, label) {
+      boxEl.textContent = '';
+      boxEl.appendChild(el('div', null, label));
+      if (!blob) return;
+      var t = type || blob.type || '';
+      try {
+        if (typeof URL === 'undefined' || !URL.createObjectURL) {
+          boxEl.appendChild(el('div', null,
+            fmt(blob.size) + ' bytes · ' + (t || 'file')));
+          return;
+        }
+        var url = URL.createObjectURL(blob);
+        if (/^image\//.test(t)) {
+          var im = el('img'); im.alt = label; im.src = url;
+          boxEl.appendChild(im);
+        } else if (/^audio\//.test(t)) {
+          var au = document.createElement('audio');
+          au.controls = true; au.src = url;
+          boxEl.appendChild(au);
+        } else if (/^video\//.test(t)) {
+          var vi = document.createElement('video');
+          vi.controls = true; vi.src = url;
+          boxEl.appendChild(vi);
+        } else {
+          boxEl.appendChild(el('div', null,
+            fmt(blob.size) + ' bytes · ' + (t || 'file') +
+            ' — no inline preview for this type'));
+        }
+      } catch (e) {
+        boxEl.appendChild(el('div', null,
+          fmt(blob.size) + ' bytes · ' + (t || 'file')));
+      }
+    }
+    function renderComp() {
+      var f = comp.orig;
+      if (!f) {
+        overBanner.hidden = true; compPanel.hidden = true;
+        return;
+      }
+      if (comp.appliedKey && comp.appliedKey === fileKey(f)) {
+        overBanner.hidden = true;
+        compPanel.hidden = false;
+        compStatus.textContent = '✓ ' + comp.appliedSummary +
+          ' — this compressed file is in the order. Fees, size ' +
+          'and the inscription payload all use these exact bytes.';
+        compUseBtn.disabled = true;
+        compHardBtn.hidden = true;
+        compRasterBtn.hidden = true;
+        return;
+      }
+      if (f.size <= 60000) {
+        overBanner.hidden = true;
+        if (!comp.result) compPanel.hidden = true;
+        return;
+      }
+      overBanner.hidden = false;
+      overText.textContent = '';
+      overText.appendChild(el('b', null, '⚠ Too big to inscribe: '));
+      overText.appendChild(el('span', null,
+        f.name + ' is ' + fmt(f.size) + ' bytes — over the ' +
+        '60,000-byte FORGE target (65,000-byte hard cap including ' +
+        'envelope). It cannot proceed until it is compressed or ' +
+        'replaced. Nothing is charged for trying.'));
+      compPanel.hidden = !comp.open;
+    }
+    function showCompResult(r) {
+      comp.busy = false;
+      compBar.hidden = true;
+      compVidCancelBtn.hidden = true;
+      if (!r) {
+        compStatus.textContent =
+          'Compression failed unexpectedly — original kept, ' +
+          'order still blocked while it is over target.';
+        return;
+      }
+      comp.result = r;
+      var f = comp.orig;
+      if (r.needsInteractive) { startVideo(); return; }
+      if (typeof r.nextStep === 'number') comp.nextStep = r.nextStep;
+      if (typeof r.stepIndex === 'number' && r.stepIndex >= 0)
+        comp.audioStep = r.stepIndex;
+      var resultBlob = r.blob ||
+        (r.bytes ? new Blob([r.bytes],
+          { type: r.type || 'application/octet-stream' }) : null);
+      comp.resultBlob = resultBlob;
+      setCompPreview(compPrevA, f, f.type || '', 'Before · ' +
+        fmt(f.size) + ' B');
+      if (resultBlob)
+        setCompPreview(compPrevB, resultBlob, r.type || '',
+          'After · ' + fmt(r.size) + ' B');
+      var saved = f.size > 0
+        ? Math.round((1 - r.size / f.size) * 100) : 0;
+      compInfo.textContent = f.name + ' (' + (f.type || 'file') +
+        ', ' + fmt(f.size) + ' B) → ' + (r.name || 'compressed') +
+        ' (' + (r.type || 'file') + ', ' + fmt(r.size) + ' B) · ' +
+        'saved ' + saved + '% · ' + (r.label || '') +
+        (r.lossless ? ' · lossless' : ' · LOSSY — quality reduced') +
+        (r.note ? ' · ' + r.note : '');
+      compUseBtn.disabled = !r.ok || !resultBlob;
+      compHardBtn.hidden = !(r.canHarder ||
+        (r.kind === 'audio' && r.ok) ||
+        (r.kind === 'video' && typeof comp.videoStep === 'number'));
+      compRasterBtn.hidden = !r.offerRaster;
+      compTrimRow.hidden = !(r.cannotFit && r.plan);
+      if (r.cannotFit) {
+        compStatus.textContent = 'CANNOT FIT yet — smallest result ' +
+          'so far is ' + fmt(r.size || 0) + ' bytes, still over ' +
+          'the 60,000-byte target. ' + (r.note || '') +
+          ' The original stays in place and the order stays blocked.';
+        if (r.plan) {
+          compTrim.max = String(r.plan.trim.seconds);
+          compTrim.value = String(r.plan.trim.seconds);
+          compTrimLabel.textContent = 'Trim to the first ' +
+            r.plan.trim.seconds + 's (of ' + r.duration.toFixed(1) +
+            's) at 11025 Hz 8-bit mono → exactly ' +
+            fmt(r.plan.trim.bytes) + ' bytes. Drag to pick fewer ' +
+            'seconds, then Trim & compress.';
+        }
+      } else {
+        compStatus.textContent = '✓ Compressed to ' + fmt(r.size) +
+          ' bytes — within the 60,000-byte target. Preview it, ' +
+          'then Use compressed to put THESE bytes in the order.';
+      }
+    }
+    function startVideo() {
+      var C = compModule(), f = comp.orig;
+      if (!C || !f) return;
+      if (!C.videoSupported()) {
+        comp.busy = false;
+        compStatus.textContent = 'VIDEO COMPRESSION NOT AVAILABLE ' +
+          'on this browser (no MediaRecorder/captureStream) — ' +
+          'shrink the video in an editor and re-pick it. Nothing faked.';
+        return;
+      }
+      var probe = document.createElement('video');
+      probe.preload = 'metadata';
+      probe.src = URL.createObjectURL(f);
+      probe.onloadedmetadata = function () {
+        var dur = probe.duration || 0;
+        URL.revokeObjectURL(probe.src);
+        var steps = C.videoSteps();
+        if (comp.videoStep < 0)
+          comp.videoStep = C.pickVideoStep(dur, C.TARGET);
+        var step = steps[Math.min(comp.videoStep, steps.length - 1)];
+        compStatus.textContent = 'Transcoding runs IN REAL TIME ' +
+          '(about ' + Math.ceil(dur) + 's for this clip) at ' +
+          step.label + ' · estimated ' +
+          fmt(C.videoEstimate(dur, step.vbps)) + ' bytes. ' +
+          'Keep this tab open…';
+        compBar.hidden = false;
+        compBarFill.style.width = '0%';
+        compVidCancelBtn.hidden = false;
+        var tc = C.transcodeVideo(f, step, function (p) {
+          compBarFill.style.width =
+            Math.round(p * 100) + '%';
+        });
+        comp.videoCtl = tc.ctl;
+        tc.promise.then(function (r) {
+          comp.videoCtl = null;
+          if (r && r.cancelled) {
+            comp.busy = false;
+            compBar.hidden = true;
+            compVidCancelBtn.hidden = true;
+            compStatus.textContent =
+              'Transcode cancelled — original kept, order still ' +
+              'blocked while it is over target.';
+            return;
+          }
+          r.canHarder = comp.videoStep < steps.length - 1;
+          showCompResult(r);
+        }).catch(function (e) {
+          comp.busy = false;
+          compBar.hidden = true;
+          compVidCancelBtn.hidden = true;
+          compStatus.textContent = 'VIDEO COMPRESSION FAILED — ' +
+            (e && e.message ? e.message : 'unknown error') +
+            ' Original kept.';
+        });
+      };
+    }
+    function runCompress(harder) {
+      var C = compModule(), f = comp.orig;
+      if (!C) {
+        compStatus.textContent = 'Compressor module did not load — ' +
+          'cannot compress. Pick a smaller file.';
+        return;
+      }
+      if (!f || comp.busy) return;
+      comp.open = true;
+      compPanel.hidden = false;
+      comp.busy = true;
+      compUseBtn.disabled = true;
+      compStatus.textContent = 'Compressing ' + f.name + ' (' +
+        fmt(f.size) + ' bytes) in your browser — nothing uploads…';
+      var kind = C.classify(f.name, f.type || '');
+      var opts = {};
+      if (kind === 'image')
+        opts.fromStep = harder ? comp.nextStep : 0;
+      if (kind === 'audio' && harder && comp.audioStep >= 0)
+        opts.stepIndex = comp.audioStep + 1;
+      if (kind === 'video') {
+        if (harder) comp.videoStep++;
+        startVideo();
+        return;
+      }
+      C.compressFile(f, opts).then(showCompResult)
+        .catch(function (e) {
+          comp.busy = false;
+          compStatus.textContent = 'Compression not possible: ' +
+            (e && e.message ? e.message : 'unknown error') +
+            ' — original kept, order still blocked.';
+        });
+    }
+    on(compOpenBtn, 'click', function () { runCompress(false); });
+    on(compDiffBtn, 'click', function () {
+      if (fileInput) {
+        try { fileInput.click(); } catch (e) {}
+      }
+    });
+    on(compHardBtn, 'click', function () { runCompress(true); });
+    on(compRasterBtn, 'click', function () {
+      var C = compModule(), f = comp.orig;
+      if (!C || !f || comp.busy) return;
+      comp.busy = true;
+      compStatus.textContent = 'Converting SVG to a WebP image — ' +
+        'this is a TYPE CHANGE, the result is a flat picture…';
+      C.svgRasterize(f).then(showCompResult)
+        .catch(function (e) {
+          comp.busy = false;
+          compStatus.textContent = 'SVG convert failed: ' +
+            (e && e.message ? e.message : 'unknown error');
+        });
+    });
+    on(compTrimBtn, 'click', function () {
+      var C = compModule(), f = comp.orig;
+      if (!C || !f || comp.busy) return;
+      comp.busy = true;
+      compStatus.textContent = 'Trimming + compressing audio…';
+      C.compressFile(f, { trimSeconds: Number(compTrim.value) || 1 })
+        .then(showCompResult).catch(function (e) {
+          comp.busy = false;
+          compStatus.textContent = 'Trim failed: ' +
+            (e && e.message ? e.message : 'unknown error');
+        });
+    });
+    on(compTrim, 'input', function () {
+      var r = comp.result;
+      if (r && r.plan)
+        compTrimLabel.textContent = 'Trim to the first ' +
+          compTrim.value + 's (of ' + r.duration.toFixed(1) +
+          's) at 11025 Hz 8-bit mono → exactly ' +
+          fmt(44 + Number(compTrim.value) * 11025) + ' bytes.';
+    });
+    on(compVidCancelBtn, 'click', function () {
+      if (comp.videoCtl && comp.videoCtl.cancel) comp.videoCtl.cancel();
+    });
+    on(compCancelBtn, 'click', function () {
+      if (comp.videoCtl && comp.videoCtl.cancel) comp.videoCtl.cancel();
+      comp.result = null;
+      comp.open = false;
+      compPanel.hidden = true;
+      compStatus.textContent = 'Nothing compressed yet.';
+      var f = comp.orig;
+      if (f && f.size > 60000)
+        itemBox.textContent = 'Compressor cancelled — ' + f.name +
+          ' is still ' + fmt(f.size) + ' bytes, over the ' +
+          '60,000-byte target. Submit stays blocked until it is ' +
+          'compressed or replaced.';
+    });
+    on(compUseBtn, 'click', function () {
+      var r = comp.result, f = comp.orig;
+      if (!r || !r.ok || !comp.resultBlob || !f) return;
+      var nf = null;
+      try {
+        nf = new File([comp.resultBlob], r.name,
+          { type: r.type || comp.resultBlob.type || '' });
+        var dt = new DataTransfer();
+        dt.items.add(nf);
+        fileInput.files = dt.files;
+      } catch (e) {
+        compStatus.textContent = 'Could not swap the compressed ' +
+          'file into the order on this browser (' +
+          (e && e.message ? e.message : 'no DataTransfer') +
+          '). Original kept.';
+        return;
+      }
+      comp.appliedKey = fileKey(nf);
+      comp.appliedSummary = 'Compressed ' + fmt(f.size) + ' → ' +
+        fmt(nf.size) + ' bytes · ' + (r.label || r.type || '');
+      comp.orig = nf;
+      comp.key = fileKey(nf);
+      comp.result = null;
+      try {
+        fileInput.dispatchEvent(
+          new Event('change', { bubbles: true }));
+      } catch (e) {}
+      renderComp();
+    });
+    if (nextBtn) {
+      on(nextBtn, 'click', function (e) {
+        var f = currentFile();
+        if (f && f.size > 60000) {
+          e.preventDefault();
+          e.stopPropagation();
+          comp.open = true;
+          renderComp();
+          itemBox.textContent = 'BLOCKED — ' + f.name + ' is ' +
+            fmt(f.size) + ' bytes, over the 60,000-byte FORGE ' +
+            'target (65,000-byte hard cap with envelope). ' +
+            'Compress it in the panel under the preview or choose ' +
+            'a different file. Nothing prepared, nothing charged.';
+          try {
+            overBanner.scrollIntoView(
+              { behavior: 'smooth', block: 'center' });
+          } catch (err) {}
+        }
+      }, true);
+    }
+    function checkCompFile() {
+      var f = currentFile();
+      var k = fileKey(f);
+      if (k === comp.key) return;
+      comp.key = k;
+      comp.orig = f;
+      comp.result = null;
+      comp.resultBlob = null;
+      comp.nextStep = 0;
+      comp.audioStep = -1;
+      comp.videoStep = -1;
+      comp.open = false;
+      renderComp();
+    }
+    checkCompFile();
+    if (typeof setInterval === 'function') {
+      setInterval(checkCompFile, 400);
+      setInterval(function () {
+        if (!comp.appliedSummary || modal.hidden || !current)
+          return;
+        if (comp.summaryOrderId === current.id) return;
+        comp.summaryOrderId = current.id;
+        filesBody.textContent = filesBody.textContent + ' · ' +
+          comp.appliedSummary;
+      }, 700);
     }
     refreshFeeCards();
     if (typeof setInterval === 'function')
