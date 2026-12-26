@@ -2884,8 +2884,17 @@ if(document.addEventListener){
 if(typeof setInterval==="function")setInterval(function(){
  if(mode==="web"&&webSigner&&!webLocked&&lockMins()&&
   Date.now()-lastAct>=lockMins()*60000)lockNowWeb("idle");},5000);
+async function requestSignBtc(packet){
+ if(mode!=="web")throw new Error("BTC_WEB_WALLET_ONLY — Bitcoin Testnet signing here is built-in web wallet only; extension/desktop BTC signing is NOT WIRED. Nothing signed.");
+ if(!webSigner||webLocked)throw new Error("WEB_WALLET_LOCKED");
+ if(!packet||packet.version!==3||packet.chainId!=="bitcoin-testnet4"||!packet.transfer)
+  throw new Error("WEB_WALLET_BAD_PACKET");
+ var tr=packet.transfer;
+ var bsum="Approve SEND on BITCOIN TESTNET (testnet4)?\\nAmount: "+tr.amountSat+" sat ("+(tr.amountSat/1e8).toFixed(8)+" tBTC)\\nTo: "+tr.destination+"\\nNetwork fee: "+packet.feeSat+" sat · From: "+taprootAddressFor(webSigner,"tb")+"\\nProvider: mempool.space testnet4 Esplora. Testnet coins have no value.";
+ if(!(await webApprove(bsum,{title:"Bitcoin Testnet — Approve",approveSub:"Built-in web wallet · BITCOIN TESTNET4. Approving signs nothing yet.",signSub:"Sign with your built-in web wallet key in this browser. Broadcast goes to mempool.space testnet4 Esplora."})))throw new Error("USER_REJECTED — nothing signed or sent.");
+ return signBtcTestnetTransfer(packet,webSigner);}
 window.__katWallet={chains:CHAINS.slice(),relay:"RELAY_NOT_CONFIGURED",lockNow:lockNowWeb,toggleHideBal:toggleHideBal,hideBal:hideBal,lockMins:lockMins,setLockMins:setLockMins,webLocked:()=>webLocked,
- requestSign:requestSign,signMarket:signMarket,webApprove:webApprove,refreshBalance:refreshBalance,
+ requestSign:requestSign,requestSignBtc:requestSignBtc,btcAccount:()=>mode==="web"&&webSigner&&!webLocked?taprootAddressFor(webSigner,"tb"):null,btcProvider:"mempool.space testnet4 Esplora (keyless, CORS *)",signMarket:signMarket,webApprove:webApprove,refreshBalance:refreshBalance,
  balance:()=>balanceKat,gateway:gatewayBase,
  state:()=>wstate,syncBreak:()=>window.__katTreasurySyncBreak||null,
  providerDetected:()=>!!provider(),extensionPresent:present,mode:()=>mode,
@@ -2929,7 +2938,7 @@ const menuCss = `
 const faucetHtml = `<div id="more-menu" hidden role="menu" aria-label="More sections and developer tools"><h3 style="margin:4px 0 8px;font-size:13px;letter-spacing:.08em">TESTNET FAUCET · DEVELOPER TOOLS</h3><p style="margin:0"><a href="#faucet" id="faucet-link" class="faucet-main" role="menuitem">Testnet Faucet (KAT Testnet only) — main option</a></p><p class="faucet-note">Main faucet page on this portal. LIVE on KAT testnet via the stable gateway (gateway.8ie8ieengine.xyz): real 10 KAT drip, tkat1 only, 24h cooldown, IP+daily caps. No real funds/mainnet.</p><p style="margin:0"><a class="faucet-repo" href="https://github.com/RTBNXH/KAT-Five-Guardians" target="_blank" rel="noopener noreferrer" role="menuitem">GitHub repo (secondary option)</a></p><h3 style="margin:14px 0 8px;font-size:13px;letter-spacing:.08em">DOWNLOADS</h3><p style="margin:0 0 6px;font-size:13px"><a href="#downloads" id="downloads-link" role="menuitem" style="display:inline-flex;align-items:center;min-height:44px">Download KATORDINALS Wallet (desktop / Android / extension)</a></p><h3 style="margin:4px 0 8px;font-size:13px;letter-spacing:.08em">MORE</h3><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px">${moreNav}</div><p style="margin:8px 0 0"><a href="paper-wallet.html" id="paper-wallet-link" role="menuitem" style="display:inline-flex;align-items:center;min-height:44px">KAT Paper Wallet Generator (offline, testnet default)</a></p><h3 style="margin:14px 0 8px;font-size:13px;letter-spacing:.08em">ASSETS</h3><p style="margin:0;font-size:13px"><a href="#inventory" id="inventory-link" role="menuitem">Multi-Chain Inventory (read-only)</a></p><p style="margin:0;font-size:13px"><a href="#kw-drawer" id="kw-drawer-link" role="menuitem">Wallet Portfolio (assets / receive / send)</a></p></div><section id="faucet" hidden aria-label="Testnet faucet"><h3>Testnet Faucet — main page</h3><p>LIVE — real claim broadcasts on KAT testnet via the stable gateway (10 KAT, caps, 24h cooldown, tkat1 only). If the faucet's funds are immature coinbase (under 101 confirmations) the claim refuses honestly and nothing is sent. No real funds/mainnet.</p><div class="kw-row"><label>Address <input id="faucet-addr" autocomplete="off" placeholder="tkat1..."></label><button type="button" class="btn hot" id="faucet-btn">Request drip</button><button type="button" class="btn" id="faucet-close">Close</button></div><div id="faucet-status" aria-live="polite">LIVE on KAT testnet · drip 10 KAT · 24h cooldown · caps apply.</div><p style="margin:8px 0 0"><a class="faucet-repo" href="https://github.com/RTBNXH/KAT-Five-Guardians" target="_blank" rel="noopener noreferrer">GitHub repo (secondary option)</a></p></section>`;
 
 const downloadsHtml = `<section id="downloads" hidden aria-label="Download KATORDINALS Wallet"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><h3 style="margin:0">Download KATORDINALS Wallet</h3><button type="button" class="btn" id="downloads-close">Close</button></div><p><b>Pre-audit, testnet/regtest only — no real money.</b> Builds are unsigned: Windows SmartScreen will warn, Android is a debug APK (not on Google Play). Only download from the official RTBNXH GitHub, and check the SHA-256 checksum matches before installing. Nobody from RTBNXH will ever ask for your recovery words.</p><p>Direct downloads from release <b>v0.4.3</b>:</p><p><a class="btn" href="https://github.com/RTBNXH/KATORDINALS-WALLET/releases/tag/v0.4.3" target="_blank" rel="noopener noreferrer">Release page v0.4.3</a></p><div class="dl-card"><h4>Desktop — Windows</h4><p>katordinals-wallet-0.4.3-windows.zip · 4.8 MB · unsigned, needs WebView2 — unzip, keep exe + WebView2Loader.dll together</p><p>SHA-256: d4d2d0b7…b889e</p><a class="btn hot" href="https://github.com/RTBNXH/KATORDINALS-WALLET/releases/download/v0.4.3/katordinals-wallet-0.4.3-windows.zip">Download Windows zip</a><a class="btn" href="https://github.com/RTBNXH/KATORDINALS-WALLET/tree/main/desktop" target="_blank" rel="noopener noreferrer">Desktop guide</a><a class="btn" href="https://github.com/RTBNXH/KATORDINALS-WALLET/blob/main/desktop/RELEASE-MANIFEST.md" target="_blank" rel="noopener noreferrer">Manifest + checksum</a></div><div class="dl-card"><h4>Desktop — Linux</h4><p>katordinals-wallet-0.4.0-linux-x86_64 · 7.3 MB · unsigned · not attached to v0.4.3 release yet</p><p>SHA-256: 5bf420e6…04418</p><a class="btn" href="https://github.com/RTBNXH/KATORDINALS-WALLET/tree/main/desktop" target="_blank" rel="noopener noreferrer">Desktop guide</a></div><div class="dl-card"><h4>Android APK</h4><p>katordinals-wallet-0.4.0-debug.apk · 138 KB · debug-signed, not Play Store</p><p>SHA-256: fcf59708…cd583</p><a class="btn hot" href="https://github.com/RTBNXH/KATORDINALS-WALLET/releases/download/v0.4.3/katordinals-wallet-0.4.0-debug.apk">Download Android APK</a><a class="btn" href="https://github.com/RTBNXH/KATORDINALS-WALLET/tree/main/android" target="_blank" rel="noopener noreferrer">Android guide</a><a class="btn" href="https://github.com/RTBNXH/KATORDINALS-WALLET/blob/main/android/RELEASE-MANIFEST.md" target="_blank" rel="noopener noreferrer">Manifest + checksum</a></div><div class="dl-card"><h4>Browser extension</h4><p>katordinals-wallet-extension-v0.4.2.zip · 177 KB · load unpacked in Chrome/Edge/Opera/Brave. window.cat connects to this portal.</p><p>SHA-256: 26958374…422cf</p><a class="btn hot" href="https://github.com/RTBNXH/KATORDINALS-WALLET/releases/download/v0.4.3/katordinals-wallet-extension-v0.4.2.zip">Download extension zip</a><a class="btn" href="https://github.com/RTBNXH/KATORDINALS-WALLET/tree/main/browser-extension" target="_blank" rel="noopener noreferrer">Extension install guide</a></div></section>`;
-const downloadsJs = `(function(){"use strict";var l=document.getElementById("downloads-link"),p=document.getElementById("downloads"),c=document.getElementById("downloads-close"),menu=document.getElementById("more-menu"),more=document.getElementById("nav-more");function close(){if(p)p.hidden=true;}function open(){showView("main");if(menu)menu.hidden=true;if(more)more.setAttribute("aria-expanded","false");if(!p)return;p.hidden=false;if(location.hash!=="#downloads")history.replaceState(null,"","#downloads");}if(l&&p)l.addEventListener("click",function(e){e.preventDefault();open();});if(c)c.addEventListener("click",function(){close();var sel=document.querySelector("[role=tab][aria-selected=true]");history.replaceState(null,"","#"+(sel?sel.id.replace("tab-",""):"overview"));if(more&&more.focus)more.focus({preventScroll:true});});document.addEventListener("keydown",function(e){if(e.key==="Escape")close();});document.querySelectorAll("[data-nav]").forEach(function(b){b.addEventListener("click",close);});window.addEventListener("hashchange",close);if(location.hash==="#downloads")history.replaceState(null,"","#overview");window.__katDownloads={open:open,close:close,releases:"https://github.com/RTBNXH/KATORDINALS-WALLET/releases"};})();`;
+const downloadsJs = `(function(){"use strict";var l=document.getElementById("downloads-link"),p=document.getElementById("downloads"),c=document.getElementById("downloads-close"),menu=document.getElementById("more-menu"),more=document.getElementById("nav-more");function close(){if(p)p.hidden=true;}function open(){renderNetChrome();showView("main");if(menu)menu.hidden=true;if(more)more.setAttribute("aria-expanded","false");if(!p)return;p.hidden=false;if(location.hash!=="#downloads")history.replaceState(null,"","#downloads");}if(l&&p)l.addEventListener("click",function(e){e.preventDefault();open();});if(c)c.addEventListener("click",function(){close();var sel=document.querySelector("[role=tab][aria-selected=true]");history.replaceState(null,"","#"+(sel?sel.id.replace("tab-",""):"overview"));if(more&&more.focus)more.focus({preventScroll:true});});document.addEventListener("keydown",function(e){if(e.key==="Escape")close();});document.querySelectorAll("[data-nav]").forEach(function(b){b.addEventListener("click",close);});window.addEventListener("hashchange",close);if(location.hash==="#downloads")history.replaceState(null,"","#overview");window.__katDownloads={open:open,close:close,releases:"https://github.com/RTBNXH/KATORDINALS-WALLET/releases"};})();`;
 /* Wallet portfolio profile (DeWayn 2026-12-17): Connect opens
    this drawer — balance/assets/inscriptions/runes/activity from
    the gateway indexer, Receive (address + faucet), Send (packet
@@ -2964,7 +2973,7 @@ const drawerHtml = `<section id="kw-drawer" hidden aria-label="KAT wallet portfo
 .kwd-filters button.hot{background:#f5a623;color:#1a1205;border-color:#f5a623}
 .kwd-card{margin-bottom:12px;padding:14px;background:#141417;border:1px solid #26262b;border-radius:16px}
 .kwd-note{font-size:13px;color:#a3a3a3;line-height:1.55}
-.kwd-bottom{position:fixed;bottom:0;right:0;width:min(400px,96vw);display:grid;grid-template-columns:repeat(3,1fr);background:#101013;border-top:1px solid #26262b;z-index:3}
+.kwd-bottom{position:fixed;bottom:0;right:0;width:min(400px,96vw);display:grid;grid-template-columns:repeat(4,1fr);background:#101013;border-top:1px solid #26262b;z-index:3}
 .kwd-bottom button{border:0;background:none;color:#a3a3a3;font:inherit;font-weight:800;font-size:12px;padding:9px 2px calc(9px + env(safe-area-inset-bottom));cursor:pointer}
 .kwd-bottom button span{display:block;font-size:19px}
 .kwd-bottom button.hot{color:#f5a623}
@@ -2993,8 +3002,73 @@ const drawerHtml = `<section id="kw-drawer" hidden aria-label="KAT wallet portfo
 .kwd-hist{display:block;width:100%;text-align:left;border:1px solid #2a2a2a;border-radius:14px;background:#141417;color:#fff;padding:12px;margin:0 0 9px;font:inherit;cursor:pointer;min-height:64px}.kwd-hist small{display:block;color:#a3a3a3;margin-top:4px;word-break:break-all}.kwd-hist .st{float:right;font-weight:900;color:#fcd34d}.kwd-hist .st.conf{color:#86efac}.kwd-hist .st.fail{color:#fca5a5}
 .kwd-scan{width:100%;border-radius:14px;background:#000;margin-top:8px}
 @media(prefers-reduced-motion:reduce){.kwd-fee,.kwd-next{transition:none}}
+
+.kwd-home-sec{display:flex;align-items:center;justify-content:space-between;margin:16px 0 8px;font-weight:900;font-size:15px}
+.kwd-home-sec button{border:0;background:none;color:#f5a623;font:inherit;font-weight:900;cursor:pointer;min-height:44px}
+.kwd-chips{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px}
+.kwd-chip{flex:0 0 auto;display:flex;align-items:center;gap:8px;border:1px solid #26262b;background:#141417;color:#fff;border-radius:999px;padding:8px 12px;font:inherit;font-weight:800;font-size:12px;cursor:pointer;min-height:44px}
+.kwd-chip img{width:26px;height:26px;border-radius:50%;object-fit:cover}
+.kwd-histgroup{font-size:12px;font-weight:900;color:#a3a3a3;letter-spacing:.08em;margin:12px 0 6px}
+.kwd-grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+@media(max-width:380px){.kwd-grid3{grid-template-columns:repeat(2,1fr)}}
+.kwd-insc{border:1px solid #2a2a2a;border-radius:14px;background:#141417;color:#fff;padding:0;overflow:hidden;cursor:pointer;text-align:left;font:inherit;width:100%}
+.kwd-insc .pv{position:relative;height:110px;background:#000;overflow:hidden}
+.kwd-insc .pv>*{width:100%;height:100%}
+.kwd-sats{position:absolute;right:6px;bottom:6px;background:rgba(0,0,0,.72);color:#fff;border-radius:8px;padding:2px 7px;font-size:11px;font-weight:900}
+.kwd-insc .ft{padding:7px 9px;font-size:12px}
+.kwd-insc .ft b{color:#f5c542;display:block;font-size:13px}
+.kwd-insc .ft span{color:#a3a3a3}
+.kwd-rune-row{display:flex;align-items:center;gap:11px;width:100%;text-align:left;border:1px solid #26262b;background:#1b1b1f;color:#fff;border-radius:16px;padding:12px;margin:0 0 9px;font:inherit;cursor:pointer;min-height:64px}
+.kwd-rune-row .lg{width:44px;height:44px;border-radius:50%;overflow:hidden;background:#000;flex:0 0 auto;display:grid;place-items:center}
+.kwd-rune-row .lg>*{width:100%;height:100%}
+.kwd-rune-row .nm{flex:1;min-width:0}
+.kwd-rune-row .nm b{color:#f5c542;display:block;overflow-wrap:anywhere}
+.kwd-rune-row .nm small,.kwd-rune-row .rt small{display:block;color:#a3a3a3}
+.kwd-rune-row .rt{text-align:right;font-weight:900}
+.kwd-dom-row{display:flex;align-items:center;gap:11px;width:100%;text-align:left;border:1px solid #26262b;background:#1b1b1f;color:#fff;border-radius:16px;padding:12px;margin:0 0 9px;font:inherit;cursor:pointer;min-height:60px}
+.kwd-dom-row b{flex:1;overflow-wrap:anywhere}
+.kwd-badge2{border:1px solid #f5a623;color:#ffd97a;border-radius:999px;padding:2px 8px;font-size:11px;font-weight:900}
+.kwd-search{display:flex;gap:6px;margin:10px 0}
+.kwd-search input{flex:1;min-width:0;min-height:48px;background:#0a0a0a;color:#fff;border:1px solid #333;border-radius:12px;padding:11px;font:inherit}
+.kwd-search button{min-height:48px;border:0;border-radius:12px;background:linear-gradient(135deg,#ffd97a,#f5a623);color:#1a1205;font:inherit;font-weight:900;padding:0 16px;cursor:pointer}
+.kwd-stats{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.kwd-stats div{border:1px solid #26262b;background:#141417;border-radius:14px;padding:11px}
+.kwd-stats b{display:block;font-size:18px}
+.kwd-stats span{color:#a3a3a3;font-size:12px;font-weight:700}
+.kwd-feat{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+.kwd-feat button{border:1px solid #26262b;background:#141417;color:#fff;border-radius:16px;padding:14px 10px;font:inherit;font-weight:900;cursor:pointer;min-height:74px;text-align:left}
+.kwd-feat button span{display:block;font-size:22px;margin-bottom:4px}
+.kwd-feat button small{display:block;color:#a3a3a3;font-weight:700;margin-top:2px}
+.kwd-setrow{display:flex;align-items:center;gap:11px;width:100%;text-align:left;border:0;border-bottom:1px solid #26262b;background:none;color:#fff;padding:13px 4px;font:inherit;font-weight:800;cursor:pointer;min-height:56px}
+.kwd-setrow small{display:block;color:#a3a3a3;font-weight:600}
+.kwd-setrow .chev{margin-left:auto;color:#a3a3a3;font-size:18px}
+.kwd-setgroup{border:1px solid #26262b;background:#141417;border-radius:16px;padding:2px 12px;margin-bottom:12px}
+.kwd-dtable{border:1px solid #26262b;background:#141417;border-radius:16px;padding:2px 12px;margin-top:12px}
+.kwd-drow{display:flex;justify-content:space-between;gap:12px;padding:11px 0;border-bottom:1px solid #26262b;font-size:13px}
+.kwd-drow:last-child{border-bottom:0}
+.kwd-drow span{color:#a3a3a3;font-weight:700;flex:0 0 auto}
+.kwd-drow b{text-align:right;overflow-wrap:anywhere;font-weight:800}
+.kwd-drow button{border:0;background:none;color:#f5a623;font:inherit;font-weight:900;cursor:pointer}
+.kwd-bigprev{position:relative;border-radius:16px;overflow:hidden;background:#000;border:1px solid #2a2a2a}
+.kwd-bigprev .pv{height:300px}.kwd-bigprev .pv>*{width:100%;height:100%}
+.kwd-halo{width:92px;height:92px;border-radius:50%;margin:18px auto 10px;display:grid;place-items:center;background:radial-gradient(circle,#14532d 0%,#052e16 62%,transparent 63%);border:3px solid #22c55e;color:#4ade80;font-size:44px;font-weight:900}
+.kwd-review-head{border-radius:14px;padding:13px;color:#1a1205;background:linear-gradient(135deg,#ffd97a,#f5a623 55%,#d97c06);font-weight:900}
+.kwd-ov{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+.kwd-ov div{border:1px solid #7c5a10;background:#241a05;border-radius:12px;padding:10px}
+.kwd-ov b{display:block;font-size:16px;color:#ffd97a}
+.kwd-ov span{color:#d6c08a;font-size:12px;font-weight:800}
+.kwd-psbt{margin-top:10px}.kwd-psbt summary{cursor:pointer;font-weight:900;color:#ffd97a;min-height:44px;display:flex;align-items:center}
+.kwd-psbt pre{white-space:pre-wrap;word-break:break-all;font-size:11px;color:#d4d4d4}
+.kwd-fee[data-kw-fee="slow"]{box-shadow:inset 0 3px 0 #ef4444}
+.kwd-fee[data-kw-fee="fast"]{box-shadow:inset 0 3px 0 #2dd4bf}
+.kwd-rbf{display:flex;gap:8px;align-items:flex-start;border:1px solid #26262b;background:#101013;border-radius:12px;padding:10px;font-size:13px;margin-top:10px}
+#kw-drawer.kwd-wide{width:min(780px,97vw)}
+#kw-drawer.kwd-wide .kwd-bottom{width:min(780px,97vw)}
+.kwd-utxo{display:flex;justify-content:space-between;gap:10px;border:1px solid #26262b;background:#141417;border-radius:14px;padding:11px;margin:0 0 8px;font-size:12px;overflow-wrap:anywhere}
+.kwd-ab-in{width:100%;min-height:46px;background:#0a0a0a;color:#fff;border:1px solid #333;border-radius:10px;padding:10px;font:inherit;margin-top:6px}
+
 </style>
-<div class="kwd-top"><span class="kwd-pill">HD Wallet #1</span><button type="button" class="kwd-pill kwd-net" data-kw-sheet="network" aria-label="Select network, KAT Testnet selected"><span class="kwd-emb"></span>KAT Testnet ▾</button><button type="button" class="btn" id="kw-drawer-close">Close</button></div>
+<div class="kwd-top"><span class="kwd-pill">HD Wallet #1</span><button type="button" class="kwd-pill kwd-net" data-kw-sheet="network" aria-label="Select network, KAT Testnet selected"><span class="kwd-emb"></span>KAT Testnet ▾</button><button type="button" class="btn" id="kw-drawer-expand" aria-label="Expand or narrow wallet panel">⤢ Expand</button><button type="button" class="btn" id="kw-drawer-close">Close</button></div>
 <p id="kw-net-note" class="kwd-note" hidden>Network locked to KAT Testnet (kat:testnet) · tkat1… · mainnet not live, testnet coins have NO value. <button type="button" class="kwd-info" data-kw-info="kw-net-note" aria-label="Close network info">✕</button></p>
 <div class="kwd-acct"><span class="kwd-ava"></span><span style="flex:1;min-width:0"><b>Account 1</b><br><span id="kw-drawer-pill" class="kwd-addr" style="display:block">Not connected · tkat1…</span></span><button type="button" class="btn" id="kw-drawer-copy" aria-label="Copy address">⧉</button><button type="button" class="btn" data-kw-sheet="account" aria-label="Select account">›</button></div>
 <div class="kwd-gold"><div class="lab"><span>TOTAL BALANCE · TESTNET · NO VALUE</span><button type="button" class="kwd-eye" id="kw-drawer-eye" aria-label="Hide or show balances">👁</button></div>
@@ -3003,14 +3077,41 @@ const drawerHtml = `<section id="kw-drawer" hidden aria-label="KAT wallet portfo
 <p id="kw-drawer-sub" style="font-size:12px;margin:5px 0 0;color:#4a3205">Connect a wallet to see live testnet portfolio.</p><button type="button" class="kwd-addrtype" id="kw-addrtype-btn" data-kw-sheet="address">Taproot · tkat1p… ▾</button>
 <div class="kwd-avail"><span>Available<br><b id="kw-avail">UNKNOWN</b></span><span>Unavailable <button type="button" class="kwd-info" data-kw-info="kw-protected" aria-label="What is unavailable balance">ⓘ</button><br><b id="kw-unavail">UNKNOWN</b></span><button type="button" class="kwd-unlock" id="kw-protected-open">Unlock</button></div></div>
 <div id="kw-protected" class="kwd-card" hidden style="margin-top:12px"><b>Protected UTXOs — explain / manage</b><p class="kwd-note">Unavailable = value locked inside inscription / rune / domain UTXOs (plus immature coinbase). Send and FORGE never silently spend or sweep these — cardinal UTXOs pay fees. Unlocking here only explains and manages: to move an asset, use its own transfer flow and approve the exact asset. Spending a protected UTXO as plain KAT can burn the inscription/rune/domain on it.</p><p id="kw-drawer-proof" style="color:#10b981;font-size:13px">Cardinal UTXOs pay fees. Inscribed/rune UTXOs are protected and never selected.</p><div style="display:flex;gap:6px;flex-wrap:wrap"><button type="button" class="btn" data-kw-goto-tab="inscriptions">KATORDINALS</button><button type="button" class="btn" data-kw-goto-tab="runes">Runes</button><button type="button" class="btn" data-kw-goto-tab="domains">Domains</button><button type="button" class="btn hot" data-kw-info="kw-protected">Keep protected ✓</button></div></div>
-<div class="kwd-actions"><button type="button" class="kwd-act" id="kw-drawer-receive-btn"><span>⬇</span>Receive</button><button type="button" class="kwd-act" id="kw-drawer-send-btn"><span>⬆</span>Send</button><button type="button" class="kwd-act" id="kw-act-history"><span>◷</span>History</button><button type="button" class="kwd-act" id="kw-act-more"><span>•••</span>More<span class="kwd-badge" id="kw-utxo-badge" title="UTXOs">UTXO ?</span></button></div>
+<div class="kwd-actions"><button type="button" class="kwd-act" id="kw-drawer-receive-btn"><span>⬇</span>Receive</button><button type="button" class="kwd-act" id="kw-drawer-send-btn"><span>⬆</span>Send</button><button type="button" class="kwd-act" id="kw-act-utxo"><span>▤</span>UTXO<span class="kwd-badge" id="kw-utxo-badge" title="UTXOs">?</span></button><button type="button" class="kwd-act" id="kw-act-more"><span>•••</span>More</button></div>
 <div id="kw-view-main">
+<div class="kwd-home-sec"><span>Assets</span><button type="button" id="kw-home-all-assets">All Assets ›</button></div>
+<div class="kwd-chips" id="kw-home-chips"><span class="kwd-note">UNKNOWN — connect a wallet.</span></div>
+<div class="kwd-home-sec"><span>History</span></div>
+<div id="kw-home-history"><p class="kwd-note">UNKNOWN — connect a wallet to see history.</p></div>
+</div>
+<div id="kw-view-assets" hidden>
+<div style="display:flex;align-items:center;justify-content:space-between"><h3 style="margin:4px 0">Assets</h3><button type="button" class="kwd-pill kwd-net" data-kw-sheet="network" aria-label="Select network, KAT Testnet selected"><span class="kwd-emb"></span>KAT Testnet ▾</button></div>
 <div class="kwd-tabs" role="tablist" aria-label="Wallet assets"><button type="button" class="hot" data-kw-drawer-tab="inscriptions">KATORDINALS</button><button type="button" data-kw-drawer-tab="runes">Runes</button><button type="button" data-kw-drawer-tab="domains">Domains</button></div>
 <div class="kwd-filters" aria-label="Asset filters"><button type="button" data-kw-filter="assets">All</button><button type="button" data-kw-filter="inscriptions">Inscriptions</button><button type="button" data-kw-filter="runes">Runes</button><button type="button" data-kw-filter="domains">Domains</button><button type="button" data-kw-filter="activity">Activity</button></div>
 <div id="kw-drawer-body" aria-live="polite" style="margin-top:12px;font-size:14px;white-space:pre-wrap;word-break:break-word">UNKNOWN — connect a wallet.</div>
 </div>
+<div id="kw-view-discover" hidden>
+<div style="display:flex;align-items:center;justify-content:space-between"><h3 style="margin:4px 0">Discover</h3><button type="button" class="kwd-pill kwd-net" data-kw-sheet="network" aria-label="Select network, KAT Testnet selected"><span class="kwd-emb"></span>KAT Testnet ▾</button></div>
+<div class="kwd-search"><input id="kw-disc-q" autocomplete="off" spellcheck="false" placeholder="Search Address / TXID" aria-label="Search address or transaction id"><button type="button" id="kw-disc-go" aria-label="Search in Explorer">→</button></div>
+<p id="kw-disc-msg" class="kwd-msg" aria-live="polite"></p>
+<b>Live chain · KAT Testnet</b>
+<div class="kwd-stats" style="margin-top:8px"><div><b id="kw-stat-height">UNKNOWN</b><span>Height</span></div><div><b id="kw-stat-peers">UNKNOWN</b><span>Peers</span></div><div><b id="kw-stat-mempool">UNKNOWN</b><span>Mempool txs</span></div><div><b id="kw-stat-insc">UNKNOWN</b><span>Total inscriptions</span></div><div><b id="kw-stat-runes">UNKNOWN</b><span>Total runes</span></div><div><b id="kw-stat-domains">UNKNOWN</b><span>Total .kat domains</span></div></div>
+<p class="kwd-note">Totals are live gateway counts only — no invented 24h tx or address counts.</p>
+<b>8IE8IE Engine features</b>
+<div class="kwd-feat"><button type="button" data-kw-feat="forge"><span>⚒</span>FORGE Inscribe<small>Etch runes · inscribe files</small></button><button type="button" data-kw-feat="market"><span>🛒</span>Marketplace<small>Signed listings, on-chain settle</small></button><button type="button" data-kw-feat="katordinals"><span>▦</span>KATORDINALS<small>Your inscriptions</small></button><button type="button" data-kw-feat="domains"><span>🌐</span>Domains Indexer<small>.kat names + websites</small></button><button type="button" data-kw-feat="paper"><span>🧾</span>Paper Wallet<small>Offline generator</small></button><button type="button" data-kw-feat="faucet"><span>💧</span>Faucet<small>10 test KAT / 24h</small></button></div>
+</div>
+<div id="kw-view-utxo" hidden><button type="button" class="kwd-back" data-kw-view="main">‹ Wallet</button>
+<div class="kwd-card"><b>UTXO Manager</b><p class="kwd-note">Every UTXO on Account 1 from the gateway portfolio. Protected = inscription / rune / domain UTXOs — Send and FORGE never spend them as plain KAT. Immature coinbase cannot be spent yet.</p><div id="kw-utxo-list"><p class="kwd-note">UNKNOWN — connect a wallet.</p></div></div></div>
+<div id="kw-view-insc" hidden><button type="button" class="kwd-back" data-kw-view="assets">‹ Assets</button><div id="kw-insc-detail"></div></div>
+<div id="kw-view-rune" hidden><button type="button" class="kwd-back" data-kw-view="assets">‹ Assets</button><div id="kw-rune-detail"></div></div>
+<div id="kw-view-abook" hidden><button type="button" class="kwd-back" data-kw-view="settings">‹ Settings</button>
+<div class="kwd-card"><b>Address Book</b><p class="kwd-note">Saved on this device only. Names + addresses — never keys or seeds.</p><div id="kw-ab-list"></div>
+<label class="kwd-field" for="kw-ab-name">Name</label><input class="kwd-ab-in" id="kw-ab-name" autocomplete="off" placeholder="e.g. Treasury">
+<label class="kwd-field" for="kw-ab-addr">Address or name (.kat)</label><input class="kwd-ab-in" id="kw-ab-addr" autocomplete="off" spellcheck="false" placeholder="tkat1p… or name.kat">
+<p id="kw-ab-msg" class="kwd-msg" aria-live="polite"></p>
+<button type="button" class="btn hot" id="kw-ab-add" style="width:100%;min-height:48px">Save contact</button></div></div>
 <div id="kw-view-receive" hidden><button type="button" class="kwd-back" data-kw-view="main">‹ Wallet</button>
-<div id="kw-drawer-receive" class="kwd-card"><div class="kwd-send-head"><span class="kwd-send-ico">K</span><span><b style="font-size:19px">Receive KAT</b><br><span class="kwd-note">Account 1 · KAT Testnet · Taproot tkat1p</span></span></div>
+<div id="kw-drawer-receive" class="kwd-card"><div class="kwd-send-head"><span class="kwd-send-ico">K</span><span><b style="font-size:19px" id="kw-receive-title">Receive KAT</b><br><span class="kwd-note" id="kw-receive-sub">Account 1 · KAT Testnet · Taproot tkat1p</span></span></div>
 <div id="kw-receive-qr" class="kwd-qr" role="button" tabindex="0" aria-label="Receive QR code, tap to copy address"><span class="kwd-note">QR loading…</span></div>
 <p class="kwd-note" style="text-align:center">Tap QR or address to copy. Only send <b>KAT testnet</b> to this address — mainnet kat1 / Bitcoin sends cannot be recovered here. Testnet coins have NO value.</p>
 <p id="kw-drawer-addr" role="button" tabindex="0" title="Tap to copy address" style="font-family:monospace;font-size:12px;word-break:break-all;text-align:center;cursor:pointer"></p>
@@ -3018,19 +3119,20 @@ const drawerHtml = `<section id="kw-drawer" hidden aria-label="KAT wallet portfo
 <p id="kw-drawer-faucet-out" aria-live="polite" style="font-size:13px"></p></div></div>
 <div id="kw-view-send" hidden><button type="button" class="kwd-back" data-kw-view="main">‹ Wallet</button>
 <div id="kw-drawer-send" class="kwd-card" data-send-flow="kat">
-<div class="kwd-send-head"><span class="kwd-send-ico" aria-hidden="true">K</span><span style="flex:1"><b style="font-size:20px">Send KAT</b><br><span class="kwd-note">KAT Testnet · Account 1 · testnet, NO value</span></span><button type="button" class="kwd-info" data-kw-info="kw-send-note" aria-label="Send safety info">ⓘ</button></div>
-<div class="kwd-seg" role="group" aria-label="Send asset"><button type="button" class="sel" id="kw-send-asset-kat" aria-pressed="true">● KAT</button><button type="button" id="kw-drawer-rune-send-btn" aria-pressed="false">Runes</button></div>
+<div class="kwd-send-head"><span class="kwd-send-ico" aria-hidden="true">K</span><span style="flex:1"><b style="font-size:20px" id="kw-send-title">Send KAT</b><br><span class="kwd-note" id="kw-send-sub">KAT Testnet · Account 1 · testnet, NO value</span></span><button type="button" class="kwd-info" data-kw-info="kw-send-note" aria-label="Send safety info">ⓘ</button></div>
+<div class="kwd-seg" role="group" aria-label="Send asset" id="kw-send-seg"><button type="button" class="sel" id="kw-send-asset-kat" aria-pressed="true">● KAT</button><button type="button" id="kw-drawer-rune-send-btn" aria-pressed="false">Runes</button></div>
 <div class="kwd-send-stages" aria-label="Send steps"><span><b>1</b> Asset</span><span><b>2</b> Recipient + amount</span><span><b>3</b> Fee</span><span><b>4</b> Review</span><span><b>5</b> Sign</span><span><b>6</b> Pending</span></div>
 <p id="kw-send-note" class="kwd-note" hidden>tkat1p or name.kat only — mainnet kat1 rejected. Inscription/rune/domain UTXOs are protected, never spent as plain KAT. Sends are irreversible once broadcast.</p>
-<label class="kwd-field" for="kw-send-dest">Recipient</label>
-<div class="kwd-fieldrow"><input id="kw-send-dest" class="mono" autocomplete="off" spellcheck="false" placeholder="tkat1p… or name.kat" aria-describedby="kw-send-dest-msg"><button type="button" id="kw-send-paste">Paste</button><button type="button" id="kw-send-scan">Scan QR</button></div>
+<div style="display:flex;justify-content:space-between;align-items:flex-end"><label class="kwd-field" for="kw-send-dest">Recipient</label><button type="button" id="kw-send-abook" style="border:0;background:none;color:#f5a623;font:inherit;font-weight:900;cursor:pointer;min-height:44px">Address Book ›</button></div>
+<div class="kwd-fieldrow"><input id="kw-send-dest" class="mono" autocomplete="off" spellcheck="false" placeholder="Address or name (.kat)" aria-describedby="kw-send-dest-msg"><button type="button" id="kw-send-paste">Paste</button><button type="button" id="kw-send-scan">Scan QR</button></div>
 <p id="kw-send-dest-msg" class="kwd-msg" aria-live="polite"></p>
 <div id="kw-send-resolved" class="kwd-resolved" hidden></div>
 <video id="kw-send-scan-video" class="kwd-scan" hidden playsinline muted aria-label="QR scanner camera"></video>
 <div class="kwd-rowbtns"><button type="button" class="btn" id="kw-send-scan-stop" hidden>Stop scanner</button></div>
-<label class="kwd-field" for="kw-send-amount">Amount (KAT)</label>
+<label class="kwd-field" for="kw-send-amount" id="kw-send-amount-label">Amount (KAT)</label>
 <div class="kwd-fieldrow"><input id="kw-send-amount" inputmode="decimal" autocomplete="off" placeholder="0.00000000" aria-describedby="kw-send-amount-msg kw-send-available"><button type="button" id="kw-send-max">MAX</button></div>
 <p id="kw-send-available" class="kwd-msg">Available UNKNOWN — connect wallet / refresh portfolio. Protected balance is not available.</p>
+<p id="kw-send-unavail" class="kwd-msg">Unavailable UNKNOWN — protected inscription/rune/domain UTXOs are never spent as plain KAT. Tap Unlock on the balance card to explain / manage them.</p>
 <p id="kw-send-amount-msg" class="kwd-msg" aria-live="polite"></p>
 <div class="kwd-field" id="kw-send-fee-label">Network fee <span class="kwd-note">(estimate, not a guarantee)</span></div>
 <div class="kwd-fees" role="group" aria-labelledby="kw-send-fee-label">
@@ -3040,21 +3142,47 @@ const drawerHtml = `<section id="kw-drawer" hidden aria-label="KAT wallet portfo
 <button type="button" class="kwd-fee" data-kw-fee="custom" aria-pressed="false"><b>Custom</b><span data-fee-detail>Set rate</span></button></div>
 <input type="hidden" id="kw-send-rate" value="2">
 <p id="kw-send-fee-note" class="kwd-msg" aria-live="polite">Fee tiers loading from live mempool…</p>
+<div class="kwd-rbf"><span aria-hidden="true">↻</span><span><b>Replace-by-fee (RBF)</b><br><span class="kwd-note">The built-in web wallet signs sends with RBF signalling (sequence 0xfffffffd), so a stuck send can later be replaced at a higher fee. A one-tap fee-bump button is NOT BUILT yet — labelled honestly, not faked.</span></span></div>
 <button type="button" class="kwd-next" id="kw-send-prepare" disabled>Next</button>
 <p id="kw-send-next-reason" class="kwd-msg" aria-live="polite">Enter a valid recipient and amount.</p>
-<div id="kw-send-review-box" class="kwd-review" hidden><b style="font-size:17px">Review send</b><pre id="kw-send-review" data-send-stage="review" aria-live="polite"></pre>
+<div id="kw-send-review-box" class="kwd-review" hidden><div class="kwd-review-head"><span style="font-size:17px">✦ Send KAT</span><span style="float:right">KAT Testnet</span></div>
+<div id="kw-review-rows" class="kwd-dtable" style="background:#101013"></div>
+<b style="display:block;margin-top:12px">Transaction Overview</b>
+<div class="kwd-ov"><div><span>Network Fee</span><b id="kw-review-fee">UNKNOWN</b></div><div><span>Fee Rate</span><b id="kw-review-rate">UNKNOWN</b></div></div>
+<div id="kw-review-io"></div>
+<details class="kwd-psbt"><summary>PSBT Data — exact review packet</summary><pre id="kw-send-review" data-send-stage="review" aria-live="polite"></pre></details>
 <p class="kwd-msg warn">⚠ Verify the full recipient address. Once broadcast this cannot be reversed or cancelled.</p>
-<div class="kwd-rowbtns"><button type="button" class="btn" id="kw-send-edit">‹ Back / Edit</button><button type="button" class="btn hot" id="kw-send-confirm">Confirm &amp; sign</button></div></div>
+<div class="kwd-rowbtns"><button type="button" class="btn" id="kw-send-edit">Reject</button><button type="button" class="btn hot" id="kw-send-confirm">Sign &amp; Broadcast</button></div></div>
 <p id="kw-send-status" class="kwd-msg" aria-live="polite"></p>
-<div id="kw-send-success" class="kwd-success" data-send-stage="pending" hidden><div id="kw-send-success-text"></div>
+<div id="kw-send-success" class="kwd-success" data-send-stage="pending" hidden><div class="kwd-halo" id="kw-send-halo" aria-hidden="true">✓</div><b id="kw-send-success-title" style="display:block;text-align:center;font-size:19px">Transaction Sent</b><p style="text-align:center;margin:4px 0">broadcast successfully, waiting for confirmation</p><div id="kw-send-success-text"></div>
 <div class="kwd-rowbtns"><button type="button" class="btn" id="kw-send-copy-txid">Copy txid</button><button type="button" class="btn" id="kw-send-view-explorer">View explorer</button><button type="button" class="btn" id="kw-send-view-history">History</button><button type="button" class="btn hot" id="kw-send-done">Done</button></div></div>
 </div>
 <div id="kw-drawer-rune-send" hidden class="kwd-card" data-send-flow="runes"><b>Send Runes (KAT testnet)</b><div class="kwd-send-stages" aria-label="Rune send steps"><span><b>1</b> Asset rune</span><span><b>2</b> Address + amount</span><span><b>3</b> Fee</span><span><b>4</b> Review</span><span><b>5</b> Sign</span><span><b>6</b> Success</span></div> <button type="button" class="kwd-info" data-kw-info="kw-rune-note" aria-label="Rune send info">ⓘ</button><p id="kw-rune-note" class="kwd-note" hidden>Built-in web wallet signs here after your approval (extension/desktop rune send not wired yet — use the web wallet or send in the app). Leftover runes, including any other runes on the spent UTXOs, return to you via the runestone pointer — never burned. tkat1p only.</p><label style="display:block;margin:8px 0">Rune<select id="kw-rune-send-rune" style="width:100%;margin-top:4px;background:#0a0a0a;color:#fff;border:1px solid #333;border-radius:10px;padding:10px"></select></label><label style="display:block;margin:8px 0">Destination<input id="kw-rune-send-dest" autocomplete="off" spellcheck="false" placeholder="tkat1p…" style="width:100%;margin-top:4px;background:#0a0a0a;color:#fff;border:1px solid #333;border-radius:10px;padding:10px;font-family:monospace;font-size:12px"></label><label style="display:block;margin:8px 0">Amount<input id="kw-rune-send-amount" inputmode="decimal" autocomplete="off" placeholder="1" style="width:100%;margin-top:4px;background:#0a0a0a;color:#fff;border:1px solid #333;border-radius:10px;padding:10px"></label><label style="display:block;margin:8px 0">Fee rate<select id="kw-rune-send-rate" style="width:100%;margin-top:4px;background:#0a0a0a;color:#fff;border:1px solid #333;border-radius:10px;padding:10px"><option value="1" selected>Economy · 1 sat/vB</option><option value="2">Normal · 2 sat/vB</option><option value="5">Fast · 5 sat/vB</option></select></label><p id="kw-rune-send-review" data-send-stage="review" aria-live="polite" style="font-size:13px;white-space:pre-wrap"></p><div id="kw-rune-send-success" class="kwd-success" data-send-stage="success" hidden></div><div style="display:flex;gap:6px;flex-wrap:wrap"><button type="button" class="btn hot" id="kw-rune-send-prepare">Review rune send</button><button type="button" class="btn hot" id="kw-rune-send-confirm" hidden>Approve, sign &amp; broadcast</button></div></div></div>
-<div id="kw-view-settings" hidden><button type="button" class="kwd-back" data-kw-view="main">‹ Wallet</button>
-<div class="kwd-card"><b>Wallet settings</b><div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:10px"><button type="button" class="btn" id="kw-drawer-lock">🔒 Lock now</button><label style="font-size:13px;color:#a3a3a3">Auto-lock <select id="kw-drawer-lockmins" style="background:#0a0a0a;color:#fff;border:1px solid #333;border-radius:8px;padding:8px"><option value="1">1 min</option><option value="5" selected>5 min</option><option value="15">15 min</option><option value="30">30 min</option><option value="0">Never</option></select></label><button type="button" class="btn" id="kw-drawer-refresh">Refresh</button><button type="button" class="btn" id="kw-drawer-disconnect">Disconnect</button></div>
-<p style="margin-top:14px"><b>FORGE fee recipient</b> <button type="button" class="kwd-info" data-kw-info="kw-forge-note" aria-label="FORGE fee info">ⓘ</button></p><p id="kw-forge-note" class="kwd-note" hidden>Inscribe 0.05 KAT/KB + etch 0.001 KAT flat go to the pinned recipient below. A web page can never redirect fees; gateway mismatch refuses FORGE.</p><p id="kw-drawer-forge-fee" style="font-size:12px;color:#a3a3a3;word-break:break-all">Pinned recipient loading…</p></div></div>
+<div id="kw-view-settings" hidden><button type="button" class="kwd-back" data-kw-view="main">‹ Home</button>
+<div style="display:flex;align-items:center;justify-content:space-between"><h3 style="margin:4px 0">Settings</h3><button type="button" class="kwd-pill kwd-net" data-kw-sheet="network" aria-label="Select network, KAT Testnet selected"><span class="kwd-emb"></span>KAT Testnet ▾</button></div>
+<div class="kwd-setgroup">
+<button type="button" class="kwd-setrow" id="kw-set-sites"><span>🌐</span><span>Connected Sites<small id="kw-sites-sub">No site permissions granted by this browser wallet</small></span><span class="chev">›</span></button>
+<div id="kw-sites-list" hidden><p class="kwd-note">This built-in browser wallet keeps no per-site permission grants — pages on this portal use the wallet only while you are on them, and signing always asks you first. Nothing to revoke. External extension/desktop connections are managed in those apps.</p></div>
+<button type="button" class="kwd-setrow" id="kw-set-abook"><span>📖</span><span>Address Book<small>Saved names + addresses on this device</small></span><span class="chev">›</span></button>
+<button type="button" class="kwd-setrow" data-kw-sheet="address"><span>🏷</span><span>Address Type<small>Taproot recommended · legacy coin 3001 detected + labelled on import, never silently switched</small></span><span class="chev">›</span></button>
+<button type="button" class="kwd-setrow" id="kw-set-expand"><span>⤢</span><span>Expand View<small id="kw-expand-sub">Panel is narrow — tap to widen</small></span><span class="chev">›</span></button>
+</div>
+<b>Wallet Settings</b>
+<div class="kwd-setgroup" style="margin-top:8px">
+<button type="button" class="kwd-setrow" id="kw-drawer-lock"><span>🔒</span><span>Lock Immediately<small>Locks the built-in web wallet now</small></span></button>
+<div class="kwd-setrow"><span>⏱</span><span>Auto-lock<small>Idle time before the web wallet locks</small></span><select id="kw-drawer-lockmins" aria-label="Auto-lock minutes" style="margin-left:auto;background:#0a0a0a;color:#fff;border:1px solid #333;border-radius:8px;padding:8px"><option value="1">1 min</option><option value="5" selected>5 min</option><option value="15">15 min</option><option value="30">30 min</option><option value="0">Never</option></select></div>
+<button type="button" class="kwd-setrow" id="kw-drawer-refresh"><span>↻</span><span>Refresh Portfolio<small>Reload balance + assets from the gateway</small></span></button>
+<button type="button" class="kwd-setrow" id="kw-drawer-disconnect"><span>⛔</span><span>Disconnect<small>Clears the connection on this page</small></span></button>
+</div>
+<b>About</b>
+<div class="kwd-setgroup" style="margin-top:8px">
+<div class="kwd-setrow"><span>ℹ</span><span>8IE8IE Engine Browser Wallet<small>Network KAT Testnet (kat:testnet) · tkat1… · testnet coins have NO value</small></span></div>
+<div class="kwd-setrow"><span>🔑</span><span>Derivation<small>Testnet coin type 1 primary (m/86'/1'/0'/0/0) · legacy testnet 3001 detected · mainnet coin 3001 NOT LIVE</small></span></div>
+<a class="kwd-setrow" href="https://github.com/RTBNXH/KAT-Five-Guardians" target="_blank" rel="noopener" style="text-decoration:none"><span>🐙</span><span>GitHub<small>RTBNXH/KAT-Five-Guardians — source + releases</small></span><span class="chev">›</span></a>
+</div>
+<p style="margin-top:14px"><b>FORGE fee recipient</b> <button type="button" class="kwd-info" data-kw-info="kw-forge-note" aria-label="FORGE fee info">ⓘ</button></p><p id="kw-forge-note" class="kwd-note" hidden>Inscribe 0.05 KAT/KB + etch 0.001 KAT flat go to the pinned recipient below. A web page can never redirect fees; gateway mismatch refuses FORGE.</p><p id="kw-drawer-forge-fee" style="font-size:12px;color:#a3a3a3;word-break:break-all">Pinned recipient loading…</p></div>
 <div id="kw-sheet" class="kwd-sheet-wrap" hidden role="dialog" aria-modal="true" aria-labelledby="kw-sheet-title"><div class="kwd-scrim" data-kw-sheet-close="1"></div><div class="kwd-sheet"><div class="kwd-sheet-head"><h3 id="kw-sheet-title">Select</h3><button type="button" class="kwd-sheet-x" data-kw-sheet-close="1" aria-label="Close selector">✕</button></div><div id="kw-sheet-options"></div></div></div>
-<nav class="kwd-bottom" aria-label="Wallet navigation"><button type="button" class="hot" data-kw-view="main"><span>▦</span>Wallet</button><button type="button" id="kw-nav-explore"><span>◎</span>Explore</button><button type="button" data-kw-view="settings"><span>⚙</span>Settings</button></nav>
+<nav class="kwd-bottom" aria-label="Wallet navigation"><button type="button" class="hot" data-kw-view="main"><span>⌂</span>Home</button><button type="button" data-kw-view="assets"><span>▦</span>Assets</button><button type="button" data-kw-view="discover" id="kw-nav-explore"><span>◎</span>Discover</button><button type="button" data-kw-view="settings"><span>⚙</span>Settings</button></nav>
 </section>`;
 /* Coin selection: single source src/coin-select.js, embedded
    verbatim (exports stripped) at the top of BOTH the drawer
@@ -3086,6 +3214,8 @@ function getJson(url,tryN){tryN=tryN||0;return fetch(url,{cache:"no-store",crede
 function normalizePf(d,a){if(!d||d.ok!==true||d.address!==a)return null;d.balanceSat=Number.isFinite(d.balanceSat)?d.balanceSat:0;d.balanceKat=Number.isFinite(d.balanceKat)?d.balanceKat:d.balanceSat/1e8;d.spendableSat=Number.isFinite(d.spendableSat)?d.spendableSat:0;d.utxoCount=Number.isInteger(d.utxoCount)?d.utxoCount:arr(d.utxos).length;d.inscriptionCount=Number.isInteger(d.inscriptionCount)?d.inscriptionCount:arr(d.inscriptions).length;d.runeBalances=arr(d.runeBalances);d.inscriptions=arr(d.inscriptions);d.activity=arr(d.activity);if(!Array.isArray(d.etchedRunes))d.etchedRunes=null;return d;}
 function render(){if(d)d.classList.toggle("kat-hide-bal",hideBalD());
  var eye=$("kw-drawer-eye");if(eye)eye.textContent=hideBalD()?"🙈":"👁";
+ if(netId==="btct"){renderBtc();return;}
+ var fcR=$("kw-drawer-faucet");if(fcR&&fcR.textContent!=="Claim 10 KAT faucet")fcR.textContent="Claim 10 KAT faucet";
  /* Preserve connected state/tab content across auto-refresh:
     transient acct() null (extension lock/reconnect) or a failed
     fetch must not overwrite etched runes with UNKNOWN-connect.
@@ -3135,9 +3265,9 @@ function render(){if(d)d.classList.toggle("kat-hide-bal",hideBalD());
   if(body.__pfSig===isig)return;body.__pfSig=isig;
   body.textContent="";
   if(!ins.length){body.textContent="No inscriptions at this address.";}
+  var grid=document.createElement("div");grid.className="kwd-grid3";body.appendChild(grid);
   ins.slice(0,24).forEach(function(i){
-   var card=document.createElement("div");
-   card.style.cssText="border:1px solid #2a2a2a;border-radius:12px;padding:10px;margin:0 0 12px;background:#141414";
+   var card=document.createElement("button");card.type="button";card.className="kwd-insc";
    var ct=i.contentType||"unknown type";
    var url=null;
    if(typeof i.contentUrl==="string"&&/^\\/content\\/[0-9a-fA-F]{64}i\\d+$/.test(i.contentUrl))url=gw()+i.contentUrl;
@@ -3145,23 +3275,19 @@ function render(){if(d)d.classList.toggle("kat-hide-bal",hideBalD());
    var pv=window.__katPreview&&url?window.__katPreview.node({ct:ct,url:url,
     preview:url.replace("/content/","/preview/"),
     name:"Inscription "+(i.number!==undefined?"#"+i.number:i.id)}):null;
-   if(pv){var wrap=document.createElement("div");
-    var pk=window.__katPreview.kind(ct);
-    wrap.style.cssText="height:"+(pk==="audio"?"54px":pk==="html"?"300px":"220px")+";overflow:hidden;border-radius:8px;background:#000;margin-bottom:8px";
-    wrap.appendChild(pv);card.appendChild(wrap);}
-   var meta=document.createElement("div");
-   meta.textContent=(i.number!==undefined?"#"+i.number+" · ":"")+i.id+"\\n"+ct+" · "+(i.size!==undefined?i.size+" B":"size UNKNOWN")+" · height "+(i.height!==undefined?i.height:"UNKNOWN")+" · "+(i.confirmations!==undefined?i.confirmations:"?")+" conf"+(i.burned?" · BURNED":"")+(i.lostToFee?" · LOST TO FEE":"")+(i.location?"\\nlocation "+(typeof i.location==="object"?JSON.stringify(i.location):i.location):"");
-   card.appendChild(meta);
-   var ob=document.createElement("button");ob.type="button";ob.className="btn hot";
-   ob.textContent="Open detail";ob.style.marginTop="8px";
-   var openI=function(){close();
-    if(window.__katOpenInsc)window.__katOpenInsc(i);
-    else location.hash="#inscriptions/detail/"+String(i.id||"").toLowerCase();};
-   ob.addEventListener("click",function(ev){ev.stopPropagation();openI();});
-   card.appendChild(ob);
-   meta.style.cursor="pointer";meta.title="Open inscription detail";
-   meta.addEventListener("click",openI);
-   body.appendChild(card);});
+   var wrap=document.createElement("div");wrap.className="pv";
+   if(pv)wrap.appendChild(pv);
+   var post=inscPostage(i);
+   var badge=document.createElement("span");badge.className="kwd-sats";
+   badge.textContent=post!==null?post+" sats":"postage UNKNOWN";
+   wrap.appendChild(badge);card.appendChild(wrap);
+   var ft=document.createElement("div");ft.className="ft";
+   var nb=document.createElement("b");nb.textContent=i.number!==undefined?"#"+i.number:"#UNKNOWN";
+   var dt=document.createElement("span");dt.textContent=inscDate(i);
+   ft.append(nb,dt);card.appendChild(ft);
+   card.title="Open inscription detail";
+   card.addEventListener("click",function(){openInscDetail(i);});
+   grid.appendChild(card);});
   if(ins.length>24){var more=document.createElement("div");
    more.textContent="Showing first 24 of "+ins.length+" inscriptions with previews.";
    body.appendChild(more);}
@@ -3178,42 +3304,29 @@ function render(){if(d)d.classList.toggle("kat-hide-bal",hideBalD());
   if(!merged.length){var none=document.createElement("div");
    none.textContent="No rune balances or etched runes at this address.";body.appendChild(none);}
   var grid=document.createElement("div");
-  grid.style.cssText="display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px";
   merged.forEach(function(r){
    var b=balById[r.id],mb=mintable(r);
-   var tile=document.createElement("div");
-   tile.style.cssText="border:1px solid #333;border-radius:16px;padding:12px;background:linear-gradient(160deg,#1c1c1c,#0d0d0d);text-align:center;overflow:hidden";
-   var art=document.createElement("div");
-   art.style.cssText="height:96px;border-radius:12px;background:#000;display:grid;place-items:center;overflow:hidden;margin-bottom:8px";
+   var tile=document.createElement("button");tile.type="button";tile.className="kwd-rune-row";
+   var art=document.createElement("span");art.className="lg";
    var ln=window.__katPreview?window.__katPreview.logoNode(r,rname(r),true):null;
    if(ln){ln.style.width="100%";ln.style.height="100%";art.appendChild(ln);}
-   else{var coin=document.createElement("div");
+   else{var coin=document.createElement("span");
     var hue=0;String(r.id||rname(r)).split("").forEach(function(ch){hue=(hue*31+ch.charCodeAt(0))%360;});
     coin.textContent=r.symbol||rname(r).replace(/[^A-Z0-9]/gi,"").slice(0,2).toUpperCase()||"K";
-    coin.style.cssText="width:72px;height:72px;border-radius:50%;display:grid;place-items:center;font:900 30px system-ui,sans-serif;color:#fff;background:radial-gradient(circle at 32% 28%,hsl("+hue+",90%,62%),hsl("+hue+",85%,32%) 70%);border:3px solid hsl("+hue+",90%,70%);box-shadow:0 6px 18px rgba(0,0,0,.6)";
+    coin.style.cssText="width:44px;height:44px;border-radius:50%;display:grid;place-items:center;font:900 17px system-ui,sans-serif;color:#fff;background:radial-gradient(circle at 32% 28%,hsl("+hue+",90%,62%),hsl("+hue+",85%,32%) 70%);border:2px solid hsl("+hue+",90%,70%)";
     art.appendChild(coin);}
    tile.appendChild(art);
-   var nm=document.createElement("div");nm.textContent=rname(r);
-   nm.style.cssText="font-weight:900;font-size:14px;overflow-wrap:anywhere";tile.appendChild(nm);
-   var amt=document.createElement("div");
-   amt.textContent=(b?(b.displayAmount!==undefined?b.displayAmount:b.amount):"0")+(r.symbol?" "+r.symbol:"");
-   amt.style.cssText="font-size:18px;font-weight:900;color:#10b981;margin:4px 0";tile.appendChild(amt);
-   var meta=document.createElement("div");
-   meta.textContent="id "+(r.id||"UNKNOWN")+(arr(et).some(function(x){return x.id===r.id;})?" · etched by you":"")
-    +(mb===true?" · mintable":mb===false?" · not mintable":"")
-    +(r.supply!==undefined?"\\nsupply "+r.supply:"")
-    +((window.__katPreview&&window.__katPreview.logoLine(r))?"":"\\nlogo UNKNOWN — no logo etched");
-   meta.style.cssText="font-size:11px;color:#a3a3a3;white-space:pre-wrap;overflow-wrap:anywhere";
-   tile.appendChild(meta);
-   tile.style.cursor="pointer";tile.setAttribute("role","button");
-   tile.setAttribute("tabindex","0");
+   var nm=document.createElement("span");nm.className="nm";
+   var nmb=document.createElement("b");nmb.textContent=rname(r);nm.appendChild(nmb);
+   var nms=document.createElement("small");
+   nms.textContent="$- · PRICE_NOT_SET"+(arr(et).some(function(x){return x.id===r.id;})?" · etched by you":"")+(mb===true?" · mintable":mb===false?" · not mintable":"")+" · id "+(r.id||"UNKNOWN");
+   nm.appendChild(nms);tile.appendChild(nm);
+   var rt=document.createElement("span");rt.className="rt";
+   rt.textContent=(b?(b.displayAmount!==undefined?b.displayAmount:b.amount):"0")+(r.symbol?" "+r.symbol:"");
+   var rts=document.createElement("small");rts.textContent="$-";rt.appendChild(rts);
+   tile.appendChild(rt);
    tile.title="Open "+rname(r)+" detail";
-   var openR=function(){close();
-    if(window.__katOpenRune)window.__katOpenRune(r);
-    else location.hash="#runes/detail/"+(r.id||"");};
-   tile.addEventListener("click",openR);
-   tile.addEventListener("keydown",function(ev){
-    if(ev.key==="Enter"||ev.key===" "){ev.preventDefault();openR();}});
+   tile.addEventListener("click",function(){openRuneDetail(r,b);});
    grid.appendChild(tile);});
   body.appendChild(grid);
  }else if(tab==="domains"){body.__pfSig=null;body.style.whiteSpace="normal";body.textContent="";
@@ -3229,8 +3342,7 @@ function render(){if(d)d.classList.toggle("kat-hide-bal",hideBalD());
   if(pfDomains&&pfDomains.address===a){
    if(!pfDomains.domains.length){var dn=document.createElement("div");dn.textContent="No .kat domains owned by this wallet yet.";body.appendChild(dn);}
    pfDomains.domains.forEach(function(x){if(!x||!x.name)return;
-    var b=document.createElement("button");b.type="button";b.className="btn";
-    b.style.cssText="display:block;width:100%;text-align:left;margin:0 0 8px;min-height:52px;word-break:break-all";
+    var b=document.createElement("button");b.type="button";b.className="kwd-dom-row";
     b.textContent=x.name+" · height "+(x.height!==undefined&&x.height!==null?x.height:"UNKNOWN")+" · "+(x.records&&x.records.site?"website v"+(x.records.site.version||1):"no website yet")+" · tap to open/share";
     b.title="Open "+x.name+" detail / share page";
     b.addEventListener("click",function(){close();location.hash="#domain/"+x.name;});
@@ -3281,8 +3393,10 @@ function render(){if(d)d.classList.toggle("kat-hide-bal",hideBalD());
    b.addEventListener("click",function(){det.hidden=!det.hidden;});
    body.appendChild(b);});
  }
+ renderHome();renderUtxo();
 }
 async function refresh(){
+ if(netId==="btct"){await refreshBtc();return;}
  var a=acct(),g=gw();
  if(a)lastAcct=a;
  if(!a){if(pf&&lastAcct){pfState="stale";render();return;}
@@ -3314,16 +3428,19 @@ function open(){showView("main");if(menu)menu.hidden=true;if(more)more.setAttrib
 if(l)l.addEventListener("click",function(e){e.preventDefault();open();});
 if(c)c.addEventListener("click",close);
 document.addEventListener("keydown",function(e){if(e.key!=="Escape")return;var sh=$("kw-sheet");if(sh&&!sh.hidden)closeSheet();else close();});
-function showView(v){["main","receive","send","settings"].forEach(function(x){var el=$("kw-view-"+x);if(el){el.hidden=x!==v;
+function showView(v){["main","assets","discover","utxo","insc","rune","abook","receive","send","settings"].forEach(function(x){var el=$("kw-view-"+x);if(el){el.hidden=x!==v;
  if(x===v){el.classList.remove("kwd-view-in");void el.offsetWidth;el.classList.add("kwd-view-in");}}});
- document.querySelectorAll(".kwd-bottom [data-kw-view]").forEach(function(b){b.classList.toggle("hot",b.getAttribute("data-kw-view")===v||(v!=="settings"&&b.getAttribute("data-kw-view")==="main"));});
+ document.querySelectorAll(".kwd-bottom [data-kw-view]").forEach(function(b){var bv=b.getAttribute("data-kw-view");b.classList.toggle("hot",bv===v||(bv==="assets"&&(v==="insc"||v==="rune"||v==="utxo"))||(bv==="settings"&&v==="abook")||(bv==="main"&&(v==="receive"||v==="send")));});
+ if(v==="discover")renderDiscover();
+ if(v==="utxo")renderUtxo();
+ if(v==="abook")renderAbook();
  if(d)d.scrollTop=0;
  if(v==="receive"&&typeof renderReceive==="function")renderReceive(acct());
  if(v==="send"&&typeof updateSendUi==="function"){updateSendUi();fetchFeeTiers();}
  var viewEl=$("kw-view-"+v);
  if(viewEl&&viewEl.querySelector){var foc=viewEl.querySelector(v==="send"?"#kw-send-dest":"button");
   if(foc&&foc.focus)setTimeout(function(){try{foc.focus({preventScroll:true});}catch(e){foc.focus();}},40);}}
-function setTab(t){tab=t;showView("main");render();}
+function setTab(t){tab=t;showView(t==="activity"?"main":"assets");render();}
 function kwdToast(m){var t=document.getElementById("kw-toast");if(!t)return;
  t.textContent=m;t.hidden=false;clearTimeout(kwdToast._t);
  kwdToast._t=setTimeout(function(){t.hidden=true;},2400);}
@@ -3337,8 +3454,21 @@ function sheetOption(title,sub,sel,disabled,fn){var b=document.createElement("bu
 function openSheet(kind){var sh=$("kw-sheet"),title=$("kw-sheet-title"),box=$("kw-sheet-options");
  if(!sh||!title||!box)return;box.textContent="";var a=acct();
  if(kind==="network"){title.textContent="Select Network";
-  box.appendChild(sheetOption("KAT Testnet","kat:testnet · tkat1… · testnet coins have NO value",true,false,closeSheet));
-  box.appendChild(sheetOption("KAT Mainnet","NO-GO — mainnet not live, Phase 2 gate + outside audit pending",false,true,null));}
+  ["kat","btct","fractalT","btc","fractal","katmain"].forEach(function(id){var N=NETS[id];
+   var sub=id==="kat"?"kat:testnet · tkat1p… · LIVE · testnet coins have NO value"
+    :id==="btct"?"Bitcoin testnet4 · tb1p… · LIVE · provider mempool.space testnet4 Esplora · testnet coins have NO value"
+    :N.note;
+   box.appendChild(sheetOption((N.icon?N.icon+" ":"")+N.name,sub,netId===id,!N.live,N.live?function(){setNetwork(id);}:null));});}
+ else if(kind==="more"){title.textContent="More";
+  box.appendChild(sheetOption("💧 Faucet","Claim 10 test KAT (KAT Testnet, Receive view)",false,false,function(){closeSheet();showView("receive");}));
+  box.appendChild(sheetOption("▤ UTXO Manager","Every UTXO, protected vs spendable",false,false,function(){closeSheet();showView("utxo");}));
+  box.appendChild(sheetOption("🧾 Paper Wallet","Offline paper wallet generator (opens paper-wallet.html)",false,false,function(){closeSheet();close();window.open("paper-wallet.html","_blank");}));
+  box.appendChild(sheetOption("🌐 .kat Domains","Claim / manage / publish .kat domain websites",false,false,function(){closeSheet();close();location.hash="#domains";}));
+  box.appendChild(sheetOption("⚙ Settings","Lock, auto-lock, address book, about",false,false,function(){closeSheet();showView("settings");}));}
+ else if(kind==="abook"){title.textContent="Address Book";
+  var bk=abookLoad();
+  if(!bk.length)box.appendChild(sheetOption("No saved contacts","Add one in Settings → Address Book",false,true,null));
+  bk.forEach(function(en){box.appendChild(sheetOption(en.name,en.address,false,false,function(){closeSheet();var de=$("kw-send-dest");if(de){de.value=en.address;sendDest=destCheck(en.address);resolveDest(true);updateSendUi();kwdToast("Recipient set from Address Book");}}));});}
  else if(kind==="account"){title.textContent="Select Account";
   box.appendChild(sheetOption("HD Wallet #1 · Account 1",a?a.slice(0,12)+"…"+a.slice(-6)+" · Taproot":"Not connected · connect or create a wallet",true,false,closeSheet));
   box.appendChild(sheetOption("Wallet settings","Lock, auto-lock, refresh, disconnect",false,false,function(){closeSheet();showView("settings");}));
@@ -3357,10 +3487,10 @@ document.querySelectorAll("[data-kw-info]").forEach(function(b){b.addEventListen
 document.querySelectorAll("[data-kw-goto-tab]").forEach(function(b){b.addEventListener("click",function(){var x=$("kw-protected");if(x)x.hidden=true;setTab(b.getAttribute("data-kw-goto-tab"));});});
 var po=$("kw-protected-open");if(po)po.addEventListener("click",function(){var x=$("kw-protected");if(x){x.hidden=!x.hidden;if(!x.hidden&&x.scrollIntoView)x.scrollIntoView({block:"nearest"});}});
 var ah=$("kw-act-history");if(ah)ah.addEventListener("click",function(){setTab("activity");});
-var am=$("kw-act-more");if(am)am.addEventListener("click",function(){showView("settings");});
-var ne=$("kw-nav-explore");if(ne)ne.addEventListener("click",function(){close();var t=document.querySelector('[data-nav="explorer"]')||document.getElementById("tab-explorer");if(t)t.click();else location.hash="#explorer";});
+var am=$("kw-act-more");if(am)am.addEventListener("click",function(){openSheet("more");});
+/* kw-nav-explore is the Discover bottom-nav button now — handled by data-kw-view. */
 var rb=$("kw-drawer-receive-btn"),sb=$("kw-drawer-send-btn"),rf=$("kw-drawer-refresh"),dc=$("kw-drawer-disconnect");
-if(rb)rb.addEventListener("click",function(){showView("receive");render();renderReceive(acct());});
+if(rb)rb.addEventListener("click",function(){showView("receive");render();renderReceive(netAcct());});
 if(sb)sb.addEventListener("click",function(){showView("send");updateSendUi();
  if(wmode()==="desktop"){var st=$("kw-send-status");if(st){st.textContent="Desktop-connected here is address/portfolio only — Send in the desktop wallet app (same address).";st.className="kwd-msg warn";}}});
 if(rf)rf.addEventListener("click",refresh);
@@ -3370,11 +3500,12 @@ if(eyeB)eyeB.addEventListener("click",function(){if(window.__katWallet&&window._
 if(lockB)lockB.addEventListener("click",function(){if(window.__katWallet&&window.__katWallet.lockNow)window.__katWallet.lockNow("manual");render();});
 if(lmS)lmS.addEventListener("change",function(){if(window.__katWallet&&window.__katWallet.setLockMins)window.__katWallet.setLockMins(lmS.value);});
 if(dc)dc.addEventListener("click",function(){if(pfTimer){clearInterval(pfTimer);pfTimer=null;}pf=null;pfStatus=null;lastAcct=null;pfState="idle";close();if(window.__katWallet&&window.__katWallet.disconnect)window.__katWallet.disconnect();});
-document.querySelectorAll("[data-kw-copy2]").forEach(function(b){b.addEventListener("click",async function(){try{await navigator.clipboard.writeText(acct()||"");b.textContent="Copied";kwdToast("Address copied");setTimeout(function(){b.textContent="Copy address";},1600);}catch(e){b.textContent="Copy failed";kwdToast("Copy failed — select the address");}});});
+document.querySelectorAll("[data-kw-copy2]").forEach(function(b){b.addEventListener("click",async function(){try{await navigator.clipboard.writeText(netAcct()||"");b.textContent="Copied";kwdToast("Address copied");setTimeout(function(){b.textContent="Copy address";},1600);}catch(e){b.textContent="Copy failed";kwdToast("Copy failed — select the address");}});});
 var cp=$("kw-drawer-copy");
-if(cp)cp.addEventListener("click",async function(){try{await navigator.clipboard.writeText(acct()||"");cp.textContent="✓";kwdToast("Address copied");setTimeout(function(){cp.textContent="⧉";},1600);}catch(e){cp.textContent="Copy failed — select address above";kwdToast("Copy failed — select the address");}});
+if(cp)cp.addEventListener("click",async function(){try{await navigator.clipboard.writeText(netAcct()||"");cp.textContent="✓";kwdToast("Address copied");setTimeout(function(){cp.textContent="⧉";},1600);}catch(e){cp.textContent="Copy failed — select address above";kwdToast("Copy failed — select the address");}});
 var fc=$("kw-drawer-faucet");
 if(fc)fc.addEventListener("click",async function(){var out=$("kw-drawer-faucet-out"),a=acct(),g=gw();
+ if(netId!=="kat"){if(out)out.textContent="Faucet is KAT Testnet only — switch network to KAT Testnet to claim.";return;}
  if(!a||!g){out.textContent="FAUCET OFFLINE — connect wallet + gateway first.";return;}
  out.textContent="Claiming…";var prevSat=pf&&typeof pf.balanceSat==="number"?pf.balanceSat:null;
  try{var r=await fetch(g+"/api/faucet/claim",{method:"POST",headers:{"Content-Type":"application/json"},credentials:"omit",referrerPolicy:"no-referrer",body:JSON.stringify({address:a})});
@@ -3438,6 +3569,7 @@ function bech32mOk(a){
   while(bits>=8){bits-=8;bytes.push((acc>>bits)&255);}});
  return bytes.length===32;}
 function destCheck(raw){
+ if(netId==="btct")return btcDestCheck(raw);
  var input=String(raw||"").trim(),a=acct();
  if(!input)return{input:input,address:"",name:null,state:"empty",msg:"",warn:false};
  var low=input.toLowerCase();
@@ -3480,7 +3612,7 @@ function feeBaseRate(){
  if(sendFee.id==="slow")return t.economy||1;
  if(sendFee.id==="fast")return t.fast||5;
  return t.normal||2;}
-function feeEta(id){return id==="slow"?"~3 blocks · ~7.5 min est.":id==="fast"?"~1 block · ~2.5 min est.":id==="custom"?"ETA depends on rate":"~2 blocks · ~5 min est.";}
+function feeEta(id){if(netId==="btct")return id==="slow"?"~3 blocks · ~30 min est.":id==="fast"?"~1 block · ~10 min est.":id==="custom"?"ETA depends on rate":"~2 blocks · ~20 min est.";return id==="slow"?"~3 blocks · ~7.5 min est.":id==="fast"?"~1 block · ~2.5 min est.":id==="custom"?"ETA depends on rate":"~2 blocks · ~5 min est.";}
 function effectiveRate(){
  var base=feeBaseRate();
  if(sendFee.mempool){var c=katCongestionRate(sendFee.mempool,base);
@@ -3531,8 +3663,10 @@ function renderFeeTiles(previewFee){
  var eff=effectiveRate();
  note.textContent=(sendFee.tiersLive?"Live mempool tiers (gateway estimate, not a guarantee). ":"Live tiers UNKNOWN — defaults Slow 1 / Avg 2 / Fast 5 sat/vB shown as estimates. ")
   +"Selected "+eff.base+" sat/vB"+(eff.raised?" → congestion floor raises actual to "+eff.rate+" sat/vB before Review. "+eff.note:"")
-  +" · "+feeEta(sendFee.id)+". Block target ~150s; confirmation time is never guaranteed.";}
+  +" · "+feeEta(sendFee.id)+". Block target ~150s; confirmation time is never guaranteed.";
+ if(netId==="btct")note.textContent=(sendFee.tiersLive?"Live fee estimates from mempool.space testnet4 Esplora (not a guarantee). ":"Live tiers UNKNOWN — defaults Slow 1 / Avg 2 / Fast 5 sat/vB shown as estimates. ")+"Selected "+eff.base+" sat/vB · "+feeEta(sendFee.id)+". Block target ~10 min; confirmation time is never guaranteed.";}
 function updateSendUi(){
+ if(netId==="btct")return btcUpdateSendUi();
  var destEl=$("kw-send-dest");if(!destEl)return null;
  var raw=destEl.value.trim();
  if(sendDest.input!==raw&&sendDest.state!=="resolving")sendDest=destCheck(raw);
@@ -3553,6 +3687,7 @@ function updateSendUi(){
   :"Available "+kat(spendable)+" (spendable only; protected inscription/rune/domain UTXOs excluded)"
    +(pf&&pf.utxosTruncated?" · UTXO list truncated — MAX uses listed UTXOs only ("+kat(poolSat)+")":"")
    +" · Total balance "+kat(pf.balanceSat||0)+" is NOT all spendable.";
+ var un2=$("kw-send-unavail");if(un2)un2.textContent="Unavailable "+(pf&&pf.address===acct()?kat(Math.max(0,(pf.balanceSat||0)-(pf.spendableSat||0))):"UNKNOWN")+" — protected inscription/rune/domain UTXOs are never spent as plain KAT. Tap Unlock on the balance card to explain / manage them.";
  var amt=amountCheck(),amsg=$("kw-send-amount-msg"),amtEl=$("kw-send-amount");
  var eff=effectiveRate(),preview=null,previewFee=null,amtErr=amt.state==="invalid"?amt.msg:"";
  if(amt.state==="valid"){
@@ -3590,6 +3725,7 @@ function updateSendUi(){
  if(nr)nr.textContent=reason||"Ready — Next opens Review. Nothing is signed yet.";
  return{dest:sendDest,amount:amt,amountErr:amtErr,preview:preview,previewFee:previewFee,eff:eff,reason:reason,spendable:spendable,poolSat:poolSat};}
 async function fetchFeeTiers(){
+ if(netId==="btct"){await fetchBtcFees();return;}
  try{var r=await getJson(gw()+"/api/mempool");
   if(r.status===200&&r.data&&r.data.ok!==false){
    sendFee.mempool=r.data;
@@ -3599,6 +3735,7 @@ async function fetchFeeTiers(){
   }}catch(e){}
  updateSendUi();}
 function applyMax(announce){
+ if(netId==="btct"){btcApplyMax();return;}
  var eff=effectiveRate(),mx=computeMax(eff.rate),amsg=$("kw-send-amount-msg");
  if(!mx){sendMaxMode=false;
   if(amsg){amsg.textContent="MAX unavailable — no listed spendable UTXO can cover amount + fee at "+eff.rate+" sat/vB after excluding protected/too-deep UTXOs. Refresh portfolio or lower the fee.";
@@ -3673,7 +3810,7 @@ function renderReceive(a){
   box.appendChild(cv);return;}catch(e){}}
  box.textContent="QR unavailable in this browser — copy the address below. "+a;}
 async function copyAddrText(){
- var a=acct();if(!a){kwdToast("Connect a wallet first");return false;}
+ var a=netAcct();if(!a){kwdToast("Connect a wallet first");return false;}
  try{await navigator.clipboard.writeText(a);kwdToast("Address copied");return true;}
  catch(e){kwdToast("Copy failed — select the address");return false;}}
 function stopScan(){
@@ -3698,7 +3835,7 @@ async function startScan(){
    try{var codes=await detector.detect(v);
     if(codes&&codes.length){
      var raw=String(codes[0].rawValue||"");
-     var m=raw.match(/tkat1p[ac-hj-np-z02-9]{58}/i)||raw.match(/[a-z0-9][a-z0-9-]*\\.kat/i);
+     var m=raw.match(/tkat1p[ac-hj-np-z02-9]{58}/i)||raw.match(/tb1p[ac-hj-np-z02-9]{58}/i)||raw.match(/[a-z0-9][a-z0-9-]*\\.kat/i);
      stopScan();
      if(m){$("kw-send-dest").value=m[0].toLowerCase();sendDest=destCheck(m[0]);
       await resolveDest(true);kwdToast("Recipient scanned");}
@@ -3757,8 +3894,8 @@ function bindSendMechanics(){
   updateSendUi();if(dest&&dest.focus)dest.focus();});}
  var share=$("kw-receive-share");
  if(share&&!share.__kwBound){share.__kwBound=1;share.addEventListener("click",async function(){
-  var a=acct();if(!a){kwdToast("Connect a wallet first");return;}
-  var text="My KAT Testnet address (testnet, no value): "+a;
+  var a=netAcct();if(!a){kwdToast("Connect a wallet first");return;}
+  var text="My "+curNet().name+" address (testnet, no value): "+a;
   if(navigator.share){try{await navigator.share({title:"Receive KAT Testnet",text:text});
    kwdToast("Receive address shared");return;}catch(e){if(e&&e.name==="AbortError")return;}}
   if(await copyAddrText())kwdToast("Share unavailable — address copied");});}
@@ -3773,7 +3910,9 @@ function bindSendMechanics(){
   catch(e){kwdToast("Copy failed — select the txid");}});}
  var viewEx=$("kw-send-view-explorer");
  if(viewEx&&!viewEx.__kwBound){viewEx.__kwBound=1;viewEx.addEventListener("click",function(){
-  if(!lastSendTx)return;close();location.hash="#explorer";
+  if(!lastSendTx)return;
+  if(lastSendTx.net==="btct"){window.open(NETS.btct.explorer+"/tx/"+lastSendTx.txid,"_blank");return;}
+  close();location.hash="#explorer";
   setTimeout(function(){var f=document.querySelector('form[data-lookup="Explorer"]');
    if(f){var inp=f.querySelector("input");if(inp)inp.value=lastSendTx.txid;
     if(f.requestSubmit)f.requestSubmit();
@@ -3791,6 +3930,7 @@ var prep=$("kw-send-prepare"),conf=$("kw-send-confirm");
 bindSendMechanics();
 if(prep)prep.addEventListener("click",async function(){
  if(sendBusy)return;
+ if(netId==="btct"){await btcPrepare();return;}
  var rev=$("kw-send-review"),status=$("kw-send-status");
  sendBusy=true;updateSendUi();
  try{
@@ -3826,6 +3966,7 @@ if(prep)prep.addEventListener("click",async function(){
    "Inputs: "+pendingPacket.inputs.length+" spendable UTXO(s) · protected excluded "+sendMeta.protectedCount+" ("+sendMeta.protectedSat+" sat, never spent) · depth "+sendMeta.depth+"/20"+
    (sendMeta.selfSend?"\\n⚠ SELF-SEND: recipient is your own address; network fee still applies.":"")+
    "\\n"+(wmode()==="web"?"Confirm signs in this page with your unlocked web wallet.":"Confirm asks the extension to approve/sign.");
+  fillReview(sendMeta,pendingPacket);
   sendStage="review";
   $("kw-send-review-box").hidden=false;
   $("kw-send-success").hidden=true;
@@ -3840,6 +3981,7 @@ if(prep)prep.addEventListener("click",async function(){
 });
 if(conf)conf.addEventListener("click",async function(){
  if(sendBusy)return;
+ if(sendMeta&&sendMeta.net==="btct"){await btcConfirm();return;}
  var rev=$("kw-send-review"),status=$("kw-send-status");
  if(!pendingPacket||!sendMeta){if(status)status.textContent="Review the send first — no packet to sign.";return;}
  if(Date.now()>pendingPacket.expiresAt){
@@ -3873,6 +4015,7 @@ if(conf)conf.addEventListener("click",async function(){
    pendingPacket=null;sendMeta=null;sendStage="uncertain";
    $("kw-send-review-box").hidden=true;
    var sucU=$("kw-send-success");sucU.hidden=false;
+   var uTt=$("kw-send-success-title");if(uTt)uTt.textContent="Broadcast UNCERTAIN";var uHh=$("kw-send-halo");if(uHh)uHh.textContent="⚠";
    $("kw-send-success-text").textContent="⚠ Broadcast UNCERTAIN — the gateway connection failed after signing, so this tx may or may not be in the mempool. Do NOT send again. Check History/explorer for txid "+signed.txid+" first. Amount "+kat(meta.amountSat)+" to "+(meta.name?meta.name+" → ":"")+meta.to+".";
    if(status){status.textContent="Uncertain broadcast — duplicate-send guard locked this packet. Verify txid before any retry.";
     status.className="kwd-msg warn";}
@@ -3886,6 +4029,7 @@ if(conf)conf.addEventListener("click",async function(){
     pendingPacket=null;sendMeta=null;sendStage="uncertain";
     $("kw-send-review-box").hidden=true;
     var sucU2=$("kw-send-success");sucU2.hidden=false;
+    var u2Tt=$("kw-send-success-title");if(u2Tt)u2Tt.textContent="Broadcast UNCERTAIN";var u2Hh=$("kw-send-halo");if(u2Hh)u2Hh.textContent="⚠";
     $("kw-send-success-text").textContent="⚠ Broadcast UNCERTAIN — gateway answered HTTP "+r.status+" after signing; the tx may already be relayed. Do NOT send again. Check History/explorer for txid "+signed.txid+" first.";
     if(status){status.textContent="Uncertain broadcast — verify txid before any retry.";status.className="kwd-msg warn";}
     sendBusy=false;conf.disabled=false;if(editB)editB.disabled=false;refresh();pollRefresh();return;
@@ -3898,6 +4042,7 @@ if(conf)conf.addEventListener("click",async function(){
   pendingPacket=null;sendMeta=null;sendStage="pending";
   $("kw-send-review-box").hidden=true;
   var suc=$("kw-send-success");suc.hidden=false;
+  var sTt=$("kw-send-success-title");if(sTt)sTt.textContent="Transaction Sent";var sHh=$("kw-send-halo");if(sHh)sHh.textContent="✓";
   $("kw-send-success-text").textContent="◷ Pending — broadcast to mempool, NOT confirmed yet. Amount "+kat(meta.amountSat)+" to "+(meta.name?meta.name+" → ":"")+meta.to+" · network fee "+meta.feeSat+" sat · txid "+lastSendTx.txid+". It confirms when mined; History shows Pending until the indexer reads it back.";
   if(status){status.textContent="Pending confirmation — do not resend.";status.className="kwd-msg ok";}
   kwdToast("Send pending — mempool");
@@ -4050,7 +4195,482 @@ if(rsc)rsc.addEventListener("click",async function(){
   pendingRunePacket=null;rsc.hidden=true;refresh();pollRefresh();
  }catch(e){rev.textContent=String(e&&e.message||e);}
  rsc.disabled=false;});
-window.__katDrawer={open:open,close:close,showView:showView,setTab:setTab,openSheet:openSheet,closeSheet:closeSheet,toast:kwdToast,isOpen:function(){return !!d&&!d.hidden;},render:render,refresh:refresh,portfolio:function(){return pf;},state:function(){return pfState;},autoRefreshMs:15000,autoRefreshing:function(){return !!pfTimer;},forgeFeeRecipient:FORGE_FEE_ADDR,fillRuneSelect:fillRuneSelect,runeSendHex:runeSendHex,parseRuneAmount:parseRuneAmount,pendingRunePacket:function(){return pendingRunePacket;},coinSelect:{select:katSelectCoins,protected:katUtxoProtected,depth:katUtxoDepth,fanout:katPlanFanout,congestion:katCongestionRate},sendProof:function(){return lastSendProof;},sendMechanics:{validate:updateSendUi,checkDest:destCheck,bech32mOk:bech32mOk,computeMax:computeMax,effectiveRate:effectiveRate,feeState:function(){return sendFee;},destState:function(){return sendDest;},stage:function(){return sendStage;},lastTx:function(){return lastSendTx;},resolveDest:resolveDest,fetchFeeTiers:fetchFeeTiers}};})();`;
+/* ==== 2026-12-26 wallet rebuild: networks, home, discover, utxo, details ==== */
+var NETS={
+ kat:{id:"kat",name:"KAT Testnet",unit:"KAT",icon:"✦",live:true},
+ btct:{id:"btct",name:"Bitcoin Testnet",unit:"tBTC",icon:"₿",live:true,api:"https://mempool.space/testnet4/api",explorer:"https://mempool.space/testnet4",provider:"mempool.space testnet4 Esplora (keyless, CORS *)"},
+ fractalT:{id:"fractalT",name:"Fractal Bitcoin Testnet",unit:"FB",icon:"F",live:false,note:"NOT CONFIGURED — no keyless address API: mempool-testnet.fractalbitcoin.io answers height/fees but has NO address index (address lookups disabled), and the vendor open API needs an API key. Not faked live."},
+ btc:{id:"btc",name:"Bitcoin",unit:"BTC",icon:"₿",live:false,note:"NOT LIVE — PRE-AUDIT. Real-funds signing stays off under the standing pre-audit NO-GO."},
+ fractal:{id:"fractal",name:"Fractal Bitcoin",unit:"FB",icon:"F",live:false,note:"NOT LIVE — PRE-AUDIT. Real-funds signing stays off under the standing pre-audit NO-GO."},
+ katmain:{id:"katmain",name:"KAT Mainnet",unit:"KAT",icon:"✦",live:false,note:"NOT LIVE — Phase 2 gate + outside audit pending (NO-GO)."}};
+var netId="kat";try{var _nn=localStorage.getItem("kat_wallet_network");if(_nn&&NETS[_nn]&&NETS[_nn].live)netId=_nn;}catch(e){}
+var bpf=null,bpfState="idle",bpfBusy=false,bpfAt=0;
+function curNet(){return NETS[netId];}
+function netAcct(){if(netId==="btct"){try{return window.__katWallet&&window.__katWallet.btcAccount?window.__katWallet.btcAccount():null;}catch(e){return null;}}return acct();}
+function activePf(){return netId==="btct"?bpf:pf;}
+function unit(){return curNet().unit;}
+function unitKat(sat){return (sat/1e8).toFixed(8)+" "+unit();}
+function setNetwork(id){if(!NETS[id]||!NETS[id].live||id===netId){closeSheet();return;}
+ netId=id;try{localStorage.setItem("kat_wallet_network",id);}catch(e){}
+ pendingPacket=null;pendingRunePacket=null;sendMeta=null;sendStage="edit";sendMaxMode=false;
+ var de=$("kw-send-dest"),ae=$("kw-send-amount");if(de)de.value="";if(ae)ae.value="";
+ var rb2=$("kw-send-review-box");if(rb2)rb2.hidden=true;var su=$("kw-send-success");if(su)su.hidden=true;
+ closeSheet();renderNetChrome();
+ kwdToast("Switched to "+NETS[id].name+" — send draft cleared (nothing was signed)");
+ refresh();showView("main");}
+function renderNetChrome(){var N=curNet();
+ document.querySelectorAll("[data-kw-sheet=\\"network\\"]").forEach(function(b){var t=b.lastChild;if(t&&t.nodeType===3)t.textContent=" "+N.name+" ▾";});
+ var st=$("kw-send-title");if(st)st.textContent="Send "+N.unit;
+ var ss=$("kw-send-sub");if(ss)ss.textContent=N.name+" · Account 1 · testnet, NO value";
+ var al=$("kw-send-amount-label");if(al)al.textContent="Amount ("+N.unit+")";
+ var rt=$("kw-receive-title");if(rt)rt.textContent="Receive "+N.unit;
+ var rs=$("kw-receive-sub");if(rs)rs.textContent="Account 1 · "+N.name+(netId==="btct"?" · Taproot tb1p":" · Taproot tkat1p");
+ var seg=$("kw-send-seg");if(seg)seg.style.display=netId==="btct"?"none":"";
+ var at=$("kw-addrtype-btn");if(at){var a=netAcct();at.textContent="Taproot · "+(a?a.slice(0,10)+"…"+a.slice(-4):(netId==="btct"?"tb1p…":"tkat1p…"))+" ▾";}}
+async function refreshBtc(){var a=netAcct();
+ if(!a){bpfState="idle";renderBtc();return;}
+ if(bpfBusy)return;bpfBusy=true;
+ try{var api=NETS.btct.api;
+  var rs=await Promise.all([getJson(api+"/address/"+a),getJson(api+"/address/"+a+"/utxo"),getJson(api+"/blocks/tip/height"),getJson(api+"/address/"+a+"/txs")]);
+  var ad=rs[0].data,ux=rs[1].data,tip=typeof rs[2].data==="number"?rs[2].data:null,txs=Array.isArray(rs[3].data)?rs[3].data:[];
+  if(!ad||!ad.chain_stats)throw new Error("esplora bad address payload");
+  var bal=(ad.chain_stats.funded_txo_sum-ad.chain_stats.spent_txo_sum)+((ad.mempool_stats?ad.mempool_stats.funded_txo_sum-ad.mempool_stats.spent_txo_sum:0));
+  var utxos=arr(ux).map(function(u){var conf=u.status&&u.status.confirmed;return{txid:u.txid,vout:u.vout,valueSat:u.value,confirmations:conf&&tip&&u.status.block_height?Math.max(1,tip-u.status.block_height+1):0,spendable:!!conf,protected:false};});
+  var spend=utxos.filter(function(u){return u.spendable;}).reduce(function(x,u){return x+u.valueSat;},0);
+  var act=txs.map(function(tx){var rec=0,sent=0;
+   arr(tx.vout).forEach(function(o){if(o.scriptpubkey_address===a)rec+=o.value;});
+   arr(tx.vin).forEach(function(v){if(v.prevout&&v.prevout.scriptpubkey_address===a)sent+=v.prevout.value;});
+   return{type:sent>rec?"transfer-out":"transfer",deltaSat:rec-sent,receivedSat:rec,sentSat:sent,feeSat:typeof tx.fee==="number"?tx.fee:null,txid:tx.txid,height:tx.status&&tx.status.block_height?tx.status.block_height:null,confirmations:tx.status&&tx.status.confirmed&&tip&&tx.status.block_height?Math.max(1,tip-tx.status.block_height+1):0,timestamp:tx.status&&tx.status.block_time?tx.status.block_time:null,counterparty:null};});
+  bpf={address:a,balanceSat:bal,balanceKat:bal/1e8,spendableSat:spend,utxoCount:utxos.length,utxos:utxos,protectedUtxoCount:0,inscriptions:[],inscriptionCount:0,runeBalances:[],etchedRunes:[],activity:act,tip:tip};
+  bpfState="live";bpfAt=Date.now();
+ }catch(e){bpfState="offline";}
+ bpfBusy=false;renderBtc();if(typeof updateSendUi==="function")updateSendUi();}
+function renderBtc(){if(d)d.classList.toggle("kat-hide-bal",hideBalD());
+ var eye=$("kw-drawer-eye");if(eye)eye.textContent=hideBalD()?"🙈":"👁";
+ var a=netAcct(),m=wmode();
+ if(pill)pill.textContent=a?(a+" · "+(m==="web"?"WEB WALLET":m==="desktop"?"DESKTOP":"EXTENSION")+" · Bitcoin Testnet"):"Not connected · Bitcoin Testnet · tb1p…";
+ var bal=$("kw-drawer-balance"),sub=$("kw-drawer-sub"),sum=$("kw-drawer-summary"),addr=$("kw-drawer-addr");
+ if(addr)addr.textContent=a||"Connect first.";if(typeof renderReceive==="function")renderReceive(a);
+ var av=$("kw-avail"),un=$("kw-unavail"),ub=$("kw-utxo-badge");
+ if(!a){if(bal)bal.textContent="UNKNOWN";if(body)body.textContent="UNKNOWN — connect the built-in web wallet (Bitcoin Testnet here is web-wallet only).";if(av)av.textContent="UNKNOWN";if(un)un.textContent="UNKNOWN";renderHome();renderUtxo();return;}
+ if(bpf&&bpf.address===a){
+  if(bal)bal.textContent=bpf.balanceKat.toFixed(8)+" tBTC";
+  if(sum)sum.textContent="tBTC "+bpf.balanceKat.toFixed(8)+" · Inscriptions UNKNOWN — NOT INDEXED on Bitcoin Testnet · Runes UNKNOWN — NOT INDEXED";
+  if(sub)sub.textContent="Spendable "+unitKat(bpf.spendableSat);
+ }else{if(bal)bal.textContent="UNKNOWN";if(sum)sum.textContent="tBTC UNKNOWN — loading from mempool.space testnet4 Esplora…";if(sub)sub.textContent=bpfState==="offline"?"UNKNOWN — Esplora unreachable. Nothing invented.":"Loading live Bitcoin Testnet portfolio…";}
+ if(av)av.textContent=bpf&&bpf.address===a?unitKat(bpf.spendableSat):"UNKNOWN";
+ if(un)un.textContent=bpf&&bpf.address===a?unitKat(Math.max(0,bpf.balanceSat-bpf.spendableSat))+" (unconfirmed)":"UNKNOWN";
+ if(ub)ub.textContent=bpf&&bpf.address===a?String(bpf.utxoCount):"?";
+ var fc2=$("kw-drawer-faucet");if(fc2)fc2.textContent="Faucet — KAT Testnet only";
+ if(!body)return;
+ if(!bpf||bpf.address!==a){body.textContent=bpfState==="offline"?"UNKNOWN — mempool.space testnet4 Esplora unreachable. Balance, UTXOs and history are UNKNOWN until it answers. Nothing invented.":"UNKNOWN — portfolio loading from Esplora. Nothing invented.";renderHome();renderUtxo();return;}
+ body.style.whiteSpace="normal";body.textContent="";
+ if(tab==="assets"){body.style.whiteSpace="pre-wrap";body.textContent="Bitcoin Testnet balance: "+bpf.balanceKat.toFixed(8)+" tBTC\\nSpendable now (confirmed UTXOs): "+unitKat(bpf.spendableSat)+"\\nUnconfirmed: "+unitKat(Math.max(0,bpf.balanceSat-bpf.spendableSat))+"\\nUTXOs: "+bpf.utxoCount+" (see UTXO view)\\nInscriptions: UNKNOWN — Ordinals NOT INDEXED for Bitcoin Testnet in this wallet\\nRunes: UNKNOWN — NOT INDEXED for Bitcoin Testnet in this wallet\\nProvider: mempool.space testnet4 Esplora (keyless) · tip height "+(bpf.tip!==null&&bpf.tip!==undefined?bpf.tip:"UNKNOWN")+" · testnet coins have no value";}
+ else if(tab==="inscriptions"){body.textContent="UNKNOWN — Ordinals / inscriptions are NOT INDEXED for Bitcoin Testnet in this wallet. Nothing invented. Switch to KAT Testnet for KATORDINALS.";}
+ else if(tab==="runes"){body.textContent="UNKNOWN — Runes are NOT INDEXED for Bitcoin Testnet in this wallet. Nothing invented. Switch to KAT Testnet for KAT runes.";}
+ else if(tab==="domains"){body.textContent=".kat domains live on KAT Testnet only — switch network to KAT Testnet to see domains.";}
+ renderHome();renderUtxo();}
+function inscPostage(i){if(!i)return null;
+ if(typeof i.outputValue==="number")return i.outputValue;
+ if(typeof i.valueSat==="number")return i.valueSat;
+ var loc=i.location;var txid=null,vout=null;
+ if(typeof loc==="string"){var mm=/^([0-9a-f]{64}):(\\d+)/.exec(loc);if(mm){txid=mm[1];vout=Number(mm[2]);}}
+ else if(loc&&typeof loc==="object"){txid=loc.txid;vout=loc.vout;}
+ if(txid!==null&&vout!==null&&pf){var u=arr(pf.utxos).filter(function(x){return x.txid===txid&&x.vout===vout;})[0];if(u)return u.valueSat;}
+ return null;}
+function inscDate(i){var t=i.timestamp||i.createdAt||i.time||null;
+ if(t)return new Date(typeof t==="number"&&t<1e12?t*1000:t).toLocaleDateString();
+ if(i.height!==undefined&&i.height!==null)return "height "+i.height;
+ return "date UNKNOWN";}
+function drow(k,v){var r=document.createElement("div");r.className="kwd-drow";var a=document.createElement("span");a.textContent=k;var b=document.createElement("b");b.textContent=v;r.append(a,b);return r;}
+function openInscDetail(i){var box=$("kw-insc-detail");if(!box)return;box.textContent="";
+ var ct=i.contentType||"unknown type";var url=null;
+ if(typeof i.contentUrl==="string"&&/^\\/content\\/[0-9a-fA-F]{64}i\\d+$/.test(i.contentUrl))url=gw()+i.contentUrl;
+ else if(/^[0-9a-fA-F]{64}i\\d+$/.test(String(i.id||"")))url=gw()+"/content/"+String(i.id).toLowerCase();
+ var big=document.createElement("div");big.className="kwd-bigprev";
+ var pv=window.__katPreview&&url?window.__katPreview.node({ct:ct,url:url,preview:url.replace("/content/","/preview/"),name:"Inscription "+(i.number!==undefined?"#"+i.number:i.id)}):null;
+ var pvw=document.createElement("div");pvw.className="pv";if(pv)pvw.appendChild(pv);
+ var post=inscPostage(i);var badge=document.createElement("span");badge.className="kwd-sats";badge.textContent=post!==null?post+" sats":"postage UNKNOWN";
+ pvw.appendChild(badge);big.appendChild(pvw);box.appendChild(big);
+ var hd=document.createElement("p");hd.style.cssText="font-size:17px;margin:10px 0 2px";
+ var hdb=document.createElement("b");hdb.style.color="#f5c542";hdb.textContent=i.number!==undefined?"#"+i.number:"#UNKNOWN";
+ hd.appendChild(hdb);hd.appendChild(document.createTextNode("  "+inscDate(i)));box.appendChild(hd);
+ var send=document.createElement("button");send.type="button";send.className="btn hot";send.style.cssText="width:100%;min-height:52px";
+ send.textContent="➤ Send — open protected transfer flow";
+ send.addEventListener("click",function(){close();if(window.__katOpenInsc)window.__katOpenInsc(i);else location.hash="#inscriptions/detail/"+String(i.id||"").toLowerCase();});
+ box.appendChild(send);
+ var note=document.createElement("p");note.className="kwd-note";note.textContent="Sending an inscription uses its own protected transfer flow in the detail page — the UTXO is never spent as plain KAT from Send.";box.appendChild(note);
+ var tbl=document.createElement("div");tbl.className="kwd-dtable";
+ var idRow=document.createElement("div");idRow.className="kwd-drow";var idk=document.createElement("span");idk.textContent="id";
+ var idv=document.createElement("b");idv.textContent=truncA(String(i.id||"UNKNOWN"));
+ var cp=document.createElement("button");cp.type="button";cp.textContent="Copy";cp.addEventListener("click",async function(){try{await navigator.clipboard.writeText(String(i.id||""));kwdToast("Inscription id copied");}catch(e){kwdToast("Copy failed");}});
+ idv.appendChild(document.createTextNode(" "));idv.appendChild(cp);idRow.append(idk,idv);tbl.appendChild(idRow);
+ tbl.appendChild(drow("address",i.owner||i.address||(pf?pf.address:"UNKNOWN")));
+ tbl.appendChild(drow("Inscription Output Value",post!==null?String(post):"UNKNOWN"));
+ tbl.appendChild(drow("content length",i.size!==undefined?String(i.size):"UNKNOWN"));
+ tbl.appendChild(drow("content type",ct));
+ tbl.appendChild(drow("timestamp",i.timestamp?new Date(typeof i.timestamp==="number"&&i.timestamp<1e12?i.timestamp*1000:i.timestamp).toLocaleString():(i.height!==undefined?"height "+i.height:"UNKNOWN")));
+ tbl.appendChild(drow("genesis transaction",String(i.id||"").slice(0,64)||"UNKNOWN"));
+ box.appendChild(tbl);
+ var row=document.createElement("div");row.className="kwd-rowbtns";
+ var bPrev=document.createElement("button");bPrev.type="button";bPrev.className="btn hot";bPrev.textContent="[Preview]";
+ bPrev.addEventListener("click",function(){close();if(window.__katOpenInsc)window.__katOpenInsc(i);});
+ var bRaw=document.createElement("button");bRaw.type="button";bRaw.className="btn";bRaw.textContent="[Content / Raw]";
+ var pre=document.createElement("pre");pre.style.cssText="white-space:pre-wrap;word-break:break-all;font-size:11px";pre.hidden=true;
+ bRaw.addEventListener("click",async function(){if(!url){kwdToast("Content URL UNKNOWN");return;}
+  bRaw.textContent="Loading exact bytes…";
+  try{var r=await fetch(url,{credentials:"omit",referrerPolicy:"no-referrer"});var buf=await r.arrayBuffer();
+   pre.hidden=false;
+   if(/^text\\/|json|svg|xml/.test(ct))pre.textContent=new TextDecoder().decode(buf).slice(0,20000);
+   else pre.textContent="Exact bytes: "+buf.byteLength+" B · content type "+ct+" — binary content is shown in [Preview] / the portal detail, not dumped as text.";
+  }catch(e){pre.hidden=false;pre.textContent="UNKNOWN — content fetch failed ("+String(e&&e.message||e)+"). Nothing invented.";}
+  bRaw.textContent="[Content / Raw]";});
+ row.append(bPrev,bRaw);box.appendChild(row);box.appendChild(pre);
+ showView("insc");}
+function openRuneDetail(r,balObj){var box=$("kw-rune-detail");if(!box)return;
+ var renderDetail=function(rec){box.textContent="";
+  var ctr=document.createElement("div");ctr.style.cssText="text-align:center;padding-top:8px";
+  var lg=document.createElement("div");lg.style.cssText="width:76px;height:76px;border-radius:50%;overflow:hidden;background:#000;margin:0 auto;display:grid;place-items:center";
+  var ln=window.__katPreview?window.__katPreview.logoNode(rec,rname(rec),true):null;
+  if(ln){ln.style.width="100%";ln.style.height="100%";lg.appendChild(ln);}
+  else{var coin=document.createElement("span");coin.textContent=rec.symbol||"R";coin.style.cssText="font:900 30px system-ui;color:#f5c542";lg.appendChild(coin);}
+  ctr.appendChild(lg);
+  var nm=document.createElement("p");nm.style.cssText="font-weight:900;font-size:17px;margin:8px 0 0;overflow-wrap:anywhere";nm.textContent=rname(rec);ctr.appendChild(nm);
+  var bb=document.createElement("p");bb.style.cssText="font-size:26px;font-weight:900;margin:2px 0";bb.textContent=(balObj?(balObj.displayAmount!==undefined?balObj.displayAmount:balObj.amount):"0")+(rec.symbol?" "+rec.symbol:"");ctr.appendChild(bb);
+  box.appendChild(ctr);
+  var tbl=document.createElement("div");tbl.className="kwd-dtable";
+  tbl.appendChild(drow("runeid",rec.id||"UNKNOWN"));
+  tbl.appendChild(drow("mints",rec.mints!==undefined?String(rec.mints):"UNKNOWN"));
+  tbl.appendChild(drow("current supply",rec.supply!==undefined?String(rec.supply)+(rec.symbol?" "+rec.symbol:""):"UNKNOWN"));
+  tbl.appendChild(drow("premine",rec.premine!==undefined?String(rec.premine):"UNKNOWN"));
+  tbl.appendChild(drow("burned",rec.burned!==undefined?String(rec.burned):"UNKNOWN"));
+  tbl.appendChild(drow("divisibility",rec.divisibility!==undefined?String(rec.divisibility):"UNKNOWN"));
+  tbl.appendChild(drow("symbol",rec.symbol||"UNKNOWN"));
+  tbl.appendChild(drow("holders",rec.holders!==undefined?String(rec.holders):"UNKNOWN"));
+  tbl.appendChild(drow("transactions",rec.transactions!==undefined?String(rec.transactions):(rec.txCount!==undefined?String(rec.txCount):"UNKNOWN")));
+  tbl.appendChild(drow("etching",rec.etchingTxid||rec.txid||"UNKNOWN"));
+  tbl.appendChild(drow("parent",rec.parent||rec.parentInscriptionId||"UNKNOWN"));
+  box.appendChild(tbl);
+  var ex=document.createElement("button");ex.type="button";ex.className="btn";ex.style.cssText="width:100%;min-height:48px;margin-top:10px";ex.textContent="View in Explorer ›";
+  ex.addEventListener("click",function(){close();if(window.__katOpenRune)window.__katOpenRune(rec);else location.hash="#runes/detail/"+(rec.id||"");});
+  box.appendChild(ex);
+  var row=document.createElement("div");row.className="kwd-rowbtns";
+  var mb=mintable(rec);
+  var bMint=document.createElement("button");bMint.type="button";bMint.className="btn";
+  bMint.textContent=mb===true?"Mint":"Mint — not open";
+  bMint.disabled=mb!==true;
+  if(mb!==true){var why=document.createElement("p");why.className="kwd-note";why.textContent=mb===false?"Mint unavailable — this rune's mint is closed (terms ended).":"Mint availability UNKNOWN — gateway does not report open mint terms for this rune.";box.appendChild(why);}
+  bMint.addEventListener("click",function(){close();location.hash="#inscriptions";setTimeout(function(){var t=document.querySelector('[data-koview="forge"]');if(t)t.click();kwdToast("FORGE — mint "+rname(rec));},80);});
+  var bSend=document.createElement("button");bSend.type="button";bSend.className="btn hot";bSend.textContent="Send";
+  bSend.addEventListener("click",function(){showView("send");var x=$("kw-drawer-rune-send");if(x&&x.hidden){var rsb2=$("kw-drawer-rune-send-btn");if(rsb2)rsb2.click();}fillRuneSelect();var sel=$("kw-rune-send-rune");if(sel)sel.value=rec.id;});
+  var bTrade=document.createElement("button");bTrade.type="button";bTrade.className="btn";bTrade.textContent="Trade";
+  bTrade.addEventListener("click",function(){close();if(window.__katOpenRune)window.__katOpenRune(rec);kwdToast("Marketplace — "+rname(rec));});
+  row.append(bMint,bSend,bTrade);box.appendChild(row);};
+ renderDetail(r);showView("rune");
+ if(!(r.supply!==undefined&&r.premine!==undefined&&r.mints!==undefined)){
+  getJson(gw()+"/rune/"+encodeURIComponent(r.id)).then(function(res){var rec=res&&res.data&&res.data.rune?res.data.rune:null;if(rec)renderDetail(Object.assign({},r,rec));}).catch(function(){});}}
+function dateLabel(t){if(!t)return null;var d=new Date(t),now=new Date();
+ var same=function(x,y){return x.getFullYear()===y.getFullYear()&&x.getMonth()===y.getMonth()&&x.getDate()===y.getDate();};
+ if(same(d,now))return "Today";var y=new Date(now);y.setDate(y.getDate()-1);
+ if(same(d,y))return "Yesterday";return d.toLocaleDateString();}
+function renderHome(){var chips=$("kw-home-chips"),hist=$("kw-home-history");if(!chips||!hist)return;
+ var p=activePf(),a=netAcct();
+ chips.textContent="";hist.textContent="";
+ if(!a){chips.textContent="";var n=document.createElement("span");n.className="kwd-note";n.textContent="UNKNOWN — connect a wallet.";chips.appendChild(n);
+  var n2=document.createElement("p");n2.className="kwd-note";n2.textContent="UNKNOWN — connect a wallet to see history.";hist.appendChild(n2);return;}
+ if(netId==="btct"){
+  var c1=document.createElement("button");c1.type="button";c1.className="kwd-chip";c1.textContent="₿ tBTC "+(p&&p.address===a?p.balanceKat.toFixed(8):"UNKNOWN");c1.addEventListener("click",function(){showView("utxo");});chips.appendChild(c1);
+  var c2=document.createElement("button");c2.type="button";c2.className="kwd-chip";c2.textContent="▤ UTXOs "+(p&&p.address===a?p.utxoCount:"UNKNOWN");c2.addEventListener("click",function(){showView("utxo");});chips.appendChild(c2);
+  var c3=document.createElement("span");c3.className="kwd-chip";c3.textContent="Ordinals UNKNOWN — NOT INDEXED";chips.appendChild(c3);
+  var c4=document.createElement("span");c4.className="kwd-chip";c4.textContent="Runes UNKNOWN — NOT INDEXED";chips.appendChild(c4);
+ }else{
+  var k1=document.createElement("button");k1.type="button";k1.className="kwd-chip";k1.textContent="▦ KATORDINALS "+(p&&p.address===a?p.inscriptionCount:"UNKNOWN");k1.addEventListener("click",function(){setTab("inscriptions");});chips.appendChild(k1);
+  if(p&&p.address===a){arr(p.runeBalances).slice(0,3).forEach(function(r){var chip=document.createElement("button");chip.type="button";chip.className="kwd-chip";
+   var ln=window.__katPreview?window.__katPreview.logoNode(r,rname(r),true):null;
+   if(ln&&ln.tagName==="IMG"){ln.style.width="26px";ln.style.height="26px";ln.style.borderRadius="50%";chip.appendChild(ln);}
+   chip.appendChild(document.createTextNode(rname(r)+" "+(r.displayAmount!==undefined?r.displayAmount:r.amount)));chip.addEventListener("click",function(){openRuneDetail(r,r);});chips.appendChild(chip);});}
+  var k3=document.createElement("button");k3.type="button";k3.className="kwd-chip";k3.textContent="🌐 Domains "+(pfDomains&&pfDomains.address===a?pfDomains.domains.length:"— tap to load");k3.addEventListener("click",function(){setTab("domains");});chips.appendChild(k3);
+ }
+ if(!p||p.address!==a){var hp=document.createElement("p");hp.className="kwd-note";hp.textContent="UNKNOWN — history loading / gateway unreachable. Nothing invented.";hist.appendChild(hp);return;}
+ var pend=pendingSends().filter(function(x){return x&&x.txid&&(x.net||"kat")===netId&&!arr(p.activity).some(function(y){return y.txid===x.txid;});});
+ var groups={},order=[];
+ function pushRow(label,x,pending){if(!groups[label]){groups[label]=[];order.push(label);}groups[label].push({x:x,pending:pending});}
+ pend.forEach(function(x){pushRow(dateLabel(x.time)||"Pending",x,true);});
+ arr(p.activity).forEach(function(x){var t=x.timestamp||x.time||x.blockTime||null;var lab=dateLabel(t?(typeof t==="number"&&t<1e12?t*1000:t):null)||(x.height!==undefined&&x.height!==null?"Height "+x.height:"UNKNOWN date");pushRow(lab,x,false);});
+ if(!order.length){var hn=document.createElement("p");hn.className="kwd-note";hn.textContent="No confirmed or pending activity yet.";hist.appendChild(hn);return;}
+ order.forEach(function(lab){var h=document.createElement("div");h.className="kwd-histgroup";h.textContent=lab;hist.appendChild(h);
+  groups[lab].forEach(function(en){var x=en.x;
+   var b=document.createElement("button");b.type="button";b.className="kwd-hist";
+   var delta=en.pending?-(x.amountSat||0):(typeof x.deltaSat==="number"?x.deltaSat:((x.receivedSat||0)-(x.sentSat||0)));
+   var dir=en.pending?"↑ Send":x.coinbase?"⛏ Coinbase":delta>0?"↓ Receive":delta<0?"↑ Send":"• Activity";
+   b.textContent=dir+" · "+unit();
+   var badge=document.createElement("span");badge.className="st"+(en.pending?"":(x.confirmations>0?" conf":""));
+   badge.textContent=en.pending?(x.status==="uncertain"?"Uncertain":"Pending"):(x.confirmations>0?"Confirmed":x.confirmations===0?"Pending":"UNKNOWN");
+   b.appendChild(badge);
+   var amt=document.createElement("span");amt.style.cssText="float:right;font-weight:900;margin-right:8px";
+   amt.textContent=(delta>=0?"+":"−")+(Math.abs(delta)/1e8).toFixed(8);b.appendChild(amt);
+   var cp=x.counterparty||x.from||x.to||x.recipient||x.sender||null;
+   var sm=document.createElement("small");
+   sm.textContent=(en.pending?"To "+(x.name?x.name+" → ":"")+(x.to||"UNKNOWN"):"counterparty "+(cp?truncA(String(cp)):"UNKNOWN"))+" · "+(x.txid?truncA(x.txid):"txid UNKNOWN");
+   b.appendChild(sm);
+   var det=document.createElement("small");det.hidden=true;det.textContent="txid "+(x.txid||"UNKNOWN")+" · status "+badge.textContent+" · fee "+(typeof x.feeSat==="number"?x.feeSat+" sat":"UNKNOWN");
+   b.appendChild(det);
+   b.addEventListener("click",function(){if(netId==="btct"&&x.txid){window.open(NETS.btct.explorer+"/tx/"+x.txid,"_blank");return;}det.hidden=!det.hidden;});
+   hist.appendChild(b);});});}
+function renderUtxo(){var box=$("kw-utxo-list");if(!box)return;var p=activePf(),a=netAcct();box.textContent="";
+ if(!a){var n0=document.createElement("p");n0.className="kwd-note";n0.textContent="UNKNOWN — connect a wallet.";box.appendChild(n0);return;}
+ if(!p||p.address!==a){var n1=document.createElement("p");n1.className="kwd-note";n1.textContent="UNKNOWN — UTXOs loading. Nothing invented.";box.appendChild(n1);return;}
+ var sum=document.createElement("p");sum.className="kwd-note";
+ sum.textContent=p.utxoCount+" UTXO(s) · spendable "+unitKat(p.spendableSat)+" · protected "+(p.protectedUtxoCount||0)+(netId==="btct"?" · Ordinals/Runes NOT INDEXED on Bitcoin Testnet — no UTXO is marked protected here":"");
+ box.appendChild(sum);
+ if(!arr(p.utxos).length){var n=document.createElement("p");n.className="kwd-note";n.textContent="No UTXOs listed by the "+(netId==="btct"?"Esplora provider":"gateway")+".";box.appendChild(n);return;}
+ arr(p.utxos).forEach(function(u){var row=document.createElement("div");row.className="kwd-utxo";
+  var left=document.createElement("span");left.textContent=truncA(u.txid)+":"+u.vout+" · "+(u.confirmations!==undefined?u.confirmations+" conf":"conf UNKNOWN");
+  var right=document.createElement("b");var prot=u.protected||(typeof katUtxoProtected==="function"&&netId==="kat"&&katUtxoProtected(u));
+  right.textContent=unitKat(u.valueSat)+" · "+(prot?"PROTECTED":u.spendable?"SPENDABLE":"UNCONFIRMED");
+  row.append(left,right);box.appendChild(row);});}
+var discBusy=false;
+async function renderDiscover(){if(discBusy)return;discBusy=true;
+ var set=function(id,v){var el=$(id);if(el)el.textContent=v;};
+ if(netId==="btct"){try{var rs=await Promise.all([getJson(NETS.btct.api+"/blocks/tip/height"),getJson(NETS.btct.api+"/mempool")]);
+   set("kw-stat-height",typeof rs[0].data==="number"?String(rs[0].data):"UNKNOWN");
+   set("kw-stat-mempool",rs[1].data&&typeof rs[1].data.count==="number"?String(rs[1].data.count):"UNKNOWN");
+  }catch(e){set("kw-stat-height","UNKNOWN");}
+  set("kw-stat-peers","— (Esplora)");set("kw-stat-insc","NOT INDEXED");set("kw-stat-runes","NOT INDEXED");set("kw-stat-domains","KAT only");discBusy=false;return;}
+ try{var g=gw();var rs2=await Promise.all([getJson(g+"/status"),getJson(g+"/runes?limit=1"),getJson(g+"/domains?limit=1")]);
+  var st=rs2[0].data||{};
+  set("kw-stat-height",st.height!==undefined?String(st.height):"UNKNOWN");
+  set("kw-stat-peers",st.peers!==undefined?String(st.peers):"UNKNOWN");
+  set("kw-stat-mempool",st.mempool!==undefined?String(st.mempool):(st.mempoolCount!==undefined?String(st.mempoolCount):"UNKNOWN"));
+  set("kw-stat-insc",st.inscriptions!==undefined?String(st.inscriptions):(st.inscriptionCount!==undefined?String(st.inscriptionCount):"UNKNOWN"));
+  var rc=rs2[1].data&&(rs2[1].data.total!==undefined?rs2[1].data.total:(Array.isArray(rs2[1].data.runes)?rs2[1].data.runeCount:undefined));
+  set("kw-stat-runes",rc!==undefined?String(rc):(st.runeCount!==undefined?String(st.runeCount):"UNKNOWN"));
+  var dc=rs2[2].data&&(rs2[2].data.total!==undefined?rs2[2].data.total:rs2[2].data.domainCount);
+  set("kw-stat-domains",dc!==undefined?String(dc):(st.domainCount!==undefined?String(st.domainCount):"UNKNOWN"));
+ }catch(e){["kw-stat-height","kw-stat-peers","kw-stat-mempool","kw-stat-insc","kw-stat-runes","kw-stat-domains"].forEach(function(id){set(id,"UNKNOWN");});}
+ discBusy=false;}
+
+/* ==== Address Book (local only) ==== */
+var ABOOK_KEY="kat_address_book_v1";
+function abookLoad(){try{var x=JSON.parse(localStorage.getItem(ABOOK_KEY)||"[]");return Array.isArray(x)?x.filter(function(e){return e&&e.name&&e.address;}):[];}catch(e){return[];}}
+function abookSave(list){try{localStorage.setItem(ABOOK_KEY,JSON.stringify(list.slice(0,50)));}catch(e){}}
+function renderAbook(){var box=$("kw-ab-list");if(!box)return;box.textContent="";
+ var list=abookLoad();
+ if(!list.length){var n=document.createElement("p");n.className="kwd-note";n.textContent="No saved contacts yet — add one below.";box.appendChild(n);return;}
+ list.forEach(function(en,idx){var row=document.createElement("div");row.className="kwd-utxo";
+  var left=document.createElement("span");var nm=document.createElement("b");nm.textContent=en.name;
+  left.appendChild(nm);left.appendChild(document.createElement("br"));left.appendChild(document.createTextNode(en.address));
+  var right=document.createElement("span");
+  var use=document.createElement("button");use.type="button";use.className="btn hot";use.textContent="Use in Send";
+  use.addEventListener("click",function(){showView("send");var de=$("kw-send-dest");if(de){de.value=en.address;sendDest=destCheck(en.address);resolveDest(true);updateSendUi();}});
+  var del=document.createElement("button");del.type="button";del.className="btn";del.textContent="Delete";
+  del.addEventListener("click",function(){var l=abookLoad();l.splice(idx,1);abookSave(l);renderAbook();kwdToast("Contact deleted");});
+  right.append(use,document.createTextNode(" "),del);row.append(left,right);box.appendChild(row);});}
+var abAdd=$("kw-ab-add");if(abAdd)abAdd.addEventListener("click",function(){var nm=($("kw-ab-name")||{}).value||"",ad=($("kw-ab-addr")||{}).value||"";
+ var msg=$("kw-ab-msg");nm=String(nm).trim();ad=String(ad).trim();
+ var chk=destCheck(ad);
+ if(!nm){if(msg){msg.textContent="Enter a name for the contact.";msg.className="kwd-msg err";}return;}
+ if(chk.state!=="valid"&&chk.state!=="domain"){if(msg){msg.textContent="Address not saved — "+(chk.msg||"invalid recipient for the current network.");msg.className="kwd-msg err";}return;}
+ var list=abookLoad();list=list.filter(function(e){return e.address.toLowerCase()!==ad.toLowerCase();});
+ list.unshift({name:nm.slice(0,40),address:ad});abookSave(list);
+ if(msg){msg.textContent="Saved "+nm+" — available in Send → Address Book.";msg.className="kwd-msg ok";}
+ $("kw-ab-name").value="";$("kw-ab-addr").value="";renderAbook();});
+var sab=$("kw-send-abook");if(sab)sab.addEventListener("click",function(){openSheet("abook");});
+var setAb=$("kw-set-abook");if(setAb)setAb.addEventListener("click",function(){showView("abook");});
+var setSites=$("kw-set-sites");if(setSites)setSites.addEventListener("click",function(){var x=$("kw-sites-list");if(x)x.hidden=!x.hidden;});
+function toggleExpand(){if(!d)return;var wide=d.classList.toggle("kwd-wide");
+ var sub=$("kw-expand-sub");if(sub)sub.textContent=wide?"Panel is wide — tap to narrow":"Panel is narrow — tap to widen";
+ kwdToast(wide?"Wallet panel expanded":"Wallet panel narrow");}
+var setEx=$("kw-set-expand");if(setEx)setEx.addEventListener("click",toggleExpand);
+var topEx=$("kw-drawer-expand");if(topEx)topEx.addEventListener("click",toggleExpand);
+var actU=$("kw-act-utxo");if(actU)actU.addEventListener("click",function(){showView("utxo");});
+var haa=$("kw-home-all-assets");if(haa)haa.addEventListener("click",function(){showView("assets");});
+var dgo=$("kw-disc-go");if(dgo)dgo.addEventListener("click",function(){var q=(($("kw-disc-q")||{}).value||"").trim();var msg=$("kw-disc-msg");
+ if(!q){if(msg)msg.textContent="Type an address or TXID first.";return;}
+ if(netId==="btct"){window.open(NETS.btct.explorer+(/^[0-9a-f]{64}$/i.test(q)?"/tx/":"/address/")+q,"_blank");return;}
+ close();location.hash="#explorer";
+ setTimeout(function(){var f=document.querySelector('form[data-lookup="Explorer"]');if(f){var inp=f.querySelector("input");if(inp)inp.value=q;if(f.requestSubmit)f.requestSubmit();else f.dispatchEvent(new Event("submit",{bubbles:true,cancelable:true}));}},60);});
+document.querySelectorAll("[data-kw-feat]").forEach(function(b){b.addEventListener("click",function(){var k=b.getAttribute("data-kw-feat");
+ if(k==="forge"){close();location.hash="#inscriptions";setTimeout(function(){var t=document.querySelector('[data-koview="forge"]');if(t)t.click();},80);}
+ else if(k==="market"){close();location.hash="#inscriptions";setTimeout(function(){var t2=document.querySelector('[data-koview="market"]');if(t2)t2.click();},80);}
+ else if(k==="katordinals"){setTab("inscriptions");}
+ else if(k==="domains"){close();location.hash="#domains";}
+ else if(k==="paper"){window.open("paper-wallet.html","_blank");}
+ else if(k==="faucet"){if(netId!=="kat"){kwdToast("Faucet is KAT Testnet only — switch network first");return;}showView("receive");}});});
+/* ==== Structured send review ==== */
+function fillReview(meta,pk){var rows=$("kw-review-rows");if(rows){rows.textContent="";
+  rows.appendChild(drow("To",(meta.name?meta.name+" → ":"")+meta.to));
+  rows.appendChild(drow("Amount",unitKat(meta.amountSat)));
+  rows.appendChild(drow("Spending Amount",unitKat(meta.totalDebit)));}
+ var fEl=$("kw-review-fee");if(fEl)fEl.textContent=meta.feeSat+" sat";
+ var rEl=$("kw-review-rate");if(rEl)rEl.textContent=meta.rate+" sat/vB";
+ var io=$("kw-review-io");if(!io||!pk)return;io.textContent="";
+ var ih=document.createElement("b");ih.style.display="block";ih.style.marginTop="12px";ih.textContent="Transaction Details — Inputs ("+pk.inputs.length+")";io.appendChild(ih);
+ pk.inputs.forEach(function(inp){io.appendChild(drow(unitKat(inp.amountSat),truncA(inp.address)+" · My Address · to-sign"));});
+ var oh=document.createElement("b");oh.style.display="block";oh.style.marginTop="10px";oh.textContent="Outputs ("+pk.outputs.length+")";io.appendChild(oh);
+ pk.outputs.forEach(function(o){io.appendChild(drow(o.role==="change"?"Change":"Recipient",unitKat(o.amountSat)+" · "+truncA(o.address)+(o.role==="change"?" · My Address":"")));});}
+/* ==== Bitcoin Testnet (Esplora) send ==== */
+function btcBech32mOk(a){var cs="qpzry9x8gf2tvdw0s3jn54khce6mua7l";
+ if(typeof a!=="string"||a.length!==63||a.slice(0,5)!=="tb1p")return false;
+ var vals=[];for(var i=4;i<a.length;i++){var v=cs.indexOf(a[i]);if(v<0)return false;vals.push(v);}
+ if(vals[0]!==1)return false;
+ var hrp="tb",chk=1;
+ function polymod(v){var gen=[0x3b6a57b2,0x26508e6d,0x1ea119fa,0x3d4233dd,0x2a1462b3],bb=chk>>25;
+  chk=((chk&0x1ffffff)<<5)^v;for(var j=0;j<5;j++)if((bb>>j)&1)chk^=gen[j];}
+ for(var h=0;h<hrp.length;h++)polymod(hrp.charCodeAt(h)>>5);
+ polymod(0);
+ for(var h2=0;h2<hrp.length;h2++)polymod(hrp.charCodeAt(h2)&31);
+ vals.forEach(polymod);
+ if((chk>>>0)!==0x2bc830a3)return false;
+ var data=vals.slice(1,-6),acc=0,bits=0,bytes=[];
+ data.forEach(function(v){acc=(acc<<5)|v;bits+=5;while(bits>=8){bits-=8;bytes.push((acc>>bits)&255);}});
+ return bytes.length===32;}
+function btcDestCheck(raw){var input=String(raw||"").trim(),a=netAcct();
+ if(!input)return{input:input,address:"",name:null,state:"empty",msg:"",warn:false};
+ var low=input.toLowerCase();
+ if(/\\.kat$/i.test(input))return{input:input,address:"",name:null,state:"invalid",msg:"Wrong network — .kat domains live on KAT Testnet only. Use a tb1p Bitcoin Testnet address.",warn:false};
+ var addr=input===input.toUpperCase()?low:input;
+ if(addr.indexOf("tkat1")===0||addr.indexOf("kat1")===0)return{input:input,address:"",name:null,state:"invalid",msg:"Wrong network — that is a KAT address. Use a tb1p Bitcoin Testnet address.",warn:false};
+ if(addr.indexOf("bc1")===0)return{input:input,address:"",name:null,state:"invalid",msg:"Wrong network — bc1 is Bitcoin MAINNET (NOT LIVE here, pre-audit). Use a tb1p testnet address.",warn:false};
+ if(addr.indexOf("tb1q")===0)return{input:input,address:"",name:null,state:"invalid",msg:"Native SegWit tb1q is not supported in this wallet yet — use Taproot tb1p. Nothing sent.",warn:false};
+ if(addr.indexOf("tb1p")!==0)return{input:input,address:"",name:null,state:"invalid",msg:"Invalid recipient — enter a checksum-valid tb1p Bitcoin Testnet address.",warn:false};
+ if(!btcBech32mOk(addr))return{input:input,address:"",name:null,state:"invalid",msg:"Invalid tb1p address — length or bech32m checksum failed. Check every character; nothing sent.",warn:false};
+ if(a&&addr===a)return{input:input,address:addr,name:null,state:"valid",msg:"⚠ Self-send — this is your own Bitcoin Testnet address. You will pay the network fee to move tBTC to yourself.",warn:true};
+ return{input:input,address:addr,name:null,state:"valid",msg:"✓ Valid Bitcoin Testnet Taproot address "+truncA(addr)+".",warn:false};}
+function btcAmountCheck(){var el=$("kw-send-amount"),raw=el?String(el.value||"").trim():"";
+ if(!raw)return{state:"empty",sat:null,msg:""};
+ if(!/^\\d+(\\.\\d+)?$/.test(raw))return{state:"invalid",sat:null,msg:"Amount must be a plain number in tBTC, like 0.001 — no commas, signs or exponent."};
+ var frac=(raw.split(".")[1]||"");
+ if(frac.length>8)return{state:"invalid",sat:null,msg:"Too many decimals — tBTC has 8 decimal places (1 sat = 0.00000001 tBTC)."};
+ var sat=parseAmount(raw);
+ if(sat===null||sat<=0)return{state:"invalid",sat:null,msg:"Amount must be greater than 0 tBTC."};
+ if(sat<330)return{state:"invalid",sat:sat,msg:"Below dust minimum — send at least 0.00000330 tBTC (330 sat)."};
+ return{state:"valid",sat:sat,msg:""};}
+function btcPool(){return arr(bpf&&bpf.utxos).filter(function(u){return u&&u.spendable;}).sort(function(x,y){return y.valueSat-x.valueSat;});}
+function btcSel(amountSat,rate){var pool=btcPool(),sum=0;
+ for(var i=0;i<pool.length;i++){sum+=pool[i].valueSat;
+  var feeC=feeForTx(i+1,true,rate);
+  if(sum>=amountSat+feeC){var change=sum-amountSat-feeC;if(change>=330)return{ok:true,inputs:pool.slice(0,i+1),feeSat:feeC,change:change};}
+  var feeN=feeForTx(i+1,false,rate);
+  if(sum>=amountSat+feeN)return{ok:true,inputs:pool.slice(0,i+1),feeSat:feeN,change:0};}
+ return{ok:false};}
+function btcUpdateSendUi(){var destEl=$("kw-send-dest");if(!destEl)return null;
+ var raw=destEl.value.trim();
+ if(sendDest.input!==raw)sendDest=btcDestCheck(raw);
+ var dmsg=$("kw-send-dest-msg"),resBox=$("kw-send-resolved");
+ destEl.classList.toggle("kwd-invalid",sendDest.state==="invalid");
+ destEl.classList.toggle("kwd-valid",sendDest.state==="valid");
+ if(sendDest.state==="invalid")destEl.setAttribute("aria-invalid","true");else destEl.removeAttribute("aria-invalid");
+ if(dmsg){dmsg.textContent=sendDest.msg||"";dmsg.className="kwd-msg"+(sendDest.state==="invalid"?" err":sendDest.warn?" warn":sendDest.state==="valid"?" ok":"");}
+ if(resBox)resBox.hidden=true;
+ var a=netAcct(),spendable=bpf&&bpf.address===a?bpf.spendableSat:null;
+ var avail=$("kw-send-available");
+ if(avail)avail.textContent=spendable===null?"Available UNKNOWN — connect the built-in web wallet / refresh. Provider: mempool.space testnet4 Esplora.":"Available "+unitKat(spendable)+" (confirmed UTXOs only, via mempool.space testnet4 Esplora) · Total balance "+unitKat(bpf.balanceSat)+" · Ordinals/Runes NOT INDEXED on Bitcoin Testnet — no UTXO is treated as protected here.";
+ var un2=$("kw-send-unavail");if(un2)un2.textContent="Unavailable "+(bpf&&bpf.address===a?unitKat(Math.max(0,bpf.balanceSat-bpf.spendableSat))+" (unconfirmed — spendable after 1 confirmation)":"UNKNOWN");
+ var amt=btcAmountCheck(),amsg=$("kw-send-amount-msg"),amtEl=$("kw-send-amount");
+ var eff=effectiveRate(),preview=null,previewFee=null,amtErr=amt.state==="invalid"?amt.msg:"";
+ if(amt.state==="valid"){preview=btcSel(amt.sat,eff.rate);
+  if(preview&&preview.ok)previewFee=preview.feeSat;
+  else if(spendable!==null)amtErr="Insufficient available — amount + network fee exceeds confirmed available "+unitKat(spendable)+". Unconfirmed tBTC cannot pay yet.";}
+ if(amtEl){amtEl.classList.toggle("kwd-invalid",!!amtErr);amtEl.classList.toggle("kwd-valid",amt.state==="valid"&&!amtErr);
+  if(amtErr)amtEl.setAttribute("aria-invalid","true");else amtEl.removeAttribute("aria-invalid");}
+ if(amsg){amsg.textContent=amtErr||(amt.state==="valid"&&previewFee!==null?"✓ Amount + network fee "+previewFee+" sat = total debit "+unitKat(amt.sat+previewFee):"");amsg.className="kwd-msg"+(amtErr?" err":amt.state==="valid"?" ok":"");}
+ renderFeeTiles(previewFee);
+ var reason="";
+ if(!a)reason="Connect the built-in web wallet first (Bitcoin Testnet signing is web-wallet only here).";
+ else if(sendDest.state==="empty")reason="Enter a valid recipient (tb1p…).";
+ else if(sendDest.state==="invalid")reason=sendDest.msg;
+ else if(amt.state==="empty")reason="Enter an amount, or press MAX.";
+ else if(amtErr)reason=amtErr;
+ else if(spendable===null)reason="Portfolio UNKNOWN — refresh before sending.";
+ var next=$("kw-send-prepare");
+ if(next&&sendStage==="edit"){next.disabled=!!reason||sendBusy;next.classList.toggle("ready",!reason&&!sendBusy);next.textContent=sendBusy?"Working…":"Next";}
+ var nr=$("kw-send-next-reason");if(nr)nr.textContent=reason||"Ready — Next opens Review. Nothing is signed yet.";
+ return{dest:sendDest,amount:amt,amountErr:amtErr,preview:preview,previewFee:previewFee,eff:eff,reason:reason,spendable:spendable};}
+function btcApplyMax(){var eff=effectiveRate(),pool=btcPool(),sum=0,best=null;
+ for(var i=0;i<pool.length;i++){sum+=pool[i].valueSat;var fee=feeForTx(i+1,false,eff.rate),amt=sum-fee;
+  if(amt>=330&&(!best||amt>best.amountSat))best={amountSat:amt,feeSat:fee,inputs:i+1,totalSat:sum};}
+ var amsg=$("kw-send-amount-msg");
+ if(!best){sendMaxMode=false;if(amsg){amsg.textContent="MAX unavailable — no confirmed UTXO can cover amount + fee at "+eff.rate+" sat/vB.";amsg.className="kwd-msg err";}btcUpdateSendUi();return null;}
+ sendMaxMode=true;var el=$("kw-send-amount");if(el)el.value=fmtKatInput(best.amountSat);
+ btcUpdateSendUi();
+ if(amsg){amsg.textContent="MAX "+unitKat(best.amountSat)+" = confirmed spendable "+unitKat(best.totalSat)+" − network fee "+best.feeSat+" sat at "+eff.rate+" sat/vB (no change output).";amsg.className="kwd-msg ok";}
+ kwdToast("MAX amount set after fee");return best;}
+async function fetchBtcFees(){try{var r=await getJson(NETS.btct.api+"/v1/fees/recommended");
+  if(r.status===200&&r.data&&isFinite(Number(r.data.fastestFee))){sendFee.tiers={economy:Math.max(1,Number(r.data.economyFee)||1),normal:Math.max(1,Number(r.data.halfHourFee)||1),fast:Math.max(1,Number(r.data.fastestFee)||1)};sendFee.tiersLive=true;sendFee.mempool=null;}
+ }catch(e){} btcUpdateSendUi();}
+async function btcPrepare(){if(sendBusy)return;sendBusy=true;
+ var rev=$("kw-send-review"),status=$("kw-send-status");
+ try{
+  if(status){status.textContent="Refreshing Bitcoin Testnet portfolio + fee estimates…";status.className="kwd-msg";}
+  await refreshBtc();await fetchBtcFees();
+  if(sendMaxMode)btcApplyMax();
+  var v=btcUpdateSendUi();if(!v||v.reason)throw new Error(v?v.reason:"UNKNOWN");
+  var dest=v.dest.address,amountSat=v.amount.sat,rate=v.eff.rate,sel=v.preview;
+  if(!sel||!sel.ok)throw new Error("Insufficient confirmed tBTC — nothing signed.");
+  var outputs=[{role:"payment",address:dest,amountSat:amountSat}];
+  if(sel.change>=330)outputs.push({role:"change",address:netAcct(),amountSat:sel.change});
+  var nb=new Uint8Array(16);crypto.getRandomValues(nb);
+  pendingPacket={version:3,chainId:"bitcoin-testnet4",sighashType:0,
+   transfer:{destination:dest,amountSat:amountSat,feeRateSatPerVb:rate},
+   inputs:sel.inputs.map(function(u){return{txid:u.txid,vout:u.vout,amountSat:u.valueSat,address:netAcct()};}),
+   outputs:outputs,feeSat:sel.feeSat,
+   nonce:Array.from(nb,function(x){return x.toString(16).padStart(2,"0");}).join(""),
+   expiresAt:Date.now()+300000};
+  var totalDebit=amountSat+sel.feeSat;
+  sendMeta={net:"btct",name:null,from:netAcct(),to:dest,amountSat:amountSat,rate:rate,baseRate:v.eff.base,raised:false,eta:feeEta(sendFee.id),feeSat:sel.feeSat,serviceSat:0,totalDebit:totalDebit,remaining:(v.spendable||0)-totalDebit,change:sel.change||0,protectedCount:0,protectedSat:0,depth:1,selfSend:v.dest.warn};
+  rev.textContent="Asset: tBTC · Bitcoin Testnet4 (no value)\\nAmount: "+unitKat(amountSat)+"\\nFrom: "+sendMeta.from+" (Account 1)\\nTo: "+dest+"\\nNetwork: Bitcoin Testnet · Taproot tb1p · provider mempool.space testnet4 Esplora\\nNetwork fee: "+sel.feeSat+" sat at "+rate+" sat/vB · ETA "+sendMeta.eta+" (estimate)\\nService fee: 0 sat (plain tBTC send)\\nTotal debit: "+unitKat(totalDebit)+"\\nRemaining available after send: "+unitKat(Math.max(0,sendMeta.remaining))+"\\nChange back to you: "+unitKat(sel.change||0)+"\\nInputs: "+pendingPacket.inputs.length+" confirmed UTXO(s) · Ordinals/Runes NOT INDEXED on Bitcoin Testnet — no protected UTXOs here"+(sendMeta.selfSend?"\\n⚠ SELF-SEND: recipient is your own address; network fee still applies.":"")+"\\nConfirm signs in this page with your unlocked web wallet.";
+  fillReview(sendMeta,pendingPacket);
+  sendStage="review";$("kw-send-review-box").hidden=false;$("kw-send-success").hidden=true;
+  if(status){status.textContent="Review carefully — nothing signed or broadcast yet.";status.className="kwd-msg warn";}
+  var conf=$("kw-send-confirm");if(conf){conf.disabled=false;if(conf.focus)conf.focus();}
+ }catch(e){pendingPacket=null;sendMeta=null;sendStage="edit";
+  if(status){status.textContent=String(e&&e.message||e);status.className="kwd-msg err";}}
+ sendBusy=false;btcUpdateSendUi();
+ var nx=$("kw-send-prepare");if(nx&&sendStage==="review"){nx.disabled=true;nx.classList.remove("ready");nx.textContent="Next";}}
+async function btcConfirm(){if(sendBusy)return;
+ var status=$("kw-send-status");
+ if(!pendingPacket||!sendMeta||sendMeta.net!=="btct"){if(status)status.textContent="Review the send first — no packet to sign.";return;}
+ if(Date.now()>pendingPacket.expiresAt){pendingPacket=null;sendMeta=null;sendStage="edit";$("kw-send-review-box").hidden=true;
+  if(status){status.textContent="Review expired — press Next to rebuild the packet at current fees/UTXOs. Nothing signed.";status.className="kwd-msg warn";}btcUpdateSendUi();return;}
+ sendBusy=true;var conf=$("kw-send-confirm");if(conf)conf.disabled=true;
+ var editB=$("kw-send-edit");if(editB)editB.disabled=true;
+ var packet=pendingPacket,meta=sendMeta,signed=null,stage="sign";
+ if(status){status.textContent="Signing… approve in this page.";status.className="kwd-msg";}
+ function uncertain(why){lastSendTx={txid:signed.txid,amountSat:meta.amountSat,to:meta.to,name:meta.name,feeSat:meta.feeSat,time:Date.now(),status:"uncertain",net:"btct"};
+  savePendingSend(lastSendTx);pendingPacket=null;sendMeta=null;sendStage="uncertain";
+  $("kw-send-review-box").hidden=true;var suc=$("kw-send-success");suc.hidden=false;
+  var tt=$("kw-send-success-title");if(tt)tt.textContent="Broadcast UNCERTAIN";var hh=$("kw-send-halo");if(hh)hh.textContent="⚠";
+  $("kw-send-success-text").textContent="⚠ Broadcast UNCERTAIN — "+why+" Do NOT send again. Check History/explorer for txid "+signed.txid+" first. Amount "+unitKat(meta.amountSat)+" to "+meta.to+".";
+  if(status){status.textContent="Uncertain broadcast — duplicate-send guard locked this packet. Verify txid before any retry.";status.className="kwd-msg warn";}
+  sendBusy=false;if(conf)conf.disabled=false;if(editB)editB.disabled=false;refreshBtc();}
+ try{
+  signed=await window.__katWallet.requestSignBtc(packet);
+  if(!signed||typeof signed.txHex!=="string"||!/^[0-9a-f]{64}$/.test(signed.txid||""))throw new Error("WALLET_NO_SIGNED_TX — nothing broadcast.");
+  if(signed.chainId!=="bitcoin-testnet4"||signed.destination!==packet.transfer.destination||signed.amountSat!==packet.transfer.amountSat)throw new Error("WALLET_BAD_SIGNED_TX — destination/amount mismatch, nothing broadcast.");
+  stage="broadcast";
+  if(status)status.textContent="Signed — broadcasting via mempool.space testnet4 Esplora… do not tap again.";
+  var resp,bodyText="";
+  try{resp=await fetch(NETS.btct.api+"/tx",{method:"POST",headers:{"Content-Type":"text/plain"},credentials:"omit",referrerPolicy:"no-referrer",body:signed.txHex});
+   bodyText=await resp.text();
+  }catch(netErr){uncertain("the Esplora connection failed after signing, so this tx may or may not be in the mempool.");return;}
+  if(!resp.ok){if(resp.status===429||resp.status>=500){uncertain("Esplora answered HTTP "+resp.status+" after signing; the tx may already be relayed.");return;}
+   throw new Error("BROADCAST_FAILED "+(bodyText||resp.status)+" — signed tx "+signed.txid+" was rejected and is not in the mempool. Review again before retrying.");}
+  var txid=(bodyText||"").trim()||signed.txid;
+  lastSendTx={txid:txid,amountSat:meta.amountSat,to:meta.to,name:meta.name,feeSat:meta.feeSat,time:Date.now(),status:"pending",net:"btct"};
+  savePendingSend(lastSendTx);pendingPacket=null;sendMeta=null;sendStage="pending";
+  $("kw-send-review-box").hidden=true;var suc2=$("kw-send-success");suc2.hidden=false;
+  var tt2=$("kw-send-success-title");if(tt2)tt2.textContent="Transaction Sent";var hh2=$("kw-send-halo");if(hh2)hh2.textContent="✓";
+  $("kw-send-success-text").textContent="◷ Pending — broadcast to mempool, NOT confirmed yet. Amount "+unitKat(meta.amountSat)+" to "+meta.to+" · network fee "+meta.feeSat+" sat · txid "+txid+". It confirms when mined; History shows Pending until Esplora reads it back.";
+  if(status){status.textContent="Pending confirmation — do not resend.";status.className="kwd-msg ok";}
+  kwdToast("tBTC send pending — mempool");refreshBtc();
+ }catch(e){var msg=String(e&&e.message||e);
+  var cancelled=stage==="sign"&&/cancel|reject|denied|user.*(abort|declin)/i.test(msg);
+  if(status){status.textContent=cancelled?"Cancelled — signing was rejected/cancelled. Nothing was broadcast; your review packet is still here if you want to retry before it expires.":(stage==="sign"?"Signing failed — nothing was broadcast. ":"Broadcast failed — ")+msg;status.className="kwd-msg "+(cancelled?"warn":"err");}
+  if(!cancelled&&stage==="broadcast"){pendingPacket=null;sendMeta=null;sendStage="edit";$("kw-send-review-box").hidden=true;}}
+ sendBusy=false;if(conf)conf.disabled=false;if(editB)editB.disabled=false;btcUpdateSendUi();}
+
+window.__katDrawer={open:open,close:close,showView:showView,setTab:setTab,openSheet:openSheet,closeSheet:closeSheet,toast:kwdToast,isOpen:function(){return !!d&&!d.hidden;},render:render,refresh:refresh,portfolio:function(){return pf;},state:function(){return pfState;},autoRefreshMs:15000,autoRefreshing:function(){return !!pfTimer;},forgeFeeRecipient:FORGE_FEE_ADDR,fillRuneSelect:fillRuneSelect,runeSendHex:runeSendHex,parseRuneAmount:parseRuneAmount,pendingRunePacket:function(){return pendingRunePacket;},coinSelect:{select:katSelectCoins,protected:katUtxoProtected,depth:katUtxoDepth,fanout:katPlanFanout,congestion:katCongestionRate},sendProof:function(){return lastSendProof;},network:function(){return netId;},setNetwork:setNetwork,networks:function(){return NETS;},btcPortfolio:function(){return bpf;},abook:abookLoad,openInscDetail:openInscDetail,openRuneDetail:openRuneDetail,sendMechanics:{validate:updateSendUi,checkDest:destCheck,bech32mOk:bech32mOk,computeMax:computeMax,effectiveRate:effectiveRate,feeState:function(){return sendFee;},destState:function(){return sendDest;},stage:function(){return sendStage;},lastTx:function(){return lastSendTx;},resolveDest:resolveDest,fetchFeeTiers:fetchFeeTiers}};})();`;
 
 const faucetJs = `(function(){"use strict";
 /* More menu routing is wired independently of the faucet: a missing
@@ -8955,8 +9575,8 @@ if (/<iframe[\s>]/.test(staticHtml) || staticHtml.includes('srcdoc=')) {
   throw new Error('static iframe/srcdoc still present after native viewer splice; refusing to write');
 }
 const bytes = Buffer.byteLength(html);
-if (bytes >= 972000) {
-  throw new Error(`index.html ${bytes} B exceeds 972 KB single-file target (wallet modal+connected pill/dropdown+faucet+nav+inventory+fierce lion icons ~45 KB base64+composite weapon scene+armory tab+armory modules/shield+relay client hardening+downloads section+embedded wallet drawer+desktop connect+explorer gateway wiring; raised 378->388 KB 2026-12-16 for explorer/mempool gateway lookup + live status, portal was at 377,992 B; raised 388->404 KB 2026-12-17 for six-chain RTBNXH Gallery (32 on-chain links) + home faucet/gallery strip, portal was at 387,503 B; raised 404->420 KB 2026-12-17 for FORGE testnet signing workflow (prepare/wallet approval/broadcast/confirmation polling), portal was at 402,909 B; raised 420->430 KB 2026-12-17 for FORGE fair size-based fee model (tier UI + vB breakdown, src/forge-fees.js embedded), portal was at 419,686 B; raised 430->435 KB 2026-12-17 for FORGE real commit/reveal portal flow (payload packet, commit poll, reveal sign/broadcast/poll, resume), portal was at 426,928 B before fee-model embed; raised 435->437 KB 2026-12-17 for locked FORGE service fee 0.05 KAT/KB + etch 25 flat, portal 435,743 B; raised 437->455 KB 2026-12-17 for FORGE rune etch/mint live (runestone encoder, etch/mint forms, coin selection, indexer lookup/read-back), portal 452,231 B; raised 455->480 KB 2026-12-17 for wallet portfolio profile + ephemeral web wallet + Send, src/web-wallet.js embedded; raised 480->482 KB 2026-12-18 for Home live gateway stats, portal 480,816 B; raised 482->489 KB 2026-12-18 for rich wallet portfolio drawer (etchedRunes + balances, assets counts, activity types, 15s auto-refresh, UNKNOWN offline), portal 485,107 B; raised 487->489 KB 2026-12-18 for live Runes/Inscriptions pages, portal 487,720 B; raised 489->493 KB 2026-12-18 for live Latest Inscriptions tiles from gateway /inscriptions + img-src gateway origin + faucet internal-retry wording, portal 491,797 B; raised 493->506 KB 2026-12-18 for KAT Markets UI (live /markets/listings, list/buy/cancel fail-closed wallet gap, src/markets-ui.js embedded), portal was 491,797 B; raised 506->516 KB 2026-12-18 for markets reconciliation (real signMarketPsbt list/buy/cancel construction: dummy+payment coin selection, runestone, broadcast, src/markets-ui.js), portal was 504,489 B; raised 516->524 KB 2026-12-18 for live inscription number/ID tiles + detail and latest-first Runes rows/tiles with etching txid/mints/supply, portal was 514,105 B; raised 524->560 KB 2026-12-18 for built-in web wallet create/import/unlock (BIP39 wordlist + encrypted vault + FORGE packet signing in src/web-wallet.js); raised 560->578 KB 2026-12-18 for Bitcoin-style explorer (search/detail/latest blocks+txs/mempool in explorer gateway JS), portal was 559,253 B; raised 592->604 KB 2026-12-22 for portal fixes: isometric black/cyan mempool cubes, inscription viewer by content type (/content /preview /r), rune etch With Logo text/file panels, reconnecting-on-429/502 + reduced polling; raised 604->614 KB 2026-12-22 for sandboxed HTML/media/text reveal previews + rune logo etch metadata in lists/detail/portfolio, portal was 599,240 B; raised 614->640 KB 2026-12-22 for FORGE With Logo inscription chain (tag-5/declaration, gateway read-back) + built-in web wallet rune send approve/sign, portal was 608,160 B; raised 640->648 KB 2026-12-22 for .kat domains portal UI (search/resolve/claim via FORGE/My Domains), portal was 631,413 B; raised 648->656 KB 2026-12-22 for Armory live threat watch (mempool/reorg telemetry -> DEFENSIVE/FUSED banner, portal was 643,268 B); raised 656->668 KB 2026-12-23 for wallet balance auto-refresh (15s connected poll + post-faucet/send watch) and rune token tiles with logo/coin art in portfolio; raised 668->680 KB 2026-12-23 for security lockdown (idle auto-lock web wallet + hide-balances eye + drawer lock controls); raised 680->692 KB 2026-12-23 for coin selection (src/coin-select.js embedded in drawer+FORGE: protected-UTXO exclusion, descendant-depth<=20, congestion-reacting send fees), portal was 669,977 B; raised 692->704 KB 2026-12-24 for marketplace asset-preview cards/filter chips/collection grouping + async rune logo declaration rendering, portal was 689,080 B; raised 704->720 KB 2026-12-24 Ivan fixes: live difficulty/hashrate/ETA cards + draggable mempool cubes/drill + inscriptions Show More; raised 720->732 KB 2026-12-24 Satflow-style Runes banner/stats/table/activity-feed (presentation only, indexer untouched); raised 732->734 KB 2026-12-24 KATORDINALS Indexer un-nest fix + indexer state/latest Preview-Content line (presentation only, indexer untouched), portal was 730,685 B; raised 734->752 KB 2026-12-24 .kat domain single-file websites (drop/paste/preview desktop-mobile/version/update/resolve sandboxed, domain site fee 8 KAT locked), portal 748,705 B; raised 752->758 KB 2026-12-25 paper wallet MORE + coin-type unification dual derivation/scan, portal 755,099 B; raised 758->782 KB 2026-12-25 .kat domain detail/share page (neat #domain/name.kat link, QR qrcode-generator core, copy/share, wallet Domains tab, site-parser preflight before 8 KAT charge), portal 757,064 B; raised 782->800 KB 2026-12-25 Data Trust info bubble + browser wallet HD/gold-card redesign (asset tabs/filter pills/protected-UTXO explain/action grid/bottom nav, handlers preserved), portal 781,016 B; raised 800->816 KB 2026-12-25 browser wallet interaction pass (Welcome/Get Started, 4-step HD onboarding password/recovery press-hold/verify tap-order/address type, network/account/address bottom sheets, modular Send stages/success, copy toast, reduced-motion), portal 792,513 B; raised 816->864 KB 2026-12-25 Send mechanics completion (recipient checksum/.kat resolve/Paste/Scan, available+MAX after fee, Slow/Avg/Fast/Custom tiles+sheet, review/sign/pending/uncertain states, Receive QR/share, History rows/detail), portal 813,593 B; raised 864->884 KB 2026-12-25 .kat Domains Indexer tab (Claim/My Domains/Indexer/All Claimed sub-tabs, search/filter/sort cards, sandboxed scaled previews, fullscreen viewer modal+Fullscreen API, local hide list), portal 853,441 B; raised 884->912 KB 2026-12-25 .kat publish wizard/detail tabs/exact-viewport srcdoc preview/QR open route/local draft (never-silent Publish), portal 870,362 B; raised 912->956 KB 2026-12-25 UniSat-style Forge order UI (protocol pills incl Names .kat, file two-column + Advanced/receiving/fee cards+slider, Inscribing Order modal Payment->Result->Start wired to existing Approve/Sign, Local Orders localStorage, bulk queue, honest NOT LIVE delegate/parent-child/reinscription), portal was 905,255 B; raised 956->972 KB 2026-12-25 domain publish clarity + funded-commit RETRY REVEAL recovery (guided Commit/Reveal prompts, timeline, local recovery record, funded-commit reconstruction scan, named broadcast errors), portal was 945,337 B; refusing to write`);
+if (bytes >= 1040000) {
+  throw new Error(`index.html ${bytes} B exceeds 1040 KB single-file target (wallet modal+connected pill/dropdown+faucet+nav+inventory+fierce lion icons ~45 KB base64+composite weapon scene+armory tab+armory modules/shield+relay client hardening+downloads section+embedded wallet drawer+desktop connect+explorer gateway wiring; raised 378->388 KB 2026-12-16 for explorer/mempool gateway lookup + live status, portal was at 377,992 B; raised 388->404 KB 2026-12-17 for six-chain RTBNXH Gallery (32 on-chain links) + home faucet/gallery strip, portal was at 387,503 B; raised 404->420 KB 2026-12-17 for FORGE testnet signing workflow (prepare/wallet approval/broadcast/confirmation polling), portal was at 402,909 B; raised 420->430 KB 2026-12-17 for FORGE fair size-based fee model (tier UI + vB breakdown, src/forge-fees.js embedded), portal was at 419,686 B; raised 430->435 KB 2026-12-17 for FORGE real commit/reveal portal flow (payload packet, commit poll, reveal sign/broadcast/poll, resume), portal was at 426,928 B before fee-model embed; raised 435->437 KB 2026-12-17 for locked FORGE service fee 0.05 KAT/KB + etch 25 flat, portal 435,743 B; raised 437->455 KB 2026-12-17 for FORGE rune etch/mint live (runestone encoder, etch/mint forms, coin selection, indexer lookup/read-back), portal 452,231 B; raised 455->480 KB 2026-12-17 for wallet portfolio profile + ephemeral web wallet + Send, src/web-wallet.js embedded; raised 480->482 KB 2026-12-18 for Home live gateway stats, portal 480,816 B; raised 482->489 KB 2026-12-18 for rich wallet portfolio drawer (etchedRunes + balances, assets counts, activity types, 15s auto-refresh, UNKNOWN offline), portal 485,107 B; raised 487->489 KB 2026-12-18 for live Runes/Inscriptions pages, portal 487,720 B; raised 489->493 KB 2026-12-18 for live Latest Inscriptions tiles from gateway /inscriptions + img-src gateway origin + faucet internal-retry wording, portal 491,797 B; raised 493->506 KB 2026-12-18 for KAT Markets UI (live /markets/listings, list/buy/cancel fail-closed wallet gap, src/markets-ui.js embedded), portal was 491,797 B; raised 506->516 KB 2026-12-18 for markets reconciliation (real signMarketPsbt list/buy/cancel construction: dummy+payment coin selection, runestone, broadcast, src/markets-ui.js), portal was 504,489 B; raised 516->524 KB 2026-12-18 for live inscription number/ID tiles + detail and latest-first Runes rows/tiles with etching txid/mints/supply, portal was 514,105 B; raised 524->560 KB 2026-12-18 for built-in web wallet create/import/unlock (BIP39 wordlist + encrypted vault + FORGE packet signing in src/web-wallet.js); raised 560->578 KB 2026-12-18 for Bitcoin-style explorer (search/detail/latest blocks+txs/mempool in explorer gateway JS), portal was 559,253 B; raised 592->604 KB 2026-12-22 for portal fixes: isometric black/cyan mempool cubes, inscription viewer by content type (/content /preview /r), rune etch With Logo text/file panels, reconnecting-on-429/502 + reduced polling; raised 604->614 KB 2026-12-22 for sandboxed HTML/media/text reveal previews + rune logo etch metadata in lists/detail/portfolio, portal was 599,240 B; raised 614->640 KB 2026-12-22 for FORGE With Logo inscription chain (tag-5/declaration, gateway read-back) + built-in web wallet rune send approve/sign, portal was 608,160 B; raised 640->648 KB 2026-12-22 for .kat domains portal UI (search/resolve/claim via FORGE/My Domains), portal was 631,413 B; raised 648->656 KB 2026-12-22 for Armory live threat watch (mempool/reorg telemetry -> DEFENSIVE/FUSED banner, portal was 643,268 B); raised 656->668 KB 2026-12-23 for wallet balance auto-refresh (15s connected poll + post-faucet/send watch) and rune token tiles with logo/coin art in portfolio; raised 668->680 KB 2026-12-23 for security lockdown (idle auto-lock web wallet + hide-balances eye + drawer lock controls); raised 680->692 KB 2026-12-23 for coin selection (src/coin-select.js embedded in drawer+FORGE: protected-UTXO exclusion, descendant-depth<=20, congestion-reacting send fees), portal was 669,977 B; raised 692->704 KB 2026-12-24 for marketplace asset-preview cards/filter chips/collection grouping + async rune logo declaration rendering, portal was 689,080 B; raised 704->720 KB 2026-12-24 Ivan fixes: live difficulty/hashrate/ETA cards + draggable mempool cubes/drill + inscriptions Show More; raised 720->732 KB 2026-12-24 Satflow-style Runes banner/stats/table/activity-feed (presentation only, indexer untouched); raised 732->734 KB 2026-12-24 KATORDINALS Indexer un-nest fix + indexer state/latest Preview-Content line (presentation only, indexer untouched), portal was 730,685 B; raised 734->752 KB 2026-12-24 .kat domain single-file websites (drop/paste/preview desktop-mobile/version/update/resolve sandboxed, domain site fee 8 KAT locked), portal 748,705 B; raised 752->758 KB 2026-12-25 paper wallet MORE + coin-type unification dual derivation/scan, portal 755,099 B; raised 758->782 KB 2026-12-25 .kat domain detail/share page (neat #domain/name.kat link, QR qrcode-generator core, copy/share, wallet Domains tab, site-parser preflight before 8 KAT charge), portal 757,064 B; raised 782->800 KB 2026-12-25 Data Trust info bubble + browser wallet HD/gold-card redesign (asset tabs/filter pills/protected-UTXO explain/action grid/bottom nav, handlers preserved), portal 781,016 B; raised 800->816 KB 2026-12-25 browser wallet interaction pass (Welcome/Get Started, 4-step HD onboarding password/recovery press-hold/verify tap-order/address type, network/account/address bottom sheets, modular Send stages/success, copy toast, reduced-motion), portal 792,513 B; raised 816->864 KB 2026-12-25 Send mechanics completion (recipient checksum/.kat resolve/Paste/Scan, available+MAX after fee, Slow/Avg/Fast/Custom tiles+sheet, review/sign/pending/uncertain states, Receive QR/share, History rows/detail), portal 813,593 B; raised 864->884 KB 2026-12-25 .kat Domains Indexer tab (Claim/My Domains/Indexer/All Claimed sub-tabs, search/filter/sort cards, sandboxed scaled previews, fullscreen viewer modal+Fullscreen API, local hide list), portal 853,441 B; raised 884->912 KB 2026-12-25 .kat publish wizard/detail tabs/exact-viewport srcdoc preview/QR open route/local draft (never-silent Publish), portal 870,362 B; raised 912->956 KB 2026-12-25 UniSat-style Forge order UI (protocol pills incl Names .kat, file two-column + Advanced/receiving/fee cards+slider, Inscribing Order modal Payment->Result->Start wired to existing Approve/Sign, Local Orders localStorage, bulk queue, honest NOT LIVE delegate/parent-child/reinscription), portal was 905,255 B; raised 956->972 KB 2026-12-25 domain publish clarity + funded-commit RETRY REVEAL recovery (guided Commit/Reveal prompts, timeline, local recovery record, funded-commit reconstruction scan, named broadcast errors), portal was 945,337 B; raised 972->1040 KB 2026-12-26 UniSat-style browser wallet rebuild (Home/Assets/Discover/Settings views, KATORDINALS grid + rune rows, in-wallet inscription/rune detail, UTXO manager, address book, structured send review/success) + real network selector (Bitcoin Testnet4 via mempool.space Esplora: tb1p derive/balance/UTXO/history/send, Fractal Testnet NOT CONFIGURED evidence, mainnets locked NOT LIVE), portal was 961,886 B; refusing to write`);
 }
 writeFileSync(indexPath, html);
 /* Lite copy is byte-identical: the single file IS the portal. */

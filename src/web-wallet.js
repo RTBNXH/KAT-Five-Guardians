@@ -67,24 +67,35 @@ function convertBits(data, from, to, pad = true) {
   if (pad && bits) out.push((acc << (to - bits)) & max);
   return out;
 }
-export function encodeTkatTaproot(outputKey) {
+export function encodeTaproot(outputKey, hrp) {
   const data = [1, ...convertBits(outputKey, 8, 5)];
-  const pm = bech32Polymod([...hrpExpand('tkat'), ...data, 0, 0, 0, 0, 0, 0])
+  const pm = bech32Polymod([...hrpExpand(hrp), ...data, 0, 0, 0, 0, 0, 0])
     ^ 0x2bc830a3;
   const checksum = [0, 1, 2, 3, 4, 5].map((i) => (pm >> (5 * (5 - i))) & 31);
-  return 'tkat1' + [...data, ...checksum].map((v) => BECH32[v]).join('');
+  return hrp + '1' + [...data, ...checksum].map((v) => BECH32[v]).join('');
 }
-export function decodeTkatTaproot(address) {
-  if (typeof address !== 'string' || address.length !== 64
-      || !address.startsWith('tkat1p')) return null;
+export function encodeTkatTaproot(outputKey) {
+  return encodeTaproot(outputKey, 'tkat');
+}
+/* Address of an existing signer under another taproot HRP
+   (same BIP86 output key, different encoding — e.g. 'tb' for
+   Bitcoin testnet). Signing itself is HRP-independent. */
+export function taprootAddressFor(signer, hrp) {
+  if (!signer || !/^[0-9a-f]{64}$/.test(signer.outputKeyHex || '')) return null;
+  return encodeTaproot(bytesOfHex(signer.outputKeyHex), hrp);
+}
+export function decodeTaproot(address, hrp) {
+  if (typeof address !== 'string'
+      || address.length !== hrp.length + 60
+      || !address.startsWith(hrp + '1p')) return null;
   const data = [];
-  for (const c of address.slice(5)) {
+  for (const c of address.slice(hrp.length + 1)) {
     const v = BECH32.indexOf(c);
     if (v < 0) return null;
     data.push(v);
   }
   if (data[0] !== 1) return null;
-  if (bech32Polymod([...hrpExpand('tkat'), ...data]) !== 0x2bc830a3) return null;
+  if (bech32Polymod([...hrpExpand(hrp), ...data]) !== 0x2bc830a3) return null;
   const payload = data.slice(1, -6);
   let acc = 0, bits = 0; const program = [];
   for (const v of payload) {
@@ -93,6 +104,9 @@ export function decodeTkatTaproot(address) {
   }
   if (bits >= 5 || ((acc << (8 - bits)) & 0xff) !== 0) return null;
   return program.length === 32 ? new Uint8Array(program) : null;
+}
+export function decodeTkatTaproot(address) {
+  return decodeTaproot(address, 'tkat');
 }
 function liftX(x) {
   if (x >= P) return null;
@@ -398,15 +412,17 @@ const varint = (n) => n < 0xfd ? new Uint8Array([n])
   : concat(new Uint8Array([0xfe]), u32le(n));
 const varBytes = (b) => concat(varint(b.length), b);
 
-export async function signWebTransfer(packet, signer) {
-  if (!packet || packet.version !== 3 || packet.chainId !== 'kat-testnet'
+async function signTaprootTransfer(packet, signer, hrp, chainId) {
+  if (!packet || packet.version !== 3 || packet.chainId !== chainId
       || !packet.transfer || packet.transfer.destination === undefined) {
     throw new Error('PSBT_BAD_TRANSFER');
   }
-  const signerScript = concat(new Uint8Array([0x51, 0x20]),
-    decodeTkatTaproot(signer.address));
+  const signerProgram = decodeTaproot(
+    hrp === 'tkat' ? signer.address : taprootAddressFor(signer, hrp), hrp);
+  if (!signerProgram) throw new Error('SIGNER_BAD_ADDRESS');
+  const signerScript = concat(new Uint8Array([0x51, 0x20]), signerProgram);
   const outputScripts = packet.outputs.map((o) => {
-    const program = decodeTkatTaproot(o.address);
+    const program = decodeTaproot(o.address, hrp);
     if (!program) throw new Error('PSBT_BAD_OUTPUT_ADDRESS');
     return concat(new Uint8Array([0x51, 0x20]), program);
   });
@@ -452,11 +468,20 @@ export async function signWebTransfer(packet, signer) {
     u32le(0));
   const txid = hexOf((await sha256(await sha256(unsignedTx))).reverse());
   return Object.freeze({
-    txHex: hexOf(tx), txid, chainId: 'kat-testnet', testnetOnly: true,
+    txHex: hexOf(tx), txid, chainId, testnetOnly: true,
     phase: 'transfer', action: 'transfer',
     destination: packet.transfer.destination,
     amountSat: packet.transfer.amountSat, feeSat: packet.feeSat,
   });
+}
+export async function signWebTransfer(packet, signer) {
+  return signTaprootTransfer(packet, signer, 'tkat', 'kat-testnet');
+}
+/* Bitcoin testnet4 (BIP86 coin type 1, tb1p) plain transfer.
+   Same vault key as KAT testnet — only the address encoding,
+   chainId guard and caller-side Esplora broadcast differ. */
+export async function signBtcTestnetTransfer(packet, signer) {
+  return signTaprootTransfer(packet, signer, 'tb', 'bitcoin-testnet4');
 }
 
 /* FORGE packet v2 signing for the built-in web wallet (testnet
