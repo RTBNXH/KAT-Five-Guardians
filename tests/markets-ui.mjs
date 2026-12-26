@@ -201,4 +201,74 @@ await assert.rejects(
 console.log('ok revealListing buy-time reveal + closed refusal');
 passed++;
 
+/* Declutter (2026-12-26): sticky sub-tabs (All/Inscriptions/
+ * Runes), one filtered view at a time, card grid, Show More
+ * pagination at PAGE_SIZE — no doom-scroll. Minimal fake DOM;
+ * readyState "loading" keeps init()/load() from firing. */
+{
+  class El {
+    constructor(tag) { this.tagName = tag; this.children = [];
+      this.listeners = {}; this.attrs = {}; this.className = '';
+      this.style = {}; this._text = ''; }
+    get firstChild() { return this.children[0] || null; }
+    appendChild(c) { this.children.push(c); return c; }
+    removeChild(c) { const i = this.children.indexOf(c);
+      if (i >= 0) this.children.splice(i, 1); return c; }
+    insertBefore(c) { this.children.push(c); return c; }
+    setAttribute(k, v) { this.attrs[k] = v; }
+    getAttribute(k) { return this.attrs[k]; }
+    addEventListener(k, fn) { this.listeners[k] = fn; }
+    set textContent(v) { this._text = String(v); this.children = []; }
+    get textContent() { return this._text +
+      this.children.map((c) => c.textContent || '').join(''); }
+  }
+  const box = new El('div');
+  const sb2 = { console, crypto, AbortSignal, URL,
+    fetch: () => Promise.reject(new Error('no net in test')),
+    document: { readyState: 'loading',
+      getElementById: (id) => (id === 'kmkt-list' ? box : null),
+      createElement: (t) => new El(t),
+      createTextNode: (t) => ({ textContent: String(t) }),
+      addEventListener: () => {} },
+    window: {} };
+  sb2.window = sb2;
+  vm.createContext(sb2);
+  vm.runInContext(src, sb2);
+  const M2 = sb2.__katMarkets;
+  const all = (el, cls, out = []) => { if (el.className === cls) out.push(el);
+    (el.children || []).forEach((c) => all(c, cls, out)); return out; };
+  const mk = (i, type) => ({ id: 'l' + i, assetType: type,
+    assetId: type === 'rune' ? '240:1' : INSC, priceSat: 1000000,
+    feeSat: 15000, sellerAddress: SELLER, status: 'active',
+    sellerSigPresent: true });
+  const listings = [];
+  for (let i = 0; i < 30; i++) listings.push(mk(i, 'inscription'));
+  listings.push(mk(99, 'rune'));
+  test('declutter: grid + first page of 24 + count + Show More', () => {
+    assert.equal(M2.PAGE_SIZE, 24);
+    M2.render(listings);
+    assert.equal(all(box, 'kmkt-card').length, 24);
+    assert.equal(all(box, 'kmkt-cards').length >= 1, true);
+    assert.match(box.textContent, /Showing 24 of 31 listing\(s\)/);
+    const more = all(box, 'btn kmkt-more');
+    assert.equal(more.length, 1);
+    more[0].listeners.click();
+    assert.equal(all(box, 'kmkt-card').length, 31);
+    assert.equal(all(box, 'btn kmkt-more').length, 0);
+    assert.match(box.textContent, /Showing 31 of 31 listing\(s\)/);
+  });
+  test('declutter: sub-tabs show one filtered view at a time', () => {
+    M2.render(listings);
+    const tabs = all(box, 'btn kmkt-tab');
+    assert.equal(tabs.length, 3);
+    assert.deepEqual(tabs.map((t) => t.textContent),
+      ['All (31)', 'Inscriptions (30)', 'Runes (1)']);
+    tabs[2].listeners.click(); // Runes
+    assert.equal(all(box, 'kmkt-card').length, 1);
+    assert.match(box.textContent, /Showing 1 of 1 listing\(s\) in Runes/);
+    tabs[1].listeners.click(); // Inscriptions, back to page 1
+    assert.equal(all(box, 'kmkt-card').length, 24);
+  });
+}
+
 console.log(`markets-ui: ${passed} tests passed`);
