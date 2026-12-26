@@ -1325,3 +1325,173 @@ export async function runUiNavigationChecks(html) {
 
   return checks;
 }
+
+/* Wallet Assets -> Domains card-grid regression (DeWayn 2026-12-26):
+   own sandbox with a mocked gateway so the portfolio + domains routes
+   answer; creates the built-in web wallet, opens the drawer, and
+   proves owned domains render as 2-column grid cards whose click
+   target is the full website open view (#domain/<name>/open) when a
+   site exists and the detail hash when it does not. */
+export async function runWalletDomainCardChecks(html) {
+  let checks = 0;
+  const ok = (cond, msg) => { assert.ok(cond, 'UI-REGRESSION-DOMCARDS: ' + msg); checks++; };
+  const { root, body } = parseDom(html);
+  for (const k of Object.keys(docHandlers)) delete docHandlers[k];
+  documentStub = { documentElement: root, body, head: root.querySelector('head') || body, activeElement: null,
+    hidden: false,
+    getElementById: id => { let found = null;
+      const walk = n => { for (const c of n.children) {
+        if (c.id === id) { found = c; return; } walk(c); if (found) return; } };
+      walk(root); return found; },
+    createElement: tag => new El(tag),
+    createTextNode: t => Object.assign(new El('#text'), { _text: String(t) }),
+    querySelector: s => root.querySelector(s),
+    querySelectorAll: s => root.querySelectorAll(s),
+    createTreeWalker: () => ({ nextNode: () => null }),
+    addEventListener: (ev, fn) => { (docHandlers[ev] ??= []).push(fn); },
+    removeEventListener: () => {} };
+  const $ = id => documentStub.getElementById(id);
+  const winHandlers = {}; const timers = [];
+  let _hash = '';
+  const location = { origin: 'https://rtbnxh.github.io',
+    href: 'https://rtbnxh.github.io/KAT-Five-Guardians/' };
+  Object.defineProperty(location, 'hash', {
+    get: () => _hash,
+    set: v => { const next = String(v);
+      if (next === _hash) return; _hash = next;
+      (winHandlers.hashchange || []).slice()
+        .forEach(fn => fn({ type: 'hashchange' })); } });
+  const DOMS = [
+    { name: 'killah.kat', label: 'killah', namespace: 'kat', height: 2325,
+      records: { site: { hasSite: true, version: 1, contentType: 'text/html', bytes: 38908 } },
+      siteHistory: [{ version: 1 }] },
+    { name: 'aim.company', label: 'aim', namespace: 'company', height: 2636,
+      records: {}, siteHistory: [] },
+    { name: 'btm.nexthustle', label: 'btm', namespace: 'nexthustle', height: 2640,
+      records: { site: { hasSite: true, version: 2, contentType: 'text/html', bytes: 9000 } },
+      siteHistory: [{ version: 2 }] }];
+  let sandbox;
+  const gwJson = url => {
+    const u = String(url);
+    const acct = sandbox && sandbox.__katWallet && sandbox.__katWallet.account
+      ? sandbox.__katWallet.account() : null;
+    if (u.includes('/address/') && u.endsWith('/domains'))
+      return { ok: true, domains: DOMS };
+    if (u.includes('/address/'))
+      return { ok: true, address: acct, balanceSat: 123456789,
+        balanceKat: 1.23456789, spendableSat: 100000000, utxoCount: 3,
+        inscriptionCount: 0, protectedUtxoCount: 0, runeBalances: [],
+        inscriptions: [], activity: [], etchedRunes: [] };
+    if (u.includes('/status'))
+      return { ok: true, height: 2700, peers: 3, mempool: 0, inscriptions: 560 };
+    if (u.includes('/domain/'))
+      return { ok: true, domain: DOMS[0] };
+    return null;
+  };
+  sandbox = { console, document: documentStub, location,
+    history: { replaceState: (a, b, url) => {
+      if (typeof url === 'string' && url.startsWith('#')) _hash = url; } },
+    navigator: { userAgent: 'ui-regression', maxTouchPoints: 5 },
+    devicePixelRatio: 2, innerWidth: 390, innerHeight: 844,
+    matchMedia: q => ({ matches: false, media: q, addEventListener() {} }),
+    requestAnimationFrame: f => { sandbox.__raf = f; return 1; },
+    cancelAnimationFrame() {},
+    setTimeout: (f, ms) => { timers.push([f, ms]); return timers.length; },
+    clearTimeout() {}, setInterval: () => 0, clearInterval() {},
+    fetch: url => { const j = gwJson(url);
+      return Promise.resolve(j
+        ? { ok: true, status: 200, json: async () => j }
+        : { ok: false, status: 404, json: async () => null }); },
+    AbortSignal: { timeout: () => ({}) }, URL, TextEncoder, TextDecoder,
+    MutationObserver: class { observe() {} disconnect() {} takeRecords() { return []; } },
+    Blob: globalThis.Blob, NodeFilter: { SHOW_TEXT: 4, SHOW_ELEMENT: 1 },
+    crypto: globalThis.crypto, isSecureContext: true,
+    confirm: () => true, btoa: globalThis.btoa, atob: globalThis.atob,
+    localStorage: (() => { const m = new Map(); return {
+      getItem: k => m.has(k) ? m.get(k) : null,
+      setItem: (k, v) => m.set(k, String(v)),
+      removeItem: k => m.delete(k) }; })(),
+    addEventListener: (ev, fn) => { (winHandlers[ev] ??= []).push(fn); },
+    removeEventListener: () => {} };
+  sandbox.window = sandbox; sandbox.globalThis = sandbox; sandbox.self = sandbox;
+  vm.createContext(sandbox);
+  const flushTimers = () => { let guard = 0;
+    while (timers.length && guard++ < 50) timers.splice(0)
+      .forEach(([f]) => f()); };
+  const scripts = [];
+  for (let pos = 0; ;) {
+    const a = html.indexOf('<script>', pos);
+    if (a < 0) break;
+    const b = html.indexOf('</' + 'script>', a + 8);
+    if (b < 0) break;
+    scripts.push(html.slice(a + 8, b)); pos = b + 9; }
+  ok(scripts.length >= 8, 'portal inline scripts present');
+  scripts.forEach((s, i) =>
+    vm.runInContext(s, sandbox, { filename: 'domcards-script-' + i }));
+  ok(true, 'all inline scripts execute with gateway fetch mock');
+  $('kat-boot-emblem').click(); flushTimers();
+  /* Create the built-in web wallet (same drive as the main harness). */
+  $('hm-connect').click();
+  documentStub.querySelector('[data-kw-choice="web"]').click();
+  documentStub.querySelector('[data-kw-choice="web-create-start"]').click();
+  $('kw-web-create-pass').value = 'ui-regression-pass';
+  $('kw-web-create-pass2').value = 'ui-regression-pass';
+  $('kw-onboard-next').click();
+  for (let i = 0; i < 100 && $('kw-web-phrase').children.length !== 12; i++)
+    await new Promise(r => setTimeout(r, 20));
+  const seedWords = $('kw-web-phrase').children.map(c => c.children[1].textContent);
+  ok(seedWords.length === 12, 'recovery phrase generated');
+  $('kw-web-backed').checked = true;
+  $('kw-onboard-next').click();
+  const verifyBtn = w => $('kw-verify-words').children.find(b => b.textContent === w && !b.disabled);
+  seedWords.forEach(w => verifyBtn(w).click());
+  $('kw-onboard-next').click();
+  for (let i = 0; i < 100 && documentStub.querySelector('[data-kwo-panel="4"]').hidden; i++)
+    await new Promise(r => setTimeout(r, 20));
+  documentStub.querySelector('[data-kw-choice="web-create"]').click();
+  for (let i = 0; i < 300 && !sandbox.__katWallet.account(); i++)
+    await new Promise(r => setTimeout(r, 20));
+  ok(!!sandbox.__katWallet.account(), 'web wallet created for domain-card checks');
+  /* Open the drawer and switch to the Domains tab; the mocked gateway
+     answers the portfolio + domains routes. */
+  $('kw-drawer-link').click(); flushTimers();
+  const drawerBody = $('kw-drawer-body');
+  let grid = null;
+  for (let i = 0; i < 100 && !grid; i++) {
+    documentStub.querySelector('[data-kw-drawer-tab="domains"]').click();
+    flushTimers();
+    await new Promise(r => setTimeout(r, 20));
+    grid = drawerBody.querySelector('.kwd-dom-grid'); }
+  ok(!!grid, 'domains render as a card grid (kwd-dom-grid), not wide rows');
+  ok(!drawerBody.querySelector('.kwd-dom-row'),
+    'no wide kwd-dom-row strips remain in wallet domains');
+  const cards = grid ? grid.children.filter(c => c.classList.contains('kwd-dom-card')) : [];
+  ok(cards.length === 3, 'one card per owned domain across all namespaces: ' + cards.length);
+  const byName = {};
+  cards.forEach(c => { byName[c.getAttribute('data-kw-domain')] = c; });
+  ok(!!byName['killah.kat'] && byName['killah.kat'].getAttribute('data-kw-domain-target') === '#domain/killah.kat/open',
+    'site domain card targets the full website open view');
+  ok(!!byName['btm.nexthustle'] && byName['btm.nexthustle'].getAttribute('data-kw-domain-target') === '#domain/btm.nexthustle/open',
+    'second-namespace site card also targets the open view');
+  ok(!!byName['aim.company'] && byName['aim.company'].getAttribute('data-kw-domain-target') === '#domain/aim.company',
+    'no-website card targets the domain detail page');
+  ok(byName['aim.company'] && byName['aim.company'].textContent.includes('No website yet'),
+    'no-website card labelled No website yet');
+  ok(byName['killah.kat'] && byName['killah.kat'].textContent.includes('Website v1') &&
+     byName['killah.kat'].textContent.includes('height 2325'),
+    'site card shows Website v1 badge + claimed height meta');
+  ok(byName['btm.nexthustle'] && byName['btm.nexthustle'].textContent.includes('.NextHustle'),
+    'namespace chip uses brand display .NextHustle');
+  try { byName['killah.kat'].click(); } catch (e) { /* hashchange route side effects are stub-limited; the hash itself is the assertion */ }
+  flushTimers();
+  ok(location.hash === '#domain/killah.kat/open',
+    'tapping a site card opens the full website view (hash #domain/killah.kat/open)');
+  try { byName['aim.company'].click(); } catch (e) { /* same as above */ }
+  flushTimers();
+  ok(location.hash === '#domain/aim.company',
+    'tapping a no-website card opens its detail page (hash #domain/aim.company)');
+  const claimBtn = [...drawerBody.querySelectorAll('button')]
+    .find(b => b.textContent.includes('Claim / manage'));
+  ok(!!claimBtn, 'Claim / manage domains button kept');
+  return checks;
+}

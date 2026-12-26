@@ -983,7 +983,7 @@ t('portal kingdom telemetry JS mirrors battle state (DOM stub)',()=>{
     'panel-kingdom':mkEl(),
     'km-mirror':{width:640,height:300,getContext:()=>null}};
   const sandbox={console,setInterval:()=>0,
-    document:{hidden:false,getElementById:(id)=>els[id]||null},
+    document:{hidden:false,getElementById:(id)=>els[id]||null,querySelectorAll:()=>[]},
     window:{matchMedia:()=>({matches:true}),
       __katBattle:{battle:false,level:'UNKNOWN',depth:null,
       gateway:'UNKNOWN',source:'none',reason:'init'}}};
@@ -1027,7 +1027,7 @@ t('coop sync: both green syncs, anomaly/unknown stasis (DOM stub)',()=>{
       'panel-kingdom':mkEl(),
       'km-mirror':{width:640,height:300,getContext:()=>null}};
     const sandbox={console,setInterval:()=>0,
-      document:{hidden:false,getElementById:(id)=>els[id]||null},
+      document:{hidden:false,getElementById:(id)=>els[id]||null,querySelectorAll:()=>[]},
       window:{matchMedia:()=>({matches:true}),__katBattle:battle,
         __katProofParity:parity,
         __katLiveState:parity?{ok:true,height:10,indexerHeight:10,indexerState:'synced'}:null}};
@@ -1122,7 +1122,7 @@ t('portal sovereign bridge visual honest UNKNOWN (DOM stub)',()=>{
       'km-mirror':{width:640,height:300,getContext:()=>null},
       'km-bridge':{width:640,height:180,getContext:()=>null}};
     const sandbox={console,setInterval:()=>0,
-      document:{hidden:false,getElementById:(id)=>els[id]||null},
+      document:{hidden:false,getElementById:(id)=>els[id]||null,querySelectorAll:()=>[]},
       window:{matchMedia:()=>({matches:true}),__katBattle:battle,
         __katBridge:bridge,__katProofParity:parity}};
     sandbox.matchMedia=sandbox.window.matchMedia;
