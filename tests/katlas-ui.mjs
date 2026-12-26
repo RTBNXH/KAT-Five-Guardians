@@ -1,0 +1,47 @@
+// KATLAS portal static tests — the built single-file portal
+// carries the KATLAS tab, panel, viewer and editor, wired to
+// the gateway /katlas routes, with honest labels, and no other
+// tab stripped. Run: node tests/katlas-ui.mjs
+import assert from 'node:assert';
+import { readFileSync } from 'node:fs';
+
+const idx = readFileSync(new URL('../website/index.html', import.meta.url), 'utf8');
+
+// Tab registered + panel present exactly once.
+assert.equal(idx.split('["katlas","KATLAS"]').length - 1, 1, 'KATLAS tab registered once');
+assert.equal(idx.split('id="panel-katlas"').length - 1, 1, 'panel-katlas once');
+for (const id of ['ka-status', 'ka-map', 'ka-map-label', 'ka-zoom-in',
+    'ka-zoom-out', 'ka-goto-genesis', 'ka-goto-plot', 'ka-plot-input',
+    'ka-refresh', 'ka-plot', 'ka-out', 'ka-mine-btn', 'ka-mine',
+    'ka-viewer-sec', 'ka-view', 'ka-view-info', 'ka-view-fallback',
+    'ka-view-close', 'ka-editor-sec', 'ka-ed-palette', 'ka-ed-grid',
+    'ka-ed-layer', 'ka-ed-meta', 'ka-ed-erase', 'ka-ed-clear-layer',
+    'ka-ed-view', 'ka-ed-publish', 'ka-ed-close', 'ka-ed-out']) {
+  assert.ok(idx.includes('id="' + id + '"'), 'missing #' + id);
+}
+console.log('ok KATLAS panel + controls present');
+
+// Wired to the real gateway routes and the FORGE flow.
+for (const marker of ['/katlas/status', '/katlas/plot/', '/katlas/build/',
+    '/katlas/map?x0=', '/katlas/owner/', '/katlas/presence',
+    '__katForge.prepare', '__katForge.signAndBroadcast',
+    'RETRY REVEAL ONLY', 'extraServiceFeeSat']) {
+  assert.ok(idx.includes(marker), 'missing wiring: ' + marker);
+}
+// Claim payload shape + 1 KAT fee constant in the embedded UI.
+assert.ok(idx.includes('"katlas"') && idx.includes('"claim"'), 'claim envelope');
+assert.ok(idx.includes('100000000'), '1 KAT fee (sat) present');
+// Honest labels: relay presence is not on-chain; testnet no value.
+assert.ok(idx.includes('NOT on-chain'), 'presence honesty label');
+assert.ok(idx.includes('65,000'), 'size cap shown');
+console.log('ok KATLAS wiring + honest labels');
+
+// Regression guard: every pre-existing panel still present.
+for (const p of ['panel-overview', 'panel-guardians', 'panel-katordi',
+    'panel-explorer', 'panel-mempool', 'panel-ordinals', 'panel-runes',
+    'panel-forge', 'panel-marketplace', 'panel-kingdom',
+    'panel-gallery', 'panel-domains']) {
+  assert.ok(idx.includes('id="' + p + '"'), 'regression: missing ' + p);
+}
+console.log('ok no existing tab stripped');
+console.log('PASS katlas-ui');

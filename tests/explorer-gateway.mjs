@@ -78,8 +78,16 @@ function runPortal({ gateway, fetchImpl }) {
     console, URL, AbortSignal, setTimeout: () => 0, clearTimeout: () => {},
     KAT_GATEWAY: gateway,
     location: { hash: '' },
-    window: { __katLiveDetail: (e) => { liveDetail[e.id] = e; } },
+    window: { __katLiveDetail: (e) => { liveDetail[e.id] = e; },
+      addEventListener: () => {} },
     document: {
+      /* 2026-12-26 harness repair: the shipped explorer JS has
+       * used document.addEventListener (visibilitychange/pageshow
+       * repoll) since the 2026-12-25 stale-tip fix; the fake DOM
+       * never grew one, so the suite died in setup. No-op is the
+       * honest fake: these tests drive lookups directly. */
+      addEventListener: () => {},
+      hidden: false,
       querySelector: (sel) => forms[sel] || null,
       querySelectorAll: (sel) => sel === '.live-insc-list' ? [inscList]
         : sel === '.live-insc-note' ? [inscNote] : [],

@@ -171,6 +171,9 @@ import { buildKatDomainRegistry, listKatDomains as listKatDomainViews,
   addressKatDomains as addressKatDomainViews,
   katDomainNamespaceOf,
   normalizeKatDomainLookup } from '../src/kat-domains.js';
+import { buildKatlasRegistry, katlasPlotView, katlasBuildData,
+  katlasStatusView, katlasMapView, katlasOwnerPlots,
+  KATLAS_LAUNCH_HEIGHT } from '../src/katlas.js';
 export { RuneIndexer };
 
 export const DEFAULT_ORIGINS = [
@@ -1752,6 +1755,37 @@ export class BlockIndexer {
     return addressKatDomainViews(this.katDomainRegistry(), address,
       undefined, { indexerHeight: this.height });
   }
+  /* ---- KATLAS (src/katlas.js) ----
+   * Derived on read from confirmed inscriptions only, same
+   * pattern as domains: parse memoized by id+sha, ownership
+   * read live so claim-inscription transfers move the plot. */
+  katlasRegistry() {
+    if (!this._katlasClaimCache) this._katlasClaimCache = new Map();
+    if (this._katlasClaimCache.size > 10000) {
+      this._katlasClaimCache.clear();
+    }
+    return buildKatlasRegistry(this.inscriptions.values(),
+      { cache: this._katlasClaimCache });
+  }
+  katlasStatus() {
+    return katlasStatusView(this.katlasRegistry(),
+      { indexerHeight: this.height });
+  }
+  katlasPlot(n) {
+    return katlasPlotView(this.katlasRegistry(), n,
+      { indexerHeight: this.height });
+  }
+  katlasBuild(n) {
+    return katlasBuildData(this.katlasRegistry(), n);
+  }
+  katlasMap(rect) {
+    return katlasMapView(this.katlasRegistry(), rect,
+      { indexerHeight: this.height });
+  }
+  katlasOwner(address) {
+    return katlasOwnerPlots(this.katlasRegistry(), address,
+      { indexerHeight: this.height });
+  }
   /* ---- Bitcoin-style explorer views (2026-12-18) ----
    * Derived only from indexed blocks: input values/addresses
    * from prevouts in the tx index, fee = inputs - outputs
@@ -1856,16 +1890,28 @@ export class BlockIndexer {
       txs,
     };
   }
-  latestBlocks(limit = 10) {
+  /* Latest blocks, newest first. beforeHeight (optional) starts
+   * the page below that height (pagination). nonce comes from
+   * the stored getblock record (null when unknown — never
+   * invented); intervalSec is this block's time minus the
+   * previous block's time (null at genesis / unknown). */
+  latestBlocks(limit = 10, beforeHeight = null) {
     const out = [];
-    for (let h = this.height; h >= 0 && out.length < limit; h--) {
+    const start = beforeHeight === null || beforeHeight === undefined
+      ? this.height : Math.min(this.height, beforeHeight);
+    for (let h = start; h >= 0 && out.length < limit; h--) {
       const hash = this.hashByHeight.get(h);
       const s = hash && this.blocks.get(hash);
       if (!s) continue;
       const view = this.blockView(hash);
+      const prevHash = this.hashByHeight.get(h - 1);
+      const prev = prevHash && this.blocks.get(prevHash);
       out.push({
         height: s.height, hash: s.hash, time: s.time, nTx: s.nTx,
         size: s.size, weight: s.weight,
+        nonce: typeof s.nonce === 'number' ? s.nonce : null,
+        intervalSec: prev && typeof s.time === 'number'
+          && typeof prev.time === 'number' ? s.time - prev.time : null,
         confirmations: this.height - s.height + 1,
         miner: view.miner, totalFeesSat: view.totalFeesSat,
         coinbaseOutSat: view.coinbaseOutSat,
@@ -1873,18 +1919,33 @@ export class BlockIndexer {
     }
     return out;
   }
-  latestTxs(limit = 10) {
+  /* Latest txs, newest first (block desc, in-block index desc).
+   * cursor {height, index} resumes strictly after that tx;
+   * returns {txs, nextCursor} where nextCursor is null at the
+   * end of indexed history. Each tx carries blockTxIndex. */
+  latestTxs(limit = 10, cursor = null) {
     const out = [];
-    for (let h = this.height; h >= 0 && out.length < limit; h--) {
+    let nextCursor = null;
+    const startH = cursor ? Math.min(this.height, cursor.height)
+      : this.height;
+    outer:
+    for (let h = startH; h >= 0; h--) {
       const hash = this.hashByHeight.get(h);
       const s = hash && this.blocks.get(hash);
       if (!s) continue;
-      for (let i = s.txids.length - 1; i >= 0 && out.length < limit; i--) {
+      const startI = (cursor && h === cursor.height)
+        ? cursor.index - 1 : s.txids.length - 1;
+      for (let i = startI; i >= 0; i--) {
+        if (out.length >= limit) {
+          const last = out[out.length - 1];
+          nextCursor = { height: last.height, index: last.blockTxIndex };
+          break outer;
+        }
         const sum = this.txSummary(s.txids[i]);
-        if (sum) out.push(sum);
+        if (sum) out.push({ ...sum, blockTxIndex: i });
       }
     }
-    return out;
+    return { txs: out, nextCursor };
   }
 }
 
@@ -2066,6 +2127,59 @@ export function createGateway(cfg, deps = {}) {
     } catch { return fail(req, res, 502, 'FAUCET_UNAVAILABLE'); }
   }
 
+  /* KATLAS presence relay (P5): in-memory ONLY — plot -> id ->
+   * {name,x,y,z,ts}; entries expire after 15s without a
+   * heartbeat; nothing is persisted, nothing is on-chain. */
+  const katlasPresence = new Map();
+  const PRESENCE_TTL_MS = 15000;
+  function presenceVisitors(plot) {
+    const now = Date.now();
+    const room = katlasPresence.get(plot);
+    if (!room) return [];
+    const out = [];
+    for (const [id, v] of room) {
+      if (now - v.ts > PRESENCE_TTL_MS) { room.delete(id); continue; }
+      out.push({ id, name: v.name, x: v.x, y: v.y, z: v.z });
+    }
+    if (!room.size) katlasPresence.delete(plot);
+    return out.slice(0, 100);
+  }
+  async function katlasPresencePost(req, res, clientIp) {
+    if (!broadcastOriginAllowed(req.headers.origin)) {
+      return fail(req, res, 403, 'ORIGIN_NOT_ALLOWED');
+    }
+    const gate = rateCheck(clientIp);
+    if (!gate.ok) return rateLimited(req, res, gate);
+    if (!/^application\/json\b/.test(req.headers['content-type'] || '')) {
+      return fail(req, res, 415, 'JSON_ONLY');
+    }
+    let raw = '';
+    for await (const chunk of req) {
+      raw += chunk;
+      if (raw.length > 1024) return fail(req, res, 413, 'BODY_TOO_LARGE');
+    }
+    let body; try { body = JSON.parse(raw); } catch { body = null; }
+    const bad = () => fail(req, res, 400, 'BAD_PRESENCE');
+    if (!body || typeof body !== 'object' || Array.isArray(body)) return bad();
+    const { plot, id, name, x, y, z } = body;
+    if (!Number.isInteger(plot) || plot < 0 || plot >= 100000000) return bad();
+    if (typeof id !== 'string' || !/^[a-zA-Z0-9_-]{1,32}$/.test(id)) return bad();
+    if (typeof name !== 'string' || name.length > 24
+        || /[\u0000-\u001f\u007f]/.test(name)) return bad();
+    const coord = (v, max) => typeof v === 'number'
+      && Number.isFinite(v) && v >= 0 && v < max;
+    if (!coord(x, 32) || !coord(y, 64) || !coord(z, 32)) return bad();
+    let room = katlasPresence.get(plot);
+    if (!room) { room = new Map(); katlasPresence.set(plot, room); }
+    if (room.size > 200 && !room.has(id)) {
+      return fail(req, res, 429, 'PRESENCE_ROOM_FULL');
+    }
+    room.set(id, { name, x, y, z, ts: Date.now() });
+    return send(req, res, 200, { ok: true, ...label(),
+      plot, visitors: presenceVisitors(plot), relay: true,
+      note: 'gateway relay presence — in-memory only, not on-chain' });
+  }
+
   const broadcastLimiter = createRateLimiter(cfg.broadcastRate || 5);
   const broadcastRateCheck = (ip) => broadcastLimiter.check(ip);
   const marketsWriteLimiter = createRateLimiter(cfg.marketsWriteRate || 10);
@@ -2162,6 +2276,21 @@ export function createGateway(cfg, deps = {}) {
       && /^[0-9a-fA-F.:]{3,45}$/.test(req.headers['cf-connecting-ip']))
       ? req.headers['cf-connecting-ip']
       : (req.socket.remoteAddress || 'unknown');
+    if (path === '/katlas/presence') {
+      if (req.method === 'OPTIONS') {
+        if (!broadcastOriginAllowed(req.headers.origin)) {
+          return fail(req, res, 403, 'ORIGIN_NOT_ALLOWED');
+        }
+        return send(req, res, 204, {});
+      }
+      if (req.method === 'POST') {
+        return katlasPresencePost(req, res, clientIp);
+      }
+      if (req.method !== 'GET') {
+        return fail(req, res, 405, 'METHOD_NOT_ALLOWED');
+      }
+      // GET falls through to the read routes below.
+    }
     const faucetRoute = path === '/api/faucet/claim'
       || path === '/api/faucet/status'
       || /^\/api\/address\/tkat1[a-z0-9]+\/balance$/.test(path);
@@ -2315,15 +2444,30 @@ export function createGateway(cfg, deps = {}) {
         return Math.min(50, Math.max(1, n));
       };
       if (parts[0] === 'blocks' && parts.length === 1) {
+        let before = null;
+        try {
+          const raw = new URL(req.url, 'http://127.0.0.1')
+            .searchParams.get('before');
+          if (raw !== null && /^\d{1,10}$/.test(raw)) before = Number(raw);
+        } catch { /* tip page */ }
         return send(req, res, 200, {
           ok: true, ...label(), indexerHeight: indexer.height,
-          blocks: indexer.latestBlocks(limitParam()),
+          blocks: indexer.latestBlocks(limitParam(), before),
         });
       }
       if (parts[0] === 'txs' && parts.length === 1) {
+        let cursor = null;
+        try {
+          const raw = new URL(req.url, 'http://127.0.0.1')
+            .searchParams.get('cursor');
+          const m = raw && /^(\d{1,10}):(\d{1,10})$/.exec(raw);
+          if (m) cursor = { height: Number(m[1]), index: Number(m[2]) };
+        } catch { /* first page */ }
+        const page = indexer.latestTxs(limitParam(), cursor);
         return send(req, res, 200, {
           ok: true, ...label(), indexerHeight: indexer.height,
-          txs: indexer.latestTxs(limitParam()),
+          txs: page.txs, nextCursor: page.nextCursor
+            ? page.nextCursor.height + ':' + page.nextCursor.index : null,
         });
       }
       if (parts[0] === 'search' && parts.length === 2) {
@@ -2672,6 +2816,86 @@ export function createGateway(cfg, deps = {}) {
         return send(req, res, 200, {
           ok: true, ...label(), indexerHeight: indexer.height,
           ...domain,
+        });
+      }
+      if (parts[0] === 'katlas' && parts[1] === 'presence'
+          && parts.length === 2) {
+        const params = new URL(req.url, 'http://127.0.0.1').searchParams;
+        const raw = params.get('plot');
+        if (raw === null || !/^\d{1,8}$/.test(raw)
+            || Number(raw) >= 100000000) {
+          return send(req, res, 400, { ok: false,
+            error: 'BAD_PLOT', ...label() });
+        }
+        const plot = Number(raw);
+        return send(req, res, 200, { ok: true, ...label(), plot,
+          visitors: presenceVisitors(plot), relay: true,
+          note: 'gateway relay presence — in-memory only, not on-chain' });
+      }
+      if (parts[0] === 'katlas' && parts[1] === 'status'
+          && parts.length === 2) {
+        return send(req, res, 200, {
+          ok: true, ...label(), ...indexer.katlasStatus(),
+        });
+      }
+      if (parts[0] === 'katlas' && parts[1] === 'plot'
+          && parts.length === 3) {
+        if (!/^\d{1,8}$/.test(parts[2])) {
+          return send(req, res, 400, { ok: false,
+            error: 'BAD_PLOT', ...label() });
+        }
+        const view = indexer.katlasPlot(Number(parts[2]));
+        if (!view) {
+          return send(req, res, 400, { ok: false,
+            error: 'BAD_PLOT', ...label() });
+        }
+        return send(req, res, 200, {
+          ok: true, ...label(), indexerHeight: indexer.height, ...view,
+        });
+      }
+      if (parts[0] === 'katlas' && parts[1] === 'build'
+          && parts.length === 3) {
+        if (!/^\d{1,8}$/.test(parts[2])) {
+          return send(req, res, 400, { ok: false,
+            error: 'BAD_PLOT', ...label() });
+        }
+        const build = indexer.katlasBuild(Number(parts[2]));
+        if (!build) {
+          return send(req, res, 404, { ok: false,
+            error: 'NO_BUILD', ...label() });
+        }
+        return send(req, res, 200, {
+          ok: true, ...label(), indexerHeight: indexer.height, ...build,
+        });
+      }
+      if (parts[0] === 'katlas' && parts[1] === 'map'
+          && parts.length === 2) {
+        const params = new URL(req.url, 'http://127.0.0.1').searchParams;
+        const num = (k) => {
+          const v = params.get(k);
+          return v !== null && /^\d{1,5}$/.test(v) ? Number(v) : null;
+        };
+        const rect = { x0: num('x0'), y0: num('y0'),
+          x1: num('x1'), y1: num('y1') };
+        if (Object.values(rect).some((v) => v === null)) {
+          return send(req, res, 400, { ok: false,
+            error: 'BAD_RECT', ...label() });
+        }
+        return send(req, res, 200, {
+          ok: true, ...label(), indexerHeight: indexer.height,
+          ...indexer.katlasMap(rect),
+        });
+      }
+      if (parts[0] === 'katlas' && parts[1] === 'owner'
+          && parts.length === 3) {
+        const address = parts[2];
+        if (!ADDRESS_RE.test(address)) {
+          return send(req, res, 400, { ok: false,
+            error: 'BAD_ADDRESS', ...label() });
+        }
+        return send(req, res, 200, {
+          ok: true, ...label(), indexerHeight: indexer.height,
+          ...indexer.katlasOwner(address),
         });
       }
       if (parts[0] === 'runes' && parts.length === 1) {
