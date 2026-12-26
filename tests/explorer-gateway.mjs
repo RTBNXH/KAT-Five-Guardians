@@ -346,39 +346,45 @@ const ADDR = 'tkat1qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq';
   await settle();
   const rows = p.outs['live-runes'].children;
   assert.equal(rows.length, 2, 'two live rune rows');
-  assert.match(rows[0].textContent, /TESTER•RUNE #1/);
-  assert.match(rows[0].textContent, /ID 300:2/);
-  assert.match(rows[1].textContent, /KILLAH•TOOLS•TEST #0/);
-  assert.match(rows[1].textContent, /ID 240:1/);
-  assert.match(rows[1].textContent, /etched height 240/);
-  assert.match(rows[1].textContent, /mints 3/);
-  assert.match(rows[1].textContent, /supply 3/);
-  assert.ok(rows[1].textContent.includes(etch1.slice(0, 12)),
-    'etching txid truncated in row');
+  assert.match(rows[0].textContent, /TESTER•RUNE/);
+  assert.match(rows[0].textContent, /300:2/);
+  assert.match(rows[0].textContent, /2\.00%/,
+    'progress = mints/cap from served terms');
+  assert.match(rows[1].textContent, /KILLAH•TOOLS•TEST/);
+  assert.match(rows[1].textContent, /240:1/);
+  assert.match(rows[1].textContent, /0\.00%/);
+  assert.ok(rows[1].textContent.includes('Trade'),
+    'row carries a Trade action');
+  assert.ok(rows[1].textContent.includes('Mint'),
+    'row carries a Mint action');
+  assert.ok(!/etch/i.test(rows[1].textContent),
+    'no etch clutter in table row (clean UniSat treatment)');
+  assert.ok(!rows[1].textContent.includes(etch1.slice(0, 12)),
+    'no truncated etching txid in row text');
   assert.ok(!rows[1].textContent.includes(etch1),
     'full etching txid not in row text');
-  assert.ok(rows[1].title.includes(etch1),
-    'full etching txid in row title');
   const tiles = p.outs['live-rune-tiles'].children;
   assert.equal(tiles.length, 2, 'two Latest Runes tiles');
   assert.match(tiles[0].textContent, /TESTER•RUNE/);
   assert.match(tiles[1].textContent, /KILLAH•TOOLS•TEST/);
-  assert.match(tiles[1].textContent, /#0 · ID 240:1 · etched height 240/);
+  assert.match(tiles[1].textContent, /#0 · ID 240:1/);
+  assert.match(tiles[1].textContent, /mints 3 · supply 3/);
+  assert.ok(!/etch tx/i.test(tiles[1].textContent),
+    'no etch tx line in tile (clean treatment)');
   assert.ok(tiles[1].title.includes(etch1),
     'full etching txid in tile title');
   assert.match(p.outs['live-runes-note'].textContent,
     /2 runes indexed on KAT testnet, latest first/);
-  const forge = p.outs['live-runes-forge'].textContent;
-  assert.ok(forge.indexOf('TESTER•RUNE #1') <
-    forge.indexOf('KILLAH•TOOLS•TEST #0'),
-    'forge rune list latest first with numbers');
+  assert.deepEqual(
+    p.sandbox.window.__katRunes.map((r) => r.id), ['300:2', '240:1'],
+    'forge picker cache holds the full list, latest first');
   rows[1].click();
   assert.equal(p.sandbox.location.hash, '#runes/detail/240:1');
   assert.equal(p.liveDetail['240:1'].etchingTxid, etch1);
   assert.equal(p.liveDetail['240:1'].fields.number, '0');
   assert.equal(p.liveDetail['240:1'].fields.mints, '3');
   assert.equal(p.liveDetail['240:1'].fields.supply, '3');
-  ok('runes latest-first rows+tiles+forge, id/number/height/txid/mints/supply');
+  ok('runes latest-first unisat rows+tiles+picker cache, progress, no etch clutter');
 
   const itiles = p.inscList.children;
   assert.equal(itiles.length, 2, 'two Latest Inscriptions tiles');
@@ -397,8 +403,11 @@ const ADDR = 'tkat1qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq';
   assert.ok(itiles[1].textContent.includes(owner.slice(0, 12)),
     'owner shown truncated in tile');
   itiles[1].click();
+  /* KATORDINALS merge (2026-12-24): inscription detail routes to
+     the canonical #ordinals/detail/<id>; #inscriptions/* stays a
+     router alias. This expectation predated the merge. */
   assert.equal(p.sandbox.location.hash,
-    '#inscriptions/detail/' + insc0);
+    '#ordinals/detail/' + insc0);
   const det = p.liveDetail[insc0];
   assert.equal(det.liveId, insc0, 'detail full inscription ID');
   assert.equal(det.name, '#0', 'detail inscription number prominent');

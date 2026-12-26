@@ -230,7 +230,7 @@ return{action:"cancel",asset:asset,seller:seller,priceSat:l.priceSat,
 marketFeeSat:feeSat(l.priceSat),listingId:l.id,
 nonce:nonceValue,expiresAt:expiresAt};}
 var EXPLAIN="Listing = signed offer in orderbook (off-chain). Sale settles on-chain in one tx. Delist removes offer; to fully revoke signed offer move the UTXO.";
-var mkFilter="all",mkListings=[];
+var mkFilter="all",mkListings=[],mkRuneId=null;
 /* Declutter (2026-12-26): one filtered view at a time behind
  * sticky sub-tabs, cards in a grid, paged by Show More —
  * never an endless doom-scroll list. */
@@ -347,17 +347,27 @@ function render(listings){var box=el("kmkt-list");if(!box)return;
   b.setAttribute("role","tab");
   b.setAttribute("aria-selected",mkFilter===pair[0]?"true":"false");
   b.setAttribute("aria-pressed",mkFilter===pair[0]?"true":"false");
-  b.addEventListener("click",function(){mkFilter=pair[0];mkShown=PAGE_SIZE;render(mkListings);});
+  b.addEventListener("click",function(){mkFilter=pair[0];mkRuneId=null;mkShown=PAGE_SIZE;render(mkListings);});
   chips.appendChild(b);});
+ if(mkRuneId){
+  var cb=document.createElement("button");cb.type="button";cb.className="btn kmkt-tab";
+  cb.textContent="Rune "+mkRuneId+" ✕ show all";
+  cb.setAttribute("aria-label","Clear the single-rune filter and show all listings");
+  cb.addEventListener("click",function(){mkRuneId=null;mkShown=PAGE_SIZE;render(mkListings);});
+  chips.appendChild(cb);}
  box.appendChild(chips);
- var filtered=mkListings.filter(function(l){return mkFilter==="all"||l.assetType===mkFilter;});
+ var filtered=mkListings.filter(function(l){
+  if(mkRuneId)return l.assetType==="rune"&&String(l.assetId)===String(mkRuneId);
+  return mkFilter==="all"||l.assetType===mkFilter;});
  if(!filtered.length){var e2=document.createElement("p");e2.className="kmkt-empty";
-  e2.textContent="No active "+(mkFilter==="rune"?"rune":"inscription")+" listings right now. Switch filter or refresh — nothing invented.";
+  e2.textContent=mkRuneId?
+   "No active listings for rune "+mkRuneId+" right now. Clear the rune filter above to see every listing — nothing invented.":
+   "No active "+(mkFilter==="rune"?"rune":"inscription")+" listings right now. Switch filter or refresh — nothing invented.";
   box.appendChild(e2);return;}
  var shown=filtered.slice(0,mkShown);
  var count=document.createElement("p");count.className="kmkt-count";count.setAttribute("aria-live","polite");
  count.textContent="Showing "+shown.length+" of "+filtered.length+" listing(s)"
-  +(mkFilter==="all"?"":" in "+(mkFilter==="rune"?"Runes":"Inscriptions"))+" · page size "+PAGE_SIZE+".";
+  +(mkRuneId?" for rune "+mkRuneId:mkFilter==="all"?"":" in "+(mkFilter==="rune"?"Runes":"Inscriptions"))+" · page size "+PAGE_SIZE+".";
  box.appendChild(count);
  /* Collection grouping: rune listings grouped by rune (name
     resolved on the card + header once fetched), inscriptions
@@ -481,7 +491,14 @@ var pr=el("kmkt-price");if(pr)pr.addEventListener("input",preview);
 var note=el("kmkt-gap");if(note)note.textContent=
 "List/buy/delist sign through your KATORDINALS extension, desktop wallet, or built-in web wallet (testnet only) with approval showing asset, seller-set price and 1.5% buyer fee. Listing views never carry the seller signature; the gateway reveals it to the buyer at buy time only while the listing is active. "+BEARER_WARNING+" Listing expiry is gateway policy, not consensus.";
 load();}
-window.__katMarkets={feeSat:feeSat,breakdown:breakdown,load:load,render:render,PAGE_SIZE:PAGE_SIZE,
+/* Runes-table Trade action: land on Marketplace with the Runes
+   sub-tab filtered to exactly this rune id. State persists across
+   load(), so a late listings fetch still renders the filtered
+   view; the chip rendered by render() clears it. */
+function showRune(id){mkFilter="rune";mkRuneId=String(id||"");
+mkShown=PAGE_SIZE;
+if(mkListings.length)render(mkListings);else load();}
+window.__katMarkets={feeSat:feeSat,breakdown:breakdown,load:load,render:render,showRune:showRune,PAGE_SIZE:PAGE_SIZE,
 spendable:spendable,utxoDepth:utxoDepth,
 marketSigner:marketSigner,account:account,buildListParams:buildListParams,
 buildBuyParams:buildBuyParams,buildCancelParams:buildCancelParams,

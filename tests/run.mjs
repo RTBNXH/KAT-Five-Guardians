@@ -38,7 +38,7 @@ import{createHash}from'node:crypto';
 const{loadMeta,PART_BINDING}=createRequire(import.meta.url)('../src/katordi-loader.js');
 import{TestnetFaucet,demoVaultUtxos,simulatedSigner,validateFaucetConfig,isKatTaprootAddress}from'../src/faucet.js';
 import{runFaucetStress}from'../tools/faucet-stress.mjs';
-import{runUiNavigationChecks}from'./ui-navigation.mjs';
+import{runUiNavigationChecks,runWalletDomainCardChecks}from'./ui-navigation.mjs';
 import{INVENTORY_CHAINS,createInventoryCoordinator}from'../src/multichain-inventory.js';
 import{runSovereignCrossLayerSimulation}from'../tools/sovereign-cross-layer-simulation.mjs';
 import{COMPOSITE_WEAPON,validateCompositeWeapon,simulateGenesisMint,createNodeEventListener,validateAlertEvent,ALERT_CAPS,ARMORY_MODULES}from'../src/composite-weapon.js';
@@ -425,7 +425,7 @@ t('website lions native inline viewer (single-file mobile preview)',()=>{
   assert.ok(idx.includes('BEGIN GENERATED NATIVE LION VIEWER JS'),'viewer JS generated');
   assert.ok(idx.includes('BEGIN GENERATED INSCRIPTION NATIVE STATUS PANEL'),'inscription native panel generated');
   assert.ok(idx.includes("frame-src 'self' blob: https://gateway.8ie8ieengine.xyz;")&&!idx.includes('allow-same-origin'),'CSP frames only exact gateway, sandboxed HTML no same-origin');
-  assert.ok(Buffer.byteLength(idx)<1216000,'index under 1192 KB single-file target (cap history in tools/build-website.mjs; synced 2026-12-26 to builder cap: Mempool expansion 1168 KB + KATLAS tab 1192 KB): '+Buffer.byteLength(idx));
+  assert.ok(Buffer.byteLength(idx)<1232000,'index under 1232 KB single-file target (cap history in tools/build-website.mjs; synced 2026-12-26 to builder cap: UniSat Runes table + FORGE Mint picker 1216->1232 KB; wallet domain cards ride the same cap): '+Buffer.byteLength(idx));
   assert.ok(idx.includes('BEGIN GENERATED KAT EMBLEM BOOT'),'emblem boot generated');
   assert.ok(idx.includes('BEGIN GENERATED DOWNLOADS')&&idx.includes('id="downloads"')&&idx.includes('id="downloads-link"'),'downloads section + More link generated');
   assert.ok(idx.includes('https://github.com/RTBNXH/KATORDINALS-WALLET/releases/download/v0.4.3/katordinals-wallet-0.4.3-windows.zip')&&idx.includes('https://github.com/RTBNXH/KATORDINALS-WALLET/releases/download/v0.4.3/katordinals-wallet-extension-v0.4.2.zip')&&idx.includes('https://github.com/RTBNXH/KATORDINALS-WALLET/releases/download/v0.4.3/katordinals-wallet-0.4.0-debug.apk'),'downloads direct v0.4.3 release links');
@@ -594,8 +594,8 @@ t('inscription/rune detail + preview/content routes (DOM stub)',()=>{
   assert.ok(!script.includes('innerHTML'),'detail safe DOM, no innerHTML');
   assert.ok((idx.match(/data-detail-id=/g)||[]).length>=12,'static detail tiles+cards clickable (fake tiles removed 2026-12-18)');
   assert.ok(idx.includes('function runeTiles(')&&idx.includes('function renderInscTiles(')
-    &&idx.includes('openLive("runes"')&&idx.includes('openLive("inscriptions"'),
-    'live rune/inscription tiles clickable via openLive');
+    &&idx.includes('openLive("runes"')&&idx.includes('openLive("ordinals"'),
+    'live rune/inscription tiles clickable via openLive (KATORDINALS merge 2026-12-24: inscription detail routes to #ordinals, #inscriptions stays a router alias)');
   class El{
     constructor(tag){this.tagName=tag;this.nodeType=1;this.children=[];this.attrs={};this.handlers={};
       this.className='';this.hidden=false;this.scrollTop=0;this._text='';
@@ -1950,6 +1950,11 @@ await ta('UI navigation regression: all primary/secondary/tertiary paths (DOM st
   const idx=readFileSync(new URL('../website/index.html',import.meta.url),'utf8');
   const checks=await runUiNavigationChecks(idx);
   assert.ok(checks>=140,'UI interaction checks executed: '+checks);});
+
+await ta('UI regression: wallet domain cards grid + open-view targets (DOM stub)',async()=>{
+  const idx=readFileSync(new URL('../website/index.html',import.meta.url),'utf8');
+  const checks=await runWalletDomainCardChecks(idx);
+  assert.ok(checks>=12,'domain card checks executed: '+checks);});
 
 await ta('kat-node-setup wrappers loopback regtest dry-run refusal flags',async()=>{
   for(const f of ['kat-node-setup.sh','kat-node-setup.bat']){

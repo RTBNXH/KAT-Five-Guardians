@@ -269,6 +269,26 @@ passed++;
     tabs[1].listeners.click(); // Inscriptions, back to page 1
     assert.equal(all(box, 'kmkt-card').length, 24);
   });
+  test('showRune: Trade lands on the one-rune filtered view + clear chip', () => {
+    const mixed = [
+      { ...mk(1, 'rune'), assetId: '240:1' },
+      { ...mk(2, 'rune'), assetId: '300:2' },
+      { ...mk(3, 'rune'), assetId: '300:2' },
+      mk(4, 'inscription')];
+    M2.render(mixed);
+    M2.showRune('300:2');
+    assert.equal(all(box, 'kmkt-card').length, 2,
+      'only the target rune listings show');
+    assert.match(box.textContent, /for rune 300:2/);
+    const chip = all(box, 'btn kmkt-tab')
+      .find((t) => /show all/.test(t.textContent));
+    assert.ok(chip, 'clear-rune-filter chip rendered');
+    chip.listeners.click();
+    assert.equal(all(box, 'kmkt-card').length, 3,
+      'clearing returns to the Runes sub-tab (all rune listings)');
+    M2.showRune('999:9');
+    assert.match(box.textContent, /No active listings for rune 999:9/);
+  });
 }
 
 console.log(`markets-ui: ${passed} tests passed`);
