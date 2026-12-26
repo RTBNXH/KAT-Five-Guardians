@@ -105,7 +105,8 @@ assert.equal(validateKatlasBuildData([[32, 0, 0, 1]]), null);
 assert.equal(validateKatlasBuildData([[0, 64, 0, 1]]), null);
 assert.equal(validateKatlasBuildData([[0, 0, 32, 1]]), null);
 assert.equal(validateKatlasBuildData([[0, 0, 0, 0]]), null);
-assert.equal(validateKatlasBuildData([[0, 0, 0, 25]]), null);
+assert.deepEqual(validateKatlasBuildData([[0, 0, 0, 25]]), [[0, 0, 0, 25]]); // block 25 = Water (palette extended 2026-12-26, build editor)
+assert.equal(validateKatlasBuildData([[0, 0, 0, 26]]), null);
 assert.equal(validateKatlasBuildData([[0, 0, 0]]), null);
 assert.equal(validateKatlasBuildData('nope'), null);
 assert.deepEqual(validateKatlasBuildData([]), []);
@@ -390,38 +391,49 @@ console.log('ok validated model (locked-at-height rejected, mempool pending, cov
     assert.equal(r.status, 400);
     console.log('ok HTTP /katlas routes');
 
-    /* ---- presence relay (P5): in-memory, origin-gated ---- */
+    /* ---- presence (Visiting v1): signed-only relay. The old
+     * anonymous P5 stub is gone: nobody appears without a
+     * wallet-signed join (full story in tests/katlas-presence.mjs
+     * + tools/katlas-presence-gateway.test.mjs). ---- */
     const ORIGIN = { origin: 'https://8ie8ieengine.xyz' };
     let r2 = await fetch(base + '/katlas/presence', {
       method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ plot: P, id: 'visitor1', name: 'guest', x: 1, y: 0, z: 2 }),
-    });
-    assert.equal(r2.status, 403, 'presence POST without origin refused');
-    r2 = await fetch(base + '/katlas/presence', {
-      method: 'POST',
       headers: { 'content-type': 'application/json', ...ORIGIN },
       body: JSON.stringify({ plot: P, id: 'visitor1', name: 'guest', x: 1, y: 0, z: 2 }),
     });
-    assert.equal(r2.status, 200);
-    j = await r2.json();
-    assert.equal(j.relay, true);
-    assert.equal(j.visitors.length, 1);
-    assert.equal(j.visitors[0].name, 'guest');
+    assert.equal(r2.status, 404,
+      'anonymous presence POST no longer relays anyone');
+    const FORGE_ADDR = 'tkat1p7tcc4f0hgaxnta4c2lhmp44azwjerzcu9cnmzyxu0cmedwgcv7qqsmnajj';
+    const SESS_ADDR = 'tkat1prvfjsf0hz4xg5g4ghkgzeq5z4ye7agc4yfpkeu4rnp8ll76gv87qy3kcnh';
+    const joinTs = Date.now();
+    const joinMsg = ['KATLAS PRESENCE JOIN v1', 'chain:kat-testnet',
+      'character:' + 'a'.repeat(64) + 'i0', 'address:' + FORGE_ADDR,
+      'session:' + SESS_ADDR, 'ts:' + joinTs].join('\n');
+    r2 = await fetch(base + '/katlas/presence/join', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', ...ORIGIN },
+      body: JSON.stringify({ characterId: 'a'.repeat(64) + 'i0',
+        address: FORGE_ADDR, sessionAddress: SESS_ADDR, ts: joinTs,
+        message: joinMsg, signatureHex: '00'.repeat(64) }),
+    });
+    assert.equal(r2.status, 404,
+      'forged join refused (character unknown to this index; '
+      + 'the 403 bad-signature path is covered in '
+      + 'tools/katlas-presence-gateway.test.mjs)');
     j = await (await fetch(base + '/katlas/presence?plot=' + P,
       { headers: ORIGIN })).json();
-    assert.equal(j.visitors.length, 1);
+    assert.equal(j.ok, true);
+    assert.equal(j.visitors.length, 0, 'no fake citizens');
+    assert.equal(j.citizens.length, 0);
     assert.match(j.note, /not on-chain/);
-    r2 = await fetch(base + '/katlas/presence', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json', ...ORIGIN },
-      body: JSON.stringify({ plot: P, id: 'bad', name: 'x', x: 99, y: 0, z: 2 }),
-    });
-    assert.equal(r2.status, 400, 'out-of-plot coords refused');
+    j = await (await fetch(base + '/katlas/presence/city',
+      { headers: ORIGIN })).json();
+    assert.equal(j.available, true);
+    assert.equal(j.citizensHere, 0);
     r2 = await fetch(base + '/katlas/presence?plot=100000000',
       { headers: ORIGIN });
     assert.equal(r2.status, 400);
-    console.log('ok HTTP /katlas/presence relay');
+    console.log('ok HTTP /katlas/presence signed relay surface');
   } finally {
     await server.stop();
   }

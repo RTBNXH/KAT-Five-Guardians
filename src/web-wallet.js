@@ -1028,3 +1028,98 @@ export async function signWebMarket(params, signer) {
   return Object.freeze({ action: 'buy', testnetOnly: true, txHex: hexOf(tx),
     txid, sellerSigHex: p.sellerSigHex, feeSat: p.psbt.feeSat });
 }
+
+/* KATLAS VISITING / PRESENCE signing for the built-in web
+   wallet (testnet only). Canonical BIP340 proofs, byte-for-
+   byte the texts of src/katlas-presence.js (the gateway
+   rebuilds them from the fields and requires an exact match;
+   tests cross-check). Actions:
+   - join:    the character owner's wallet binds an ephemeral
+              session address; heartbeats are session-signed.
+   - access:  plot owner sets Open / Invite only / Closed.
+   - invite:  plot owner issues a visit pass (guest = 'any',
+              a tkat address, or a character inscription id).
+   - revoke:  plot owner revokes an invite by nonce.
+   - kick:    plot owner removes a citizen from their plot.
+   Nothing here moves funds or touches the chain; every proof
+   is an off-chain statement the gateway verifies + relays.
+   Caller must confirm with the user first. */
+const PRESENCE_INSCRIPTION_RE = /^[0-9a-f]{64}i\d+$/;
+export function presenceMessageFor(p) {
+  if (!p || typeof p !== 'object') return null;
+  if (p.action === 'join') {
+    if (!PRESENCE_INSCRIPTION_RE.test(p.character || '')
+        || !decodeTkatTaproot(p.address || '')
+        || !decodeTkatTaproot(p.session || '')
+        || !Number.isSafeInteger(p.ts)) return null;
+    return ['KATLAS PRESENCE JOIN v1', 'chain:kat-testnet',
+      'character:' + p.character, 'address:' + p.address,
+      'session:' + p.session, 'ts:' + p.ts].join('\n');
+  }
+  if (p.action === 'access') {
+    if (!Number.isInteger(p.plot) || p.plot < 0
+        || p.plot >= 100000000
+        || !['open', 'invite', 'closed'].includes(p.access)
+        || !Number.isSafeInteger(p.ts)) return null;
+    return ['KATLAS VISITING ACCESS v1', 'chain:kat-testnet',
+      'plot:' + p.plot, 'access:' + p.access,
+      'ts:' + p.ts].join('\n');
+  }
+  if (p.action === 'invite') {
+    if (!Number.isInteger(p.plot) || p.plot < 0
+        || p.plot >= 100000000
+        || !(p.guest === 'any' || decodeTkatTaproot(p.guest || '')
+          || PRESENCE_INSCRIPTION_RE.test(p.guest || ''))
+        || !Number.isSafeInteger(p.expiresAt)
+        || !/^[0-9a-f]{32}$/.test(p.nonce || '')
+        || !Number.isSafeInteger(p.ts)) return null;
+    return ['KATLAS VISITING INVITE v1', 'chain:kat-testnet',
+      'plot:' + p.plot, 'guest:' + p.guest,
+      'expiresAt:' + p.expiresAt, 'nonce:' + p.nonce,
+      'ts:' + p.ts].join('\n');
+  }
+  if (p.action === 'revoke') {
+    if (!Number.isInteger(p.plot) || p.plot < 0
+        || p.plot >= 100000000
+        || !/^[0-9a-f]{32}$/.test(p.inviteNonce || '')
+        || !Number.isSafeInteger(p.ts)) return null;
+    return ['KATLAS VISITING REVOKE v1', 'chain:kat-testnet',
+      'plot:' + p.plot, 'inviteNonce:' + p.inviteNonce,
+      'ts:' + p.ts].join('\n');
+  }
+  if (p.action === 'kick') {
+    if (!Number.isInteger(p.plot) || p.plot < 0
+        || p.plot >= 100000000
+        || !PRESENCE_INSCRIPTION_RE.test(p.character || '')
+        || !Number.isSafeInteger(p.ts)) return null;
+    return ['KATLAS VISITING KICK v1', 'chain:kat-testnet',
+      'plot:' + p.plot, 'character:' + p.character,
+      'ts:' + p.ts].join('\n');
+  }
+  return null;
+}
+export async function signWebPresence(params, signer) {
+  const p = params || {};
+  if (!signer || !decodeTkatTaproot(signer.address || '')) {
+    throw new Error('PRESENCE_NO_SIGNER');
+  }
+  /* join is signed by the character owner's own key; the
+   * visiting statements by the plot owner's key — in both
+   * cases the connected account must be that owner. */
+  if ((p.action === 'join' && p.address !== signer.address)
+      || (['access', 'invite', 'revoke', 'kick'].includes(p.action)
+        && p.owner !== undefined && p.owner !== signer.address)) {
+    throw new Error('PRESENCE_NOT_OWNER');
+  }
+  const message = presenceMessageFor(p);
+  if (message === null) throw new Error('PRESENCE_BAD_PARAMS');
+  const hash = await sha256(new TextEncoder().encode(message));
+  const signatureHex = await signer.signSchnorr(hash);
+  if (!/^[0-9a-f]{128}$/.test(signatureHex || '')
+      || !(await verifySchnorr(decodeTkatTaproot(signer.address),
+        hash, bytesOfHex(signatureHex)))) {
+    throw new Error('SIGNER_BAD_OUTPUT');
+  }
+  return Object.freeze({ action: p.action, testnetOnly: true,
+    signatureHex, message });
+}

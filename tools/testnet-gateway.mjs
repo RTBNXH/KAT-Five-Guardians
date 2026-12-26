@@ -173,7 +173,9 @@ import { buildKatDomainRegistry, listKatDomains as listKatDomainViews,
   normalizeKatDomainLookup } from '../src/kat-domains.js';
 import { buildKatlasRegistry, katlasPlotView, katlasBuildData,
   katlasStatusView, katlasMapView, katlasOwnerPlots, katlasDistrictView,
-  KATLAS_LAUNCH_HEIGHT } from '../src/katlas.js';
+  buildKatlasCharacterRegistry, KATLAS_LAUNCH_HEIGHT } from '../src/katlas.js';
+import { characterDisplayName } from '../src/katlas-characters.js';
+import { createKatlasPresence } from '../src/katlas-presence.js';
 export { RuneIndexer };
 
 export const DEFAULT_ORIGINS = [
@@ -1798,6 +1800,42 @@ export class BlockIndexer {
     return katlasOwnerPlots(this.katlasRegistry(), address,
       { indexerHeight: this.height });
   }
+  /* ---- KATLAS VISITING providers (src/katlas-presence.js) ----
+   * Live, fail-closed reads over the same registries: current
+   * owner of a canonical character claim / plot claim, read
+   * from the inscription's live UTXO state (burned / lost /
+   * unbound = no owner, exactly like the plot registry). */
+  katlasCharacters() {
+    if (!this._katlasCharCache) this._katlasCharCache = new Map();
+    if (this._katlasCharCache.size > 10000) {
+      this._katlasCharCache.clear();
+    }
+    return buildKatlasCharacterRegistry(this.inscriptions.values(),
+      { cache: this._katlasCharCache });
+  }
+  katlasCharacterById(id) {
+    for (const entry of this.katlasCharacters().values()) {
+      const insc = entry.canonical.inscription;
+      if (insc.id !== id) continue;
+      if (insc.unbound || insc.burned || insc.lostToFee) return null;
+      if (!insc.owner) return null;
+      return { owner: insc.owner,
+        name: characterDisplayName(entry.name), spec: entry.spec };
+    }
+    return null;
+  }
+  katlasPlotOwner(n) {
+    const entry = this.katlasRegistry().get(n);
+    if (!entry) return null;
+    const insc = entry.canonical.inscription;
+    if (insc.unbound || insc.burned || insc.lostToFee) return null;
+    return insc.owner ?? null;
+  }
+  katlasFirstPlotOf(address) {
+    const view = katlasOwnerPlots(this.katlasRegistry(), address,
+      { indexerHeight: this.height });
+    return view.plots.length ? view.plots[0].plot : null;
+  }
   /* ---- Bitcoin-style explorer views (2026-12-18) ----
    * Derived only from indexed blocks: input values/addresses
    * from prevouts in the tx index, fee = inputs - outputs
@@ -2147,57 +2185,129 @@ export function createGateway(cfg, deps = {}) {
     } catch { return fail(req, res, 502, 'FAUCET_UNAVAILABLE'); }
   }
 
-  /* KATLAS presence relay (P5): in-memory ONLY — plot -> id ->
-   * {name,x,y,z,ts}; entries expire after 15s without a
-   * heartbeat; nothing is persisted, nothing is on-chain. */
-  const katlasPresence = new Map();
-  const PRESENCE_TTL_MS = 15000;
-  function presenceVisitors(plot) {
-    const now = Date.now();
-    const room = katlasPresence.get(plot);
-    if (!room) return [];
-    const out = [];
-    for (const [id, v] of room) {
-      if (now - v.ts > PRESENCE_TTL_MS) { room.delete(id); continue; }
-      out.push({ id, name: v.name, x: v.x, y: v.y, z: v.z });
-    }
-    if (!room.size) katlasPresence.delete(plot);
-    return out.slice(0, 100);
-  }
-  async function katlasPresencePost(req, res, clientIp) {
-    if (!broadcastOriginAllowed(req.headers.origin)) {
-      return fail(req, res, 403, 'ORIGIN_NOT_ALLOWED');
-    }
-    const gate = rateCheck(clientIp);
-    if (!gate.ok) return rateLimited(req, res, gate);
+  /* KATLAS VISITING / PRESENCE v1 (2026-12-26): the signed
+   * relay of src/katlas-presence.js — in-memory ONLY, nothing
+   * persisted, nothing on-chain, no keys, no signing here.
+   * Every write is a wallet/session-signed statement the
+   * engine verifies against the live character/plot
+   * registries before relay. Providers default to the
+   * indexer; tests inject their own via deps.presenceProviders.
+   * (Replaces the P5 anonymous per-plot stub: anonymous
+   * presence is gone — you can only appear as a citizen you
+   * own. The legacy GET ?plot= read keeps its shape, now fed
+   * by real signed sessions.) */
+  const presence = createKatlasPresence(
+    deps.presenceProviders || {
+      characters: (id) => indexer.katlasCharacterById(id),
+      plotOwner: (plot) => indexer.katlasPlotOwner(plot),
+      firstPlotOf: (address) => indexer.katlasFirstPlotOf(address),
+    });
+  const PRESENCE_ERR_STATUS = {
+    BAD_PRESENCE: 400, BAD_MESSAGE: 400, BAD_INVITE: 400,
+    BAD_SIGNATURE: 403, NOT_CHARACTER_OWNER: 403,
+    INVITE_NOT_FOR_YOU: 403,
+    CHARACTER_NOT_FOUND: 404, PLOT_NOT_CLAIMED: 404,
+    SESSION_NOT_FOUND: 404,
+    INVITE_REVOKED: 409, STALE_STATEMENT: 409, BAD_SEQ: 409,
+    PRESENCE_TOO_FAST: 429, PRESENCE_FULL: 429,
+  };
+  async function presenceReadBody(req, res) {
     if (!/^application\/json\b/.test(req.headers['content-type'] || '')) {
-      return fail(req, res, 415, 'JSON_ONLY');
+      fail(req, res, 415, 'JSON_ONLY');
+      return undefined;
     }
     let raw = '';
     for await (const chunk of req) {
       raw += chunk;
-      if (raw.length > 1024) return fail(req, res, 413, 'BODY_TOO_LARGE');
+      if (raw.length > 8192) {
+        fail(req, res, 413, 'BODY_TOO_LARGE');
+        return undefined;
+      }
     }
-    let body; try { body = JSON.parse(raw); } catch { body = null; }
-    const bad = () => fail(req, res, 400, 'BAD_PRESENCE');
-    if (!body || typeof body !== 'object' || Array.isArray(body)) return bad();
-    const { plot, id, name, x, y, z } = body;
-    if (!Number.isInteger(plot) || plot < 0 || plot >= 100000000) return bad();
-    if (typeof id !== 'string' || !/^[a-zA-Z0-9_-]{1,32}$/.test(id)) return bad();
-    if (typeof name !== 'string' || name.length > 24
-        || /[\u0000-\u001f\u007f]/.test(name)) return bad();
-    const coord = (v, max) => typeof v === 'number'
-      && Number.isFinite(v) && v >= 0 && v < max;
-    if (!coord(x, 32) || !coord(y, 64) || !coord(z, 32)) return bad();
-    let room = katlasPresence.get(plot);
-    if (!room) { room = new Map(); katlasPresence.set(plot, room); }
-    if (room.size > 200 && !room.has(id)) {
-      return fail(req, res, 429, 'PRESENCE_ROOM_FULL');
+    try { return JSON.parse(raw); } catch { return null; }
+  }
+  function presenceResult(req, res, result) {
+    if (!result || result.ok !== true) {
+      const code = (result && result.error) || 'BAD_PRESENCE';
+      return fail(req, res, PRESENCE_ERR_STATUS[code] || 400, code);
     }
-    room.set(id, { name, x, y, z, ts: Date.now() });
-    return send(req, res, 200, { ok: true, ...label(),
-      plot, visitors: presenceVisitors(plot), relay: true,
+    return send(req, res, 200, { ok: true, ...label(), ...result,
+      relay: true,
       note: 'gateway relay presence — in-memory only, not on-chain' });
+  }
+  async function katlasPresenceRoute(req, res, clientIp, sub) {
+    if (req.method === 'GET') {
+      const gate = rateCheck(clientIp);
+      if (!gate.ok) return rateLimited(req, res, gate);
+      const params = new URL(req.url, 'http://127.0.0.1').searchParams;
+      if (sub === 'city') {
+        return send(req, res, 200, { ok: true, ...label(),
+          available: true, citizensHere: presence.count(),
+          relay: true,
+          note: 'gateway relay presence — in-memory only, not on-chain' });
+      }
+      if (sub === 'plot' || sub === '') {
+        const raw = params.get('plot');
+        if (raw === null || !/^\d{1,8}$/.test(raw)
+            || Number(raw) >= 100000000) {
+          return fail(req, res, 400, 'BAD_PLOT');
+        }
+        const plot = Number(raw);
+        const citizens = presence.citizensInPlot(plot);
+        return send(req, res, 200, { ok: true, ...label(), plot,
+          citizens,
+          /* legacy P5 shape for the 2D plot viewer */
+          visitors: citizens.map((c) => ({ id: c.characterId,
+            name: c.name, x: c.x, y: 0, z: c.z })),
+          relay: true,
+          note: 'gateway relay presence — in-memory only, not on-chain' });
+      }
+      if (sub === 'access') {
+        const raw = params.get('plot');
+        if (raw === null || !/^\d{1,8}$/.test(raw)
+            || Number(raw) >= 100000000) {
+          return fail(req, res, 400, 'BAD_PLOT');
+        }
+        return send(req, res, 200, { ok: true, ...label(),
+          ...presence.accessFor(Number(raw)), relay: true,
+          note: 'visiting access is an off-chain owner statement, not on-chain' });
+      }
+      return fail(req, res, 404, 'NOT_FOUND');
+    }
+    if (req.method === 'OPTIONS') {
+      if (!broadcastOriginAllowed(req.headers.origin)) {
+        return fail(req, res, 403, 'ORIGIN_NOT_ALLOWED');
+      }
+      return send(req, res, 204, {});
+    }
+    if (req.method !== 'POST') {
+      return fail(req, res, 405, 'METHOD_NOT_ALLOWED');
+    }
+    if (!broadcastOriginAllowed(req.headers.origin)) {
+      return fail(req, res, 403, 'ORIGIN_NOT_ALLOWED');
+    }
+    /* heartbeats ride the read bucket (+ the engine's own
+     * per-session floor); statements ride the write bucket */
+    const gate = sub === 'move' ? rateCheck(clientIp)
+      : marketsWriteRateCheck(clientIp);
+    if (!gate.ok) return rateLimited(req, res, gate);
+    const body = await presenceReadBody(req, res);
+    if (body === undefined) return;
+    if (body === null || typeof body !== 'object'
+        || Array.isArray(body)) {
+      return fail(req, res, 400, 'BAD_PRESENCE');
+    }
+    switch (sub) {
+      case 'join': return presenceResult(req, res, presence.join(body));
+      case 'move': return presenceResult(req, res, presence.move(body));
+      case 'leave': return presenceResult(req, res, presence.leave(body));
+      case 'enter': return presenceResult(req, res, presence.enter(body));
+      case 'access': return presenceResult(req, res, presence.setAccess(body));
+      case 'invite': return presenceResult(req, res, presence.registerInvite(body));
+      case 'revoke': return presenceResult(req, res, presence.revoke(body));
+      case 'kick': return presenceResult(req, res, presence.kick(body));
+      default: return fail(req, res, 404, 'NOT_FOUND');
+    }
   }
 
   const broadcastLimiter = createRateLimiter(cfg.broadcastRate || 5);
@@ -2303,20 +2413,11 @@ export function createGateway(cfg, deps = {}) {
       && /^[0-9a-fA-F.:]{3,45}$/.test(req.headers['cf-connecting-ip']))
       ? req.headers['cf-connecting-ip']
       : (req.socket.remoteAddress || 'unknown');
-    if (path === '/katlas/presence') {
-      if (req.method === 'OPTIONS') {
-        if (!broadcastOriginAllowed(req.headers.origin)) {
-          return fail(req, res, 403, 'ORIGIN_NOT_ALLOWED');
-        }
-        return send(req, res, 204, {});
-      }
-      if (req.method === 'POST') {
-        return katlasPresencePost(req, res, clientIp);
-      }
-      if (req.method !== 'GET') {
-        return fail(req, res, 405, 'METHOD_NOT_ALLOWED');
-      }
-      // GET falls through to the read routes below.
+    if (path === '/katlas/presence'
+        || path.startsWith('/katlas/presence/')) {
+      const sub = path.slice('/katlas/presence'.length)
+        .replace(/^\//, '');
+      return katlasPresenceRoute(req, res, clientIp, sub);
     }
     const faucetRoute = path === '/api/faucet/claim'
       || path === '/api/faucet/status'
@@ -2857,20 +2958,6 @@ export function createGateway(cfg, deps = {}) {
           ok: true, ...label(), indexerHeight: indexer.height,
           ...domain,
         });
-      }
-      if (parts[0] === 'katlas' && parts[1] === 'presence'
-          && parts.length === 2) {
-        const params = new URL(req.url, 'http://127.0.0.1').searchParams;
-        const raw = params.get('plot');
-        if (raw === null || !/^\d{1,8}$/.test(raw)
-            || Number(raw) >= 100000000) {
-          return send(req, res, 400, { ok: false,
-            error: 'BAD_PLOT', ...label() });
-        }
-        const plot = Number(raw);
-        return send(req, res, 200, { ok: true, ...label(), plot,
-          visitors: presenceVisitors(plot), relay: true,
-          note: 'gateway relay presence — in-memory only, not on-chain' });
       }
       if (parts[0] === 'katlas' && parts[1] === 'status'
           && parts.length === 2) {
