@@ -13,7 +13,7 @@ const lite=readFileSync(new URL('../../8ie8ie-portal-lite.html',import.meta.url)
 const gwMatch=idx.match(/var KAT_GATEWAY=(null|"(https:\/\/[a-z0-9.-]+)");/);
 const gwOrigin=gwMatch&&gwMatch[2]?gwMatch[2]:null;
 const gwConfigOk=!!gwMatch&&(!gwOrigin||idx.includes("connect-src 'self' "+gwOrigin+";"));
-const tabs=['overview','katordi','explorer','mempool','ordinals','runes','forge','marketplace','kingdom','gallery','domains'];
+const tabs=['overview','explorer','mempool','ordinals','runes','forge','marketplace','kingdom','gallery','domains'];
 const checks=[
  ['index exists',true],
  ['inscription exists',existsSync(new URL('./inscription.html',import.meta.url))],
@@ -38,6 +38,7 @@ const checks=[
  ['composite weapon right-hand measured alert only',idx.includes('Jaguar Blaze Blade')&&idx.includes('katordi.right_hand')&&!idx.includes('data-lv="alert"')&&idx.includes('__katWeapon')&&idx.includes('NOT MINTED')&&idx.includes('counter-sweep')],
  ['armory modules per guardian rig shield passive',idx.includes('vision:resonance-sensors')&&idx.includes('interceptor:plasma-blasters')&&idx.includes('heavy-ordnance:micro-missiles')&&idx.includes('command:kinetic-shield-passive')&&idx.includes('Resonance Sensors')&&idx.includes('Kinetic Shield Projector')&&idx.includes('shield passive')&&idx.includes('drawModules')],
  ['armory kingdom subtab read-only listener tight CSP',!idx.includes('["armory","Armory"]')&&!idx.includes('data-more-nav="armory"')&&idx.includes('data-km-sub="armory"')&&idx.includes('data-km-sub="command"')&&!idx.includes('["command","Command"]')&&!idx.includes('data-more-nav="command"')&&!idx.includes('id="armory-alert"')&&!idx.includes('Test node alert')&&idx.includes('__katArmory')&&idx.includes('beacon-flare')&&idx.includes('RATE_LIMITED')&&idx.includes('EVENT_SCHEMA')&&/connect-src 'self'(?: https:\/\/[a-z0-9.-]+(?::\d+)?)?;/.test(idx)&&!/connect-src 'self' https:(?:\s|;)/.test(idx)&&idx.includes('No RPC, no secrets')&&idx.includes('LIVE GATEWAY WATCH')],
+ ['katordi kingdom subtab top tab removed hash alias',!idx.includes('["katordi","Katordi"]')&&!idx.includes('data-more-nav="katordi"')&&!idx.includes('id="panel-katordi"')&&idx.includes('data-km-sub="katordi"')&&idx.includes('id="km-sub-katordi"')&&idx.includes('id="fusion-reason"')&&idx.includes('id==="katordi"){kmSub="katordi"')&&idx.includes('"ministries","guardians","katordi","command"')],
  ['rtbnxh gallery six chains 32 links honest',idx.includes('["gallery","Gallery"]')&&idx.includes('data-more-nav="gallery"')&&idx.includes('id="panel-gallery"')&&idx.includes('__katGallery')&&(idx.match(/\["F","/g)||[]).length===17&&(idx.match(/\["B","/g)||[]).length===3&&(idx.match(/\["L","/g)||[]).length===7&&(idx.match(/\["Z","/g)||[]).length===5&&idx.includes('Doginals')&&idx.includes('exploration only, not deployed')&&idx.includes('Ethereum/EVM')&&idx.includes('Buy / Open on-chain')&&idx.includes('Listing/price: UNKNOWN')&&idx.includes('Not a marketplace')&&!idx.includes('gallery-detail-open" href="http')],
  ['armory live gateway threat watch DEFENSIVE/FUSED banner',idx.includes('__katGatewayPoll')&&idx.includes('id="armory-relay"')&&idx.includes('id="armory-threat-banner"')&&idx.includes('DEFENSIVE')&&idx.includes('FUSED')&&idx.includes('REORG detected')&&idx.includes('/api/mempool')&&!idx.includes('SIMULATION')&&!idx.includes('simulateAlert')&&idx.includes('measuredAlert')&&!idx.includes('non-consensus visualizer')&&!idx.includes('visual only, no authority')&&idx.includes('finality locked design, not yet active')&&!idx.includes('relay.invalid')&&idx.includes('Gateway watch')&&/connect-src 'self'(?: https:\/\/[a-z0-9.-]+(?::\d+)?)?;/.test(idx)&&!idx.includes("connect-src 'self' wss:")&&!/localStorage[^;]*token|sessionStorage[^;]*token/i.test(idx)],
  ['guardian state keys finality locked design not yet active UNKNOWN offline',['guardian.forge','guardian.sentinel','guardian.pulse','guardian.nexus','guardian.sovereign'].every(k=>idx.includes('Guardian state key: '+k+'; finality signer in locked design, NOT YET ACTIVE')&&idx.includes('"'+k+'"'))&&idx.includes('__katGuardianState')&&idx.includes('authority:"LOCKED_DESIGN_NOT_YET_ACTIVE"')&&idx.includes('Armory listener: UNKNOWN — connecting')&&idx.includes('Gateway watch: UNKNOWN — gateway unreachable, no alert invented')&&idx.includes("connect-src 'self' https://gateway.8ie8ieengine.xyz;")&&idx.includes('LIVE · READ-ONLY HTTPS')],
@@ -164,7 +165,7 @@ const checks=[
  ['inscriptions number id detail live',idx.includes('inscriptionNumber')&&idx.includes('inscription number')&&idx.includes('detail-live-id')&&idx.includes('__katLiveDetail')&&idx.includes('Inscription ID: ')],
  ['indexer nexus strip',idx.includes('NEXUS INDEXER')&&idx.includes('not consensus security')],
  ['indexer no copied brand refs',!idx.toLowerCase().includes('ordinals.com')],
- ['lions home hero strip',(()=>{const p=idx.slice(idx.indexOf('id="panel-overview"'),idx.indexOf('id="panel-katordi"'));
+ ['lions home hero strip',(()=>{const p=idx.slice(idx.indexOf('id="panel-overview"'),idx.indexOf('id="panel-explorer"'));
    return p.includes('lion-strip')&&['FORGE','SENTINEL','PULSE','NEXUS','SOVEREIGN'].every(n=>p.includes('<b>'+n+'</b>'))
    &&p.includes('data-goto="guardians"')&&p.includes('final 3D pending');})()],
  ['lions metadata colors parts',idx.includes('--lion:#9E6633')&&idx.includes('--glow:#FF801A')
@@ -188,7 +189,7 @@ const checks=[
  ['lions presence forge inscriptions',(()=>{const f=idx.slice(idx.indexOf('id="panel-forge"'),idx.indexOf('id="panel-marketplace"'));
    const i=idx.slice(idx.indexOf('id="panel-ordinals"'),idx.indexOf('id="panel-runes"'));
    return f.includes('g-presence')&&f.includes('FORGE')&&i.includes('FORGE');})()],
- ['lions presence pulse overview command',(()=>{const o=idx.slice(idx.indexOf('id="panel-overview"'),idx.indexOf('id="panel-katordi"'));
+ ['lions presence pulse overview command',(()=>{const o=idx.slice(idx.indexOf('id="panel-overview"'),idx.indexOf('id="panel-explorer"'));
    const c=idx.slice(idx.indexOf('id="km-sub-command"'));
    return o.includes('PULSE')&&c.includes('g-presence')&&c.includes('PULSE');})()],
  ['guardians native viewer + fullscreen prototype link',idx.includes('BEGIN GENERATED GUARDIANS NATIVE LION VIEWER')
@@ -233,7 +234,7 @@ const checks=[
  ['lion highlight hash routing',idx.includes('lion-highlight')&&idx.includes('__highlightLion')
    &&idx.includes('"#"+panel+"/"+id')&&idx.includes('#(marketplace|ordinals|inscriptions)')
    &&idx.includes('scrollIntoView({block:"center"')&&idx.includes('aria-current')],
- ['lions deep-link preselect',(()=>{const home=idx.slice(idx.indexOf('id="panel-overview"'),idx.indexOf('id="panel-katordi"'));
+ ['lions deep-link preselect',(()=>{const home=idx.slice(idx.indexOf('id="panel-overview"'),idx.indexOf('id="panel-explorer"'));
    return ['forge','sentinel','pulse','nexus','sovereign'].every(id=>home.includes('data-lion="'+id+'"'))
    &&(idx.match(/data-lion="/g)||[]).length>=19
    &&idx.includes('"#guardians/"+id')&&idx.includes('__lionViewerFocus');})()],
@@ -255,17 +256,17 @@ const checks=[
    &&idx.includes('.lion-card::before')],
  ['lions collectible grid neat',idx.includes('.lion-tags{display:grid;grid-template-columns:1fr 1fr')
    &&idx.includes('.lion-collect .lion-card:last-child{grid-column:span 2}')],
- ['home guardians main representation',(()=>{const p=idx.slice(idx.indexOf('id="panel-overview"'),idx.indexOf('id="panel-katordi"'));
+ ['home guardians main representation',(()=>{const p=idx.slice(idx.indexOf('id="panel-overview"'),idx.indexOf('id="panel-explorer"'));
    return p.includes('class="home-guardians"')&&p.includes('THE MAIN REPRESENTATION')
    &&p.includes('Five Guardians <span>· Katordi</span>')
    &&p.indexOf('class="lion-strip"')<p.indexOf('class="home-guardians"')
    &&p.indexOf('class="home-guardians"')<p.indexOf('class="hm-stats"');})()],
- ['home guardians native viewer compact',(()=>{const p=idx.slice(idx.indexOf('id="panel-overview"'),idx.indexOf('id="panel-katordi"'));
+ ['home guardians native viewer compact',(()=>{const p=idx.slice(idx.indexOf('id="panel-overview"'),idx.indexOf('id="panel-explorer"'));
    return p.includes('data-lion-viewer="home"')&&p.includes('class="lion-viewer lv-home"')
    &&p.includes('BEGIN GENERATED HOME NATIVE LION VIEWER')
    &&idx.includes('.lion-viewer.lv-home .lv-canvas{height:min(46vh,430px)')
    &&existsSync(new URL('./prototype-v2.1.html',import.meta.url));})()],
-['home guardians open button hint honest label',(()=>{const p=idx.slice(idx.indexOf('id="panel-overview"'),idx.indexOf('id="panel-katordi"'));
+['home guardians open button hint honest label',(()=>{const p=idx.slice(idx.indexOf('id="panel-overview"'),idx.indexOf('id="panel-explorer"'));
    return p.includes('data-goto="guardians">Open Guardians</button>')
    &&p.includes('tap a lion to select it')&&p.includes('drag to rotate the ring')
    &&p.includes('generated lions until DeWayn')&&p.includes('GENERATED ART · FINAL 3D PENDING');})()],

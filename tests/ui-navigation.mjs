@@ -236,8 +236,9 @@ export async function runUiNavigationChecks(html) {
     'bottom nav live after enter');
   ok($('more-menu').inert === false, 'more menu live after enter');
 
-  const TABS = ['overview','katordi','explorer','mempool',
+  const TABS = ['overview','explorer','mempool',
     'ordinals','runes','forge','marketplace','kingdom','gallery','domains'];
+  ok(!$('tab-katordi'), 'no top-level katordi tab (it lives in kingdom)');
   const visiblePanels = () => documentStub.querySelectorAll('.panel')
     .filter(p => !p.hidden).map(p => p.id);
   const expectPanel = (id, why) => {
@@ -283,9 +284,11 @@ export async function runUiNavigationChecks(html) {
   $('panel-overview').click();
   ok(menu.hidden === true, 'outside tap closes menu');
   const moreItems = documentStub.querySelectorAll('[data-more-nav]');
-  ok(moreItems.length === 8, 'more menu lists 8 sections (guardians in kingdom, P7)');
+  ok(moreItems.length === 7, 'more menu lists 7 sections (guardians + katordi in kingdom)');
   ok(!documentStub.querySelector('[data-more-nav="guardians"]'),
     'more menu has no guardians entry (it lives in kingdom)');
+  ok(!documentStub.querySelector('[data-more-nav="katordi"]'),
+    'more menu has no katordi entry (it lives in kingdom)');
   for (const b of moreItems) {
     more.click(); ok(menu.hidden === false, 'menu reopened');
     b.click();
@@ -375,6 +378,10 @@ export async function runUiNavigationChecks(html) {
     'lion deep link focuses nexus breakdown');
   hashTo('#kingdom/guardians'); expectPanel('kingdom', 'hash kingdom/guardians');
   ok($('km-sub-guardians').hidden === false, 'kingdom/guardians shows guardians sub-panel');
+  hashTo('#katordi'); expectPanel('kingdom', 'hash katordi alias lands in kingdom');
+  ok($('km-sub-katordi').hidden === false, 'katordi alias shows katordi sub-panel');
+  hashTo('#kingdom/katordi'); expectPanel('kingdom', 'hash kingdom/katordi');
+  ok($('km-sub-katordi').hidden === false, 'kingdom/katordi shows katordi sub-panel');
   /* Home lion card (data-goto + data-lion) routes into Kingdom > Guardians. */
   hashTo('#overview'); expectPanel('overview', 'back home for lion card tap');
   documentStub.querySelector('[data-goto="guardians"][data-lion="sentinel"]').click();
@@ -479,6 +486,35 @@ export async function runUiNavigationChecks(html) {
   ok(sandbox.__lionViewer.state.target === 0, 'reverse sets the viewer back to separate');
   gSlider.value = '0'; gSlider.dispatch('input');
   ok(gStatus.textContent.includes('p=0.00'), 'slider back to zero resets the guardians viewer');
+
+  /* Katordi sub-panel (2026-12-26): the whole Katordi tab lives here
+     now — fused-form view, lion strip, same content, one Kingdom
+     sub-tab away; its top-level tab is gone. */
+  $('tab-kingdom').click(); expectPanel('kingdom', 'kingdom tab for katordi');
+  documentStub.querySelector('[data-km-sub="katordi"]').click();
+  ok($('km-sub-katordi').hidden === false, 'katordi kingdom subtab shows');
+  ok(!!$('fusion-reason'), 'katordi fusion state line mounted in kingdom');
+  ok(($('fusion-reason')?.textContent || '').includes('Fusion state'),
+    'katordi fusion state rendered');
+  ok(documentStub.querySelectorAll('#km-sub-katordi .lion-card').length === 5,
+    'five lion cards in kingdom katordi');
+  ok(!!documentStub.querySelector('#km-sub-katordi [data-goto="ordinals"]'),
+    'katordi fuse-in-the-viewer button preserved');
+  ok(!!documentStub.querySelector('#km-sub-katordi [data-goto="command"]'),
+    'katordi royal command button preserved');
+  ok(sandbox.__katKingdomSubCurrent === 'katordi',
+    'kingdom sub state tracks katordi');
+  /* Lion card inside Katordi still routes to Kingdom > Guardians and
+     focuses the breakdown; Fuse/Reverse work from that tap path. */
+  documentStub.querySelector('#km-sub-katordi [data-goto="guardians"][data-lion="forge"]').click();
+  expectPanel('kingdom', 'katordi lion card lands in kingdom');
+  ok($('km-sub-guardians').hidden === false, 'katordi lion card shows guardians sub-panel');
+  ok(($('g-detail')?.textContent || '').includes('FORGE'),
+    'katordi lion card focuses forge breakdown');
+  documentStub.querySelector('#km-sub-guardians [data-lv="fuse"]').click();
+  ok(sandbox.__lionViewer.state.target === 1, 'fuse works from the katordi tap path');
+  documentStub.querySelector('#km-sub-guardians [data-lv="reverse"]').click();
+  ok(sandbox.__lionViewer.state.target === 0, 'reverse works from the katordi tap path');
 
   /* Wallet panel tertiary paths (fail-closed, simulated). */
   $('tab-overview').click();

@@ -39,7 +39,7 @@ console.log('ok KATLAS wiring + honest labels');
 // Regression guard: every pre-existing panel still present.
 // P7 (2026-12-26): panel-guardians is gone as a top-level panel — the
 // whole Guardians tab moved into Kingdom as #km-sub-guardians.
-for (const p of ['panel-overview', 'panel-katordi',
+for (const p of ['panel-overview',
     'panel-explorer', 'panel-mempool', 'panel-ordinals', 'panel-runes',
     'panel-forge', 'panel-marketplace', 'panel-kingdom',
     'panel-gallery', 'panel-domains']) {
@@ -49,5 +49,11 @@ assert.ok(idx.includes('id="km-sub-guardians"'),
   'guardians moved into kingdom sub-panel (P7)');
 assert.ok(!idx.includes('id="panel-guardians"'),
   'guardians top panel removed (P7)');
+// Katordi move (2026-12-26): panel-katordi is gone as a top-level
+// panel — the whole Katordi tab moved into Kingdom as #km-sub-katordi.
+assert.ok(idx.includes('id="km-sub-katordi"'),
+  'katordi moved into kingdom sub-panel (2026-12-26)');
+assert.ok(!idx.includes('id="panel-katordi"'),
+  'katordi top panel removed (2026-12-26)');
 console.log('ok no existing tab stripped');
 console.log('PASS katlas-ui');
