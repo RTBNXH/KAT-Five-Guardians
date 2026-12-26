@@ -381,4 +381,148 @@ await atest('wiring: genesis check publishes VERIFIED + recent amounts enrich vi
   assert.match(recent, /UNKNOWN/); // tx c: /tx answered TX_NOT_FOUND, stays UNKNOWN
 });
 
+/* --- 2026-12-26 steers: CPFP packing, cube taps, tiers, offline --- */
+const gwMod = await import('../tools/testnet-gateway.mjs');
+const INFO = { size: 3, bytes: 600, usage: 600, maxmempool: 33554432,
+  minrelaytxfee: 0.00001, mempoolminfee: 0.00001 };
+/* CPFP fixture: parent P pays 1 sat/vB alone; child C pays for
+ * both (ancestor fee 4200 sat over 400 vB = 10.5 sat/vB); an
+ * unrelated tx U sits at 5 sat/vB. Node verbose fields carry
+ * fees.ancestor/ancestorsize — the gateway must lift P to C's
+ * effective rate. */
+const CPFP_RAW = {
+  ['p'.repeat(64)]: { vsize: 200, fees: { base: 0.00000200, ancestor: 0.00004200 },
+    ancestorsize: 400, ancestorcount: 1, descendantcount: 2, depends: [],
+    time: 1, 'bip125-replaceable': false },
+  ['c'.repeat(64)]: { vsize: 200, fees: { base: 0.00004000, ancestor: 0.00004200 },
+    ancestorsize: 400, ancestorcount: 2, descendantcount: 1,
+    depends: ['p'.repeat(64)], time: 2, 'bip125-replaceable': false },
+  ['u'.repeat(64)]: { vsize: 100, fees: { base: 0.00000500, ancestor: 0.00000500 },
+    ancestorsize: 100, ancestorcount: 1, descendantcount: 1, depends: [],
+    time: 3, 'bip125-replaceable': false },
+};
+test('CPFP packing: child pays for parent — parent packs at child effective rate', () => {
+  const view = gwMod.buildMempoolView(CPFP_RAW, INFO);
+  assert.equal(view.txs[0].ancestorFeeRate, 10.5);
+  assert.equal(view.txs[1].ancestorFeeRate, 10.5);
+  assert.deepEqual([view.txs[0].txid, view.txs[1].txid].sort(),
+    ['c'.repeat(64), 'p'.repeat(64)].sort());
+  assert.equal(view.txs[2].txid, 'u'.repeat(64));
+  assert.equal(view.txs[2].ancestorFeeRate, 5);
+  assert.equal(view.projectedBlocks[0].txCount, 3);
+  /* portal mirror packs the same members in the same order */
+  const packed = M.packProjected(view.txs);
+  assert.deepEqual(packed[0].members.map((t) => t.txid),
+    view.txs.map((t) => t.txid));
+});
+test('packing skips an oversize tx instead of cutting the block', () => {
+  const txs = [
+    { txid: 'a'.repeat(64), vsize: 600000, ancestorFeeRate: 30, feeRate: 30 },
+    { txid: 'b'.repeat(64), vsize: 600000, ancestorFeeRate: 20, feeRate: 20 },
+    { txid: 'd'.repeat(64), vsize: 100000, ancestorFeeRate: 10, feeRate: 10 }];
+  const packed = M.packProjected(txs);
+  assert.deepEqual(packed[0].members.map((t) => t.txid[0]), ['a', 'd']);
+  assert.deepEqual(packed[1].members.map((t) => t.txid[0]), ['b']);
+});
+test('tier derivation equals projected-block packing cutoffs', () => {
+  const raw = {};
+  [['a', 30], ['b', 20], ['d', 10]].forEach(([ch, rate]) => {
+    raw[ch.repeat(64)] = { vsize: 600000,
+      fees: { base: rate * 600000 / 1e8, ancestor: rate * 600000 / 1e8 },
+      ancestorsize: 600000, ancestorcount: 1, descendantcount: 1,
+      depends: [], time: 1, 'bip125-replaceable': false };
+  });
+  const view = gwMod.buildMempoolView(raw, INFO);
+  const byId = Object.fromEntries(
+    view.feeEstimate.tiers.map((t) => [t.id, t.satPerVb]));
+  assert.equal(byId.fast, 20.1); // marginal tx of block 1 + 0.1
+  assert.equal(byId.normal, 1); // all fit in 2 blocks -> relay floor
+  assert.equal(byId.economy, 1);
+  assert.equal(view.feeEstimate.method, 'projected-block-cutoff');
+});
+await atest('wiring: projected cube tap drills member txs with vsize + amount', async () => {
+  const cube = byId['mp-proj-cubes'].children.find((c) => c.listeners.click);
+  assert.ok(cube, 'projected cube is tappable');
+  cube.listeners.click();
+  const drill = byId['mp-drill'].textContent;
+  assert.match(drill, /members packed by ancestor feerate/);
+  assert.match(drill, /300 vB/);
+  await new Promise((r) => setTimeout(r, 10));
+  const drill2 = byId['mp-drill'].textContent;
+  assert.match(drill2, /Σ out 0\.000035 KAT/); // tx b vout sum
+  assert.match(drill2, /amount UNKNOWN/); // tx a: no vout in answer
+  const row = byId['mp-drill'].children.find((c) => c.listeners.click);
+  assert.ok(row, 'drill row is tappable (named feedback via lookup)');
+});
+await atest('wiring: fees name the derivation + tx count', async () => {
+  assert.match(byId['mp-fees'].textContent,
+    /from projected block cutoffs · mempool 3 txs/);
+  assert.match(byId['mp-fees'].textContent,
+    /same gateway estimates FORGE uses/);
+});
+/* offline sandbox: every fetch rejects */
+const byId2 = {};
+IDS.forEach((id) => { byId2[id] = new El(CANVAS.has(id) ? 'canvas' : 'div');
+  if (CANVAS.has(id)) { byId2[id].width = 640; byId2[id].height = 300; } });
+const sbOff = { console, URL, localStorage: {
+    getItem: () => null, setItem: () => {} },
+  fetch: () => Promise.reject(new Error('offline')),
+  document: { readyState: 'complete', head: new El('head'),
+    getElementById: (id) => byId2[id] || null,
+    createElement: (t) => new El(t),
+    querySelectorAll: () => [], addEventListener: () => {} },
+  window: {} };
+sbOff.window = sbOff;
+vm.createContext(sbOff);
+vm.runInContext(src, sbOff);
+await atest('offline: cubes UNKNOWN with reason, no tiers invented', async () => {
+  await sbOff.__katMempoolPoll();
+  assert.match(byId2['mp-proj-cubes'].textContent,
+    /Projected blocks UNKNOWN — gateway not reached yet/);
+  assert.match(byId2['mp-conf-cubes'].textContent,
+    /Latest blocks UNKNOWN — gateway not reached yet/);
+  assert.equal(byId2['mp-fees'].textContent, '');
+});
+/* empty-mempool sandbox: gateway reachable, zero txs */
+const MP_EMPTY = { ...MP, total: 0, txs: [],
+  feeEstimate: { tiers: [
+    { id: 'economy', label: 'Economy', targetBlocks: 3, satPerVb: 1 },
+    { id: 'normal', label: 'Normal', targetBlocks: 2, satPerVb: 1 },
+    { id: 'fast', label: 'Fast', targetBlocks: 1, satPerVb: 1 }] },
+  projectedBlocks: MP.projectedBlocks.map((b) => ({ ...b, txCount: 0,
+    totalVsize: 0, totalFeeSat: 0, minFeeRate: null, maxFeeRate: null,
+    medianFeeRate: null })) };
+const byId3 = {};
+IDS.forEach((id) => { byId3[id] = new El(CANVAS.has(id) ? 'canvas' : 'div');
+  if (CANVAS.has(id)) { byId3[id].width = 640; byId3[id].height = 300; } });
+const sbEmpty = { console, URL, localStorage: {
+    getItem: () => null, setItem: () => {} },
+  fetch: (u) => Promise.resolve({ json: () => Promise.resolve(
+    u.includes('/api/mempool') ? MP_EMPTY
+    : u.includes('/api/presence') ? {}
+    : u.includes('/status') ? { height: 2585, mempoolTx: 0, difficulty: 0.25, peers: 3, indexerHeight: 2585, chain: 'test', bestHash: 'b'.repeat(64) }
+    : u.includes('/block/0') ? { block: { height: 0, hash: '00000000099973128de7aa365e79c0ef1493fd8f1e7ece02b0d7e3ed18f4d878' } }
+    : u.includes('/blocks') ? { blocks: BLOCKS } : {}) }),
+  document: { readyState: 'complete', head: new El('head'),
+    getElementById: (id) => byId3[id] || null,
+    createElement: (t) => new El(t),
+    querySelectorAll: (sel) => (sel === '[data-mp-band]' ? chips
+      : sel === '[data-mp-section]' ? sectionEls
+      : sel === '[data-mp-tab]' ? tabEls : []),
+    addEventListener: () => {} },
+  window: {} };
+sbEmpty.window = sbEmpty;
+vm.createContext(sbEmpty);
+vm.runInContext(src, sbEmpty);
+await atest('empty mempool: honest wording, distinct from offline', async () => {
+  await sbEmpty.__katMempoolPoll();
+  assert.match(byId3['mp-fees'].textContent,
+    /Mempool empty — the next block takes any feerate/);
+  assert.doesNotMatch(byId3['mp-proj-cubes'].textContent, /UNKNOWN/);
+});
+test('no USD anywhere in the mempool UI source', () => {
+  assert.ok(!src.includes('USD'), 'mempool-ui.js contains no USD token');
+  assert.ok(!/\$\s?\d/.test(src), 'mempool-ui.js contains no dollar amount');
+});
+
 console.log(`mempool-ui: ${passed} tests passed`);

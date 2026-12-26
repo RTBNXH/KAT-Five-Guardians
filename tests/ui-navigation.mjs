@@ -237,8 +237,9 @@ export async function runUiNavigationChecks(html) {
   ok($('more-menu').inert === false, 'more menu live after enter');
 
   const TABS = ['overview','explorer','mempool',
-    'ordinals','runes','forge','marketplace','kingdom','gallery','domains'];
+    'ordinals','runes','forge','marketplace','kingdom','domains'];
   ok(!$('tab-katordi'), 'no top-level katordi tab (it lives in kingdom)');
+  ok(!$('tab-gallery'), 'no top-level gallery tab (it lives in More)');
   const visiblePanels = () => documentStub.querySelectorAll('.panel')
     .filter(p => !p.hidden).map(p => p.id);
   const expectPanel = (id, why) => {
@@ -292,8 +293,17 @@ export async function runUiNavigationChecks(html) {
   for (const b of moreItems) {
     more.click(); ok(menu.hidden === false, 'menu reopened');
     b.click();
-    expectPanel(b.getAttribute('data-more-nav'),
-      'more item ' + b.getAttribute('data-more-nav'));
+    if (b.getAttribute('data-more-nav') === 'gallery') {
+      /* Gallery has no tab button: More > Gallery shows the
+         panel directly (virtual tab via select alias). */
+      assert.deepEqual(visiblePanels(), ['panel-gallery'],
+        'UI-REGRESSION: more item gallery shows exactly panel-gallery');
+      checks++;
+      ok(location.hash === '#gallery', 'more item gallery hash');
+    } else {
+      expectPanel(b.getAttribute('data-more-nav'),
+        'more item ' + b.getAttribute('data-more-nav'));
+    }
     ok(menu.hidden === true, 'more item closes menu'); }
 
   /* Tertiary: faucet via More > Developer Tools. */
@@ -382,6 +392,19 @@ export async function runUiNavigationChecks(html) {
   ok($('km-sub-katordi').hidden === false, 'katordi alias shows katordi sub-panel');
   hashTo('#kingdom/katordi'); expectPanel('kingdom', 'hash kingdom/katordi');
   ok($('km-sub-katordi').hidden === false, 'kingdom/katordi shows katordi sub-panel');
+  /* Gallery hash alias: #gallery lands on the Gallery panel
+     (More > Gallery), no top tab involved. */
+  hashTo('#gallery');
+  assert.deepEqual(visiblePanels(), ['panel-gallery'],
+    'UI-REGRESSION: hash #gallery alias shows exactly panel-gallery');
+  checks++;
+  ok(location.hash === '#gallery', 'gallery hash preserved');
+  /* data-goto="gallery" (home strip) routes the same way. */
+  hashTo('#overview'); expectPanel('overview', 'back home for gallery strip tap');
+  documentStub.querySelector('[data-goto="gallery"]').click();
+  assert.deepEqual(visiblePanels(), ['panel-gallery'],
+    'UI-REGRESSION: data-goto gallery shows exactly panel-gallery');
+  checks++;
   /* Home lion card (data-goto + data-lion) routes into Kingdom > Guardians. */
   hashTo('#overview'); expectPanel('overview', 'back home for lion card tap');
   documentStub.querySelector('[data-goto="guardians"][data-lion="sentinel"]').click();
@@ -1060,7 +1083,11 @@ export async function runUiNavigationChecks(html) {
      sandbox.__katGallery.byChain('L') === 7 &&
      sandbox.__katGallery.byChain('Z') === 5,
     'gallery chain split 17 Fractal / 3 BTC / 7 LTC / 5 Tezos');
-  $('tab-gallery').click(); expectPanel('gallery', 'gallery tab');
+  documentStub.querySelector('[data-more-nav="gallery"]').click();
+  assert.deepEqual(visiblePanels(), ['panel-gallery'],
+    'UI-REGRESSION: More > Gallery shows exactly panel-gallery');
+  checks++;
+  ok(location.hash === '#gallery', 'More > Gallery sets #gallery hash');
   ok($('gallery-grid').children.length === 34,
     'gallery All = 32 cards + Doge/Robinhood honest empties');
   documentStub.querySelectorAll('[data-gal-filter]')

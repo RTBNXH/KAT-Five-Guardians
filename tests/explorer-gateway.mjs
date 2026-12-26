@@ -297,7 +297,7 @@ const ADDR = 'tkat1qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq';
   assert.match(p.sandbox.window.__katIdentityLine(), /VERIFIED \u2014 KAT testnet \u00b7 genesis matched \(genesis 000000000999\u2026f4d878\)/);
   ok('shared genesis + chain=test + consistent tip -> VERIFIED (testnet), not mainnet');
   p=mk('main'); await settle();
-  assert.equal(p.sandbox.window.__katGateway.identity(),'LIVE-UNVERIFIED');
+  assert.equal(p.sandbox.window.__katGateway.identity(),'gateway UNKNOWN — genesis identity check pending');
   ok('shared genesis + chain=main -> never verified in testnet-locked portal');
 }
 /* (e) live Latest Inscriptions + Runes: number/ID/owner, latest

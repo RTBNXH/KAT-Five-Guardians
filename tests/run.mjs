@@ -425,7 +425,7 @@ t('website lions native inline viewer (single-file mobile preview)',()=>{
   assert.ok(idx.includes('BEGIN GENERATED NATIVE LION VIEWER JS'),'viewer JS generated');
   assert.ok(idx.includes('BEGIN GENERATED INSCRIPTION NATIVE STATUS PANEL'),'inscription native panel generated');
   assert.ok(idx.includes("frame-src 'self' blob: https://gateway.8ie8ieengine.xyz;")&&!idx.includes('allow-same-origin'),'CSP frames only exact gateway, sandboxed HTML no same-origin');
-  assert.ok(Buffer.byteLength(idx)<1232000,'index under 1232 KB single-file target (cap history in tools/build-website.mjs; synced 2026-12-26 to builder cap: UniSat Runes table + FORGE Mint picker 1216->1232 KB; wallet domain cards ride the same cap): '+Buffer.byteLength(idx));
+  assert.ok(Buffer.byteLength(idx)<1312000,'index under 1312 KB single-file target (cap history in tools/build-website.mjs; synced 2026-12-26 to builder cap: KATLAS made real 1232->1264 KB, validated evidence model 1264->1280 KB, sunset city viewer 1280->1312 KB; wallet domain cards ride the same cap): '+Buffer.byteLength(idx));
   assert.ok(idx.includes('BEGIN GENERATED KAT EMBLEM BOOT'),'emblem boot generated');
   assert.ok(idx.includes('BEGIN GENERATED DOWNLOADS')&&idx.includes('id="downloads"')&&idx.includes('id="downloads-link"'),'downloads section + More link generated');
   assert.ok(idx.includes('https://github.com/RTBNXH/KATORDINALS-WALLET/releases/download/v0.4.3/katordinals-wallet-0.4.3-windows.zip')&&idx.includes('https://github.com/RTBNXH/KATORDINALS-WALLET/releases/download/v0.4.3/katordinals-wallet-extension-v0.4.2.zip')&&idx.includes('https://github.com/RTBNXH/KATORDINALS-WALLET/releases/download/v0.4.3/katordinals-wallet-0.4.0-debug.apk'),'downloads direct v0.4.3 release links');
@@ -745,7 +745,7 @@ await ta('gateway poller live-unverified then STALE demotion',async()=>{
     staleAfterMs:90000,now:()=>now,
     fetchImpl:async()=>({ok:true,json:async()=>({total:500})})});
   let s=await p.pollOnce();
-  assert.equal(s.state,'LIVE-UNVERIFIED');assert.equal(s.mempool.total,500);
+  assert.equal(s.state,'LIVE');assert.equal(s.mempool.total,500);
   assert.equal(s.anomaly.level,'WARNING');
   now+=91000;s=p.snapshot();
   assert.equal(s.state,'STALE');assert.equal(s.mempool,null,'stale values demoted');

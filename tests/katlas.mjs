@@ -157,7 +157,7 @@ function insc(content, owner, creator = owner) {
   const n = seq++;
   return {
     id: 'tx' + n + 'i0', number: n, inscriptionNumber: n,
-    height: 100 + n, contentType: 'application/json',
+    height: L + 1 + n, contentType: 'application/json',
     content: Buffer.from(typeof content === 'string' ? content : J(content)),
     sha256: 'sha' + n, owner, creator,
     burned: false, lostToFee: false, unbound: false, delegate: null,
@@ -235,6 +235,61 @@ const reg2 = buildKatlasRegistry(
 }
 console.log('ok registry (first-wins, owner-only builds, transfer, burn)');
 
+/* ---- validated model: unlock-at-claim-height + pending ---- */
+{
+  // Ring-1 first plot (4949,4949): rank 10000, unlocks at L+1.
+  const R1 = katlasPlotNumber(4949, 4949);
+  const earlyClaim = insc({ p: 'katlas', op: 'claim', plot: R1 }, STRANGER);
+  earlyClaim.height = L; // at L only genesis (rank < 10000) is open
+  const validClaim = insc({ p: 'katlas', op: 'claim', plot: R1 }, OWNER);
+  validClaim.height = L + 1;
+  const regV = buildKatlasRegistry([earlyClaim, validClaim]);
+  const v = katlasPlotView(regV, R1, { indexerHeight: L + 10 });
+  assert.equal(v.status, 'claimed');
+  assert.equal(v.owner, OWNER,
+    'too-early claim is rejected; the first VALID claim wins');
+  assert.equal(v.claimInscriptionId, validClaim.id);
+  assert.equal(regV.rejectedClaims.length, 1);
+  assert.equal(regV.rejectedClaims[0].reason, 'plot-locked-at-claim-height');
+  assert.equal(regV.rejectedClaims[0].unlockHeight, L + 1);
+  const s = katlasStatusView(regV, { indexerHeight: L + 10 });
+  assert.equal(s.rejectedClaimCount, 1);
+  assert.equal(s.claimedCount, 1);
+
+  // Unconfirmed (mempool) claim: PENDING, never claimed.
+  const pendClaim = insc({ p: 'katlas', op: 'claim', plot: P }, OWNER2);
+  pendClaim.height = null;
+  const pendBuild = insc({ p: 'katlas', op: 'build', plot: P, v: 9, data: [[0, 0, 0, 13]] }, OWNER2);
+  pendBuild.height = null;
+  const regP = buildKatlasRegistry([pendClaim, pendBuild]);
+  const pv = katlasPlotView(regP, P, { indexerHeight: L + 10 });
+  assert.equal(pv.status, 'pending', 'unconfirmed claim shows pending');
+  assert.equal(pv.owner, null, 'pending is not ownership');
+  assert.equal(pv.pendingOwner, OWNER2);
+  assert.equal(pv.pendingInscriptionId, pendClaim.id);
+  assert.equal(pv.build, null, 'unconfirmed build does not apply');
+  const ps = katlasStatusView(regP, { indexerHeight: L + 10 });
+  assert.equal(ps.claimedCount, 0);
+  assert.equal(ps.pendingClaimCount, 1);
+  assert.equal(ps.pendingBuildCount, 1);
+  const pm = katlasMapView(regP, { x0: 4990, y0: 4990, x1: 5010, y1: 5010 },
+    { indexerHeight: L + 10 });
+  assert.equal(pm.claimedInRect, 0);
+  assert.equal(pm.pendingInRect, 1);
+  assert.equal(pm.plots[0].status, 'pending');
+  // Once the same claim confirms at a valid height, it claims.
+  pendClaim.height = L + 2;
+  const regC = buildKatlasRegistry([pendClaim]);
+  assert.equal(katlasPlotView(regC, P, { indexerHeight: L + 10 }).status,
+    'claimed');
+  // Coverage passthrough.
+  const cs = katlasStatusView(regC, { indexerHeight: L + 10,
+    coverage: { scanned: 42, total: 50, throughHeight: L + 9 } });
+  assert.deepEqual(cs.coverage, { inscriptionsScanned: 42,
+    inscriptionsTotal: 50, throughHeight: L + 9 });
+}
+console.log('ok validated model (locked-at-height rejected, mempool pending, coverage)');
+
 /* ---- gateway HTTP routes ---- */
 {
   const idx = new gw.BlockIndexer(async () => { throw new Error('no rpc'); });
@@ -242,7 +297,7 @@ console.log('ok registry (first-wins, owner-only builds, transfer, burn)');
   const add = (content, owner) => {
     const rec = {
       id: 'gtx' + n + 'i0', number: n, inscriptionNumber: n,
-      height: 200 + n, contentType: 'application/json',
+      height: L + 1 + n, contentType: 'application/json',
       content: Buffer.from(J(content)), sha256: 'gsha' + n,
       owner, creator: owner, burned: false, lostToFee: false,
       unbound: false, delegate: null, location: null, index: 0,
@@ -296,6 +351,32 @@ console.log('ok registry (first-wins, owner-only builds, transfer, burn)');
     assert.deepEqual(j.data, [[0, 0, 0, 13], [1, 0, 0, 15]]);
     j = await (await fetch(base + '/katlas/plot/7')).json();
     assert.equal(j.status, 'locked');
+    /* Plot 630007 (Ivan's example): x=7, y=63 — real computed
+     * data from the validated model, not an error. */
+    j = await (await fetch(base + '/katlas/plot/630007')).json();
+    assert.equal(j.ok, true);
+    assert.equal(j.plot, 630007);
+    assert.equal(j.x, 7); assert.equal(j.y, 63);
+    assert.equal(j.status, 'locked');
+    assert.equal(j.unlockHeight, katlasUnlockHeight(630007));
+    assert.equal(j.owner, null);
+    /* District route: same validated pass as parcels. */
+    j = await (await fetch(base + '/katlas/district/0/0')).json();
+    assert.equal(j.ok, true);
+    assert.equal(j.name, 'Genesis District');
+    assert.equal(j.totalPlots, 10000);
+    assert.equal(j.claimedCount, 1);
+    assert.equal(j.unlockedCount, 10000);
+    j = await (await fetch(base + '/katlas/district/-1/0')).json();
+    assert.equal(j.name, 'District -1, 0');
+    assert.equal(j.claimedCount, 0);
+    assert.equal(j.unlockedCount, 100,
+      'ring-1 west column unlocked by L+5');
+    let rd = await fetch(base + '/katlas/district/99/0');
+    assert.equal(rd.status, 400);
+    rd = await fetch(base + '/katlas/district/a/0');
+    assert.equal(rd.status, 400);
+    console.log('ok HTTP /katlas/district + plot-by-number 630007');
     let r = await fetch(base + '/katlas/plot/100000000');
     assert.equal(r.status, 400);
     r = await fetch(base + '/katlas/plot/abc');

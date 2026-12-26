@@ -13,21 +13,51 @@ assert.equal(idx.split('id="panel-katlas"').length - 1, 1, 'panel-katlas once');
 for (const id of ['ka-status', 'ka-map', 'ka-map-label', 'ka-zoom-in',
     'ka-zoom-out', 'ka-goto-genesis', 'ka-goto-plot', 'ka-plot-input',
     'ka-refresh', 'ka-plot', 'ka-out', 'ka-mine-btn', 'ka-mine',
+    'ka-hover', 'ka-pan-n', 'ka-pan-s', 'ka-pan-e', 'ka-pan-w',
+    'ka-browse-sec', 'ka-br-tab-all', 'ka-br-tab-listed',
+    'ka-br-tab-activity', 'ka-br-search', 'ka-br-filter', 'ka-br-sort',
+    'ka-br-count', 'ka-cards', 'ka-br-more', 'ka-activity', 'ka-districts',
     'ka-viewer-sec', 'ka-view', 'ka-view-info', 'ka-view-fallback',
     'ka-view-close', 'ka-editor-sec', 'ka-ed-palette', 'ka-ed-grid',
     'ka-ed-layer', 'ka-ed-meta', 'ka-ed-erase', 'ka-ed-clear-layer',
-    'ka-ed-view', 'ka-ed-publish', 'ka-ed-close', 'ka-ed-out']) {
+    'ka-ed-view', 'ka-ed-publish', 'ka-ed-close', 'ka-ed-out',
+    'ka-city-enter', 'ka-city-sec', 'ka-city', 'ka-city-fps',
+    'ka-city-load', 'ka-city-stick', 'ka-city-nub', 'ka-city-card',
+    'ka-city-out', 'ka-city-close']) {
   assert.ok(idx.includes('id="' + id + '"'), 'missing #' + id);
 }
 console.log('ok KATLAS panel + controls present');
 
-// Wired to the real gateway routes and the FORGE flow.
-for (const marker of ['/katlas/status', '/katlas/plot/', '/katlas/build/',
-    '/katlas/map?x0=', '/katlas/owner/', '/katlas/presence',
+// Wired to the LOCAL INDEX (gateway /katlas/* is not deployed):
+// full inscription scan + content fetches + markets, and the
+// FORGE flow. The old gateway /katlas data routes must NOT be
+// called for plot data any more.
+for (const marker of ['/inscriptions?limit=', '/content/', '/status',
+    '/markets/listings', '/markets/trades', '/katlas/presence',
     '__katForge.prepare', '__katForge.signAndBroadcast',
-    'RETRY REVEAL ONLY', 'extraServiceFeeSat']) {
+    'RETRY REVEAL ONLY', 'extraServiceFeeSat',
+    'claims indexed from inscriptions',
+    'unlock states computed from block height',
+    'Enter the City', 'drawElementsInstanced',
+    '3D CITY UNAVAILABLE', 'FPS ']) {
   assert.ok(idx.includes(marker), 'missing wiring: ' + marker);
 }
+{
+  // Scope: the generated KATLAS JS block only (an unrelated
+  // Explorer evidence box elsewhere in the portal still reads
+  // /katlas/status and is not the KATLAS tab's data path).
+  const kb = idx.indexOf('BEGIN GENERATED KATLAS JS');
+  const ke = idx.indexOf('END GENERATED KATLAS JS');
+  assert.ok(kb > 0 && ke > kb, 'KATLAS JS block present');
+  const kjs = idx.slice(kb, ke);
+  for (const gone of ['/katlas/status', '/katlas/plot/', '/katlas/build/',
+      '/katlas/map?x0=', '/katlas/owner/']) {
+    assert.ok(!kjs.includes(gone),
+      'stale gateway katlas route still used by KATLAS tab: ' + gone);
+  }
+  assert.ok(kjs.includes('/katlas/presence'), 'presence relay kept');
+}
+assert.ok(idx.includes('plots X 4930'), 'default window spec present in source or label logic');
 // Claim payload shape + 1 KAT fee constant in the embedded UI.
 assert.ok(idx.includes('"katlas"') && idx.includes('"claim"'), 'claim envelope');
 assert.ok(idx.includes('100000000'), '1 KAT fee (sat) present');

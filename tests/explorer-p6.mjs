@@ -14,6 +14,7 @@ import {
   katProductionCostUsdPerKat, katHashrateFromDifficulty,
   katEvalScenarios, formatKatEvalUsd, KAT_EVAL_LABEL,
   KAT_EVAL_SUBLABEL, KAT_EVAL_UNAVAILABLE, KAT_EVAL_REFERENCE_RANGE,
+  KAT_DISPLAY_REFERENCE_USD_PER_KAT, KAT_DISPLAY_REFERENCE_LINE,
 } from '../src/kat-evaluation.js';
 import * as gw from '../tools/testnet-gateway.mjs';
 
@@ -43,6 +44,11 @@ import * as gw from '../tools/testnet-gateway.mjs';
     'EVALUATION UNAVAILABLE — live chain data required');
   assert.equal(KAT_EVAL_REFERENCE_RANGE,
     'Mainnet reference evaluation: $0.05 floor / $0.10-$0.25 utility-adjusted scenario range. Scenarios, not a price, not a promise.');
+  /* Display reference (DeWayn 2026-12-26): static $0.01, single
+   * constant, docs-side $0.05 floor above stays untouched. */
+  assert.equal(KAT_DISPLAY_REFERENCE_USD_PER_KAT, 0.01);
+  assert.equal(KAT_DISPLAY_REFERENCE_LINE,
+    'Display reference: $0.01 per KAT — reference evaluation, not a market price · KAT is NOT LISTED');
 }
 console.log('ok evaluation (scenarios, unavailability, exact labels)');
 
