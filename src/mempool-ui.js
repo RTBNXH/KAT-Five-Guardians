@@ -1,0 +1,1201 @@
+/* KAT Mempool panel redesign (2026-12-26): mempool.space-style
+ * layout language, KAT testnet data only. No USD anywhere (testnet
+ * KAT has no value), no mempool.space branding. Every value is
+ * LIVE from the gateway, last-known + STALE, or UNKNOWN — nothing
+ * is invented. Source of truth for the portal's Mempool panel;
+ * tools/build-website.mjs embeds this file verbatim.
+ *
+ * Gateway data actually used (tools/testnet-gateway.mjs):
+ *  /api/mempool -> total, bytes, usage, maxMempool,
+ *    minRelayFeeSatPerVb, mempoolMinFeeSatPerVb, totalVsize,
+ *    totalFeeSat, feeRate{min,max,median}, buckets[],
+ *    projectedBlocks[3]{medianFeeRate,minFeeRate,maxFeeRate,
+ *    totalFeeSat,txCount,totalVsize,fillPct},
+ *    feeEstimate.tiers[economy|normal|fast]{satPerVb,targetBlocks},
+ *    txs[]{txid,vsize,feeSat,feeRate,ancestorFeeRate,time,
+ *    bip125Replaceable}  (NOTE: no output totals -> Amount UNKNOWN)
+ *  /status -> difficulty (maybe), height, mempoolTx, targetSeconds
+ *  /blocks?limit=10 -> blocks[]{height,nTx,time,miner}
+ * NOT exposed by the gateway today: difficulty % change per
+ * period, RBF replacement events, per-tx output amounts. Those
+ * render UNKNOWN / honest empty states below, never fabrications.
+ */
+(function () {
+  'use strict';
+  var TARGET_SEC = 150; // KAT block target (DigiShield per-block)
+  var PAGE = 10;
+
+  function num(v) { return typeof v === 'number' && isFinite(v) ? v : null; }
+  function fmtRate(r) { r = num(r); return r === null ? 'UNKNOWN'
+    : (Math.round(r * 10) / 10).toString(); }
+  function kat(sat) { sat = num(sat); return sat === null ? 'UNKNOWN'
+    : (sat / 1e8).toFixed(8).replace(/0+$/, '').replace(/\.$/, '.0'); }
+  function ago(t, now) { t = num(t); if (t === null) return 'UNKNOWN';
+    var s = Math.max(0, Math.round(now / 1000 - t));
+    if (s < 60) return s + 's ago';
+    if (s < 3600) return Math.round(s / 60) + ' min ago';
+    return Math.round(s / 3600) + ' h ago'; }
+  function truncTxid(id) { id = String(id || '');
+    return id.length > 20 ? id.slice(0, 10) + '…' + id.slice(-6) : id; }
+  function rateOf(t) { return num(t.ancestorFeeRate) !== null
+    ? num(t.ancestorFeeRate) : num(t.feeRate); }
+  function bandOf(r) { return r === null ? 'low'
+    : r >= 5 ? 'high' : r >= 2 ? 'med' : 'low'; }
+  var BAND_COLOR = { low: '#2fbf8f', med: '#f5a623', high: '#e8323a' };
+  var BAND_LABEL = { all: 'All', low: 'Under 2 sat/vB',
+    med: '2-5 sat/vB', high: '5+ sat/vB' };
+  var BLOCK_REWARD_KAT = 12.375, HALVING_HEIGHT = 840000;
+  /* Testnet premine coinbase payout address (DeWayn, on file
+   * 2026-12-16): blocks paying it are the anchor's blocks. */
+  var PREMINE_TKAT = 'tkat1pq78g5yzw72v239uq4wpl32q6cswkdje5tj40tzve0uqqkj4jv54qrwvl0a';
+
+  /* ---- pure view models (unit-tested in tests/mempool-ui.mjs) ---- */
+  function projectedCubes(mp) {
+    var blocks = mp && Array.isArray(mp.projectedBlocks)
+      ? mp.projectedBlocks : [];
+    return blocks.slice(0, 3).map(function (b, i) {
+      var mins = (i + 1) * TARGET_SEC / 60;
+      return { label: b.label || (i === 0 ? 'Next block' : 'Block +' + i),
+        median: num(b.medianFeeRate), lo: num(b.minFeeRate),
+        hi: num(b.maxFeeRate), totalFeeKat: kat(b.totalFeeSat),
+        txCount: num(b.txCount) || 0, vsize: num(b.totalVsize) || 0,
+        fillPct: num(b.fillPct),
+        etaText: 'In ~' + (mins % 1 ? mins.toFixed(1) : mins) + ' min' };
+    });
+  }
+  function confirmedCubes(blocks, now) {
+    var list = Array.isArray(blocks) ? blocks : [];
+    return list.slice(0, 6).map(function (b) {
+      return { height: num(b.height), nTx: num(b.nTx),
+        timeAgo: ago(b.time, now),
+        miner: typeof b.miner === 'string' && b.miner ? b.miner : null };
+    });
+  }
+  function feeTiers(mp) {
+    var tiers = mp && mp.feeEstimate && Array.isArray(mp.feeEstimate.tiers)
+      ? mp.feeEstimate.tiers : [];
+    function byId(id) { for (var i = 0; i < tiers.length; i++)
+      if (tiers[i].id === id) return num(tiers[i].satPerVb); return null; }
+    var floor = num(mp && mp.minRelayFeeSatPerVb);
+    if (floor === null) floor = num(mp && mp.mempoolMinFeeSatPerVb);
+    return [
+      { id: 'none', label: 'No Priority', satPerVb: floor,
+        sub: 'node relay floor' },
+      { id: 'low', label: 'Low Priority', satPerVb: byId('economy'),
+        sub: 'economy · ~3 blocks' },
+      { id: 'med', label: 'Medium Priority', satPerVb: byId('normal'),
+        sub: 'normal · ~2 blocks' },
+      { id: 'high', label: 'High Priority', satPerVb: byId('fast'),
+        sub: 'fast · next block' }];
+  }
+  function difficultyView(st, blocks, now) {
+    var target = num(st && st.targetSeconds) || TARGET_SEC;
+    var cur = num(st && st.difficulty);
+    var change = num(st && st.difficultyChangePct);
+    if (change === null) change = num(st && st.difficultyChange);
+    var list = Array.isArray(blocks) ? blocks : [];
+    var avg = null;
+    if (list.length > 1) {
+      var span = num(list[0].time) !== null && num(list[list.length - 1].time) !== null
+        ? list[0].time - list[list.length - 1].time : null;
+      if (span !== null && span > 0) avg = span / (list.length - 1);
+    }
+    var pct = null;
+    if (list.length && num(list[0].time) !== null) {
+      var elapsed = now / 1000 - list[0].time;
+      pct = Math.max(0, Math.min(100, Math.round(elapsed / target * 100)));
+    }
+    return { current: cur, changePct: change, avgSec: avg,
+      targetSec: target, progressPct: pct };
+  }
+  function statsView(mp) {
+    var bytes = num(mp && mp.bytes);
+    if (bytes === null) bytes = num(mp && mp.usage);
+    var max = num(mp && mp.maxMempool);
+    return { minFee: num(mp && mp.minRelayFeeSatPerVb),
+      unconfirmed: num(mp && mp.total), bytes: bytes, max: max,
+      pct: bytes !== null && max ? Math.min(100, Math.round(bytes / max * 100)) : null };
+  }
+  function replacementsView(mp) {
+    var rows = mp && Array.isArray(mp.replacements) ? mp.replacements : null;
+    var txs = mp && Array.isArray(mp.txs) ? mp.txs : [];
+    var rbf = txs.filter(function (t) { return t.bip125Replaceable; }).length;
+    return { exposed: rows !== null, rows: rows || [], rbfSignalled: rbf };
+  }
+  function recentRows(mp, shown) {
+    var txs = mp && Array.isArray(mp.txs) ? mp.txs : [];
+    return { total: txs.length, rows: txs.slice(0, shown).map(function (t) {
+      var amt = num(t.totalOutSat);
+      if (amt === null) amt = num(t.amountSat);
+      return { txid: String(t.txid || ''), short: truncTxid(t.txid),
+        amountKat: amt === null ? null : kat(amt),
+        feeRate: rateOf(t), vsize: num(t.vsize) };
+    }) };
+  }
+  /* Squarified treemap: squares sized by vsize, colored by fee band. */
+  function squarify(items, x, y, w, h) {
+    var out = [];
+    if (!items.length || w <= 0 || h <= 0) return out;
+    var total = items.reduce(function (n, t) { return n + t.v; }, 0);
+    if (total <= 0) return out;
+    var scale = (w * h) / total;
+    var rects = items.map(function (t) { return { t: t, a: t.v * scale }; });
+    var cx = x, cy = y, cw = w, ch = h;
+    function worst(row, side) {
+      var s = 0, mx = 0, mn = Infinity;
+      row.forEach(function (r) { s += r.a;
+        if (r.a > mx) mx = r.a; if (r.a < mn) mn = r.a; });
+      return Math.max((side * side * mx) / (s * s),
+        (s * s) / (side * side * mn));
+    }
+    function layout(row) {
+      var s = 0; row.forEach(function (r) { s += r.a; });
+      var i, o;
+      if (cw >= ch) { var rw = s / ch, yy = cy;
+        for (i = 0; i < row.length; i++) { o = { x: cx, y: yy,
+          w: rw, h: row[i].a / rw, t: row[i].t }; out.push(o); yy += o.h; }
+        cx += rw; cw -= rw;
+      } else { var rh = s / cw, xx = cx;
+        for (i = 0; i < row.length; i++) { o = { x: xx, y: cy,
+          w: row[i].a / rh, h: rh, t: row[i].t }; out.push(o); xx += o.w; }
+        cy += rh; ch -= rh;
+      }
+    }
+    var row = [], i = 0;
+    while (i < rects.length) {
+      var side = Math.min(cw, ch);
+      if (!row.length || worst(row.concat([rects[i]]), side) <= worst(row, side)) {
+        row.push(rects[i]); i++;
+      } else { layout(row); row = []; }
+    }
+    if (row.length) layout(row);
+    return out;
+  }
+  function gogglesModel(txs, filter, w, h) {
+    var list = (Array.isArray(txs) ? txs : []).filter(function (t) {
+      if (!(num(t.vsize) > 0)) return false;
+      if (filter === 'all') return true;
+      if (filter === 'rbfhi') return !!t.bip125Replaceable
+        || (rateOf(t) !== null && rateOf(t) >= 5);
+      return bandOf(rateOf(t)) === filter;
+    }).map(function (t) { return { v: t.vsize, txid: String(t.txid || ''),
+      rate: rateOf(t), band: bandOf(rateOf(t)) }; })
+      .sort(function (a, b) { return b.v - a.v; }).slice(0, 400);
+    return squarify(list, 0, 0, w, h).map(function (r) {
+      return { x: r.x, y: r.y, w: r.w, h: r.h, txid: r.t.txid,
+        rate: r.t.rate, band: r.t.band, color: BAND_COLOR[r.t.band] };
+    });
+  }
+  /* ---- expansion view models (2026-12-26, tabs) ---- */
+  function bitsDiff(bits) {
+    var n = parseInt(bits, 16);
+    if (!isFinite(n)) return null;
+    var exp = n >>> 24, mant = n & 0x7fffff;
+    if (!mant) return null;
+    var target = mant * Math.pow(2, 8 * (exp - 3));
+    return Math.pow(2, 208) * 65535 / target;
+  }
+  function feePriorityView(mp) {
+    var txs = mp && Array.isArray(mp.txs) ? mp.txs : [];
+    var rbf = txs.filter(function (t) { return t.bip125Replaceable; });
+    var maxRate = num(mp && mp.feeRate && mp.feeRate.max);
+    if (maxRate === null) { var rs = txs.map(rateOf).filter(function (r) {
+      return r !== null; });
+      maxRate = rs.length ? Math.max.apply(null, rs) : null; }
+    return { rbfCount: mp ? rbf.length : null,
+      rbfVsize: rbf.reduce(function (n, t) { return n + (num(t.vsize) || 0); }, 0),
+      maxRate: maxRate, totalVsize: num(mp && mp.totalVsize) };
+  }
+  function bandVsize(mp) {
+    var out = { low: 0, med: 0, high: 0 };
+    var buckets = mp && Array.isArray(mp.buckets) ? mp.buckets : [];
+    buckets.forEach(function (b) { var lo = num(b.minFeeRate);
+      if (lo === null) return;
+      var k = lo >= 5 ? 'high' : lo >= 2 ? 'med' : 'low';
+      out[k] += num(b.totalVsize) || 0; });
+    return out;
+  }
+  function miningView(blocks, subsidy) {
+    var list = Array.isArray(blocks) ? blocks : [];
+    var feesSat = 0, txs = 0, feesKnown = 0;
+    list.forEach(function (b) { var f = num(b.totalFeesSat);
+      if (f !== null) { feesSat += f; feesKnown++; }
+      txs += num(b.nTx) || 0; });
+    var sub = num(subsidy);
+    return { n: list.length,
+      reward: list.length
+        ? kat((sub !== null ? list.length * sub * 1e8 : 0) + feesSat) : null,
+      subsidyKnown: sub !== null,
+      feesKat: feesKnown ? kat(feesSat) : null,
+      avgBlockFeesKat: feesKnown ? kat(feesSat / feesKnown) : null,
+      avgTxFeeSat: feesKnown && txs ? Math.round(feesSat / txs * 10) / 10 : null,
+      totalTx: txs, feesKnown: feesKnown };
+  }
+  function halvingView(height, interval, targetSec) {
+    var iv = num(interval) || HALVING_HEIGHT;
+    var tgt = num(targetSec) || TARGET_SEC;
+    var nx = nextHalving(height, iv);
+    if (nx === null) return { halvingHeight: null, remaining: null, etaDays: null };
+    var rem = Math.max(0, nx - (num(height) || 0));
+    return { halvingHeight: nx, remaining: rem,
+      etaDays: Math.round(rem * tgt / 86400) };
+  }
+  function trendPct(avgSec) {
+    var a = num(avgSec);
+    if (a === null || a <= 0) return null;
+    return Math.round((TARGET_SEC / a - 1) * 1000) / 10;
+  }
+  function minerGroups(blocks) {
+    var list = Array.isArray(blocks) ? blocks : [];
+    var g = { anchor: 0, other: 0, unknown: 0, otherAddrs: {} };
+    list.forEach(function (b) {
+      if (typeof b.miner !== 'string' || !b.miner) g.unknown++;
+      else if (b.miner === PREMINE_TKAT) g.anchor++;
+      else { g.other++; g.otherAddrs[b.miner] = 1; } });
+    return [
+      { key: 'anchor', count: g.anchor,
+        label: 'Anchor — coinbase pays the premine address' },
+      { key: 'other', count: g.other,
+        label: 'Other miners (desktop / external) — '
+          + Object.keys(g.otherAddrs).length + ' distinct payout address(es)' },
+      { key: 'unknown', count: g.unknown,
+        label: 'UNKNOWN — gateway exposed no coinbase payout address' }];
+  }
+  function networkView(st, presence) {
+    var light = num(presence && presence.light_clients_online);
+    return { peers: num(st && st.peers), light: light,
+      height: num(st && st.height), mempoolTx: num(st && st.mempoolTx),
+      indexerLag: num(st && st.height) !== null && num(st && st.indexerHeight) !== null
+        ? st.height - st.indexerHeight : null };
+  }
+  function vbsSeries(series) {
+    var out = [];
+    for (var i = 1; i < (series || []).length; i++) {
+      var d = series[i].vsize - series[i - 1].vsize;
+      var dt = (series[i].t - series[i - 1].t) / 1000;
+      out.push({ t: series[i].t, vbs: dt > 0 && d > 0 ? d / dt : 0 });
+    }
+    return out;
+  }
+  /* ---- network switcher (2026-12-26): six networks, own storage
+   * key, independent of the wallet's network choice. External
+   * networks are mempool.space-style APIs (CORS * verified from the
+   * build 2026-12-26) normalized into the same view shapes as the
+   * KAT gateway. KAT Mainnet is locked, never selectable. ---- */
+  var NET_KEY = 'kat-explorer-network';
+  var NETWORKS = {
+    'kat-testnet': { label: 'KAT Testnet', coin: 'KAT', unit: 'KAT (testnet)',
+      mark: 'K', color: '#e10618', status: 'LIVE', target: 150,
+      halving: 840000, subsidy: 12.375,
+      provider: 'KAT testnet gateway (gateway.8ie8ieengine.xyz)',
+      explorer: null },
+    'btc-testnet4': { label: 'Bitcoin Testnet (testnet4)', coin: 'BTC',
+      unit: 'BTC (testnet4)', mark: '₿', color: '#f7931a',
+      status: 'LIVE READ-ONLY', target: 600, halving: 210000,
+      api: 'https://mempool.space/testnet4/api',
+      explorer: 'https://mempool.space/testnet4',
+      provider: 'mempool.space testnet4 API (read-only)' },
+    'fractal-testnet': { label: 'Fractal Bitcoin Testnet', coin: 'FB',
+      unit: 'FB (testnet)', mark: 'F', color: '#8b7bff',
+      status: 'LIVE READ-ONLY', target: 600, halving: 210000,
+      api: 'https://mempool-testnet.fractalbitcoin.io/api',
+      explorer: 'https://mempool-testnet.fractalbitcoin.io',
+      provider: 'Fractal Bitcoin testnet API (read-only; address lookup refused by their backend)' },
+    'btc-mainnet': { label: 'Bitcoin (mainnet)', coin: 'BTC', unit: 'BTC',
+      mark: '₿', color: '#f7931a', status: 'LIVE READ-ONLY', mainnet: true,
+      target: 600, halving: 210000,
+      api: 'https://mempool.space/api', explorer: 'https://mempool.space',
+      provider: 'mempool.space API (read-only)' },
+    'fractal-mainnet': { label: 'Fractal Bitcoin (mainnet)', coin: 'FB',
+      unit: 'FB', mark: 'F', color: '#8b7bff', status: 'LIVE READ-ONLY',
+      mainnet: true, target: 600, halving: 210000,
+      api: 'https://mempool.fractalbitcoin.io/api',
+      explorer: 'https://mempool.fractalbitcoin.io',
+      provider: 'Fractal Bitcoin API (read-only)' },
+    'kat-mainnet': { label: 'KAT Mainnet', coin: 'KAT', unit: 'KAT',
+      mark: 'K', color: '#555', status: 'NOT LIVE — Phase 2 gate',
+      locked: true, provider: 'KAT mainnet — NOT LIVE' }
+  };
+  function subsidyFor(key, height) {
+    var h = num(height);
+    if (h === null) return null;
+    if (key === 'kat-testnet') return BLOCK_REWARD_KAT;
+    if (key === 'btc-mainnet' || key === 'btc-testnet4')
+      return 50 / Math.pow(2, Math.floor(h / 210000));
+    return null; // Fractal subsidy schedule not asserted here
+  }
+  function nextHalving(height, interval) {
+    var h = num(height), iv = num(interval);
+    if (h === null || !iv) return null;
+    return (Math.floor(h / iv) + 1) * iv;
+  }
+  function histBuckets(hist) {
+    var bands = [[0, 1], [1, 2], [2, 5], [5, 10], [10, 20], [20, 50], [50, Infinity]];
+    var byBand = bands.map(function () { return 0; });
+    (Array.isArray(hist) ? hist : []).forEach(function (pair) {
+      var rate = num(pair && pair[0]), vs = num(pair && pair[1]) || 0;
+      if (rate === null) return;
+      for (var i = 0; i < bands.length; i++)
+        if (rate >= bands[i][0] && rate < bands[i][1]) { byBand[i] += vs; break; }
+    });
+    return bands.map(function (b, i) { return { minFeeRate: b[0],
+      maxFeeRate: b[1] === Infinity ? null : b[1], txCount: null,
+      totalVsize: byBand[i], totalFeeSat: null }; })
+      .filter(function (b) { return b.totalVsize > 0; });
+  }
+  /* Normalize a mempool.space-style API answer set into the KAT
+   * gateway shapes the renderers already consume. Anything the API
+   * does not serve stays null -> UNKNOWN downstream. */
+  function normalizeExternal(net, j) {
+    j = j || {};
+    var mem = j.mempool || {}, fees = j.fees || {};
+    var proj = Array.isArray(j.projBlocks) ? j.projBlocks : [];
+    var rawBlocks = Array.isArray(j.blocks) ? j.blocks : [];
+    var recent = Array.isArray(j.recent) ? j.recent : [];
+    var rates = (Array.isArray(mem.fee_histogram) ? mem.fee_histogram : [])
+      .map(function (p) { return num(p && p[0]); }).filter(function (r) {
+        return r !== null; });
+    var blocks = rawBlocks.map(function (b) {
+      var ex = b.extras || {};
+      return { height: num(b.height), hash: b.id || null,
+        nTx: num(b.tx_count), time: num(b.timestamp),
+        totalFeesSat: num(ex.totalFees),
+        miner: ex.pool && ex.pool.name ? String(ex.pool.name) : null,
+        difficulty: num(b.difficulty) };
+    });
+    var mp = { total: num(mem.count), totalVsize: num(mem.vsize),
+      totalFeeSat: num(mem.total_fee), bytes: null, maxMempool: null,
+      minRelayFeeSatPerVb: num(fees.minimumFee),
+      mempoolMinFeeSatPerVb: num(fees.minimumFee),
+      feeEstimate: { tiers: [
+        { id: 'economy', satPerVb: num(fees.hourFee) },
+        { id: 'normal', satPerVb: num(fees.halfHourFee) },
+        { id: 'fast', satPerVb: num(fees.fastestFee) }] },
+      feeRate: rates.length ? { min: Math.min.apply(null, rates),
+        max: Math.max.apply(null, rates), median: null } : null,
+      buckets: histBuckets(mem.fee_histogram),
+      projectedBlocks: proj.map(function (b, i) {
+        var fr = Array.isArray(b.feeRange) ? b.feeRange : [];
+        return { index: i, label: i === 0 ? 'Next block' : 'Block +' + i,
+          txCount: num(b.nTx) || 0, totalVsize: num(b.blockVSize) || 0,
+          totalFeeSat: num(b.totalFees),
+          medianFeeRate: num(b.medianFee),
+          minFeeRate: fr.length ? num(fr[0]) : null,
+          maxFeeRate: fr.length ? num(fr[fr.length - 1]) : null,
+          fillPct: null }; }),
+      txs: recent.map(function (t) {
+        var r = num(t.vsize) > 0 && num(t.fee) !== null
+          ? t.fee / t.vsize : null;
+        return { txid: String(t.txid || ''), vsize: num(t.vsize),
+          feeSat: num(t.fee), feeRate: r, ancestorFeeRate: r,
+          totalOutSat: num(t.value), bip125Replaceable: undefined }; }) };
+    var st = { height: blocks.length ? blocks[0].height : null,
+      mempoolTx: num(mem.count), peers: null, indexerHeight: null,
+      difficulty: blocks.length ? blocks[0].difficulty : null,
+      difficultyChangePct: j.diffAdj ? num(j.diffAdj.difficultyChange) : null,
+      targetSeconds: net.target };
+    return { mp: mp, st: st, blocks: blocks };
+  }
+
+  var api = { num: num, fmtRate: fmtRate, kat: kat, ago: ago,
+    truncTxid: truncTxid, rateOf: rateOf, bandOf: bandOf,
+    projectedCubes: projectedCubes, confirmedCubes: confirmedCubes,
+    feeTiers: feeTiers, difficultyView: difficultyView,
+    statsView: statsView, replacementsView: replacementsView,
+    recentRows: recentRows, gogglesModel: gogglesModel,
+    bitsDiff: bitsDiff, feePriorityView: feePriorityView,
+    bandVsize: bandVsize, miningView: miningView,
+    halvingView: halvingView, trendPct: trendPct,
+    minerGroups: minerGroups, networkView: networkView,
+    vbsSeries: vbsSeries, PREMINE_TKAT: PREMINE_TKAT,
+    NETWORKS: NETWORKS, NET_KEY: NET_KEY,
+    normalizeExternal: normalizeExternal, subsidyFor: subsidyFor,
+    nextHalving: nextHalving, histBuckets: histBuckets,
+    TARGET_SEC: TARGET_SEC, PAGE: PAGE, BAND_LABEL: BAND_LABEL };
+  if (typeof window !== 'undefined') window.__katMempoolUI = api;
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+
+  /* ---- browser wiring (portal only) ---- */
+  if (typeof document === 'undefined' || !document.getElementById) return;
+  var panel = document.getElementById('panel-mempool');
+  if (!panel) return;
+  var GW = (typeof KAT_GATEWAY !== 'undefined' && KAT_GATEWAY)
+    || 'https://gateway.8ie8ieengine.xyz';
+  function $(id) { return document.getElementById(id); }
+  function el(tag, cls, text) { var e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text !== undefined && text !== null) e.textContent = text; return e; }
+  function get(p) { return fetch(GW + p, { cache: 'no-store',
+    credentials: 'omit', headers: { accept: 'application/json' } })
+    .then(function (r) { return r.json(); }); }
+
+  var style = el('style');
+  style.textContent = '.mp-cuberow{display:flex;gap:10px;overflow-x:auto;padding:16px 4px 6px;align-items:stretch}'
+    + '.mp-cubes{display:flex;gap:12px;flex:0 0 auto}'
+    + '.mp-divider{border-left:2px dashed #3d4a68;flex:0 0 auto;margin:4px 2px}'
+    + '.cube.proj{background:linear-gradient(160deg,#0d3b2e,#0a7a4f 55%,#0c5c3e);border-color:#2fbf8f;color:#eafff5;box-shadow:14px -14px 0 -2px #07382a;cursor:pointer}'
+    + '.cube.proj::before{background:#2fbf8f}.cube.proj::after{background:#07382a}'
+    + '.cube.proj .range{color:#ffe27a}'
+    + '.cube.conf{background:linear-gradient(160deg,#3b2a7a,#5b3df0 55%,#2a1c5c);border-color:#8b7bff;color:#f0edff;box-shadow:14px -14px 0 -2px #1d1440;cursor:pointer}'
+    + '.cube.conf::before{background:#8b7bff}.cube.conf::after{background:#1d1440}'
+    + '.cube.conf .range{color:#c9c2ff}'
+    + '.mp-prio4{background:linear-gradient(90deg,#14532d,#2fbf8f 38%,#f5a623 72%,#e8323a);border-radius:8px;color:#fff;font-weight:700}'
+    + '.mpd-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-top:10px}'
+    + '.mpd-grid b{font-size:19px}.mpd-grid .prev{color:#9aa5bb;font-size:12px}'
+    + '.mp-gog-title{font-weight:800;color:#7db4ff;margin-bottom:8px}'
+    + '.mp-txrow{display:grid;grid-template-columns:1fr auto auto;gap:10px;width:100%;text-align:left;padding:8px 4px;border-bottom:1px solid rgba(255,255,255,.08);background:none;border-top:0;border-left:0;border-right:0;color:inherit;cursor:pointer;font-size:13px}'
+    + '.mp-txhead{display:grid;grid-template-columns:1fr auto auto;gap:10px;padding:4px;font-size:11px;letter-spacing:.08em;color:#9aa5bb}'
+    + '.mp-drill{border:1px solid #2b3347;border-radius:10px;padding:10px;margin:8px 0;font-size:13px;overflow-wrap:anywhere;white-space:pre-wrap}'
+    + '.mp-drill:empty{display:none}'
+    + '.mp-stale{color:#f5a623;font-weight:700}'
+    + '.mp-tabs{display:flex;gap:4px;overflow-x:auto;margin:12px 0 4px;border-bottom:1px solid #2b3347}'
+    + '.mp-tab{display:flex;align-items:center;gap:6px;background:none;border:0;border-bottom:3px solid transparent;color:#9aa5bb;padding:9px 10px;cursor:pointer;white-space:nowrap;font-size:14px;min-height:44px}'
+    + '.mp-tab[aria-selected="true"]{color:#fff;border-bottom-color:#e10618}'
+    + '.mp-netpick{position:relative}'
+    + '.mp-netbtn{display:flex;align-items:center;gap:8px;min-height:44px;background:#160507;border:1px solid #5c1a21;border-radius:10px;color:#fff;padding:6px 10px;cursor:pointer;font-weight:700}'
+    + '.mp-net-ic{display:inline-grid;place-items:center;width:24px;height:24px;border-radius:50%;color:#fff;font-weight:900;font-size:13px;flex:0 0 auto}'
+    + '.mp-netmenu{position:absolute;z-index:60;top:52px;left:0;min-width:290px;background:#0d0304;border:1px solid #5c1a21;border-radius:12px;padding:6px;box-shadow:0 12px 32px rgba(0,0,0,.6)}'
+    + '.mp-netrow{display:flex;align-items:center;gap:10px;width:100%;text-align:left;background:none;border:0;color:#eef1f8;padding:9px;cursor:pointer;border-radius:8px;min-height:44px}'
+    + '.mp-netrow:hover{background:#1a070a}.mp-netrow[disabled]{opacity:.55;cursor:not-allowed}'
+    + '.mp-netrow .st{margin-left:auto;font-size:11px;color:#9aa5bb;letter-spacing:.04em}'
+    + '.mp-netnote{color:#f5a623;font-size:12px;margin:6px 0 0;max-width:300px}'
+    + '.mp-netnote:empty{display:none}'
+    + '.mp-about p{margin:8px 0;line-height:1.55}';
+  document.head.appendChild(style);
+
+  var state = { mp: null, st: null, blocks: null, at: 0,
+    filter: 'all', shown: PAGE, history: [], series: [],
+    presence: null, diff: null, section: 'dashboard',
+    netKey: 'kat-testnet' };
+  try { var savedNet = window.localStorage
+      && window.localStorage.getItem(NET_KEY);
+    if (savedNet && NETWORKS[savedNet] && !NETWORKS[savedNet].locked)
+      state.netKey = savedNet;
+  } catch (e) {}
+  function net() { return NETWORKS[state.netKey]; }
+  function isKat() { return state.netKey === 'kat-testnet'; }
+
+  function lookup(q, label) {
+    var out = $('mp-drill');
+    if (!out) return;
+    if (!isKat() && net().explorer) {
+      out.textContent = '';
+      out.appendChild(el('div', null, label + ' ' + q + ' — ' + net().label
+        + ' detail opens on the provider explorer (read-only):'));
+      var a = el('a', null, net().explorer + (label === 'Block' ? '/block/' : '/tx/') + q);
+      a.href = net().explorer + (label === 'Block' ? '/block/' : '/tx/') + q;
+      a.target = '_blank'; a.rel = 'noopener';
+      out.appendChild(a);
+      return;
+    }
+    if (typeof window !== 'undefined' && window.__katLiveSearch) {
+      out.textContent = 'Loading ' + label + ' ' + q + ' …';
+      window.__katLiveSearch(q, out, label);
+    } else {
+      out.textContent = label + ' ' + q
+        + ' — detail lookup UNKNOWN (live search not loaded).';
+    }
+  }
+  function staleTag() { return state.stale
+    ? ' · STALE — gateway flap, last known from '
+      + new Date(state.at).toLocaleTimeString() : ''; }
+
+  function renderCubes() {
+    var proj = $('mp-proj-cubes'), conf = $('mp-conf-cubes');
+    if (proj) { proj.textContent = '';
+      var cubes = state.mp ? projectedCubes(state.mp) : [];
+      if (!cubes.length) proj.appendChild(el('div', 'cube proj dim',
+        'Projected blocks UNKNOWN — connecting…'));
+      cubes.forEach(function (c, i) {
+        var d = el('button', 'cube proj');
+        d.type = 'button';
+        d.appendChild(el('div', 'fee', c.txCount
+          ? '~' + fmtRate(c.median) + ' sat/vB' : 'empty'));
+        d.appendChild(el('div', 'range', c.txCount
+          ? fmtRate(c.lo) + ' – ' + fmtRate(c.hi) + ' sat/vB'
+          : 'no txs projected'));
+        d.appendChild(el('div', 'total', c.totalFeeKat + ' KAT'));
+        d.appendChild(el('div', 'txs', c.txCount + ' transactions'));
+        d.appendChild(el('div', 'eta', c.etaText));
+        d.addEventListener('click', function () { drillProjected(i); });
+        proj.appendChild(d);
+      }); }
+    if (conf) { conf.textContent = '';
+      var cc = state.blocks ? confirmedCubes(state.blocks, Date.now()) : [];
+      if (!cc.length) conf.appendChild(el('div', 'cube conf dim',
+        'Latest blocks UNKNOWN — connecting…'));
+      cc.forEach(function (b) {
+        var d = el('button', 'cube conf');
+        d.type = 'button';
+        d.appendChild(el('div', 'fee', b.height !== null
+          ? '#' + b.height : 'UNKNOWN'));
+        d.appendChild(el('div', 'range', b.nTx !== null
+          ? b.nTx + ' transactions' : 'tx count UNKNOWN'));
+        d.appendChild(el('div', 'total', b.timeAgo));
+        d.appendChild(el('div', 'txs', b.miner
+          ? 'Miner ' + b.miner.slice(0, 18) + '…' : ''));
+        d.addEventListener('click', function () {
+          if (b.height !== null) lookup(String(b.height), 'Block');
+        });
+        conf.appendChild(d);
+      }); }
+  }
+  function drillProjected(i) {
+    var out = $('mp-drill'); if (!out || !state.mp) return;
+    var blocks = state.mp.projectedBlocks || [];
+    var b = blocks[i]; if (!b) return;
+    var txs = (state.mp.txs || []).slice();
+    var start = 0;
+    for (var k = 0; k < i; k++) start += blocks[k].txCount || 0;
+    var mine = txs.slice(start, start + (b.txCount || 0));
+    out.textContent = '';
+    out.appendChild(el('b', null, (b.label || 'Projected block')
+      + ' · median ' + fmtRate(b.medianFeeRate) + ' sat/vB · '
+      + (b.txCount || 0) + ' tx · ' + kat(b.totalFeeSat)
+      + ' KAT fees (testnet, no value)'));
+    if (!mine.length) out.appendChild(el('div', null,
+      'No tx rows for this projection in the gateway list.'));
+    mine.slice(0, 20).forEach(function (t) {
+      var r = el('button', 'mp-txrow');
+      r.type = 'button';
+      r.appendChild(el('span', null, truncTxid(t.txid)));
+      r.appendChild(el('span', null, fmtRate(rateOf(t)) + ' sat/vB'));
+      r.addEventListener('click', function () {
+        lookup(String(t.txid), 'Transaction'); });
+      out.appendChild(r);
+    });
+  }
+  function renderFees() {
+    var box = $('mp-fees'); if (!box || !state.mp) return;
+    box.textContent = '';
+    feeTiers(state.mp).forEach(function (t) {
+      var cell = el('div');
+      var b = el('b', null, t.satPerVb === null ? 'UNKNOWN' : fmtRate(t.satPerVb));
+      cell.appendChild(b);
+      cell.appendChild(el('small', null, ' sat/vB'));
+      cell.appendChild(el('span', 'u', t.label + ' · ' + t.sub
+        + ' · live from gateway fee estimates · no USD — testnet'));
+      box.appendChild(cell);
+    });
+  }
+  function renderDifficulty() {
+    var stx = state.st ? Object.assign({}, state.st,
+      { difficulty: state.diff !== null ? state.diff : state.st.difficulty }) : state.st;
+    var v = difficultyView(stx, state.blocks ? state.blocks.slice(0, 20) : state.blocks, Date.now());
+    var avg = $('mp-diff-avg'), cur = $('mp-diff-cur'),
+      chg = $('mp-diff-change'), bar = $('mp-diff-bar');
+    if (avg) avg.textContent = v.avgSec !== null
+      ? '~' + Math.round(v.avgSec) + 's average block time'
+      : 'UNKNOWN';
+    var avgSub = $('mp-diff-avg-sub');
+    if (avgSub) avgSub.textContent = 'vs ' + v.targetSec
+      + 's target · last ' + (state.blocks ? Math.min(20, state.blocks.length) : 0)
+      + ' blocks · live';
+    if (cur) cur.textContent = v.current !== null
+      ? String(v.current) : 'UNKNOWN';
+    if (chg) chg.textContent = v.changePct !== null
+      ? (v.changePct > 0 ? '+' : '') + v.changePct + ' %'
+      : 'UNKNOWN';
+    if (bar && v.progressPct !== null) bar.style.width = v.progressPct + '%';
+  }
+  function drawGoggles() {
+    var cv = $('mp-treemap'); if (!cv || !cv.getContext) return;
+    var x = null; try { x = cv.getContext('2d'); } catch (e) {}
+    if (!x) return;
+    var W = cv.width, H = cv.height;
+    x.fillStyle = '#0b0e14'; x.fillRect(0, 0, W, H);
+    var title = $('mp-goggles-title');
+    if (title) title.textContent = 'Mempool Goggles: '
+      + BAND_LABEL[state.filter] + staleTag();
+    var note = $('mp-goggle-note');
+    var txs = state.mp && Array.isArray(state.mp.txs) ? state.mp.txs : null;
+    if (txs === null) { x.fillStyle = '#eef1f8'; x.font = '700 16px system-ui';
+      x.textAlign = 'center';
+      x.fillText('Mempool Goggles UNKNOWN — connecting to gateway…', W / 2, H / 2);
+      x.textAlign = 'left'; return; }
+    var rects = gogglesModel(txs, state.filter, W, H);
+    if (!rects.length) { x.fillStyle = '#eef1f8'; x.font = '700 16px system-ui';
+      x.textAlign = 'center';
+      x.fillText(state.filter === 'all' ? 'Mempool empty — no transactions to show'
+        : 'No transactions in ' + BAND_LABEL[state.filter] + ' right now', W / 2, H / 2);
+      x.textAlign = 'left';
+      if (note) note.textContent = 'Mempool Goggles: named empty state — '
+        + 'no squares because there are no matching live transactions.';
+      return; }
+    rects.forEach(function (r) { x.fillStyle = r.color;
+      x.fillRect(r.x + 0.5, r.y + 0.5, Math.max(1, r.w - 1), Math.max(1, r.h - 1)); });
+    if (note) note.textContent = rects.length
+      + ' live transactions as squares sized by vsize, colored by fee band '
+      + '(green under 2, amber 2–5, red 5+ sat/vB). Filter: '
+      + BAND_LABEL[state.filter] + '.' + staleTag();
+  }
+  function drawIncoming() {
+    var cv = $('mp-incoming'); if (!cv || !cv.getContext) return;
+    var x = null; try { x = cv.getContext('2d'); } catch (e) {}
+    if (!x) return;
+    var W = cv.width, H = cv.height;
+    x.fillStyle = '#0b0e14'; x.fillRect(0, 0, W, H);
+    x.strokeStyle = '#26304a'; x.fillStyle = '#9aa5bb'; x.font = '12px system-ui';
+    for (var g = 0; g < 4; g++) { var gy = 30 + g * (H - 70) / 3;
+      x.beginPath(); x.moveTo(46, gy); x.lineTo(W - 14, gy); x.stroke(); }
+    var pts = state.history;
+    if (pts.length < 2) { x.fillStyle = '#eef1f8'; x.font = '700 14px system-ui';
+      x.fillText('Collecting session polls — the line appears after the next poll (15s).', 56, H / 2);
+      return; }
+    var max = Math.max.apply(null, pts.concat([1]));
+    var grad = x.createLinearGradient(0, 0, W, 0);
+    grad.addColorStop(0, '#2fbf8f'); grad.addColorStop(0.55, '#f5a623');
+    grad.addColorStop(1, '#e8323a');
+    x.strokeStyle = grad; x.lineWidth = 2; x.beginPath();
+    pts.forEach(function (v, i) { var px = 46 + i * (W - 60) / Math.max(pts.length - 1, 1);
+      var py = H - 34 - (v / max) * (H - 80);
+      if (i === 0) x.moveTo(px, py); else x.lineTo(px, py); });
+    x.stroke(); x.lineWidth = 1;
+    x.fillStyle = '#eef1f8'; x.font = '700 13px system-ui';
+    x.fillText('Unconfirmed TXs per poll · session window (' + pts.length
+      + ' polls, 15s apart) · last ' + pts[pts.length - 1], 56, 22);
+  }
+  function renderStats() {
+    if (!state.mp) return;
+    var v = statsView(state.mp);
+    var mf = $('mp-min-fee'); if (mf) mf.textContent = v.minFee !== null
+      ? fmtRate(v.minFee) : 'UNKNOWN';
+    var un = $('mp-unconfirmed'); if (un) un.textContent = v.unconfirmed !== null
+      ? String(v.unconfirmed) : 'UNKNOWN';
+    var note = $('mp-mem-note'), bar = $('mp-mem-bar');
+    if (note) note.textContent = v.bytes !== null && v.max !== null
+      ? v.bytes + ' bytes in mempool of ' + v.max
+        + ' bytes node maxmempool · live from gateway.' + staleTag()
+      : 'Memory usage UNKNOWN — gateway did not expose mempool bytes / maxmempool.';
+    if (bar) bar.style.width = v.pct !== null ? v.pct + '%' : '0%';
+    var fb = $('mp-fee-bands');
+    if (fb) { var buckets = Array.isArray(state.mp.buckets) ? state.mp.buckets : [];
+      fb.textContent = buckets.length ? buckets.map(function (b) {
+        return fmtRate(b.minFeeRate) + '–'
+          + (b.maxFeeRate === null || b.maxFeeRate === undefined
+            ? '+' : fmtRate(b.maxFeeRate)) + ' sat/vB: '
+          + (b.txCount !== null && b.txCount !== undefined
+            ? b.txCount + ' txs' : (b.totalVsize || 0) + ' vB');
+      }).join(' · ') : 'No fee bands — mempool empty. Relay floor '
+        + (v.minFee !== null ? fmtRate(v.minFee) + ' sat/vB' : 'UNKNOWN') + '.'; }
+    var sent = $('mp-sentinel');
+    if (sent && state.st) sent.textContent =
+      (state.st.mempoolTx >= 50 ? 'CONGESTED' : state.st.mempoolTx > 0
+        ? 'WATCHING' : 'NOMINAL') + ' on live KAT testnet · depth '
+      + state.st.mempoolTx + ' · height ' + state.st.height
+      + ' · telemetry; Guardian finality locked design, not yet active.'
+      + staleTag();
+  }
+  function renderReplacements() {
+    var box = $('mp-replacements'); if (!box) return;
+    box.textContent = '';
+    if (!state.mp) { box.textContent = 'UNKNOWN — connecting to gateway…'; return; }
+    var v = replacementsView(state.mp);
+    if (v.exposed && v.rows.length) {
+      v.rows.slice(0, 10).forEach(function (r) {
+        var row = el('div', 'mp-txrow');
+        row.appendChild(el('span', null, truncTxid(r.txid)));
+        row.appendChild(el('span', null, fmtRate(r.feeRate) + ' sat/vB'));
+        row.appendChild(el('span', null, 'RBF'));
+        box.appendChild(row);
+      });
+      return;
+    }
+    box.appendChild(el('div', null, 'No recent replacements — the gateway '
+      + 'does not expose RBF replacement events, so none are invented.'));
+    box.appendChild(el('div', null, v.rbfSignalled
+      + ' waiting transaction(s) are RBF-signalled (bip125) — signalling '
+      + 'is not a replacement.'));
+  }
+  function renderRecent() {
+    var box = $('mp-recent-txs'); if (!box) return;
+    box.textContent = '';
+    if (!state.mp) { box.textContent = 'UNKNOWN — connecting to gateway…'; return; }
+    var v = recentRows(state.mp, state.shown);
+    if (!v.total) { box.textContent = 'Mempool empty — no waiting transactions right now.';
+      var m0 = $('mp-recent-more'); if (m0) m0.hidden = true; return; }
+    var head = el('div', 'mp-txhead');
+    head.appendChild(el('span', null, 'TXID'));
+    head.appendChild(el('span', null, 'AMOUNT ' + net().unit.toUpperCase()));
+    head.appendChild(el('span', null, 'FEE sat/vB'));
+    box.appendChild(head);
+    v.rows.forEach(function (r) {
+      var row = el('button', 'mp-txrow');
+      row.type = 'button';
+      row.appendChild(el('span', null, r.short));
+      row.appendChild(el('span', null, r.amountKat !== null ? r.amountKat : 'UNKNOWN'));
+      row.appendChild(el('span', null, r.feeRate !== null ? fmtRate(r.feeRate) : 'UNKNOWN'));
+      row.addEventListener('click', function () { lookup(r.txid, 'Transaction'); });
+      box.appendChild(row);
+    });
+    var more = $('mp-recent-more');
+    if (more) { more.hidden = state.shown >= v.total;
+      more.textContent = 'Show more transactions (' + Math.min(state.shown, v.total)
+        + ' of ' + v.total + ')'; }
+  }
+  /* ---- expansion tabs: renderers ---- */
+  function ctx2d(id) { var cv = $(id);
+    if (!cv || !cv.getContext) return null;
+    var x = null; try { x = cv.getContext('2d'); } catch (e) {}
+    return x ? { cv: cv, x: x, W: cv.width, H: cv.height } : null; }
+  function collecting(c, text) { c.x.fillStyle = '#0b0e14';
+    c.x.fillRect(0, 0, c.W, c.H); c.x.fillStyle = '#eef1f8';
+    c.x.font = '700 13px system-ui'; c.x.fillText(text, 16, c.H / 2); }
+  function drawLines(id, list, labels) {
+    var c = ctx2d(id); if (!c) return;
+    c.x.fillStyle = '#0b0e14'; c.x.fillRect(0, 0, c.W, c.H);
+    var any = list.some(function (s) { return s.data.length >= 2; });
+    if (!any) { collecting(c, 'Collecting session polls — line appears after the next poll (15s).'); return; }
+    var max = 0;
+    list.forEach(function (s) { s.data.forEach(function (v) {
+      if (v !== null && v > max) max = v; }); });
+    if (max <= 0) max = 1;
+    c.x.strokeStyle = '#26304a';
+    for (var g = 0; g < 4; g++) { var gy = 26 + g * (c.H - 60) / 3;
+      c.x.beginPath(); c.x.moveTo(10, gy); c.x.lineTo(c.W - 10, gy); c.x.stroke(); }
+    list.forEach(function (s) {
+      c.x.strokeStyle = s.color; c.x.lineWidth = 2; c.x.beginPath();
+      var started = false;
+      s.data.forEach(function (v, i) { if (v === null) { started = false; return; }
+        var px = 10 + i * (c.W - 20) / Math.max(s.data.length - 1, 1);
+        var py = c.H - 26 - (v / max) * (c.H - 60);
+        if (!started) { c.x.moveTo(px, py); started = true; }
+        else c.x.lineTo(px, py); });
+      c.x.stroke(); c.x.lineWidth = 1; });
+    c.x.font = '700 12px system-ui';
+    list.forEach(function (s, i) { c.x.fillStyle = s.color;
+      c.x.fillText(s.label, 14 + i * 210, 16); });
+    if (labels) { c.x.fillStyle = '#9aa5bb'; c.x.font = '11px system-ui';
+      c.x.fillText(labels, 14, c.H - 6); }
+  }
+  function renderFeeTab() {
+    if (!isKat()) { /* external: RBF flags are not served by the API */
+      var r0 = $('mp-acc-rbf'); if (r0) r0.textContent = 'UNKNOWN';
+    }
+    if (!state.mp) return;
+    var v = feePriorityView(state.mp);
+    var set = function (id, val) { var e = $(id); if (e) e.textContent = val; };
+    if (isKat()) set('mp-acc-rbf', v.rbfCount !== null ? String(v.rbfCount) : 'UNKNOWN');
+    else set('mp-acc-rbf', 'UNKNOWN');
+    set('mp-acc-maxfee', v.maxRate !== null ? fmtRate(v.maxRate) : 'UNKNOWN');
+    set('mp-acc-vsize', v.totalVsize !== null ? String(v.totalVsize) : 'UNKNOWN');
+    var box = $('mp-acc-stats');
+    if (box && state.series.length) {
+      var maxRbf = Math.max.apply(null, state.series.map(function (p) { return p.rbf || 0; }));
+      var maxRate = Math.max.apply(null, state.series.map(function (p) { return p.maxRate || 0; }));
+      box.textContent = 'Session window (' + state.series.length + ' polls, 15s apart): '
+        + 'most RBF-signalled pending at once ' + (isKat() ? maxRbf : 'UNKNOWN — API does not flag RBF')
+        + ' · highest fee rate seen ' + fmtRate(maxRate) + ' sat/vB. '
+        + '24h statistics: UNKNOWN — no 24h history is kept by the data source and none is invented. '
+        + 'There are no bids or acceleration requests on KAT — this is fee data only.' + staleTag();
+    }
+    var c = ctx2d('mp-acc-goggles');
+    if (c) { c.x.fillStyle = '#0b0e14'; c.x.fillRect(0, 0, c.W, c.H);
+      var txs = Array.isArray(state.mp.txs) ? state.mp.txs : [];
+      var rects = gogglesModel(txs, 'rbfhi', c.W, c.H);
+      if (!rects.length) { c.x.fillStyle = '#eef1f8'; c.x.font = '700 14px system-ui';
+        c.x.fillText(isKat() ? 'No RBF-signalled or 5+ sat/vB transactions right now'
+          : 'No 5+ sat/vB transactions in the provider\u2019s recent sample', 16, c.H / 2); }
+      rects.forEach(function (r) { c.x.fillStyle = r.color;
+        c.x.fillRect(r.x + 0.5, r.y + 0.5, Math.max(1, r.w - 1), Math.max(1, r.h - 1)); });
+      var note = $('mp-acc-gog-note');
+      if (note) note.textContent = rects.length + ' transaction(s) shown, sized by vsize. '
+        + (isKat() ? 'RBF-signalled (bip125) or fee rate 5+ sat/vB, live from the gateway.'
+          : 'Fee rate 5+ sat/vB in the provider\u2019s recent-tx sample; RBF flags are not served by this API (UNKNOWN).');
+    }
+    drawLines('mp-acc-trend', [
+      { data: state.series.map(function (p) { return p.maxRate; }), color: '#e8323a', label: 'Highest fee rate sat/vB' },
+      { data: state.series.map(function (p) { return p.rbf; }), color: '#2fbf8f', label: 'RBF-signalled count' }],
+      'Session window · ' + state.series.length + ' polls');
+  }
+  function renderMining() {
+    var blocks = state.blocks || [];
+    var v = miningView(blocks, subsidyFor(state.netKey,
+      state.st && state.st.height));
+    var set = function (id, val) { var e = $(id); if (e) e.textContent = val; };
+    set('mp-mine-window', String(v.n));
+    set('mp-mine-reward', v.reward !== null ? v.reward : 'UNKNOWN');
+    set('mp-mine-avgfees', v.avgBlockFeesKat !== null ? v.avgBlockFeesKat : 'UNKNOWN');
+    set('mp-mine-avgtxfee', v.avgTxFeeSat !== null ? String(v.avgTxFeeSat) : 'UNKNOWN');
+    var ru = $('mp-mine-reward-unit'); if (ru) ru.textContent = net().unit;
+    var au = $('mp-mine-avgfees-unit'); if (au) au.textContent = net().coin + '/block';
+    var note = $('mp-mine-note');
+    if (note) note.textContent = isKat()
+      ? 'Block reward 12.375 KAT + fees, from live gateway block data. The gateway serves at most 50 blocks per request, so the window is the last 50 blocks — a 144-block window is UNKNOWN from this gateway. No USD: testnet KAT has no value.'
+      : 'Subsidy ' + (v.subsidyKnown ? 'per the ' + net().label + ' halving schedule' : 'UNKNOWN in this view — reward shown is fees only')
+        + ' + fees from ' + net().provider + '. Fees are UNKNOWN where the API does not serve per-block fee totals ('
+        + v.feesKnown + ' of ' + v.n + ' blocks served them). Amounts in ' + net().coin + '.';
+    var dv = difficultyView(state.st ? Object.assign({}, state.st,
+      { difficulty: state.diff !== null ? state.diff : state.st.difficulty }) : state.st,
+      blocks.slice(0, 20), Date.now());
+    set('mp-mine-diff', dv.current !== null ? String(dv.current) : 'UNKNOWN');
+    var tp = trendPct(dv.avgSec);
+    set('mp-mine-trend', tp !== null
+      ? (tp > 0 ? '+' : '') + tp + ' % (est. from avg block time vs '
+        + dv.targetSec + 's target)' : 'UNKNOWN');
+    var hv = halvingView(state.st && state.st.height, net().halving, net().target);
+    set('mp-mine-halving', hv.halvingHeight !== null
+      ? 'Block ' + hv.halvingHeight : 'UNKNOWN');
+    var hn = $('mp-mine-halving-note');
+    if (hn) hn.textContent = (isKat()
+      ? 'DigiShield retargets every block toward the 150s target — the trend estimate compares the recent average block time with that target. '
+      : 'This network retargets every 2016 blocks — the trend estimate compares the recent average block time with its '
+        + net().target + 's target. ')
+      + (hv.remaining !== null
+        ? 'Halving at block ' + hv.halvingHeight + ': ' + hv.remaining
+          + ' blocks remaining · ETA ~' + hv.etaDays + ' days at target pace (estimate).'
+        : 'Halving countdown UNKNOWN — height not loaded.');
+    /* miners donut */
+    var c = ctx2d('mp-mine-donut');
+    var groups = minerGroups(blocks);
+    if (c) { c.x.fillStyle = '#0b0e14'; c.x.fillRect(0, 0, c.W, c.H);
+      var total = groups.reduce(function (n, g) { return n + g.count; }, 0);
+      if (!total) { c.x.fillStyle = '#eef1f8'; c.x.font = '700 13px system-ui';
+        c.x.fillText('Miners UNKNOWN — no blocks loaded', 16, c.H / 2); }
+      else { var colors = { anchor: '#f5a623', other: '#2fbf8f', unknown: '#5b6478' };
+        var ang = -Math.PI / 2, cx = c.W / 2, cy = c.H / 2, R = Math.min(c.W, c.H) / 2 - 14;
+        groups.forEach(function (g) { if (!g.count) return;
+          var a2 = ang + (g.count / total) * Math.PI * 2;
+          c.x.beginPath(); c.x.moveTo(cx, cy);
+          c.x.arc(cx, cy, R, ang, a2); c.x.closePath();
+          c.x.fillStyle = colors[g.key]; c.x.fill(); ang = a2; });
+        c.x.beginPath(); c.x.arc(cx, cy, R * 0.52, 0, Math.PI * 2);
+        c.x.fillStyle = '#0b0e14'; c.x.fill();
+        c.x.fillStyle = '#eef1f8'; c.x.font = '700 15px system-ui';
+        c.x.textAlign = 'center'; c.x.fillText(total + ' blocks', cx, cy + 5);
+        c.x.textAlign = 'left'; } }
+    var legend = $('mp-mine-legend');
+    if (legend) { legend.textContent = '';
+      groups.forEach(function (g) { legend.appendChild(el('div', null,
+        g.label + ': ' + g.count + ' block(s)')); });
+      if (!isKat()) legend.appendChild(el('div', null,
+        'Miner/pool labels come from the provider API (extras.pool) where served; '
+        + 'the premine-address grouping only applies to KAT Testnet.')); }
+    drawLines('mp-mine-graph', [
+      { data: state.series.map(function (p) { return p.hr; }), color: '#00e5ff', label: 'Hashrate est.' },
+      { data: state.series.map(function (p) { return p.diff; }), color: '#a855f7', label: 'Difficulty' }],
+      'Session window · hashrate = difficulty × 2³² ÷ avg block time (ESTIMATE)');
+  }
+  function renderNetwork() {
+    var v = networkView(state.st, state.presence);
+    var set = function (id, val) { var e = $(id); if (e) e.textContent = val; };
+    set('mp-net-peers', v.peers !== null ? String(v.peers) : 'UNKNOWN');
+    set('mp-net-light', isKat()
+      ? (v.light !== null ? String(v.light) : 'UNKNOWN')
+      : 'UNKNOWN — KAT-only metric');
+    set('mp-net-height', v.height !== null ? String(v.height) : 'UNKNOWN');
+    set('mp-net-mempool', v.mempoolTx !== null ? String(v.mempoolTx) : 'UNKNOWN');
+    set('mp-net-lag', v.indexerLag !== null ? String(v.indexerLag) : 'UNKNOWN');
+    set('mp-net-seeds', 'UNKNOWN');
+    set('mp-net-gw', state.mp ? (state.stale ? 'STALE — last known' : 'LIVE') : 'UNKNOWN');
+    var c = ctx2d('mp-net-graph');
+    if (c) { c.x.fillStyle = '#050914'; c.x.fillRect(0, 0, c.W, c.H);
+      var seed = 42; var rnd = function () { seed = (seed * 1103515245 + 12345) % 2147483648;
+        return seed / 2147483648; };
+      c.x.fillStyle = 'rgba(125,180,255,.25)';
+      for (var i = 0; i < 130; i++) c.x.fillRect(rnd() * c.W, rnd() * c.H, 1.6, 1.6);
+      var cx = c.W / 2, cy = c.H / 2;
+      if (!isKat()) { c.x.fillStyle = '#eef1f8'; c.x.font = '700 14px system-ui';
+        c.x.fillText('Peer graph UNKNOWN — ' + net().provider, 16, 24);
+        c.x.font = '12px system-ui'; c.x.fillStyle = '#9aa5bb';
+        c.x.fillText('does not expose peer topology. Best height and mempool above are live from that API;', 16, 44);
+        c.x.fillText('nothing about the KAT peer network is shown here.', 16, 60);
+      } else if (v.peers === null) { c.x.fillStyle = '#eef1f8';
+        c.x.font = '700 14px system-ui';
+        c.x.fillText('Peer graph UNKNOWN — connecting to gateway…', 16, c.H / 2);
+      } else { var np = Math.min(v.peers, 36), nl = Math.min(v.light || 0, 36);
+        var node = function (x, y, r, col) { c.x.beginPath();
+          c.x.arc(x, y, r, 0, Math.PI * 2); c.x.fillStyle = col; c.x.fill(); };
+        var ring = function (n, r, col, dot) { for (var k = 0; k < n; k++) {
+          var a = (k / Math.max(n, 1)) * Math.PI * 2 + 0.4;
+          var x = cx + Math.cos(a) * r, y = cy + Math.sin(a) * r * 0.72;
+          c.x.strokeStyle = 'rgba(0,229,255,.35)'; c.x.beginPath();
+          c.x.moveTo(cx, cy); c.x.lineTo(x, y); c.x.stroke();
+          node(x, y, dot, col); } };
+        ring(np, 128, '#00e5ff', 4);
+        ring(nl, 74, '#2fbf8f', 3);
+        node(cx, cy, 9, '#e10618');
+        c.x.fillStyle = '#eef1f8'; c.x.font = '700 12px system-ui';
+        c.x.textAlign = 'center';
+        c.x.fillText('KAT anchor / gateway', cx, cy + 26);
+        c.x.fillText(v.peers + ' peers (cyan) · ' + (v.light !== null ? v.light : 'UNKNOWN')
+          + ' light clients (green, separate)', cx, 20);
+        c.x.textAlign = 'left'; } }
+    drawLines('mp-net-history', [
+      { data: state.series.map(function (p) { return p.peers; }), color: '#00e5ff', label: 'Peers' },
+      { data: state.series.map(function (p) { return p.light; }), color: '#2fbf8f', label: 'Light clients (separate)' }],
+      'Session window · ' + state.series.length + ' polls');
+  }
+  function renderGraphs() {
+    var c = ctx2d('mp-graph-area');
+    if (c) { c.x.fillStyle = '#0b0e14'; c.x.fillRect(0, 0, c.W, c.H);
+      var s = state.series;
+      if (s.length < 2) collecting(c, 'Collecting session polls — the stacked area appears after the next poll (15s).');
+      else { var max = 0;
+        s.forEach(function (p) { var t = p.bands.low + p.bands.med + p.bands.high;
+          if (t > max) max = t; });
+        if (max <= 0) max = 1;
+        var cols = ['low', 'med', 'high'];
+        cols.forEach(function (k, ki) {
+          c.x.beginPath();
+          s.forEach(function (p, i) { var base = 0;
+            for (var q = 0; q < ki; q++) base += p.bands[cols[q]];
+            var px = 8 + i * (c.W - 16) / Math.max(s.length - 1, 1);
+            var py = c.H - 22 - ((base + p.bands[k]) / max) * (c.H - 48);
+            if (i === 0) c.x.moveTo(px, py); else c.x.lineTo(px, py); });
+          for (var i2 = s.length - 1; i2 >= 0; i2--) { var b2 = 0;
+            for (var q2 = 0; q2 < ki; q2++) b2 += s[i2].bands[cols[q2]];
+            var px2 = 8 + i2 * (c.W - 16) / Math.max(s.length - 1, 1);
+            var py2 = c.H - 22 - (b2 / max) * (c.H - 48);
+            c.x.lineTo(px2, py2); }
+          c.x.closePath(); c.x.fillStyle = BAND_COLOR[k]; c.x.globalAlpha = 0.75;
+          c.x.fill(); c.x.globalAlpha = 1; });
+        c.x.fillStyle = '#eef1f8'; c.x.font = '700 12px system-ui';
+        c.x.fillText('Mempool by vBytes — green under 2 · amber 2–5 · red 5+ sat/vB · session span '
+          + Math.round((s[s.length - 1].t - s[0].t) / 1000) + 's of 2H (LIVE) window', 12, 16); } }
+    var b = ctx2d('mp-graph-brush');
+    if (b) { b.x.fillStyle = '#101623'; b.x.fillRect(0, 0, b.W, b.H);
+      var s2 = state.series;
+      if (s2.length >= 2) { var mx = Math.max.apply(null, s2.map(function (p) { return p.vsize; }).concat([1]));
+        b.x.beginPath(); b.x.moveTo(0, b.H);
+        s2.forEach(function (p, i) { b.x.lineTo(i * b.W / Math.max(s2.length - 1, 1),
+          b.H - (p.vsize / mx) * (b.H - 6)); });
+        b.x.lineTo(b.W, b.H); b.x.closePath();
+        b.x.fillStyle = '#3d5a99'; b.x.fill(); } }
+    var vbs = vbsSeries(state.series);
+    drawLines('mp-graph-vbs', [
+      { data: vbs.map(function (p) { return p.vbs; }), color: '#f5a623', label: 'vB/s (session estimate)' }],
+      'Session window · ' + state.series.length + ' polls');
+    var note = $('mp-graph-note');
+    if (note && state.series.length) note.textContent = 'Session window: '
+      + state.series.length + ' polls × 15s = '
+      + Math.round(state.series.length * 15) + 's collected of the 2H (LIVE) range. '
+      + '24H / 1W stay greyed — the gateway exposes no history endpoints and none is fabricated.';
+  }
+  function renderBlocksTab() {
+    var box = $('mp-blocks-list'); if (!box) return;
+    box.textContent = '';
+    var blocks = state.blocks || [];
+    if (!blocks.length) { box.textContent = 'Blocks UNKNOWN — connecting…'; return; }
+    var head = el('div', 'mp-txhead');
+    head.appendChild(el('span', null, 'BLOCK'));
+    head.appendChild(el('span', null, 'FEES ' + net().coin));
+    head.appendChild(el('span', null, 'TXS · TIME'));
+    box.appendChild(head);
+    blocks.forEach(function (bl) {
+      var row = el('button', 'mp-txrow'); row.type = 'button';
+      row.appendChild(el('span', null, '#' + bl.height + ' · '
+        + String(bl.hash || '').slice(0, 14) + '…'));
+      row.appendChild(el('span', null, bl.totalFeesSat !== null && bl.totalFeesSat !== undefined
+        ? kat(bl.totalFeesSat) : 'UNKNOWN'));
+      row.appendChild(el('span', null, (bl.nTx !== null && bl.nTx !== undefined ? bl.nTx : 'UNKNOWN')
+        + ' tx · ' + ago(bl.time, Date.now())
+        + (bl.miner ? ' · ' + String(bl.miner).slice(0, 16) : '')));
+      row.addEventListener('click', function () {
+        showSection('dashboard');
+        lookup(String(isKat() ? bl.height : (bl.hash || bl.height)), 'Block'); });
+      box.appendChild(row);
+    });
+  }
+  function pushSeries() {
+    if (!state.mp) return;
+    var dv = difficultyView(state.st, state.blocks ? state.blocks.slice(0, 20) : null, Date.now());
+    var diff = state.diff !== null ? state.diff
+      : (state.st ? num(state.st.difficulty) : null);
+    var fp = feePriorityView(state.mp);
+    state.series.push({ t: Date.now(), total: state.mp.total || 0,
+      vsize: state.mp.totalVsize || 0, bands: bandVsize(state.mp),
+      maxRate: fp.maxRate, rbf: fp.rbfCount,
+      peers: state.st ? num(state.st.peers) : null,
+      light: isKat() && state.presence
+        ? num(state.presence.light_clients_online) : null,
+      diff: diff,
+      hr: diff !== null && dv.avgSec ? diff * 4294967296 / dv.avgSec : null });
+    if (state.series.length > 480) state.series.shift();
+    state.history.push(state.mp.total || 0);
+    if (state.history.length > 120) state.history.shift();
+  }
+  function showSection(name) {
+    state.section = name;
+    document.querySelectorAll('[data-mp-section]').forEach(function (sec) {
+      sec.hidden = sec.getAttribute('data-mp-section') !== name; });
+    document.querySelectorAll('[data-mp-tab]').forEach(function (t) {
+      t.setAttribute('aria-selected',
+        t.getAttribute('data-mp-tab') === name ? 'true' : 'false'); });
+    var head = $('mp-shared-head');
+    if (head) head.style.display =
+      (name === 'dashboard' || name === 'fee' || name === 'mining') ? '' : 'none';
+    if (name === 'fee') renderFeeTab();
+    if (name === 'mining') renderMining();
+    if (name === 'network') renderNetwork();
+    if (name === 'graphs') renderGraphs();
+    if (name === 'blocks') renderBlocksTab();
+  }
+  function applyNetwork() {
+    var n = net();
+    var btn = $('mp-net-name'); if (btn) btn.textContent = n.label;
+    var ic = $('mp-net-ic'); if (ic) { ic.textContent = n.mark;
+      ic.style.background = n.color; }
+    var lab = $('mp-net-label');
+    if (lab) lab.textContent = n.label.toUpperCase() + ' · ' + n.status;
+    var note = $('mp-net-note');
+    if (note) note.textContent = n.mainnet
+      ? 'Explorer view — wallet signing NOT LIVE'
+      : isKat() ? '' : 'Read-only explorer data — ' + n.provider;
+    var dt = $('mp-diff-title');
+    if (dt) dt.textContent = isKat() ? 'Difficulty — DigiShield' : 'Difficulty Adjustment';
+    var mt = $('mp-mine-diff-title');
+    if (mt) mt.textContent = isKat() ? 'DIFFICULTY ADJUSTMENT — DIGISHIELD' : 'DIFFICULTY ADJUSTMENT';
+    var ap = $('mp-about-provider'); if (ap) ap.textContent = n.provider;
+    var dn = $('mp-diff-note');
+    if (dn) dn.textContent = isKat()
+      ? 'KAT retargets every block with DigiShield — no 2016-block adjustment epoch. The bar tracks time into the current block against the 150s target; the next retarget is the next block.'
+      : n.label + ' retargets every 2016 blocks. The bar tracks time into the current block against its '
+        + n.target + 's target; the % change is the provider\u2019s live difficulty-adjustment estimate.';
+    var ft = $('mp-fee-title');
+    if (ft) ft.textContent = isKat() ? 'FEE PRIORITY (RBF) — NO ACCELERATOR ON KAT' : 'FEE PRIORITY (RBF)';
+    var fh = $('mp-fee-honesty');
+    if (fh) fh.textContent = isKat()
+      ? 'KAT has no accelerator service — no paid bids, no acceleration requests, nothing to buy. This view tracks the transactions that fee-bump themselves: RBF-signalled (bip125) pending transactions and the highest fee rates in the mempool. To move faster on KAT you replace-by-fee from your own wallet.'
+      : 'No accelerator service is provided by this view on any network — no paid bids, no requests. On '
+        + n.label + ' this view tracks the highest fee rates in the provider\u2019s recent sample; RBF flags are not served by this API, so the RBF count is UNKNOWN.';
+    state.series = []; state.history = []; state.shown = PAGE;
+    state.mp = null; state.st = null; state.blocks = null;
+    state.presence = null; state.diff = null; state.stale = false;
+  }
+  function selectNetwork(key) {
+    var n = NETWORKS[key];
+    if (!n || n.locked) return false;
+    state.netKey = key;
+    try { if (window.localStorage) window.localStorage.setItem(NET_KEY, key); } catch (e) {}
+    applyNetwork();
+    renderAll();
+    poll();
+    return true;
+  }
+  if (typeof window !== 'undefined') window.__katSelectNetwork = selectNetwork;
+
+  function renderAll() {
+    renderCubes(); renderFees(); renderDifficulty(); drawGoggles();
+    drawIncoming(); renderStats(); renderReplacements(); renderRecent();
+    renderFeeTab(); renderMining(); renderNetwork(); renderGraphs();
+    renderBlocksTab();
+    var src = $('mp-source');
+    if (src && state.mp) src.textContent = isKat()
+      ? 'Data source: live KAT testnet gateway mempool · ' + state.mp.total + ' txs · '
+        + state.mp.totalVsize + ' vB · fees ' + kat(state.mp.totalFeeSat)
+        + ' KAT · updates every 15s · single gateway, not cross-checked.'
+        + staleTag()
+      : 'Data source: ' + net().provider + ' · ' + state.mp.total + ' txs · '
+        + state.mp.totalVsize + ' vB · fees ' + kat(state.mp.totalFeeSat) + ' '
+        + net().coin + ' · updates every 15s · read-only.' + staleTag();
+  }
+  function getJ(base, p) { return fetch(base + p, { cache: 'no-store',
+    credentials: 'omit', headers: { accept: 'application/json' } })
+    .then(function (r) { return r.json(); }); }
+  function pollKat() {
+    return Promise.all([
+      get('/api/mempool').catch(function () { return null; }),
+      get('/status').catch(function () { return null; }),
+      get('/blocks?limit=50').catch(function () { return null; }),
+      get('/api/presence').catch(function () { return null; })
+    ]).then(function (rs) {
+      var mp = rs[0], st = rs[1], bl = rs[2];
+      if (rs[3] && typeof rs[3] === 'object') state.presence = rs[3];
+      if (st && typeof st.height === 'number') state.st = st;
+      if (bl && Array.isArray(bl.blocks)) state.blocks = bl.blocks;
+      if (mp && typeof mp.total === 'number') {
+        state.mp = mp; state.stale = false; state.at = Date.now();
+      } else if (state.mp) { state.stale = true; }
+      var needDiff = state.st && num(state.st.difficulty) === null
+        && typeof state.st.height === 'number';
+      var done = function () { pushSeries(); renderAll(); };
+      if (needDiff) {
+        return get('/block/' + state.st.height).then(function (bd) {
+          var b = (bd && bd.block) || bd || {};
+          state.diff = num(b.difficulty) !== null ? num(b.difficulty)
+            : bitsDiff(b.bits);
+        }).catch(function () {}).then(done);
+      }
+      done();
+    }).catch(function () { if (state.mp) state.stale = true; renderAll(); });
+  }
+  function pollExternal() {
+    var api = net().api;
+    var grab = function (p) { return getJ(api, p).catch(function () { return null; }); };
+    return Promise.all([grab('/mempool'), grab('/v1/fees/recommended'),
+      grab('/v1/fees/mempool-blocks'), grab('/v1/blocks'),
+      grab('/mempool/recent'), grab('/v1/difficulty-adjustment')])
+    .then(function (rs) {
+      if (!rs[0] || typeof rs[0].count !== 'number') {
+        if (state.mp) state.stale = true; renderAll(); return; }
+      var v = normalizeExternal(net(), { mempool: rs[0], fees: rs[1] || {},
+        projBlocks: rs[2], blocks: rs[3], recent: rs[4], diffAdj: rs[5] });
+      state.mp = v.mp; state.st = v.st; state.blocks = v.blocks;
+      state.diff = v.st.difficulty; state.presence = null;
+      state.stale = false; state.at = Date.now();
+      pushSeries(); renderAll();
+    }).catch(function () { if (state.mp) state.stale = true; renderAll(); });
+  }
+  function poll() {
+    return isKat() ? pollKat() : pollExternal();
+  }
+  document.querySelectorAll('[data-mp-band]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      state.filter = b.getAttribute('data-mp-band') || 'all';
+      document.querySelectorAll('[data-mp-band]').forEach(function (xb) {
+        xb.setAttribute('aria-pressed',
+          xb.getAttribute('data-mp-band') === state.filter ? 'true' : 'false');
+      });
+      drawGoggles();
+    });
+  });
+  var moreBtn = $('mp-recent-more');
+  if (moreBtn) moreBtn.addEventListener('click', function () {
+    state.shown += PAGE; renderRecent();
+  });
+  document.querySelectorAll('[data-mp-tab]').forEach(function (t) {
+    t.addEventListener('click', function () {
+      showSection(t.getAttribute('data-mp-tab')); });
+  });
+  document.querySelectorAll('[data-mp-gtab]').forEach(function (t) {
+    t.addEventListener('click', function () {
+      var g = t.getAttribute('data-mp-gtab');
+      document.querySelectorAll('[data-mp-gtab]').forEach(function (x) {
+        x.setAttribute('aria-pressed', x === t ? 'true' : 'false'); });
+      if (g === 'goggles') showSection('dashboard');
+      else if (g === 'mining') showSection('mining');
+      else if (g === 'network') showSection('network');
+      else if (g === 'more') showSection('about');
+    });
+  });
+  /* network switcher menu */
+  var menu = $('mp-net-menu'), netBtn = $('mp-net-btn');
+  if (menu) { Object.keys(NETWORKS).forEach(function (key) {
+    var n = NETWORKS[key];
+    var row = el('button', 'mp-netrow'); row.type = 'button';
+    row.setAttribute('role', 'option');
+    row.setAttribute('data-mp-network', key);
+    var ic = el('span', 'mp-net-ic', n.mark); ic.style.background = n.color;
+    row.appendChild(ic);
+    row.appendChild(el('span', null, n.label));
+    row.appendChild(el('span', 'st', n.status));
+    if (n.locked) { row.disabled = true;
+      row.title = 'KAT Mainnet is NOT LIVE — blocked by the Phase 2 gate'; }
+    row.addEventListener('click', function () {
+      if (selectNetwork(key)) { menu.hidden = true;
+        if (netBtn) netBtn.setAttribute('aria-expanded', 'false'); }
+    });
+    menu.appendChild(row);
+  }); }
+  if (netBtn && menu) netBtn.addEventListener('click', function () {
+    menu.hidden = !menu.hidden;
+    netBtn.setAttribute('aria-expanded', menu.hidden ? 'false' : 'true');
+  });
+  applyNetwork();
+  showSection('dashboard');
+  renderAll();
+  poll();
+  if (typeof setInterval === 'function') setInterval(poll, 15000);
+  if (typeof window !== 'undefined') window.__katMempoolPoll = poll;
+})();
