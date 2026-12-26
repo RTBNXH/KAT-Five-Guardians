@@ -2016,10 +2016,18 @@ export function configFromEnv(env = process.env) {
   };
 }
 
+/* Locked KAT genesis hash (chainparams.cpp; the portal pins the
+ * same constant). /status reports the node's own block-0 hash
+ * against it as genesisHash + networkVerified so clients can show
+ * a real VERIFIED state instead of trusting the chain label. */
+export const KAT_GENESIS_HASH =
+  '00000000099973128de7aa365e79c0ef1493fd8f1e7ece02b0d7e3ed18f4d878';
+
 export function createGateway(cfg, deps = {}) {
   const rpc = deps.rpc || createRpcClient(cfg);
   const indexer = deps.indexer || new BlockIndexer(rpc, { maxBlocks: cfg.maxBlocks, runeIndexPath: cfg.runeIndexPath, faucetAddress: cfg.faucetAddress || null });
   let timer = null;
+  let genesisHashCache = null; // block 0 never changes; fetch once
   const markets = deps.markets || createMarkets({
     indexer,
     feeRecipient: cfg.marketsFeeRecipient
@@ -2414,8 +2422,21 @@ export function createGateway(cfg, deps = {}) {
         const feeRateSatPerVb = fee && typeof fee.feerate === 'number'
           && fee.feerate > 0 ? Math.ceil(fee.feerate * 1e5 * 100) / 100
           : null;
+        // Genesis identity, server-side: the node's own block-0
+        // hash vs the locked KAT constant. Cached after the first
+        // success (block 0 is immutable); null while unknown.
+        if (genesisHashCache === null) {
+          try {
+            const h = await rpc('getblockhash', [0]);
+            if (typeof h === 'string' && HEX64.test(h))
+              genesisHashCache = h;
+          } catch { /* stays null; networkVerified false */ }
+        }
         return send(req, res, 200, {
           ok: true, ...label(), chain: info.chain,
+          genesisHash: genesisHashCache,
+          networkVerified: info.chain === 'test'
+            && genesisHashCache === KAT_GENESIS_HASH,
           height: info.blocks, headers: info.headers,
           bestHash: info.bestblockhash,
           initialBlockDownload: info.initialblockdownload,

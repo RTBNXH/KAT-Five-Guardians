@@ -155,6 +155,7 @@ const IDS = ['panel-mempool', 'mp-proj-cubes', 'mp-conf-cubes', 'mp-drill',
   'mp-diff-bar', 'mp-treemap', 'mp-goggle-note', 'mp-goggles-title',
   'mp-incoming', 'mp-min-fee', 'mp-unconfirmed', 'mp-mem-note', 'mp-mem-bar',
   'mp-fee-bands', 'mp-sentinel', 'mp-replacements', 'mp-recent-txs',
+  'mp-about-identity',
   'mp-recent-more', 'mp-source',
   'mp-shared-head', 'mp-net-btn', 'mp-net-menu', 'mp-net-name', 'mp-net-ic',
   'mp-net-label', 'mp-net-note', 'mp-diff-title', 'mp-mine-diff-title',
@@ -205,7 +206,11 @@ const sb = { console, URL, localStorage: {
         : u.includes('/mempool') ? EXT.mempool : {})
     : u.includes('/api/mempool') ? MP
     : u.includes('/api/presence') ? { light_clients_online: 2 }
-    : u.includes('/status') ? { height: 2585, mempoolTx: 3, difficulty: 0.25, peers: 3, indexerHeight: 2585 }
+    : u.includes('/status') ? { height: 2585, mempoolTx: 3, difficulty: 0.25, peers: 3, indexerHeight: 2585, chain: 'test', bestHash: 'b'.repeat(64) }
+    : u.includes('/block/0') ? { block: { height: 0, hash: '00000000099973128de7aa365e79c0ef1493fd8f1e7ece02b0d7e3ed18f4d878' } }
+    : u.includes('/tx/' + 'a'.repeat(64)) ? { ok: true, tx: { totalOutSat: 123456789 } }
+    : u.includes('/tx/' + 'b'.repeat(64)) ? { ok: true, tx: { vout: [{ valueSat: 1000 }, { valueSat: 2500 }] } }
+    : u.includes('/tx/' + 'c'.repeat(64)) ? { ok: false, error: 'TX_NOT_FOUND' }
     : u.includes('/blocks') ? { blocks: BLOCKS } : {}) }),
   document: { readyState: 'complete', head,
     getElementById: (id) => byId[id] || null,
@@ -338,6 +343,42 @@ await atest('switcher: locked KAT Mainnet, mainnet note, own storage key, extern
   assert.match(byId['mp-recent-txs'].textContent, /0\.00005116/); // amount live on this API
   assert.equal(sb.__katSelectNetwork('kat-testnet'), true);
   assert.equal(byId['mp-net-name'].textContent, 'KAT Testnet');
+});
+
+/* --- genesis identity verdict + tx totals (2026-12-26) --- */
+test('pure: genesisVerdict verified only for the pinned testnet pair', () => {
+  const G = M.GENESIS_KAT;
+  const v = M.genesisVerdict({ chain: 'test', genesisHash: G, height: 2821, bestHash: 'b'.repeat(64) });
+  assert.equal(v.state, 'verified');
+  assert.match(v.line, /VERIFIED \u2014 KAT testnet \u00b7 genesis matched \(genesis 000000000999\u2026f4d878\)/);
+  const tampered = M.genesisVerdict({ chain: 'test', genesisHash: 'f'.repeat(64), height: 6, bestHash: 'b'.repeat(64) });
+  assert.equal(tampered.state, 'mismatch');
+  assert.equal(tampered.line, 'NOT VERIFIED \u2014 genesis mismatch');
+  assert.equal(M.genesisVerdict({ chain: 'main', genesisHash: G, height: 6, bestHash: 'b'.repeat(64) }).state, 'pending');
+  assert.equal(M.genesisVerdict({ chain: 'test', genesisHash: G, height: 6, bestHash: '' }).state, 'pending');
+  assert.equal(M.genesisVerdict({ chain: 'test', genesisHash: '', height: 6, bestHash: 'b'.repeat(64) }).state, 'pending');
+  assert.equal(M.genesisVerdict(null).state, 'pending');
+});
+
+test('pure: txOutTotal prefers totalOutSat, falls back to vout sum', () => {
+  assert.equal(M.txOutTotal({ totalOutSat: 6109074721, vout: [{ valueSat: 1 }] }), 6109074721);
+  assert.equal(M.txOutTotal({ vout: [{ valueSat: 4308 }, { valueSat: 823700000 }, { valueSat: 5285370413 }] }), 6109074721);
+  assert.equal(M.txOutTotal({ vout: [{ valueSat: 100 }, {}] }), null);
+  assert.equal(M.txOutTotal({}), null);
+  assert.equal(M.txOutTotal(null), null);
+});
+
+await atest('wiring: genesis check publishes VERIFIED + recent amounts enrich via /tx', async () => {
+  await sb.__katMempoolPoll();
+  for (let i = 0; i < 12; i++) await new Promise((r) => setImmediate(r));
+  assert.equal(sb.__katIdentity.state, 'verified');
+  assert.match(sb.__katIdentityLine(), /VERIFIED \u2014 KAT testnet \u00b7 genesis matched/);
+  assert.match(byId['mp-about-identity'].textContent, /VERIFIED \u2014 KAT testnet \u00b7 genesis matched/);
+  assert.match(byId['mp-source'].textContent, /VERIFIED \u2014 KAT testnet \u00b7 genesis matched/);
+  const recent = byId['mp-recent-txs'].textContent;
+  assert.match(recent, /1\.23456789/); // tx a: totalOutSat from /tx
+  assert.match(recent, /0\.000035/); // tx b: vout sum 3500 sat
+  assert.match(recent, /UNKNOWN/); // tx c: /tx answered TX_NOT_FOUND, stays UNKNOWN
 });
 
 console.log(`mempool-ui: ${passed} tests passed`);

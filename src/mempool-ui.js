@@ -13,12 +13,19 @@
  *    totalFeeSat,txCount,totalVsize,fillPct},
  *    feeEstimate.tiers[economy|normal|fast]{satPerVb,targetBlocks},
  *    txs[]{txid,vsize,feeSat,feeRate,ancestorFeeRate,time,
- *    bip125Replaceable}  (NOTE: no output totals -> Amount UNKNOWN)
- *  /status -> difficulty (maybe), height, mempoolTx, targetSeconds
+ *    bip125Replaceable}  (NOTE: the feed carries no output
+ *    totals; the Recent Transactions rows enrich the visible page
+ *    via /tx/<txid> -> tx.totalOutSat / vout sum, cached by txid.
+ *    A row whose detail fetch fails keeps UNKNOWN + the reason.)
+ *  /status -> difficulty (maybe), height, mempoolTx, targetSeconds,
+ *    chain, bestHash
+ *  /block/0 -> block.hash (genesis identity check, throttled 5 min:
+ *    VERIFIED only when hash == the locked KAT genesis constant
+ *    AND chain == 'test' AND bestHash/height are consistent)
  *  /blocks?limit=10 -> blocks[]{height,nTx,time,miner}
  * NOT exposed by the gateway today: difficulty % change per
- * period, RBF replacement events, per-tx output amounts. Those
- * render UNKNOWN / honest empty states below, never fabrications.
+ * period, RBF replacement events. Those render UNKNOWN / honest
+ * empty states below, never fabrications.
  */
 (function () {
   'use strict';
@@ -131,6 +138,55 @@
         amountKat: amt === null ? null : kat(amt),
         feeRate: rateOf(t), vsize: num(t.vsize) };
     }) };
+  }
+  /* Output total of one tx detail answer (/tx/<txid>): the
+   * gateway's totalOutSat when present, else the sum of its vout
+   * valueSat. Null when the answer carries neither — the caller
+   * keeps UNKNOWN, never a guessed amount. */
+  function txOutTotal(tx) {
+    if (!tx || typeof tx !== 'object') return null;
+    var t = num(tx.totalOutSat);
+    if (t !== null) return t;
+    if (Array.isArray(tx.vout) && tx.vout.length) {
+      var sum = 0;
+      for (var i = 0; i < tx.vout.length; i++) {
+        var v = num(tx.vout[i] && tx.vout[i].valueSat);
+        if (v === null) return null;
+        sum += v;
+      }
+      return sum;
+    }
+    return null;
+  }
+  /* Genesis identity verdict (2026-12-26, "make it real"):
+   * VERIFIED only for the pinned pair — /block/0 hash equals the
+   * locked KAT genesis constant AND /status chain == 'test' AND
+   * the status tip is consistent (height >= 0, 64-hex bestHash).
+   * chain 'test' serving a different genesis is a MISMATCH (red
+   * NOT VERIFIED). Anything not yet proven stays LIVE-UNVERIFIED;
+   * a non-test chain is never verified by this testnet portal. */
+  var GENESIS_KAT = '00000000099973128de7aa365e79c0ef1493fd8f1e7ece02b0d7e3ed18f4d878';
+  var GENESIS_SHORT = '000000000999\u2026f4d878';
+  function genesisVerdict(v) {
+    v = v || {};
+    var chain = typeof v.chain === 'string' ? v.chain : '';
+    var gh = typeof v.genesisHash === 'string' ? v.genesisHash : '';
+    var h = num(v.height);
+    var bh = typeof v.bestHash === 'string' ? v.bestHash : '';
+    if (chain === 'test' && gh && gh !== GENESIS_KAT)
+      return { state: 'mismatch',
+        line: 'NOT VERIFIED \u2014 genesis mismatch' };
+    if (chain === 'test' && gh === GENESIS_KAT && bh
+        && !/^[0-9a-f]{64}$/.test(bh))
+      return { state: 'mismatch',
+        line: 'NOT VERIFIED \u2014 genesis mismatch' };
+    if (chain === 'test' && gh === GENESIS_KAT && h !== null && h >= 0
+        && /^[0-9a-f]{64}$/.test(bh))
+      return { state: 'verified',
+        line: 'VERIFIED \u2014 KAT testnet \u00b7 genesis matched (genesis '
+          + GENESIS_SHORT + ')' };
+    return { state: 'pending',
+      line: 'LIVE-UNVERIFIED until genesis identity check passes' };
   }
   /* Squarified treemap: squares sized by vsize, colored by fee band. */
   function squarify(items, x, y, w, h) {
@@ -403,6 +459,8 @@
     feeTiers: feeTiers, difficultyView: difficultyView,
     statsView: statsView, replacementsView: replacementsView,
     recentRows: recentRows, gogglesModel: gogglesModel,
+    txOutTotal: txOutTotal, genesisVerdict: genesisVerdict,
+    GENESIS_KAT: GENESIS_KAT,
     bitsDiff: bitsDiff, feePriorityView: feePriorityView,
     bandVsize: bandVsize, miningView: miningView,
     halvingView: halvingView, trendPct: trendPct,
@@ -466,7 +524,9 @@
   var state = { mp: null, st: null, blocks: null, at: 0,
     filter: 'all', shown: PAGE, history: [], series: [],
     presence: null, diff: null, section: 'dashboard',
-    netKey: 'kat-testnet' };
+    netKey: 'kat-testnet',
+    txTotals: {}, txPending: {}, genesisAt: 0, genesisHash: null,
+    identity: null };
   try { var savedNet = window.localStorage
       && window.localStorage.getItem(NET_KEY);
     if (savedNet && NETWORKS[savedNet] && !NETWORKS[savedNet].locked)
@@ -707,6 +767,37 @@
       + ' waiting transaction(s) are RBF-signalled (bip125) — signalling '
       + 'is not a replacement.'));
   }
+  /* Enrich the visible Recent Transactions rows with real output
+   * totals: the KAT mempool feed carries no totals, so fetch
+   * /tx/<txid> per visible tx (cache by txid, max 6 in flight).
+   * Failures cache their reason; the row keeps UNKNOWN + reason. */
+  function enrichRecent() {
+    if (!isKat() || !state.mp) return;
+    var rows = recentRows(state.mp, state.shown).rows;
+    var want = [];
+    rows.forEach(function (r) {
+      if (r.amountKat === null && r.txid
+          && !(r.txid in state.txTotals) && !state.txPending[r.txid])
+        want.push(r.txid);
+    });
+    want.slice(0, 6).forEach(function (txid) {
+      state.txPending[txid] = true;
+      get('/tx/' + txid).then(function (d) {
+        if (d && d.ok === false)
+          throw new Error('gateway answered ' + (d.error || 'error'));
+        var t = txOutTotal(d && (d.tx || d));
+        state.txTotals[txid] = t === null
+          ? { err: 'gateway /tx answer carried no output total' }
+          : { sat: t };
+      }).catch(function (e) {
+        state.txTotals[txid] = { err: 'detail fetch failed: '
+          + String(e && e.message || e) };
+      }).then(function () {
+        delete state.txPending[txid];
+        renderRecent();
+      });
+    });
+  }
   function renderRecent() {
     var box = $('mp-recent-txs'); if (!box) return;
     box.textContent = '';
@@ -723,7 +814,17 @@
       var row = el('button', 'mp-txrow');
       row.type = 'button';
       row.appendChild(el('span', null, r.short));
-      row.appendChild(el('span', null, r.amountKat !== null ? r.amountKat : 'UNKNOWN'));
+      var amt = r.amountKat, note = null;
+      if (amt === null && isKat()) {
+        var c = state.txTotals[r.txid];
+        if (c && typeof c.sat === 'number') amt = kat(c.sat);
+        else if (c && c.err) note = 'Amount UNKNOWN \u2014 ' + c.err;
+        else note = 'Amount UNKNOWN \u2014 the mempool feed carries no '
+          + 'output totals; fetching this tx\u2019s /tx detail\u2026';
+      }
+      var amtEl = el('span', null, amt !== null ? amt : 'UNKNOWN');
+      if (note) amtEl.title = note;
+      row.appendChild(amtEl);
       row.appendChild(el('span', null, r.feeRate !== null ? fmtRate(r.feeRate) : 'UNKNOWN'));
       row.addEventListener('click', function () { lookup(r.txid, 'Transaction'); });
       box.appendChild(row);
@@ -732,6 +833,7 @@
     if (more) { more.hidden = state.shown >= v.total;
       more.textContent = 'Show more transactions (' + Math.min(state.shown, v.total)
         + ' of ' + v.total + ')'; }
+    enrichRecent();
   }
   /* ---- expansion tabs: renderers ---- */
   function ctx2d(id) { var cv = $(id);
@@ -1075,16 +1177,46 @@
   }
   if (typeof window !== 'undefined') window.__katSelectNetwork = selectNetwork;
 
+  function identityLine() {
+    return state.identity ? state.identity.line
+      : 'LIVE-UNVERIFIED until genesis identity check passes';
+  }
+  function publishIdentity() {
+    if (!isKat()) return;
+    var v = state.identity;
+    try {
+      window.__katIdentity = { state: v ? v.state : 'pending',
+        line: identityLine(),
+        chain: state.st && state.st.chain || '',
+        genesisHash: state.genesisHash || '', at: Date.now() };
+      window.__katIdentityLine = function () { return identityLine(); };
+    } catch (e) {}
+    var ab = $('mp-about-identity');
+    if (ab) { ab.textContent = identityLine();
+      ab.style.color = v && v.state === 'mismatch' ? '#e8323a'
+        : v && v.state === 'verified' ? '#2fbf8f' : ''; }
+  }
+  function refreshIdentity() {
+    if (!isKat()) return;
+    state.identity = genesisVerdict({
+      chain: state.st && state.st.chain,
+      genesisHash: state.genesisHash,
+      height: state.st && state.st.height,
+      bestHash: state.st && state.st.bestHash });
+    publishIdentity();
+  }
   function renderAll() {
     renderCubes(); renderFees(); renderDifficulty(); drawGoggles();
     drawIncoming(); renderStats(); renderReplacements(); renderRecent();
     renderFeeTab(); renderMining(); renderNetwork(); renderGraphs();
     renderBlocksTab();
+    publishIdentity();
     var src = $('mp-source');
     if (src && state.mp) src.textContent = isKat()
       ? 'Data source: live KAT testnet gateway mempool · ' + state.mp.total + ' txs · '
         + state.mp.totalVsize + ' vB · fees ' + kat(state.mp.totalFeeSat)
-        + ' KAT · updates every 15s · single gateway, not cross-checked.'
+        + ' KAT · updates every 15s · single gateway, not cross-checked. '
+        + identityLine() + '.'
         + staleTag()
       : 'Data source: ' + net().provider + ' · ' + state.mp.total + ' txs · '
         + state.mp.totalVsize + ' vB · fees ' + kat(state.mp.totalFeeSat) + ' '
@@ -1107,6 +1239,18 @@
       if (mp && typeof mp.total === 'number') {
         state.mp = mp; state.stale = false; state.at = Date.now();
       } else if (state.mp) { state.stale = true; }
+      /* Genesis identity check: /block/0 throttled to 5 min;
+       * the verdict recomputes every poll from the last known
+       * genesis hash + fresh /status (chain/height/bestHash). */
+      if (Date.now() - state.genesisAt > 300000) {
+        state.genesisAt = Date.now();
+        get('/block/0').then(function (d) {
+          var b = (d && d.block) || d || {};
+          if (typeof b.hash === 'string') state.genesisHash = b.hash;
+          refreshIdentity(); renderAll();
+        }).catch(function () {});
+      }
+      refreshIdentity();
       var needDiff = state.st && num(state.st.difficulty) === null
         && typeof state.st.height === 'number';
       var done = function () { pushSeries(); renderAll(); };

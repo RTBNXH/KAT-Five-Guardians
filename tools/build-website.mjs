@@ -1617,7 +1617,9 @@ function poll(){
   var mp=document.getElementById("mp-unconfirmed");
   if(mp)mp.textContent=String(total);
   var src=document.getElementById("mp-source");
-  if(src)src.textContent="Data source: operator-configured read-only gateway — LIVE-UNVERIFIED until genesis identity check passes.";
+  if(src)src.textContent="Data source: operator-configured read-only gateway — "+
+   ((typeof window!=="undefined"&&window.__katIdentityLine)?
+    window.__katIdentityLine():"LIVE-UNVERIFIED until genesis identity check passes")+".";
   var feeRate=(typeof d.totalFeeSat==="number"&&typeof d.bytes==="number"&&d.bytes>0)
    ?d.totalFeeSat/d.bytes:null;
   update((total>=CFG.depthCritical||(feeRate!==null&&feeRate>=CFG.feeCritical&&total>=CFG.depthWarn))?"CRITICAL":
@@ -1748,7 +1750,7 @@ const kingdomCss = `
 const kingdomHtml = `<section class="panel" role="tabpanel" id="panel-kingdom" aria-labelledby="tab-kingdom" hidden>
 <h2>Autonomous <span>Kingdom</span></h2>
 <p class="sub">Ministries report to the King — DeWayn Blaze, Pioneer &amp; Creator. Ministries report telemetry; Guardian consensus finality is a locked design, NOT YET ACTIVE. Never treasury. Princess: reserved, inactive.</p>
-<nav class="km-subnav" role="tablist" aria-label="Kingdom sections"><button type="button" role="tab" data-km-sub="ministries" aria-selected="true">Ministries</button><button type="button" role="tab" data-km-sub="guardians" aria-selected="false">Guardians</button><button type="button" role="tab" data-km-sub="command" aria-selected="false">Command</button><button type="button" role="tab" data-km-sub="armory" aria-selected="false">Armory</button><button type="button" role="tab" data-km-sub="telemetry" aria-selected="false">Telemetry</button><button type="button" role="tab" data-km-sub="fees" aria-selected="false">Fees &amp; Treasury</button></nav>
+<nav class="km-subnav" role="tablist" aria-label="Kingdom sections"><button type="button" role="tab" data-km-sub="ministries" aria-selected="true">Ministries</button><button type="button" role="tab" data-km-sub="guardians" aria-selected="false">Guardians</button><button type="button" role="tab" data-km-sub="katordi" aria-selected="false">Katordi</button><button type="button" role="tab" data-km-sub="command" aria-selected="false">Command</button><button type="button" role="tab" data-km-sub="armory" aria-selected="false">Armory</button><button type="button" role="tab" data-km-sub="telemetry" aria-selected="false">Telemetry</button><button type="button" role="tab" data-km-sub="fees" aria-selected="false">Fees &amp; Treasury</button></nav>
 <div class="km-subpanel" id="km-sub-ministries">
 <div class="grid">
 <button type="button" class="card km-card" data-goto="forge" aria-label="FORGE — open forge"><h3>FORGE</h3><div class="role">ARMORER · RIGHT ARM</div><p>Etch/inscribe readiness. Node layer creates UTXOs.</p><div class="km-status" id="km-forge">STATUS: UNKNOWN</div></button>
@@ -1759,6 +1761,7 @@ const kingdomHtml = `<section class="panel" role="tabpanel" id="panel-kingdom" a
 </div>
 </div>
 <div class="km-subpanel" id="km-sub-guardians" hidden><!--KM-GUARDIANS-INNER--></div>
+<div class="km-subpanel" id="km-sub-katordi" hidden><!--KM-KATORDI-INNER--></div>
 <div class="km-subpanel" id="km-sub-command" hidden><!--KM-COMMAND-INNER--></div>
 <div class="km-subpanel" id="km-sub-armory" hidden><!--KM-ARMORY-INNER--></div>
 <div class="km-subpanel" id="km-sub-telemetry" hidden>
@@ -1910,10 +1913,12 @@ if(!reduced&&window.requestAnimationFrame)
 /* Kingdom sub-tabs (Ivan declutter 2026-12-24): Command + Armory live
    here as sub-panels, one visible at a time, no doom-scroll.
    P7 (DeWayn 2026-12-26): the whole Guardians tab moved in as the
-   Guardians sub-panel; its top-level tab is gone. */
+   Guardians sub-panel; its top-level tab is gone.
+   Katordi move (DeWayn 2026-12-26): the whole Katordi tab moved in
+   as the Katordi sub-panel the same way; its top-level tab is gone. */
 (function(){
 "use strict";
-var subs=["ministries","guardians","command","armory","telemetry","fees"];
+var subs=["ministries","guardians","katordi","command","armory","telemetry","fees"];
 function show(name){
  if(subs.indexOf(name)<0)name="ministries";
  subs.forEach(function(n){
@@ -2907,7 +2912,7 @@ window.__katWallet={chains:CHAINS.slice(),relay:"RELAY_NOT_CONFIGURED",lockNow:l
 })();
 `;
 
-const moreNav=[["katordi","Katordi"],["explorer","Explorer"],["mempool","Mempool"],["ordinals","KATORDINALS"],["marketplace","Marketplace"],["kingdom","Kingdom"],["gallery","Gallery"],["domains",".kat Domains"]]
+const moreNav=[["explorer","Explorer"],["mempool","Mempool"],["ordinals","KATORDINALS"],["marketplace","Marketplace"],["kingdom","Kingdom"],["gallery","Gallery"],["domains",".kat Domains"]]
   .map(([id,label])=>`<button type="button" data-more-nav="${id}" style="min-height:44px">${label}</button>`).join('');
 const menuCss = `
 /* More menu + faucet: fixed sheets ABOVE the bottom nav (never in-flow,
@@ -5946,15 +5951,42 @@ try{if(typeof KAT_GATEWAY!=="undefined"&&KAT_GATEWAY){
 var GENESIS_SHARED="00000000099973128de7aa365e79c0ef1493fd8f1e7ece02b0d7e3ed18f4d878";
 var GENESIS_REGTEST="52244effc0295b498697a67ca9fae4d9834f5100933cef4c43a66499a08ccce4";
 var identity="LIVE-UNVERIFIED",genesisNote="",chainName="",genesisHash="";
+var statusHeight=null,statusBestHash="",identityState="pending",genesisAt=0;
+function identityLineText(){
+ if(identityState==="verified")
+  return "VERIFIED \u2014 KAT testnet \u00b7 genesis matched (genesis "+short(GENESIS_SHARED)+")";
+ if(identityState==="mismatch")
+  return "NOT VERIFIED \u2014 genesis mismatch";
+ return "LIVE-UNVERIFIED until genesis identity check passes";}
+function publishIdentity(){
+ var line=identityLineText();
+ try{window.__katIdentity={state:identityState,line:line,chain:chainName,
+   genesisHash:genesisHash,at:Date.now()};
+  window.__katIdentityLine=function(){return line;};}catch(e){}
+ if(typeof document!=="undefined"&&document.querySelectorAll){
+  var els=document.querySelectorAll("[data-kat-identity]");
+  for(var i=0;i<els.length;i++){els[i].textContent=line;
+   if(els[i].style)els[i].style.color=
+    identityState==="mismatch"?"#e8323a":
+    identityState==="verified"?"#2fbf8f":"";}}}
 function updateIdentity(){
- if(chainName==="test"&&genesisHash===GENESIS_SHARED){
-  identity="GENESIS-VERIFIED (testnet)";genesisNote="";}
+ var bhOk=/^[0-9a-f]{64}$/.test(statusBestHash||"");
+ if(chainName==="test"&&genesisHash&&genesisHash!==GENESIS_SHARED){
+  identity="NOT VERIFIED \u2014 genesis mismatch";identityState="mismatch";
+  genesisNote="gateway reports genesis "+short(genesisHash)+
+   " \u2014 expected KAT genesis "+short(GENESIS_SHARED)+
+   "; this gateway's data is NOT trusted";}
+ else if(chainName==="test"&&genesisHash===GENESIS_SHARED&&
+   typeof statusHeight==="number"&&statusHeight>=0&&bhOk){
+  identity="VERIFIED \u2014 KAT testnet \u00b7 genesis matched "+short(GENESIS_SHARED);
+  identityState="verified";genesisNote="";}
  else if(chainName==="regtest"&&genesisHash===GENESIS_REGTEST){
-  identity="GENESIS-VERIFIED (regtest)";genesisNote="";}
- else{identity="LIVE-UNVERIFIED";
+  identity="GENESIS-VERIFIED (regtest)";identityState="pending";genesisNote="";}
+ else{identity="LIVE-UNVERIFIED";identityState="pending";
   genesisNote=genesisHash?
    "chain "+(chainName||"UNKNOWN")+" + genesis "+short(genesisHash)+
-   " is not a pinned testnet pair \u2014 LIVE-UNVERIFIED":"";}}
+   " is not a pinned testnet pair \u2014 LIVE-UNVERIFIED":"";}
+ publishIdentity();}
 function short(h){return typeof h==="string"&&h.length>20?
  h.slice(0,12)+"\\u2026"+h.slice(-6):String(h);}
 function num(v){return typeof v==="number"&&isFinite(v)?String(v):"UNKNOWN";}
@@ -6987,10 +7019,13 @@ if(anchor&&anchor.parentNode){
  statusEl.textContent="Live chain status: connecting to gateway"+
   "\\u2026 (testnet)";
  anchor.parentNode.insertBefore(statusEl,anchor.nextSibling);}
-get("/block/0").then(function(res){
- var h=res.data&&res.data.block?res.data.block.hash:null;
- if(typeof h==="string"){genesisHash=h;updateIdentity();}
-}).catch(function(){});
+function fetchGenesis(){
+ genesisAt=Date.now();
+ return get("/block/0").then(function(res){
+  var h=res.data&&res.data.block?res.data.block.hash:null;
+  if(typeof h==="string"){genesisHash=h;updateIdentity();}
+ }).catch(function(){});}
+fetchGenesis();
 
 /* Light-client presence (2026-12-22): gateway-visible screens
    (TV/phone wallet heartbeats, 90s window). NOT P2P peers, do
@@ -7020,7 +7055,11 @@ function pollStatus(){
   if(res.status!==200||!res.data){var e=new Error("http "+res.status);
    e.status=res.status;e.retryAfter=res.retryAfter;throw e;}
   var d=res.data;statusFails=0;lastStatus=d;lastStatusAt=Date.now();pollTick++;
-  chainName=typeof d.chain==="string"?d.chain:"";updateIdentity();
+  chainName=typeof d.chain==="string"?d.chain:"";
+  statusHeight=typeof d.height==="number"?d.height:null;
+  statusBestHash=typeof d.bestHash==="string"?d.bestHash:"";
+  updateIdentity();
+  if(Date.now()-genesisAt>300000)fetchGenesis();
   setNet("\\u25cf h"+num(d.height)+" \\u00b7 "+num(d.peers)+" peers",
    d.chain!=="test",
    "Live KAT "+str(d.chain)+" anchor \\u00b7 height "+num(d.height)+
@@ -7063,6 +7102,7 @@ function pollStatus(){
    "\\nSource: SINGLE operator gateway (trusted oracle, not cross-checked against any independent source), "+identity+
    (genesisNote?"; "+genesisNote:"")+
    ". Testnet coins have no value; no price or market data.";
+  if(statusEl)statusEl.style.color=identityState==="mismatch"?"#e8323a":"";
   statusBusy=false;schedStatus(15000);
  }).catch(function(e){
   statusBusy=false;
@@ -8286,14 +8326,28 @@ let commandInner = null;
 let guardiansInner = null;
 {
   const base = html.match(/<section class="panel" role="tabpanel" id="panel-guardians"[^>]*>([\s\S]*?)<\/section>/);
-  const moved = html.match(/id="km-sub-guardians" hidden>([\s\S]*?)<\/div><div class="km-subpanel" id="km-sub-command"/);
+  const moved = html.match(/id="km-sub-guardians" hidden>([\s\S]*?)<\/div><div class="km-subpanel" id="km-sub-(?:katordi|command)"/);
   if (base) { guardiansInner = base[1]; html = html.replace(base[0], ''); }
   else if (moved && moved[1].trim()) guardiansInner = moved[1];
   if (!guardiansInner) throw new Error('kingdom move: Guardians content not found');
 }
+/* Katordi Kingdom move (DeWayn 2026-12-26): the whole Katordi tab
+   moves inside Kingdom as the Katordi sub-panel; the top-level
+   Katordi section is removed. Same idempotent single-copy pattern
+   as Guardians: content comes from panel-katordi on first build,
+   from km-sub-katordi on rebuilds. */
+let katordiInner = null;
+{
+  const base = html.match(/<section class="panel" role="tabpanel" id="panel-katordi"[^>]*>([\s\S]*?)<\/section>/);
+  const moved = html.match(/id="km-sub-katordi" hidden>([\s\S]*?)<\/div><div class="km-subpanel" id="km-sub-command"/);
+  if (base) { katordiInner = base[1]; html = html.replace(base[0], ''); }
+  else if (moved && moved[1].trim()) katordiInner = moved[1];
+  if (!katordiInner) throw new Error('kingdom move: Katordi content not found');
+}
 spliceGenerated('KINGDOM MINISTRY TELEMETRY', kingdomPanelHtml, '</main>');
 html = html.replace('<!--KM-COMMAND-INNER-->', () => commandInner);
 html = html.replace('<!--KM-GUARDIANS-INNER-->', () => guardiansInner);
+html = html.replace('<!--KM-KATORDI-INNER-->', () => katordiInner);
 spliceGenerated('RTBNXH GALLERY', galleryHtml, '</main>');
 spliceGenerated('KAT DOMAINS', domainsHtml, '</main>');
 spliceGenerated('KATLAS', katlasHtml, '</main>');
@@ -8955,6 +9009,18 @@ if (!html.includes('id==="guardians"){kmSub="guardians"')) {
     throw new Error('kingdom move: select() guardians alias anchor not found');
   if (!html.includes('kmSub==="guardians"&&lionPart'))
     throw new Error('kingdom move: select() lion-focus anchor not found');
+}
+/* Katordi Kingdom move (DeWayn 2026-12-26): Katordi top tab removed.
+   #katordi[/<lion>] and data-goto="katordi" alias to
+   Kingdom > Katordi; #kingdom/katordi selects the sub-panel
+   directly (existing kingdom/<sub> rule). Same idempotent style. */
+html = html.split('["katordi","Katordi"],').join('');
+if (!html.includes('id==="katordi"){kmSub="katordi"')) {
+  html = html.replace(
+    'if(id==="guardians"){kmSub="guardians";id="kingdom";}if(id==="kingdom"&&lionPart&&!kmSub)kmSub=lionPart;',
+    'if(id==="guardians"){kmSub="guardians";id="kingdom";}if(id==="katordi"){kmSub="katordi";id="kingdom";}if(id==="kingdom"&&lionPart&&!kmSub)kmSub=lionPart;');
+  if (!html.includes('id==="katordi"){kmSub="katordi"'))
+    throw new Error('kingdom move: select() katordi alias anchor not found');
 }
 
 /* Frames: only the exact gateway origin, only for sandboxed
