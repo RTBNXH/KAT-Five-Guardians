@@ -27,12 +27,23 @@
  *     from the current plot owner (creator == current canonical
  *     claim owner, judged after the full pass, like domain site
  *     updates). Latest valid version is the current world.
+ *   - Character: inscription {"p":"katlas","op":"character",
+ *     "traits":{...}} — a voxel character trait spec (see
+ *     src/katlas-characters.js). First confirmed claim wins the
+ *     exact combination (buildKatlasCharacterRegistry); the
+ *     claim inscription's current holder owns the character.
+ *     Claiming costs inscription + network only, no protocol
+ *     fee.
  *   - Whole inscription payload capped at 65,000 bytes.
  * Ownership = current holder of the canonical claim inscription
  * UTXO, so transferring the claim inscription transfers the plot.
  * Burned/lost/unbound canonical claims fail closed (owner null,
  * plot never re-claimable), same as domains.
  */
+
+import {
+  validateCharacterTraits, characterSpecKey,
+} from './katlas-characters.js';
 
 export const KATLAS_GRID = 10000;
 export const KATLAS_CAP = 100000000;
@@ -192,11 +203,12 @@ export function validateKatlasBuildData(data) {
   return [...byKey.values()];
 }
 
-/* Parse one inscription's content as a KATLAS claim or build.
- * JSON envelope only (application/json, or text/plain carrying
- * the JSON object, mirroring domains). Unknown top-level keys
- * reject (fail closed). Returns {op:'claim',plot} or
- * {op:'build',plot,v,data} or null. */
+/* Parse one inscription's content as a KATLAS claim, build or
+ * character. JSON envelope only (application/json, or
+ * text/plain carrying the JSON object, mirroring domains).
+ * Unknown top-level keys reject (fail closed). Returns
+ * {op:'claim',plot}, {op:'build',plot,v,data} or
+ * {op:'character',traits} (traits = canonical spec) or null. */
 export function parseKatlasInscription(contentType, content) {
   const base = contentTypeBase(contentType);
   if (base !== 'application/json' && base !== 'text/plain') return null;
@@ -226,6 +238,14 @@ export function parseKatlasInscription(contentType, content) {
     const data = validateKatlasBuildData(j.data);
     if (data === null) return null;
     return { op: 'build', plot: j.plot, v: j.v, data };
+  }
+  if (j.op === 'character') {
+    for (const key of Object.keys(j)) {
+      if (!['p', 'op', 'traits'].includes(key)) return null;
+    }
+    const traits = validateCharacterTraits(j.traits);
+    if (traits === null) return null;
+    return { op: 'character', traits };
   }
   return null;
 }
@@ -293,6 +313,9 @@ export function buildKatlasRegistry(inscriptions, opts = {}) {
       if (cacheKey) cache.set(cacheKey, op);
     }
     if (!op) continue;
+    /* Characters live in buildKatlasCharacterRegistry; they
+     * are neither claims nor builds here. */
+    if (op.op !== 'claim' && op.op !== 'build') continue;
     const confirmed = Number.isInteger(insc.height) && insc.height > 0;
     if (op.op === 'build') {
       if (!confirmed) { pendingBuilds.push({ inscription: insc, build: op }); continue; }
@@ -552,6 +575,104 @@ export function katlasMapView(registry, rect, opts = {}) {
   return { rect: { x0, y0, x1, y1 }, claimedInRect: total,
     pendingInRect: pendingTotal,
     plots, plotsTruncated: (total + pendingTotal) > plots.length };
+}
+
+/* ---- character registry ----
+ * Canonical character claims from the same inscription
+ * records, validated model like plots: a character counts
+ * only when its claim inscription is CONFIRMED (integer block
+ * height) and the trait spec validates. First confirmed claim
+ * wins the exact combination (spec key); later confirmed
+ * claims of the same spec are duplicates (the inscription is
+ * still its holder's, it just is not the canonical claim).
+ * Unconfirmed claims are PENDING (returned map's
+ * .pendingCharacters: specKey -> [{inscription, traits}]).
+ * The returned Map is specKey -> {spec, key,
+ * canonical:{inscription, traits}, duplicates:[...]} and
+ * carries .byOwner: Map owner address -> the owner's FIRST
+ * canonical character entry (their city avatar). Ownership =
+ * current holder of the canonical claim inscription UTXO,
+ * fail-closed on burned/lost/unbound like plots. */
+export function buildKatlasCharacterRegistry(inscriptions, opts = {}) {
+  const cache = opts.cache instanceof Map ? opts.cache : null;
+  const sorted = [...inscriptions].sort((a, b) => {
+    const na = inscriptionNumberOf(a), nb = inscriptionNumberOf(b);
+    if (na !== null && nb !== null && na !== nb) return na - nb;
+    if (na !== null && nb === null) return -1;
+    if (na === null && nb !== null) return 1;
+    return ((a.height ?? 0) - (b.height ?? 0))
+      || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
+  });
+  const characters = new Map();
+  const pending = new Map();
+  for (const insc of sorted) {
+    const base = contentTypeBase(insc.contentType);
+    if (base !== 'application/json' && base !== 'text/plain') continue;
+    if (!insc.content || insc.content.length > KATLAS_MAX_BYTES) continue;
+    let op;
+    const cacheKey = cache && insc.id
+      ? insc.id + ':' + (insc.sha256 || '') + ':' + base : null;
+    if (cacheKey && cache.has(cacheKey)) op = cache.get(cacheKey);
+    else {
+      op = katlasOpFromInscription(insc);
+      if (cacheKey) cache.set(cacheKey, op);
+    }
+    if (!op || op.op !== 'character') continue;
+    const key = characterSpecKey(op.traits);
+    if (key === null) continue;
+    const confirmed = Number.isInteger(insc.height) && insc.height > 0;
+    if (!confirmed) {
+      if (!pending.has(key)) pending.set(key, []);
+      pending.get(key).push({ inscription: insc, traits: op.traits });
+      continue;
+    }
+    const entry = characters.get(key);
+    if (!entry) {
+      characters.set(key, { spec: op.traits, key,
+        canonical: { inscription: insc, traits: op.traits },
+        duplicates: [] });
+    } else {
+      entry.duplicates.push({ inscription: insc, traits: op.traits });
+    }
+  }
+  const byOwner = new Map();
+  for (const entry of characters.values()) {
+    const owner = liveOwnerOf(entry.canonical.inscription);
+    if (owner && !byOwner.has(owner)) byOwner.set(owner, entry);
+  }
+  characters.pendingCharacters = pending;
+  characters.byOwner = byOwner;
+  return characters;
+}
+
+/* One spec's status against a character registry:
+ * {status:'claimed', entry, owner} | {status:'pending',
+ * pending:[...]} | {status:'available'}. */
+export function katlasCharacterView(characters, spec) {
+  const traits = validateCharacterTraits(spec);
+  if (traits === null) return null;
+  const key = characterSpecKey(traits);
+  const entry = characters.get(key);
+  if (entry) {
+    return { status: 'claimed', key, spec: traits, entry,
+      owner: liveOwnerOf(entry.canonical.inscription),
+      inscriptionId: entry.canonical.inscription.id,
+      number: inscriptionNumberOf(entry.canonical.inscription),
+      height: entry.canonical.inscription.height ?? null,
+      duplicateCount: entry.duplicates.length };
+  }
+  const pend = characters.pendingCharacters
+    ? (characters.pendingCharacters.get(key) || []) : [];
+  if (pend.length) {
+    return { status: 'pending', key, spec: traits, entry: null,
+      owner: null,
+      inscriptionId: pend[0].inscription.id,
+      number: inscriptionNumberOf(pend[0].inscription),
+      height: null, duplicateCount: 0, pendingCount: pend.length };
+  }
+  return { status: 'available', key, spec: traits, entry: null,
+    owner: null, inscriptionId: null, number: null, height: null,
+    duplicateCount: 0 };
 }
 
 export function katlasOwnerPlots(registry, address, opts = {}) {

@@ -66,6 +66,431 @@
   var BLOCK_IDS = {};
   PALETTE.forEach(function (p) { COLOR[p[0]] = p[2]; BLOCK_IDS[p[0]] = true; });
 
+  /* ---- voxel characters (mirror of src/katlas-characters.js;
+   * the tables and the model builder MUST agree with the
+   * canonical module — tests cross-check combination count
+   * and model hashes). A character is fully described by its
+   * trait spec; claim envelope {"p":"katlas","op":"character",
+   * "traits":{...}}; first confirmed claim wins the combo;
+   * claiming costs inscription size fee + network ONLY. ---- */
+  var CHAR_LAYERS = [
+    { key: "body", name: "Body", options: [
+      { id: "male", name: "Male", legLen: 4, torsoLen: 5, torsoW: 6, hipW: 4, shoulderW: 6 },
+      { id: "female", name: "Female", legLen: 4, torsoLen: 5, torsoW: 4, hipW: 6, shoulderW: 4 },
+      { id: "male-tall", name: "Male — Tall", legLen: 5, torsoLen: 6, torsoW: 6, hipW: 4, shoulderW: 6 },
+      { id: "female-tall", name: "Female — Tall", legLen: 5, torsoLen: 6, torsoW: 4, hipW: 6, shoulderW: 4 },
+      { id: "male-broad", name: "Male — Broad", legLen: 4, torsoLen: 5, torsoW: 6, hipW: 6, shoulderW: 8 },
+      { id: "female-broad", name: "Female — Broad", legLen: 4, torsoLen: 5, torsoW: 6, hipW: 8, shoulderW: 6 } ] },
+    { key: "skin", name: "Skin tone", options: [
+      { id: "porcelain", name: "Porcelain", color: "#f6d7b8" },
+      { id: "fair", name: "Fair", color: "#f0c8a0" },
+      { id: "sand", name: "Sand", color: "#e6b98c" },
+      { id: "honey", name: "Honey", color: "#d9a05f" },
+      { id: "tan", name: "Tan", color: "#c98a4b" },
+      { id: "bronze", name: "Bronze", color: "#a96f35" },
+      { id: "amber", name: "Amber", color: "#8a5527" },
+      { id: "umber", name: "Umber", color: "#6e421c" },
+      { id: "deep", name: "Deep", color: "#52300f" },
+      { id: "espresso", name: "Espresso", color: "#38200a" } ] },
+    { key: "hair", name: "Hair style", options: [
+      { id: "bald", name: "Bald" }, { id: "buzz", name: "Buzz Cut" },
+      { id: "fade", name: "Fade" }, { id: "spikes", name: "Spikes" },
+      { id: "mohawk", name: "Mohawk" }, { id: "waves", name: "Waves" },
+      { id: "bun", name: "Top Bun" }, { id: "ponytail", name: "Ponytail" },
+      { id: "braids", name: "Braids" }, { id: "dreads", name: "Dreads" },
+      { id: "long", name: "Long" }, { id: "afro", name: "Afro" } ] },
+    { key: "hairColor", name: "Hair colour", options: [
+      { id: "black", name: "Black", color: "#17171a" },
+      { id: "brown", name: "Brown", color: "#6b4a26" },
+      { id: "blonde", name: "Blonde", color: "#e8cf7a" },
+      { id: "red", name: "Red", color: "#b03a1e" },
+      { id: "orange", name: "Orange", color: "#e06a1b" },
+      { id: "gold", name: "Gold", color: "#f4c542" },
+      { id: "pink", name: "Pink", color: "#ff6bd5" },
+      { id: "purple", name: "Purple", color: "#8a4bd6" },
+      { id: "blue", name: "Blue", color: "#29b6ff" },
+      { id: "green", name: "Green", color: "#2fa84f" },
+      { id: "silver", name: "Silver", color: "#c9c9ce" },
+      { id: "white", name: "White", color: "#f5f5f7" } ] },
+    { key: "face", name: "Face", options: [
+      { id: "determined", name: "Determined", eye: "#17171a", mouth: "#7a2a1a", mouthW: 2, brows: true, blush: false },
+      { id: "chill", name: "Chill", eye: "#17171a", mouth: "#8a5a2b", mouthW: 1, brows: false, blush: false },
+      { id: "fierce", name: "Fierce", eye: "#e10618", mouth: "#9e1220", mouthW: 2, brows: true, blush: false },
+      { id: "happy", name: "Happy", eye: "#17171a", mouth: "#c4552a", mouthW: 2, brows: false, blush: true },
+      { id: "cool", name: "Cool", eye: "#29b6ff", mouth: "#5a3a6b", mouthW: 1, brows: false, blush: false },
+      { id: "royal", name: "Royal", eye: "#27408b", mouth: "#7a2a1a", mouthW: 1, brows: true, blush: false },
+      { id: "sly", name: "Sly", eye: "#2fa84f", mouth: "#2e7d32", mouthW: 1, brows: true, blush: false },
+      { id: "sweet", name: "Sweet", eye: "#52300f", mouth: "#ff6bd5", mouthW: 2, brows: false, blush: true },
+      { id: "stoic", name: "Stoic", eye: "#3a3a40", mouth: "#3a3a40", mouthW: 1, brows: true, blush: false },
+      { id: "star", name: "Star", eye: "#f4c542", mouth: "#c4552a", mouthW: 2, brows: false, blush: true } ] },
+    { key: "outfit", name: "Outfit", options: [
+      { id: "hoodie", name: "Hoodie", primary: "#2e7d32", accent: "#f5f5f7", pants: "#27408b" },
+      { id: "denim", name: "Denim Jacket", primary: "#27408b", accent: "#d8d8dc", pants: "#17171a" },
+      { id: "leather", name: "Leather Jacket", primary: "#241f31", accent: "#8a5a2b", pants: "#17171a" },
+      { id: "armor", name: "Knight Armor", primary: "#8d8d93", accent: "#f4c542", pants: "#6e6e73" },
+      { id: "robe", name: "Sorcerer Robe", primary: "#5b2a86", accent: "#b26bff", pants: "#241f31" },
+      { id: "tee", name: "Classic Tee", primary: "#f5f5f7", accent: "#e10618", pants: "#8a5a2b" },
+      { id: "suit", name: "Midnight Suit", primary: "#141821", accent: "#f4c542", pants: "#141821" },
+      { id: "crimson", name: "Crimson Street", primary: "#9e1220", accent: "#17171a", pants: "#17171a" },
+      { id: "goldset", name: "Gold Set", primary: "#f4c542", accent: "#17171a", pants: "#241f31" },
+      { id: "neon", name: "Neon Suit", primary: "#10131c", accent: "#29b6ff", pants: "#10131c" },
+      { id: "forest", name: "Forest Kit", primary: "#4a6741", accent: "#8a5a2b", pants: "#6b4a26" },
+      { id: "royal", name: "Royal Fit", primary: "#27408b", accent: "#f4c542", pants: "#1a2a52" },
+      { id: "sunset", name: "Sunset Set", primary: "#ff7a00", accent: "#ff6bd5", pants: "#5b2a86" },
+      { id: "shadow", name: "Shadow Ops", primary: "#17171a", accent: "#3a3a40", pants: "#0d0d10" } ] },
+    { key: "accessory", name: "Accessory", options: [
+      { id: "none", name: "None" }, { id: "chain", name: "Gold Chain" },
+      { id: "headphones", name: "Headphones" }, { id: "crown", name: "Crown" },
+      { id: "cap", name: "Cap" }, { id: "shades", name: "Shades" },
+      { id: "mic", name: "Hand Mic" }, { id: "sword", name: "Sword" },
+      { id: "shield", name: "Shield" }, { id: "halo", name: "Halo" },
+      { id: "earrings", name: "Earrings" }, { id: "bandana", name: "Bandana" } ] },
+    { key: "aura", name: "Aura", options: [
+      { id: "none", name: "None", color: null, ring: null },
+      { id: "gold-glow", name: "Gold Glow", color: "#f4c542", ring: "feet" },
+      { id: "neon-red", name: "Neon Red", color: "#ff1e2d", ring: "feet" },
+      { id: "neon-blue", name: "Neon Blue", color: "#29b6ff", ring: "feet" },
+      { id: "neon-green", name: "Neon Green", color: "#39ff6a", ring: "feet" },
+      { id: "neon-pink", name: "Neon Pink", color: "#ff6bd5", ring: "feet" },
+      { id: "purple-haze", name: "Purple Haze", color: "#b26bff", ring: "posts" },
+      { id: "frost", name: "Frost", color: "#bfe9ef", ring: "posts" },
+      { id: "shadow", name: "Shadow", color: "#3a3a40", ring: "posts" },
+      { id: "white-halo", name: "White Halo", color: "#f5f5f7", ring: "top" } ] }
+  ];
+  var CHAR_COMBINATIONS = CHAR_LAYERS.reduce(function (p, l) {
+    return p * l.options.length;
+  }, 1);
+  function charLayer(key) {
+    for (var i = 0; i < CHAR_LAYERS.length; i++) {
+      if (CHAR_LAYERS[i].key === key) return CHAR_LAYERS[i];
+    }
+    return null;
+  }
+  function charOpt(key, id) {
+    var layer = charLayer(key);
+    if (!layer || typeof id !== "string") return null;
+    for (var i = 0; i < layer.options.length; i++) {
+      if (layer.options[i].id === id) return layer.options[i];
+    }
+    return null;
+  }
+  function validateCharTraits(traits) {
+    if (!traits || typeof traits !== "object" || Array.isArray(traits)) return null;
+    if (Object.keys(traits).length !== CHAR_LAYERS.length) return null;
+    var spec = {};
+    for (var i = 0; i < CHAR_LAYERS.length; i++) {
+      var layer = CHAR_LAYERS[i];
+      if (!charOpt(layer.key, traits[layer.key])) return null;
+      spec[layer.key] = traits[layer.key];
+    }
+    return spec;
+  }
+  function charSpecKey(spec) {
+    var s = validateCharTraits(spec);
+    return s ? JSON.stringify(s) : null;
+  }
+  function charSummary(spec) {
+    var s = validateCharTraits(spec);
+    if (!s) return null;
+    return CHAR_LAYERS.map(function (layer) {
+      return charOpt(layer.key, s[layer.key]).name;
+    }).join(" · ");
+  }
+  /* Deterministic voxel model — mirror of
+   * buildCharacterModel in src/katlas-characters.js.
+   * Returns [[x, y, z, "#rrggbb"], ...] sorted (y, z, x). */
+  function charModel(spec) {
+    var s = validateCharTraits(spec);
+    if (!s) return null;
+    var body = charOpt("body", s.body);
+    var skin = charOpt("skin", s.skin).color;
+    var hc = charOpt("hairColor", s.hairColor).color;
+    var face = charOpt("face", s.face);
+    var outfit = charOpt("outfit", s.outfit);
+    var aura = charOpt("aura", s.aura);
+    var B = {};
+    function put(x, y, z, c) {
+      if (x < 0 || x > 7 || z < 0 || z > 3 || y < 0 || y > 26) return;
+      B[x + "," + y + "," + z] = [x, y, z, c];
+    }
+    var legLen = body.legLen, torsoLen = body.torsoLen;
+    var hipY = legLen;
+    var torsoY0 = legLen + 1, torsoY1 = legLen + torsoLen;
+    var neckY = torsoY1 + 1;
+    var headY0 = neckY + 1, headY1 = headY0 + 3;
+    var capY = headY1, topY = headY1 + 1;
+    var tx0 = 4 - body.torsoW / 2, tx1 = 4 + body.torsoW / 2 - 1;
+    var hx0 = 4 - body.hipW / 2, hx1 = 4 + body.hipW / 2 - 1;
+    var sx0 = 4 - body.shoulderW / 2, sx1 = 4 + body.shoulderW / 2 - 1;
+    var x, y, z;
+    for (y = 0; y < legLen; y++) {
+      for (x = 2; x <= 5; x++) {
+        for (z = 0; z <= 1; z++) put(x, y, z, y === 0 ? "#17171a" : outfit.pants);
+      }
+    }
+    for (x = hx0; x <= hx1; x++) {
+      for (z = 0; z <= 2; z++) put(x, hipY, z, outfit.primary);
+    }
+    for (y = torsoY0; y <= torsoY1; y++) {
+      for (x = tx0; x <= tx1; x++) {
+        for (z = 0; z <= 2; z++) put(x, y, z, outfit.primary);
+      }
+      put(3, y, 2, outfit.accent);
+      put(4, y, 2, outfit.accent);
+    }
+    if (body.shoulderW > body.torsoW) {
+      for (x = sx0; x <= sx1; x++) {
+        for (z = 0; z <= 2; z++) put(x, torsoY1, z, outfit.primary);
+      }
+      put(3, torsoY1, 2, outfit.accent);
+      put(4, torsoY1, 2, outfit.accent);
+    }
+    var ax0 = Math.max(0, tx0 - 1), ax1 = Math.min(7, tx1 + 1);
+    for (y = hipY; y <= torsoY1; y++) {
+      for (z = 0; z <= 1; z++) {
+        var ac = y > hipY + 1 ? outfit.primary : skin;
+        put(ax0, y, z, ac);
+        put(ax1, y, z, ac);
+      }
+    }
+    for (x = 3; x <= 4; x++) {
+      for (z = 0; z <= 1; z++) put(x, neckY, z, skin);
+    }
+    for (y = headY0; y <= headY1; y++) {
+      for (x = 1; x <= 6; x++) {
+        for (z = 0; z <= 2; z++) put(x, y, z, skin);
+      }
+    }
+    put(2, headY0 + 2, 2, face.eye);
+    put(5, headY0 + 2, 2, face.eye);
+    if (face.brows) {
+      put(2, headY0 + 3, 2, hc);
+      put(5, headY0 + 3, 2, hc);
+    }
+    if (face.mouthW === 2) {
+      put(3, headY0 + 1, 2, face.mouth);
+      put(4, headY0 + 1, 2, face.mouth);
+    } else {
+      put(3, headY0 + 1, 2, face.mouth);
+    }
+    if (face.blush) {
+      put(1, headY0 + 1, 2, "#ff8fa3");
+      put(6, headY0 + 1, 2, "#ff8fa3");
+    }
+    function capFull() {
+      for (var cx = 1; cx <= 6; cx++) {
+        for (var cz = 0; cz <= 2; cz++) put(cx, capY, cz, hc);
+      }
+    }
+    switch (s.hair) {
+      case "bald": break;
+      case "buzz": capFull(); break;
+      case "fade":
+        capFull();
+        put(1, headY1, 0, hc); put(1, headY1, 1, hc); put(1, headY1, 2, hc);
+        put(6, headY1, 0, hc); put(6, headY1, 1, hc); put(6, headY1, 2, hc);
+        break;
+      case "spikes":
+        capFull();
+        put(1, topY, 1, hc); put(3, topY, 0, hc); put(5, topY, 2, hc);
+        put(6, topY, 1, hc); put(3, topY + 1, 1, hc);
+        break;
+      case "mohawk":
+        for (x = 3; x <= 4; x++) {
+          for (z = 0; z <= 2; z++) { put(x, capY, z, hc); put(x, topY, z, hc); }
+        }
+        put(3, topY + 1, 1, hc); put(4, topY + 1, 1, hc);
+        break;
+      case "waves":
+        capFull();
+        for (x = 1; x <= 6; x++) put(x, headY1, 2, hc);
+        break;
+      case "bun":
+        capFull();
+        put(3, topY, 0, hc); put(4, topY, 0, hc);
+        put(3, topY, 1, hc); put(4, topY, 1, hc);
+        break;
+      case "ponytail":
+        capFull();
+        for (y = headY0; y <= headY1; y++) put(3, y, 0, hc);
+        break;
+      case "braids":
+        capFull();
+        for (y = headY0; y <= headY1; y++) {
+          put(1, y, 2, hc); put(6, y, 2, hc);
+        }
+        break;
+      case "dreads":
+        capFull();
+        for (y = headY0 + 1; y <= headY1; y++) {
+          for (z = 0; z <= 2; z++) { put(1, y, z, hc); put(6, y, z, hc); }
+        }
+        for (y = headY0 + 2; y <= headY1; y++) {
+          for (x = 2; x <= 5; x++) put(x, y, 0, hc);
+        }
+        break;
+      case "long":
+        capFull();
+        for (y = headY0; y <= headY1; y++) {
+          for (x = 1; x <= 6; x++) put(x, y, 0, hc);
+          put(1, y, 1, hc); put(6, y, 1, hc);
+        }
+        for (y = torsoY0; y <= torsoY1; y++) {
+          for (x = 2; x <= 5; x++) put(x, y, 0, hc);
+        }
+        break;
+      case "afro":
+        capFull();
+        for (x = 0; x <= 7; x++) {
+          for (z = 0; z <= 2; z++) put(x, topY, z, hc);
+        }
+        for (x = 1; x <= 6; x++) {
+          for (z = 0; z <= 2; z++) put(x, topY + 1, z, hc);
+        }
+        for (z = 0; z <= 2; z++) { put(0, headY1, z, hc); put(7, headY1, z, hc); }
+        break;
+      default: break;
+    }
+    switch (s.accessory) {
+      case "none": break;
+      case "chain":
+        put(tx0, torsoY1, 2, "#f4c542"); put(tx1, torsoY1, 2, "#f4c542");
+        put(3, torsoY1 - 1, 2, "#f4c542"); put(4, torsoY1 - 1, 2, "#f4c542");
+        break;
+      case "headphones":
+        put(0, headY0 + 1, 1, "#e10618"); put(0, headY0 + 2, 1, "#e10618");
+        put(7, headY0 + 1, 1, "#e10618"); put(7, headY0 + 2, 1, "#e10618");
+        for (x = 1; x <= 6; x++) put(x, topY, 1, "#232733");
+        break;
+      case "crown":
+        for (x = 1; x <= 6; x++) { put(x, topY, 0, "#f4c542"); put(x, topY, 2, "#f4c542"); }
+        put(1, topY, 1, "#f4c542"); put(6, topY, 1, "#f4c542");
+        put(1, topY + 1, 0, "#f4c542"); put(6, topY + 1, 0, "#f4c542");
+        put(1, topY + 1, 2, "#f4c542"); put(6, topY + 1, 2, "#f4c542");
+        break;
+      case "cap":
+        for (x = 1; x <= 6; x++) {
+          for (z = 0; z <= 2; z++) put(x, capY, z, "#e10618");
+          put(x, headY1, 2, "#e10618");
+        }
+        break;
+      case "shades":
+        for (x = 1; x <= 6; x++) put(x, headY0 + 2, 2, "#101014");
+        break;
+      case "mic":
+        put(ax1, hipY + 1, 2, "#17171a");
+        put(ax1, hipY + 2, 2, "#d8d8dc");
+        break;
+      case "sword":
+        put(ax1, hipY + 1, 2, "#f4c542");
+        put(ax1, hipY + 2, 2, "#d8d8dc");
+        put(ax1, hipY + 3, 2, "#d8d8dc");
+        put(ax1, hipY + 4, 2, "#d8d8dc");
+        put(ax1, hipY + 5, 2, "#d8d8dc");
+        break;
+      case "shield":
+        for (y = torsoY0; y <= torsoY1 - 1; y++) put(ax0, y, 2, "#8d8d93");
+        put(ax0, torsoY0 + 1, 2, outfit.accent);
+        break;
+      case "halo":
+        for (x = 2; x <= 5; x++) { put(x, topY + 1, 0, "#ffd94a"); put(x, topY + 1, 2, "#ffd94a"); }
+        put(2, topY + 1, 1, "#ffd94a"); put(5, topY + 1, 1, "#ffd94a");
+        break;
+      case "earrings":
+        put(1, headY0 + 1, 2, "#f4c542");
+        put(6, headY0 + 1, 2, "#f4c542");
+        break;
+      case "bandana":
+        for (x = 1; x <= 6; x++) {
+          put(x, headY1, 2, "#27408b");
+          put(x, headY1, 0, "#27408b");
+        }
+        put(1, headY1, 1, "#27408b"); put(6, headY1, 1, "#27408b");
+        break;
+      default: break;
+    }
+    if (aura && aura.color) {
+      if (aura.ring === "feet" || aura.ring === "posts") {
+        for (x = 0; x <= 7; x++) {
+          for (z = 0; z <= 2; z++) {
+            if (x === 0 || x === 7 || z === 2) put(x, 0, z, aura.color);
+          }
+        }
+        if (aura.ring === "posts") {
+          for (y = 1; y <= 2; y++) {
+            put(0, y, 0, aura.color); put(7, y, 0, aura.color);
+            put(0, y, 2, aura.color); put(7, y, 2, aura.color);
+          }
+        }
+      } else if (aura.ring === "top") {
+        for (x = 2; x <= 5; x++) {
+          put(x, topY + 1, 0, aura.color); put(x, topY + 1, 2, aura.color);
+        }
+        put(2, topY + 1, 1, aura.color); put(5, topY + 1, 1, aura.color);
+      }
+    }
+    return Object.keys(B).map(function (k) { return B[k]; })
+      .sort(function (a, b) {
+        return (a[1] - b[1]) || (a[2] - b[2]) || (a[0] - b[0]);
+      });
+  }
+  function charModelHash(spec) {
+    var model = charModel(spec);
+    if (!model) return null;
+    var text = JSON.stringify(model);
+    var h = 2166136261;
+    for (var i = 0; i < text.length; i++) {
+      h ^= text.charCodeAt(i);
+      h = Math.imul(h, 16777619);
+    }
+    return ("0000000" + (h >>> 0).toString(16)).slice(-8);
+  }
+  /* 2D isometric portrait of a character model — the
+   * no-WebGL fallback render (never a blank card). Draws into
+   * any 2D canvas; local projection state, does not touch the
+   * plot viewer's globals. */
+  function drawCharPortrait(cv, spec) {
+    var ctx = cv && cv.getContext && cv.getContext("2d");
+    if (!ctx) return false;
+    var model = charModel(spec);
+    var W = cv.width || 144, H = cv.height || 180;
+    ctx.fillStyle = "#0a0a0c";
+    ctx.fillRect(0, 0, W, H);
+    if (!model) return false;
+    var az = 0.72, cos = Math.cos(az), sin = Math.sin(az);
+    var maxY = 0;
+    model.forEach(function (b) { if (b[1] > maxY) maxY = b[1]; });
+    var scale = Math.min(W / 11, H / (maxY + 3.4));
+    var ox = W / 2, oy = H * 0.94;
+    function iso(x, y, z) {
+      var rx = (x - 3.5) * cos - (z - 1) * sin;
+      var rz = (x - 3.5) * sin + (z - 1) * cos;
+      return [ox + rx * scale, oy + rz * scale * 0.5 - y * scale];
+    }
+    function cube(b) {
+      var x = b[0], y = b[1], z = b[2], col = b[3];
+      var t = iso(x, y + 1, z), tr = iso(x + 1, y + 1, z),
+        bt = iso(x + 1, y, z + 1), tl = iso(x, y + 1, z + 1);
+      ctx.fillStyle = shade(col, 1.15);
+      ctx.beginPath(); ctx.moveTo(t[0], t[1]); ctx.lineTo(tr[0], tr[1]);
+      ctx.lineTo(bt[0], bt[1]); ctx.lineTo(tl[0], tl[1]);
+      ctx.closePath(); ctx.fill();
+      ctx.fillStyle = shade(col, 0.75);
+      ctx.beginPath(); ctx.moveTo(tl[0], tl[1]); ctx.lineTo(bt[0], bt[1]);
+      ctx.lineTo(bt[0], bt[1] + scale); ctx.lineTo(tl[0], tl[1] + scale);
+      ctx.closePath(); ctx.fill();
+      ctx.fillStyle = shade(col, 0.55);
+      ctx.beginPath(); ctx.moveTo(tr[0], tr[1]); ctx.lineTo(bt[0], bt[1]);
+      ctx.lineTo(bt[0], bt[1] + scale); ctx.lineTo(tr[0], tr[1] + scale);
+      ctx.closePath(); ctx.fill();
+    }
+    var sorted = model.slice().sort(function (a, b) {
+      return (a[0] + a[2] + a[1] * 0.01) - (b[0] + b[2] + b[1] * 0.01);
+    });
+    sorted.forEach(cube);
+    return true;
+  }
+
   function $(id) { return document.getElementById(id); }
   function gw() {
     try {
@@ -179,6 +604,26 @@
         : "District " + dx + ", " + dy };
   }
 
+  /* The 12 game-wave characters (Dec 26 game wave) — the
+   * first collectible set. These are game-wave inscriptions,
+   * NOT generator claims: they carry no trait spec and are
+   * never presented as generator output. Numbers are the real
+   * inscription numbers from the wave report. */
+  var GW_CHARS = [
+    { name: "THE GATEKEEPER", role: "Boss · Payola Boss", number: 559 },
+    { name: "MAJOR LABEL GOLEM", role: "Boss · Contract Colossus", number: 565 },
+    { name: "KOBALT", role: "Hero · Lyric Blade", number: 566 },
+    { name: "ALGO-RHYTHM", role: "Boss · Stream Reaper", number: 569 },
+    { name: "VYNIL VIXEN", role: "Hero · Scratch Rogue", number: 574 },
+    { name: "BASSLINE BRUNO", role: "Hero · Sub Tank", number: 578 },
+    { name: "SAMPLE SAGE", role: "Support · Loop Oracle", number: 581 },
+    { name: "NEEDLE NYMPH", role: "Support · Vinyl Sprite", number: 587 },
+    { name: "TEMPO TESS", role: "Hero · Rhythm Healer", number: 589 },
+    { name: "ECHO ENGINEER", role: "Support · Mix Medic", number: 591 },
+    { name: "STATIC JACK", role: "Rival · Noise Pirate", number: 593 },
+    { name: "FEEDBACK FREYA", role: "Rival · Amp Witch", number: 594 }
+  ];
+
   /* ---- inscription parsing (exact mirror of src/katlas.js) ---- */
   function ctBase(ct) {
     if (typeof ct !== "string") return null;
@@ -235,17 +680,31 @@
       if (data === null) return null;
       return { op: "build", plot: j.plot, v: j.v, data: data };
     }
+    if (j.op === "character") {
+      for (i = 0; i < keys.length; i++) {
+        k = keys[i];
+        if (k !== "p" && k !== "op" && k !== "traits") return null;
+      }
+      var traits = validateCharTraits(j.traits);
+      if (traits === null) return null;
+      return { op: "character", traits: traits };
+    }
     return null;
   }
 
   /* ---- local index ---- */
-  var CACHE_KEY = "katlas_parse_v1";
+  /* v2 (2026-12-26 characters): v1 cached character
+   * inscriptions as "not KATLAS" (the parser predates the
+   * character op), so the key bumps to drop those nulls. */
+  var CACHE_KEY = "katlas_parse_v2";
   var idx = {
     ready: false, stale: false, error: null, scanning: false,
     height: null, registry: new Map(), scanned: 0, total: 0,
     claimedCount: 0, buildCount: 0, updatedAt: 0,
     pending: new Map(), pendingBuildCount: 0, rejectedCount: 0,
     contentFailed: 0,
+    characters: new Map(), charPending: new Map(),
+    charByOwner: new Map(), charCount: 0, byNumber: new Map(),
     listings: new Map(), trades: [], buildData: new Map()
   };
   var parseCache = null; /* id -> [sha256, opCache-or-null] */
@@ -272,11 +731,33 @@
   function opToCache(op) {
     if (!op) return null;
     if (op.op === "claim") return { o: "c", p: op.plot };
+    if (op.op === "character") {
+      var t = [], ok = true;
+      CHAR_LAYERS.forEach(function (layer) {
+        var idx2 = -1;
+        layer.options.forEach(function (o, i) {
+          if (o.id === op.traits[layer.key]) idx2 = i;
+        });
+        if (idx2 < 0) ok = false;
+        t.push(idx2);
+      });
+      return ok ? { o: "h", t: t } : null;
+    }
     return { o: "b", p: op.plot, v: op.v, c: op.data ? op.data.length : 0 };
   }
   function opFromCache(c, inscId) {
     if (!c) return null;
     if (c.o === "c") return { op: "claim", plot: c.p };
+    if (c.o === "h" && Array.isArray(c.t)
+        && c.t.length === CHAR_LAYERS.length) {
+      var traits = {}, ok2 = true;
+      CHAR_LAYERS.forEach(function (layer, i) {
+        var o = layer.options[c.t[i]];
+        if (!o) ok2 = false; else traits[layer.key] = o.id;
+      });
+      var spec = ok2 ? validateCharTraits(traits) : null;
+      return spec ? { op: "character", traits: spec } : null;
+    }
     // Build data is not cached (size); it is refetched on
     // demand by buildDataFor(). The registry only needs the
     // envelope + block count until then.
@@ -314,6 +795,7 @@
       var op = opsById[insc.id];
       if (!op) return;
       var confirmed = Number.isInteger(insc.height) && insc.height > 0;
+      if (op.op === "character") return; /* buildCharRegistry handles it */
       if (op.op === "build") {
         if (!confirmed) { pendingBuilds.push({ inscription: insc, build: op }); return; }
         parked.push({ inscription: insc, build: op });
@@ -358,6 +840,86 @@
   function liveOwnerOf(insc) {
     if (!insc || insc.unbound || insc.burned || insc.lostToFee) return null;
     return insc.owner || null;
+  }
+  /* Character registry — mirror of
+   * buildKatlasCharacterRegistry (src/katlas.js): number
+   * order; a character counts only when its claim inscription
+   * is CONFIRMED and the trait spec validates; first confirmed
+   * claim wins the exact combination, later confirmed claims
+   * are duplicates; unconfirmed claims are PENDING. Returns a
+   * Map specKey -> {spec, key, canonical:{inscription,
+   * traits}, duplicates:[...]} carrying .pending (specKey ->
+   * list) and .byOwner (address -> first canonical entry). */
+  function buildCharRegistry(records, opsById) {
+    var sorted = records.slice().sort(function (a, b) {
+      var na = a.number, nb = b.number;
+      if (na !== null && nb !== null && na !== nb) return na - nb;
+      if (na !== null && nb === null) return -1;
+      if (na === null && nb !== null) return 1;
+      return ((a.height || 0) - (b.height || 0))
+        || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
+    });
+    var chars = new Map(), pending = new Map();
+    sorted.forEach(function (insc) {
+      var op = opsById[insc.id];
+      if (!op || op.op !== "character") return;
+      var key = charSpecKey(op.traits);
+      if (key === null) return;
+      var confirmed = Number.isInteger(insc.height) && insc.height > 0;
+      if (!confirmed) {
+        if (!pending.has(key)) pending.set(key, []);
+        pending.get(key).push({ inscription: insc, traits: op.traits });
+        return;
+      }
+      var entry = chars.get(key);
+      if (!entry) {
+        chars.set(key, { spec: op.traits, key: key,
+          canonical: { inscription: insc, traits: op.traits },
+          duplicates: [] });
+      } else {
+        entry.duplicates.push({ inscription: insc, traits: op.traits });
+      }
+    });
+    var byOwner = new Map();
+    chars.forEach(function (entry) {
+      var owner = liveOwnerOf(entry.canonical.inscription);
+      if (owner && !byOwner.has(owner)) byOwner.set(owner, entry);
+    });
+    chars.pending = pending;
+    chars.byOwner = byOwner;
+    return chars;
+  }
+  /* One spec's claim status against the local index:
+   * claimed (with owner + claim inscription) | pending |
+   * available. Mirrors katlasCharacterView. */
+  function charSpecStatus(spec) {
+    var traits = validateCharTraits(spec);
+    if (!traits) return null;
+    var key = charSpecKey(traits);
+    var entry = idx.characters.get(key);
+    if (entry) {
+      return { status: "claimed", key: key, spec: traits, entry: entry,
+        owner: liveOwnerOf(entry.canonical.inscription),
+        inscriptionId: entry.canonical.inscription.id,
+        number: entry.canonical.inscription.number,
+        height: entry.canonical.inscription.height || null,
+        duplicateCount: entry.duplicates.length };
+    }
+    var pend = idx.charPending ? (idx.charPending.get(key) || []) : [];
+    if (pend.length) {
+      return { status: "pending", key: key, spec: traits, entry: null,
+        owner: null, inscriptionId: pend[0].inscription.id,
+        number: pend[0].inscription.number, height: null,
+        duplicateCount: 0, pendingCount: pend.length };
+    }
+    return { status: "available", key: key, spec: traits, entry: null,
+      owner: null, inscriptionId: null, number: null, height: null,
+      duplicateCount: 0 };
+  }
+  function pendingCharTotal() {
+    var n = 0;
+    idx.charPending.forEach(function (list) { n += list.length; });
+    return n;
   }
   function plotView(n) {
     if (!Number.isInteger(n) || n < 0 || n >= CAP) return null;
@@ -527,6 +1089,14 @@
         await Promise.all(workers);
         saveParseCache();
         idx.registry = buildRegistry(records, opsById);
+        idx.characters = buildCharRegistry(records, opsById);
+        idx.charPending = idx.characters.pending || new Map();
+        idx.charByOwner = idx.characters.byOwner || new Map();
+        idx.charCount = idx.characters.size;
+        idx.byNumber = new Map();
+        records.forEach(function (rec) {
+          if (Number.isInteger(rec.number)) idx.byNumber.set(rec.number, rec);
+        });
         idx.pending = idx.registry.pendingClaims || new Map();
         idx.pendingBuildCount = (idx.registry.pendingBuilds || []).length;
         idx.rejectedCount = (idx.registry.rejectedClaims || []).length;
@@ -548,6 +1118,7 @@
       renderStatus();
       drawMap();
       if (selected) renderPlotPanel();
+      renderCharStatus();
       renderBrowse(); renderDistricts(); renderActivity();
       return idx;
     })();
@@ -608,6 +1179,9 @@
         + " · unlocked " + unlockedCountAt(idx.height).toLocaleString()
         + " / 100,000,000 plots · claimed " + idx.claimedCount.toLocaleString()
         + " · builds " + idx.buildCount
+        + " · characters " + (idx.charCount || 0).toLocaleString()
+        + (pendingCharTotal() ? " · " + pendingCharTotal()
+          + " character claims pending confirmation" : "")
         + (pendingTotal() ? " · " + pendingTotal() + " claims pending confirmation" : "")
         + (idx.rejectedCount ? " · " + idx.rejectedCount
           + " invalid claims rejected (plot locked at claim height)" : "")
@@ -864,6 +1438,35 @@
     panel.appendChild(el("div", null,
       s.build ? "Build: v" + s.build.version + " · " + s.build.blocks + " blocks"
         : "Build: none yet"));
+    /* Owner's claimed character (city avatar) as a portrait. */
+    if (s.owner) {
+      var ownerChar = idx.charByOwner.get(s.owner);
+      if (ownerChar) {
+        var ocLine = el("div", "ka-row");
+        var ocCv = document.createElement("canvas");
+        ocCv.width = 72; ocCv.height = 90;
+        ocCv.style.cssText = "border:1px solid var(--line,#333);border-radius:8px;flex:none";
+        drawCharPortrait(ocCv, ownerChar.spec);
+        ocLine.appendChild(ocCv);
+        var ocTxt = el("div", null, "Owner's character (city avatar): "
+          + charSummary(ownerChar.spec)
+          + " · claim inscription #" + ownerChar.canonical.inscription.number
+          + (me && s.owner === me ? " — yours" : ""));
+        ocLine.appendChild(ocTxt);
+        var ocBtn = document.createElement("button");
+        ocBtn.type = "button"; ocBtn.className = "btn";
+        ocBtn.textContent = "Load in generator";
+        (function (specCopy) {
+          ocBtn.addEventListener("click", function () {
+            charLoadSpec(specCopy);
+            var sec = $("ka-char-sec");
+            if (sec && sec.scrollIntoView) sec.scrollIntoView();
+          });
+        })(ownerChar.spec);
+        ocLine.appendChild(ocBtn);
+        panel.appendChild(ocLine);
+      }
+    }
     var listing = listingFor(s);
     if (listing) {
       panel.appendChild(el("div", null,
@@ -1044,6 +1647,418 @@
           }
         });
     });
+  }
+
+  /* ---- voxel character generator (DeWayn 2026-12-26) ----
+   * Generate = free unlimited local rerolls with a live 3D
+   * preview (rotate/zoom); manual mode = pick every layer.
+   * Claim = FORGE inscribe of the trait envelope; fee is the
+   * inscription size fee (0.05 KAT/KB) + network ONLY — no
+   * protocol fee (DeWayn set none). Uniqueness comes from the
+   * local index: confirmed spec = TAKEN, mempool spec =
+   * PENDING, first confirmed claim wins the combination. */
+  var gen = { spec: null, claiming: false };
+  function charRandomSpec() {
+    function rnd() {
+      var spec = {};
+      CHAR_LAYERS.forEach(function (layer) {
+        spec[layer.key] = layer.options[Math.floor(Math.random()
+          * layer.options.length)].id;
+      });
+      return spec;
+    }
+    for (var i = 0; i < 500; i++) {
+      var spec = rnd();
+      var st = charSpecStatus(spec);
+      if (!st || st.status === "available") return spec;
+    }
+    return rnd();
+  }
+  function charLoadSpec(spec) {
+    var s = validateCharTraits(spec);
+    if (!s) return false;
+    gen.spec = s;
+    var pickers = $("ka-char-pickers");
+    if (pickers && pickers.querySelectorAll) {
+      var sels = pickers.querySelectorAll("select[data-char-layer]");
+      for (var i = 0; i < sels.length; i++) {
+        var k = sels[i].getAttribute("data-char-layer");
+        if (k && s[k]) sels[i].value = s[k];
+      }
+    }
+    renderCharPanel();
+    return true;
+  }
+  function renderCharPickers() {
+    var wrap = $("ka-char-pickers");
+    if (!wrap || (wrap.children && wrap.children.length)) return;
+    CHAR_LAYERS.forEach(function (layer) {
+      var lab = el("label", "ka-char-lab");
+      lab.appendChild(document.createTextNode(layer.name));
+      var sel = document.createElement("select");
+      sel.setAttribute("data-char-layer", layer.key);
+      layer.options.forEach(function (o) {
+        var opt = document.createElement("option");
+        opt.value = o.id; opt.textContent = o.name;
+        sel.appendChild(opt);
+      });
+      sel.addEventListener("change", function () {
+        if (!gen.spec) gen.spec = charRandomSpec();
+        var next = {};
+        CHAR_LAYERS.forEach(function (l2) { next[l2.key] = gen.spec[l2.key]; });
+        next[layer.key] = sel.value;
+        charLoadSpec(next);
+      });
+      lab.appendChild(sel);
+      wrap.appendChild(lab);
+    });
+  }
+  function renderCharPanel() {
+    var combos = $("ka-char-combos");
+    if (combos) {
+      combos.textContent = CHAR_COMBINATIONS.toLocaleString()
+        + " possible characters · " + CHAR_LAYERS.length + " trait layers"
+        + " · Generate is free, forever · claiming costs inscription + network only";
+    }
+    if (!gen.spec) return;
+    renderCharPickers();
+    var sum = $("ka-char-summary");
+    if (sum) {
+      sum.textContent = charSummary(gen.spec)
+        + " · voxel model #" + charModelHash(gen.spec);
+    }
+    var st = charSpecStatus(gen.spec);
+    var statusEl = $("ka-char-status");
+    if (statusEl) {
+      if (!idx.ready) {
+        statusEl.textContent = "Index not loaded yet — claim availability is unknown until the scan finishes. Generate and preview are free either way.";
+      } else if (st && st.status === "claimed") {
+        statusEl.textContent = "TAKEN — this exact combination is already claimed: inscription #"
+          + st.number + " · " + st.inscriptionId + " · held by "
+          + (st.owner || "unknown")
+          + ". Generate another or change a trait — first confirmed claim wins.";
+      } else if (st && st.status === "pending") {
+        statusEl.textContent = "PENDING — a claim for this exact combination is in the mempool (inscription "
+          + st.inscriptionId + "), unconfirmed. First confirmed claim wins — wait for it or pick another combination.";
+      } else {
+        statusEl.textContent = "Available — not claimed yet. First confirmed claim wins this exact combination.";
+      }
+    }
+    var claimBtn = $("ka-char-claim");
+    if (claimBtn) {
+      var blocked = !idx.ready || gen.claiming
+        || (st && st.status !== "available");
+      claimBtn.disabled = !!blocked;
+      claimBtn.textContent = gen.claiming ? "Claim working…"
+        : (st && st.status === "claimed") ? "Taken — already claimed"
+        : (st && st.status === "pending") ? "Pending — claim in mempool"
+        : "Claim this character";
+    }
+    var portrait = $("ka-char-portrait");
+    if (portrait) drawCharPortrait(portrait, gen.spec);
+    charGlSetModel(gen.spec);
+  }
+  function renderCharStatus() { renderCharPanel(); }
+  function waitForCharacterIndexed(key, tries) {
+    void key;
+    var st = gen.spec ? charSpecStatus(gen.spec) : null;
+    if (st && st.status === "claimed") {
+      renderCharPanel(); renderBrowse();
+      out("Character CLAIMED in the local index — inscription "
+        + st.inscriptionId + " (#" + st.number + ") · owner " + st.owner
+        + ". It stands as your avatar in the city.");
+      return Promise.resolve(st);
+    }
+    if (tries <= 0) {
+      out("Reveal confirmed; the local index has not picked the character up yet — press Refresh in a few seconds. Nothing to re-sign.");
+      return Promise.resolve(st);
+    }
+    return new Promise(function (res) { setTimeout(res, 15000); })
+      .then(function () { return scanIndex(); })
+      .then(function () { return waitForCharacterIndexed(key, tries - 1); });
+  }
+  function claimCharacter() {
+    if (forgeRecovery()) { retryRevealOnly("character claim"); return; }
+    if (busy || gen.claiming) {
+      out("A FORGE flow is already working — wait for the wallet prompt. Nothing new sent.");
+      return;
+    }
+    if (!gen.spec) { out("Generate a character first. Nothing claimed."); return; }
+    var a = account();
+    if (!a || !/^tkat1p[ac-hj-np-z02-9]{58}$/.test(a)) {
+      out("WALLET NOT CONNECTED — connect/unlock a tkat1p testnet wallet, then press Claim again. Nothing sent.");
+      try { if (window.__katWallet && window.__katWallet.openModal) window.__katWallet.openModal(); } catch (e) { /* noop */ }
+      return;
+    }
+    if (!window.__katForge || !window.__katForge.prepare
+        || !window.__katForge.signAndBroadcast) {
+      out("FORGE signing unavailable in this build — nothing claimed.");
+      return;
+    }
+    var spec = gen.spec;
+    out("Re-checking this character — fresh inscription scan before signing…");
+    scanIndex().then(function () {
+      var st = charSpecStatus(spec);
+      if (!st || st.status !== "available") {
+        out("Claim stopped — this exact combination is "
+          + (st ? st.status.toUpperCase() : "UNKNOWN")
+          + " on fresh local index check"
+          + (st && st.status === "claimed" ? " · claim inscription "
+            + st.inscriptionId + " · owner " + (st.owner || "unknown") : "")
+          + (st && st.status === "pending" ? " · pending inscription "
+            + st.inscriptionId : "")
+          + ". Nothing signed. Uniqueness is never invented.");
+        renderCharPanel();
+        return;
+      }
+      var payload = JSON.stringify({ p: "katlas", op: "character", traits: spec });
+      var bytes = new TextEncoder().encode(payload).length;
+      var sizeKat = (bytes * 0.00005).toFixed(5);
+      if (!window.confirm("Claim this KATLAS character on KAT TESTNET?\n"
+        + charSummary(spec) + "\n"
+        + "Protocol fee: NONE — character claims carry no protocol fee.\n"
+        + "Inscription size fee: ~" + sizeKat + " KAT (0.05 KAT/KB, "
+        + bytes + " bytes)\n"
+        + "Plus network fee. First confirmed claim wins this exact combination. Testnet, no value.\n"
+        + "Wallet prompt 1 of 2 approves the commit; prompt 2 of 2 signs the reveal.")) {
+        out("Character claim cancelled — nothing signed or broadcast.");
+        return;
+      }
+      gen.claiming = true; renderCharPanel();
+      forgeRun({ p: "katlas", op: "character", traits: spec }, 0,
+        "Claim KATLAS character",
+        "Character claimed — re-indexing so the generator, the city and your wallet show it.")
+        .then(function (st2) {
+          gen.claiming = false; renderCharPanel();
+          if (st2 && st2.stage === "INSCRIBED_CONFIRMED") {
+            return waitForCharacterIndexed(charSpecKey(spec), 10);
+          }
+        });
+    });
+  }
+  function charAvatarFor(address) {
+    if (!address) return null;
+    var entry = idx.charByOwner.get(address);
+    if (!entry) return null;
+    var mine = ownerPlotsList(address);
+    return { spec: entry.spec, entry: entry,
+      plot: mine.length ? mine[0].plot : null,
+      atSpawn: !mine.length };
+  }
+  function openCharacterById(id) {
+    var found = null;
+    idx.characters.forEach(function (e) {
+      if (e.canonical.inscription.id === id) found = e.spec;
+    });
+    if (!found) {
+      idx.charPending.forEach(function (list) {
+        list.forEach(function (p) {
+          if (p.inscription.id === id) found = p.traits;
+        });
+      });
+    }
+    var sec = $("ka-char-sec");
+    if (sec && sec.scrollIntoView) sec.scrollIntoView();
+    if (found) {
+      charLoadSpec(found);
+      out("Character " + id + " loaded in the generator — "
+        + charSummary(found) + ".");
+    } else if (idx.ready) {
+      out("Character inscription " + id
+        + " is not in the local index — it may still be confirming. Generate below is free.");
+    }
+  }
+
+  /* Live 3D preview: the same instanced WebGL2 tech as the
+   * city viewer (shared shaders / geometry / texture helpers),
+   * one instanced draw for the whole character. Drag rotates,
+   * wheel zooms, idle auto-rotate. Adaptive pixel ratio +
+   * honest FPS readout; without WebGL2 the 2D portrait canvas
+   * stays as the preview (never blank). */
+  var CHAR_PR_STEPS = [2, 1.5, 1.25, 1];
+  var charGl = { gl: null, prog: null, vao: null, instBuf: null,
+    tex: null, count: 0, yaw: 0.55, pitch: -0.14, dist: 15,
+    dragging: false, px: 0, py: 0, started: false,
+    frames: 0, fpsTs: 0, fps: 0, prLevel: 0, modelKey: null };
+  function charGlInit() {
+    var cv = $("ka-char-view");
+    if (!cv || !cv.getContext) return false;
+    if (charGl.gl) return true;
+    var gl = null;
+    try { gl = cv.getContext("webgl2", { antialias: true }); }
+    catch (e) { gl = null; }
+    if (!gl || !gl.createShader || !gl.createBuffer || !gl.createProgram) {
+      var fb = $("ka-char-nogl");
+      if (fb) fb.hidden = false;
+      cv.hidden = true;
+      return false;
+    }
+    var prog = cityProgram(gl, CITY_VS, CITY_FS);
+    /* Plain near-white texture: the city texture is a building
+     * facade (window grid) — a character must render in its
+     * true trait colours, so the preview uses a flat texture
+     * with the same shader. */
+    var tex = null;
+    try {
+      var tc = document.createElement("canvas");
+      tc.width = 4; tc.height = 4;
+      var tctx = tc.getContext && tc.getContext("2d");
+      if (tctx) {
+        tctx.fillStyle = "#f2f2f2"; tctx.fillRect(0, 0, 4, 4);
+        tex = gl.createTexture();
+        gl.bindTexture(gl.TEXTURE_2D, tex);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA,
+          gl.UNSIGNED_BYTE, tc);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+      }
+    } catch (e) { tex = null; }
+    if (!prog || !tex) {
+      var fb2 = $("ka-char-nogl");
+      if (fb2) fb2.hidden = false;
+      cv.hidden = true;
+      return false;
+    }
+    function attr(name, size, stride, off, divisor) {
+      var loc = gl.getAttribLocation(prog, name);
+      if (loc < 0) return;
+      gl.enableVertexAttribArray(loc);
+      gl.vertexAttribPointer(loc, size, gl.FLOAT, false, stride, off);
+      if (divisor) gl.vertexAttribDivisor(loc, 1);
+    }
+    var vao = gl.createVertexArray();
+    gl.bindVertexArray(vao);
+    var geo = cityBoxGeometry();
+    var gb = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, gb);
+    gl.bufferData(gl.ARRAY_BUFFER, geo.verts, gl.STATIC_DRAW);
+    var ib = gl.createBuffer();
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib);
+    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, geo.idxs, gl.STATIC_DRAW);
+    attr("pos", 3, 32, 0, 0);
+    attr("nor", 3, 32, 12, 0);
+    attr("uv", 2, 32, 24, 0);
+    var instBuf = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, instBuf);
+    attr("ipos", 3, 36, 0, 1);
+    attr("iscale", 3, 36, 12, 1);
+    attr("itint", 3, 36, 24, 1);
+    gl.bindVertexArray(null);
+    gl.useProgram(prog);
+    gl.uniform3f(gl.getUniformLocation(prog, "sunDir"), -0.55, 0.62, -0.45);
+    gl.uniform3f(gl.getUniformLocation(prog, "fogColor"), 0.10, 0.08, 0.16);
+    gl.uniform1f(gl.getUniformLocation(prog, "fogDensity"), 0.0);
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, tex);
+    gl.uniform1i(gl.getUniformLocation(prog, "tex"), 0);
+    gl.enable(gl.DEPTH_TEST);
+    charGl.gl = gl; charGl.prog = prog; charGl.vao = vao;
+    charGl.instBuf = instBuf; charGl.tex = tex;
+    cv.addEventListener("pointerdown", function (e) {
+      charGl.dragging = true; charGl.px = e.clientX; charGl.py = e.clientY;
+      if (cv.setPointerCapture) {
+        try { cv.setPointerCapture(e.pointerId); } catch (err) { /* noop */ }
+      }
+    });
+    cv.addEventListener("pointermove", function (e) {
+      if (!charGl.dragging) return;
+      charGl.yaw += (e.clientX - charGl.px) * 0.01;
+      charGl.pitch = Math.max(-0.9, Math.min(0.6,
+        charGl.pitch + (e.clientY - charGl.py) * 0.008));
+      charGl.px = e.clientX; charGl.py = e.clientY;
+    });
+    ["pointerup", "pointercancel"].forEach(function (t) {
+      cv.addEventListener(t, function () { charGl.dragging = false; });
+    });
+    cv.addEventListener("wheel", function (e) {
+      e.preventDefault();
+      charGl.dist = Math.max(9, Math.min(30, charGl.dist + e.deltaY * 0.02));
+    }, { passive: false });
+    return true;
+  }
+  function charGlSetModel(spec) {
+    if (!spec) return;
+    var key = charSpecKey(spec);
+    if (!charGlInit()) return;
+    if (key !== charGl.modelKey) {
+      var model = charModel(spec) || [];
+      var list = [];
+      /* ground stage */
+      list.push(0, -0.62, 0, 5.4, 0.24, 3.4, 0.16, 0.15, 0.22);
+      model.forEach(function (b) {
+        var t = hexRgb(b[3]);
+        list.push((b[0] - 3.5) * 0.55, b[1] * 0.55, (b[2] - 1) * 0.55,
+          0.55, 0.55, 0.55, t[0], t[1], t[2]);
+      });
+      var gl = charGl.gl;
+      gl.bindBuffer(gl.ARRAY_BUFFER, charGl.instBuf);
+      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(list), gl.DYNAMIC_DRAW);
+      charGl.count = list.length / 9;
+      charGl.modelKey = key;
+    }
+    if (!charGl.started) {
+      charGl.started = true;
+      charGl.fpsTs = 0;
+      requestAnimationFrame(charGlFrame);
+    }
+  }
+  function charGlFrame(ts) {
+    charGl.raf = requestAnimationFrame(charGlFrame);
+    var gl = charGl.gl, cv = $("ka-char-view");
+    if (!gl || !cv) return;
+    var panel = $("panel-katlas");
+    if (panel && panel.hidden) return;
+    charGl.frames++;
+    if (ts - charGl.fpsTs >= 500) {
+      charGl.fps = Math.round(charGl.frames * 1000
+        / Math.max(1, ts - charGl.fpsTs));
+      charGl.frames = 0; charGl.fpsTs = ts;
+      var fe = $("ka-char-fps");
+      if (fe) {
+        fe.textContent = "FPS " + charGl.fps + " · " + charGl.count
+          + " blocks · drag to rotate, scroll to zoom";
+      }
+      if (charGl.fps > 0 && charGl.fps < 45
+          && charGl.prLevel < CHAR_PR_STEPS.length - 1) charGl.prLevel++;
+    }
+    if (!charGl.dragging) charGl.yaw += 0.004;
+    var w = cv.clientWidth || 300;
+    var h = Math.round(w * 0.82);
+    var pr = Math.min(window.devicePixelRatio || 1,
+      CHAR_PR_STEPS[charGl.prLevel]);
+    var bw = Math.max(2, Math.round(w * pr)), bh = Math.max(2, Math.round(h * pr));
+    if (cv.width !== bw || cv.height !== bh) { cv.width = bw; cv.height = bh; }
+    gl.viewport(0, 0, cv.width, cv.height);
+    gl.clearColor(0.05, 0.04, 0.09, 1);
+    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    var cp = Math.cos(charGl.pitch), sp = Math.sin(charGl.pitch);
+    var fx = Math.sin(charGl.yaw) * cp, fy = sp, fz = -Math.cos(charGl.yaw) * cp;
+    var target = { x: 0, y: 5.2, z: 0 };
+    var cam = { x: target.x - fx * charGl.dist,
+      y: target.y - fy * charGl.dist, z: target.z - fz * charGl.dist,
+      yaw: charGl.yaw, pitch: charGl.pitch };
+    var viewM = cityMatView(new Float32Array(16), cam);
+    var projM = cityMatPerspective(new Float32Array(16),
+      0.9, cv.width / Math.max(1, cv.height), 0.1, 200);
+    gl.useProgram(charGl.prog);
+    gl.uniformMatrix4fv(gl.getUniformLocation(charGl.prog, "view"), false, viewM);
+    gl.uniformMatrix4fv(gl.getUniformLocation(charGl.prog, "proj"), false, projM);
+    gl.bindVertexArray(charGl.vao);
+    gl.drawElementsInstanced(gl.TRIANGLES, 36, gl.UNSIGNED_SHORT, 0, charGl.count);
+  }
+  function wireCharacters() {
+    renderCharPickers();
+    if (!gen.spec) gen.spec = charRandomSpec();
+    var g = $("ka-char-gen");
+    if (g) g.addEventListener("click", function () {
+      gen.spec = charRandomSpec();
+      charLoadSpec(gen.spec);
+      out("Generated a new character — free reroll, nothing on chain. "
+        + "Claim it only if you want this exact combination.");
+    });
+    var c = $("ka-char-claim");
+    if (c) c.addEventListener("click", claimCharacter);
+    renderCharPanel();
   }
 
   /* ---- voxel viewer (2D canvas isometric, no WebGL needed) ---- */
@@ -1444,6 +2459,26 @@
         }
       }
       await new Promise(function (r) { setTimeout(r, 0); });
+    }
+    /* The connected wallet's claimed character stands as
+     * their avatar on their first owned plot — or at spawn
+     * (the genesis centre) when they own no plot. */
+    city.avatar = null;
+    var av = charAvatarFor(account());
+    if (av) {
+      var avPlot = av.plot !== null && av.plot !== undefined
+        ? av.plot : plotNumber(city.center.x, city.center.y);
+      var ac = coordsOf(avPlot);
+      var awx = ac.x * CITY_WORLD, awz = ac.y * CITY_WORLD;
+      var avModel = charModel(av.spec) || [];
+      avModel.forEach(function (b) {
+        cityPush(list, boxes, avPlot,
+          awx + 11 + (b[0] - 3.5) * 0.6, b[1] * 0.6,
+          awz + 13 + (b[2] - 1) * 0.6,
+          0.6, 0.6, 0.6, hexRgb(b[3]));
+      });
+      city.avatar = { plot: avPlot, blocks: avModel.length,
+        atSpawn: av.atSpawn, spec: av.spec };
     }
     var gl = city.gl;
     var data = new Float32Array(list);
@@ -2209,10 +3244,130 @@
     card.appendChild(btn);
     return card;
   }
+  function gwCharCard(g) {
+    var card = el("div", "ka-card");
+    var cv = document.createElement("canvas");
+    cv.width = 144; cv.height = 108;
+    cv.className = "ka-thumb";
+    cv.setAttribute("aria-label", "Game-wave character " + g.name);
+    card.appendChild(cv);
+    var ctx = cv.getContext && cv.getContext("2d");
+    if (ctx) {
+      ctx.fillStyle = "#141821"; ctx.fillRect(0, 0, 144, 108);
+      ctx.fillStyle = "#f4c542";
+      ctx.font = "bold 42px sans-serif"; ctx.textAlign = "center";
+      var initials = g.name.split(" ").map(function (w) { return w[0]; })
+        .slice(0, 2).join("");
+      ctx.fillText(initials, 72, 68);
+    }
+    card.appendChild(el("div", "ka-card-name", g.name));
+    card.appendChild(el("div", "ka-card-dist", g.role));
+    card.appendChild(el("div", "ka-card-sub gold",
+      "Game-wave set · Inscription #" + g.number + " · not a generator claim"));
+    var rec = idx.byNumber.get(g.number);
+    var btn = document.createElement("button");
+    btn.type = "button"; btn.className = "btn";
+    btn.textContent = rec ? "View inscription" : "Not in index yet";
+    btn.disabled = !rec;
+    btn.addEventListener("click", function () {
+      if (!rec) return;
+      if (typeof window.openInscDetail === "function") {
+        window.openInscDetail(rec.id);
+      } else {
+        out("Game-wave inscription " + rec.id + " (#" + g.number + ").");
+      }
+    });
+    card.appendChild(btn);
+    return card;
+  }
+  function charBrowseCard(spec, insc, owner, pending) {
+    var card = el("div", "ka-card");
+    var cv = document.createElement("canvas");
+    cv.width = 144; cv.height = 180;
+    cv.className = "ka-thumb";
+    cv.setAttribute("aria-label", "Voxel character portrait");
+    card.appendChild(cv);
+    drawCharPortrait(cv, spec);
+    card.appendChild(el("div", "ka-card-name",
+      "Character #" + (insc.number !== null && insc.number !== undefined
+        ? insc.number : "—")));
+    card.appendChild(el("div", "ka-card-dist", charSummary(spec)));
+    card.appendChild(el("div", pending ? "ka-card-sub pending" : "ka-card-sub gold",
+      pending ? "PENDING — claim unconfirmed (mempool)"
+        : "Claimed · owner " + (owner || "unknown")));
+    var row = el("div", "ka-row");
+    var load = document.createElement("button");
+    load.type = "button"; load.className = "btn";
+    load.textContent = "Load in generator";
+    load.addEventListener("click", function () {
+      charLoadSpec(spec);
+      var sec = $("ka-char-sec");
+      if (sec && sec.scrollIntoView) sec.scrollIntoView();
+    });
+    row.appendChild(load);
+    var viewBtn = document.createElement("button");
+    viewBtn.type = "button"; viewBtn.className = "btn";
+    viewBtn.textContent = "View claim";
+    viewBtn.addEventListener("click", function () {
+      if (typeof window.openInscDetail === "function") {
+        window.openInscDetail(insc.id);
+      } else {
+        out("Character claim inscription " + insc.id + ".");
+      }
+    });
+    row.appendChild(viewBtn);
+    card.appendChild(row);
+    return card;
+  }
+  function renderCharactersBrowse(grid, count, more) {
+    grid.textContent = "";
+    if (more) more.style.display = "none";
+    var head = el("div", "ka-card-sub",
+      "First collectible set — the 12 game-wave characters (Dec 26 game wave). "
+      + "Game inscriptions, NOT generator claims; below them, characters "
+      + "claimed through the generator above.");
+    head.style.gridColumn = "1 / -1";
+    grid.appendChild(head);
+    GW_CHARS.forEach(function (g) { grid.appendChild(gwCharCard(g)); });
+    var claimed = [];
+    idx.characters.forEach(function (entry) { claimed.push(entry); });
+    claimed.sort(function (a, b) {
+      return (a.canonical.inscription.number || 0)
+        - (b.canonical.inscription.number || 0);
+    });
+    claimed.forEach(function (entry) {
+      grid.appendChild(charBrowseCard(entry.spec,
+        entry.canonical.inscription,
+        liveOwnerOf(entry.canonical.inscription), false));
+    });
+    idx.charPending.forEach(function (list) {
+      list.forEach(function (p) {
+        grid.appendChild(charBrowseCard(p.traits, p.inscription, null, true));
+      });
+    });
+    if (count) {
+      count.textContent = claimed.length.toLocaleString()
+        + " generator-claimed characters · " + pendingCharTotal()
+        + " pending · 12 game-wave set";
+    }
+  }
   function renderBrowse() {
     var grid = $("ka-cards"), count = $("ka-br-count"), more = $("ka-br-more");
     if (!grid) return;
     var act = $("ka-activity");
+    if (br.tab === "characters") {
+      grid.style.display = "";
+      if (act) act.style.display = "none";
+      if (!idx.ready) {
+        grid.textContent = "";
+        if (count) count.textContent = idx.scanning
+          ? "Indexing inscriptions…" : "Index unavailable — " + (idx.error || "not loaded");
+        if (more) more.style.display = "none";
+        return;
+      }
+      renderCharactersBrowse(grid, count, more);
+      return;
+    }
     if (br.tab === "activity") {
       grid.style.display = "none";
       if (more) more.style.display = "none";
@@ -2426,7 +3581,7 @@
       if (!b) return;
       b.addEventListener("click", function () {
         br.tab = tab; br.shown = BR_PAGE;
-        ["ka-br-tab-all", "ka-br-tab-listed", "ka-br-tab-activity"].forEach(function (x) {
+        ["ka-br-tab-all", "ka-br-tab-listed", "ka-br-tab-activity", "ka-br-tab-characters"].forEach(function (x) {
           var n = $(x);
           if (n) n.setAttribute("aria-selected", x === id ? "true" : "false");
         });
@@ -2437,6 +3592,7 @@
     tabBtn("ka-br-tab-all", "all");
     tabBtn("ka-br-tab-listed", "listed");
     tabBtn("ka-br-tab-activity", "activity");
+    tabBtn("ka-br-tab-characters", "characters");
     var search = $("ka-br-search");
     if (search) search.addEventListener("input", function () {
       br.q = search.value; br.shown = BR_PAGE; renderBrowse();
@@ -2466,6 +3622,12 @@
   var deepLinkPending = null;
   function deepLink() {
     var hash = (typeof location !== "undefined" && location.hash) || "";
+    var cm = /^#katlas\/character\/([0-9a-f]{64}i\d+)$/.exec(hash);
+    if (cm) {
+      deepLinkPending = { characterId: cm[1] };
+      applyDeepLink();
+      return true;
+    }
     var m = /^#katlas\/plot\/(\d{1,8})(?:\/(city|build))?$/
       .exec(hash);
     if (!m) { deepLinkPending = null; return false; }
@@ -2481,6 +3643,7 @@
     if (typeof window.select === "function") {
       try { window.select("katlas", false); } catch (e) { /* noop */ }
     }
+    if (d.characterId) { openCharacterById(d.characterId); return; }
     var c = coordsOf(d.plot);
     setView(c.x - 35, c.y - 35, 71);
     selectPlot(d.plot);
@@ -2494,6 +3657,7 @@
   function init() {
     if (!$("panel-katlas")) return;
     wireMap(); wireViewer(); wireEditor(); wireBrowse(); wireCity();
+    wireCharacters();
     var mineBtn = $("ka-mine-btn");
     if (mineBtn) mineBtn.addEventListener("click", function () {
       loadMine();
@@ -2530,11 +3694,26 @@
         return { open: city.open, hasGl: !!city.gl,
           instances: city.instCount, fps: city.fps,
           chunkKey: city.chunkKey };
-      } },
+      },
+      avatarInfo: function () { return city.avatar || null; } },
+    characters: {
+      layers: CHAR_LAYERS, combinations: CHAR_COMBINATIONS,
+      validate: validateCharTraits, specKey: charSpecKey,
+      buildModel: charModel, modelHash: charModelHash,
+      summary: charSummary, statusFor: charSpecStatus,
+      avatarFor: charAvatarFor, drawPortrait: drawCharPortrait,
+      loadSpec: charLoadSpec, randomSpec: charRandomSpec,
+      claim: claimCharacter, GAME_WAVE: GW_CHARS,
+      indexInfo: function () {
+        return { claimed: idx.charCount, pending: pendingCharTotal(),
+          byOwner: idx.charByOwner.size };
+      }
+    },
     indexInfo: function () {
       return { ready: idx.ready, stale: idx.stale, error: idx.error,
         height: idx.height, scanned: idx.scanned, total: idx.total,
         claimedCount: idx.claimedCount, buildCount: idx.buildCount,
+        charCount: idx.charCount, pendingCharCount: pendingCharTotal(),
         pendingCount: pendingTotal(), pendingBuildCount: idx.pendingBuildCount,
         rejectedCount: idx.rejectedCount, contentFailed: idx.contentFailed,
         listings: idx.listings.size };
