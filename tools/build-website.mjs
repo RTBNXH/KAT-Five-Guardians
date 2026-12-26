@@ -4895,7 +4895,13 @@ setStage("RECOVERY_COMMIT_FUNDED",
 "Commit: "+r.commit.txid+":"+r.commit.vout+" · "+r.commit.amountSat+" sat reserve",
 "Domain/size fees were already paid in that commit. Reveal pays tiny network fee only.",
 "Do NOT publish/prepare again (double charge). Use RETRY REVEAL, or explicitly abandon the funded commit."]);
-showSignButton();return pending;}catch(e){return null;}}
+showSignButton();
+var restoredTxid=r.commit.txid;
+Promise.resolve().then(function(){return findCommitResolution();})
+.then(function(done){if(done&&pending&&pending.commit
+&&pending.commit.txid===restoredTxid)commitResolutionDone(done);})
+.catch(function(){});
+return pending;}catch(e){return null;}}
 function recoveryInfo(){var p=(pending&&pending.commit)?pending:restoreRecovery();
 if(!p||!p.commit)return null;
 return{title:p.title,commit:p.commit,extraServiceFeeSat:p.extraServiceFeeSat||0,
@@ -4915,6 +4921,53 @@ pending.commit={txid:commit.txid,vout:commit.vout,amountSat:commit.amountSat,
 address:commit.address,feeRate:commit.feeRate||1,
 feeRecipient:commit.feeRecipient||ETCH_FEE_ADDR};
 saveRecovery();showSignButton();return pending.commit;}
+/* Spent-commit resolution (2026-12-26): a funded commit whose reveal
+   already confirmed MUST never be signed against again. The node
+   rejects a second reveal with -25 inputs-missingorspent, and until
+   now the portal showed only a generic BROADCAST_REJECTED while the
+   inscription was already live (DeWayn's 55,765 B publish: commit
+   6fc23ee3 confirmed h2623, reveal 707aa53f confirmed h2624 as
+   inscription #513, recovery record never cleared because the
+   confirm poll died with the page session). Before ANY reveal
+   signature on a restored/resumed commit, re-read the chain: if the
+   commit output is spent, find the spending tx and check whether it
+   inscribed THIS payload (size + SHA-256 match). */
+function commitResolutionDone(done){if(!done||!done.spent||!done.inscription
+||!pending||!pending.commit)return false;
+if(done.inscription.size!==pending.payloadBytes.length
+||done.inscription.sha256!==pending.payloadSha256)return false;
+clearRecovery();
+pending.reveal={txid:done.spendTxid,inscriptionId:done.inscription.id};
+setStage("INSCRIBED_CONFIRMED",
+["INSCRIBED — this order already completed on KAT testnet",
+"Found on-chain: the funded commit was already spent by its reveal. No new signature and no new charge were needed.",
+"Inscription ID: "+done.inscription.id,
+"Inscription #: "+(done.inscription.number===undefined?"UNKNOWN":done.inscription.number),
+"Reveal txid: "+done.spendTxid,
+"Commit txid: "+pending.commit.txid,
+"Height: "+(done.inscription.height===null||done.inscription.height===undefined?"UNKNOWN":done.inscription.height),
+"Payload: "+pending.payloadBytes.length.toLocaleString()+" bytes · "+pending.contentType+" · SHA-256 "+pending.payloadSha256]);
+showSignButton();return true;}
+function findCommitResolution(){var c=pending&&pending.commit;
+if(!c)return Promise.resolve(null);
+var gw=gateway();if(!gw)return Promise.resolve(null);
+return getJson(gw+"/tx/"+c.txid).then(function(res){
+var tx=res.data&&res.data.tx;
+if(!(res.status===200&&tx)||!Array.isArray(tx.vout))return null;
+var out=tx.vout.filter(function(o){return o.n===c.vout;})[0];
+if(!out||!out.spent)return null;
+return getJson(gw+"/address/"+encodeURIComponent(c.address))
+.then(function(ares){var act=ares.data&&ares.data.activity;
+var spend=Array.isArray(act)?act.filter(function(a){
+return a&&a.sentSat>0&&/^[0-9a-f]{64}$/.test(a.txid||"");})[0]:null;
+if(!spend)return{spent:true,spendTxid:null,inscription:null};
+return getJson(gw+"/inscription/"+spend.txid+"i0")
+.then(function(ires){return{spent:true,spendTxid:spend.txid,
+inscription:(ires.data&&ires.data.inscription)||null};})
+.catch(function(){return{spent:true,spendTxid:spend.txid,
+inscription:null};});})
+.catch(function(){return{spent:true,spendTxid:null,
+inscription:null};});}).catch(function(){return null;});}
 /* Named failure reasons: a bare FORGE_FAILED hid the real cause
    (2026-12-25: Caddy 64KB body limit -> 413 without CORS ->
    browser fetch TypeError). Always surface phase + original text. */
@@ -5313,7 +5366,11 @@ headers:{"Content-Type":"application/json"},credentials:"omit",referrerPolicy:"n
 signal:AbortSignal.timeout(20000),body:JSON.stringify({txHex:r.txHex.toLowerCase()})})
 .then(function(res){return res.json().catch(function(){return null;})
 .then(function(d){if(res.status!==200||!d||d.ok!==true||!/^[0-9a-f]{64}$/.test(d.txid||""))
-throw fail("BROADCAST_REJECTED","gateway/node refused "+phase+" ("+(d&&d.error?d.error:"HTTP "+res.status)+")");
+throw fail("BROADCAST_REJECTED","gateway/node refused "+phase+": "
++((d&&(d.reason||d.error))||("HTTP "+res.status))
++(d&&d.nodeMessage&&d.nodeMessage!==d.reason?" ["+d.nodeMessage+"]":"")
++(d&&d.rpcCode!==undefined&&d.rpcCode!==null?" (node code "+d.rpcCode+")":"")
++(d&&d.detail?" — "+d.detail:""));
 if(d.txid!==r.txid)throw fail("BROADCAST_TXID_MISMATCH",
 "gateway txid does not match wallet-signed "+phase+" txid");
 return d.txid;});});}
@@ -5619,7 +5676,19 @@ setStage("COMMIT_UNCONFIRMED_REVEAL_PENDING",
 "Commit address: "+pending.commit.address,
 "Retry from this page once it confirms; the reserve stays in the commit UTXO."]);
 showSignButton();return state;}
-return revealFlow();});}
+return findCommitResolution().then(function(done){
+if(done&&done.spent){
+if(commitResolutionDone(done))return state;
+setStage("COMMIT_ALREADY_SPENT",
+["COMMIT ALREADY SPENT — the funded commit is gone, so no reveal can ever be signed against it",
+"Commit: "+pending.commit.txid+":"+pending.commit.vout+" · "+pending.commit.amountSat+" sat reserve",
+done.spendTxid?("Spent by tx: "+done.spendTxid):"Spending tx: UNKNOWN (gateway could not read it back)",
+done.inscription?("That spend inscribed a DIFFERENT payload (inscription "+done.inscription.id+") — it is not this order's reveal.")
+:"That spend did not inscribe this order's payload.",
+"Nothing was signed or broadcast, and no new fee was charged. Do NOT retry the reveal and do NOT publish again from this record.",
+"If that spend was not yours, keep this record and report it. Otherwise use Abandon funded commit to clear the record — a fresh publish pays the full fee again."]);
+showSignButton();return state;}
+return revealFlow();});});}
 return getJson(gw+"/address/"+encodeURIComponent(account)).then(function(res){
 if(res.status!==200||!res.data||!Array.isArray(res.data.utxos))
 throw fail("UTXO_LOOKUP_FAILED","gateway returned no UTXO list — nothing signed");

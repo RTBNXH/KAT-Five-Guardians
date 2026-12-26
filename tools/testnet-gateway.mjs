@@ -535,8 +535,9 @@ export function createRpcClient(cfg, fetchImpl = fetch) {
     if (!res.ok || !body || body.error) {
       const e = new Error('RPC_FAILED');
       e.rpcCode = body && body.error ? body.error.code : res.status;
-      // Internal only: mapped to a plain reason by
-      // plainNodeReject(); the raw node message is never relayed.
+      // Mapped to a plain reason by plainNodeReject(); since
+      // 2026-12-26 the broadcast route also relays the node's
+      // own short error string as nodeMessage (see broadcastTx).
       e.rpcMessage = body && body.error
         && typeof body.error.message === 'string'
         ? body.error.message.slice(0, 256) : null;
@@ -2259,10 +2260,17 @@ export function createGateway(cfg, deps = {}) {
       // this node rejection (-26 etc.) from a 429 edge throttle.
       const rpcCode = e && Number.isInteger(e.rpcCode) ? e.rpcCode : null;
       const plain = plainNodeReject(rpcCode, e && e.rpcMessage);
+      // 2026-12-26: also pass the node's own short error string
+      // (e.g. "bad-txns-inputs-missingorspent") so the portal can
+      // show the real reason verbatim. It is a protocol error
+      // string from our own node — no user data, capped at 200.
+      const nodeMessage = typeof (e && e.rpcMessage) === 'string'
+        ? e.rpcMessage.slice(0, 200) : null;
       return send(req, res, 400, { ok: false,
         error: 'BROADCAST_REJECTED', ...label(),
         errorClass: 'node-rejection',
-        rpcCode, reason: plain.reason, detail: plain.detail });
+        rpcCode, reason: plain.reason, detail: plain.detail,
+        nodeMessage });
     }
   }
 
