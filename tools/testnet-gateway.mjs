@@ -172,7 +172,7 @@ import { buildKatDomainRegistry, listKatDomains as listKatDomainViews,
   katDomainNamespaceOf,
   normalizeKatDomainLookup } from '../src/kat-domains.js';
 import { buildKatlasRegistry, katlasPlotView, katlasBuildData,
-  katlasStatusView, katlasMapView, katlasOwnerPlots,
+  katlasStatusView, katlasMapView, katlasOwnerPlots, katlasDistrictView,
   KATLAS_LAUNCH_HEIGHT } from '../src/katlas.js';
 export { RuneIndexer };
 
@@ -1757,9 +1757,13 @@ export class BlockIndexer {
       undefined, { indexerHeight: this.height });
   }
   /* ---- KATLAS (src/katlas.js) ----
-   * Derived on read from confirmed inscriptions only, same
-   * pattern as domains: parse memoized by id+sha, ownership
-   * read live so claim-inscription transfers move the plot. */
+   * Derived on read under the VALIDATED model (2026-12-26):
+   * a claim counts only when confirmed, correctly enveloped,
+   * and for a plot unlocked at the claim's block height;
+   * unconfirmed claims surface as pending, never claimed.
+   * Same pattern as domains: parse memoized by id+sha,
+   * ownership read live so claim-inscription transfers move
+   * the plot. The portal's local index mirrors this exactly. */
   katlasRegistry() {
     if (!this._katlasClaimCache) this._katlasClaimCache = new Map();
     if (this._katlasClaimCache.size > 10000) {
@@ -1770,10 +1774,17 @@ export class BlockIndexer {
   }
   katlasStatus() {
     return katlasStatusView(this.katlasRegistry(),
-      { indexerHeight: this.height });
+      { indexerHeight: this.height,
+        coverage: { scanned: this.inscriptions.size,
+          total: this.inscriptions.size,
+          throughHeight: this.height } });
   }
   katlasPlot(n) {
     return katlasPlotView(this.katlasRegistry(), n,
+      { indexerHeight: this.height });
+  }
+  katlasDistrict(dx, dy) {
+    return katlasDistrictView(this.katlasRegistry(), dx, dy,
       { indexerHeight: this.height });
   }
   katlasBuild(n) {
@@ -2877,6 +2888,21 @@ export function createGateway(cfg, deps = {}) {
         if (!view) {
           return send(req, res, 400, { ok: false,
             error: 'BAD_PLOT', ...label() });
+        }
+        return send(req, res, 200, {
+          ok: true, ...label(), indexerHeight: indexer.height, ...view,
+        });
+      }
+      if (parts[0] === 'katlas' && parts[1] === 'district'
+          && parts.length === 4) {
+        if (!/^-?\d{1,3}$/.test(parts[2]) || !/^-?\d{1,3}$/.test(parts[3])) {
+          return send(req, res, 400, { ok: false,
+            error: 'BAD_DISTRICT', ...label() });
+        }
+        const view = indexer.katlasDistrict(Number(parts[2]), Number(parts[3]));
+        if (!view) {
+          return send(req, res, 400, { ok: false,
+            error: 'BAD_DISTRICT', ...label() });
         }
         return send(req, res, 200, {
           ok: true, ...label(), indexerHeight: indexer.height, ...view,

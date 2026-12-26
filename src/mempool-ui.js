@@ -1,5 +1,5 @@
 /* KAT Mempool panel redesign (2026-12-26): mempool.space-style
- * layout language, KAT testnet data only. No USD anywhere (testnet
+ * layout language, KAT testnet data only. No dollar values anywhere (testnet
  * KAT has no value), no mempool.space branding. Every value is
  * LIVE from the gateway, last-known + STALE, or UNKNOWN — nothing
  * is invented. Source of truth for the portal's Mempool panel;
@@ -69,6 +69,33 @@
         fillPct: num(b.fillPct),
         etaText: 'In ~' + (mins % 1 ? mins.toFixed(1) : mins) + ' min' };
     });
+  }
+  /* Client mirror of the gateway's projected-block packing
+   * (buildMempoolView): ancestor-feerate order (the node's own
+   * verbose fees.ancestor/ancestorsize, served per tx), greedy
+   * fill of 1,000,000 vB per block, an oversize tx is SKIPPED
+   * (not a cut) so membership is not a contiguous slice. Used by
+   * the cube drill so member lists match the gateway's counts. */
+  var BLOCK_VSIZE_CAP = 1000000;
+  function packProjected(txs) {
+    var sorted = (Array.isArray(txs) ? txs.slice() : []).sort(
+      function (a, b) { return (rateOf(b) || 0) - (rateOf(a) || 0); });
+    var blocks = [], rest = sorted;
+    for (var i = 0; i < 3; i++) {
+      var picked = [], v = 0;
+      for (var j = 0; j < rest.length; j++) {
+        var t = rest[j], tv = num(t.vsize) || 0;
+        if (v + tv > BLOCK_VSIZE_CAP && picked.length) continue;
+        picked.push(t); v += tv;
+        if (v >= BLOCK_VSIZE_CAP) break;
+      }
+      var ids = {}; picked.forEach(function (t) { ids[t.txid] = 1; });
+      rest = rest.filter(function (t) { return !ids[t.txid]; });
+      blocks.push({ index: i, members: picked, txCount: picked.length,
+        totalVsize: v });
+      if (!rest.length) break;
+    }
+    return blocks;
   }
   function confirmedCubes(blocks, now) {
     var list = Array.isArray(blocks) ? blocks : [];
@@ -163,7 +190,7 @@
    * locked KAT genesis constant AND /status chain == 'test' AND
    * the status tip is consistent (height >= 0, 64-hex bestHash).
    * chain 'test' serving a different genesis is a MISMATCH (red
-   * NOT VERIFIED). Anything not yet proven stays LIVE-UNVERIFIED;
+   * NOT VERIFIED). Anything not yet proven stays gateway UNKNOWN;
    * a non-test chain is never verified by this testnet portal. */
   var GENESIS_KAT = '00000000099973128de7aa365e79c0ef1493fd8f1e7ece02b0d7e3ed18f4d878';
   var GENESIS_SHORT = '000000000999\u2026f4d878';
@@ -186,7 +213,7 @@
         line: 'VERIFIED \u2014 KAT testnet \u00b7 genesis matched (genesis '
           + GENESIS_SHORT + ')' };
     return { state: 'pending',
-      line: 'LIVE-UNVERIFIED until genesis identity check passes' };
+      line: 'gateway UNKNOWN — genesis identity check pending' };
   }
   /* Squarified treemap: squares sized by vsize, colored by fee band. */
   function squarify(items, x, y, w, h) {
@@ -455,7 +482,8 @@
 
   var api = { num: num, fmtRate: fmtRate, kat: kat, ago: ago,
     truncTxid: truncTxid, rateOf: rateOf, bandOf: bandOf,
-    projectedCubes: projectedCubes, confirmedCubes: confirmedCubes,
+    projectedCubes: projectedCubes, packProjected: packProjected,
+    confirmedCubes: confirmedCubes,
     feeTiers: feeTiers, difficultyView: difficultyView,
     statsView: statsView, replacementsView: replacementsView,
     recentRows: recentRows, gogglesModel: gogglesModel,
@@ -565,7 +593,12 @@
     if (proj) { proj.textContent = '';
       var cubes = state.mp ? projectedCubes(state.mp) : [];
       if (!cubes.length) proj.appendChild(el('div', 'cube proj dim',
-        'Projected blocks UNKNOWN — connecting…'));
+        'Projected blocks UNKNOWN — gateway not reached yet'
+        + ' (connecting or unreachable); no cubes are shown'
+        + ' until live mempool data arrives.'));
+      if (state.stale) proj.appendChild(el('div', 'cube proj dim',
+        'STALE — gateway flap, last known from '
+        + new Date(state.at).toLocaleTimeString()));
       cubes.forEach(function (c, i) {
         var d = el('button', 'cube proj');
         d.type = 'button';
@@ -583,7 +616,9 @@
     if (conf) { conf.textContent = '';
       var cc = state.blocks ? confirmedCubes(state.blocks, Date.now()) : [];
       if (!cc.length) conf.appendChild(el('div', 'cube conf dim',
-        'Latest blocks UNKNOWN — connecting…'));
+        'Latest blocks UNKNOWN — gateway not reached yet'
+        + ' (connecting or unreachable); no blocks are shown'
+        + ' until live chain data arrives.'));
       cc.forEach(function (b) {
         var d = el('button', 'cube conf');
         d.type = 'button';
@@ -600,43 +635,73 @@
         conf.appendChild(d);
       }); }
   }
+  var amountCache = {};
   function drillProjected(i) {
     var out = $('mp-drill'); if (!out || !state.mp) return;
-    var blocks = state.mp.projectedBlocks || [];
-    var b = blocks[i]; if (!b) return;
-    var txs = (state.mp.txs || []).slice();
-    var start = 0;
-    for (var k = 0; k < i; k++) start += blocks[k].txCount || 0;
-    var mine = txs.slice(start, start + (b.txCount || 0));
+    var stats = (state.mp.projectedBlocks || [])[i];
+    var packed = packProjected(state.mp.txs || []);
+    var mine = packed[i] ? packed[i].members : [];
     out.textContent = '';
-    out.appendChild(el('b', null, (b.label || 'Projected block')
-      + ' · median ' + fmtRate(b.medianFeeRate) + ' sat/vB · '
-      + (b.txCount || 0) + ' tx · ' + kat(b.totalFeeSat)
-      + ' KAT fees (testnet, no value)'));
+    out.appendChild(el('b', null, ((stats && stats.label)
+      || (i === 0 ? 'Next block' : 'Block +' + i))
+      + ' · median ' + fmtRate(stats && stats.medianFeeRate) + ' sat/vB · '
+      + mine.length + ' tx · ' + kat(stats && stats.totalFeeSat)
+      + ' KAT fees (testnet, no value) · members packed by ancestor'
+      + ' feerate (CPFP-aware, gateway order)'));
     if (!mine.length) out.appendChild(el('div', null,
-      'No tx rows for this projection in the gateway list.'));
+      'No transactions are projected into this block right now.'));
     mine.slice(0, 20).forEach(function (t) {
       var r = el('button', 'mp-txrow');
       r.type = 'button';
       r.appendChild(el('span', null, truncTxid(t.txid)));
       r.appendChild(el('span', null, fmtRate(rateOf(t)) + ' sat/vB'));
+      r.appendChild(el('span', null, (num(t.vsize) || 0) + ' vB'));
+      var amt = el('span', null, 'amount …');
+      r.appendChild(amt);
       r.addEventListener('click', function () {
         lookup(String(t.txid), 'Transaction'); });
       out.appendChild(r);
+      /* Amount where known: total outputs from /tx/<txid>,
+       * cached; UNKNOWN when the gateway cannot provide it. */
+      if (amountCache[t.txid] !== undefined) {
+        amt.textContent = amountCache[t.txid];
+      } else {
+        get('/tx/' + t.txid).then(function (d) {
+          var tx = (d && d.tx) || d || {};
+          var outs = Array.isArray(tx.vout) ? tx.vout : [];
+          var sum = 0, ok = outs.length > 0;
+          outs.forEach(function (o) {
+            var v = num(o.valueSat);
+            if (v === null) ok = false; else sum += v; });
+          amountCache[t.txid] = ok ? 'Σ out ' + kat(sum) + ' KAT'
+            : 'amount UNKNOWN';
+          amt.textContent = amountCache[t.txid];
+        }).catch(function () {
+          amountCache[t.txid] = 'amount UNKNOWN';
+          amt.textContent = 'amount UNKNOWN';
+        });
+      }
     });
   }
   function renderFees() {
     var box = $('mp-fees'); if (!box || !state.mp) return;
     box.textContent = '';
+    var txCount = Array.isArray(state.mp.txs) ? state.mp.txs.length
+      : (num(state.mp.total) || 0);
     feeTiers(state.mp).forEach(function (t) {
       var cell = el('div');
       var b = el('b', null, t.satPerVb === null ? 'UNKNOWN' : fmtRate(t.satPerVb));
       cell.appendChild(b);
       cell.appendChild(el('small', null, ' sat/vB'));
       cell.appendChild(el('span', 'u', t.label + ' · ' + t.sub
-        + ' · live from gateway fee estimates · no USD — testnet'));
+        + ' · from projected block cutoffs · mempool ' + txCount
+        + ' txs · same gateway estimates FORGE uses · sat/vB only'
+        + ' — testnet coins have no value' + staleTag()));
       box.appendChild(cell);
     });
+    if (txCount === 0 && !state.stale) box.appendChild(el('div', 'dim',
+      'Mempool empty — the next block takes any feerate at or above'
+      + ' the relay floor shown in No Priority.'));
   }
   function renderDifficulty() {
     var stx = state.st ? Object.assign({}, state.st,
@@ -923,7 +988,7 @@
     var au = $('mp-mine-avgfees-unit'); if (au) au.textContent = net().coin + '/block';
     var note = $('mp-mine-note');
     if (note) note.textContent = isKat()
-      ? 'Block reward 12.375 KAT + fees, from live gateway block data. The gateway serves at most 50 blocks per request, so the window is the last 50 blocks — a 144-block window is UNKNOWN from this gateway. No USD: testnet KAT has no value.'
+      ? 'Block reward 12.375 KAT + fees, from live gateway block data. The gateway serves at most 50 blocks per request, so the window is the last 50 blocks — a 144-block window is UNKNOWN from this gateway. No dollar values: testnet KAT has no value.'
       : 'Subsidy ' + (v.subsidyKnown ? 'per the ' + net().label + ' halving schedule' : 'UNKNOWN in this view — reward shown is fees only')
         + ' + fees from ' + net().provider + '. Fees are UNKNOWN where the API does not serve per-block fee totals ('
         + v.feesKnown + ' of ' + v.n + ' blocks served them). Amounts in ' + net().coin + '.';
@@ -1179,7 +1244,7 @@
 
   function identityLine() {
     return state.identity ? state.identity.line
-      : 'LIVE-UNVERIFIED until genesis identity check passes';
+      : 'gateway UNKNOWN — genesis identity check pending';
   }
   function publishIdentity() {
     if (!isKat()) return;

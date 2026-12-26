@@ -97,6 +97,8 @@
   function stat(id, v) { var n = $(id); if (n) n.textContent = v; }
 
   function renderEval(st) {
+    var refEl = $('bx-eval-ref');
+    if (refEl) refEl.textContent = KAT_DISPLAY_REFERENCE_LINE;
     var valueEl = $('bx-eval-value');
     var hashrate = null;
     if (st && typeof st.hashrate === 'number' && st.hashrate > 0) {

@@ -30,6 +30,18 @@ export const KAT_EVAL_UNAVAILABLE =
 export const KAT_EVAL_REFERENCE_RANGE =
   'Mainnet reference evaluation: $0.05 floor / $0.10-$0.25 utility-adjusted scenario range. Scenarios, not a price, not a promise.';
 
+/* DISPLAY REFERENCE (DeWayn 2026-12-26): the single portal-wide
+ * display reference for KAT. Static by design — he said it grows
+ * from markets and use, but no formula is defined and no real
+ * market exists today, so it is NEVER auto-derived from testnet
+ * trades (testnet coins have no value). When a real market exists,
+ * change THIS constant and every surface follows. Portal display
+ * surfaces only; the docs-side $0.05 floor above is separate and
+ * unchanged. NEVER shown in Mempool (feerates are sat/vB only). */
+export const KAT_DISPLAY_REFERENCE_USD_PER_KAT = 0.01;
+export const KAT_DISPLAY_REFERENCE_LINE =
+  'Display reference: $0.01 per KAT — reference evaluation, not a market price · KAT is NOT LISTED';
+
 /* usdPerKat for the given live inputs, or null when any input
  * is missing/invalid (never a made-up number). opts may override
  * the reference assumptions (used by the scenario table). */

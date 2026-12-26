@@ -1,7 +1,8 @@
 // Read-only gateway polling client (DECISIONS-2026-12-13 D3).
 // Polls an operator-configured gateway; no deploy, no writes, no signing.
-// Honest states: UNKNOWN (no gateway / never succeeded), LIVE-UNVERIFIED
-// (responding; identity not genesis-verified here), STALE (last success
+// Honest states: UNKNOWN (no gateway / never succeeded), LIVE
+// (responding; the identity verdict itself lives in the portal's
+// shared genesis check, never in this poller), STALE (last success
 // older than staleAfterMs — values demoted, never presented as live).
 import{validateGatewayConfig}from'./adapter.js';
 import{sentinelAnomaly}from'./guardians.js';
@@ -33,10 +34,10 @@ export class GatewayPoller{
     if(now-this.lastSuccessAt>this.staleAfterMs)return{state:'STALE',
       reason:'last successful poll '+Math.round((now-this.lastSuccessAt)/1000)+
         's ago; values demoted, not live'};
-    return{state:'LIVE-UNVERIFIED',
-      reason:'gateway responding; network identity requires genesis verification'};}
+    return{state:'LIVE',
+      reason:'gateway responding; identity verdict comes from the shared genesis check'};}
   snapshot(now=this.now()){const st=this.status(now);
-    const fresh=st.state==='LIVE-UNVERIFIED';
+    const fresh=st.state==='LIVE';
     return{...st,configured:this.configured,lastSuccessAt:this.lastSuccessAt,
       failures:this.failures,mempool:fresh?this.lastData:null,
       anomaly:fresh?sentinelAnomaly(this.lastData,this.thresholds)

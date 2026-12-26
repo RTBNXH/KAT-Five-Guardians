@@ -1,8 +1,10 @@
 /* KATLAS — inscription-based voxel land registry (gateway only).
  *
  * Pure module: no chain, network, filesystem, or Buffer access.
- * The gateway indexer feeds it confirmed inscription records; it
- * derives the canonical registry deterministically from them, so
+ * The gateway indexer feeds it inscription records; the registry
+ * validates them (confirmed + envelope + plot unlocked at the
+ * claim's block height — see buildKatlasRegistry) and derives
+ * the canonical registry deterministically from them, so
  * a reorg/rebuild that replays the same inscriptions in number
  * order always derives the same registry. Nothing here signs,
  * broadcasts, or invents ownership. Mirrors src/kat-domains.js.
@@ -240,16 +242,31 @@ const inscriptionNumberOf = (insc) => {
   return Number.isInteger(n) ? n : null;
 };
 
-/* Build the canonical registry from confirmed inscription
- * records. Returns a Map plot -> entry:
+/* Build the canonical registry from inscription records,
+ * VALIDATED model (2026-12-26, Blockamoto-style evidence):
+ *  - A claim counts only when CONFIRMED (integer block height),
+ *    the envelope parses, and the plot was inside the unlocked
+ *    set AT THE CLAIM'S BLOCK HEIGHT. First valid confirmed
+ *    claim wins; later valid claims are duplicates.
+ *  - A confirmed claim for a plot that was still locked at its
+ *    height is REJECTED (recorded in registry.rejectedClaims);
+ *    it never claims the plot and never blocks a later valid
+ *    claim.
+ *  - An unconfirmed (mempool, no block height) claim is
+ *    PENDING (registry.pendingClaims): visible, never claimed.
+ *  - Builds count only when confirmed; unconfirmed builds are
+ *    registry.pendingBuilds and change nothing yet.
+ * Returns a Map plot -> entry:
  * {plot, canonical:{inscription, claim}, duplicates:[...],
  *  builds:[{inscription, build}]} with builds pre-filtered to
  * owner-authorized ones (creator == live canonical owner) and
  * sorted by (v, number). Builds for unclaimed plots, and builds
  * while the canonical claim is burned/lost/unbound, are dropped.
- * opts.cache: optional parse memo Map (id+sha keyed). */
+ * opts.cache: optional parse memo Map (id+sha keyed).
+ * opts.launchHeight overrides the unlock schedule origin. */
 export function buildKatlasRegistry(inscriptions, opts = {}) {
   const cache = opts.cache instanceof Map ? opts.cache : null;
+  const launchHeight = opts.launchHeight ?? KATLAS_LAUNCH_HEIGHT;
   const sorted = [...inscriptions].sort((a, b) => {
     const na = inscriptionNumberOf(a), nb = inscriptionNumberOf(b);
     if (na !== null && nb !== null && na !== nb) return na - nb;
@@ -260,6 +277,9 @@ export function buildKatlasRegistry(inscriptions, opts = {}) {
   });
   const registry = new Map();
   const parkedBuilds = [];
+  const pendingClaims = new Map();
+  const pendingBuilds = [];
+  const rejectedClaims = [];
   for (const insc of sorted) {
     const base = contentTypeBase(insc.contentType);
     if (base !== 'application/json' && base !== 'text/plain') continue;
@@ -273,7 +293,24 @@ export function buildKatlasRegistry(inscriptions, opts = {}) {
       if (cacheKey) cache.set(cacheKey, op);
     }
     if (!op) continue;
-    if (op.op === 'build') { parkedBuilds.push({ inscription: insc, build: op }); continue; }
+    const confirmed = Number.isInteger(insc.height) && insc.height > 0;
+    if (op.op === 'build') {
+      if (!confirmed) { pendingBuilds.push({ inscription: insc, build: op }); continue; }
+      parkedBuilds.push({ inscription: insc, build: op });
+      continue;
+    }
+    if (!confirmed) {
+      if (!pendingClaims.has(op.plot)) pendingClaims.set(op.plot, []);
+      pendingClaims.get(op.plot).push({ inscription: insc, claim: op });
+      continue;
+    }
+    if (!katlasIsUnlocked(op.plot, insc.height, launchHeight)) {
+      rejectedClaims.push({ inscription: insc, claim: op,
+        reason: 'plot-locked-at-claim-height',
+        claimHeight: insc.height,
+        unlockHeight: katlasUnlockHeight(op.plot, launchHeight) });
+      continue;
+    }
     const entry = registry.get(op.plot);
     if (!entry) {
       registry.set(op.plot, {
@@ -298,7 +335,17 @@ export function buildKatlasRegistry(inscriptions, opts = {}) {
         || ((inscriptionNumberOf(a.inscription) ?? 0)
           - (inscriptionNumberOf(b.inscription) ?? 0))));
   }
+  registry.pendingClaims = pendingClaims;
+  registry.pendingBuilds = pendingBuilds;
+  registry.rejectedClaims = rejectedClaims;
   return registry;
+}
+
+/* Live owner of an arbitrary inscription record (same
+ * fail-closed rules as a canonical claim). */
+function liveOwnerOf(insc) {
+  if (!insc || insc.unbound || insc.burned || insc.lostToFee) return null;
+  return insc.owner ?? null;
 }
 
 function liveOwner(entry) {
@@ -318,15 +365,22 @@ export function katlasPlotView(registry, n, opts = {}) {
   const unlocked = height === null ? false
     : katlasIsUnlocked(n, height, launchHeight);
   const entry = registry.get(n);
+  const pendList = registry.pendingClaims
+    ? (registry.pendingClaims.get(n) || []) : [];
+  const pendFirst = pendList.length ? pendList[0].inscription : null;
   const base = {
     plot: n, x: coords.x, y: coords.y,
     ring: katlasRingOf(coords.x, coords.y),
     unlocked,
     unlockHeight: katlasUnlockHeight(n, launchHeight),
+    pendingInscriptionId: pendFirst ? pendFirst.id : null,
+    pendingOwner: pendFirst ? liveOwnerOf(pendFirst) : null,
+    pendingCount: pendList.length,
   };
   if (!entry) {
     return { ...base,
-      status: unlocked ? 'available' : 'locked',
+      status: pendList.length ? 'pending'
+        : unlocked ? 'available' : 'locked',
       owner: null, claimInscriptionId: null, claimNumber: null,
       claimHeight: null, creator: null,
       burned: false, lostToFee: false, unbound: false,
@@ -378,13 +432,55 @@ export function katlasBuildData(registry, n) {
   };
 }
 
+/* District view: a 100x100 tile aligned so the genesis district
+ * is (0, 0). Stats derive from the SAME validated registry pass
+ * as parcels — claimed from validated claims only, pending from
+ * the pending map, unlocked from the height+rank math. */
+export function katlasDistrictView(registry, dx, dy, opts = {}) {
+  if (!Number.isInteger(dx) || !Number.isInteger(dy)) return null;
+  const x0 = KATLAS_GENESIS_LO + dx * 100;
+  const y0 = KATLAS_GENESIS_LO + dy * 100;
+  if (x0 < 0 || y0 < 0 || x0 >= KATLAS_GRID || y0 >= KATLAS_GRID) return null;
+  const height = opts.indexerHeight ?? opts.height ?? 0;
+  const launchHeight = opts.launchHeight ?? KATLAS_LAUNCH_HEIGHT;
+  const inTile = (n) => {
+    const c = katlasPlotCoords(n);
+    return c && c.x >= x0 && c.x < x0 + 100 && c.y >= y0 && c.y < y0 + 100;
+  };
+  let claimed = 0, pending = 0;
+  for (const n of registry.keys()) if (inTile(n)) claimed++;
+  if (registry.pendingClaims) {
+    for (const n of registry.pendingClaims.keys()) if (inTile(n)) pending++;
+  }
+  let unlocked = 0;
+  for (let y = y0; y < y0 + 100; y++) {
+    for (let x = x0; x < x0 + 100; x++) {
+      if (katlasIsUnlocked(katlasPlotNumber(x, y), height, launchHeight)) {
+        unlocked++;
+      }
+    }
+  }
+  return {
+    dx, dy, x0, y0, x1: x0 + 99, y1: y0 + 99,
+    name: (dx === 0 && dy === 0) ? 'Genesis District' : `District ${dx}, ${dy}`,
+    totalPlots: 10000, claimedCount: claimed, pendingCount: pending,
+    unlockedCount: unlocked, height, launchHeight,
+  };
+}
+
 export function katlasStatusView(registry, opts = {}) {
   const height = Number.isInteger(opts.indexerHeight)
     ? opts.indexerHeight : null;
   const launchHeight = opts.launchHeight ?? KATLAS_LAUNCH_HEIGHT;
   let buildCount = 0;
   for (const e of registry.values()) buildCount += e.builds.length;
-  return {
+  let pendingClaimCount = 0;
+  if (registry.pendingClaims) {
+    for (const list of registry.pendingClaims.values()) {
+      pendingClaimCount += list.length;
+    }
+  }
+  const view = {
     launchHeight,
     indexerHeight: height,
     cap: KATLAS_CAP,
@@ -392,10 +488,28 @@ export function katlasStatusView(registry, opts = {}) {
       : katlasUnlockedCount(height, launchHeight),
     claimedCount: registry.size,
     buildCount,
+    pendingClaimCount,
+    pendingBuildCount: registry.pendingBuilds
+      ? registry.pendingBuilds.length : 0,
+    rejectedClaimCount: registry.rejectedClaims
+      ? registry.rejectedClaims.length : 0,
     plotSize: { w: KATLAS_PLOT_W, h: KATLAS_PLOT_H },
     claimFeeSat: KATLAS_CLAIM_FEE_SAT,
     feeRecipient: KATLAS_FEE_RECIPIENT,
   };
+  /* Coverage honesty: what the indexer actually scanned, so
+   * anything beyond it reads "not yet indexed", never empty. */
+  if (opts.coverage) {
+    view.coverage = {
+      inscriptionsScanned: Number.isInteger(opts.coverage.scanned)
+        ? opts.coverage.scanned : null,
+      inscriptionsTotal: Number.isInteger(opts.coverage.total)
+        ? opts.coverage.total : null,
+      throughHeight: Number.isInteger(opts.coverage.throughHeight)
+        ? opts.coverage.throughHeight : height,
+    };
+  }
+  return view;
 }
 
 /* Claimed plots inside a rect (inclusive), capped. Rect is
@@ -406,7 +520,7 @@ export function katlasMapView(registry, rect, opts = {}) {
   const x1 = Math.max(0, Math.min(KATLAS_GRID - 1, rect.x1 | 0));
   const y1 = Math.max(0, Math.min(KATLAS_GRID - 1, rect.y1 | 0));
   const plots = [];
-  let total = 0;
+  let total = 0, pendingTotal = 0;
   if (x1 >= x0 && y1 >= y0) {
     for (const entry of registry.values()) {
       const c = katlasPlotCoords(entry.plot);
@@ -420,10 +534,24 @@ export function katlasMapView(registry, rect, opts = {}) {
           buildVersion: v.build ? v.build.version : null });
       }
     }
+    if (registry.pendingClaims) {
+      for (const [plot, list] of registry.pendingClaims) {
+        if (registry.has(plot) || !list.length) continue;
+        const c = katlasPlotCoords(plot);
+        if (!c || c.x < x0 || c.x > x1 || c.y < y0 || c.y > y1) continue;
+        pendingTotal++;
+        if (plots.length < KATLAS_MAP_CAP) {
+          plots.push({ plot, x: c.x, y: c.y, status: 'pending',
+            owner: liveOwnerOf(list[0].inscription),
+            hasBuild: false, buildVersion: null });
+        }
+      }
+    }
   }
   plots.sort((a, b) => a.plot - b.plot);
   return { rect: { x0, y0, x1, y1 }, claimedInRect: total,
-    plots, plotsTruncated: total > plots.length };
+    pendingInRect: pendingTotal,
+    plots, plotsTruncated: (total + pendingTotal) > plots.length };
 }
 
 export function katlasOwnerPlots(registry, address, opts = {}) {

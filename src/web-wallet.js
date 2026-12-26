@@ -621,7 +621,7 @@ export async function signWebForge(packet, signer) {
     const c = packet.outputs.filter((o) => o.role === 'commit');
     const feeOut = packet.outputs.filter((o) => o.role === 'forge-fee');
     const extra = f.extraServiceFeeSat ?? 0;
-    if (![0, 800000000].includes(extra)
+    if (![0, 800000000, 100000000].includes(extra)
         || c.length !== 1 || feeOut.length !== 1
         || feeOut[0].amountSat !== 5000 * f.payloadBytes + extra) {
       throw new Error('FORGE_COMMIT_OUTPUTS_MISMATCH');

@@ -115,7 +115,7 @@ const FILTERS = [['all', 'All'], ['B', 'Bitcoin'], ['F', 'Fractal'], ['L', 'Lite
   ['Z', 'Tezos'], ['D', 'Dogecoin'], ['R', 'Robinhood']];
 
 export const galleryHtml =
-  `<section class="panel" role="tabpanel" id="panel-gallery" aria-labelledby="tab-gallery" hidden>` +
+  `<section class="panel" role="tabpanel" id="panel-gallery" aria-label="RTBNXH Gallery" hidden>` +
   `<h2 style="margin:0">RTBNXH Gallery</h2>` +
   `<p style="margin:6px 0 0;color:#d8b7bb">Real tools and pieces by DeWayn across six chains — Bitcoin, Litecoin, Fractal Bitcoin, Dogecoin, Robinhood Chain, Tezos. Tap a piece for its description, then open or buy it on its own chain page. Not a marketplace: nothing is sold here, listing/price UNKNOWN.</p>` +
   `<div class="gal-strip"><button type="button" class="gal-claim" data-open-faucet>Claim 10 KAT testnet<small>Public faucet · tkat1 · 24h cooldown · caps</small></button>` +
