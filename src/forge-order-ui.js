@@ -540,6 +540,41 @@ export var forgeOrderMath = {
         (e && e.code ? e.code : 'PREPARE_FAILED');
     });
   });
+  // FORGE freshness (2026-12-26, DeWayn live-test rule): the
+  // create form is FRESH after a successful inscription and fresh
+  // again whenever he leaves the FORGE panel and comes back. This
+  // clears FORM STATE ONLY — it never touches localStorage, so
+  // Local Orders, funded-commit recovery records
+  // (kat_forge_recovery_v1 / RETRY REVEAL) and the saved
+  // domain-site draft (user-tapped Restore only) are preserved
+  // exactly. The forge core pending packet is left alone too:
+  // a funded-but-unrevealed commit still needs it for retry.
+  var compResetHook = null;
+  var lastFreshKey = '';
+  function resetForgeForms(reason) {
+    if (compResetHook) {
+      try { compResetHook(); } catch (e) {}
+    }
+    qa('form', panel).forEach(function (f) {
+      try { if (f.reset) f.reset(); } catch (e) {}
+    });
+    var fi = document.getElementById('fg-file');
+    if (fi) { try { fi.value = ''; } catch (e) {} }
+    var lf = document.getElementById('fg-logo-file');
+    if (lf) { try { lf.value = ''; } catch (e) {} }
+    var lt = document.getElementById('fg-logo-text');
+    if (lt) lt.value = '';
+    var kn = document.getElementById('fgx-kat-name');
+    if (kn) kn.value = '';
+    var knot = document.getElementById('fgx-kat-note');
+    if (knot) knot.textContent = '';
+  }
+  function freshOnce(tag, stage) {
+    var fk = tag + '|' + (current ? current.id : '') + '|' + stage;
+    if (lastFreshKey === fk) return;
+    lastFreshKey = fk;
+    resetForgeForms(tag);
+  }
   var CONFIRMED = ['INSCRIBED_CONFIRMED', 'ETCH_CONFIRMED',
     'MINT_CONFIRMED', 'LOGO_LINKED_CONFIRMED'];
   function syncStage(force) {
@@ -565,6 +600,9 @@ export var forgeOrderMath = {
         txid: txMatch ? txMatch[0] : current.txid });
       mStatus.textContent = lines ||
         'Broadcast — waiting for confirmation. Honest pending until the chain confirms.';
+      if (['BROADCAST_PENDING', 'CONFIRMATION_PENDING',
+          'REVEAL_BROADCAST_UNCONFIRMED'].indexOf(st.stage) >= 0)
+        freshOnce('broadcast', st.stage);
     } else if (CONFIRMED.indexOf(st.stage) >= 0) {
       setSteps(3);
       upsertOrder({ status: 'Confirmed',
@@ -578,6 +616,7 @@ export var forgeOrderMath = {
       if (bulkQueue.length)
         nextBulkBtn.textContent = 'Prepare next bulk item (' +
           bulkQueue.length + ' left)';
+      freshOnce('success', st.stage);
     } else if (/REJECTED|FAILED|NO_SIGNED|INSUFFICIENT|UNAVAILABLE|INVALID|MISMATCH|TOO_HIGH|NOT_OPEN|NAME_TAKEN/.test(st.stage)) {
       setSteps(0);
       payBtn.disabled = false;
@@ -590,8 +629,23 @@ export var forgeOrderMath = {
   }
   if (typeof setInterval === 'function')
     setInterval(function () { syncStage(false); }, 700);
+  // Leaving FORGE (panel hidden) wipes the create form, so coming
+  // back is always a fresh start. Edge-triggered on visible->hidden
+  // only; attribute noise while visible does nothing.
+  if (typeof MutationObserver !== 'undefined' && panel) {
+    var forgeWasHidden = !!panel.hidden;
+    try {
+      new MutationObserver(function () {
+        var h = !!panel.hidden;
+        if (h && !forgeWasHidden) resetForgeForms('leave');
+        forgeWasHidden = h;
+      }).observe(panel, { attributes: true,
+        attributeFilter: ['hidden', 'class', 'style'] });
+    } catch (e) {}
+  }
   window.__katForgeOrder = {
     orders: function () { return orders.slice(); },
+    resetForms: resetForgeForms,
     open: function () {
       var p = pendingNow();
       if (p) openOrder(p);
@@ -924,6 +978,44 @@ export var forgeOrderMath = {
       open: false, nextStep: 0, audioStep: -1, videoStep: -1,
       videoCtl: null, appliedKey: '', appliedSummary: '',
       summaryOrderId: '' };
+    compResetHook = function () {
+      if (comp.videoCtl && comp.videoCtl.cancel) {
+        try { comp.videoCtl.cancel(); } catch (e) {}
+      }
+      comp.videoCtl = null;
+      comp.busy = false;
+      comp.result = null;
+      comp.resultBlob = null;
+      comp.open = false;
+      comp.nextStep = 0;
+      comp.audioStep = -1;
+      comp.videoStep = -1;
+      comp.appliedKey = '';
+      comp.appliedSummary = '';
+      comp.key = '';
+      comp.orig = null;
+      try { titleToggle.checked = false; } catch (e) {}
+      try { metaToggle.checked = false; } catch (e) {}
+      [titleInput, traitsInput, metaInput].forEach(function (t) {
+        if (t) t.value = '';
+      });
+      metaState.enabled = false;
+      metaState.bytes = null;
+      metaState.appliedFor = '';
+      if (recvInput) recvInput.value = '';
+      if (riskBox) riskBox.checked = false;
+      if (feeSlider) feeSlider.value = '1';
+      overBanner.hidden = true;
+      compPanel.hidden = true;
+      compStatus.textContent = 'Nothing compressed yet.';
+      compInfo.textContent = '';
+      compTrimRow.hidden = true;
+      itemBox.textContent = 'No file selected yet — 1 item max ' +
+        'per order, 60,000 byte FORGE target (65,000 hard cap).';
+      prevBox.textContent =
+        'Preview appears here after you pick a file.';
+      renderFileRows();
+    };
     var overBanner = el('div', 'fgx-over');
     overBanner.id = 'fgx-over-banner';
     overBanner.hidden = true;
@@ -1402,6 +1494,7 @@ export var forgeOrderMath = {
     katRow.appendChild(katClaim);
     katBox.appendChild(katRow);
     var katNote = el('div', 'fgx-note', '');
+    katNote.id = 'fgx-kat-note';
     katBox.appendChild(katNote);
     namesPanel.insertBefore(katBox, namesPanel.firstChild);
     function katName() {
