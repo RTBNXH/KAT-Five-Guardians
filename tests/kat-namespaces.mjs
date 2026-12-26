@@ -1,0 +1,153 @@
+// KAT name namespaces (2026-12-26, DeWayn): registry is
+// name + namespace — kat, company, nexthustle (brand
+// .NextHustle), katordinals, enterprise. First-claim-wins PER
+// namespace; .kat backward compatibility is regression-locked.
+// Run: node tests/kat-namespaces.mjs
+import assert from 'node:assert';
+import { readFileSync } from 'node:fs';
+import {
+  KAT_DOMAIN_NAMESPACES, KAT_DOMAIN_NAMESPACE_IDS,
+  katDomainNamespaceOf, validateKatDomainName,
+  normalizeKatDomainLookup, parseKatDomainClaim,
+  buildKatDomainRegistry, resolveKatDomain, listKatDomains,
+} from '../src/kat-domains.js';
+
+const OWNER = 'tkat1p' + 'q'.repeat(58);
+const OWNER2 = 'tkat1p' + 'p'.repeat(58);
+let n = 0;
+const mk = (name, owner, ct, content) => ({
+  id: 'ns' + (++n) + 'i0', number: n, inscriptionNumber: n,
+  height: 100 + n, contentType: ct || 'text/plain',
+  content: content !== undefined ? content : name,
+  owner, creator: owner, burned: false, lostToFee: false,
+  unbound: false,
+});
+
+/* ---- namespace table + suffix parsing ---- */
+assert.deepEqual(KAT_DOMAIN_NAMESPACE_IDS,
+  ['kat', 'company', 'nexthustle', 'katordinals', 'enterprise']);
+assert.equal(KAT_DOMAIN_NAMESPACES.find((x) => x.id === 'nexthustle')
+  .display, '.NextHustle');
+assert.equal(katDomainNamespaceOf('killah.kat'), 'kat');
+assert.equal(katDomainNamespaceOf('killah.company'), 'company');
+assert.equal(katDomainNamespaceOf('killah.nexthustle'), 'nexthustle');
+assert.equal(katDomainNamespaceOf('killah.katordinals'), 'katordinals');
+assert.equal(katDomainNamespaceOf('killah.enterprise'), 'enterprise');
+assert.equal(katDomainNamespaceOf('killah.xyz'), null);
+assert.equal(katDomainNamespaceOf('killah'), null);
+assert.equal(katDomainNamespaceOf('killah.KAT'), null,
+  'stored form is lowercase only');
+console.log('ok namespace table + suffix parsing');
+
+/* ---- validation per namespace ---- */
+for (const ns of KAT_DOMAIN_NAMESPACE_IDS) {
+  const v = validateKatDomainName('aim-verify.' + ns);
+  assert.equal(v.valid, true, ns);
+  assert.equal(v.claimable, true, ns);
+  assert.equal(v.namespace, ns, ns);
+  assert.equal(v.label, 'aim-verify', ns);
+}
+assert.equal(validateKatDomainName('killah.xyz').reason, 'BAD_SUFFIX');
+assert.equal(validateKatDomainName('killah.rtbnxh').reason, 'BAD_SUFFIX',
+  'wrong-namespace confusion rejected, not silently mapped to .kat');
+assert.equal(validateKatDomainName('a.b.kat').reason, 'BAD_CHARACTERS');
+assert.equal(validateKatDomainName('-bad.company').reason, 'BAD_HYPHEN');
+assert.equal(validateKatDomainName('bad-.company').reason, 'BAD_HYPHEN');
+assert.equal(validateKatDomainName('a'.repeat(64) + '.company').reason,
+  'LABEL_TOO_LONG');
+assert.equal(validateKatDomainName('a'.repeat(63) + '.company').valid,
+  true);
+assert.equal(validateKatDomainName('1.kat').claimable, true,
+  'existing 1-char labels (1.kat-4.kat) stay claimable');
+assert.equal(validateKatDomainName('king.company').reserved, true,
+  'reserved labels are reserved in every namespace');
+assert.equal(normalizeKatDomainLookup('KILLAH.NextHustle').name,
+  'killah.nexthustle', 'brand-case lookup normalizes to lowercase');
+assert.equal(normalizeKatDomainLookup(' Killah.COMPANY ').namespace,
+  'company');
+console.log('ok validation + lookup normalization per namespace');
+
+/* ---- claim parsing per namespace ---- */
+for (const ns of KAT_DOMAIN_NAMESPACE_IDS) {
+  const c = parseKatDomainClaim('text/plain', 'aim-verify.' + ns);
+  assert.equal(c.name, 'aim-verify.' + ns, ns);
+  assert.equal(c.namespace, ns, ns);
+  const j = parseKatDomainClaim('application/json', JSON.stringify({
+    p: 'kat-domain', op: 'claim', name: 'aim-verify.' + ns }));
+  assert.equal(j.namespace, ns, 'json ' + ns);
+}
+assert.equal(parseKatDomainClaim('text/plain', 'Aim-Verify.company'),
+  null, 'uppercase claim is invalid, not normalized');
+assert.equal(parseKatDomainClaim('text/plain', 'aim-verify.xyz'), null);
+assert.equal(parseKatDomainClaim('text/plain', 'aim-verify.rtbnxh'),
+  null, 'cross-namespace suffix never parses as a claim');
+console.log('ok claim parsing per namespace (text + JSON)');
+
+/* ---- per-namespace first-wins independence ---- */
+const reg = buildKatDomainRegistry([
+  mk('killah.kat', OWNER),
+  mk('killah.company', OWNER2),
+  mk('killah.company', OWNER), // duplicate in company: never takes over
+  mk('killah.nexthustle', OWNER),
+  mk('aim-verify.company', OWNER2),
+]);
+assert.equal(reg.size, 4, 'same label in 2 namespaces = 2 assets');
+const kKat = resolveKatDomain(reg, 'killah.kat');
+const kCo = resolveKatDomain(reg, 'killah.company');
+assert.equal(kKat.owner, OWNER);
+assert.equal(kKat.namespace, 'kat');
+assert.equal(kCo.owner, OWNER2, 'company first claim wins independently');
+assert.equal(kCo.namespace, 'company');
+assert.equal(kCo.duplicateCount, 1);
+assert.equal(resolveKatDomain(reg, 'KILLAH.Company').owner, OWNER2,
+  'case-insensitive lookup resolves the company asset, not the .kat one');
+assert.equal(resolveKatDomain(reg, 'killah.enterprise').available, true,
+  'unclaimed namespace stays available even when .kat/.company are taken');
+assert.equal(resolveKatDomain(reg, 'killah.enterprise').namespace,
+  'enterprise');
+console.log('ok first-claim-wins is per namespace');
+
+/* ---- indexer list filter ---- */
+const all = listKatDomains(reg, 100);
+assert.equal(all.domainCount, 4);
+const coOnly = listKatDomains(reg, 100, { namespace: 'company' });
+assert.equal(coOnly.domainCount, 2);
+assert.ok(coOnly.domains.every((d) => d.namespace === 'company'));
+const katOnly = listKatDomains(reg, 100, { namespace: 'kat' });
+assert.equal(katOnly.domainCount, 1);
+assert.equal(katOnly.domains[0].name, 'killah.kat');
+assert.equal(listKatDomains(reg, 100, { namespace: 'xyz' }).domainCount,
+  0, 'unknown namespace filter returns nothing, never everything');
+console.log('ok indexer namespace filter');
+
+/* ---- .kat backward compatibility ---- */
+const legacy = buildKatDomainRegistry([
+  mk('killah.kat', OWNER, 'application/json', JSON.stringify({
+    p: 'kat-domain', op: 'claim', name: 'killah.kat',
+    records: { site: { contentType: 'text/html',
+      data: '<h1>killah</h1>', version: 1 } } })),
+  mk('nexthustle.kat', OWNER),
+  mk('1.kat', OWNER2),
+]);
+const kv = resolveKatDomain(legacy, 'killah.kat', { withSiteData: true });
+assert.equal(kv.namespace, 'kat');
+assert.equal(kv.owner, OWNER);
+assert.equal(kv.records.site.data, '<h1>killah</h1>',
+  'legacy .kat site claim resolves identically');
+assert.equal(resolveKatDomain(legacy, '1.kat').owner, OWNER2,
+  'existing 1-char .kat claims still resolve');
+assert.equal(listKatDomains(legacy, 100).domainCount, 3);
+console.log('ok .kat backward compatibility (legacy claims + sites)');
+
+/* ---- portal UI carries namespaces ---- */
+const idx = readFileSync(new URL('../website/index.html',
+  import.meta.url), 'utf8');
+for (const s of ['data-kd-ns="company"', 'data-kd-ns="nexthustle"',
+    'data-kd-ns="katordinals"', 'data-kd-ns="enterprise"',
+    'id="kd-idx-ns"', 'data-fgx-ns', 'setNamespace',
+    'is not a KAT namespace', 'All namespaces']) {
+  assert.ok(idx.includes(s), 'built portal missing: ' + s);
+}
+console.log('ok portal namespace selector / filter / FORGE pills');
+
+console.log('PASS kat-namespaces');

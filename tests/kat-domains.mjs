@@ -19,15 +19,19 @@ const OWNER2 = 'tkat1p' + 'p'.repeat(58);
 const OWNER3 = 'tkat1p' + 'r'.repeat(58);
 
 /* ---- name rules ---- */
+/* Label bounds widened 3-32 -> 1-63 on 2026-12-26 (DeWayn
+ * namespace spec): 'ab.kat', 'a.kat' and 33-63 char labels are
+ * valid now; every previously valid name stays valid. */
 for (const ok of ['abc.kat', 'a1b.kat', 'alice-1.kat',
-    'a'.repeat(32) + '.kat', '0-0.kat']) {
+    'a'.repeat(32) + '.kat', '0-0.kat', 'ab.kat', 'a.kat',
+    'a'.repeat(63) + '.kat', '1.kat']) {
   const v = validateKatDomainName(ok);
   assert.equal(v.valid, true, ok);
   assert.equal(v.claimable, true, ok);
 }
 for (const [bad, reason] of [
-  ['ab.kat', 'LABEL_TOO_SHORT'],
-  ['a'.repeat(33) + '.kat', 'LABEL_TOO_LONG'],
+  ['.kat', 'LABEL_TOO_SHORT'],
+  ['a'.repeat(64) + '.kat', 'LABEL_TOO_LONG'],
   ['Alice.kat', 'BAD_CHARACTERS'],
   ['alice.KAT', 'BAD_SUFFIX'],
   ['alice.rtbnxh', 'BAD_SUFFIX'],
@@ -86,7 +90,8 @@ console.log('ok records validation (tkat1p checksum, https only)');
 
 /* ---- claim parsing ---- */
 assert.deepEqual(parseKatDomainClaim('text/plain', 'alice.kat'),
-  { name: 'alice.kat', label: 'alice', records: {}, format: 'text' });
+  { name: 'alice.kat', label: 'alice', namespace: 'kat',
+    records: {}, format: 'text' });
 assert.equal(parseKatDomainClaim(
   'text/plain;charset=utf-8', Buffer.from('alice.kat')).name, 'alice.kat');
 for (const [ct, body] of [
@@ -103,7 +108,8 @@ const jsonClaim = (obj) => JSON.stringify(obj);
 assert.deepEqual(parseKatDomainClaim('application/json', jsonClaim({
   p: 'kat-domain', op: 'claim', name: 'alice.kat',
   records: { kat: VALID_TKAT, url: 'http://nope.example', text: 'hi' },
-})), { name: 'alice.kat', label: 'alice', op: 'claim', format: 'json',
+})), { name: 'alice.kat', label: 'alice', namespace: 'kat',
+  op: 'claim', format: 'json',
   records: { kat: VALID_TKAT, text: 'hi' } },
 'bad record field dropped, claim stands');
 assert.equal(parseKatDomainClaim('text/plain', jsonClaim({
@@ -293,8 +299,10 @@ for (const [extra, status] of [
     'not-stored content claims nothing');
   assert.equal(resolveKatDomain(reg, 'delegated.kat').available, true,
     'delegate inscription carries no claim');
-  assert.equal(resolveKatDomain(reg, 'ab.kat'), null,
+  assert.equal(resolveKatDomain(reg, '-ab.kat'), null,
     'syntactically invalid resolves to null (gateway 400)');
+  assert.equal(resolveKatDomain(reg, 'ab.kat').available, true,
+    'ab.kat is a valid available name under the 1-63 label rule');
   const avail = resolveKatDomain(reg, 'free-name.kat',
     { withDuplicates: true });
   assert.equal(avail.available, true);
@@ -435,7 +443,7 @@ try {
   assert.equal(j.available, false);
   assert.equal(j.reserved, true);
   assert.equal(j.status, 'reserved');
-  r = await fetch(base + '/domain/ab.kat');
+  r = await fetch(base + '/domain/.kat');
   assert.equal(r.status, 400);
   j = await r.json();
   assert.equal(j.error, 'BAD_DOMAIN_NAME');
@@ -465,7 +473,7 @@ try {
   j = await (await fetch(base + '/search/king.kat')).json();
   assert.equal(j.kind, 'domain');
   assert.equal(j.domain.reserved, true);
-  r = await fetch(base + '/search/ab.kat');
+  r = await fetch(base + '/search/-ab.kat');
   assert.equal(r.status, 400);
 
   r = await fetch(base + '/domains',

@@ -656,7 +656,7 @@ export var forgeOrderMath = {
   };
   var subtabs = q('.fg-subtabs');
   if (subtabs && !q('[data-fgx-names]', subtabs)) {
-    var namesPill = el('button', null, 'Names (.kat)');
+    var namesPill = el('button', null, 'Names');
     namesPill.type = 'button';
     namesPill.setAttribute('data-fgx-names', '1');
     namesPill.setAttribute('aria-selected', 'false');
@@ -1475,13 +1475,40 @@ export var forgeOrderMath = {
   var namesPanel = q('[data-ordpanel="names"]');
   if (namesPanel && !document.getElementById('fgx-kat-name')) {
     var katBox = el('div', 'fg-card');
-    katBox.appendChild(el('h3', null, 'Names — claim a .kat domain'));
+    katBox.appendChild(el('h3', null, 'Names — claim a domain'));
     katBox.appendChild(el('p', 'fg-help',
-      'Real .kat claims live in the Domains tab (first confirmed claim wins, inscription fee only for a name; domain site 8 KAT + inscription). Check availability live here, then claim there.'));
+      'Real claims live in the Domains tab (first confirmed claim wins per namespace, inscription fee only for a name; domain site 8 KAT + inscription). Pick a namespace, check availability live here, then claim there.'));
+    var NS_LIST = [['kat', '.kat'], ['company', '.company'],
+      ['nexthustle', '.NextHustle'], ['katordinals', '.katordinals'],
+      ['enterprise', '.enterprise']];
+    var fgxNs = 'kat';
+    var nsRow = el('div', 'fgx-addr');
+    nsRow.setAttribute('role', 'group');
+    nsRow.setAttribute('aria-label', 'Namespace');
+    NS_LIST.forEach(function (x) {
+      var b = el('button', 'btn fgx-ns', x[1]);
+      b.type = 'button';
+      b.setAttribute('data-fgx-ns', x[0]);
+      b.setAttribute('aria-pressed', x[0] === 'kat' ? 'true' : 'false');
+      b.style.cssText = 'width:auto;margin:0;padding:10px 14px';
+      on(b, 'click', function () {
+        fgxNs = x[0];
+        nsRow.querySelectorAll('[data-fgx-ns]').forEach(function (y) {
+          y.setAttribute('aria-pressed',
+            y.getAttribute('data-fgx-ns') === fgxNs ? 'true' : 'false');
+        });
+        var kn = document.getElementById('fgx-kat-note');
+        if (kn) kn.textContent = 'Namespace ' + x[1] + ' selected — '
+          + 'the same label in another namespace is a different name. '
+          + 'Type a name and tap Check.';
+      });
+      nsRow.appendChild(b);
+    });
+    katBox.appendChild(nsRow);
     var katRow = el('div', 'fgx-addr');
     var katInput = el('input');
     katInput.id = 'fgx-kat-name';
-    katInput.placeholder = 'yourname.kat';
+    katInput.placeholder = 'yourname or yourname.company';
     katInput.autocomplete = 'off';
     var katCheck = el('button', 'fg-next', 'Check');
     katCheck.type = 'button';
@@ -1499,13 +1526,30 @@ export var forgeOrderMath = {
     namesPanel.insertBefore(katBox, namesPanel.firstChild);
     function katName() {
       var v = String(katInput.value || '').trim().toLowerCase();
-      if (v && v.slice(-4) !== '.kat') v += '.kat';
-      return v;
+      if (!v) return '';
+      var dot = v.lastIndexOf('.');
+      if (dot >= 0) {
+        var suf = v.slice(dot + 1), known = false;
+        NS_LIST.forEach(function (x) { if (x[0] === suf) known = true; });
+        if (!known) return 'BADNS:' + suf;
+        return v;
+      }
+      return v + '.' + fgxNs;
     }
+    var NAME_RE = /^[a-z0-9]([a-z0-9-]*[a-z0-9])?\.(kat|company|nexthustle|katordinals|enterprise)$/;
     on(katCheck, 'click', function () {
       var name = katName();
-      if (!/^[a-z0-9-]+\.kat$/.test(name)) {
-        katNote.textContent = 'Enter a name like yourname.kat';
+      if (name.indexOf('BADNS:') === 0) {
+        katNote.textContent = '"' + name.slice(6) + '" is not a KAT '
+          + 'namespace. Use .kat, .company, .NextHustle, '
+          + '.katordinals or .enterprise.';
+        return;
+      }
+      if (!NAME_RE.test(name) || name.indexOf('--') >= 0
+          || name.split('.')[0].length > 63) {
+        katNote.textContent = 'Enter a name like yourname or '
+          + 'yourname.company (1-63 chars, a-z 0-9 and single '
+          + 'hyphens).';
         return;
       }
       katNote.textContent = 'Checking ' + name + ' on the gateway…';
@@ -1518,6 +1562,11 @@ export var forgeOrderMath = {
         if (res.status === 404)
           katNote.textContent = name +
             ' — no claim found on the indexer. First confirmed claim wins; claim in Domains.';
+        else if (res.status === 200 && res.d
+            && res.d.available === true)
+          katNote.textContent = name + ' — AVAILABLE to claim on '
+            + 'KAT testnet. First confirmed claim wins; tap Claim '
+            + 'in Domains.';
         else if (res.status === 200 && res.d)
           katNote.textContent = name + ' — claimed. Owner: ' +
             (res.d.owner || (res.d.domain && res.d.domain.owner) ||
@@ -1533,6 +1582,12 @@ export var forgeOrderMath = {
     });
     on(katClaim, 'click', function () {
       var name = katName();
+      if (name.indexOf('BADNS:') === 0 || !NAME_RE.test(name)) {
+        katNote.textContent = 'Enter a valid name first (namespace '
+          + '.kat, .company, .NextHustle, .katordinals or '
+          + '.enterprise), then tap Claim in Domains.';
+        return;
+      }
       var tab = document.getElementById('tab-domains');
       if (tab && tab.click) tab.click();
       else {

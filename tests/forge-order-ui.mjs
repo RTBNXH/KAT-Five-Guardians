@@ -188,7 +188,7 @@ assert.deepEqual(sandbox.__katForgeOrder.bulkQueue(),
 const idx = readFileSync(new URL('../website/index.html',
   import.meta.url), 'utf8');
 for (const s of ['FORGE ORDER UI JS', 'fgx-order-modal',
-  'fgx-local-orders', 'Names (.kat)', 'Delegate — NOT LIVE',
+  'fgx-local-orders', 'data-fgx-ns', 'Delegate — NOT LIVE',
   'Submit &amp; Pay invoice'.replace('&amp;', '&'),
   'To Multiple Addresses', 'Advanced — Parent/Child'])
   assert.ok(idx.includes(s), 'index missing ' + s);

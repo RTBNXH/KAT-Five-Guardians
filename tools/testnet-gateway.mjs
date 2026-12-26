@@ -169,6 +169,7 @@ import { createMarkets, MARKETS_FEE_RECIPIENT_DEFAULT }
 import { buildKatDomainRegistry, listKatDomains as listKatDomainViews,
   resolveKatDomain as resolveKatDomainView,
   addressKatDomains as addressKatDomainViews,
+  katDomainNamespaceOf,
   normalizeKatDomainLookup } from '../src/kat-domains.js';
 export { RuneIndexer };
 
@@ -1738,9 +1739,9 @@ export class BlockIndexer {
     return buildKatDomainRegistry(this.inscriptions.values(),
       { cache: this._katDomainClaimCache });
   }
-  listKatDomains(cap) {
+  listKatDomains(cap, namespace) {
     return listKatDomainViews(this.katDomainRegistry(), cap,
-      { indexerHeight: this.height });
+      { indexerHeight: this.height, namespace });
   }
   resolveKatDomain(name) {
     return resolveKatDomainView(this.katDomainRegistry(), name,
@@ -2333,7 +2334,7 @@ export function createGateway(cfg, deps = {}) {
           return send(req, res, 200, { ok: true, ...label(),
             kind: 'block', block: indexer.blockView(hash) });
         }
-        if (q.toLowerCase().endsWith('.kat')) {
+        if (katDomainNamespaceOf(q.toLowerCase())) {
           const domain = indexer.resolveKatDomain(q);
           if (!domain) {
             return send(req, res, 400, { ok: false,
@@ -2645,16 +2646,20 @@ export function createGateway(cfg, deps = {}) {
       }
       if (parts[0] === 'domains' && parts.length === 1) {
         let cap = 100;
+        let namespace;
         try {
-          const raw = new URL(req.url, 'http://127.0.0.1')
-            .searchParams.get('limit');
+          const params = new URL(req.url, 'http://127.0.0.1')
+            .searchParams;
+          const raw = params.get('limit');
           if (raw !== null && /^\d{1,3}$/.test(raw)) {
             cap = Math.min(100, Math.max(1, Number(raw)));
           }
+          const nsRaw = params.get('ns');
+          if (nsRaw !== null) namespace = nsRaw.toLowerCase();
         } catch { /* default cap */ }
         return send(req, res, 200, {
           ok: true, ...label(), indexerHeight: indexer.height,
-          ...indexer.listKatDomains(cap),
+          ...indexer.listKatDomains(cap, namespace),
         });
       }
       if (parts[0] === 'domain' && parts.length === 2) {

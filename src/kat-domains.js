@@ -14,19 +14,28 @@
  *   application/json {"p":"kat-domain","op":"claim",
  *                     "name":"name.kat",
  *                     "records":{...}}   (records optional)
- * Only `.kat` for now: `.rtbnxh` (and every other suffix) is not
- * a claim. Content-type parameters (e.g. ;charset=utf-8) are
+ * Namespaces (2026-12-26, DeWayn): the registry is name +
+ * namespace; first-claim-wins applies PER namespace, so
+ * killah.kat and killah.company are different assets. Known
+ * namespaces: kat, company, nexthustle (brand display
+ * .NextHustle, stored/resolved lowercase), katordinals,
+ * enterprise. Any other suffix (e.g. .rtbnxh, .xyz) is not a
+ * claim. Content-type parameters (e.g. ;charset=utf-8) are
  * allowed; the base type must be text/plain or application/json.
  * A bare name under application/json is not JSON and not a claim.
  * Unknown top-level JSON keys reject the claim (fail closed, no
  * guessing at future fields). Claim bodies over
  * KAT_DOMAIN_MAX_CLAIM_BYTES are not claims.
  *
- * Name rules: label 3-32 chars of lowercase a-z0-9-, no leading,
- * trailing, or consecutive hyphen, then `.kat`. Uppercase in a
- * claim is invalid (not normalized); resolution lookups are
- * case-insensitive and normalize to the canonical lowercase name.
- * Reserved labels (below) can never be claimed.
+ * Name rules: label 1-63 chars of lowercase a-z0-9-, no leading,
+ * trailing, or consecutive hyphen, then `.` + namespace.
+ * (Label bounds widened from 3-32 to 1-63 on 2026-12-26 — a
+ * superset, so every previously valid claim stays valid,
+ * including the existing 1-char labels 1.kat-4.kat.) Uppercase
+ * in a claim is invalid (not normalized); resolution lookups
+ * are case-insensitive and normalize to the canonical
+ * lowercase name. Reserved labels (below) can never be claimed
+ * in any namespace.
  *
  * First valid confirmed claim (lowest inscription number) is
  * canonical and wins forever; later valid claims for the same
@@ -52,8 +61,28 @@
  */
 
 export const KAT_DOMAIN_SUFFIX = '.kat';
-export const KAT_DOMAIN_MIN_LABEL = 3;
-export const KAT_DOMAIN_MAX_LABEL = 32;
+/* Namespaces: id is the stored/resolved lowercase suffix;
+ * display is the brand form shown in the portal. */
+export const KAT_DOMAIN_NAMESPACES = [
+  { id: 'kat', display: '.kat' },
+  { id: 'company', display: '.company' },
+  { id: 'nexthustle', display: '.NextHustle' },
+  { id: 'katordinals', display: '.katordinals' },
+  { id: 'enterprise', display: '.enterprise' },
+];
+export const KAT_DOMAIN_NAMESPACE_IDS =
+  KAT_DOMAIN_NAMESPACES.map((n) => n.id);
+/* The namespace a full name belongs to, or null when the suffix
+ * is not a known namespace (or the name has no dot). */
+export function katDomainNamespaceOf(name) {
+  if (typeof name !== 'string') return null;
+  const dot = name.lastIndexOf('.');
+  if (dot < 0) return null;
+  const ns = name.slice(dot + 1);
+  return KAT_DOMAIN_NAMESPACE_IDS.includes(ns) ? ns : null;
+}
+export const KAT_DOMAIN_MIN_LABEL = 1;
+export const KAT_DOMAIN_MAX_LABEL = 63;
 export const KAT_DOMAIN_MAX_CLAIM_BYTES = 65000;
 export const KAT_DOMAIN_SITE_MAX_BYTES = 65000;
 export const KAT_DOMAIN_SITE_TYPES = ['text/html', 'image/svg+xml'];
@@ -76,13 +105,14 @@ export function validateKatDomainName(name) {
   const bad = (reason) => ({
     valid: false, claimable: false, reserved: false,
     name: typeof name === 'string' ? name : null,
-    label: null, reason,
+    label: null, namespace: null, reason,
   });
   if (typeof name !== 'string' || name.length === 0) {
     return bad('NOT_A_NAME');
   }
-  if (!name.endsWith(KAT_DOMAIN_SUFFIX)) return bad('BAD_SUFFIX');
-  const label = name.slice(0, -KAT_DOMAIN_SUFFIX.length);
+  const namespace = katDomainNamespaceOf(name);
+  if (!namespace) return bad('BAD_SUFFIX');
+  const label = name.slice(0, name.length - namespace.length - 1);
   if (label.length < KAT_DOMAIN_MIN_LABEL) return bad('LABEL_TOO_SHORT');
   if (label.length > KAT_DOMAIN_MAX_LABEL) return bad('LABEL_TOO_LONG');
   if (!/^[a-z0-9-]+$/.test(label)) return bad('BAD_CHARACTERS');
@@ -93,7 +123,7 @@ export function validateKatDomainName(name) {
   const reserved = KAT_DOMAIN_RESERVED.has(label);
   return {
     valid: true, claimable: !reserved, reserved,
-    name, label, reason: reserved ? 'RESERVED' : null,
+    name, label, namespace, reason: reserved ? 'RESERVED' : null,
   };
 }
 
@@ -235,7 +265,8 @@ export function parseKatDomainClaim(contentType, content) {
   if (base === 'text/plain' && !text.startsWith('{')) {
     const v = validateKatDomainName(text);
     if (!v.claimable) return null;
-    return { name: v.name, label: v.label, records: {}, format: 'text' };
+    return { name: v.name, label: v.label, namespace: v.namespace,
+      records: {}, format: 'text' };
   }
 
   // JSON form (either allowed content type).
@@ -254,7 +285,7 @@ export function parseKatDomainClaim(contentType, content) {
   // counts; it never claims the name by itself.
   if (j.op === 'site' && !records.site) return null;
   return {
-    name: v.name, label: v.label, op: j.op,
+    name: v.name, label: v.label, namespace: v.namespace, op: j.op,
     records, format: 'json',
   };
 }
@@ -323,6 +354,7 @@ export function buildKatDomainRegistry(inscriptions, opts = {}) {
     if (!entry) {
       registry.set(claim.name, {
         name: claim.name, label: claim.label,
+        namespace: claim.namespace || katDomainNamespaceOf(claim.name),
         canonical: { inscription: insc, claim }, duplicates: [],
       });
     } else {
@@ -414,6 +446,7 @@ export function katDomainEntryView(entry, opts = {}) {
     : owner ? 'claimed' : 'no-owner';
   const view = {
     name: entry.name, label: entry.label,
+    namespace: entry.namespace || katDomainNamespaceOf(entry.name),
     valid: true, reserved: false, claimable: false,
     available: false, status,
     owner,
@@ -451,7 +484,8 @@ export function resolveKatDomain(registry, input, opts = {}) {
   if (!v.valid) return null;
   if (v.reserved) {
     return {
-      name: v.name, label: v.label, valid: true, reserved: true,
+      name: v.name, label: v.label, namespace: v.namespace,
+      valid: true, reserved: true,
       claimable: false, available: false, status: 'reserved',
       owner: null, inscriptionId: null, number: null,
       inscriptionNumber: null, height: null, confirmations: null,
@@ -464,7 +498,8 @@ export function resolveKatDomain(registry, input, opts = {}) {
   const entry = registry.get(v.name);
   if (entry) return katDomainEntryView(entry, opts);
   return {
-    name: v.name, label: v.label, valid: true, reserved: false,
+    name: v.name, label: v.label, namespace: v.namespace,
+    valid: true, reserved: false,
     claimable: true, available: true, status: 'available',
     owner: null, inscriptionId: null, number: null,
     inscriptionNumber: null, height: null, confirmations: null,
@@ -481,10 +516,20 @@ const clampCap = (cap) => {
 };
 
 /* Canonical domains, latest claim first (highest inscription
- * number first, matching /inscriptions and /runes), capped. */
+ * number first, matching /inscriptions and /runes), capped.
+ * opts.namespace (a known namespace id) filters to that
+ * namespace; an unknown namespace id filters to nothing rather
+ * than silently returning everything. */
 export function listKatDomains(registry, cap, opts = {}) {
   const limit = clampCap(cap);
-  const entries = [...registry.values()].sort((a, b) =>
+  let entries = [...registry.values()];
+  if (opts.namespace !== undefined && opts.namespace !== null) {
+    entries = KAT_DOMAIN_NAMESPACE_IDS.includes(opts.namespace)
+      ? entries.filter((e) => (e.namespace
+          || katDomainNamespaceOf(e.name)) === opts.namespace)
+      : [];
+  }
+  entries = entries.sort((a, b) =>
     (inscriptionNumberOf(b.canonical.inscription) ?? -1)
     - (inscriptionNumberOf(a.canonical.inscription) ?? -1));
   return {
