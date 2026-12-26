@@ -3099,7 +3099,7 @@ function render(){if(d)d.classList.toggle("kat-hide-bal",hideBalD());
  if(pf&&pf.address===a){
   if(bal)bal.textContent=pf.balanceKat.toFixed(8)+" KAT";
   if(sum)sum.textContent="KAT "+pf.balanceKat.toFixed(8)+" · Inscriptions "+pf.inscriptionCount+" · Runes "+(arr(pf.runeBalances).length+arr(pf.etchedRunes).length)+" ("+arr(pf.runeBalances).length+" balance, "+arr(pf.etchedRunes).length+" etched)";
-  if(sub)sub.textContent="Spendable "+kat(pf.spendableSat||0)+" · "+pf.utxoCount+" UTXO(s) · "+pf.inscriptionCount+" inscription(s) · "+arr(pf.runeBalances).length+" rune balance(s)"+(Array.isArray(pf.etchedRunes)?" · "+pf.etchedRunes.length+" etched by you":"")+" · height "+(pfStatus&&pfStatus.height!==undefined?pfStatus.height:"UNKNOWN")+" · updated "+new Date(pfAt).toLocaleTimeString()+" · auto-refresh 15s while open · testnet, no value"+((pfState==="offline"||pfState==="stale")?" · GATEWAY OFFLINE — showing last good portfolio, retrying":"")+(m==="web"?" · WEB key dies on reload — send out before closing":"");
+  if(sub)sub.textContent="Spendable "+kat(pf.spendableSat||0);
  }else{if(bal)bal.textContent="UNKNOWN";if(sum)sum.textContent="KAT UNKNOWN · Inscriptions UNKNOWN · Runes UNKNOWN — tap Refresh";if(sub)sub.textContent=pfState==="offline"?"UNKNOWN — gateway offline/unreachable. Nothing invented; auto-retry every 15s while open.":"Loading live portfolio from gateway indexer…";}
  var LAB={inscriptions:"KATORDINALS",runes:"Runes",domains:"Domains"};
  document.querySelectorAll("[data-kw-drawer-tab]").forEach(function(b){var t=b.getAttribute("data-kw-drawer-tab");

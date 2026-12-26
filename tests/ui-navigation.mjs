@@ -760,6 +760,8 @@ export async function runUiNavigationChecks(html) {
     sandbox.__katDrawer.open(); await tick();
     ok(sandbox.__katDrawer.state() === 'live', 'portfolio live from gateway: '+sandbox.__katDrawer.state()+' summary='+$('kw-drawer-summary').textContent);
     ok($('kw-drawer-summary').textContent.includes('KAT 20.00000000') && $('kw-drawer-summary').textContent.includes('Inscriptions 1') && $('kw-drawer-summary').textContent.includes('Runes 1'), 'web wallet summary shows KAT/inscriptions/runes');
+    ok($('kw-drawer-sub').textContent === 'Spendable 20.00000000 KAT',
+      'balance card sub shows ONLY Spendable amount (verbose status line removed 2026-12-25)');
     drawerTab('runes');
     ok($('kw-drawer-body').textContent.includes('KILLAH•TOOLS•TEST') &&
        $('kw-drawer-body').textContent
@@ -786,9 +788,9 @@ export async function runUiNavigationChecks(html) {
     await offlineRefresh; await tick();
     ok(sandbox.__katDrawer.state() === 'offline' &&
        $('kw-drawer-balance').textContent !== 'UNKNOWN' &&
-       $('kw-drawer-sub').textContent.includes('GATEWAY OFFLINE') &&
+       $('kw-drawer-sub').textContent === 'Spendable 20.00000000 KAT' &&
        $('kw-drawer-body').textContent.includes('RUNE TOKENS'),
-      'gateway offline on auto-refresh preserves last good portfolio/tab, labeled stale');
+      'gateway offline on auto-refresh preserves last good portfolio/tab; card sub stays Spendable-only');
     sandbox.__katDrawer.close();
     sandbox.__katWallet = origWallet; sandbox.fetch = origFetch;
   }
