@@ -236,7 +236,7 @@ export async function runUiNavigationChecks(html) {
     'bottom nav live after enter');
   ok($('more-menu').inert === false, 'more menu live after enter');
 
-  const TABS = ['overview','guardians','katordi','explorer','mempool',
+  const TABS = ['overview','katordi','explorer','mempool',
     'ordinals','runes','forge','marketplace','kingdom','gallery','domains'];
   const visiblePanels = () => documentStub.querySelectorAll('.panel')
     .filter(p => !p.hidden).map(p => p.id);
@@ -283,7 +283,9 @@ export async function runUiNavigationChecks(html) {
   $('panel-overview').click();
   ok(menu.hidden === true, 'outside tap closes menu');
   const moreItems = documentStub.querySelectorAll('[data-more-nav]');
-  ok(moreItems.length === 9, 'more menu lists 9 sections');
+  ok(moreItems.length === 8, 'more menu lists 8 sections (guardians in kingdom, P7)');
+  ok(!documentStub.querySelector('[data-more-nav="guardians"]'),
+    'more menu has no guardians entry (it lives in kingdom)');
   for (const b of moreItems) {
     more.click(); ok(menu.hidden === false, 'menu reopened');
     b.click();
@@ -367,7 +369,19 @@ export async function runUiNavigationChecks(html) {
     'inventory hidden display none');
 
   /* Hash routing incl. lion deep links + unknown fallback. */
-  hashTo('#guardians/nexus'); expectPanel('guardians', 'hash guardians/nexus');
+  hashTo('#guardians/nexus'); expectPanel('kingdom', 'hash guardians/nexus alias lands in kingdom');
+  ok($('km-sub-guardians').hidden === false, 'lion deep link shows guardians sub-panel');
+  ok(($('g-detail')?.textContent || '').includes('NEXUS'),
+    'lion deep link focuses nexus breakdown');
+  hashTo('#kingdom/guardians'); expectPanel('kingdom', 'hash kingdom/guardians');
+  ok($('km-sub-guardians').hidden === false, 'kingdom/guardians shows guardians sub-panel');
+  /* Home lion card (data-goto + data-lion) routes into Kingdom > Guardians. */
+  hashTo('#overview'); expectPanel('overview', 'back home for lion card tap');
+  documentStub.querySelector('[data-goto="guardians"][data-lion="sentinel"]').click();
+  expectPanel('kingdom', 'home lion card lands in kingdom');
+  ok($('km-sub-guardians').hidden === false, 'home lion card shows guardians sub-panel');
+  ok(($('g-detail')?.textContent || '').includes('SENTINEL'),
+    'home lion card focuses sentinel breakdown');
   hashTo('#marketplace/forge'); expectPanel('marketplace', 'hash marketplace/forge');
   hashTo('#nope-not-a-tab'); expectPanel('overview', 'unknown hash falls back');
 
@@ -440,6 +454,31 @@ export async function runUiNavigationChecks(html) {
   ok(ministry.length >= 5, 'ministry cards route out');
   ministry[0].click();
   ok(visiblePanels().length === 1, 'ministry card lands on one panel');
+
+  /* Guardians sub-panel (P7): the whole Guardians tab lives here now —
+     same content, same tap paths, one Kingdom sub-tab away. */
+  $('tab-kingdom').click(); expectPanel('kingdom', 'kingdom tab for guardians');
+  documentStub.querySelector('[data-km-sub="guardians"]').click();
+  ok($('km-sub-guardians').hidden === false, 'guardians kingdom subtab shows');
+  ok(!!$('g-viewer') && !!$('g-detail'), 'guardians viewer + detail mounted in kingdom');
+  ok(documentStub.querySelectorAll('#km-sub-guardians [data-lion-select]').length === 5,
+    'five lion cards in kingdom guardians');
+  documentStub.querySelector('#km-sub-guardians [data-lion-select="pulse"]').click();
+  ok(($('g-detail')?.textContent || '').includes('PULSE'),
+    'tap a lion in kingdom shows its breakdown');
+  const gStatus = documentStub.querySelector('#km-sub-guardians [data-lv="status"]');
+  const gSlider = documentStub.querySelector('#km-sub-guardians [data-lv="slider"]');
+  ok(!!gStatus && !!gSlider, 'guardians viewer controls mounted in kingdom');
+  const beforeFuse = gStatus.textContent;
+  gSlider.value = '500'; gSlider.dispatch('input');
+  ok(gStatus.textContent !== beforeFuse && gStatus.textContent.includes('p=0.50'),
+    'fusion slider scrubs the guardians viewer in kingdom');
+  documentStub.querySelector('#km-sub-guardians [data-lv="fuse"]').click();
+  ok(sandbox.__lionViewer.state.target === 1, 'fuse sets the fusion target in kingdom');
+  documentStub.querySelector('#km-sub-guardians [data-lv="reverse"]').click();
+  ok(sandbox.__lionViewer.state.target === 0, 'reverse sets the viewer back to separate');
+  gSlider.value = '0'; gSlider.dispatch('input');
+  ok(gStatus.textContent.includes('p=0.00'), 'slider back to zero resets the guardians viewer');
 
   /* Wallet panel tertiary paths (fail-closed, simulated). */
   $('tab-overview').click();

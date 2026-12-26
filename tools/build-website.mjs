@@ -1748,7 +1748,7 @@ const kingdomCss = `
 const kingdomHtml = `<section class="panel" role="tabpanel" id="panel-kingdom" aria-labelledby="tab-kingdom" hidden>
 <h2>Autonomous <span>Kingdom</span></h2>
 <p class="sub">Ministries report to the King — DeWayn Blaze, Pioneer &amp; Creator. Ministries report telemetry; Guardian consensus finality is a locked design, NOT YET ACTIVE. Never treasury. Princess: reserved, inactive.</p>
-<nav class="km-subnav" role="tablist" aria-label="Kingdom sections"><button type="button" role="tab" data-km-sub="ministries" aria-selected="true">Ministries</button><button type="button" role="tab" data-km-sub="command" aria-selected="false">Command</button><button type="button" role="tab" data-km-sub="armory" aria-selected="false">Armory</button><button type="button" role="tab" data-km-sub="telemetry" aria-selected="false">Telemetry</button><button type="button" role="tab" data-km-sub="fees" aria-selected="false">Fees &amp; Treasury</button></nav>
+<nav class="km-subnav" role="tablist" aria-label="Kingdom sections"><button type="button" role="tab" data-km-sub="ministries" aria-selected="true">Ministries</button><button type="button" role="tab" data-km-sub="guardians" aria-selected="false">Guardians</button><button type="button" role="tab" data-km-sub="command" aria-selected="false">Command</button><button type="button" role="tab" data-km-sub="armory" aria-selected="false">Armory</button><button type="button" role="tab" data-km-sub="telemetry" aria-selected="false">Telemetry</button><button type="button" role="tab" data-km-sub="fees" aria-selected="false">Fees &amp; Treasury</button></nav>
 <div class="km-subpanel" id="km-sub-ministries">
 <div class="grid">
 <button type="button" class="card km-card" data-goto="forge" aria-label="FORGE — open forge"><h3>FORGE</h3><div class="role">ARMORER · RIGHT ARM</div><p>Etch/inscribe readiness. Node layer creates UTXOs.</p><div class="km-status" id="km-forge">STATUS: UNKNOWN</div></button>
@@ -1758,6 +1758,7 @@ const kingdomHtml = `<section class="panel" role="tabpanel" id="panel-kingdom" a
 <button type="button" class="card km-card" data-goto="explorer" aria-label="SOVEREIGN — open explorer"><h3>SOVEREIGN</h3><div class="role">MONARCH · HEAD</div><p>Gateway + explorer verification; reports to King.</p><div class="km-status" id="km-sovereign">STATUS: UNKNOWN</div></button>
 </div>
 </div>
+<div class="km-subpanel" id="km-sub-guardians" hidden><!--KM-GUARDIANS-INNER--></div>
 <div class="km-subpanel" id="km-sub-command" hidden><!--KM-COMMAND-INNER--></div>
 <div class="km-subpanel" id="km-sub-armory" hidden><!--KM-ARMORY-INNER--></div>
 <div class="km-subpanel" id="km-sub-telemetry" hidden>
@@ -1907,10 +1908,12 @@ if(!reduced&&window.requestAnimationFrame)
   requestAnimationFrame(bridgeLoop);})(0);
 })();
 /* Kingdom sub-tabs (Ivan declutter 2026-12-24): Command + Armory live
-   here as sub-panels, one visible at a time, no doom-scroll. */
+   here as sub-panels, one visible at a time, no doom-scroll.
+   P7 (DeWayn 2026-12-26): the whole Guardians tab moved in as the
+   Guardians sub-panel; its top-level tab is gone. */
 (function(){
 "use strict";
-var subs=["ministries","command","armory","telemetry","fees"];
+var subs=["ministries","guardians","command","armory","telemetry","fees"];
 function show(name){
  if(subs.indexOf(name)<0)name="ministries";
  subs.forEach(function(n){
@@ -2904,7 +2907,7 @@ window.__katWallet={chains:CHAINS.slice(),relay:"RELAY_NOT_CONFIGURED",lockNow:l
 })();
 `;
 
-const moreNav=[["guardians","Guardians"],["katordi","Katordi"],["explorer","Explorer"],["mempool","Mempool"],["ordinals","KATORDINALS"],["marketplace","Marketplace"],["kingdom","Kingdom"],["gallery","Gallery"],["domains",".kat Domains"]]
+const moreNav=[["katordi","Katordi"],["explorer","Explorer"],["mempool","Mempool"],["ordinals","KATORDINALS"],["marketplace","Marketplace"],["kingdom","Kingdom"],["gallery","Gallery"],["domains",".kat Domains"]]
   .map(([id,label])=>`<button type="button" data-more-nav="${id}" style="min-height:44px">${label}</button>`).join('');
 const menuCss = `
 /* More menu + faucet: fixed sheets ABOVE the bottom nav (never in-flow,
@@ -7940,8 +7943,22 @@ let commandInner = null;
   if (!commandInner) throw new Error('declutter: Command content not found');
   html = html.replace(/<!-- BEGIN GENERATED ARMORY[\s\S]*?<!-- END GENERATED ARMORY -->/, '');
 }
+/* P7 Kingdom move (DeWayn 2026-12-26): the whole Guardians tab moves
+   inside Kingdom as the Guardians sub-panel; the top-level Guardians
+   section is removed. Same idempotent single-copy pattern as Command:
+   content comes from panel-guardians on first build, from
+   km-sub-guardians on rebuilds. */
+let guardiansInner = null;
+{
+  const base = html.match(/<section class="panel" role="tabpanel" id="panel-guardians"[^>]*>([\s\S]*?)<\/section>/);
+  const moved = html.match(/id="km-sub-guardians" hidden>([\s\S]*?)<\/div><div class="km-subpanel" id="km-sub-command"/);
+  if (base) { guardiansInner = base[1]; html = html.replace(base[0], ''); }
+  else if (moved && moved[1].trim()) guardiansInner = moved[1];
+  if (!guardiansInner) throw new Error('kingdom move: Guardians content not found');
+}
 spliceGenerated('KINGDOM MINISTRY TELEMETRY', kingdomPanelHtml, '</main>');
 html = html.replace('<!--KM-COMMAND-INNER-->', () => commandInner);
+html = html.replace('<!--KM-GUARDIANS-INNER-->', () => guardiansInner);
 spliceGenerated('RTBNXH GALLERY', galleryHtml, '</main>');
 spliceGenerated('KAT DOMAINS', domainsHtml, '</main>');
 spliceGenerated('KATLAS', katlasHtml, '</main>');
@@ -8585,6 +8602,24 @@ if (!html.includes('var kmSub=null')) {
     'if(kmSub&&window.__katKingdomSub)window.__katKingdomSub(kmSub);');
   if (!html.includes('var kmSub=null'))
     throw new Error('declutter: select() alias anchor not found');
+}
+/* P7 Kingdom move (DeWayn 2026-12-26): Guardians top tab removed.
+   #guardians[/<lion>] and data-goto="guardians" alias to
+   Kingdom > Guardians with lion focus preserved; #kingdom/guardians
+   selects the sub-panel directly (existing kingdom/<sub> rule).
+   Idempotent string patches, same style as the declutter above. */
+html = html.split('["guardians","Guardians"],').join('');
+if (!html.includes('id==="guardians"){kmSub="guardians"')) {
+  html = html.replace(
+    'var kmSub=null;if(id==="command"||id==="armory"){kmSub=id;id="kingdom";}if(id==="kingdom"&&lionPart)kmSub=lionPart;',
+    'var kmSub=null;if(id==="command"||id==="armory"){kmSub=id;id="kingdom";}if(id==="guardians"){kmSub="guardians";id="kingdom";}if(id==="kingdom"&&lionPart&&!kmSub)kmSub=lionPart;');
+  html = html.replace(
+    'if(id==="guardians"&&lionPart&&window.__selectLion)window.__selectLion(lionPart,true);',
+    'if(kmSub==="guardians"&&lionPart&&lionPart!=="guardians"&&window.__selectLion)window.__selectLion(lionPart,true);');
+  if (!html.includes('id==="guardians"){kmSub="guardians"'))
+    throw new Error('kingdom move: select() guardians alias anchor not found');
+  if (!html.includes('kmSub==="guardians"&&lionPart'))
+    throw new Error('kingdom move: select() lion-focus anchor not found');
 }
 
 /* Frames: only the exact gateway origin, only for sandboxed

@@ -37,11 +37,17 @@ assert.ok(idx.includes('65,000'), 'size cap shown');
 console.log('ok KATLAS wiring + honest labels');
 
 // Regression guard: every pre-existing panel still present.
-for (const p of ['panel-overview', 'panel-guardians', 'panel-katordi',
+// P7 (2026-12-26): panel-guardians is gone as a top-level panel — the
+// whole Guardians tab moved into Kingdom as #km-sub-guardians.
+for (const p of ['panel-overview', 'panel-katordi',
     'panel-explorer', 'panel-mempool', 'panel-ordinals', 'panel-runes',
     'panel-forge', 'panel-marketplace', 'panel-kingdom',
     'panel-gallery', 'panel-domains']) {
   assert.ok(idx.includes('id="' + p + '"'), 'regression: missing ' + p);
 }
+assert.ok(idx.includes('id="km-sub-guardians"'),
+  'guardians moved into kingdom sub-panel (P7)');
+assert.ok(!idx.includes('id="panel-guardians"'),
+  'guardians top panel removed (P7)');
 console.log('ok no existing tab stripped');
 console.log('PASS katlas-ui');

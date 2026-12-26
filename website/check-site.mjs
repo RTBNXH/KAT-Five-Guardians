@@ -13,7 +13,7 @@ const lite=readFileSync(new URL('../../8ie8ie-portal-lite.html',import.meta.url)
 const gwMatch=idx.match(/var KAT_GATEWAY=(null|"(https:\/\/[a-z0-9.-]+)");/);
 const gwOrigin=gwMatch&&gwMatch[2]?gwMatch[2]:null;
 const gwConfigOk=!!gwMatch&&(!gwOrigin||idx.includes("connect-src 'self' "+gwOrigin+";"));
-const tabs=['overview','guardians','katordi','explorer','mempool','ordinals','runes','forge','marketplace','kingdom','gallery','domains'];
+const tabs=['overview','katordi','explorer','mempool','ordinals','runes','forge','marketplace','kingdom','gallery','domains'];
 const checks=[
  ['index exists',true],
  ['inscription exists',existsSync(new URL('./inscription.html',import.meta.url))],
@@ -162,7 +162,7 @@ const checks=[
  ['inscriptions number id detail live',idx.includes('inscriptionNumber')&&idx.includes('inscription number')&&idx.includes('detail-live-id')&&idx.includes('__katLiveDetail')&&idx.includes('Inscription ID: ')],
  ['indexer nexus strip',idx.includes('NEXUS INDEXER')&&idx.includes('not consensus security')],
  ['indexer no copied brand refs',!idx.toLowerCase().includes('ordinals.com')],
- ['lions home hero strip',(()=>{const p=idx.slice(idx.indexOf('id="panel-overview"'),idx.indexOf('id="panel-guardians"'));
+ ['lions home hero strip',(()=>{const p=idx.slice(idx.indexOf('id="panel-overview"'),idx.indexOf('id="panel-katordi"'));
    return p.includes('lion-strip')&&['FORGE','SENTINEL','PULSE','NEXUS','SOVEREIGN'].every(n=>p.includes('<b>'+n+'</b>'))
    &&p.includes('data-goto="guardians"')&&p.includes('final 3D pending');})()],
  ['lions metadata colors parts',idx.includes('--lion:#9E6633')&&idx.includes('--glow:#FF801A')
@@ -186,7 +186,7 @@ const checks=[
  ['lions presence forge inscriptions',(()=>{const f=idx.slice(idx.indexOf('id="panel-forge"'),idx.indexOf('id="panel-marketplace"'));
    const i=idx.slice(idx.indexOf('id="panel-ordinals"'),idx.indexOf('id="panel-runes"'));
    return f.includes('g-presence')&&f.includes('FORGE')&&i.includes('FORGE');})()],
- ['lions presence pulse overview command',(()=>{const o=idx.slice(idx.indexOf('id="panel-overview"'),idx.indexOf('id="panel-guardians"'));
+ ['lions presence pulse overview command',(()=>{const o=idx.slice(idx.indexOf('id="panel-overview"'),idx.indexOf('id="panel-katordi"'));
    const c=idx.slice(idx.indexOf('id="km-sub-command"'));
    return o.includes('PULSE')&&c.includes('g-presence')&&c.includes('PULSE');})()],
  ['guardians native viewer + fullscreen prototype link',idx.includes('BEGIN GENERATED GUARDIANS NATIVE LION VIEWER')
@@ -201,7 +201,7 @@ const checks=[
    &&(idx.match(/data-lv-lion="/g)||[]).length===15
    &&idx.includes('Fuse into Katordi')&&idx.includes('KATORDI ACTIVE')
    &&idx.includes('__lionViewerFocus')&&idx.includes('Native 2D viewer')],
- ['guardians selectable lion breakdown',(()=>{const p=idx.slice(idx.indexOf('id="panel-guardians"'),idx.indexOf('id="panel-katordi"'));
+ ['guardians selectable lion breakdown',(()=>{const p=idx.slice(idx.indexOf('id="km-sub-guardians"'),idx.indexOf('id="km-sub-command"'));
    return ['forge','sentinel','pulse','nexus','sovereign'].every(id=>p.includes('data-lion-select="'+id+'"'))
    &&p.includes('id="g-detail"')&&p.includes('aria-live="polite"')
    &&p.includes('Tap a lion for its full breakdown');})()],
@@ -231,11 +231,11 @@ const checks=[
  ['lion highlight hash routing',idx.includes('lion-highlight')&&idx.includes('__highlightLion')
    &&idx.includes('"#"+panel+"/"+id')&&idx.includes('#(marketplace|ordinals|inscriptions)')
    &&idx.includes('scrollIntoView({block:"center"')&&idx.includes('aria-current')],
- ['lions deep-link preselect',(()=>{const home=idx.slice(idx.indexOf('id="panel-overview"'),idx.indexOf('id="panel-guardians"'));
+ ['lions deep-link preselect',(()=>{const home=idx.slice(idx.indexOf('id="panel-overview"'),idx.indexOf('id="panel-katordi"'));
    return ['forge','sentinel','pulse','nexus','sovereign'].every(id=>home.includes('data-lion="'+id+'"'))
    &&(idx.match(/data-lion="/g)||[]).length>=19
    &&idx.includes('"#guardians/"+id')&&idx.includes('__lionViewerFocus');})()],
- ['guardians viewer touch guidance',(()=>{const p=idx.slice(idx.indexOf('id="panel-guardians"'),idx.indexOf('id="panel-katordi"'));
+ ['guardians viewer touch guidance',(()=>{const p=idx.slice(idx.indexOf('id="km-sub-guardians"'),idx.indexOf('id="km-sub-command"'));
    return p.includes('tap a lion (or its chip) to select it')&&p.includes('drag to rotate the ring')
    &&p.includes('Fuse into Katordi')&&p.includes('highlights it in the viewer')
    &&p.includes('id="g-viewer"')&&p.includes('id="g-viewer-link"')
@@ -253,17 +253,17 @@ const checks=[
    &&idx.includes('.lion-card::before')],
  ['lions collectible grid neat',idx.includes('.lion-tags{display:grid;grid-template-columns:1fr 1fr')
    &&idx.includes('.lion-collect .lion-card:last-child{grid-column:span 2}')],
- ['home guardians main representation',(()=>{const p=idx.slice(idx.indexOf('id="panel-overview"'),idx.indexOf('id="panel-guardians"'));
+ ['home guardians main representation',(()=>{const p=idx.slice(idx.indexOf('id="panel-overview"'),idx.indexOf('id="panel-katordi"'));
    return p.includes('class="home-guardians"')&&p.includes('THE MAIN REPRESENTATION')
    &&p.includes('Five Guardians <span>· Katordi</span>')
    &&p.indexOf('class="lion-strip"')<p.indexOf('class="home-guardians"')
    &&p.indexOf('class="home-guardians"')<p.indexOf('class="hm-stats"');})()],
- ['home guardians native viewer compact',(()=>{const p=idx.slice(idx.indexOf('id="panel-overview"'),idx.indexOf('id="panel-guardians"'));
+ ['home guardians native viewer compact',(()=>{const p=idx.slice(idx.indexOf('id="panel-overview"'),idx.indexOf('id="panel-katordi"'));
    return p.includes('data-lion-viewer="home"')&&p.includes('class="lion-viewer lv-home"')
    &&p.includes('BEGIN GENERATED HOME NATIVE LION VIEWER')
    &&idx.includes('.lion-viewer.lv-home .lv-canvas{height:min(46vh,430px)')
    &&existsSync(new URL('./prototype-v2.1.html',import.meta.url));})()],
-['home guardians open button hint honest label',(()=>{const p=idx.slice(idx.indexOf('id="panel-overview"'),idx.indexOf('id="panel-guardians"'));
+['home guardians open button hint honest label',(()=>{const p=idx.slice(idx.indexOf('id="panel-overview"'),idx.indexOf('id="panel-katordi"'));
    return p.includes('data-goto="guardians">Open Guardians</button>')
    &&p.includes('tap a lion to select it')&&p.includes('drag to rotate the ring')
    &&p.includes('generated lions until DeWayn')&&p.includes('GENERATED ART · FINAL 3D PENDING');})()],
@@ -319,6 +319,13 @@ const checks=[
    &&p.includes('connecting to live KAT testnet gateway')
    &&p.includes('Guardian consensus finality is a locked design, NOT YET ACTIVE')&&p.includes('Never treasury')
    &&p.includes('Princess: reserved, inactive');})()],
+ ['guardians moved into kingdom subtab, top tab removed',
+   !idx.includes('["guardians","Guardians"]')&&!idx.includes('id="panel-guardians"')
+   &&!idx.includes('data-more-nav="guardians"')&&idx.includes('data-km-sub="guardians"')
+   &&idx.includes('id="km-sub-guardians"')
+   &&idx.indexOf('id="panel-kingdom"')<idx.indexOf('id="km-sub-guardians"')
+   &&idx.indexOf('id="km-sub-guardians"')<idx.indexOf('id="km-sub-command"')
+   &&idx.includes('id==="guardians"){kmSub="guardians"')],
  ['kingdom live fees treasury + coop formation',(()=>{const p=idx.slice(idx.indexOf('id="panel-kingdom"'));
    return p.includes('FORGE FEE RECIPIENT')&&p.includes('id="km-fee-recipient"')
    &&p.includes('id="km-market-counts"')&&p.includes('id="km-faucet-state"')
