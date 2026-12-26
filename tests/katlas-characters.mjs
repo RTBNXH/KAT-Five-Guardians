@@ -422,6 +422,46 @@ assert.equal(K.deepLink(), true, 'character deep link parses');
 assert.equal(K.view.current(), 'citizens', 'character deep link lands on Citizens');
 console.log('ok citizens tab: sub-nav switches views; deep link lands on Citizens');
 
+/* ---------- LOUD claim flow (2026-12-26 18:02 regression) ----------
+ * Every blocked / cancelled claim path must write a named reason
+ * into #ka-char-out — the feedback element INSIDE the Citizens
+ * view. (#ka-out lives in the hidden map group; messages routed
+ * only there were invisible from the generator's own tab.) */
+const charOutEl = documentStub.getElementById('ka-char-out');
+assert.ok(charOutEl, 'Citizens view carries its own claim feedback element');
+const AVAIL_SPEC = { ...SPEC, hair: 'bun' };
+assert.equal(CH.loadSpec(AVAIL_SPEC), true, 'loadSpec accepts an available spec');
+assert.equal(CH.statusFor(AVAIL_SPEC).status, 'available');
+assert.equal(claimBtn.disabled, false,
+  'claim button stays tappable for an available spec (no silent disabled state)');
+/* no wallet connected -> named reason at the button, synchronously */
+sandbox.window.__katWallet = { account: () => null };
+claimBtn.click();
+assert.ok(charOutEl.textContent.includes('WALLET NOT CONNECTED'),
+  'no-wallet tap names the block in the Citizens view: ' + charOutEl.textContent);
+assert.ok(charOutEl.textContent.includes('Nothing sent'),
+  'no-wallet reason states nothing was sent');
+/* wallet back, confirm declined -> named cancellation.
+ * (ME62 is a 62-char fixture; the claim path demands a full
+ * 64-char tkat1p address, so use a regex-valid stand-in.) */
+sandbox.window.__katWallet = { account: () => 'tkat1p' + 'q'.repeat(58) };
+sandbox.window.__katForge = {
+  prepare: async () => ({}), state: () => ({ stage: 'IDLE', lines: [] }),
+  recovery: () => null,
+  signAndBroadcast: async () => ({ stage: 'IDLE', lines: [] }),
+};
+claimBtn.click();
+for (let i = 0; i < 100 && !charOutEl.textContent.includes('cancelled'); i++) {
+  await new Promise((r) => setTimeout(r, 20));
+}
+assert.ok(charOutEl.textContent.includes('cancelled at the confirm step'),
+  'declined confirm names itself in the Citizens view: ' + charOutEl.textContent);
+/* Generate feedback also lands in the Citizens view, not the hidden map log */
+documentStub.getElementById('ka-char-gen').click();
+assert.ok(charOutEl.textContent.includes('Generated a new character'),
+  'generate feedback visible in the Citizens view');
+console.log('ok loud claim flow: no-wallet + cancelled taps name their reason in #ka-char-out');
+
 /* ---------- map legibility: state -> style, frontier, legend ---------- */
 assert.deepEqual(K.stateStyle('claimed'),
   { fill: '#e10618', edge: '#6e0810', pattern: 'edge' }, 'claimed: saturated red + darker edge');

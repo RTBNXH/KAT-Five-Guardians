@@ -223,7 +223,12 @@ const signedRune = (method, params) => {
   assert.ok(calls.some((c) => c[1].includes('/tx/' + REVEAL_TXID)));
   console.log('PASS AS1 62248B commit->confirm->reveal->INSCRIBED_CONFIRMED');
 }
-// Commit unconfirmed: no reveal attempted, resume completes it.
+// Commit unconfirmed (BUNDLED approvals, 2026-12-26): BOTH wallet
+// approvals happen back-to-back BEFORE the commit broadcasts; the
+// reveal is pre-signed and stored. When the commit outlasts the
+// poll window, the stage stays COMMIT_UNCONFIRMED_REVEAL_PENDING
+// and the bundled watcher finishes the reveal automatically the
+// moment the commit confirms — no third wallet prompt, ever.
 {
   const { forge, calls, out } = harness({ walletResult: signed,
     pollConf: [0, 0, 1, 1] });
@@ -231,14 +236,31 @@ const signedRune = (method, params) => {
   const st1 = await forge.signAndBroadcast(
     { poll: { intervalMs: 1, maxTries: 2 } });
   assert.equal(st1.stage, 'COMMIT_UNCONFIRMED_REVEAL_PENDING', out.textContent);
-  assert.match(out.textContent, /NOT inscribed yet/);
-  assert.equal(calls.filter((c) => c[0] === 'WALLET').length, 1,
-    'reveal not requested before commit confirms');
-  const st2 = await forge.signAndBroadcast(
-    { poll: { intervalMs: 1, maxTries: 3 } });
-  assert.equal(st2.stage, 'INSCRIBED_CONFIRMED', out.textContent);
-  assert.equal(calls.filter((c) => c[0] === 'WALLET').length, 2);
-  console.log('PASS commit-unconfirmed resume -> reveal -> inscribed');
+  // fg-out is shared and the watcher may already have moved on;
+  // the returned state's own lines are the stable record.
+  const st1Text = (st1.lines || []).join('\n');
+  assert.match(st1Text, /not inscribed yet/);
+  assert.match(st1Text, /already approved/);
+  const walletIdx = calls.map((c, i) => (c[0] === 'WALLET' ? i : -1))
+    .filter((i) => i >= 0);
+  assert.equal(walletIdx.length, 2, 'both approvals requested up front');
+  const firstPost = calls.findIndex((c) => c[0] === 'POST');
+  assert.ok(firstPost > walletIdx[1],
+    'both approvals precede the first broadcast');
+  // The watcher (immediate tick in this harness; the 20 s interval
+  // is stubbed) sees the commit confirm and finishes the reveal
+  // with NO further wallet call and NO new charge.
+  let stage = '';
+  for (let i = 0; i < 200 && stage !== 'INSCRIBED_CONFIRMED'; i++) {
+    await new Promise((r) => setTimeout(r, 10));
+    stage = forge.state().stage;
+  }
+  assert.equal(stage, 'INSCRIBED_CONFIRMED', out.textContent);
+  assert.equal(calls.filter((c) => c[0] === 'WALLET').length, 2,
+    'no third wallet prompt after the wait');
+  assert.equal(calls.filter((c) => c[0] === 'POST').length, 2,
+    'exactly commit + reveal broadcasts');
+  console.log('PASS bundled: approvals up front, watcher auto-reveals on confirm');
 }
 // Real wallet integration: both packets pass the authoritative
 // validator + prepare (payload hash, derived commit, exact reserve/

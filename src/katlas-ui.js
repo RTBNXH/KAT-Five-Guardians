@@ -60,7 +60,8 @@
     [17, "Neon Green", "#39ff6a"], [18, "Neon Blue", "#29b6ff"],
     [19, "Neon Purple", "#b26bff"], [20, "Neon Pink", "#ff6bd5"],
     [21, "White", "#f5f5f7"], [22, "Black", "#17171a"],
-    [23, "Crimson", "#9e1220"], [24, "Royal", "#27408b"]
+    [23, "Crimson", "#9e1220"], [24, "Royal", "#27408b"],
+    [25, "Water", "#2f7fe0"]
   ];
   var COLOR = {};
   var BLOCK_IDS = {};
@@ -1920,6 +1921,19 @@
     var el = $("ka-out");
     if (el) el.textContent = (Array.isArray(lines) ? lines : [lines]).join("\n");
   }
+  /* Citizens-view claim feedback. #ka-out lives inside the Map
+   * group, which is HIDDEN while the Citizens view is showing —
+   * every claimCharacter / character forgeRun message routed
+   * through out() alone was invisible from the generator's own
+   * tab (DeWayn 2026-12-26 18:02: "push Claim — nothing
+   * happens"). charOut writes to #ka-char-out, which sits
+   * directly under the Claim button in the Citizens view, and
+   * mirrors to #ka-out for the map view / expert log. */
+  function charOut(lines) {
+    var el = $("ka-char-out");
+    if (el) el.textContent = (Array.isArray(lines) ? lines : [lines]).join("\n");
+    out(lines);
+  }
   function say(lines) {
     var el = $("ka-ed-out");
     if (el) el.textContent = (Array.isArray(lines) ? lines : [lines]).join("\n");
@@ -2535,6 +2549,32 @@
     if (!view || !view.claimInscriptionId) return null;
     return idx.listings.get(view.claimInscriptionId) || null;
   }
+  /* List-for-sale handoff (2026-12-26 trading): plots and
+   * citizens list on the Marketplace as their claim
+   * inscription — same signed-offer flow as any inscription.
+   * Navigate to the Marketplace tab and prefill the list form;
+   * nothing is listed until the owner sets a price and signs
+   * there. The sale warnings below mirror the canonical texts
+   * in src/markets-ui.js (asserted in tests/katlas-trading.mjs
+   * via the built page). */
+  var PLOT_SALE_WARNING = "Buildings do NOT travel with the plot. You are selling the plot's claim inscription — the buyer gets the plot itself, and that is all. Your build inscriptions stay in your wallet: a build only shows on a plot while its creator owns the plot, so the buyer starts with bare land and can publish their own builds. If you own the plot again later, your builds show on it again.";
+  var CITIZEN_SALE_WARNING = "Citizens are avatars. If this citizen is the one standing on your plots as your city avatar, selling it makes it the buyer's avatar when the sale settles — and your next citizen (if you have one) becomes your avatar instead. The avatar follows whoever holds the character inscription.";
+  function gotoMarketList(inscId, statusText) {
+    var tab = document.getElementById("tab-marketplace");
+    if (tab && tab.click) tab.click();
+    setTimeout(function () {
+      var t = document.querySelector('[data-koview="market"]');
+      if (t && t.click) t.click();
+      var ai = document.getElementById("kmkt-asset");
+      if (ai) ai.value = String(inscId || "");
+      var ty = document.getElementById("kmkt-type");
+      if (ty) ty.value = "inscription";
+      var st = document.getElementById("kmkt-status");
+      if (st) st.textContent = statusText;
+      var pr = document.getElementById("kmkt-price");
+      if (pr && pr.focus) pr.focus();
+    }, 140);
+  }
   function fmtKat(sat) {
     var v = sat / 100000000;
     return (Math.round(v * 100000) / 100000).toLocaleString() + " KAT";
@@ -3033,6 +3073,9 @@
         "Listed on the marketplace: " + fmtKat(listing.priceSat)
         + " (testnet, no value)"));
     }
+    if (s.status === "claimed" && s.owner) {
+      renderVisiting(panel, s, me);
+    }
     var row = el("div", "ka-row");
     var rec = forgeRecovery();
     if (s.status === "available") {
@@ -3068,22 +3111,45 @@
           openEditor(s.plot);
         });
         row.appendChild(e);
+        if (s.claimInscriptionId && !listing) {
+          var lf = document.createElement("button");
+          lf.type = "button"; lf.className = "btn";
+          lf.textContent = "List for sale";
+          lf.addEventListener("click", function () {
+            out("List Plot " + s.x.toLocaleString() + ", " + s.y.toLocaleString()
+              + " for sale — the Marketplace list form opens prefilled with its claim inscription. "
+              + PLOT_SALE_WARNING
+              + " Nothing is listed until you set a price and sign there.");
+            gotoMarketList(s.claimInscriptionId,
+              "List form prefilled with the claim inscription for Plot "
+              + s.x.toLocaleString() + ", " + s.y.toLocaleString()
+              + " (" + s.claimInscriptionId + "). Set your price and tap List — nothing is listed yet. "
+              + PLOT_SALE_WARNING);
+          });
+          row.appendChild(lf);
+        }
       }
     }
     panel.appendChild(row);
+    if (me && s.owner === me && s.status === "claimed" && s.build) {
+      panel.appendChild(el("div", null,
+        "Buildings on this plot: v" + s.build.version + " · " + s.build.blocks
+        + " blocks. Buildings do NOT travel with a sale — the buyer gets the plot itself; your build inscriptions stay in your wallet and show again if you own the plot again."));
+    }
   }
   function refreshAfterForge() {
     return scanIndex().then(loadMarkets);
   }
-  function forgeRun(payloadObj, extraFeeSat, title, doneMsg) {
+  function forgeRun(payloadObj, extraFeeSat, title, doneMsg, sink) {
+    var say = typeof sink === "function" ? sink : out;
     var payload = JSON.stringify(payloadObj);
     var bytes = new TextEncoder().encode(payload);
     if (bytes.length > MAX_BYTES) {
-      out("Payload is " + bytes.length.toLocaleString() + " bytes — over the 65,000-byte cap. Nothing signed or charged.");
+      say("Payload is " + bytes.length.toLocaleString() + " bytes — over the 65,000-byte cap. Nothing signed or charged.");
       return Promise.resolve(null);
     }
     busy = true;
-    out("Preparing " + title + " via FORGE — wallet prompt 1 of 2: approve the commit, then prompt 2 of 2: sign the reveal.");
+    say("Preparing " + title + " via FORGE — the wallet asks for both approvals back-to-back (approval 1 of 2, then approval 2 of 2). After that everything is automatic: no more prompts after the wait, and the progress card stays on screen until it confirms.");
     return window.__katForge.prepare({
       kind: "inscribe-text", contentType: "application/json",
       payloadBytes: bytes, extraServiceFeeSat: extraFeeSat, title: title
@@ -3091,13 +3157,13 @@
       var mirror = setInterval(function () {
         try {
           var st = window.__katForge.state();
-          if (st && st.lines) out([title + " — FORGE stage " + st.stage].concat(st.lines));
+          if (st && st.lines) say([title + " — FORGE stage " + st.stage].concat(st.lines));
         } catch (e) { /* noop */ }
       }, 1200);
       return window.__katForge.signAndBroadcast().then(function (st) {
         clearInterval(mirror); busy = false;
         var stage = st && st.stage ? st.stage : "UNKNOWN";
-        out([title + " — FORGE stage " + stage].concat((st && st.lines) || [])
+        say([title + " — FORGE stage " + stage].concat((st && st.lines) || [])
           .concat(stage === "INSCRIBED_CONFIRMED" ? [doneMsg]
             : ["Not confirmed yet — if the commit is funded, the button becomes RETRY REVEAL ONLY. Do NOT start a fresh one (double charge)."]));
         if (stage === "INSCRIBED_CONFIRMED") {
@@ -3112,23 +3178,24 @@
       }, function (e) { clearInterval(mirror); busy = false; throw e; });
     }).catch(function (e) {
       busy = false;
-      out(title + " FAILED: " + ((e && e.code) || (e && e.message) || "UNKNOWN")
+      say(title + " FAILED: " + ((e && e.code) || (e && e.message) || "UNKNOWN")
         + " — if a commit was funded, use RETRY REVEAL ONLY; nothing new was charged by this failure.");
       renderPlotPanel();
       return null;
     });
   }
-  function retryRevealOnly(kind) {
-    if (busy) { out("FORGE already working — wait for the wallet prompt. Nothing new sent."); return; }
+  function retryRevealOnly(kind, sink) {
+    var say = typeof sink === "function" ? sink : out;
+    if (busy) { say("FORGE already working — wait for the wallet prompt. Nothing new sent."); return; }
     if (!window.__katForge || !window.__katForge.signAndBroadcast) {
-      out("FORGE signing unavailable in this build — nothing sent."); return;
+      say("FORGE signing unavailable in this build — nothing sent."); return;
     }
     busy = true;
-    out("RETRY REVEAL ONLY — finishing the already-funded " + kind + ". Tiny network fee only; no new protocol/size fee.");
+    say("RETRY REVEAL ONLY — finishing the already-funded " + kind + ". Tiny network fee only; no new protocol/size fee.");
     window.__katForge.signAndBroadcast().then(function (st) {
       busy = false;
       var stage = st && st.stage ? st.stage : "UNKNOWN";
-      out(["Retry reveal — FORGE stage " + stage].concat((st && st.lines) || []));
+      say(["Retry reveal — FORGE stage " + stage].concat((st && st.lines) || []));
       if (stage === "INSCRIBED_CONFIRMED") {
         setTimeout(function () {
           refreshAfterForge().then(function () {
@@ -3139,7 +3206,7 @@
       renderPlotPanel();
     }, function (e) {
       busy = false;
-      out("RETRY REVEAL FAILED: " + ((e && e.code) || (e && e.message) || "UNKNOWN") + " — commit stays funded; press RETRY REVEAL ONLY again.");
+      say("RETRY REVEAL FAILED: " + ((e && e.code) || (e && e.message) || "UNKNOWN") + " — commit stays funded; press RETRY REVEAL ONLY again.");
     });
   }
   function waitForClaimIndexed(n, tries) {
@@ -3194,7 +3261,7 @@
         + "Protocol fee: 1 KAT to the FORGE fee address\n"
         + "Inscription size fee: ~" + sizeKat + " KAT (0.05 KAT/KB, " + bytes + " bytes)\n"
         + "Plus network fee. First confirmed claim wins. Testnet, no value.\n"
-        + "Wallet prompt 1 of 2 approves the commit; prompt 2 of 2 signs the reveal.")) {
+        + "Both wallet approvals happen back-to-back up front (1 of 2, then 2 of 2) — after that the rest is automatic and the progress card stays on screen until it confirms.")) {
         out("Claim cancelled — nothing signed or broadcast.");
         return;
       }
@@ -4055,12 +4122,21 @@
     }
     var claimBtn = $("ka-char-claim");
     if (claimBtn) {
-      var blocked = !idx.ready || gen.claiming
-        || (st && st.status !== "available");
+      /* Disabled ONLY for states where claiming is genuinely
+       * impossible, and the button label itself carries the
+       * reason (Taken / Pending / Working). "Index not ready"
+       * deliberately does NOT disable: a disabled button is a
+       * silent dead tap on a phone (DeWayn 2026-12-26 18:02).
+       * Left enabled, the tap lands in claimCharacter, which
+       * names the loading state in #ka-char-out and retries
+       * the scan. */
+      var blocked = gen.claiming
+        || (st && st.status !== "available" && idx.ready);
       claimBtn.disabled = !!blocked;
-      claimBtn.textContent = gen.claiming ? "Claim working…"
+      claimBtn.textContent = gen.claiming ? "Claim working — watch for the wallet prompts…"
         : (st && st.status === "claimed") ? "Taken — already claimed"
         : (st && st.status === "pending") ? "Pending — claim in mempool"
+        : !idx.ready ? "Claim this character (index still loading — tap to check)"
         : "Claim this character";
     }
     var portrait = $("ka-char-portrait");
@@ -4073,45 +4149,94 @@
     var st = gen.spec ? charSpecStatus(gen.spec) : null;
     if (st && st.status === "claimed") {
       renderCharPanel(); renderBrowse();
-      out("Character CLAIMED in the local index — inscription "
+      charOut("Character CLAIMED in the local index — inscription "
         + st.inscriptionId + " (#" + st.number + ") · owner " + st.owner
         + ". It stands as your avatar in the city.");
       return Promise.resolve(st);
     }
     if (tries <= 0) {
-      out("Reveal confirmed; the local index has not picked the character up yet — press Refresh in a few seconds. Nothing to re-sign.");
+      charOut("Reveal confirmed; the local index has not picked the character up yet — press Refresh in a few seconds. Nothing to re-sign.");
       return Promise.resolve(st);
     }
     return new Promise(function (res) { setTimeout(res, 15000); })
       .then(function () { return scanIndex(); })
       .then(function () { return waitForCharacterIndexed(key, tries - 1); });
   }
+  /* Plain-words reason the Claim tap cannot proceed, naming the
+   * exact wallet state. Never returns an empty string. */
+  function claimWalletBlockReason() {
+    var W = window.__katWallet;
+    if (!W || !W.account) {
+      return "WALLET NOT FOUND IN THIS PAGE — reload the portal, then tap Claim again. Nothing sent.";
+    }
+    var mode = null, extPresent = null, lockedWeb = null;
+    try { mode = W.mode ? W.mode() : null; } catch (e) { /* noop */ }
+    try {
+      extPresent = W.extensionPresent ? W.extensionPresent()
+        : (W.providerDetected ? W.providerDetected() : null);
+    } catch (e) { /* noop */ }
+    try { lockedWeb = W.webLocked ? W.webLocked() : null; } catch (e) { /* noop */ }
+    if (mode === "extension" || extPresent) {
+      return "EXTENSION NOT CONNECTED — the KATORDINALS extension is there but no account is connected to this site yet. Open the extension (v0.5.5 or newer), connect this site, then tap Claim again. Nothing sent.";
+    }
+    if (lockedWeb) {
+      return "BUILT-IN WALLET IS LOCKED — unlock it with your password, then tap Claim again. Nothing sent.";
+    }
+    return "WALLET NOT CONNECTED — no account is connected and no KATORDINALS extension was found in this browser. Tap Connect (opening now) and unlock the built-in wallet, or install/open the KATORDINALS extension v0.5.5 or newer, then tap Claim again. Nothing sent.";
+  }
   function claimCharacter() {
-    if (forgeRecovery()) { retryRevealOnly("character claim"); return; }
-    if (busy || gen.claiming) {
-      out("A FORGE flow is already working — wait for the wallet prompt. Nothing new sent.");
+    /* LOUD by construction (2026-12-26): every exit from this
+     * handler writes a named reason to #ka-char-out in the
+     * Citizens view, and the whole body is wrapped so an
+     * unexpected exception surfaces as words, never as a
+     * silent dead tap. */
+    try {
+      claimCharacterInner();
+    } catch (e) {
+      gen.claiming = false;
+      try { renderCharPanel(); } catch (e2) { /* noop */ }
+      charOut("CLAIM STOPPED — unexpected error before any wallet prompt: "
+        + ((e && e.message) || "UNKNOWN")
+        + ". Nothing was signed by this tap. Tap Claim again; if it repeats, reload the page.");
+    }
+  }
+  function claimCharacterInner() {
+    if (forgeRecovery()) {
+      charOut("A funded commit from an earlier claim is still waiting — finishing that one first (RETRY REVEAL ONLY). No new charge.");
+      retryRevealOnly("character claim", charOut);
       return;
     }
-    if (!gen.spec) { out("Generate a character first. Nothing claimed."); return; }
+    if (busy || gen.claiming) {
+      charOut("A FORGE flow is already working — wait for the wallet prompt. Nothing new sent.");
+      return;
+    }
+    if (!gen.spec) { charOut("Generate a character first — there is nothing to claim yet."); return; }
     var a = account();
     if (!a || !/^tkat1p[ac-hj-np-z02-9]{58}$/.test(a)) {
-      out("WALLET NOT CONNECTED — connect/unlock a tkat1p testnet wallet, then press Claim again. Nothing sent.");
+      charOut(claimWalletBlockReason());
       try { if (window.__katWallet && window.__katWallet.openModal) window.__katWallet.openModal(); } catch (e) { /* noop */ }
       return;
     }
     if (!window.__katForge || !window.__katForge.prepare
         || !window.__katForge.signAndBroadcast) {
-      out("FORGE signing unavailable in this build — nothing claimed.");
+      charOut("FORGE SIGNING UNAVAILABLE IN THIS BUILD — reload the portal and tap Claim again. Nothing claimed.");
+      return;
+    }
+    if (!idx.ready) {
+      charOut("STILL LOADING THE CLAIM INDEX — the first scan on this device can take a little while. Checking again now; tap Claim once more when the line above the trait pickers says this combination is Available. Nothing signed.");
+      scanIndex();
       return;
     }
     var spec = gen.spec;
-    out("Re-checking this character — fresh inscription scan before signing…");
+    charOut("Re-checking this character — fresh inscription scan before signing…");
     scanIndex().then(function () {
       var st = charSpecStatus(spec);
       if (!st || st.status !== "available") {
-        out("Claim stopped — this exact combination is "
+        charOut("Claim stopped — this exact combination is "
           + (st ? st.status.toUpperCase() : "UNKNOWN")
-          + " on fresh local index check"
+          + (!idx.ready ? " because the claim index could not finish loading"
+            + (idx.error ? " (" + idx.error + ")" : "")
+            + " — check your connection and tap Claim again" : "")
           + (st && st.status === "claimed" ? " · claim inscription "
             + st.inscriptionId + " · owner " + (st.owner || "unknown") : "")
           + (st && st.status === "pending" ? " · pending inscription "
@@ -4126,7 +4251,7 @@
       if (rawName.trim().length > 0) {
         citizenName = validateCharName(rawName);
         if (citizenName === null) {
-          out("Citizen name not used — names are up to " + CHAR_NAME_MAX
+          charOut("Citizen name not used — names are up to " + CHAR_NAME_MAX
             + " characters with no control characters. Fix the name or clear it for the default '"
             + CHAR_DEFAULT_NAME + "'. Nothing signed.");
           return;
@@ -4145,20 +4270,32 @@
         + "Inscription size fee: ~" + sizeKat + " KAT (0.05 KAT/KB, "
         + bytes + " bytes)\n"
         + "Plus network fee. First confirmed claim wins this exact combination. Testnet, no value.\n"
-        + "Wallet prompt 1 of 2 approves the commit; prompt 2 of 2 signs the reveal.")) {
-        out("Character claim cancelled — nothing signed or broadcast.");
+        + "Both wallet approvals happen back-to-back up front (1 of 2, then 2 of 2) — after that the rest is automatic and the progress card stays on screen until it confirms.")) {
+        charOut("Character claim cancelled at the confirm step — nothing signed or broadcast.");
         return;
       }
       gen.claiming = true; renderCharPanel();
       forgeRun(envObj, 0,
         "Claim KATLAS character",
-        "Character claimed — re-indexing so the generator, the city and your wallet show it.")
+        "Character claimed — re-indexing so the generator, the city and your wallet show it.",
+        charOut)
         .then(function (st2) {
           gen.claiming = false; renderCharPanel();
           if (st2 && st2.stage === "INSCRIBED_CONFIRMED") {
             return waitForCharacterIndexed(charSpecKey(spec), 10);
           }
+          if (!st2) {
+            charOut("The claim did not finish — read the FORGE failure line above for the wallet's exact reason. If a commit was funded, tapping Claim again resumes it (RETRY REVEAL ONLY) instead of charging twice.");
+          }
+        })
+        .catch(function (e) {
+          gen.claiming = false; renderCharPanel();
+          charOut("CLAIM STOPPED — " + ((e && e.code) || (e && e.message) || "UNKNOWN")
+            + ". Nothing new was charged by this failure.");
         });
+    }).catch(function (e) {
+      charOut("CLAIM STOPPED — the pre-claim index check failed: "
+        + ((e && e.message) || "UNKNOWN") + ". Nothing signed. Tap Claim again.");
     });
   }
   function charAvatarFor(address) {
@@ -4187,10 +4324,10 @@
     if (sec && sec.scrollIntoView) sec.scrollIntoView();
     if (found) {
       charLoadSpec(found);
-      out("Character " + id + " loaded in the generator — "
+      charOut("Character " + id + " loaded in the generator — "
         + charSummary(found) + ".");
     } else if (idx.ready) {
-      out("Character inscription " + id
+      charOut("Character inscription " + id
         + " is not in the local index — it may still be confirming. Generate below is free.");
     }
   }
@@ -4419,7 +4556,7 @@
     if (g) g.addEventListener("click", function () {
       gen.spec = charRandomSpec();
       charLoadSpec(gen.spec);
-      out("Generated a new character — free reroll, nothing on chain. "
+      charOut("Generated a new character — free reroll, nothing on chain. "
         + "Claim it only if you want this exact combination.");
     });
     var c = $("ka-char-claim");
@@ -4430,7 +4567,7 @@
       wk.setAttribute("aria-pressed", charGl.walk ? "true" : "false");
       wk.textContent = charGl.walk ? "Stop walk preview" : "Walk preview";
       if (!charGl.walk) charGlCompose(0);
-      out(charGl.walk
+      charOut(charGl.walk
         ? "Walk preview on — the generator figure walks in place."
         : "Walk preview off.");
     });
@@ -4600,6 +4737,7 @@
     keys: {}, chunkKey: "", building: false,
     lastTs: 0, fps: 0, frames: 0, fpsTs: 0, lowTs: 0,
     pr: 1, prLevel: 0, stick: null, look: null, tap: null,
+    draftPlot: null, draftData: null,
     center: { x: 5000, y: 5000 }
   };
   var CITY_PR_STEPS = [2, 1.5, 1.25, 1];
@@ -4769,7 +4907,11 @@
     var mine = !!(me && v.owner === me);
     var entry = idx.registry.get(n);
     var built = null;
-    if (entry && entry.builds.length) {
+    if (city.draftPlot === n && city.draftData) {
+      /* Editor "Preview in City": the unpublished draft stands
+       * in for the published build on this plot only. */
+      built = city.draftData;
+    } else if (entry && entry.builds.length) {
       var latest = entry.builds[entry.builds.length - 1];
       if (latest.build.data) built = latest.build.data;
       else if (idx.buildData.has(latest.inscription.id)) {
@@ -4842,6 +4984,11 @@
     city.avatar = null;
     city.avatarRange = null;
     var av = charAvatarFor(account());
+    if (av && pres.active && av.entry
+        && av.entry.canonical.inscription.id === pres.characterId) {
+      /* my citizen renders live through presence instead */
+      av = null;
+    }
     if (av) {
       var avPlot = av.plot !== null && av.plot !== undefined
         ? av.plot : plotNumber(city.center.x, city.center.y);
@@ -4964,6 +5111,7 @@
       gl.bufferSubData(gl.ARRAY_BUFFER, ar.start * 9 * 4, upd);
     }
     if (city.instCount) gl.drawElementsInstanced(gl.TRIANGLES, 36, gl.UNSIGNED_SHORT, 0, city.instCount);
+    presDrawCitizens(ts, dt);
   }
   function cityRaycast(clientX, clientY) {
     var cv = $("ka-city");
@@ -5093,6 +5241,23 @@
         new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
       attr(city.skyProg, "spos", 2, 0, 0, 0);
       gl.bindVertexArray(null);
+      /* citizens VAO: same geometry, own instanced buffer */
+      city.presVao = gl.createVertexArray();
+      gl.bindVertexArray(city.presVao);
+      gl.bindBuffer(gl.ARRAY_BUFFER, gb);
+      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib);
+      attr(city.prog, "pos", 3, 32, 0, 0);
+      attr(city.prog, "nor", 3, 32, 12, 0);
+      attr(city.prog, "uv", 2, 32, 24, 0);
+      city.presBuf = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, city.presBuf);
+      gl.bufferData(gl.ARRAY_BUFFER,
+        new Float32Array(PRES_MAX_CITIZENS * PRES_SLOT_BLOCKS * 9),
+        gl.DYNAMIC_DRAW);
+      attr(city.prog, "ipos", 3, 36, 0, 1);
+      attr(city.prog, "iscale", 3, 36, 12, 1);
+      attr(city.prog, "itint", 3, 36, 24, 1);
+      gl.bindVertexArray(null);
       city.uView = gl.getUniformLocation(city.prog, "view");
       city.uProj = gl.getUniformLocation(city.prog, "proj");
       gl.useProgram(city.prog);
@@ -5124,7 +5289,9 @@
     city.raf = requestAnimationFrame(cityFrame);
   }
   function closeCity() {
+    if (pres.active) presLeave();
     city.open = false;
+    city.draftPlot = null; city.draftData = null; city.chunkKey = "";
     cancelAnimationFrame(city.raf);
     if (document.exitPointerLock) document.exitPointerLock();
     var sec = $("ka-city-sec");
@@ -5136,6 +5303,12 @@
   function wireCity() {
     var enter = $("ka-city-enter");
     if (enter) enter.addEventListener("click", openCity);
+    var joinBtn = $("ka-city-join");
+    if (joinBtn) joinBtn.addEventListener("click", presJoin);
+    var leaveBtn = $("ka-city-leave");
+    if (leaveBtn) leaveBtn.addEventListener("click", function () {
+      presLeave();
+    });
     var close = $("ka-city-close");
     if (close) close.addEventListener("click", closeCity);
     var cv = $("ka-city");
@@ -5224,18 +5397,14 @@
     });
   }
 
-  /* ---- presence (gateway relay, in-memory only) ---- */
+  /* ---- plot viewer presence (read-only) ----
+   * The 2D plot viewer shows the citizens the VISITING relay
+   * currently places on this plot. Read-only: nobody appears
+   * here without a signed city session (below). */
   function startPresence(n) {
     stopPresence();
     var beat = function () {
-      var me = account();
-      post("/katlas/presence", {
-        plot: n, id: presenceId,
-        name: me ? me.slice(0, 10) + "…" : "guest",
-        x: 16, y: 0, z: 16
-      }).then(function () {
-        return get("/katlas/presence?plot=" + n);
-      }).then(function (res) {
+      get("/katlas/presence?plot=" + n).then(function (res) {
         visitors = (res.data && res.data.visitors || [])
           .filter(function (v) { return v.id !== presenceId; });
         drawViewer();
@@ -5250,68 +5419,1921 @@
     visitors = [];
   }
 
-  /* ---- build editor ---- */
-  var editor = { plot: null, layer: 0, tool: 13, erase: false, cells: new Map(), nextVersion: 1 };
+  /* ---- KATLAS VISITING / PRESENCE v1 (2026-12-26) ----
+   * Mirror of src/katlas-presence.js (the gateway engine) and
+   * src/web-wallet.js (the signer): the canonical signed
+   * texts below must agree byte-for-byte with both — tests
+   * cross-check. Live presence is OFF-CHAIN: the gateway
+   * relays wallet-signed presence messages; it holds no keys
+   * and writes nothing to the chain. Your citizen IS your
+   * identity — the JOIN is signed by the wallet that owns the
+   * character inscription and binds an ephemeral session key
+   * (created inside the wallet wiring) that signs heartbeats.
+   * Visits are FREE. Per-plot access (Open / Invite only /
+   * Closed) is the owner's signed statement; unset = Open.
+   * If the relay is unreachable the city still works and the
+   * status line says so — citizens are never faked. */
+  function presFmt(v) { return (Math.round(v * 1000) / 1000).toFixed(3); }
+  function presJoinText(character, address, session, ts) {
+    return ["KATLAS PRESENCE JOIN v1", "chain:kat-testnet",
+      "character:" + character, "address:" + address,
+      "session:" + session, "ts:" + ts].join("\n");
+  }
+  function presMoveText(session, seq, x, z, ts) {
+    return ["KATLAS PRESENCE MOVE v1", "chain:kat-testnet",
+      "session:" + session, "seq:" + seq,
+      "x:" + presFmt(x), "z:" + presFmt(z), "ts:" + ts].join("\n");
+  }
+  function presLeaveText(session, seq, ts) {
+    return ["KATLAS PRESENCE LEAVE v1", "chain:kat-testnet",
+      "session:" + session, "seq:" + seq, "ts:" + ts].join("\n");
+  }
+  function presAccessText(plot, access, ts) {
+    return ["KATLAS VISITING ACCESS v1", "chain:kat-testnet",
+      "plot:" + plot, "access:" + access, "ts:" + ts].join("\n");
+  }
+  function presInviteText(plot, guest, expiresAt, nonce, ts) {
+    return ["KATLAS VISITING INVITE v1", "chain:kat-testnet",
+      "plot:" + plot, "guest:" + guest, "expiresAt:" + expiresAt,
+      "nonce:" + nonce, "ts:" + ts].join("\n");
+  }
+  function presRevokeText(plot, inviteNonce, ts) {
+    return ["KATLAS VISITING REVOKE v1", "chain:kat-testnet",
+      "plot:" + plot, "inviteNonce:" + inviteNonce,
+      "ts:" + ts].join("\n");
+  }
+  function presKickText(plot, character, ts) {
+    return ["KATLAS VISITING KICK v1", "chain:kat-testnet",
+      "plot:" + plot, "character:" + character,
+      "ts:" + ts].join("\n");
+  }
+  var pres = { active: false, joining: false, token: null, seq: 0,
+    sessionAddress: null, characterId: null, name: null,
+    spec: null, x: 0, z: 0, plot: null, timer: 0,
+    lastTxAt: 0, lastBeatOkAt: 0, downUntil: 0, down: false,
+    others: {}, citizensHere: 0, blocked: null, roomSig: "",
+    passes: [], labelPool: [], signEl: null };
+  function presStatus(t) {
+    var e = $("ka-city-presence");
+    if (e) e.textContent = t;
+  }
+  function presErrText(code) {
+    var M = {
+      NOT_CHARACTER_OWNER: "that citizen is not held by the connected account any more — ownership is read live from the chain",
+      CHARACTER_NOT_FOUND: "your citizen is not in the index yet — let the KATLAS index finish, then try again",
+      BAD_SIGNATURE: "the wallet signature did not verify — nothing was relayed",
+      SESSION_NOT_FOUND: "the visiting session ended (the relay forgets fast) — enter again",
+      PRESENCE_SIGNING_UNAVAILABLE: "this wallet cannot sign visiting statements yet — the built-in web wallet can"
+    };
+    return M[code] || null;
+  }
+  function presDown(code) {
+    pres.down = true;
+    pres.downUntil = Date.now() + 15000;
+    pres.others = {};
+    pres.citizensHere = 0;
+    presStatus("Visiting is unavailable right now — the city still works. "
+      + "The relay did not answer" + (code ? " (" + code + ")" : "")
+      + "; your plots, citizens and builds are on-chain and untouched.");
+  }
+  function presSha256Hex(text) {
+    var buf = new TextEncoder().encode(text);
+    if (!(window.crypto && crypto.subtle && crypto.subtle.digest)) {
+      return Promise.reject(new Error("PRESENCE_NO_SUBTLE_CRYPTO"));
+    }
+    return crypto.subtle.digest("SHA-256", buf).then(function (d) {
+      return Array.prototype.map.call(new Uint8Array(d),
+        function (b) { return b.toString(16).padStart(2, "0"); }).join("");
+    });
+  }
+  function presSpecFor(characterId) {
+    var found = null;
+    idx.characters.forEach(function (e) {
+      if (e.canonical.inscription.id === characterId) found = e.spec;
+    });
+    if (found) return found;
+    var spec = {};
+    CHAR_LAYERS.forEach(function (l) { spec[l.key] = l.options[0].id; });
+    return spec;
+  }
+  function presStore(key, val) {
+    try { localStorage.setItem(key, JSON.stringify(val)); } catch (e) { /* private mode */ }
+  }
+  function presRead(key, dflt) {
+    try {
+      var v = localStorage.getItem(key);
+      return v ? JSON.parse(v) : dflt;
+    } catch (e) { return dflt; }
+  }
+  function presLoadPasses() {
+    var list = presRead("katlas_passes_v1", []);
+    var now = Date.now();
+    pres.passes = (Array.isArray(list) ? list : [])
+      .filter(function (p) { return p && p.expiresAt > now; });
+  }
+  function presSavePasses() { presStore("katlas_passes_v1", pres.passes); }
+  function presOwnerInvites() {
+    return presRead("katlas_invites_v1", {});
+  }
+  function presWallet() {
+    var W = window.__katWallet;
+    return (W && typeof W.signPresence === "function"
+      && typeof W.presenceSessionStart === "function"
+      && typeof W.presenceSessionSign === "function") ? W : null;
+  }
+  function presJoin() {
+    if (pres.active || pres.joining) return;
+    var me = account();
+    if (!me) {
+      presStatus("Visiting: connect your wallet first — your citizen is your identity here, and only its owner can sign it in.");
+      return;
+    }
+    var av = charAvatarFor(me);
+    if (!av || !av.entry) {
+      presStatus("Visiting: you don't own a citizen yet — generate and claim one in the Citizens tab, then enter. Landless citizens are welcome: you spawn at the Genesis plaza.");
+      return;
+    }
+    var W = presWallet();
+    if (!W) {
+      presStatus("Visiting is unavailable right now — this wallet cannot sign visiting statements yet. The built-in web wallet can; the city still works.");
+      return;
+    }
+    pres.joining = true;
+    presStatus("Visiting: signing you in as your citizen (one wallet approval — off-chain, no fee)…");
+    var characterId = av.entry.canonical.inscription.id;
+    W.presenceSessionStart().then(function (sess) {
+      pres.sessionAddress = sess.address;
+      var ts = Date.now();
+      return W.signPresence({ action: "join", character: characterId,
+        address: me, session: sess.address, ts: ts })
+        .then(function (sig) {
+          if (sig.message !== presJoinText(characterId, me,
+              sess.address, ts)) {
+            throw new Error("PRESENCE_MESSAGE_MISMATCH — the wallet signed different words than the portal built; nothing was sent.");
+          }
+          return post("/katlas/presence/join", {
+            characterId: characterId, address: me,
+            sessionAddress: sess.address, ts: ts,
+            message: sig.message, signatureHex: sig.signatureHex });
+        });
+    }).then(function (res) {
+      pres.joining = false;
+      if (!res.data || res.data.ok !== true) {
+        var code = (res.data && res.data.error) || ("HTTP " + res.status);
+        var plain = presErrText(code);
+        if (plain) presStatus("Visiting: " + plain + ".");
+        else presDown(code);
+        return;
+      }
+      var d = res.data;
+      pres.active = true; pres.down = false;
+      pres.token = d.token; pres.seq = 0;
+      pres.characterId = characterId; pres.name = d.you.name;
+      pres.spec = av.spec;
+      pres.x = d.you.x; pres.z = d.you.z; pres.plot = d.you.plot;
+      pres.citizensHere = d.citizensHere || 1;
+      pres.lastTxAt = 0; pres.lastBeatOkAt = Date.now();
+      var jb = $("ka-city-join"); if (jb) jb.hidden = true;
+      var lb = $("ka-city-leave"); if (lb) lb.hidden = false;
+      city.cam.x = pres.x * CITY_WORLD;
+      city.cam.z = pres.z * CITY_WORLD + 46;
+      city.cam.y = 30; city.chunkKey = "";
+      cityOut("You are " + pres.name + " — your citizen stands "
+        + (d.spawn.atPlaza ? "at the Genesis plaza (you own no plot yet)"
+          : "on your plot") + " and walks where your camera goes at ground level. "
+        + "Other citizens appear live with their names. Visiting is free.");
+      presStatus(pres.citizensHere + " citizen"
+        + (pres.citizensHere === 1 ? "" : "s") + " here now · you are "
+        + pres.name + " · signed gateway relay — off-chain only.");
+      presRebuildCitizens();
+      /* present any saved invite passes */
+      pres.passes.slice().forEach(function (p) {
+        post("/katlas/presence/enter", { token: pres.token, invite: p })
+          .then(function (r) {
+            if (r.data && r.data.ok) {
+              cityOut("Invite accepted: Plot "
+                + coordsOf(p.plot).x + ", " + coordsOf(p.plot).y
+                + " is open to you while the invite stands.");
+            } else if (r.data && r.data.error === "INVITE_REVOKED") {
+              pres.passes = pres.passes.filter(function (q) {
+                return q.nonce !== p.nonce; });
+              presSavePasses();
+            }
+          });
+      });
+      presReassertAccess();
+      if (pres.timer) clearInterval(pres.timer);
+      pres.timer = setInterval(presBeat, 1200);
+      presBeat();
+    }).catch(function (e) {
+      pres.joining = false;
+      presStatus("Visiting: sign-in stopped — "
+        + ((e && e.message) || "UNKNOWN") + " Nothing was charged; visiting is free and off-chain.");
+    });
+  }
+  function presReassertAccess() {
+    /* Owner statements live in gateway memory; the portal
+     * keeps the signed copies and re-offers the still-fresh
+     * ones (10-minute window) after a join, so a gateway
+     * restart does not silently reopen a closed plot while
+     * the owner is around. Older choices are re-signed from
+     * the plot panel — the panel says so, nothing is faked. */
+    var mine = presRead("katlas_access_v1", {});
+    Object.keys(mine).forEach(function (k) {
+      var st = mine[k];
+      if (!st || Date.now() - st.ts > 9 * 60 * 1000) return;
+      post("/katlas/presence/access", { plot: st.plot,
+        access: st.access, ts: st.ts, message: st.message,
+        signatureHex: st.signatureHex });
+    });
+  }
+  function presBeat() {
+    if (!pres.active || !city.open) return;
+    var now = Date.now();
+    if (pres.down && now < pres.downUntil) return;
+    var W = presWallet();
+    if (!W) return;
+    var tx = city.cam.x / CITY_WORLD, tz = city.cam.z / CITY_WORLD;
+    var moved = Math.hypot(tx - pres.x, tz - pres.z) > 0.04;
+    if (!moved && now - pres.lastTxAt < 5000) return;
+    var seq = pres.seq + 1, ts = now;
+    var text = presMoveText(pres.sessionAddress, seq, tx, tz, ts);
+    presSha256Hex(text).then(function (h) {
+      return W.presenceSessionSign(h);
+    }).then(function (signatureHex) {
+      return post("/katlas/presence/move", { token: pres.token,
+        seq: seq, x: tx, z: tz, ts: ts, message: text,
+        signatureHex: signatureHex });
+    }).then(function (res) {
+      if (!pres.active) return;
+      if (!res.data || res.data.ok !== true) {
+        var code = (res.data && res.data.error) || ("HTTP " + res.status);
+        if (code === "SESSION_NOT_FOUND") {
+          presStop("Your visiting session ended — the relay forgets after 20 quiet seconds. Enter as your citizen to rejoin.");
+        } else if (code !== "PRESENCE_TOO_FAST") presDown(code);
+        return;
+      }
+      pres.down = false;
+      pres.seq = seq; pres.lastTxAt = now; pres.lastBeatOkAt = now;
+      var you = res.data.you;
+      pres.x = you.x; pres.z = you.z;
+      var plotChanged = you.plot !== pres.plot;
+      pres.plot = you.plot;
+      if (you.kickedFrom !== null && you.kickedFrom !== undefined) {
+        var kc = coordsOf(you.kickedFrom);
+        cityOut("The owner of Plot " + kc.x + ", " + kc.y
+          + " removed you from their plot. You are back on public ground.");
+      }
+      if (you.blocked) {
+        var bc = coordsOf(you.blocked.plot);
+        var words = you.blocked.reason === "closed"
+          ? "Closed — only the owner goes in."
+          : you.blocked.reason === "kicked"
+            ? "The owner removed you from this plot."
+            : "Private — invite only.";
+        pres.blocked = { plot: you.blocked.plot,
+          access: you.blocked.access, reason: you.blocked.reason,
+          until: now + 4000 };
+        if (!pres.blockedSaid || pres.blockedSaid !== you.blocked.plot) {
+          pres.blockedSaid = you.blocked.plot;
+          cityOut("Plot " + bc.x + ", " + bc.y + " · " + words
+            + " Your citizen waits at the edge.");
+        }
+      } else if (pres.blockedSaid && !plotChanged) {
+        pres.blockedSaid = null;
+      }
+      if (res.data.citizensHere !== pres.citizensHere) {
+        pres.citizensHere = res.data.citizensHere;
+        presStatus(pres.citizensHere + " citizen"
+          + (pres.citizensHere === 1 ? "" : "s") + " here now · you are "
+          + pres.name + " · signed gateway relay — off-chain only.");
+      }
+      presUpdateOthers(res.data.citizens || []);
+      presRoomRender(res.data.citizens || []);
+    }).catch(function () { if (pres.active) presDown("NETWORK"); });
+  }
+  function presUpdateOthers(list) {
+    var seen = {};
+    list.forEach(function (c) {
+      seen[c.characterId] = true;
+      var o = pres.others[c.characterId];
+      if (!o) {
+        o = pres.others[c.characterId] = {
+          characterId: c.characterId, name: c.name,
+          x: c.x, z: c.z, tx: c.x, tz: c.z, plot: c.plot,
+          spec: presSpecFor(c.characterId), model: null };
+      } else {
+        o.tx = c.x; o.tz = c.z; o.plot = c.plot; o.name = c.name;
+      }
+    });
+    Object.keys(pres.others).forEach(function (id) {
+      if (!seen[id]) delete pres.others[id];
+    });
+    presRebuildCitizens();
+  }
+  function presStop(reason) {
+    if (pres.timer) clearInterval(pres.timer);
+    pres.timer = 0;
+    pres.active = false; pres.token = null; pres.seq = 0;
+    pres.others = {}; pres.blocked = null; pres.roomSig = "";
+    var room = $("ka-city-room"); if (room) room.textContent = "";
+    var W = presWallet();
+    if (W && typeof W.presenceSessionEnd === "function") {
+      try { W.presenceSessionEnd(); } catch (e) { /* noop */ }
+    }
+    var jb = $("ka-city-join"); if (jb) jb.hidden = false;
+    var lb = $("ka-city-leave"); if (lb) lb.hidden = true;
+    presClearLabels();
+    presRebuildCitizens();
+    presStatus(reason || "Visiting: not entered. Enter as your citizen to see and be seen — visiting is free, off-chain, and signed by your wallet.");
+  }
+  function presLeave() {
+    if (!pres.active) { presStop(); return; }
+    var W = presWallet();
+    var token = pres.token, seq = pres.seq + 1, ts = Date.now();
+    var text = presLeaveText(pres.sessionAddress, seq, ts);
+    var done = function () {
+      presStop("Visiting: you left. Your citizen is no longer in the city — plots and citizens on-chain are untouched.");
+      cityOut("You left visiting. The city still works; re-enter any time.");
+    };
+    if (!W) { done(); return; }
+    presSha256Hex(text).then(function (h) {
+      return W.presenceSessionSign(h);
+    }).then(function (signatureHex) {
+      return post("/katlas/presence/leave", { token: token,
+        seq: seq, ts: ts, message: text, signatureHex: signatureHex });
+    }).then(done).catch(done);
+    pres.active = false; /* stop beats immediately */
+  }
+  /* owner room panel: citizens standing on MY plot get a
+   * Remove button (owner-signed kick) */
+  function presRoomRender(citizens) {
+    var room = $("ka-city-room");
+    if (!room || !pres.active || pres.plot === null) return;
+    var me = account();
+    var v = plotView(pres.plot);
+    if (!v || v.owner !== me) {
+      if (pres.roomSig) { room.textContent = ""; pres.roomSig = ""; }
+      return;
+    }
+    var here = citizens.filter(function (c) {
+      return c.plot === pres.plot; });
+    var sig = pres.plot + ":" + here.map(function (c) {
+      return c.characterId; }).join(",");
+    if (sig === pres.roomSig) return;
+    pres.roomSig = sig;
+    room.textContent = "";
+    if (!here.length) return;
+    var head = el("div", null, "On your plot right now:");
+    room.appendChild(head);
+    here.forEach(function (c) {
+      var row = el("div", "ka-room-row");
+      row.appendChild(el("span", null, c.name));
+      var btn = document.createElement("button");
+      btn.type = "button"; btn.className = "btn";
+      btn.textContent = "Remove from my plot";
+      btn.addEventListener("click", function () {
+        presKick(c.characterId, pres.plot, c.name);
+      });
+      row.appendChild(btn);
+      room.appendChild(row);
+    });
+  }
+  function presKick(characterId, plot, name) {
+    var W = presWallet(), me = account();
+    if (!W || !me) {
+      cityOut("Remove failed — connect the owner wallet first. Nothing signed.");
+      return;
+    }
+    var ts = Date.now();
+    W.signPresence({ action: "kick", plot: plot,
+      character: characterId, owner: me, ts: ts })
+      .then(function (sig) {
+        if (sig.message !== presKickText(plot, characterId, ts)) {
+          throw new Error("PRESENCE_MESSAGE_MISMATCH");
+        }
+        return post("/katlas/presence/kick", { plot: plot,
+          characterId: characterId, ts: ts, message: sig.message,
+          signatureHex: sig.signatureHex });
+      }).then(function (res) {
+        if (res.data && res.data.ok) {
+          cityOut(name + " was removed from your plot (for up to an hour, or until the relay restarts).");
+          pres.roomSig = "";
+        } else {
+          cityOut("Remove failed — the relay answered "
+            + ((res.data && res.data.error) || ("HTTP " + res.status))
+            + ". Nothing else changed.");
+        }
+      }).catch(function (e) {
+        cityOut("Remove stopped — " + ((e && e.message) || "UNKNOWN"));
+      });
+  }
+
+  /* ---- citizen rendering in the city (instanced) ----
+   * Citizens draw into their own instanced buffer (same
+   * program/geometry as the buildings): each citizen's voxel
+   * model is generated once from its on-chain trait spec and
+   * re-uploaded per frame at its smoothed position — the same
+   * bufferSubData pattern as the standing avatar's idle bob,
+   * extended to a slot per citizen. Movement between
+   * heartbeats is interpolated, so citizens WALK smoothly;
+   * the limb-swing cycle stays in the generator preview (the
+   * city applies the idle bob, stronger while moving). */
+  var PRES_MAX_CITIZENS = 16, PRES_SLOT_BLOCKS = 448;
+  function presCitizenEntries() {
+    var list = [];
+    if (pres.active && pres.spec) {
+      list.push({ characterId: pres.characterId, name: pres.name,
+        spec: pres.spec, x: pres.x, z: pres.z, tx: pres.x,
+        tz: pres.z, me: true });
+    }
+    Object.keys(pres.others).forEach(function (id) {
+      list.push(pres.others[id]);
+    });
+    list.sort(function (a, b) {
+      var da = Math.hypot(a.x - city.cam.x / CITY_WORLD,
+        a.z - city.cam.z / CITY_WORLD);
+      var db = Math.hypot(b.x - city.cam.x / CITY_WORLD,
+        b.z - city.cam.z / CITY_WORLD);
+      return da - db;
+    });
+    return list.slice(0, PRES_MAX_CITIZENS);
+  }
+  function presRebuildCitizens() {
+    city.presList = presCitizenEntries().map(function (e, i) {
+      var model = e.model || charModel(e.spec) || [];
+      e.model = model;
+      var base = new Float32Array(model.length * 9);
+      model.forEach(function (b, bi) {
+        var rgb = hexRgb(b[3]);
+        base[bi * 9] = (b[0] - 3.5) * 0.6;
+        base[bi * 9 + 1] = b[1] * 0.6;
+        base[bi * 9 + 2] = (b[2] - 1) * 0.6;
+        base[bi * 9 + 3] = 0.6; base[bi * 9 + 4] = 0.6;
+        base[bi * 9 + 5] = 0.6;
+        base[bi * 9 + 6] = rgb[0]; base[bi * 9 + 7] = rgb[1];
+        base[bi * 9 + 8] = rgb[2];
+      });
+      return { entry: e, start: i * PRES_SLOT_BLOCKS,
+        count: Math.min(model.length, PRES_SLOT_BLOCKS),
+        base: base };
+    });
+    city.presCount = 0;
+    city.presList.forEach(function (s) {
+      city.presCount = Math.max(city.presCount,
+        s.start + s.count);
+    });
+  }
+  function presDrawCitizens(ts, dt) {
+    var gl = city.gl;
+    if (!gl || !city.presVao || !city.presBuf) return;
+    var list = city.presList || [];
+    var any = false;
+    for (var i = 0; i < list.length; i++) {
+      var s = list[i], e = s.entry;
+      var k = Math.min(1, dt * 3.5);
+      e.x += (e.tx - e.x) * k; e.z += (e.tz - e.z) * k;
+      var speed = Math.hypot(e.tx - e.x, e.tz - e.z);
+      var bob = Math.sin(ts * 0.0016 + s.start) * 0.1
+        + (speed > 0.05 ? Math.sin(ts * 0.011 + s.start) * 0.07 : 0);
+      var wx = e.x * CITY_WORLD, wz = e.z * CITY_WORLD;
+      var upd = Float32Array.from(s.base);
+      for (var bi = 0; bi < s.count; bi++) {
+        upd[bi * 9] += wx; upd[bi * 9 + 1] += bob;
+        upd[bi * 9 + 2] += wz;
+      }
+      gl.bindBuffer(gl.ARRAY_BUFFER, city.presBuf);
+      gl.bufferSubData(gl.ARRAY_BUFFER, s.start * 9 * 4,
+        upd.subarray(0, s.count * 9));
+      any = true;
+    }
+    if (any && city.presCount) {
+      gl.bindVertexArray(city.presVao);
+      gl.drawElementsInstanced(gl.TRIANGLES, 36,
+        gl.UNSIGNED_SHORT, 0, city.presCount);
+      gl.bindVertexArray(city.vao);
+    }
+    presDrawLabels(ts);
+  }
+  function presProject(wx, wy, wz, rect) {
+    var vx = cityViewM[0] * wx + cityViewM[4] * wy
+      + cityViewM[8] * wz + cityViewM[12];
+    var vy = cityViewM[1] * wx + cityViewM[5] * wy
+      + cityViewM[9] * wz + cityViewM[13];
+    var vz = cityViewM[2] * wx + cityViewM[6] * wy
+      + cityViewM[10] * wz + cityViewM[14];
+    var vw = cityViewM[3] * wx + cityViewM[7] * wy
+      + cityViewM[11] * wz + cityViewM[15];
+    var cx = cityProjM[0] * vx + cityProjM[4] * vy
+      + cityProjM[8] * vz + cityProjM[12] * vw;
+    var cy = cityProjM[1] * vx + cityProjM[5] * vy
+      + cityProjM[9] * vz + cityProjM[13] * vw;
+    var cw = cityProjM[3] * vx + cityProjM[7] * vy
+      + cityProjM[11] * vz + cityProjM[15] * vw;
+    if (cw <= 0.1) return null;
+    return { x: (cx / cw * 0.5 + 0.5) * rect.width,
+      y: (1 - (cy / cw * 0.5 + 0.5)) * rect.height, dist: -vz };
+  }
+  function presLabelEl(cls) {
+    var d = document.createElement("div");
+    d.className = cls;
+    return d;
+  }
+  function presClearLabels() {
+    var layer = $("ka-city-labels");
+    if (layer) layer.textContent = "";
+    pres.labelPool = [];
+    if (pres.signEl) { pres.signEl = null; }
+  }
+  function presDrawLabels(ts) {
+    var layer = $("ka-city-labels");
+    var cv = $("ka-city");
+    if (!layer || !cv) return;
+    var list = city.presList || [];
+    var rect = cv.getBoundingClientRect();
+    var need = 0;
+    for (var i = 0; i < list.length; i++) {
+      var e = list[i].entry;
+      var p = presProject(e.x * CITY_WORLD, 5.2, e.z * CITY_WORLD,
+        rect);
+      if (!p || p.dist > 110) continue;
+      var lab = pres.labelPool[need];
+      if (!lab) {
+        lab = pres.labelPool[need] = presLabelEl("ka-city-label");
+        layer.appendChild(lab);
+      }
+      lab.style.display = "";
+      lab.style.left = p.x + "px"; lab.style.top = p.y + "px";
+      if (lab.textContent !== e.name) lab.textContent = e.name;
+      need++;
+    }
+    for (var j = need; j < pres.labelPool.length; j++) {
+      pres.labelPool[j].style.display = "none";
+    }
+    /* boundary sign for the plot that just stopped you */
+    if (pres.blocked && pres.blocked.until > ts) {
+      var bc = coordsOf(pres.blocked.plot);
+      var sp = presProject((bc.x + 0.5) * CITY_WORLD, 13,
+        (bc.y + 0.5) * CITY_WORLD, rect);
+      if (sp) {
+        if (!pres.signEl) {
+          pres.signEl = presLabelEl("ka-city-sign");
+          layer.appendChild(pres.signEl);
+        }
+        pres.signEl.style.display = "";
+        pres.signEl.style.left = sp.x + "px";
+        pres.signEl.style.top = sp.y + "px";
+        var words = pres.blocked.reason === "closed"
+          ? "Closed" : pres.blocked.reason === "kicked"
+            ? "Owner removed you" : "Private — invite only";
+        var txt = "Plot " + bc.x + ", " + bc.y + " · " + words;
+        if (pres.signEl.textContent !== txt) {
+          pres.signEl.textContent = txt;
+        }
+      } else if (pres.signEl) pres.signEl.style.display = "none";
+    } else if (pres.signEl) pres.signEl.style.display = "none";
+  }
+
+  /* ---- plot panel: Visiting setting + invites ---- */
+  var PRES_ACCESS_WORDS = {
+    open: "Open — any citizen can walk in.",
+    invite: "Invite only — citizens need your invite to come in.",
+    closed: "Closed — only you go in."
+  };
+  function presAccessLineText(d) {
+    return "Visiting: " + PRES_ACCESS_WORDS[d.access]
+      + (d.source === "default"
+        ? " (the default — the owner hasn't set it)" : "")
+      + " Visiting is free — no door fee.";
+  }
+  function renderVisiting(panel, s, me) {
+    var box = el("div");
+    var line = el("div", null,
+      "Visiting: loading the owner's setting…");
+    box.appendChild(line);
+    panel.appendChild(box);
+    var plot = s.plot;
+    get("/katlas/presence/access?plot=" + plot).then(function (res) {
+      if (!selected || selected.plot !== plot) return;
+      if (!res.data || res.data.ok !== true) {
+        line.textContent = "Visiting: UNKNOWN — the gateway relay did not answer, so no setting is shown instead of a guessed one. Visiting itself is unavailable until the relay is deployed.";
+        return;
+      }
+      line.textContent = presAccessLineText(res.data);
+      if (me && s.owner === me) {
+        presOwnerControls(box, line, plot, res.data.access);
+      }
+    });
+  }
+  function presOwnerControls(box, line, plot, current) {
+    var row = el("div", "ka-row");
+    [["open", "Open"], ["invite", "Invite only"],
+     ["closed", "Closed"]].forEach(function (pair) {
+      var b = document.createElement("button");
+      b.type = "button"; b.className = "btn";
+      b.textContent = pair[1];
+      if (pair[0] === current) b.className = "btn hot";
+      b.addEventListener("click", function () {
+        presSetAccess(plot, pair[0], line, box);
+      });
+      row.appendChild(b);
+    });
+    box.appendChild(row);
+    var irow = el("div", "ka-row");
+    var linkBtn = document.createElement("button");
+    linkBtn.type = "button"; linkBtn.className = "btn";
+    linkBtn.textContent = "Invite anyone — copy invite link";
+    linkBtn.addEventListener("click", function () {
+      presMakeInvite(plot, "any");
+    });
+    irow.appendChild(linkBtn);
+    var guestBtn = document.createElement("button");
+    guestBtn.type = "button"; guestBtn.className = "btn";
+    guestBtn.textContent = "Invite a citizen…";
+    guestBtn.addEventListener("click", function () {
+      var g = window.prompt("Invite which citizen? Paste their character inscription id or their tkat address:");
+      if (g && g.trim()) presMakeInvite(plot, g.trim());
+    });
+    irow.appendChild(guestBtn);
+    box.appendChild(irow);
+    var listBox = el("div");
+    box.appendChild(listBox);
+    presRenderInviteList(listBox, plot);
+  }
+  function presRenderInviteList(listBox, plot) {
+    listBox.textContent = "";
+    var mine = presOwnerInvites();
+    var list = (mine[String(plot)] || []).filter(function (r) {
+      return r && r.expiresAt > Date.now(); });
+    list.forEach(function (rec) {
+      var row = el("div", "ka-room-row");
+      row.appendChild(el("span", null,
+        "Invite · for " + (rec.guest === "any" ? "anyone"
+          : String(rec.guest).slice(0, 18) + "…")
+        + " · expires " + new Date(rec.expiresAt).toLocaleDateString()));
+      var b = document.createElement("button");
+      b.type = "button"; b.className = "btn";
+      b.textContent = "Revoke";
+      b.addEventListener("click", function () {
+        presRevokeInvite(plot, rec, listBox);
+      });
+      row.appendChild(b);
+      listBox.appendChild(row);
+    });
+  }
+  function presSetAccess(plot, level, line, box) {
+    var W = presWallet(), me = account();
+    if (!W || !me) {
+      out("Visiting NOT changed — connect the owner wallet with visiting signing (the built-in web wallet can). Nothing signed.");
+      return;
+    }
+    var ts = Date.now();
+    W.signPresence({ action: "access", plot: plot, access: level,
+      owner: me, ts: ts }).then(function (sig) {
+        if (sig.message !== presAccessText(plot, level, ts)) {
+          throw new Error("PRESENCE_MESSAGE_MISMATCH — the wallet signed different words than the portal built; nothing was sent.");
+        }
+        var all = presRead("katlas_access_v1", {});
+        all[String(plot)] = { plot: plot, access: level, ts: ts,
+          message: sig.message, signatureHex: sig.signatureHex };
+        presStore("katlas_access_v1", all);
+        return post("/katlas/presence/access", { plot: plot,
+          access: level, ts: ts, message: sig.message,
+          signatureHex: sig.signatureHex });
+      }).then(function (res) {
+        if (res.data && res.data.ok) {
+          line.textContent = presAccessLineText(res.data);
+          out("Visiting for Plot " + coordsOf(plot).x + ", "
+            + coordsOf(plot).y + " is now "
+            + level.toUpperCase() + " — set by your signed statement, no fee. "
+            + "The relay keeps it in memory; if the relay restarts, re-apply from this panel (one signature).");
+          var fresh = box.querySelectorAll("button");
+          void fresh;
+        } else {
+          out("Visiting NOT changed — the relay answered "
+            + ((res.data && res.data.error) || ("HTTP " + res.status))
+            + ". Your signed statement is saved in this browser only.");
+        }
+      }).catch(function (e) {
+        out("Visiting NOT changed — " + ((e && e.message) || "UNKNOWN"));
+      });
+  }
+  function presRandomNonce() {
+    var b = new Uint8Array(16);
+    crypto.getRandomValues(b);
+    return Array.prototype.map.call(b, function (x) {
+      return x.toString(16).padStart(2, "0"); }).join("");
+  }
+  function presB64UrlEncode(text) {
+    return btoa(unescape(encodeURIComponent(text)))
+      .replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+  }
+  function presB64UrlDecode(s) {
+    return decodeURIComponent(escape(atob(
+      s.replace(/-/g, "+").replace(/_/g, "/"))));
+  }
+  function presMakeInvite(plot, guest) {
+    var W = presWallet(), me = account();
+    if (!W || !me) {
+      out("Invite NOT made — connect the owner wallet with visiting signing (the built-in web wallet can). Nothing signed.");
+      return;
+    }
+    var nonce = presRandomNonce();
+    var expiresAt = Date.now() + 7 * 24 * 3600 * 1000;
+    var ts = Date.now();
+    W.signPresence({ action: "invite", plot: plot, guest: guest,
+      expiresAt: expiresAt, nonce: nonce, owner: me, ts: ts })
+      .then(function (sig) {
+        if (sig.message !== presInviteText(plot, guest, expiresAt,
+            nonce, ts)) {
+          throw new Error("PRESENCE_MESSAGE_MISMATCH — the wallet signed different words than the portal built; nothing was sent.");
+        }
+        var pass = { plot: plot, guest: guest,
+          expiresAt: expiresAt, nonce: nonce, ts: ts,
+          message: sig.message, signatureHex: sig.signatureHex,
+          owner: me };
+        return post("/katlas/presence/invite", pass)
+          .then(function (res) {
+            if (!res.data || !res.data.ok) {
+              out("Invite NOT registered — the relay answered "
+                + ((res.data && res.data.error) || ("HTTP " + res.status))
+                + ". The pass itself is still validly signed; the link below carries it, and the relay verifies it when your guest arrives.");
+            }
+            var mine = presOwnerInvites();
+            var key = String(plot);
+            mine[key] = (mine[key] || []).concat([{ nonce: nonce,
+              guest: guest, expiresAt: expiresAt, pass: pass }]);
+            presStore("katlas_invites_v1", mine);
+            var link = location.href.split("#")[0]
+              + "#katlas/visit/" + plot + "?inv="
+              + presB64UrlEncode(JSON.stringify(pass));
+            var done = function () {
+              out("Invite link ready (expires in 7 days): " + link);
+            };
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+              navigator.clipboard.writeText(link).then(function () {
+                out("Invite link copied — send it to your guest. It opens this portal with the pass saved; when they enter the city as their citizen, Plot "
+                  + coordsOf(plot).x + ", " + coordsOf(plot).y + " lets them in.");
+              }).catch(done);
+            } else done();
+            var panel = $("ka-plot");
+            if (panel && selected && selected.plot === plot) {
+              selectPlot(plot);
+            }
+          });
+      }).catch(function (e) {
+        out("Invite NOT made — " + ((e && e.message) || "UNKNOWN"));
+      });
+  }
+  function presRevokeInvite(plot, rec, listBox) {
+    var W = presWallet(), me = account();
+    if (!W || !me) {
+      out("Revoke failed — connect the owner wallet first. Nothing signed.");
+      return;
+    }
+    var ts = Date.now();
+    W.signPresence({ action: "revoke", plot: plot,
+      inviteNonce: rec.nonce, owner: me, ts: ts })
+      .then(function (sig) {
+        if (sig.message !== presRevokeText(plot, rec.nonce, ts)) {
+          throw new Error("PRESENCE_MESSAGE_MISMATCH");
+        }
+        return post("/katlas/presence/revoke", { plot: plot,
+          inviteNonce: rec.nonce, ts: ts, message: sig.message,
+          signatureHex: sig.signatureHex });
+      }).then(function (res) {
+        if (res.data && res.data.ok) {
+          var mine = presOwnerInvites();
+          var key = String(plot);
+          mine[key] = (mine[key] || []).filter(function (r) {
+            return r.nonce !== rec.nonce; });
+          presStore("katlas_invites_v1", mine);
+          presRenderInviteList(listBox, plot);
+          out("Invite revoked — that pass no longer admits anyone.");
+        } else {
+          out("Revoke failed — the relay answered "
+            + ((res.data && res.data.error) || ("HTTP " + res.status)) + ".");
+        }
+      }).catch(function (e) {
+        out("Revoke stopped — " + ((e && e.message) || "UNKNOWN"));
+      });
+  }
+  /* invite link intake: the pass is public data + the owner's
+   * signature; the gateway verifies it at the door. Stored in
+   * this browser and presented when joining the city. */
+  function presIntakeInvite(plot, encoded) {
+    var pass;
+    try { pass = JSON.parse(presB64UrlDecode(encoded)); }
+    catch (e) { return false; }
+    if (!pass || pass.plot !== plot
+        || typeof pass.guest !== "string"
+        || !Number.isSafeInteger(pass.expiresAt)
+        || pass.expiresAt <= Date.now()
+        || !/^[0-9a-f]{32}$/.test(pass.nonce || "")
+        || !/^[0-9a-f]{128}$/.test(pass.signatureHex || "")
+        || typeof pass.message !== "string"
+        || !/^tkat1p/.test(pass.owner || "")) return false;
+    presLoadPasses();
+    if (!pres.passes.some(function (p) {
+        return p.nonce === pass.nonce; })) {
+      pres.passes.push(pass);
+      presSavePasses();
+    }
+    var banner = $("ka-visit-banner");
+    if (banner) {
+      banner.textContent = "";
+      var c = coordsOf(plot);
+      banner.appendChild(el("div", null,
+        String(pass.owner).slice(0, 14) + "… invited you to Plot "
+        + c.x + ", " + c.y + ". The pass is saved in this browser — "
+        + "enter the city as your citizen and the door opens for you."));
+      var enter = document.createElement("button");
+      enter.type = "button"; enter.className = "btn hot";
+      enter.textContent = "Enter the city";
+      enter.addEventListener("click", function () {
+        banner.hidden = true;
+        showKaView("map");
+        openCity();
+        presJoin();
+      });
+      banner.appendChild(enter);
+      var dismiss = document.createElement("button");
+      dismiss.type = "button"; dismiss.className = "btn";
+      dismiss.textContent = "Dismiss (pass stays saved)";
+      dismiss.addEventListener("click", function () {
+        banner.hidden = true;
+      });
+      banner.appendChild(dismiss);
+      banner.hidden = false;
+    }
+    return true;
+  }
+
+  /* ---- build editor (full-screen 3D workspace, rebuilt
+   * 2026-12-26) ----
+   * Entering Build takes over the screen: the 3D view IS the
+   * workspace (same instanced renderer family as the city:
+   * cityProgram + box geometry + per-instance attribs), with a
+   * procedural materials atlas so grass reads as grass, water
+   * as water (translucent, gently animated), trees as trees.
+   * Every placement updates the SAME cell map the publish
+   * envelope is built from — what you see while building is
+   * exactly what publishes. Data model / envelope / fees are
+   * unchanged from the shipped editor (sparse [x,y,z,blockId]
+   * changes, size fee + network, no protocol fee, FORGE
+   * recovery guard untouched). Drafts autosave to localStorage
+   * (free until publish). Without WebGL2 the legacy 2D layer
+   * grid remains as the named fallback — never a blank screen. */
+  var ED_FOV = 1.05;
+  var ED_TILE_PLAIN = 31;
+  var ED_TOOLS = [
+    { id: "grass", name: "Grass", block: 1 },
+    { id: "dirt", name: "Dirt", block: 2 },
+    { id: "stone", name: "Stone", block: 3 },
+    { id: "wood", name: "Wood", block: 5 },
+    { id: "glass", name: "Glass", block: 8 },
+    { id: "water", name: "Water", block: 25 },
+    { id: "tree", name: "Tree", block: 0 },
+    { id: "erase", name: "Eraser", block: -1 }
+  ];
+  /* Per-block render metadata: atlas tile, opacity, water flag.
+   * Tile index = blockId - 1 (atlas drawn in palette order). */
+  function edBlockMeta(id) {
+    if (id === 8) return { tile: 7, alpha: 0.45, water: 0 };
+    if (id === 25) return { tile: 24, alpha: 0.78, water: 1 };
+    return { tile: id - 1, alpha: 1, water: 0 };
+  }
+  var editor = {
+    plot: null, cells: new Map(), nextVersion: 1, baseVersion: 0,
+    tool: "grass", block: 1, mode: "build", layer: 0,
+    undo: [], redo: [], open: false, legacy: false,
+    gl: null, prog: null, skyProg: null, vao: null, skyVao: null,
+    instBuf: null, tex: null, opCount: 0, trCount: 0, dirty: true,
+    cam: { yaw: 0.75, pitch: -0.55, dist: 47, tx: 16, ty: 2, tz: 16 },
+    aspect: 1, raf: 0, prLevel: 0, frames: 0, fpsTs: 0,
+    hover: null, draftRestored: false, clearArm: 0, savedPitch: null
+  };
   function cellKey(x, y, z) { return x + "," + y + "," + z; }
   function editorData() {
     return [...editor.cells.values()];
   }
-  function editorBytes() {
-    if (editor.plot === null) return 0;
-    var payload = JSON.stringify({
-      p: "katlas", op: "build", plot: editor.plot,
-      v: editor.nextVersion || 1, data: editorData()
-    });
-    return new TextEncoder().encode(payload).length;
+  function edEnvelopeObj() {
+    if (editor.plot === null) return null;
+    return { p: "katlas", op: "build", plot: editor.plot,
+      v: editor.nextVersion || 1, data: editorData() };
   }
-  function drawEditor() {
-    var cv = $("ka-ed-grid");
-    if (!cv || !cv.getContext) return;
-    var ctx = cv.getContext("2d");
-    var W = cv.width, cell = W / PLOT_W;
-    ctx.fillStyle = "#101014";
-    ctx.fillRect(0, 0, W, cv.height);
-    for (var z = 0; z < PLOT_W; z++) {
-      for (var x = 0; x < PLOT_W; x++) {
-        var id = editor.cells.get(cellKey(x, editor.layer, z));
-        ctx.fillStyle = id ? COLOR[id] : ((x + z) % 2 ? "#17171c" : "#1b1b21");
-        ctx.fillRect(x * cell + 0.5, z * cell + 0.5, cell - 1, cell - 1);
+  function editorBytes() {
+    var o = edEnvelopeObj();
+    if (!o) return 0;
+    return new TextEncoder().encode(JSON.stringify(o)).length;
+  }
+
+  /* ---- materials atlas: 2048x512 canvas, 8x4 tiles of
+   * 256x128; left half of a tile = side texture, right half =
+   * top texture (matching edBoxGeometry UVs). Procedural pixel
+   * patterns in each block's palette colour — original art,
+   * drawn from the palette table only. NOTE: canvas textures
+   * upload unflipped, so face v=1 (top) samples the canvas
+   * BOTTOM — the grass side strip is drawn at the tile bottom
+   * so it lands at the top of the face. ---- */
+  function edTexture(gl) {
+    var cv = document.createElement("canvas");
+    cv.width = 2048; cv.height = 512;
+    var c = cv.getContext && cv.getContext("2d");
+    if (!c) return null;
+    function tileXY(i) { return [(i % 8) * 256, Math.floor(i / 8) * 128]; }
+    function speck(x0, y0, w, h, cols, n, seed, smin, smax) {
+      var r = rng(seed);
+      for (var i = 0; i < n; i++) {
+        c.fillStyle = cols[Math.floor(r() * cols.length)];
+        var s = smin + r() * (smax - smin);
+        c.fillRect(x0 + r() * (w - s), y0 + r() * (h - s), s, s);
       }
     }
-    var meta = $("ka-ed-meta");
-    if (meta) meta.textContent = "Layer Y=" + editor.layer
-      + " · " + editor.cells.size + " blocks in draft"
-      + " · payload " + editorBytes().toLocaleString() + " / 65,000 bytes"
-      + (editorBytes() > MAX_BYTES ? " — OVER CAP, publish blocked" : "");
+    function base(x0, y0, col) { c.fillStyle = col; c.fillRect(x0, y0, 128, 128); }
+    PALETTE.forEach(function (p) {
+      var id = p[0], col = p[2], t = tileXY(id - 1);
+      var sx = t[0], tx = t[0] + 128, ty = t[1];
+      base(sx, ty, col); base(tx, ty, col);
+      var seed = 7000 + id * 131;
+      if (id === 1) { /* Grass: dirt sides, green cap + top */
+        base(sx, ty, "#8a5a2b"); base(tx, ty, "#4caf50");
+        speck(sx, ty, 128, 128, ["#79512a", "#96652f", "#6e4520"], 260, seed, 3, 9);
+        speck(tx, ty, 128, 128, ["#43a047", "#57bb5b", "#3d9142"], 320, seed + 1, 3, 8);
+        c.fillStyle = "#4caf50"; c.fillRect(sx, ty + 96, 128, 32);
+        speck(sx, ty + 92, 128, 36, ["#57bb5b", "#43a047"], 60, seed + 2, 3, 7);
+      } else if (id === 2) { /* Dirt */
+        speck(sx, ty, 128, 128, ["#79512a", "#96652f", "#6e4520", "#a06a35"], 420, seed, 3, 10);
+        speck(tx, ty, 128, 128, ["#79512a", "#96652f", "#6e4520", "#a06a35"], 420, seed + 1, 3, 10);
+      } else if (id === 3 || id === 11) { /* Stone / Concrete */
+        speck(sx, ty, 128, 128, ["#7a7a80", "#9a9aa0", "#6c6c72"], 200, seed, 4, 12);
+        speck(tx, ty, 128, 128, ["#7a7a80", "#9a9aa0", "#6c6c72"], 200, seed + 1, 4, 12);
+      } else if (id === 4) { /* Cobble: rounded cell grid */
+        [sx, tx].forEach(function (x0, k) {
+          c.fillStyle = "#5a5a60"; c.fillRect(x0, ty, 128, 128);
+          var r = rng(seed + k);
+          for (var gy = 0; gy < 4; gy++) for (var gx = 0; gx < 4; gx++) {
+            c.fillStyle = ["#76767c", "#82828a", "#6e6e74"][Math.floor(r() * 3)];
+            c.fillRect(x0 + gx * 32 + 3, ty + gy * 32 + 3, 26, 26);
+          }
+        });
+      } else if (id === 5) { /* Planks: boards + seams + nails */
+        [sx, tx].forEach(function (x0) {
+          for (var b = 0; b < 4; b++) {
+            c.fillStyle = b % 2 ? "#a8843f" : "#b08954";
+            c.fillRect(x0, ty + b * 32, 128, 32);
+            c.fillStyle = "#6e4520"; c.fillRect(x0, ty + b * 32, 128, 3);
+            c.fillStyle = "#54350f";
+            c.fillRect(x0 + 8, ty + b * 32 + 13, 5, 5);
+            c.fillRect(x0 + 115, ty + b * 32 + 13, 5, 5);
+          }
+          speck(x0, ty, 128, 128, ["#9c7a45", "#bb955c"], 90, seed, 3, 8);
+        });
+      } else if (id === 6) { /* Log: bark stripes side, rings top */
+        var r6 = rng(seed);
+        for (var s6 = 0; s6 < 9; s6++) {
+          c.fillStyle = ["#5d3f20", "#75522a", "#4c3319"][Math.floor(r6() * 3)];
+          c.fillRect(sx + s6 * 15, ty, 9 + r6() * 5, 128);
+        }
+        c.fillStyle = "#c8a165"; c.fillRect(tx, ty, 128, 128);
+        c.strokeStyle = "#8a5a2b"; c.lineWidth = 4;
+        [18, 34, 50].forEach(function (rr) {
+          c.beginPath(); c.arc(tx + 64, ty + 64, rr, 0, 7); c.stroke();
+        });
+      } else if (id === 7) { /* Leaves */
+        speck(sx, ty, 128, 128, ["#256b2a", "#35963c", "#1d571f", "#2e7d32"], 520, seed, 4, 11);
+        speck(tx, ty, 128, 128, ["#256b2a", "#35963c", "#1d571f", "#2e7d32"], 520, seed + 1, 4, 11);
+      } else if (id === 8) { /* Glass: pale + frame + shine */
+        [sx, tx].forEach(function (x0) {
+          c.fillStyle = "#dff6fa"; c.fillRect(x0, ty, 128, 128);
+          c.fillStyle = "#a8ccd4"; c.fillRect(x0, ty, 128, 7);
+          c.fillRect(x0, ty + 121, 128, 7); c.fillRect(x0, ty, 7, 128);
+          c.fillRect(x0 + 121, ty, 7, 128);
+          c.fillStyle = "rgba(255,255,255,0.75)";
+          c.beginPath(); c.moveTo(x0 + 26, ty + 128);
+          c.lineTo(x0 + 66, ty); c.lineTo(x0 + 88, ty);
+          c.lineTo(x0 + 48, ty + 128); c.closePath(); c.fill();
+        });
+      } else if (id === 9) { /* Sand */
+        speck(sx, ty, 128, 128, ["#d8cb8d", "#efe3ae", "#cbbd7c"], 380, seed, 2, 6);
+        speck(tx, ty, 128, 128, ["#d8cb8d", "#efe3ae", "#cbbd7c"], 380, seed + 1, 2, 6);
+      } else if (id === 10) { /* Brick courses */
+        [sx, tx].forEach(function (x0, k) {
+          c.fillStyle = "#7d7d84"; c.fillRect(x0, ty, 128, 128);
+          for (var row = 0; row < 4; row++) {
+            for (var colI = 0; colI < 2; colI++) {
+              var off = row % 2 ? 32 : 0;
+              c.fillStyle = ["#a34a3a", "#9c4436", "#ad5140"][(row + colI) % 3];
+              c.fillRect(x0 + colI * 64 + off - (off && colI === 1 ? 64 : 0) + (off ? 0 : 0), ty + row * 32 + 3, 58, 26);
+            }
+            if (row % 2) { c.fillStyle = "#a34a3a"; c.fillRect(x0 + 96, ty + row * 32 + 3, 58, 26); }
+          }
+        });
+      } else if (id === 12) { /* Obsidian */
+        speck(sx, ty, 128, 128, ["#17131f", "#2e2440", "#241f31"], 200, seed, 3, 9);
+        speck(tx, ty, 128, 128, ["#17131f", "#2e2440", "#241f31"], 200, seed + 1, 3, 9);
+      } else if (id === 13 || id === 14) { /* Gold / Iron: shine band */
+        [sx, tx].forEach(function (x0) {
+          c.fillStyle = "rgba(255,255,255,0.35)";
+          c.fillRect(x0 + 14, ty, 16, 128);
+          speck(x0, ty, 128, 128, [col], 40, seed, 3, 7);
+        });
+      } else if (id >= 15 && id <= 20) { /* Neon: bright core */
+        [sx, tx].forEach(function (x0) {
+          c.fillStyle = "rgba(255,255,255,0.5)"; c.fillRect(x0 + 24, ty + 24, 80, 80);
+          c.fillStyle = col; c.fillRect(x0 + 34, ty + 34, 60, 60);
+        });
+      } else if (id === 25) { /* Water: gradient + wave lines */
+        [sx, tx].forEach(function (x0, k) {
+          var g = c.createLinearGradient(0, ty, 0, ty + 128);
+          g.addColorStop(0, "#4aa3e8"); g.addColorStop(1, "#1c5fb8");
+          c.fillStyle = g; c.fillRect(x0, ty, 128, 128);
+          c.strokeStyle = "rgba(220,245,255,0.65)"; c.lineWidth = 3;
+          var rw = rng(seed + k);
+          for (var wv = 0; wv < 5; wv++) {
+            var wy = ty + 14 + wv * 24 + rw() * 6;
+            c.beginPath(); c.moveTo(x0 + 6, wy);
+            c.bezierCurveTo(x0 + 34, wy - 7, x0 + 62, wy + 7, x0 + 122, wy - 3);
+            c.stroke();
+          }
+        });
+      } else { /* flat colours with a whisper of noise */
+        speck(sx, ty, 128, 128, [col], 60, seed, 3, 8);
+        speck(tx, ty, 128, 128, [col], 60, seed + 1, 3, 8);
+      }
+    });
+    /* plain tile (highlight / ghost plane / lot) */
+    var pt = tileXY(ED_TILE_PLAIN);
+    c.fillStyle = "#ffffff"; c.fillRect(pt[0], pt[1], 256, 128);
+    var tex = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, tex);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA,
+      gl.UNSIGNED_BYTE, cv);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    return tex;
   }
+  /* Box geometry with material UVs: side faces sample the
+   * tile's left half, top/bottom the right half. */
+  function edBoxGeometry() {
+    var F = [0.0, 0.0, 0.5, 1.0], R = [0.5, 0.0, 1.0, 1.0];
+    var faces = [
+      { n: [0, 0, 1], c: [[0, 0, 1], [1, 0, 1], [1, 1, 1], [0, 1, 1]], uv: F },
+      { n: [0, 0, -1], c: [[1, 0, 0], [0, 0, 0], [0, 1, 0], [1, 1, 0]], uv: F },
+      { n: [1, 0, 0], c: [[1, 0, 1], [1, 0, 0], [1, 1, 0], [1, 1, 1]], uv: F },
+      { n: [-1, 0, 0], c: [[0, 0, 0], [0, 0, 1], [0, 1, 1], [0, 1, 0]], uv: F },
+      { n: [0, 1, 0], c: [[0, 1, 1], [1, 1, 1], [1, 1, 0], [0, 1, 0]], uv: R },
+      { n: [0, -1, 0], c: [[0, 0, 0], [1, 0, 0], [1, 0, 1], [0, 0, 1]], uv: R }
+    ];
+    var verts = [], idxs = [];
+    faces.forEach(function (f, fi) {
+      var uvs = [[f.uv[0], f.uv[1]], [f.uv[2], f.uv[1]],
+        [f.uv[2], f.uv[3]], [f.uv[0], f.uv[3]]];
+      f.c.forEach(function (p, i) {
+        verts.push(p[0], p[1], p[2], f.n[0], f.n[1], f.n[2],
+          uvs[i][0], uvs[i][1]);
+      });
+      var b = fi * 4;
+      idxs.push(b, b + 1, b + 2, b, b + 2, b + 3);
+    });
+    return { verts: new Float32Array(verts), idxs: new Uint16Array(idxs) };
+  }
+  var ED_VS = [
+    "attribute vec3 pos; attribute vec3 nor; attribute vec2 uv;",
+    "attribute vec3 ipos; attribute vec3 iscale; attribute vec3 itint;",
+    "attribute vec4 iuv;",
+    "uniform mat4 view; uniform mat4 proj; uniform vec3 sunDir;",
+    "varying vec2 vuv; varying vec3 vtint; varying float vlight;",
+    "varying float valpha; varying float vflag; varying vec3 vwp;",
+    "void main(){ vec3 wp = ipos + pos * iscale;",
+    "vec4 mv = view * vec4(wp, 1.0);",
+    "gl_Position = proj * mv;",
+    "vuv = iuv.xy + uv * vec2(0.125, 0.25); vtint = itint;",
+    "vlight = 0.42 + 0.58 * max(dot(nor, sunDir), 0.0);",
+    "valpha = iuv.z; vflag = iuv.w; vwp = wp; }"
+  ].join("\n");
+  var ED_FS = [
+    "precision mediump float;",
+    "varying vec2 vuv; varying vec3 vtint; varying float vlight;",
+    "varying float valpha; varying float vflag; varying vec3 vwp;",
+    "uniform sampler2D tex; uniform float uTime;",
+    "void main(){ vec4 t = texture2D(tex, vuv);",
+    "vec3 col = t.rgb * vtint * vlight;",
+    "float a = valpha;",
+    "if (vflag > 0.5) {",
+    "  float w = 0.5 + 0.5 * sin(uTime * 2.0 + vwp.x * 1.9 + vwp.z * 1.6);",
+    "  a *= 0.80 + 0.16 * w; col += vec3(0.04, 0.07, 0.09) * w; }",
+    "gl_FragColor = vec4(col, a); }"
+  ].join("\n");
+
+  /* ---- editor GL ---- */
+  function edGlInit() {
+    if (editor.gl) return true;
+    var cv = $("ka-ed-canvas");
+    if (!cv || !cv.getContext) return false;
+    var gl = null;
+    try { gl = cv.getContext("webgl2", { antialias: true }); }
+    catch (e) { gl = null; }
+    if (!gl || !gl.createShader || !gl.createBuffer || !gl.createProgram) return false;
+    var prog = cityProgram(gl, ED_VS, ED_FS);
+    var skyProg = cityProgram(gl, CITY_SKY_VS, CITY_SKY_FS);
+    var tex = edTexture(gl);
+    if (!prog || !skyProg || !tex) return false;
+    function attr(p, name, size, stride, off, divisor) {
+      var loc = gl.getAttribLocation(p, name);
+      if (loc < 0) return;
+      gl.enableVertexAttribArray(loc);
+      gl.vertexAttribPointer(loc, size, gl.FLOAT, false, stride, off);
+      if (divisor) gl.vertexAttribDivisor(loc, 1);
+    }
+    var vao = gl.createVertexArray();
+    gl.bindVertexArray(vao);
+    var geo = edBoxGeometry();
+    var gb = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, gb);
+    gl.bufferData(gl.ARRAY_BUFFER, geo.verts, gl.STATIC_DRAW);
+    var ib = gl.createBuffer();
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib);
+    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, geo.idxs, gl.STATIC_DRAW);
+    attr(prog, "pos", 3, 32, 0, 0);
+    attr(prog, "nor", 3, 32, 12, 0);
+    attr(prog, "uv", 2, 32, 24, 0);
+    var instBuf = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, instBuf);
+    attr(prog, "ipos", 3, 52, 0, 1);
+    attr(prog, "iscale", 3, 52, 12, 1);
+    attr(prog, "itint", 3, 52, 24, 1);
+    attr(prog, "iuv", 4, 52, 36, 1);
+    editor.aLoc = {
+      ipos: gl.getAttribLocation(prog, "ipos"),
+      iscale: gl.getAttribLocation(prog, "iscale"),
+      itint: gl.getAttribLocation(prog, "itint"),
+      iuv: gl.getAttribLocation(prog, "iuv")
+    };
+    var skyVao = gl.createVertexArray();
+    gl.bindVertexArray(skyVao);
+    var sb = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, sb);
+    gl.bufferData(gl.ARRAY_BUFFER,
+      new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+    attr(skyProg, "spos", 2, 0, 0, 0);
+    gl.bindVertexArray(null);
+    gl.useProgram(prog);
+    gl.uniform3f(gl.getUniformLocation(prog, "sunDir"), -0.55, 0.62, -0.45);
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, tex);
+    gl.uniform1i(gl.getUniformLocation(prog, "tex"), 0);
+    gl.enable(gl.DEPTH_TEST);
+    editor.gl = gl; editor.prog = prog; editor.skyProg = skyProg;
+    editor.vao = vao; editor.skyVao = skyVao;
+    editor.instBuf = instBuf; editor.tex = tex;
+    return true;
+  }
+  function edPushInst(list, x, y, z, sx, sy, sz, tile, alpha, flag, tint) {
+    list.push(x, y, z, sx, sy, sz, tint[0], tint[1], tint[2],
+      (tile % 8) * 0.125, Math.floor(tile / 8) * 0.25, alpha, flag);
+  }
+  function edCompose() {
+    var op = [], tr = [];
+    /* ground lot under the plot (flat dark slab, like the city) */
+    edPushInst(op, 0, -1, 0, 32, 1, 32, ED_TILE_PLAIN, 1, 0, [0.20, 0.16, 0.13]);
+    editor.cells.forEach(function (c) {
+      var m = edBlockMeta(c[3]);
+      edPushInst(m.alpha < 1 ? tr : op, c[0], c[1], c[2], 1, 1, 1,
+        m.tile, m.alpha, m.water, [1, 1, 1]);
+    });
+    if (editor.layer > 0 && editor.mode === "build") {
+      edPushInst(tr, 0, editor.layer - 0.03, 0, 32, 0.06, 32,
+        ED_TILE_PLAIN, 0.13, 0, [1.0, 0.77, 0.26]);
+    }
+    if (editor.hover) {
+      edPushInst(tr, editor.hover[0] - 0.03, editor.hover[1] - 0.03,
+        editor.hover[2] - 0.03, 1.06, 1.06, 1.06,
+        ED_TILE_PLAIN, 0.30, 0, [1, 1, 1]);
+    }
+    var gl = editor.gl;
+    gl.bindBuffer(gl.ARRAY_BUFFER, editor.instBuf);
+    gl.bufferData(gl.ARRAY_BUFFER,
+      new Float32Array(op.concat(tr)), gl.DYNAMIC_DRAW);
+    editor.opCount = op.length / 13;
+    editor.trCount = tr.length / 13;
+    editor.dirty = false;
+  }
+  var ED_PR_STEPS = [2, 1.5, 1.25, 1];
+  function edCamPos() {
+    var c = editor.cam;
+    var cp = Math.cos(c.pitch), sp = Math.sin(c.pitch);
+    var fx = Math.sin(c.yaw) * cp, fy = sp, fz = -Math.cos(c.yaw) * cp;
+    return [c.tx - fx * c.dist, c.ty - fy * c.dist, c.tz - fz * c.dist];
+  }
+  function edRenderFrame(ts) {
+    var gl = editor.gl, cv = $("ka-ed-canvas");
+    if (!gl || !cv) return;
+    var w = cv.clientWidth || 300, h = cv.clientHeight || 300;
+    var pr = Math.min(window.devicePixelRatio || 1,
+      ED_PR_STEPS[editor.prLevel]);
+    var bw = Math.max(2, Math.round(w * pr)), bh = Math.max(2, Math.round(h * pr));
+    if (cv.width !== bw || cv.height !== bh) { cv.width = bw; cv.height = bh; }
+    editor.aspect = cv.width / Math.max(1, cv.height);
+    gl.viewport(0, 0, cv.width, cv.height);
+    if (editor.dirty) edCompose();
+    var pos = edCamPos();
+    var cam = { x: pos[0], y: pos[1], z: pos[2],
+      yaw: editor.cam.yaw, pitch: editor.cam.pitch };
+    var viewM = cityMatView(new Float32Array(16), cam);
+    var projM = cityMatPerspective(new Float32Array(16),
+      ED_FOV, editor.aspect, 0.1, 400);
+    gl.disable(gl.DEPTH_TEST); gl.depthMask(false);
+    gl.useProgram(editor.skyProg);
+    gl.bindVertexArray(editor.skyVao);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    gl.enable(gl.DEPTH_TEST); gl.depthMask(true);
+    gl.useProgram(editor.prog);
+    gl.uniformMatrix4fv(gl.getUniformLocation(editor.prog, "view"), false, viewM);
+    gl.uniformMatrix4fv(gl.getUniformLocation(editor.prog, "proj"), false, projM);
+    gl.uniform1f(gl.getUniformLocation(editor.prog, "uTime"), ts * 0.001);
+    gl.bindVertexArray(editor.vao);
+    gl.disable(gl.BLEND);
+    if (editor.opCount) {
+      gl.drawElementsInstanced(gl.TRIANGLES, 36, gl.UNSIGNED_SHORT, 0, editor.opCount);
+    }
+    if (editor.trCount) {
+      gl.enable(gl.BLEND);
+      gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+      gl.depthMask(false);
+      edInstOffset(editor.opCount);
+      gl.drawElementsInstanced(gl.TRIANGLES, 36, gl.UNSIGNED_SHORT,
+        0, editor.trCount);
+      edInstOffset(0);
+      gl.depthMask(true);
+      gl.disable(gl.BLEND);
+    }
+  }
+  /* Re-point the instanced attributes at instance n of the
+   * shared buffer (drawElementsInstanced always starts at
+   * instance 0, so the transparent range needs this). */
+  function edInstOffset(n) {
+    var gl = editor.gl, L = editor.aLoc;
+    if (!L) return;
+    gl.bindBuffer(gl.ARRAY_BUFFER, editor.instBuf);
+    var base = n * 52;
+    if (L.ipos >= 0) gl.vertexAttribPointer(L.ipos, 3, gl.FLOAT, false, 52, base);
+    if (L.iscale >= 0) gl.vertexAttribPointer(L.iscale, 3, gl.FLOAT, false, 52, base + 12);
+    if (L.itint >= 0) gl.vertexAttribPointer(L.itint, 3, gl.FLOAT, false, 52, base + 24);
+    if (L.iuv >= 0) gl.vertexAttribPointer(L.iuv, 4, gl.FLOAT, false, 52, base + 36);
+  }
+  function edFrame(ts) {
+    if (!editor.open) return;
+    editor.raf = requestAnimationFrame(edFrame);
+    editor.frames++;
+    if (ts - editor.fpsTs >= 500) {
+      var fps = Math.round(editor.frames * 1000 / Math.max(1, ts - editor.fpsTs));
+      editor.frames = 0; editor.fpsTs = ts;
+      if (fps > 0 && fps < 45 && editor.prLevel < ED_PR_STEPS.length - 1) {
+        editor.prLevel++;
+      }
+    }
+    edRenderFrame(ts);
+  }
+
+  /* ---- picking: voxel DDA over the plot grid (same ray
+   * construction as cityRaycast) ---- */
+  function edRay(nx, ny) {
+    var pos = edCamPos();
+    var cp = Math.cos(editor.cam.pitch), sp = Math.sin(editor.cam.pitch);
+    var fx = Math.sin(editor.cam.yaw) * cp, fy = sp, fz = -Math.cos(editor.cam.yaw) * cp;
+    var rx = -fz, ry = 0, rz = fx;
+    var rl = Math.sqrt(rx * rx + rz * rz) || 1; rx /= rl; rz /= rl;
+    var ux = ry * fz - rz * fy, uy = rz * fx - rx * fz, uz = rx * fy - ry * fx;
+    var t = Math.tan(ED_FOV / 2), asp = editor.aspect || 1;
+    var dx = fx + rx * nx * t * asp + ux * ny * t;
+    var dy = fy + ry * nx * t * asp + uy * ny * t;
+    var dz = fz + rz * nx * t * asp + uz * ny * t;
+    var dl = Math.sqrt(dx * dx + dy * dy + dz * dz) || 1;
+    return { o: pos, d: [dx / dl, dy / dl, dz / dl] };
+  }
+  /* Returns {hx,hy,hz (hit cell or -1), px,py,pz (placement
+   * cell), ground} or null. */
+  function edPick(nx, ny) {
+    var r = edRay(nx, ny), o = r.o, d = r.d;
+    var mn = [0, 0, 0], mx = [PLOT_W, PLOT_H, PLOT_W];
+    var tmin = 0, tmax = Infinity, nAxis = -1, nSign = 0, boxOk = true;
+    for (var a = 0; a < 3; a++) {
+      if (Math.abs(d[a]) < 1e-9) {
+        if (o[a] < mn[a] || o[a] >= mx[a]) boxOk = false;
+      } else {
+        var ta = (mn[a] - o[a]) / d[a], tb = (mx[a] - o[a]) / d[a];
+        if (ta > tb) { var tmp = ta; ta = tb; tb = tmp; }
+        if (ta > tmin) { tmin = ta; nAxis = a; nSign = d[a] > 0 ? -1 : 1; }
+        if (tb < tmax) tmax = tb;
+      }
+    }
+    var hit = null;
+    if (boxOk && tmax >= Math.max(tmin, 0)) {
+      var ex = o[0] + d[0] * tmin, ey = o[1] + d[1] * tmin, ez = o[2] + d[2] * tmin;
+      var cx = Math.min(PLOT_W - 1, Math.max(0, Math.floor(ex + (nAxis === 0 ? (nSign < 0 ? 0.001 : -0.001) : 0))));
+      var cy = Math.min(PLOT_H - 1, Math.max(0, Math.floor(ey + (nAxis === 1 ? (nSign < 0 ? 0.001 : -0.001) : 0))));
+      var cz = Math.min(PLOT_W - 1, Math.max(0, Math.floor(ez + (nAxis === 2 ? (nSign < 0 ? 0.001 : -0.001) : 0))));
+      var step = [0, 0, 0], td = [Infinity, Infinity, Infinity], tm = [Infinity, Infinity, Infinity];
+      var cell = [cx, cy, cz];
+      for (var b = 0; b < 3; b++) {
+        if (Math.abs(d[b]) < 1e-9) continue;
+        step[b] = d[b] > 0 ? 1 : -1;
+        td[b] = Math.abs(1 / d[b]);
+        var frac = (b === 0 ? ex : b === 1 ? ey : ez) - Math.floor(b === 0 ? ex : b === 1 ? ey : ez);
+        tm[b] = (step[b] > 0 ? 1 - frac : frac) * td[b];
+      }
+      var norm = [0, 0, 0];
+      if (nAxis >= 0) norm[nAxis] = nSign;
+      var last = [cx, cy, cz], t = tmin;
+      for (var i = 0; i < 220 && !hit; i++) {
+        if (editor.cells.has(cellKey(cell[0], cell[1], cell[2]))) {
+          hit = { hx: cell[0], hy: cell[1], hz: cell[2],
+            px: last[0] + (i === 0 ? norm[0] : 0),
+            py: last[1] + (i === 0 ? norm[1] : 0),
+            pz: last[2] + (i === 0 ? norm[2] : 0), t: t, ground: false };
+          if (i > 0) { hit.px = last[0]; hit.py = last[1]; hit.pz = last[2]; }
+          break;
+        }
+        last = [cell[0], cell[1], cell[2]];
+        var ax = tm[0] < tm[1] ? (tm[0] < tm[2] ? 0 : 2) : (tm[1] < tm[2] ? 1 : 2);
+        cell[ax] += step[ax];
+        t = tmin + tm[ax];
+        tm[ax] += td[ax];
+        if (cell[0] < 0 || cell[0] >= PLOT_W || cell[1] < 0
+            || cell[1] >= PLOT_H || cell[2] < 0 || cell[2] >= PLOT_W) break;
+      }
+    }
+    var ground = null;
+    if (Math.abs(d[1]) > 1e-9) {
+      var tg = (editor.layer - o[1]) / d[1];
+      if (tg > 0) {
+        var gx = o[0] + d[0] * tg, gz = o[2] + d[2] * tg;
+        if (gx >= 0 && gx < PLOT_W && gz >= 0 && gz < PLOT_W) {
+          ground = { hx: -1, hy: -1, hz: -1,
+            px: Math.floor(gx), py: editor.layer, pz: Math.floor(gz),
+            t: tg, ground: true };
+        }
+      }
+    }
+    if (hit && (!ground || hit.t <= ground.t)) return hit;
+    return ground;
+  }
+  function edProject(x, y, z) {
+    var pos = edCamPos();
+    var cam = { x: pos[0], y: pos[1], z: pos[2],
+      yaw: editor.cam.yaw, pitch: editor.cam.pitch };
+    var viewM = cityMatView(new Float32Array(16), cam);
+    var projM = cityMatPerspective(new Float32Array(16),
+      ED_FOV, editor.aspect || 1, 0.1, 400);
+    var vx = viewM[0] * x + viewM[4] * y + viewM[8] * z + viewM[12];
+    var vy = viewM[1] * x + viewM[5] * y + viewM[9] * z + viewM[13];
+    var vz = viewM[2] * x + viewM[6] * y + viewM[10] * z + viewM[14];
+    var cx2 = projM[0] * vx + projM[4] * vy + projM[8] * vz + projM[12];
+    var cy2 = projM[1] * vx + projM[5] * vy + projM[9] * vz + projM[13];
+    var cw = projM[3] * vx + projM[7] * vy + projM[11] * vz + projM[15];
+    if (cw <= 0) return null;
+    var cv = $("ka-ed-canvas");
+    var w = cv ? cv.clientWidth || 300 : 300, h = cv ? cv.clientHeight || 300 : 300;
+    return { x: (cx2 / cw * 0.5 + 0.5) * w, y: (0.5 - cy2 / cw * 0.5) * h };
+  }
+  function edDebugPixel(x, y, z) {
+    if (!editor.gl) return null;
+    edRenderFrame(performance.now());
+    var p = edProject(x, y, z);
+    var cv = $("ka-ed-canvas");
+    if (!p || !cv) return null;
+    var gl = editor.gl;
+    var px = Math.round(p.x / cv.clientWidth * cv.width);
+    var py = Math.round(cv.height - p.y / cv.clientHeight * cv.height);
+    var buf = new Uint8Array(4);
+    gl.readPixels(px, py, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, buf);
+    return [buf[0], buf[1], buf[2], buf[3]];
+  }
+
+  /* ---- mutations (single path for taps, drags, stamps,
+   * API calls and the 2D fallback — the envelope is built
+   * from this same map) ---- */
+  function edSet(x, y, z, id) {
+    if (x < 0 || x >= PLOT_W || z < 0 || z >= PLOT_W || y < 0 || y >= PLOT_H) return false;
+    var k = cellKey(x, y, z);
+    if (id === 0 || id === null) {
+      if (!editor.cells.has(k)) return false;
+      editor.cells.delete(k);
+    } else {
+      if (editor.cells.get(k) === id) return false;
+      editor.cells.set(k, [x, y, z, id]);
+    }
+    editor.dirty = true;
+    return true;
+  }
+  function edPushUndo() {
+    editor.undo.push(editorData());
+    if (editor.undo.length > 60) editor.undo.shift();
+    editor.redo = [];
+  }
+  function edRestore(data) {
+    editor.cells = new Map();
+    data.forEach(function (e) { editor.cells.set(cellKey(e[0], e[1], e[2]), e); });
+    editor.dirty = true;
+    edMeta(); edSaveDraftSoon();
+  }
+  function edUndo() {
+    if (!editor.undo.length) { say("Nothing to undo."); return; }
+    editor.redo.push(editorData());
+    edRestore(editor.undo.pop());
+    say("Undo — " + editor.cells.size + " blocks in draft.");
+  }
+  function edRedo() {
+    if (!editor.redo.length) { say("Nothing to redo."); return; }
+    editor.undo.push(editorData());
+    edRestore(editor.redo.pop());
+    say("Redo — " + editor.cells.size + " blocks in draft.");
+  }
+  function edTreeAt(x, y, z) {
+    var n = 0;
+    function put(bx, by, bz, id, force) {
+      if (bx < 0 || bx >= PLOT_W || bz < 0 || bz >= PLOT_W || by < 0 || by >= PLOT_H) return;
+      if (!force && editor.cells.has(cellKey(bx, by, bz))) return;
+      if (edSet(bx, by, bz, id)) n++;
+    }
+    var t;
+    for (t = 0; t < 4; t++) put(x, y + t, z, 6, true);
+    var dx, dz;
+    for (dx = -1; dx <= 1; dx++) for (dz = -1; dz <= 1; dz++) {
+      if (dx || dz) put(x + dx, y + 2, z + dz, 7, false);
+      put(x + dx, y + 3, z + dz, 7, false);
+    }
+    [[1, 0], [-1, 0], [0, 1], [0, -1], [0, 0]].forEach(function (o) {
+      put(x + o[0], y + 4, z + o[1], 7, false);
+    });
+    return n;
+  }
+  function edFillGround() {
+    if (editor.plot === null) { say("Open the editor on one of your plots first."); return; }
+    edPushUndo();
+    var n = 0;
+    for (var x = 0; x < PLOT_W; x++) for (var z = 0; z < PLOT_W; z++) {
+      if (edSet(x, 0, z, 1)) n++;
+    }
+    edMeta(); edSaveDraftSoon();
+    say("Grass floor laid — " + n + " cells filled at ground level. "
+      + editor.cells.size + " blocks in draft.");
+  }
+  function edClearPlot() {
+    if (editor.plot === null) return;
+    var now = Date.now();
+    if (now - editor.clearArm > 4000) {
+      editor.clearArm = now;
+      say("Clear the whole plot? Tap Clear plot again within 4 seconds to confirm. "
+        + "Undo can still bring it back; nothing is published by clearing.");
+      return;
+    }
+    editor.clearArm = 0;
+    edPushUndo();
+    var n = editor.cells.size;
+    editor.cells = new Map();
+    editor.dirty = true;
+    edMeta(); edSaveDraftSoon();
+    say("Plot cleared — " + n + " blocks removed from the draft. Undo brings them back.");
+  }
+  /* ---- drafts: local to this device, free until publish ---- */
+  function edDraftKey() { return "katlas_draft_v1_" + editor.plot; }
+  var edSaveTimer = 0;
+  function edSaveDraftSoon() {
+    if (editor.plot === null) return;
+    if (edSaveTimer) clearTimeout(edSaveTimer);
+    edSaveTimer = setTimeout(edSaveDraftNow, 350);
+  }
+  function edSaveDraftNow() {
+    if (editor.plot === null) return;
+    try {
+      if (editorBytes() > MAX_BYTES) return;
+      window.localStorage.setItem(edDraftKey(), JSON.stringify({
+        base: editor.baseVersion, v: editor.nextVersion,
+        data: editorData(), at: Date.now()
+      }));
+    } catch (e) { /* storage unavailable: draft stays in memory */ }
+  }
+  function edReadDraft(n) {
+    try {
+      var raw = window.localStorage.getItem("katlas_draft_v1_" + n);
+      if (!raw) return null;
+      var d = JSON.parse(raw);
+      if (!d || !Array.isArray(d.data)) return null;
+      return d;
+    } catch (e) { return null; }
+  }
+  function edClearDraft() {
+    try { window.localStorage.removeItem(edDraftKey()); } catch (e) { /* noop */ }
+  }
+  function edMeta() {
+    var m = $("ka-ed-meta");
+    if (!m) return;
+    var bytes = editorBytes();
+    m.textContent = editor.cells.size + " blocks in draft"
+      + " · payload " + bytes.toLocaleString() + " / 65,000 bytes"
+      + (bytes > MAX_BYTES ? " — OVER CAP, publish blocked" : "")
+      + (editor.plot !== null ? " · build v" + editor.nextVersion + " on publish" : "");
+  }
+  function edToolName() {
+    for (var i = 0; i < ED_TOOLS.length; i++) {
+      if (ED_TOOLS[i].id === editor.tool) return ED_TOOLS[i].name;
+    }
+    return "Block";
+  }
+  function edSetTool(id) {
+    editor.tool = id;
+    if (id === "erase") editor.block = -1;
+    else {
+      for (var i = 0; i < ED_TOOLS.length; i++) {
+        if (ED_TOOLS[i].id === id && ED_TOOLS[i].block > 0) editor.block = ED_TOOLS[i].block;
+      }
+    }
+    var bar = $("ka-ed-tools");
+    if (bar) {
+      [...bar.children].forEach(function (b) {
+        b.setAttribute("aria-pressed",
+          b.getAttribute("data-ed-tool") === id ? "true" : "false");
+      });
+    }
+    say(id === "erase"
+      ? "Eraser — tap a block to remove it."
+      : id === "tree"
+        ? "Tree — tap the ground to plant a whole tree (trunk + leaves in one tap)."
+        : edToolName() + " selected — tap the plot to place it. Tap the top of a block to stack.");
+  }
+  function edSetLayer(y) {
+    editor.layer = Math.max(0, Math.min(PLOT_H - 1, Math.round(y) || 0));
+    var lv = $("ka-ed-layer-val");
+    if (lv) lv.textContent = "Layer " + editor.layer;
+    var inp = $("ka-ed-layer");
+    if (inp && Number(inp.value) !== editor.layer) inp.value = editor.layer;
+    editor.dirty = true;
+  }
+  /* Apply the current tool at a pick. Returns true when the
+   * draft changed. Stroke = one undo step (pushed by caller). */
+  function edApplyPick(p, strokeKeys) {
+    if (!p) return false;
+    var changed = false;
+    if (editor.tool === "erase") {
+      var tx = p.hx >= 0 ? p.hx : p.px, ty = p.hx >= 0 ? p.hy : p.py,
+        tz = p.hx >= 0 ? p.hz : p.pz;
+      var ek = cellKey(tx, ty, tz);
+      if (strokeKeys.has(ek)) return false;
+      strokeKeys.add(ek);
+      changed = edSet(tx, ty, tz, 0);
+      if (changed) editor.hover = null;
+      return changed;
+    }
+    var pk = cellKey(p.px, p.py, p.pz);
+    if (strokeKeys.has(pk)) return false;
+    strokeKeys.add(pk);
+    if (editor.tool === "tree") {
+      changed = edTreeAt(p.px, p.py, p.pz) > 0;
+      return changed;
+    }
+    var id = editor.tool === "block" ? editor.block
+      : (function () {
+          for (var i = 0; i < ED_TOOLS.length; i++) {
+            if (ED_TOOLS[i].id === editor.tool) return ED_TOOLS[i].block;
+          }
+          return editor.block;
+        })();
+    if (id > 0) changed = edSet(p.px, p.py, p.pz, id);
+    return changed;
+  }
+  function edTapNdc(nx, ny) {
+    if (editor.plot === null) return null;
+    var p = edPick(nx, ny);
+    if (!p) { say("Nothing there — tap on the plot itself."); return null; }
+    edPushUndo();
+    var keys = new Set();
+    var changed = edApplyPick(p, keys);
+    if (changed) {
+      edMeta(); edSaveDraftSoon();
+      say(edToolName() + " placed — " + editor.cells.size + " blocks in draft.");
+    } else {
+      editor.undo.pop();
+      say("That spot is already taken — tap an empty spot or the top of a block to stack.");
+    }
+    return p;
+  }
+  /* ---- pointer handling: Build mode taps/drag-paints;
+   * Look mode orbits; pinch zooms and two-finger drag pans in
+   * both modes, so the camera never fights placement. ---- */
+  var edPointers = new Map();
+  var edStroke = null, edOrbit = null, edPinch = null;
+  function edNdc(ev, cv) {
+    var r = cv.getBoundingClientRect();
+    return [((ev.clientX - r.left) / r.width) * 2 - 1,
+      1 - ((ev.clientY - r.top) / r.height) * 2];
+  }
+  function edStrokeEnd() {
+    if (!edStroke) return;
+    var n = edStroke.count;
+    if (n === 0 && edStroke.pushed) editor.undo.pop();
+    edStroke = null;
+    if (n > 0) {
+      edMeta(); edSaveDraftSoon();
+      say(editor.tool === "erase"
+        ? "Erased " + n + (n === 1 ? " block" : " blocks") + " — " + editor.cells.size + " blocks in draft."
+        : edToolName() + " placed — " + editor.cells.size + " blocks in draft. Draft saved on this device.");
+    }
+  }
+  function edWireCanvas(cv) {
+    cv.addEventListener("contextmenu", function (e) { e.preventDefault(); });
+    cv.addEventListener("pointerdown", function (ev) {
+      if (editor.plot === null) return;
+      if (cv.setPointerCapture) { try { cv.setPointerCapture(ev.pointerId); } catch (e) { /* noop */ } }
+      edPointers.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
+      if (edPointers.size === 2) {
+        edStrokeEnd();
+        var pts = [...edPointers.values()];
+        edPinch = { d: Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y),
+          mx: (pts[0].x + pts[1].x) / 2, my: (pts[0].y + pts[1].y) / 2 };
+        edOrbit = null;
+        return;
+      }
+      if (editor.mode === "look") {
+        edOrbit = { x: ev.clientX, y: ev.clientY };
+        return;
+      }
+      var ndc = edNdc(ev, cv);
+      var p = edPick(ndc[0], ndc[1]);
+      edStroke = { keys: new Set(), count: 0, pushed: false, lastGround: null };
+      if (p) {
+        edPushUndo(); edStroke.pushed = true;
+        if (edApplyPick(p, edStroke.keys)) edStroke.count++;
+        editor.hover = [p.px, p.py, p.pz]; editor.dirty = true;
+        if (p.ground) edStroke.lastGround = [p.px, p.pz];
+      }
+    });
+    cv.addEventListener("pointermove", function (ev) {
+      if (!edPointers.has(ev.pointerId)) {
+        if (editor.mode === "build" && editor.plot !== null && !editor.legacy) {
+          var h = edNdc(ev, cv), hp = edPick(h[0], h[1]);
+          editor.hover = hp ? [hp.px, hp.py, hp.pz] : null;
+          editor.dirty = true;
+        }
+        return;
+      }
+      var prev = edPointers.get(ev.pointerId);
+      var dx = ev.clientX - prev.x, dy = ev.clientY - prev.y;
+      edPointers.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
+      if (edPinch && edPointers.size === 2) {
+        var pts = [...edPointers.values()];
+        var nd = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+        var nmx = (pts[0].x + pts[1].x) / 2, nmy = (pts[0].y + pts[1].y) / 2;
+        if (edPinch.d > 0 && nd > 0) {
+          editor.cam.dist = Math.max(16, Math.min(95,
+            editor.cam.dist * edPinch.d / nd));
+        }
+        var wpp = 2 * editor.cam.dist * Math.tan(ED_FOV / 2)
+          / Math.max(1, cv.clientHeight);
+        var fx = Math.sin(editor.cam.yaw), fz = -Math.cos(editor.cam.yaw);
+        var fl = Math.sqrt(fx * fx + fz * fz) || 1;
+        var rx2 = -fz / fl, rz2 = fx / fl;
+        var pdx = nmx - edPinch.mx, pdy = nmy - edPinch.my;
+        editor.cam.tx = Math.max(-8, Math.min(40,
+          editor.cam.tx + (-pdx * rx2 + pdy * (fx / fl)) * wpp));
+        editor.cam.tz = Math.max(-8, Math.min(40,
+          editor.cam.tz + (-pdx * rz2 + pdy * (fz / fl)) * wpp));
+        edPinch = { d: nd, mx: nmx, my: nmy };
+        return;
+      }
+      if (edOrbit) {
+        editor.cam.yaw += dx * 0.01;
+        editor.cam.pitch = Math.max(-1.5, Math.min(-0.05,
+          editor.cam.pitch + dy * 0.008));
+        return;
+      }
+      if (edStroke) {
+        var ndc = edNdc(ev, cv);
+        var p = edPick(ndc[0], ndc[1]);
+        if (!p) return;
+        if (p.ground && edStroke.lastGround
+            && (Math.abs(p.px - edStroke.lastGround[0]) > 1
+              || Math.abs(p.pz - edStroke.lastGround[1]) > 1)) {
+          /* fill the gap so fast drags paint a unbroken line */
+          var steps = Math.max(Math.abs(p.px - edStroke.lastGround[0]),
+            Math.abs(p.pz - edStroke.lastGround[1]));
+          for (var s = 1; s < steps; s++) {
+            var ix = Math.round(edStroke.lastGround[0]
+              + (p.px - edStroke.lastGround[0]) * s / steps);
+            var iz = Math.round(edStroke.lastGround[1]
+              + (p.pz - edStroke.lastGround[1]) * s / steps);
+            if (edApplyPick({ hx: -1, hy: -1, hz: -1, px: ix,
+                py: editor.layer, pz: iz, ground: true, t: 0 },
+                edStroke.keys)) edStroke.count++;
+          }
+        }
+        if (edApplyPick(p, edStroke.keys)) edStroke.count++;
+        if (p.ground) edStroke.lastGround = [p.px, p.pz];
+        editor.hover = [p.px, p.py, p.pz]; editor.dirty = true;
+      }
+    });
+    function edPointerEnd(ev) {
+      edPointers.delete(ev.pointerId);
+      if (edPointers.size < 2) edPinch = null;
+      if (!edPointers.size) { edOrbit = null; edStrokeEnd(); }
+    }
+    cv.addEventListener("pointerup", edPointerEnd);
+    cv.addEventListener("pointercancel", edPointerEnd);
+    cv.addEventListener("wheel", function (e) {
+      e.preventDefault();
+      editor.cam.dist = Math.max(16, Math.min(95,
+        editor.cam.dist * (1 + e.deltaY * 0.001)));
+    }, { passive: false });
+  }
+
+  /* ---- open / close ---- */
   function openEditor(n) {
     var sec = $("ka-editor-sec");
-    if (sec) sec.hidden = false;
-    editor.plot = n; editor.cells = new Map(); editor.layer = 0;
-    editor.nextVersion = 1;
-    say("Loading your current build for plot " + n.toLocaleString() + "…");
     var d = plotView(n);
     var me = account();
     if (!d || d.status !== "claimed" || !me || d.owner !== me) {
+      if (sec) { sec.hidden = false; }
       say("EDITOR BLOCKED — the connected wallet does not own plot " + n.toLocaleString()
         + " (index owner: " + (d ? (d.owner || "none") : "UNKNOWN") + "). Nothing editable.");
+      if (sec && sec.scrollIntoView) sec.scrollIntoView({ block: "start" });
       return;
     }
-    editor.nextVersion = (d.build ? d.build.version : 0) + 1;
+    editor.plot = n; editor.cells = new Map();
+    editor.undo = []; editor.redo = []; editor.hover = null;
+    editor.baseVersion = d.build ? d.build.version : 0;
+    editor.nextVersion = editor.baseVersion + 1;
+    editor.layer = 0; edSetLayer(0);
+    editor.cam = { yaw: 0.75, pitch: -0.55, dist: 47, tx: 16, ty: 2, tz: 16 };
+    editor.draftRestored = false;
+    var title = $("ka-ed-title");
+    if (title) {
+      var c = coordsOf(n);
+      title.textContent = "Plot " + c.x.toLocaleString() + ", " + c.y.toLocaleString()
+        + " · " + d.district;
+    }
+    if (sec) {
+      sec.hidden = false;
+      sec.classList.add("ka-ed-open");
+    }
+    document.body.style.overflow = "hidden";
+    editor.open = true;
+    editor.legacy = !edGlInit();
+    var stage = $("ka-ed-stage");
+    if (stage) stage.classList.toggle("ka-ed-legacy", editor.legacy);
+    var disc = $("ka-ed-discard");
+    if (disc) disc.hidden = true;
+    var draft = edReadDraft(n);
+    if (draft && draft.base === editor.baseVersion
+        && Array.isArray(draft.data) && draft.data.length) {
+      draft.data.forEach(function (e) {
+        if (Array.isArray(e) && e.length === 4) {
+          editor.cells.set(cellKey(e[0], e[1], e[2]), [e[0], e[1], e[2], e[3]]);
+        }
+      });
+      editor.draftRestored = true;
+      if (disc) disc.hidden = false;
+      say("Draft saved on this device — free until you publish. Restored your unsaved build ("
+        + editor.cells.size + " blocks). [Reset to published] starts over from the on-chain build"
+        + (editor.baseVersion ? " v" + editor.baseVersion : "") + "."
+        + (editor.legacy
+          ? " 3D is unavailable on this device, so the 2D layer grid is your editor — same draft, same publish."
+          : ""));
+      edMeta();
+      editor.dirty = true;
+    } else {
+      if (draft && draft.base !== editor.baseVersion) {
+        say("A newer build (v" + editor.baseVersion + ") was published since your on-device draft — "
+          + "the draft was set aside and the published build loaded instead.");
+      }
+      say("Loading your current build for plot " + n.toLocaleString() + "…");
+      buildDataFor(n).then(function (res) {
+        if (editor.plot !== n) return;
+        if (res && Array.isArray(res.data)) {
+          res.data.forEach(function (e) {
+            editor.cells.set(cellKey(e[0], e[1], e[2]), [e[0], e[1], e[2], e[3]]);
+          });
+          say("Loaded build v" + res.version + " (" + editor.cells.size
+            + " blocks). Publishing saves as v" + editor.nextVersion + ". "
+            + (editor.legacy
+              ? "3D is unavailable on this device, so the 2D layer grid is your editor — same draft, same publish."
+              : "Tap the plot to place the selected block — you see every block the moment it lands."));
+        } else {
+          say("No build yet on plot " + n.toLocaleString()
+            + " — empty plot. [Fill ground] lays a grass floor in one tap; "
+            + "tap anywhere to start building. Publishing saves as v1.");
+        }
+        editor.dirty = true;
+        edMeta();
+        if (editor.legacy) drawEditor();
+      });
+    }
+    if (editor.legacy) {
+      if (!editor.draftRestored) {
+        say("3D BUILD VIEW UNAVAILABLE — WebGL2 is not supported on this device/browser, "
+          + "so the 2D layer grid is your editor. Same draft, same publish — nothing is hidden from you.");
+      }
+      drawEditor();
+    } else {
+      cancelAnimationFrame(editor.raf);
+      editor.fpsTs = 0; editor.frames = 0;
+      editor.raf = requestAnimationFrame(edFrame);
+    }
+    edMeta();
+  }
+  function closeEditor() {
+    if (editor.plot === null) return;
+    edSaveDraftNow();
+    editor.open = false;
+    cancelAnimationFrame(editor.raf);
+    var sec = $("ka-editor-sec");
+    if (sec) { sec.classList.remove("ka-ed-open"); sec.hidden = true; }
+    document.body.style.overflow = "";
+    var card = $("ka-ed-price");
+    if (card) card.hidden = true;
+    out("Build editor closed — your draft is saved on this device, free until you publish.");
+  }
+  function edResetToPublished() {
+    if (editor.plot === null) return;
+    var n = editor.plot;
+    edClearDraft();
+    editor.draftRestored = false;
+    var disc = $("ka-ed-discard");
+    if (disc) disc.hidden = true;
+    edPushUndo();
+    editor.cells = new Map();
     buildDataFor(n).then(function (res) {
       if (res && Array.isArray(res.data)) {
         res.data.forEach(function (e) {
           editor.cells.set(cellKey(e[0], e[1], e[2]), [e[0], e[1], e[2], e[3]]);
         });
-        say("Loaded build v" + res.version + " (" + editor.cells.size
-          + " blocks). Publishing saves as v" + editor.nextVersion + ". Tap cells to place the selected block; Erase removes.");
-      } else {
-        say("No build yet on plot " + n.toLocaleString()
-          + " — empty draft. Publishing saves as v1. Tap cells to place the selected block.");
       }
-      drawEditor();
+      editor.dirty = true;
+      edMeta();
+      if (editor.legacy) drawEditor();
+      say("Reset to the published build" + (res ? " v" + res.version : "")
+        + " — the on-device draft was discarded. Undo can still bring the draft back.");
     });
-    if (sec && sec.scrollIntoView) sec.scrollIntoView({ block: "start" });
+  }
+  /* ---- publish: plain price card first, then the shipped
+   * FORGE flow (recovery guard first, never double-charge) ---- */
+  function edEstimateBuild() {
+    var F = window.__katForge;
+    if (!F || !F.fees || !F.fees.estimateInscribe || !F.feeSelection) return null;
+    var sel = null;
+    try { sel = F.feeSelection(); } catch (e) { sel = null; }
+    var rate = sel && typeof sel.rate === "number" && isFinite(sel.rate)
+      ? sel.rate : null;
+    if (rate === null) return { rate: null };
+    var est = F.fees.estimateInscribe(editorBytes(), rate);
+    return { rate: rate, sizeSat: est.serviceFeeSat,
+      networkSat: est.networkFeeSat, postageSat: est.postageSat,
+      totalSat: est.totalSat };
+  }
+  function edShowPrice() {
+    var card = $("ka-ed-price");
+    if (!card) { edConfirmPublish(); return; }
+    card.textContent = "";
+    var c = coordsOf(editor.plot);
+    card.appendChild(el("div", "ka-ed-ptitle",
+      "Publish build v" + editor.nextVersion + " — Plot "
+      + c.x.toLocaleString() + ", " + c.y.toLocaleString()));
+    card.appendChild(el("div", "ka-guide-line",
+      editor.cells.size + " blocks · " + editorBytes().toLocaleString() + " bytes"));
+    var est = edEstimateBuild();
+    function kat(sat) { return (sat / 100000000).toFixed(5) + " KAT"; }
+    if (est && est.rate !== null) {
+      card.appendChild(el("div", "ka-guide-line", "Writing it on the chain: ~" + kat(est.sizeSat)));
+      card.appendChild(el("div", "ka-guide-line", "Network fee: ~" + kat(est.networkSat)));
+      card.appendChild(el("div", "ka-guide-line", "Postage: " + kat(est.postageSat)));
+      card.appendChild(el("div", "ka-guide-total", "Total: ~" + kat(est.totalSat)));
+      card.appendChild(el("div", "ka-guide-note",
+        "Estimate — the network fee part can move a little. No protocol fee for builds."));
+    } else {
+      card.appendChild(el("div", "ka-guide-line",
+        "Writing it on the chain: " + kat(editorBytes() * 5000) + " (size fee)"));
+      card.appendChild(el("div", "ka-guide-note",
+        "Plus a small network fee — your wallet shows the exact total before you approve. "
+        + "No protocol fee for builds."));
+    }
+    card.appendChild(el("div", "ka-guide-note",
+      "You'll be asked to approve 2 times — that's normal, both are needed to put your build on the chain. "
+      + "On-chain permanent — a newer version can replace it, old versions stay in history."));
+    var row = el("div", "ka-row");
+    var yes = el("button", "btn hot", "Publish build");
+    yes.type = "button";
+    yes.addEventListener("click", edConfirmPublish);
+    var no = el("button", "btn", "Keep building");
+    no.type = "button";
+    no.addEventListener("click", function () {
+      card.hidden = true;
+      say("Publish cancelled — nothing signed or broadcast. Draft saved on this device.");
+    });
+    row.appendChild(yes); row.appendChild(no);
+    card.appendChild(row);
+    card.hidden = false;
   }
   function publishBuild() {
     if (forgeRecovery()) { retryRevealOnly("build"); return; }
@@ -5329,7 +7351,7 @@
       return;
     }
     var n = editor.plot, me = account();
-    say("Re-checking ownership of plot " + n.toLocaleString() + " — fresh scan before signing…");
+    say("Re-checking ownership of plot " + n.toLocaleString() + " — fresh scan before the price card…");
     scanIndex().then(function () {
       var d = plotView(n);
       if (!d || d.status !== "claimed" || !me || d.owner !== me) {
@@ -5337,20 +7359,81 @@
           + n.toLocaleString() + " (index owner: " + (d ? (d.owner || "none") : "UNKNOWN") + "). Nothing signed.");
         return;
       }
-      editor.nextVersion = (d.build ? d.build.version : 0) + 1;
-      if (!window.confirm("Publish build v" + editor.nextVersion + " to KATLAS Plot "
-        + n.toLocaleString() + " on KAT TESTNET?\n"
-        + editor.cells.size + " blocks · payload " + editorBytes().toLocaleString() + " bytes\n"
-        + "Cost: inscription size fee (0.05 KAT/KB) + network. No protocol fee for builds.\n"
-        + "On-chain permanent — a newer version can replace it, old versions stay in history.")) {
-        say("Publish cancelled — nothing signed or broadcast.");
-        return;
-      }
-      var payloadObj = { p: "katlas", op: "build", plot: n, v: editor.nextVersion, data: editorData() };
-      say("Publishing — follow the FORGE stage in the output line above the map.");
-      forgeRun(payloadObj, 0, "Publish KATLAS Plot " + n.toLocaleString() + " build v" + editor.nextVersion,
-        "Build published — the local index shows v" + editor.nextVersion + " once the reveal confirms.");
+      editor.baseVersion = d.build ? d.build.version : 0;
+      editor.nextVersion = editor.baseVersion + 1;
+      guideRefreshFees().then(function () { edShowPrice(); });
     });
+  }
+  function edConfirmPublish() {
+    var card = $("ka-ed-price");
+    if (card) card.hidden = true;
+    if (editor.plot === null) return;
+    var payloadObj = edEnvelopeObj();
+    var n = editor.plot, v = editor.nextVersion;
+    closeEditor();
+    forgeRun(payloadObj, 0, "Publish KATLAS Plot " + n.toLocaleString() + " build v" + v,
+      "Build published — the local index shows v" + v + " once the reveal confirms.")
+      .then(function (st) {
+        if (st && st.stage === "INSCRIBED_CONFIRMED") {
+          try { window.localStorage.removeItem("katlas_draft_v1_" + n); } catch (e) { /* noop */ }
+        }
+      });
+  }
+  function edPreviewCity() {
+    if (editor.plot === null) { say("No plot open in the editor. Nothing to preview."); return; }
+    var n = editor.plot, c = coordsOf(n);
+    city.draftPlot = n;
+    city.draftData = editorData();
+    closeEditor();
+    setView(c.x - 35, c.y - 35, 71);
+    selectPlot(n);
+    openCity();
+    cityOut("Previewing your UNPUBLISHED draft on Plot " + c.x.toLocaleString()
+      + ", " + c.y.toLocaleString() + " — the city normally shows the published build. "
+      + "Your draft is saved on this device; reopen Build to keep working.");
+  }
+  /* ---- legacy 2D fallback (no WebGL2): layer grid, same
+   * cells map, same publish path ---- */
+  function drawEditor() {
+    var cv = $("ka-ed-grid");
+    if (!cv || !cv.getContext) return;
+    var ctx = cv.getContext("2d");
+    var W = cv.width, cell = W / PLOT_W;
+    ctx.fillStyle = "#101014";
+    ctx.fillRect(0, 0, W, cv.height);
+    for (var z = 0; z < PLOT_W; z++) {
+      for (var x = 0; x < PLOT_W; x++) {
+        var id = editor.cells.get(cellKey(x, editor.layer, z));
+        ctx.fillStyle = id ? COLOR[id] : ((x + z) % 2 ? "#17171c" : "#1b1b21");
+        ctx.fillRect(x * cell + 0.5, z * cell + 0.5, cell - 1, cell - 1);
+      }
+    }
+    edMeta();
+  }
+  /* Test/automation entry: place the current tool at an exact
+   * cell (the same stroke the tap path runs once it has resolved
+   * its target cell). Tree = the stamp, Eraser = delete. */
+  function edPlaceApi(x, y, z) {
+    if (editor.plot === null || editor.busy) return 0;
+    edStroke = { count: 0, pushed: true };
+    edPushUndo();
+    var n = 0;
+    if (editor.tool === "tree") n = edTreeAt(x, y, z);
+    else if (editor.tool === "erase") { if (edSet(x, y, z, null)) n = 1; }
+    else if (edSet(x, y, z, editor.block)) n = 1;
+    edStroke.count = n;
+    edStrokeEnd();
+    return n;
+  }
+  function edState() {
+    return { plot: editor.plot, tool: editor.tool, block: editor.block,
+      mode: editor.mode, layer: editor.layer, blocks: editor.cells.size,
+      bytes: editorBytes(), nextVersion: editor.nextVersion,
+      baseVersion: editor.baseVersion, legacy: editor.legacy,
+      draftRestored: editor.draftRestored, open: editor.open,
+      cam: { yaw: editor.cam.yaw, pitch: editor.cam.pitch,
+        dist: editor.cam.dist, tx: editor.cam.tx, ty: editor.cam.ty,
+        tz: editor.cam.tz } };
   }
   function wireEditor() {
     var pal = $("ka-ed-palette");
@@ -5362,71 +7445,136 @@
         b.textContent = p[1];
         b.setAttribute("aria-label", "Block " + p[1]);
         b.addEventListener("click", function () {
-          editor.tool = p[0]; editor.erase = false;
-          say("Selected block: " + p[1] + ". Tap grid cells to place it at layer Y=" + editor.layer + ".");
-          drawEditor();
+          editor.tool = "block"; editor.block = p[0];
+          var bar = $("ka-ed-tools");
+          if (bar) [...bar.children].forEach(function (x) {
+            x.setAttribute("aria-pressed", "false");
+          });
+          say("Selected block: " + p[1] + ". Tap the plot to place it"
+            + (editor.legacy ? " at layer Y=" + editor.layer : "")
+            + ".");
+          if (editor.legacy) drawEditor();
         });
         pal.appendChild(b);
       });
     }
-    var cv = $("ka-ed-grid");
-    if (cv) {
+    var tools = $("ka-ed-tools");
+    if (tools) {
+      [...tools.children].forEach(function (b) {
+        b.addEventListener("click", function () {
+          edSetTool(b.getAttribute("data-ed-tool"));
+        });
+      });
+    }
+    var cv = $("ka-ed-canvas");
+    if (cv) edWireCanvas(cv);
+    var grid = $("ka-ed-grid");
+    if (grid) {
       var paint = function (ev) {
-        var r = cv.getBoundingClientRect();
+        if (editor.plot === null) return;
+        var r = grid.getBoundingClientRect();
         var x = Math.floor((ev.clientX - r.left) / r.width * PLOT_W);
         var z = Math.floor((ev.clientY - r.top) / r.height * PLOT_W);
         if (x < 0 || z < 0 || x >= PLOT_W || z >= PLOT_W) return;
-        var k = cellKey(x, editor.layer, z);
-        if (editor.erase) editor.cells.delete(k);
-        else editor.cells.set(k, [x, editor.layer, z, editor.tool]);
+        if (editor.tool === "erase") edSet(x, editor.layer, z, 0);
+        else if (editor.tool === "tree") edTreeAt(x, editor.layer, z);
+        else edSet(x, editor.layer, z, editor.block);
         drawEditor();
       };
-      cv.addEventListener("pointerdown", function (ev) {
-        if (cv.setPointerCapture) cv.setPointerCapture(ev.pointerId);
+      grid.addEventListener("pointerdown", function (ev) {
+        edPushUndo();
         paint(ev);
         var move = function (e2) { paint(e2); };
         var up = function () {
-          cv.removeEventListener("pointermove", move);
-          cv.removeEventListener("pointerup", up);
+          grid.removeEventListener("pointermove", move);
+          grid.removeEventListener("pointerup", up);
+          edMeta(); edSaveDraftSoon();
         };
-        cv.addEventListener("pointermove", move);
-        cv.addEventListener("pointerup", up);
+        grid.addEventListener("pointermove", move);
+        grid.addEventListener("pointerup", up);
       });
     }
-    $("ka-ed-layer").addEventListener("input", function (ev) {
-      editor.layer = Number(ev.target.value) || 0;
-      drawEditor();
+    var layerInp = $("ka-ed-layer");
+    if (layerInp) layerInp.addEventListener("input", function (ev) {
+      edSetLayer(Number(ev.target.value) || 0);
+      if (editor.legacy) drawEditor();
+      say("Height layer " + editor.layer + " — ground taps now place at this height; "
+        + "tapping the top of a block always stacks on it.");
     });
-    $("ka-ed-erase").addEventListener("click", function () {
-      editor.erase = !editor.erase;
-      say(editor.erase ? "Erase ON — tap cells to remove blocks on this layer."
-        : "Erase OFF — placing blocks again.");
+    var plus = $("ka-ed-plus");
+    if (plus) plus.addEventListener("click", function () {
+      edSetLayer(editor.layer + 1);
+      say("Layer " + editor.layer + " — ground taps place at this height.");
     });
-    $("ka-ed-clear-layer").addEventListener("click", function () {
+    var minus = $("ka-ed-minus");
+    if (minus) minus.addEventListener("click", function () {
+      edSetLayer(editor.layer - 1);
+      say("Layer " + editor.layer + " — ground taps place at this height.");
+    });
+    var mb = $("ka-ed-mode-build");
+    if (mb) mb.addEventListener("click", function () {
+      editor.mode = "build";
+      mb.setAttribute("aria-pressed", "true");
+      var ml = $("ka-ed-mode-look");
+      if (ml) ml.setAttribute("aria-pressed", "false");
+      editor.dirty = true;
+      say("Build mode — tap the plot to place blocks. Switch to Look to move the camera with one finger.");
+    });
+    var ml2 = $("ka-ed-mode-look");
+    if (ml2) ml2.addEventListener("click", function () {
+      editor.mode = "look";
+      ml2.setAttribute("aria-pressed", "true");
+      var mb2 = $("ka-ed-mode-build");
+      if (mb2) mb2.setAttribute("aria-pressed", "false");
+      editor.dirty = true;
+      say("Look mode — drag to orbit the camera, pinch to zoom. Switch back to Build to place blocks.");
+    });
+    var tv = $("ka-ed-topview");
+    if (tv) tv.addEventListener("click", function () {
+      if (editor.savedPitch === null) {
+        editor.savedPitch = { pitch: editor.cam.pitch, yaw: editor.cam.yaw };
+        editor.cam.pitch = -1.45;
+        tv.setAttribute("aria-pressed", "true");
+        say("Top view — looking straight down, best for laying ground patterns. Tap Top view again to go back.");
+      } else {
+        editor.cam.pitch = editor.savedPitch.pitch;
+        editor.cam.yaw = editor.savedPitch.yaw;
+        editor.savedPitch = null;
+        tv.setAttribute("aria-pressed", "false");
+        say("Top view off — back to the angled view.");
+      }
+    });
+    var fill = $("ka-ed-fill");
+    if (fill) fill.addEventListener("click", edFillGround);
+    var undoB = $("ka-ed-undo");
+    if (undoB) undoB.addEventListener("click", edUndo);
+    var redoB = $("ka-ed-redo");
+    if (redoB) redoB.addEventListener("click", edRedo);
+    var clearB = $("ka-ed-clear");
+    if (clearB) clearB.addEventListener("click", edClearPlot);
+    var disc = $("ka-ed-discard");
+    if (disc) disc.addEventListener("click", edResetToPublished);
+    var clearLayer = $("ka-ed-clear-layer");
+    if (clearLayer) clearLayer.addEventListener("click", function () {
+      if (editor.plot === null) { say("No plot open in the editor."); return; }
+      edPushUndo();
       var n0 = editor.cells.size;
       [...editor.cells.keys()].forEach(function (k) {
         if (Number(k.split(",")[1]) === editor.layer) editor.cells.delete(k);
       });
-      say("Cleared layer Y=" + editor.layer + " (" + (n0 - editor.cells.size) + " blocks removed from the draft). Not published yet.");
-      drawEditor();
+      editor.dirty = true;
+      edMeta(); edSaveDraftSoon();
+      if (editor.legacy) drawEditor();
+      say("Cleared layer Y=" + editor.layer + " (" + (n0 - editor.cells.size)
+        + " blocks removed from the draft). Not published yet.");
     });
-    $("ka-ed-view").addEventListener("click", function () {
-      if (editor.plot === null) { say("No plot open in the editor. Nothing to view."); return; }
-      viewer.plot = editor.plot;
-      viewer.build = editorData();
-      viewer.neighbors = {};
-      var sec = $("ka-viewer-sec");
-      if (sec) sec.hidden = false;
-      drawViewer();
-      say("Previewing your draft in the viewer (not published).");
-    });
-    $("ka-ed-publish").addEventListener("click", publishBuild);
-    $("ka-ed-close").addEventListener("click", function () {
-      $("ka-editor-sec").hidden = true;
-      say("Editor closed. Draft was in memory only — reopening reloads the on-chain build.");
-    });
+    var viewB = $("ka-ed-view");
+    if (viewB) viewB.addEventListener("click", edPreviewCity);
+    var pubB = $("ka-ed-publish");
+    if (pubB) pubB.addEventListener("click", publishBuild);
+    var closeB = $("ka-ed-close");
+    if (closeB) closeB.addEventListener("click", closeEditor);
   }
-
   /* ---- my plots ---- */
   function loadMine() {
     var panel = $("ka-mine");
@@ -5695,6 +7843,12 @@
     card.appendChild(el("div", pending ? "ka-card-sub pending" : "ka-card-sub gold",
       pending ? "PENDING — claim unconfirmed (mempool)"
         : "Claimed · owner " + (owner || "unknown")));
+    var charListing = (!pending && insc && insc.id)
+      ? (idx.listings.get(insc.id) || null) : null;
+    if (charListing) {
+      card.appendChild(el("div", "ka-card-price",
+        fmtKat(charListing.priceSat) + " · listed on the Marketplace"));
+    }
     var row = el("div", "ka-row");
     var load = document.createElement("button");
     load.type = "button"; load.className = "btn";
@@ -5717,6 +7871,22 @@
       }
     });
     row.appendChild(viewBtn);
+    var me = account();
+    if (!pending && owner && me && owner === me && !charListing) {
+      var lf = document.createElement("button");
+      lf.type = "button"; lf.className = "btn";
+      lf.textContent = "List for sale";
+      lf.addEventListener("click", function () {
+        out("List " + charDisplayName(citizenName) + " for sale — the Marketplace list form opens prefilled with its character claim inscription. "
+          + CITIZEN_SALE_WARNING
+          + " Nothing is listed until you set a price and sign there.");
+        gotoMarketList(insc.id,
+          "List form prefilled with the character claim inscription for "
+          + charDisplayName(citizenName) + " (" + insc.id + "). Set your price and tap List — nothing is listed yet. "
+          + CITIZEN_SALE_WARNING);
+      });
+      row.appendChild(lf);
+    }
     card.appendChild(row);
     return card;
   }
@@ -6115,6 +8285,17 @@
   var deepLinkPending = null;
   function deepLink() {
     var hash = (typeof location !== "undefined" && location.hash) || "";
+    var vm = /^#katlas\/visit\/(\d{1,8})\?inv=([A-Za-z0-9_-]+)$/
+      .exec(hash);
+    if (vm) {
+      var vn = Number(vm[1]);
+      if (Number.isInteger(vn) && vn >= 0 && vn < CAP
+          && presIntakeInvite(vn, vm[2])) {
+        deepLinkPending = { plot: vn, mode: "" };
+        applyDeepLink();
+        return true;
+      }
+    }
     var cm = /^#katlas\/character\/([0-9a-f]{64}i\d+)$/.exec(hash);
     if (cm) {
       deepLinkPending = { characterId: cm[1] };
@@ -6182,6 +8363,7 @@
     });
     renderStatus();
     drawMap();
+    presLoadPasses();
     deepLink();
     scanIndex().then(function () {
       loadMarkets();
@@ -6215,6 +8397,12 @@
             owner: guide.result.owner } : null };
       } },
     openEditor: openEditor, loadMine: loadMine,
+    editor: { open: openEditor, close: closeEditor, state: edState,
+      data: editorData, envelope: edEnvelopeObj, setTool: edSetTool,
+      setLayer: edSetLayer, tap: edTapNdc, project: edProject,
+      pixel: edDebugPixel, fill: edFillGround, place: edPlaceApi, undo: edUndo,
+      redo: edRedo, publish: publishBuild, confirm: edConfirmPublish,
+      previewCity: edPreviewCity },
     parseInscription: parseInscription,
     unlockedCountAt: unlockedCountAt, isUnlockedAt: isUnlockedAt,
     unlockHeightOf: unlockHeightOf, rankOf: rankOf, ringOf: ringOf,
@@ -6233,6 +8421,24 @@
           chunkKey: city.chunkKey };
       },
       avatarInfo: function () { return city.avatar || null; } },
+    presence: { join: presJoin, leave: presLeave,
+      intake: presIntakeInvite,
+      setAccess: function (plot, level) {
+        var line = el("div");
+        presSetAccess(plot, level, line, document.createElement("div"));
+      },
+      state: function () {
+        return { active: pres.active, down: pres.down,
+          characterId: pres.characterId, name: pres.name,
+          x: pres.x, z: pres.z, plot: pres.plot,
+          citizensHere: pres.citizensHere,
+          others: Object.keys(pres.others).map(function (id) {
+            var o = pres.others[id];
+            return { characterId: id, name: o.name,
+              x: o.x, z: o.z, plot: o.plot };
+          }),
+          blocked: pres.blocked };
+      } },
     characters: {
       layers: CHAR_LAYERS, combinations: CHAR_COMBINATIONS,
       validate: validateCharTraits, specKey: charSpecKey,
