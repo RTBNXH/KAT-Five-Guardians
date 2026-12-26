@@ -414,6 +414,7 @@ const checks=[
  ['live mempool cubes',idx.includes('pollMempool')&&idx.includes('/api/mempool')&&idx.includes('NEXT BLOCK')&&idx.includes('Mempool empty')&&idx.includes('ancestor-feerate')],
  ['stale tip guard: 15s status poll, STALE label, repoll on return',idx.includes('STALE - last known h')&&idx.includes('schedStatus(15000)')&&idx.includes('pageshow')&&idx.includes('visibilitychange')&&idx.includes('last height stale/cleared')],
  ['no doom scroll layout',idx.includes('overflow:hidden')&&idx.includes('.panel[hidden]')],
+ ['wallet KATLAS plots tab cards deep links (2026-12-26)',idx.includes('data-kw-drawer-tab="plots"')&&idx.includes('data-kw-filter="plots"')&&idx.includes('KATLAS PLOTS OWNED')&&idx.includes('function kwParseClaim')&&idx.includes('function ensurePlots')&&idx.includes('#katlas/plot/')&&idx.includes('View on map')&&idx.includes('Enter city here')&&idx.includes('List for sale')&&idx.includes('Claim inscription ')&&idx.includes('PENDING — claim unconfirmed, not owned yet')&&idx.includes('KATLAS plots live on KAT Testnet only')&&idx.includes('deepLink: deepLink')&&idx.includes('drawThumb: drawThumb')],
 ];
 let fail=0;for(const[n,ok]of checks){console.log((ok?'ok ':'FAIL ')+n);if(!ok)fail++}
 process.exit(fail?1:0);

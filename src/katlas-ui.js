@@ -2455,6 +2455,42 @@
     });
   }
 
+  /* Deep links (wallet Plots cards + extension View/Build):
+   *   #katlas/plot/<n>         map centred, plot card open
+   *   #katlas/plot/<n>/city    + city viewer spawned at the plot
+   *   #katlas/plot/<n>/build   + build editor open for the plot
+   * The hash carries ONLY public data (a plot number). Tab
+   * switching goes through the portal's global select() when it
+   * is present; selection re-applies after the first index scan
+   * so the card shows indexed state, not a pre-scan guess. */
+  var deepLinkPending = null;
+  function deepLink() {
+    var hash = (typeof location !== "undefined" && location.hash) || "";
+    var m = /^#katlas\/plot\/(\d{1,8})(?:\/(city|build))?$/
+      .exec(hash);
+    if (!m) { deepLinkPending = null; return false; }
+    var n = Number(m[1]);
+    if (!Number.isInteger(n) || n < 0 || n >= CAP) return false;
+    deepLinkPending = { plot: n, mode: m[2] || "" };
+    applyDeepLink();
+    return true;
+  }
+  function applyDeepLink() {
+    var d = deepLinkPending;
+    if (!d) return;
+    if (typeof window.select === "function") {
+      try { window.select("katlas", false); } catch (e) { /* noop */ }
+    }
+    var c = coordsOf(d.plot);
+    setView(c.x - 35, c.y - 35, 71);
+    selectPlot(d.plot);
+    if (d.mode === "city") openCity();
+    if (d.mode === "build") openEditor(d.plot);
+  }
+  if (typeof window.addEventListener === "function") {
+    window.addEventListener("hashchange", deepLink);
+  }
+
   function init() {
     if (!$("panel-katlas")) return;
     wireMap(); wireViewer(); wireEditor(); wireBrowse(); wireCity();
@@ -2465,7 +2501,11 @@
     });
     renderStatus();
     drawMap();
-    scanIndex().then(loadMarkets);
+    deepLink();
+    scanIndex().then(function () {
+      loadMarkets();
+      if (deepLinkPending) applyDeepLink();
+    });
     setInterval(function () {
       var p = $("panel-katlas");
       if (p && !p.hidden) scanIndex();
@@ -2476,6 +2516,7 @@
   } else init();
   window.__katKatlas = {
     scanIndex: scanIndex, plotView: plotView, selectPlot: selectPlot,
+    drawThumb: drawThumb, deepLink: deepLink,
     claimSelected: claimSelected, openViewer: openViewer,
     openEditor: openEditor, loadMine: loadMine,
     parseInscription: parseInscription,

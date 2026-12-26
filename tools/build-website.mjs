@@ -3060,6 +3060,18 @@ const drawerHtml = `<section id="kw-drawer" hidden aria-label="KAT wallet portfo
 .kwd-dom-row{display:flex;align-items:center;gap:11px;width:100%;text-align:left;border:1px solid #26262b;background:#1b1b1f;color:#fff;border-radius:16px;padding:12px;margin:0 0 9px;font:inherit;cursor:pointer;min-height:60px}
 .kwd-dom-row b{flex:1;overflow-wrap:anywhere}
 .kwd-dom-grid{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-bottom:12px}
+.kwd-plot-grid{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-bottom:12px}
+.kwd-plot-card{border:1px solid #f4c542;border-radius:12px;padding:8px;background:#141005;display:flex;flex-direction:column;gap:4px}
+.kwd-plot-card.pending{border-color:#ff7a00}
+.kwd-plot-card.superseded{border-color:#5c1a21}
+.kwd-plot-thumb{width:100%;height:auto;display:block;border-radius:8px;background:#0a0a0c}
+.kwd-plot-name{font-weight:900;color:#f2e9e4}
+.kwd-plot-sub{font-size:12px;color:#9a9aa5}
+.kwd-plot-sub.gold{color:#f4c542;font-weight:700}
+.kwd-plot-sub.pending{color:#ff7a00;font-weight:700}
+.kwd-plot-link{align-self:flex-start;background:none;border:none;color:#f4c542;font-weight:700;cursor:pointer;padding:2px 0;text-align:left}
+.kwd-plot-actions{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.kwd-plot-actions button{flex:1 1 40%;min-height:38px}
 .kwd-dom-card{--h:45;border:1px solid #26262b;background:#1b1b1f;color:#fff;border-radius:16px;padding:0;overflow:hidden;cursor:pointer;text-align:left;font:inherit;width:100%}
 .kwd-dom-card:focus-visible{outline:2px solid #f5a623;outline-offset:2px}
 .kwd-dom-pv{height:88px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;background:radial-gradient(220px 90px at 50% 0,hsla(var(--h),85%,55%,.38),transparent),#0c0c0f;pointer-events:none}
@@ -3130,8 +3142,8 @@ const drawerHtml = `<section id="kw-drawer" hidden aria-label="KAT wallet portfo
 </div>
 <div id="kw-view-assets" hidden>
 <div style="display:flex;align-items:center;justify-content:space-between"><h3 style="margin:4px 0">Assets</h3><button type="button" class="kwd-pill kwd-net" data-kw-sheet="network" aria-label="Select network, KAT Testnet selected"><span class="kwd-emb"></span>KAT Testnet ▾</button></div>
-<div class="kwd-tabs" role="tablist" aria-label="Wallet assets"><button type="button" class="hot" data-kw-drawer-tab="inscriptions">KATORDINALS</button><button type="button" data-kw-drawer-tab="runes">Runes</button><button type="button" data-kw-drawer-tab="domains">Domains</button></div>
-<div class="kwd-filters" aria-label="Asset filters"><button type="button" data-kw-filter="assets">All</button><button type="button" data-kw-filter="inscriptions">Inscriptions</button><button type="button" data-kw-filter="runes">Runes</button><button type="button" data-kw-filter="domains">Domains</button><button type="button" data-kw-filter="activity">Activity</button></div>
+<div class="kwd-tabs" role="tablist" aria-label="Wallet assets"><button type="button" class="hot" data-kw-drawer-tab="inscriptions">KATORDINALS</button><button type="button" data-kw-drawer-tab="runes">Runes</button><button type="button" data-kw-drawer-tab="domains">Domains</button><button type="button" data-kw-drawer-tab="plots">Plots</button></div>
+<div class="kwd-filters" aria-label="Asset filters"><button type="button" data-kw-filter="assets">All</button><button type="button" data-kw-filter="inscriptions">Inscriptions</button><button type="button" data-kw-filter="runes">Runes</button><button type="button" data-kw-filter="domains">Domains</button><button type="button" data-kw-filter="plots">Plots</button><button type="button" data-kw-filter="activity">Activity</button></div>
 <div id="kw-drawer-body" aria-live="polite" style="margin-top:12px;font-size:14px;white-space:pre-wrap;word-break:break-word">UNKNOWN — connect a wallet.</div>
 </div>
 <div id="kw-view-discover" hidden>
@@ -3239,7 +3251,7 @@ const drawerJs = `(function(){"use strict";
 ${coinSelectJs}
 var d=document.getElementById("kw-drawer"),l=document.getElementById("kw-drawer-link"),c=document.getElementById("kw-drawer-close"),menu=document.getElementById("more-menu"),more=document.getElementById("nav-more"),body=document.getElementById("kw-drawer-body"),pill=document.getElementById("kw-drawer-pill");
 var FORGE_FEE_ADDR="tkat1p7tcc4f0hgaxnta4c2lhmp44azwjerzcu9cnmzyxu0cmedwgcv7qqsmnajj";
-var pf=null,pfStatus=null,lastAcct=null,tab="inscriptions",pfDomains=null,pfDomainsAt=0,pfDomainsState="idle",pendingPacket=null,pendingRunePacket=null,pfState="idle",pfAt=0,pfTimer=null,pfBusy=false;
+var pf=null,pfStatus=null,lastAcct=null,tab="inscriptions",pfDomains=null,pfDomainsAt=0,pfDomainsState="idle",pfPlots=null,pfPlotsAddr=null,pfPlotsState="idle",pfPlotsSig="",pendingPacket=null,pendingRunePacket=null,pfState="idle",pfAt=0,pfTimer=null,pfBusy=false;
 function hideBalD(){try{return localStorage.getItem("kat_hide_balances")==="1"||(window.__katWallet&&window.__katWallet.webLocked&&window.__katWallet.webLocked());}catch(e){return false;}}
 (function(){var st=document.createElement("style");
  st.textContent=".kat-hide-bal #kw-drawer-balance,.kat-hide-bal #kw-drawer-summary,.kat-hide-bal #kw-drawer-sub,.kat-hide-bal #kw-drawer-body,.kat-hide-bal #kw-drawer-pill,.kat-hide-bal #kw-drawer-addr{filter:blur(9px);user-select:none}";
@@ -3256,6 +3268,71 @@ function gw(){try{return (window.__katWallet&&window.__katWallet.gateway&&window
 function kat(sat){return (sat/1e8).toFixed(8)+" KAT";}
 function getJson(url,tryN){tryN=tryN||0;return fetch(url,{cache:"no-store",credentials:"omit",referrerPolicy:"no-referrer",signal:typeof AbortSignal!=="undefined"&&AbortSignal.timeout?AbortSignal.timeout(12000):undefined}).then(function(r){return r.json().catch(function(){return null;}).then(function(j){if((!r.ok||!j)&&tryN<2)return new Promise(function(res){setTimeout(res,700*(tryN+1));}).then(function(){return getJson(url,tryN+1);});return{status:r.status,data:j};});}).catch(function(e){if(tryN<2)return new Promise(function(res){setTimeout(res,700*(tryN+1));}).then(function(){return getJson(url,tryN+1);});throw e;});}
 function normalizePf(d,a){if(!d||d.ok!==true||d.address!==a)return null;d.balanceSat=Number.isFinite(d.balanceSat)?d.balanceSat:0;d.balanceKat=Number.isFinite(d.balanceKat)?d.balanceKat:d.balanceSat/1e8;d.spendableSat=Number.isFinite(d.spendableSat)?d.spendableSat:0;d.utxoCount=Number.isInteger(d.utxoCount)?d.utxoCount:arr(d.utxos).length;d.inscriptionCount=Number.isInteger(d.inscriptionCount)?d.inscriptionCount:arr(d.inscriptions).length;d.runeBalances=arr(d.runeBalances);d.inscriptions=arr(d.inscriptions);d.activity=arr(d.activity);if(!Array.isArray(d.etchedRunes))d.etchedRunes=null;return d;}
+/* KATLAS plots in the wallet (DeWayn 2026-12-26): a claimed
+   plot IS a claim inscription {"p":"katlas","op":"claim",
+   "plot":n}. Recognition is LOCAL parsing of content fetched
+   from this wallet's existing read-only gateway /content route
+   (the same bytes the KATORDINALS views show) — no new
+   endpoint, no signing, no keys anywhere near this code, and
+   deep links out carry only the public plot number /
+   inscription id. The parser mirrors src/katlas.js
+   parseKatlasInscription's claim branch exactly (strict keys,
+   65,000 B cap). Parse results cache per inscription id in
+   localStorage: inscription content never changes. */
+var KW_PLOT_CACHE_KEY="katlas_wallet_plots_v1";
+function kwPlotCache(){try{var c=JSON.parse(localStorage.getItem(KW_PLOT_CACHE_KEY)||"{}");return c&&typeof c==="object"?c:{};}catch(e){return{};}}
+function kwPlotCacheSet(id,val){try{var c=kwPlotCache();c[id]=val;localStorage.setItem(KW_PLOT_CACHE_KEY,JSON.stringify(c));}catch(e){}}
+function kwParseClaim(ct,text,byteLen){var base=String(ct||"").split(";")[0].trim().toLowerCase();
+ if(base!=="application/json"&&base!=="text/plain")return null;
+ if(typeof byteLen!=="number"||byteLen===0||byteLen>65000)return null;
+ if(typeof text!=="string")return null;
+ var j;try{j=JSON.parse(text);}catch(e){return null;}
+ if(!j||typeof j!=="object"||Array.isArray(j))return null;
+ if(j.p!=="katlas"||j.op!=="claim")return null;
+ var keys=Object.keys(j);for(var q=0;q<keys.length;q++){var k=keys[q];if(k!=="p"&&k!=="op"&&k!=="plot")return null;}
+ if(!Number.isInteger(j.plot)||j.plot<0||j.plot>=100000000)return null;
+ return{plot:j.plot};}
+function kwCoords(n){return{x:n%10000,y:Math.floor(n/10000)};}
+function kwDistrict(x,y){var dx=Math.floor((x-4950)/100),dy=Math.floor((y-4950)/100);
+ return{dx:dx,dy:dy,name:(dx===0&&dy===0)?"Genesis District":"District "+dx+", "+dy};}
+function kwFetchContent(id){return fetch(gw()+"/content/"+encodeURIComponent(id),{credentials:"omit",referrerPolicy:"no-referrer"})
+ .then(function(r){if(!r.ok)return null;return r.arrayBuffer();})
+ .then(function(buf){if(!buf)return null;try{return{text:new TextDecoder("utf-8",{fatal:true}).decode(new Uint8Array(buf)),byteLen:buf.byteLength};}catch(e){return null;}})
+ .catch(function(){return null;});}
+function ensurePlots(a){
+ if(!pf||pf.address!==a)return;
+ var sig=arr(pf.inscriptions).map(function(i){return i&&i.id;}).join(",");
+ if(pfPlots&&pfPlotsAddr===a&&pfPlotsSig===sig)return;
+ if(pfPlotsState==="loading"&&pfPlotsAddr===a&&pfPlotsSig===sig)return;
+ pfPlotsState="loading";pfPlotsAddr=a;pfPlotsSig=sig;
+ var cache=kwPlotCache();
+ var cands=arr(pf.inscriptions).filter(function(i){if(!i||!i.id)return false;
+  var base=String(i.contentType||"").split(";")[0].trim().toLowerCase();
+  if(base!=="application/json"&&base!=="text/plain")return false;
+  if(typeof i.size==="number"&&i.size>65000)return false;return true;});
+ var plots=[],unreadable=0,done=0;
+ function finish(){plots.sort(function(p,q){return p.plot-q.plot;});
+  pfPlots={address:a,plots:plots,checked:cands.length,unreadable:unreadable};
+  pfPlotsState="live";if(tab==="plots")render();}
+ if(!cands.length){finish();return;}
+ cands.forEach(function(i){
+  function done1(hit,failed){if(failed)unreadable++;
+   else if(hit){var c=kwCoords(hit.plot);
+    plots.push({insc:i,plot:hit.plot,x:c.x,y:c.y,district:kwDistrict(c.x,c.y),
+     pending:!(i.confirmations>0)||i.height===null||i.height===undefined});}
+   done++;if(done>=cands.length)finish();}
+  var cached=cache[i.id];
+  if(cached&&typeof cached==="object"&&"p" in cached){done1(cached.p?{plot:cached.p}:null,false);return;}
+  kwFetchContent(i.id).then(function(res){
+   if(!res){done1(null,true);return;}
+   var hit=kwParseClaim(i.contentType,res.text,res.byteLen);
+   kwPlotCacheSet(i.id,{p:hit?hit.plot:null});
+   done1(hit,false);}).catch(function(){done1(null,true);});});
+}
+function kwGotoPlot(n,mode){var h="#katlas/plot/"+n+(mode?"/"+mode:"");
+ close();
+ if(location.hash===h){if(window.__katKatlas&&window.__katKatlas.deepLink)window.__katKatlas.deepLink();}
+ else location.hash=h;}
 function render(){if(d)d.classList.toggle("kat-hide-bal",hideBalD());
  var eye=$("kw-drawer-eye");if(eye)eye.textContent=hideBalD()?"🙈":"👁";
  if(netId==="btct"){renderBtc();return;}
@@ -3275,12 +3352,13 @@ function render(){if(d)d.classList.toggle("kat-hide-bal",hideBalD());
   if(sum)sum.textContent="KAT "+pf.balanceKat.toFixed(8)+" · Inscriptions "+pf.inscriptionCount+" · Runes "+(arr(pf.runeBalances).length+arr(pf.etchedRunes).length)+" ("+arr(pf.runeBalances).length+" balance, "+arr(pf.etchedRunes).length+" etched)";
   if(sub)sub.textContent="Spendable "+kat(pf.spendableSat||0);
  }else{if(bal)bal.textContent="UNKNOWN";if(sum)sum.textContent="KAT UNKNOWN · Inscriptions UNKNOWN · Runes UNKNOWN — tap Refresh";if(sub)sub.textContent=pfState==="offline"?"UNKNOWN — gateway offline/unreachable. Nothing invented; auto-retry every 15s while open.":"Loading live portfolio from gateway indexer…";}
- var LAB={inscriptions:"KATORDINALS",runes:"Runes",domains:"Domains"};
+ var LAB={inscriptions:"KATORDINALS",runes:"Runes",domains:"Domains",plots:"Plots"};
  document.querySelectorAll("[data-kw-drawer-tab]").forEach(function(b){var t=b.getAttribute("data-kw-drawer-tab");
   b.textContent=LAB[t]||t;b.classList.toggle("hot",t===tab);});
- var cnt={assets:null,inscriptions:null,runes:null,domains:null,activity:null};
+ var cnt={assets:null,inscriptions:null,runes:null,domains:null,plots:null,activity:null};
  if(pf&&pf.address===a){cnt.inscriptions=pf.inscriptionCount;cnt.runes=arr(pf.runeBalances).length+arr(pf.etchedRunes).length;cnt.activity=arr(pf.activity).length;
   if(pfDomains&&pfDomains.address===a)cnt.domains=pfDomains.domains.length;
+  if(pfPlots&&pfPlotsAddr===a)cnt.plots=pfPlots.plots.filter(function(p){return !p.pending;}).length;
   cnt.assets=cnt.inscriptions+cnt.runes+(cnt.domains||0);}
  document.querySelectorAll("[data-kw-filter]").forEach(function(b){var t=b.getAttribute("data-kw-filter");
   b.textContent=(t==="assets"?"All":t.charAt(0).toUpperCase()+t.slice(1))+(cnt[t]===null?"":" ("+cnt[t]+")");
@@ -3373,6 +3451,65 @@ function render(){if(d)d.classList.toggle("kat-hide-bal",hideBalD());
    tile.addEventListener("click",function(){openRuneDetail(r,b);});
    grid.appendChild(tile);});
   body.appendChild(grid);
+ }else if(tab==="plots"){body.__pfSig=null;body.style.whiteSpace="normal";body.textContent="";
+  var phead=document.createElement("div");phead.textContent="KATLAS PLOTS OWNED · testnet, no value";phead.style.cssText="font-weight:900;margin-bottom:10px";body.appendChild(phead);
+  ensurePlots(a);
+  if(!pfPlots||pfPlotsAddr!==a){
+   var pl=document.createElement("div");pl.textContent="Checking this wallet's inscriptions for KATLAS claim envelopes — local parsing of gateway content, nothing sent anywhere.";body.appendChild(pl);
+  }else{
+   var owned=pfPlots.plots.filter(function(p){return !p.pending;});
+   var pend=pfPlots.plots.filter(function(p){return p.pending;});
+   var KK=window.__katKatlas||null;
+   var idxReady=!!(KK&&KK.indexInfo&&KK.indexInfo().ready);
+   if(KK&&KK.scanIndex&&!idxReady){try{KK.scanIndex();}catch(e){}}
+   if(!pfPlots.plots.length){var pn=document.createElement("div");pn.textContent="No KATLAS plots owned by this wallet yet ("+pfPlots.checked+" claim candidate(s) checked). Claim one in the KATLAS tab.";body.appendChild(pn);}
+   if(pfPlots.plots.length){var pgrid=document.createElement("div");pgrid.className="kwd-plot-grid";
+    pfPlots.plots.forEach(function(p){var i=p.insc;
+     var pv=null,canonical=null;
+     if(idxReady&&KK.plotView){try{pv=KK.plotView(p.plot);}catch(e){pv=null;}
+      if(pv)canonical=pv.claimInscriptionId===i.id;}
+     var card=document.createElement("div");
+     card.className="kwd-plot-card"+(p.pending?" pending":canonical===false?" superseded":"");
+     card.setAttribute("data-kw-plot",String(p.plot));
+     var cv=document.createElement("canvas");cv.width=144;cv.height=108;cv.className="kwd-plot-thumb";
+     cv.setAttribute("aria-label","Plot pattern for "+p.x+", "+p.y);card.appendChild(cv);
+     if(KK&&KK.drawThumb){try{KK.drawThumb(cv,pv||{plot:p.plot,x:p.x,y:p.y,status:p.pending?"pending":"claimed",claimInscriptionId:i.id});}catch(e){}}
+     var nm=document.createElement("div");nm.className="kwd-plot-name";
+     nm.textContent="Plot "+p.x.toLocaleString()+", "+p.y.toLocaleString();card.appendChild(nm);
+     var sb=document.createElement("div");sb.className="kwd-plot-sub";
+     sb.textContent="#"+p.plot.toLocaleString()+" · "+p.district.name;card.appendChild(sb);
+     var cl=document.createElement("button");cl.type="button";cl.className="kwd-plot-link";
+     cl.textContent="Claim inscription "+(i.number!==undefined&&i.number!==null?"#"+i.number:"#UNKNOWN");
+     cl.addEventListener("click",function(){openInscDetail(i);});
+     card.appendChild(cl);
+     var st=document.createElement("div");
+     if(p.pending){st.className="kwd-plot-sub pending";st.textContent="PENDING — claim unconfirmed, not owned yet";}
+     else if(canonical===false){st.className="kwd-plot-sub";st.textContent="Superseded claim — the KATLAS index has an earlier confirmed claim for this plot; first confirmed claim wins. This inscription is yours, the plot is not.";}
+     else if(pv&&pv.owner&&pv.owner!==a){st.className="kwd-plot-sub";st.textContent="Index shows a different current owner — portfolio may be stale; tap Refresh.";}
+     else{st.className="kwd-plot-sub gold";st.textContent="Yours"+(idxReady?" · index-confirmed":" · index check pending");}
+     card.appendChild(st);
+     var acts=document.createElement("div");acts.className="kwd-plot-actions";
+     function abtn(label,fn){var b=document.createElement("button");b.type="button";b.className="btn";b.textContent=label;b.addEventListener("click",fn);acts.appendChild(b);return b;}
+     abtn("View on map",function(){kwGotoPlot(p.plot,"");});
+     if(!p.pending&&canonical!==false){
+      abtn("Enter city here",function(){kwGotoPlot(p.plot,"city");});
+      abtn("Build",function(){kwGotoPlot(p.plot,"build");});
+      abtn("Transfer",function(){kwdToast("Transfer Plot "+p.x.toLocaleString()+", "+p.y.toLocaleString()+" — Send in this inscription's detail moves the claim inscription; the plot follows it.");openInscDetail(i);});
+      abtn("List for sale",function(){kwdToast("Opening the Marketplace list form prefilled with this plot's claim inscription — set your price there. Nothing listed yet.");
+       close();location.hash="#inscriptions";
+       setTimeout(function(){var t=document.querySelector('[data-koview="market"]');if(t)t.click();
+        var ai=document.getElementById("kmkt-asset");if(ai)ai.value=String(i.id||"");
+        var ty=document.getElementById("kmkt-type");if(ty)ty.value="inscription";
+        var st2=document.getElementById("kmkt-status");
+        if(st2)st2.textContent="List form prefilled with the claim inscription for Plot "+p.x.toLocaleString()+", "+p.y.toLocaleString()+" ("+String(i.id||"")+"). Set your price and tap List — nothing is listed yet.";
+        var pr=document.getElementById("kmkt-price");if(pr&&pr.focus)pr.focus();},140);});
+     }
+     card.appendChild(acts);
+     pgrid.appendChild(card);});
+    body.appendChild(pgrid);}
+   if(pend.length){var pp=document.createElement("div");pp.textContent=pend.length+" claim(s) still unconfirmed — shown as PENDING above, never as owned.";body.appendChild(pp);}
+   if(pfPlots.unreadable){var pu=document.createElement("div");pu.textContent=pfPlots.unreadable+" candidate inscription(s) could not be read from the gateway — NOT counted as plots or as non-plots.";body.appendChild(pu);}
+  }
  }else if(tab==="domains"){body.__pfSig=null;body.style.whiteSpace="normal";body.textContent="";
   var dhead=document.createElement("div");dhead.textContent="DOMAINS OWNED · testnet, no value";dhead.style.cssText="font-weight:900;margin-bottom:10px";body.appendChild(dhead);
   if(!pfDomains||pfDomains.address!==a||Date.now()-pfDomainsAt>15000){
@@ -4339,6 +4476,7 @@ function renderBtc(){if(d)d.classList.toggle("kat-hide-bal",hideBalD());
  else if(tab==="inscriptions"){body.textContent="UNKNOWN — Ordinals / inscriptions are NOT INDEXED for Bitcoin Testnet in this wallet. Nothing invented. Switch to KAT Testnet for KATORDINALS.";}
  else if(tab==="runes"){body.textContent="UNKNOWN — Runes are NOT INDEXED for Bitcoin Testnet in this wallet. Nothing invented. Switch to KAT Testnet for KAT runes.";}
  else if(tab==="domains"){body.textContent=".kat domains live on KAT Testnet only — switch network to KAT Testnet to see domains.";}
+ else if(tab==="plots"){body.textContent="KATLAS plots live on KAT Testnet only — switch network to KAT Testnet to see plots.";}
  renderHome();renderUtxo();}
 function inscPostage(i){if(!i)return null;
  if(typeof i.outputValue==="number")return i.outputValue;
