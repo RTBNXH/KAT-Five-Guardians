@@ -47,7 +47,7 @@
   var FEE_SAT = 100000000;
   var FEE_RECIPIENT = "tkat1p7tcc4f0hgaxnta4c2lhmp44azwjerzcu9cnmzyxu0cmedwgcv7qqsmnajj";
   var COL = { mine: "#f4c542", claimed: "#e10618",
-    open: "#1e9e4a", locked: "#101014", pending: "#ff7a00" };
+    open: "#2ee66b", locked: "#232c3d", pending: "#ff8c1a" };
   var PALETTE = [
     [1, "Grass", "#4caf50"], [2, "Dirt", "#8a5a2b"],
     [3, "Stone", "#8d8d93"], [4, "Cobble", "#6e6e73"],
@@ -74,89 +74,173 @@
    * "traits":{...}}; first confirmed claim wins the combo;
    * claiming costs inscription size fee + network ONLY. ---- */
   var CHAR_LAYERS = [
-    { key: "body", name: "Body", options: [
-      { id: "male", name: "Male", legLen: 4, torsoLen: 5, torsoW: 6, hipW: 4, shoulderW: 6 },
-      { id: "female", name: "Female", legLen: 4, torsoLen: 5, torsoW: 4, hipW: 6, shoulderW: 4 },
-      { id: "male-tall", name: "Male — Tall", legLen: 5, torsoLen: 6, torsoW: 6, hipW: 4, shoulderW: 6 },
-      { id: "female-tall", name: "Female — Tall", legLen: 5, torsoLen: 6, torsoW: 4, hipW: 6, shoulderW: 4 },
-      { id: "male-broad", name: "Male — Broad", legLen: 4, torsoLen: 5, torsoW: 6, hipW: 6, shoulderW: 8 },
-      { id: "female-broad", name: "Female — Broad", legLen: 4, torsoLen: 5, torsoW: 6, hipW: 8, shoulderW: 6 } ] },
-    { key: "skin", name: "Skin tone", options: [
-      { id: "porcelain", name: "Porcelain", color: "#f6d7b8" },
-      { id: "fair", name: "Fair", color: "#f0c8a0" },
-      { id: "sand", name: "Sand", color: "#e6b98c" },
-      { id: "honey", name: "Honey", color: "#d9a05f" },
-      { id: "tan", name: "Tan", color: "#c98a4b" },
-      { id: "bronze", name: "Bronze", color: "#a96f35" },
-      { id: "amber", name: "Amber", color: "#8a5527" },
-      { id: "umber", name: "Umber", color: "#6e421c" },
-      { id: "deep", name: "Deep", color: "#52300f" },
-      { id: "espresso", name: "Espresso", color: "#38200a" } ] },
-    { key: "hair", name: "Hair style", options: [
-      { id: "bald", name: "Bald" }, { id: "buzz", name: "Buzz Cut" },
-      { id: "fade", name: "Fade" }, { id: "spikes", name: "Spikes" },
-      { id: "mohawk", name: "Mohawk" }, { id: "waves", name: "Waves" },
-      { id: "bun", name: "Top Bun" }, { id: "ponytail", name: "Ponytail" },
-      { id: "braids", name: "Braids" }, { id: "dreads", name: "Dreads" },
-      { id: "long", name: "Long" }, { id: "afro", name: "Afro" } ] },
-    { key: "hairColor", name: "Hair colour", options: [
-      { id: "black", name: "Black", color: "#17171a" },
-      { id: "brown", name: "Brown", color: "#6b4a26" },
-      { id: "blonde", name: "Blonde", color: "#e8cf7a" },
-      { id: "red", name: "Red", color: "#b03a1e" },
-      { id: "orange", name: "Orange", color: "#e06a1b" },
-      { id: "gold", name: "Gold", color: "#f4c542" },
-      { id: "pink", name: "Pink", color: "#ff6bd5" },
-      { id: "purple", name: "Purple", color: "#8a4bd6" },
-      { id: "blue", name: "Blue", color: "#29b6ff" },
-      { id: "green", name: "Green", color: "#2fa84f" },
-      { id: "silver", name: "Silver", color: "#c9c9ce" },
-      { id: "white", name: "White", color: "#f5f5f7" } ] },
-    { key: "face", name: "Face", options: [
-      { id: "determined", name: "Determined", eye: "#17171a", mouth: "#7a2a1a", mouthW: 2, brows: true, blush: false },
-      { id: "chill", name: "Chill", eye: "#17171a", mouth: "#8a5a2b", mouthW: 1, brows: false, blush: false },
-      { id: "fierce", name: "Fierce", eye: "#e10618", mouth: "#9e1220", mouthW: 2, brows: true, blush: false },
-      { id: "happy", name: "Happy", eye: "#17171a", mouth: "#c4552a", mouthW: 2, brows: false, blush: true },
-      { id: "cool", name: "Cool", eye: "#29b6ff", mouth: "#5a3a6b", mouthW: 1, brows: false, blush: false },
-      { id: "royal", name: "Royal", eye: "#27408b", mouth: "#7a2a1a", mouthW: 1, brows: true, blush: false },
-      { id: "sly", name: "Sly", eye: "#2fa84f", mouth: "#2e7d32", mouthW: 1, brows: true, blush: false },
-      { id: "sweet", name: "Sweet", eye: "#52300f", mouth: "#ff6bd5", mouthW: 2, brows: false, blush: true },
-      { id: "stoic", name: "Stoic", eye: "#3a3a40", mouth: "#3a3a40", mouthW: 1, brows: true, blush: false },
-      { id: "star", name: "Star", eye: "#f4c542", mouth: "#c4552a", mouthW: 2, brows: false, blush: true } ] },
-    { key: "outfit", name: "Outfit", options: [
-      { id: "hoodie", name: "Hoodie", primary: "#2e7d32", accent: "#f5f5f7", pants: "#27408b" },
-      { id: "denim", name: "Denim Jacket", primary: "#27408b", accent: "#d8d8dc", pants: "#17171a" },
-      { id: "leather", name: "Leather Jacket", primary: "#241f31", accent: "#8a5a2b", pants: "#17171a" },
-      { id: "armor", name: "Knight Armor", primary: "#8d8d93", accent: "#f4c542", pants: "#6e6e73" },
-      { id: "robe", name: "Sorcerer Robe", primary: "#5b2a86", accent: "#b26bff", pants: "#241f31" },
-      { id: "tee", name: "Classic Tee", primary: "#f5f5f7", accent: "#e10618", pants: "#8a5a2b" },
-      { id: "suit", name: "Midnight Suit", primary: "#141821", accent: "#f4c542", pants: "#141821" },
-      { id: "crimson", name: "Crimson Street", primary: "#9e1220", accent: "#17171a", pants: "#17171a" },
-      { id: "goldset", name: "Gold Set", primary: "#f4c542", accent: "#17171a", pants: "#241f31" },
-      { id: "neon", name: "Neon Suit", primary: "#10131c", accent: "#29b6ff", pants: "#10131c" },
-      { id: "forest", name: "Forest Kit", primary: "#4a6741", accent: "#8a5a2b", pants: "#6b4a26" },
-      { id: "royal", name: "Royal Fit", primary: "#27408b", accent: "#f4c542", pants: "#1a2a52" },
-      { id: "sunset", name: "Sunset Set", primary: "#ff7a00", accent: "#ff6bd5", pants: "#5b2a86" },
-      { id: "shadow", name: "Shadow Ops", primary: "#17171a", accent: "#3a3a40", pants: "#0d0d10" } ] },
-    { key: "accessory", name: "Accessory", options: [
-      { id: "none", name: "None" }, { id: "chain", name: "Gold Chain" },
-      { id: "headphones", name: "Headphones" }, { id: "crown", name: "Crown" },
-      { id: "cap", name: "Cap" }, { id: "shades", name: "Shades" },
-      { id: "mic", name: "Hand Mic" }, { id: "sword", name: "Sword" },
-      { id: "shield", name: "Shield" }, { id: "halo", name: "Halo" },
-      { id: "earrings", name: "Earrings" }, { id: "bandana", name: "Bandana" } ] },
-    { key: "aura", name: "Aura", options: [
-      { id: "none", name: "None", color: null, ring: null },
-      { id: "gold-glow", name: "Gold Glow", color: "#f4c542", ring: "feet" },
-      { id: "neon-red", name: "Neon Red", color: "#ff1e2d", ring: "feet" },
-      { id: "neon-blue", name: "Neon Blue", color: "#29b6ff", ring: "feet" },
-      { id: "neon-green", name: "Neon Green", color: "#39ff6a", ring: "feet" },
-      { id: "neon-pink", name: "Neon Pink", color: "#ff6bd5", ring: "feet" },
-      { id: "purple-haze", name: "Purple Haze", color: "#b26bff", ring: "posts" },
-      { id: "frost", name: "Frost", color: "#bfe9ef", ring: "posts" },
-      { id: "shadow", name: "Shadow", color: "#3a3a40", ring: "posts" },
-      { id: "white-halo", name: "White Halo", color: "#f5f5f7", ring: "top" } ] }
-  ];
+  { key: 'body', name: 'Body', options: [
+    { id: 'male', name: 'Male', legLen: 4, torsoLen: 5, torsoW: 6, hipW: 4, shoulderW: 6 },
+    { id: 'female', name: 'Female', legLen: 4, torsoLen: 5, torsoW: 4, hipW: 6, shoulderW: 4 },
+    { id: 'male-tall', name: 'Male — Tall', legLen: 5, torsoLen: 6, torsoW: 6, hipW: 4, shoulderW: 6 },
+    { id: 'female-tall', name: 'Female — Tall', legLen: 5, torsoLen: 6, torsoW: 4, hipW: 6, shoulderW: 4 },
+    { id: 'male-broad', name: 'Male — Broad', legLen: 4, torsoLen: 5, torsoW: 6, hipW: 6, shoulderW: 8 },
+    { id: 'female-broad', name: 'Female — Broad', legLen: 4, torsoLen: 5, torsoW: 6, hipW: 8, shoulderW: 6 },
+  ] },
+  { key: 'skin', name: 'Skin tone', options: [
+    { id: 'porcelain', name: 'Porcelain', color: '#f6d7b8' },
+    { id: 'fair', name: 'Fair', color: '#f0c8a0' },
+    { id: 'sand', name: 'Sand', color: '#e6b98c' },
+    { id: 'honey', name: 'Honey', color: '#d9a05f' },
+    { id: 'tan', name: 'Tan', color: '#c98a4b' },
+    { id: 'bronze', name: 'Bronze', color: '#a96f35' },
+    { id: 'amber', name: 'Amber', color: '#8a5527' },
+    { id: 'umber', name: 'Umber', color: '#6e421c' },
+    { id: 'deep', name: 'Deep', color: '#52300f' },
+    { id: 'espresso', name: 'Espresso', color: '#38200a' },
+  ] },
+  { key: 'hair', name: 'Hair style', options: [
+    { id: 'bald', name: 'Bald' },
+    { id: 'buzz', name: 'Buzz Cut' },
+    { id: 'fade', name: 'Fade' },
+    { id: 'spikes', name: 'Spikes' },
+    { id: 'mohawk', name: 'Mohawk' },
+    { id: 'waves', name: 'Waves' },
+    { id: 'bun', name: 'Top Bun' },
+    { id: 'ponytail', name: 'Ponytail' },
+    { id: 'braids', name: 'Braids' },
+    { id: 'dreads', name: 'Dreads' },
+    { id: 'long', name: 'Long' },
+    { id: 'afro', name: 'Afro' },
+  ] },
+  { key: 'hairColor', name: 'Hair colour', options: [
+    { id: 'black', name: 'Black', color: '#17171a' },
+    { id: 'brown', name: 'Brown', color: '#6b4a26' },
+    { id: 'blonde', name: 'Blonde', color: '#e8cf7a' },
+    { id: 'red', name: 'Red', color: '#b03a1e' },
+    { id: 'orange', name: 'Orange', color: '#e06a1b' },
+    { id: 'gold', name: 'Gold', color: '#f4c542' },
+    { id: 'pink', name: 'Pink', color: '#ff6bd5' },
+    { id: 'purple', name: 'Purple', color: '#8a4bd6' },
+    { id: 'blue', name: 'Blue', color: '#29b6ff' },
+    { id: 'green', name: 'Green', color: '#2fa84f' },
+    { id: 'silver', name: 'Silver', color: '#c9c9ce' },
+    { id: 'white', name: 'White', color: '#f5f5f7' },
+  ] },
+  { key: 'face', name: 'Face', options: [
+    { id: 'determined', name: 'Determined', eye: '#17171a', mouth: '#7a2a1a', mouthShape: 'flat', mouthW: 2, brows: true, blush: false },
+    { id: 'chill', name: 'Chill', eye: '#17171a', mouth: '#8a5a2b', mouthShape: 'flat', mouthW: 1, brows: false, blush: false },
+    { id: 'fierce', name: 'Fierce', eye: '#e10618', mouth: '#9e1220', mouthShape: 'frown', mouthW: 2, brows: true, blush: false },
+    { id: 'happy', name: 'Happy', eye: '#17171a', mouth: '#c4552a', mouthShape: 'grin', mouthW: 2, teeth: true, brows: false, blush: true },
+    { id: 'cool', name: 'Cool', eye: '#29b6ff', mouth: '#5a3a6b', mouthShape: 'flat', mouthW: 1, brows: false, blush: false },
+    { id: 'royal', name: 'Royal', eye: '#27408b', mouth: '#7a2a1a', mouthShape: 'flat', mouthW: 1, brows: true, blush: false },
+    { id: 'sly', name: 'Sly', eye: '#2fa84f', mouth: '#2e7d32', mouthShape: 'smirk', mouthW: 2, brows: true, blush: false },
+    { id: 'sweet', name: 'Sweet', eye: '#52300f', mouth: '#ff6bd5', mouthShape: 'grin', mouthW: 2, teeth: false, brows: false, blush: true },
+    { id: 'stoic', name: 'Stoic', eye: '#3a3a40', mouth: '#3a3a40', mouthShape: 'flat', mouthW: 1, brows: true, blush: false },
+    { id: 'star', name: 'Star', eye: '#f4c542', mouth: '#c4552a', mouthShape: 'grin', mouthW: 2, teeth: true, brows: false, blush: true },
+  ] },
+  { key: 'outfit', name: 'Outfit', options: [
+    /* Original 14 sets (ids locked — claimed specs use them).
+     * set.head / set.feet = the coordinated "auto" gear. */
+    { id: 'hoodie', name: 'Hoodie', primary: '#2e7d32', accent: '#f5f5f7', pants: '#27408b', set: { head: 'none', feet: 'hightops' } },
+    { id: 'denim', name: 'Denim Jacket', primary: '#27408b', accent: '#d8d8dc', pants: '#17171a', set: { head: 'none', feet: 'work-boots' } },
+    { id: 'leather', name: 'Leather Jacket', primary: '#241f31', accent: '#8a5a2b', pants: '#17171a', set: { head: 'leather-band', feet: 'leather-boots' } },
+    { id: 'armor', name: 'Knight Armor', primary: '#8d8d93', accent: '#f4c542', pants: '#6e6e73', set: { head: 'none', feet: 'eclipse-boots' } },
+    { id: 'robe', name: 'Sorcerer Robe', primary: '#5b2a86', accent: '#b26bff', pants: '#241f31', long: true, set: { head: 'hood-shadow', feet: 'silent-slippers' } },
+    { id: 'tee', name: 'Classic Tee', primary: '#f5f5f7', accent: '#e10618', pants: '#8a5a2b', sleeve: 'short', set: { head: 'snapback', feet: 'hightops' } },
+    { id: 'suit', name: 'Midnight Suit', primary: '#141821', accent: '#f4c542', pants: '#141821', set: { head: 'none', feet: 'chelsea-boots' } },
+    { id: 'crimson', name: 'Crimson Street', primary: '#9e1220', accent: '#17171a', pants: '#17171a', set: { head: 'bandana-rock', feet: 'studded-boots' } },
+    { id: 'goldset', name: 'Gold Set', primary: '#f4c542', accent: '#17171a', pants: '#241f31', set: { head: 'kat-cap-gold', feet: 'gold-runners' } },
+    { id: 'neon', name: 'Neon Suit', primary: '#10131c', accent: '#29b6ff', pants: '#10131c', set: { head: 'sentinel-visor', feet: 'circuit-kicks' } },
+    { id: 'forest', name: 'Forest Kit', primary: '#4a6741', accent: '#8a5a2b', pants: '#6b4a26', set: { head: 'bucket-camo', feet: 'work-boots' } },
+    { id: 'royal', name: 'Royal Fit', primary: '#27408b', accent: '#f4c542', pants: '#1a2a52', set: { head: 'none', feet: 'chelsea-boots' } },
+    { id: 'sunset', name: 'Sunset Set', primary: '#ff7a00', accent: '#ff6bd5', pants: '#5b2a86', set: { head: 'waveform-beanie', feet: 'retro-runners' } },
+    { id: 'shadow', name: 'Shadow Ops', primary: '#17171a', accent: '#3a3a40', pants: '#0d0d10', set: { head: 'eclipse-cowl', feet: 'shadow-wraps' } },
+    /* RTBNXH / BLOCKCHAIN line (original designs). */
+    { id: 'genesis-hoodie', name: 'Genesis Hoodie Set', line: 'RTBNXH', primary: '#141416', accent: '#f4c542', pants: '#1c1c20', emblem: 'medallion', set: { head: 'genesis-hood', feet: 'gold-runners' } },
+    { id: 'rune-jacket', name: 'Rune-Etched Jacket Set', line: 'RTBNXH', primary: '#1a2340', accent: '#f4c542', pants: '#10131c', emblem: 'rune', set: { head: 'none', feet: 'circuit-kicks' } },
+    { id: 'circuit-bomber', name: 'Circuit Bomber Set', line: 'RTBNXH', primary: '#101820', accent: '#29b6ff', pants: '#17171a', emblem: 'wave', set: { head: 'waveform-beanie', feet: 'circuit-kicks' } },
+    { id: 'forge-crew', name: 'FORGE Hammer Tee Set', line: 'RTBNXH', primary: '#232733', accent: '#ff7a00', pants: '#3a2e22', emblem: 'hammer', sleeve: 'short', set: { head: 'none', feet: 'work-boots' } },
+    /* URBAN HIP-HOP line. */
+    { id: 'camo-set', name: 'Camo Field Set', line: 'Urban', primary: '#4a6741', accent: '#8a5a2b', pants: '#55613f', set: { head: 'bucket-camo', feet: 'hightops' } },
+    { id: 'varsity', name: 'Varsity Jacket Set', line: 'Urban', primary: '#9e1220', accent: '#f5f5f7', pants: '#27408b', set: { head: 'snapback', feet: 'retro-runners' } },
+    /* ROCK'N'ROLL line. */
+    { id: 'band-tee', name: 'RTBNXH Band Tee Set', line: 'Rock', primary: '#17171a', accent: '#e10618', pants: '#27408b', detail: 'rips', sleeve: 'short', set: { head: 'bandana-rock', feet: 'studded-boots' } },
+    { id: 'denim-vest', name: 'Denim Vest Set', line: 'Rock', primary: '#3a5a8c', accent: '#d8d8dc', pants: '#17171a', sleeve: 'vest', set: { head: 'leather-band', feet: 'leather-boots' } },
+    /* MYSTERIOUS line. */
+    { id: 'eclipse-coat', name: 'Eclipse Coat Set', line: 'Mysterious', primary: '#241b33', accent: '#8a4bd6', pants: '#17121f', long: true, set: { head: 'eclipse-cowl', feet: 'eclipse-boots' } },
+    { id: 'shadow-robe', name: 'Shadow Robe Set', line: 'Mysterious', primary: '#101014', accent: '#3a3a40', pants: '#0d0d10', long: true, set: { head: 'hood-shadow', feet: 'shadow-wraps' } },
+  ] },
+  { key: 'accessory', name: 'Accessory', options: [
+    { id: 'none', name: 'None' },
+    { id: 'chain', name: 'Gold Chain' },
+    { id: 'headphones', name: 'Headphones' },
+    { id: 'crown', name: 'Crown' },
+    { id: 'cap', name: 'Cap' },
+    { id: 'shades', name: 'Shades' },
+    { id: 'mic', name: 'Hand Mic' },
+    { id: 'sword', name: 'Sword' },
+    { id: 'shield', name: 'Shield' },
+    { id: 'halo', name: 'Halo' },
+    { id: 'earrings', name: 'Earrings' },
+    { id: 'bandana', name: 'Bandana' },
+    /* 2026-12-26 gear expansion (original designs). */
+    { id: 'gold-medallion', name: 'KAT-Gold Medallion' },
+    { id: 'vinyl-charm', name: 'Vinyl Charm' },
+    { id: 'glow-wristband', name: 'Glow Wristband' },
+    { id: 'side-bag', name: 'Side Bag' },
+    { id: 'black-halo', name: 'Black Halo' },
+    { id: 'scroll-case', name: 'Scroll Case' },
+  ] },
+  { key: 'aura', name: 'Aura', options: [
+    { id: 'none', name: 'None', color: null, ring: null },
+    { id: 'gold-glow', name: 'Gold Glow', color: '#f4c542', ring: 'feet' },
+    { id: 'neon-red', name: 'Neon Red', color: '#ff1e2d', ring: 'feet' },
+    { id: 'neon-blue', name: 'Neon Blue', color: '#29b6ff', ring: 'feet' },
+    { id: 'neon-green', name: 'Neon Green', color: '#39ff6a', ring: 'feet' },
+    { id: 'neon-pink', name: 'Neon Pink', color: '#ff6bd5', ring: 'feet' },
+    { id: 'purple-haze', name: 'Purple Haze', color: '#b26bff', ring: 'posts' },
+    { id: 'frost', name: 'Frost', color: '#bfe9ef', ring: 'posts' },
+    { id: 'shadow', name: 'Shadow', color: '#3a3a40', ring: 'posts' },
+    { id: 'white-halo', name: 'White Halo', color: '#f5f5f7', ring: 'top' },
+  ] },
+  { key: 'headwear', name: 'Headwear', options: [
+    { id: 'auto', name: 'Auto — outfit set match' },
+    { id: 'none', name: 'None' },
+    /* RTBNXH / BLOCKCHAIN */
+    { id: 'kat-cap-gold', name: 'KAT-Gold Cap', line: 'RTBNXH', kind: 'cap', main: '#f4c542', trim: '#17171a' },
+    { id: 'genesis-hood', name: 'Genesis Hood', line: 'RTBNXH', kind: 'hood', main: '#141416', trim: '#f4c542' },
+    { id: 'sentinel-visor', name: 'SENTINEL Visor', line: 'RTBNXH', kind: 'visor', main: '#141821', trim: '#f4c542' },
+    { id: 'waveform-beanie', name: 'Waveform Beanie', line: 'RTBNXH', kind: 'beanie', main: '#232733', trim: '#29b6ff' },
+    /* URBAN HIP-HOP */
+    { id: 'snapback', name: 'Crimson Snapback', line: 'Urban', kind: 'cap', main: '#9e1220', trim: '#17171a' },
+    { id: 'beanie-grey', name: 'Grey Beanie', line: 'Urban', kind: 'beanie', main: '#4a4a52', trim: '#d8d8dc' },
+    { id: 'bucket-camo', name: 'Camo Bucket Hat', line: 'Urban', kind: 'bucket', main: '#4a6741', trim: '#8a5a2b' },
+    { id: 'fitted-royal', name: 'Royal Fitted Cap', line: 'Urban', kind: 'cap', main: '#27408b', trim: '#f4c542' },
+    /* ROCK'N'ROLL */
+    { id: 'leather-band', name: 'Leather Headband', line: 'Rock', kind: 'band', main: '#241f31', trim: '#8a5a2b' },
+    { id: 'bandana-rock', name: 'Rock Bandana', line: 'Rock', kind: 'bandana', main: '#17171a', trim: '#e10618' },
+    /* MYSTERIOUS */
+    { id: 'hood-shadow', name: 'Shadow Hood', line: 'Mysterious', kind: 'hood', main: '#101014', trim: '#3a3a40' },
+    { id: 'eclipse-cowl', name: 'Eclipse Cowl', line: 'Mysterious', kind: 'hood', main: '#241b33', trim: '#8a4bd6' },
+    { id: 'void-mask', name: 'Void Mask', line: 'Mysterious', kind: 'mask', main: '#101014', trim: '#8a4bd6' },
+  ] },
+  { key: 'footwear', name: 'Footwear', options: [
+    { id: 'auto', name: 'Auto — outfit set match' },
+    { id: 'barefoot', name: 'Barefoot' },
+    /* RTBNXH / BLOCKCHAIN */
+    { id: 'gold-runners', name: 'Gold Runners', line: 'RTBNXH', main: '#f4c542', sole: '#f5f5f7', accent: '#17171a' },
+    { id: 'circuit-kicks', name: 'Circuit Kicks', line: 'RTBNXH', main: '#101820', sole: '#29b6ff', accent: '#29b6ff' },
+    { id: 'genesis-boots', name: 'Genesis Boots', line: 'RTBNXH', main: '#141416', sole: '#3a3a40', accent: '#f4c542' },
+    /* URBAN HIP-HOP */
+    { id: 'hightops', name: 'High-Top Sneakers', line: 'Urban', main: '#f5f5f7', sole: '#e10618', accent: '#17171a' },
+    { id: 'retro-runners', name: 'Retro Runners', line: 'Urban', main: '#e8cf7a', sole: '#f5f5f7', accent: '#9e1220' },
+    { id: 'work-boots', name: 'Work Boots', line: 'Urban', main: '#8a5a2b', sole: '#3a2a16', accent: '#d8d8dc' },
+    /* ROCK'N'ROLL */
+    { id: 'leather-boots', name: 'Leather Boots', line: 'Rock', main: '#241f31', sole: '#17171a', accent: '#8a5a2b' },
+    { id: 'studded-boots', name: 'Studded Boots', line: 'Rock', main: '#17171a', sole: '#101014', accent: '#d8d8dc' },
+    { id: 'chelsea-boots', name: 'Chelsea Boots', line: 'Rock', main: '#3a3a40', sole: '#17171a', accent: '#6e6e73' },
+    /* MYSTERIOUS */
+    { id: 'shadow-wraps', name: 'Shadow Wraps', line: 'Mysterious', main: '#101014', sole: '#0d0d10', accent: '#3a3a40' },
+    { id: 'eclipse-boots', name: 'Eclipse Boots', line: 'Mysterious', main: '#241b33', sole: '#17121f', accent: '#8a4bd6' },
+    { id: 'silent-slippers', name: 'Silent Slippers', line: 'Mysterious', main: '#5b2a86', sole: '#241f31', accent: '#b26bff' },
+  ] },
+];
   var CHAR_COMBINATIONS = CHAR_LAYERS.reduce(function (p, l) {
     return p * l.options.length;
   }, 1);
@@ -175,16 +259,27 @@
     return null;
   }
   function validateCharTraits(traits) {
-    if (!traits || typeof traits !== "object" || Array.isArray(traits)) return null;
-    if (Object.keys(traits).length !== CHAR_LAYERS.length) return null;
-    var spec = {};
-    for (var i = 0; i < CHAR_LAYERS.length; i++) {
-      var layer = CHAR_LAYERS[i];
-      if (!charOpt(layer.key, traits[layer.key])) return null;
-      spec[layer.key] = traits[layer.key];
-    }
-    return spec;
+  if (!traits || typeof traits !== 'object' || Array.isArray(traits)) {
+    return null;
   }
+  for (var k of Object.keys(traits)) {
+    if (!charLayer(k)) return null;
+  }
+  var spec = {};
+  for (var layer of CHAR_LAYERS) {
+    var v = traits[layer.key];
+    if (v === undefined) {
+      if (CHAR_OPTIONAL[layer.key]) continue;
+      return null;
+    }
+    if (!charOpt(layer.key, v)) return null;
+    if (CHAR_OPTIONAL[layer.key] && v === 'auto') {
+      continue;
+    }
+    spec[layer.key] = v;
+  }
+  return spec;
+}
   function charSpecKey(spec) {
     var s = validateCharTraits(spec);
     return s ? JSON.stringify(s) : null;
@@ -192,248 +287,472 @@
   function charSummary(spec) {
     var s = validateCharTraits(spec);
     if (!s) return null;
-    return CHAR_LAYERS.map(function (layer) {
+    return CHAR_LAYERS.filter(function (layer) {
+      return s[layer.key] !== undefined;
+    }).map(function (layer) {
       return charOpt(layer.key, s[layer.key]).name;
     }).join(" · ");
+  }
+  var CHAR_OPTIONAL = { headwear: 1, footwear: 1 };
+  var CHAR_DEFAULT_NAME = "KATLAS Citizen";
+  var CHAR_NAME_MAX = 24;
+  function charShade(hex, f) {
+    var n = parseInt(String(hex).slice(1), 16);
+    var c = (v) => Math.max(0, Math.min(255, Math.round(v * f)));
+    var r = c((n >> 16) & 255), g = c((n >> 8) & 255), b = c(n & 255);
+    return '#' + ((r << 16) | (g << 8) | b).toString(16).padStart(6, '0');
+  }
+  function charGear(spec) {
+    var s = validateCharTraits(spec);
+    if (!s) return null;
+    var outfit = charOpt('outfit', s.outfit);
+    var headId = s.headwear !== undefined ? s.headwear
+      : (outfit.set ? outfit.set.head : 'none');
+    var feetId = s.footwear !== undefined ? s.footwear
+      : (outfit.set ? outfit.set.feet : 'barefoot');
+    return { head: charOpt('headwear', headId),
+      feet: charOpt('footwear', feetId), outfit };
+  }
+  function validateCharName(name) {
+    if (typeof name !== "string") return null;
+    var t = name.trim();
+    if (t.length < 1 || t.length > CHAR_NAME_MAX) return null;
+    if (/[\u0000-\u001f\u007f]/.test(t)) return null;
+    return t;
+  }
+  function charDisplayName(name) {
+    return validateCharName(name) || CHAR_DEFAULT_NAME;
   }
   /* Deterministic voxel model — mirror of
    * buildCharacterModel in src/katlas-characters.js.
    * Returns [[x, y, z, "#rrggbb"], ...] sorted (y, z, x). */
   function charModel(spec) {
-    var s = validateCharTraits(spec);
-    if (!s) return null;
-    var body = charOpt("body", s.body);
-    var skin = charOpt("skin", s.skin).color;
-    var hc = charOpt("hairColor", s.hairColor).color;
-    var face = charOpt("face", s.face);
-    var outfit = charOpt("outfit", s.outfit);
-    var aura = charOpt("aura", s.aura);
-    var B = {};
-    function put(x, y, z, c) {
-      if (x < 0 || x > 7 || z < 0 || z > 3 || y < 0 || y > 26) return;
-      B[x + "," + y + "," + z] = [x, y, z, c];
-    }
-    var legLen = body.legLen, torsoLen = body.torsoLen;
-    var hipY = legLen;
-    var torsoY0 = legLen + 1, torsoY1 = legLen + torsoLen;
-    var neckY = torsoY1 + 1;
-    var headY0 = neckY + 1, headY1 = headY0 + 3;
-    var capY = headY1, topY = headY1 + 1;
-    var tx0 = 4 - body.torsoW / 2, tx1 = 4 + body.torsoW / 2 - 1;
-    var hx0 = 4 - body.hipW / 2, hx1 = 4 + body.hipW / 2 - 1;
-    var sx0 = 4 - body.shoulderW / 2, sx1 = 4 + body.shoulderW / 2 - 1;
-    var x, y, z;
-    for (y = 0; y < legLen; y++) {
-      for (x = 2; x <= 5; x++) {
-        for (z = 0; z <= 1; z++) put(x, y, z, y === 0 ? "#17171a" : outfit.pants);
+  var s = validateCharTraits(spec);
+  if (!s) return null;
+  var body = charOpt('body', s.body);
+  var skin = charOpt('skin', s.skin).color;
+  var hairStyle = s.hair;
+  var hc = charOpt('hairColor', s.hairColor).color;
+  var face = charOpt('face', s.face);
+  var outfit = charOpt('outfit', s.outfit);
+  var acc = s.accessory;
+  var aura = charOpt('aura', s.aura);
+  var gear = charGear(s);
+  var head = gear.head, feet = gear.feet;
+  var B = new Map();
+  var put = (x, y, z, c) => {
+    if (x < 0 || x > 7 || z < 0 || z > 3 || y < 0 || y > 26) return;
+    B[x + "," + y + "," + z] = [x, y, z, c];
+  };
+  var legLen = body.legLen, torsoLen = body.torsoLen;
+  var hipY = legLen;
+  var torsoY0 = legLen + 1, torsoY1 = legLen + torsoLen;
+  var neckY = torsoY1 + 1;
+  var headY0 = neckY + 1, headY1 = headY0 + 4;
+  var capY = headY1 + 1, topY = capY + 1;
+  var tx0 = 4 - body.torsoW / 2, tx1 = 4 + body.torsoW / 2 - 1;
+  var hx0 = 4 - body.hipW / 2, hx1 = 4 + body.hipW / 2 - 1;
+  var sx0 = 4 - body.shoulderW / 2, sx1 = 4 + body.shoulderW / 2 - 1;
+  var x, y, z;
+  /* feet + legs: footwear rows (sole + toe cap forward at
+   * z=3), then segmented pants with a darker knee seam; long
+   * outfits drape a skirt over the top two leg rows. */
+  var bare = !feet || feet.id === 'barefoot';
+  var shoe = bare ? skin : feet.main;
+  var sole = bare ? charShade(skin, 0.8) : feet.sole;
+  for (x = 2; x <= 5; x++) {
+    for (z = 0; z <= 2; z++) put(x, 0, z, z === 0 ? charShade(shoe, 0.7) : sole);
+    put(x, 0, 3, shoe); /* toe cap */
+    for (z = 0; z <= 2; z++) put(x, 1, z, shoe);
+    if (!bare && feet.accent) put(x, 1, 2, feet.accent);
+  }
+  var kneeY = legLen - 2;
+  for (y = 2; y < legLen; y++) {
+    for (x = 2; x <= 5; x++) {
+      for (z = 0; z <= 2; z++) {
+        put(x, y, z, y === kneeY ? charShade(outfit.pants, 0.72) : outfit.pants);
       }
     }
-    for (x = hx0; x <= hx1; x++) {
-      for (z = 0; z <= 2; z++) put(x, hipY, z, outfit.primary);
+    if (outfit.detail === 'rips' && y === kneeY) {
+      put(2, y, 2, skin); put(5, y, 2, skin); /* ripped-jean skin flashes */
     }
-    for (y = torsoY0; y <= torsoY1; y++) {
+  }
+  if (outfit.long) {
+    for (y = legLen - 2; y < legLen; y++) {
       for (x = tx0; x <= tx1; x++) {
-        for (z = 0; z <= 2; z++) put(x, y, z, outfit.primary);
-      }
-      put(3, y, 2, outfit.accent);
-      put(4, y, 2, outfit.accent);
-    }
-    if (body.shoulderW > body.torsoW) {
-      for (x = sx0; x <= sx1; x++) {
-        for (z = 0; z <= 2; z++) put(x, torsoY1, z, outfit.primary);
-      }
-      put(3, torsoY1, 2, outfit.accent);
-      put(4, torsoY1, 2, outfit.accent);
-    }
-    var ax0 = Math.max(0, tx0 - 1), ax1 = Math.min(7, tx1 + 1);
-    for (y = hipY; y <= torsoY1; y++) {
-      for (z = 0; z <= 1; z++) {
-        var ac = y > hipY + 1 ? outfit.primary : skin;
-        put(ax0, y, z, ac);
-        put(ax1, y, z, ac);
+        for (z = 0; z <= 2; z++) put(x, y, z, charShade(outfit.primary, 0.9));
       }
     }
-    for (x = 3; x <= 4; x++) {
-      for (z = 0; z <= 1; z++) put(x, neckY, z, skin);
+  }
+  /* hips + belt row */
+  for (x = hx0; x <= hx1; x++) {
+    for (z = 0; z <= 2; z++) put(x, hipY, z, charShade(outfit.primary, 0.92));
+  }
+  /* torso: tapered widths, belt at the bottom row, PROUD
+   * front relief layer at z=3 with the outfit emblem. */
+  for (y = torsoY0; y <= torsoY1; y++) {
+    var w = y === torsoY0 ? body.hipW
+      : (y === torsoY1 && body.shoulderW > body.torsoW)
+        ? body.shoulderW : body.torsoW;
+    var wx0 = 4 - w / 2, wx1 = 4 + w / 2 - 1;
+    for (x = wx0; x <= wx1; x++) {
+      for (z = 0; z <= 2; z++) {
+        put(x, y, z, y === torsoY0 ? charShade(outfit.primary, 0.55)
+          : outfit.primary);
+      }
     }
-    for (y = headY0; y <= headY1; y++) {
+    if (y === torsoY0) { put(3, y, 2, outfit.accent); put(4, y, 2, outfit.accent); }
+    if (y > torsoY0) {
+      for (x = wx0; x <= wx1; x++) put(x, y, 3, outfit.primary);
+    }
+  }
+  /* chest emblem on the relief layer (top two torso rows) */
+  var emb = outfit.emblem || null;
+  if (emb === 'medallion') {
+    put(3, torsoY1, 3, '#f4c542'); put(4, torsoY1, 3, '#f4c542');
+    put(3, torsoY1 - 1, 3, '#f4c542'); put(4, torsoY1 - 1, 3, '#f4c542');
+  } else if (emb === 'rune') {
+    for (y = torsoY0 + 1; y <= torsoY1; y++) put(3, y, 3, outfit.accent);
+    put(4, torsoY1, 3, outfit.accent); put(4, torsoY0 + 1, 3, outfit.accent);
+  } else if (emb === 'wave') {
+    put(2, torsoY1 - 1, 3, outfit.accent); put(3, torsoY1, 3, outfit.accent);
+    put(4, torsoY1 - 1, 3, outfit.accent); put(5, torsoY1, 3, outfit.accent);
+  } else if (emb === 'hammer') {
+    put(3, torsoY1, 3, outfit.accent); put(4, torsoY1, 3, outfit.accent);
+    put(3, torsoY1 - 1, 3, outfit.accent);
+    put(4, torsoY1 - 2, 3, outfit.accent);
+  } else {
+    put(3, torsoY1, 3, outfit.accent); put(4, torsoY1, 3, outfit.accent);
+    put(3, torsoY1 - 1, 3, outfit.accent); put(4, torsoY1 - 1, 3, outfit.accent);
+  }
+  /* arms: shoulder pad, sleeve rows, elbow seam, forearm by
+   * sleeve style, skin hand at the bottom. */
+  var ax0 = Math.max(0, tx0 - 1), ax1 = Math.min(7, tx1 + 1);
+  for (y = hipY; y <= torsoY1; y++) {
+    for (z = 0; z <= 1; z++) {
+      var c;
+      if (y === hipY) c = skin; /* hand */
+      else if (y >= torsoY1 - 1) c = outfit.primary; /* sleeve cap */
+      else if (y === torsoY1 - 2) c = charShade(outfit.primary, 0.7); /* elbow seam */
+      else if (outfit.sleeve === 'short' || outfit.sleeve === 'vest') c = skin;
+      else c = outfit.primary;
+      put(ax0, y, z, c);
+      put(ax1, y, z, c);
+    }
+  }
+  /* neck + head: jaw row narrower, full rows above, ears,
+   * nose proud at z=3. */
+  for (x = 3; x <= 4; x++) {
+    for (z = 0; z <= 2; z++) put(x, neckY, z, skin);
+  }
+  for (x = 2; x <= 5; x++) {
+    for (z = 0; z <= 2; z++) put(x, headY0, z, charShade(skin, 0.94));
+  }
+  for (y = headY0 + 1; y <= headY1; y++) {
+    for (x = 1; x <= 6; x++) {
+      for (z = 0; z <= 2; z++) put(x, y, z, skin);
+    }
+  }
+  put(0, headY0 + 2, 1, charShade(skin, 0.9));
+  put(7, headY0 + 2, 1, charShade(skin, 0.9));
+  put(3, headY0 + 1, 3, charShade(skin, 0.88));
+  put(4, headY0 + 1, 3, charShade(skin, 0.88));
+  /* face on the front relief plane (z=3): eyes row
+   * headY0+3, brow row headY0+4, mouth at headY0+1. */
+  put(2, headY0 + 3, 3, face.eye);
+  put(5, headY0 + 3, 3, face.eye);
+  put(2, headY0 + 3, 2, face.eye);
+  put(5, headY0 + 3, 2, face.eye);
+  if (face.brows) {
+    put(1, headY0 + 4, 3, hc); put(2, headY0 + 4, 3, hc);
+    put(5, headY0 + 4, 3, hc); put(6, headY0 + 4, 3, hc);
+  }
+  var my = headY0 + 1;
+  if (face.mouthShape === 'grin') {
+    put(2, my, 3, face.mouth);
+    put(5, my, 3, face.mouth);
+    if (face.teeth) { put(3, my, 3, '#f5f5f7'); put(4, my, 3, '#f5f5f7'); }
+    else { put(3, my, 3, face.mouth); put(4, my, 3, face.mouth); }
+  } else if (face.mouthShape === 'frown') {
+    put(3, my, 3, face.mouth); put(4, my, 3, face.mouth);
+    put(2, headY0, 3, face.mouth); put(5, headY0, 3, face.mouth);
+  } else if (face.mouthShape === 'smirk') {
+    put(4, my, 3, face.mouth); put(5, my, 3, face.mouth);
+    put(5, my + 1, 3, face.mouth);
+  } else if (face.mouthW === 2) {
+    put(3, my, 3, face.mouth); put(4, my, 3, face.mouth);
+  } else {
+    put(3, my, 3, face.mouth);
+  }
+  if (face.blush) {
+    put(1, headY0 + 1, 3, '#ff8fa3');
+    put(6, headY0 + 1, 3, '#ff8fa3');
+  }
+  /* hair: cap + volume, with a darker under-layer at the
+   * hairline (sides/back of the top head row). */
+  var under = charShade(hc, 0.62);
+  var hairline = () => {
+    for (x = 2; x <= 5; x++) put(x, headY1, 0, under);
+    put(1, headY1, 0, under); put(1, headY1, 1, under); put(1, headY1, 2, under);
+    put(6, headY1, 0, under); put(6, headY1, 1, under); put(6, headY1, 2, under);
+  };
+  var capFull = () => {
+    for (x = 1; x <= 6; x++) {
+      for (z = 0; z <= 2; z++) put(x, capY, z, hc);
+    }
+  };
+  switch (hairStyle) {
+    case 'bald': break;
+    case 'buzz': hairline(); capFull(); break;
+    case 'fade':
+      hairline(); capFull();
+      put(1, headY1, 0, hc); put(1, headY1, 1, hc); put(1, headY1, 2, hc);
+      put(6, headY1, 0, hc); put(6, headY1, 1, hc); put(6, headY1, 2, hc);
+      break;
+    case 'spikes':
+      hairline(); capFull();
+      put(1, topY, 1, hc); put(3, topY, 0, hc); put(5, topY, 2, hc);
+      put(6, topY, 1, hc); put(3, topY + 1, 1, hc);
+      break;
+    case 'mohawk':
+      for (x = 3; x <= 4; x++) {
+        for (z = 0; z <= 2; z++) { put(x, capY, z, hc); put(x, topY, z, hc); }
+      }
+      put(3, topY + 1, 1, hc); put(4, topY + 1, 1, hc);
+      break;
+    case 'waves':
+      hairline(); capFull();
+      for (x = 1; x <= 6; x++) put(x, headY1, 2, hc);
+      break;
+    case 'bun':
+      hairline(); capFull();
+      put(3, topY, 0, hc); put(4, topY, 0, hc);
+      put(3, topY, 1, hc); put(4, topY, 1, hc);
+      break;
+    case 'ponytail':
+      hairline(); capFull();
+      for (y = headY0; y <= headY1; y++) put(3, y, 0, hc);
+      break;
+    case 'braids':
+      hairline(); capFull();
+      for (y = headY0; y <= headY1; y++) {
+        put(1, y, 2, hc); put(6, y, 2, hc);
+      }
+      break;
+    case 'dreads':
+      hairline(); capFull();
+      for (y = headY0 + 1; y <= headY1; y++) {
+        for (z = 0; z <= 2; z++) { put(1, y, z, hc); put(6, y, z, hc); }
+      }
+      for (y = headY0 + 2; y <= headY1; y++) {
+        for (x = 2; x <= 5; x++) put(x, y, 0, hc);
+      }
+      break;
+    case 'long':
+      hairline(); capFull();
+      for (y = headY0; y <= headY1; y++) {
+        for (x = 1; x <= 6; x++) put(x, y, 0, hc);
+        put(1, y, 1, hc); put(6, y, 1, hc);
+      }
+      for (y = torsoY0; y <= torsoY1; y++) {
+        for (x = 2; x <= 5; x++) put(x, y, 0, hc);
+      }
+      break;
+    case 'afro':
+      hairline(); capFull();
+      for (x = 0; x <= 7; x++) {
+        for (z = 0; z <= 2; z++) put(x, topY, z, hc);
+      }
       for (x = 1; x <= 6; x++) {
-        for (z = 0; z <= 2; z++) put(x, y, z, skin);
+        for (z = 0; z <= 2; z++) put(x, topY + 1, z, hc);
       }
-    }
-    put(2, headY0 + 2, 2, face.eye);
-    put(5, headY0 + 2, 2, face.eye);
-    if (face.brows) {
-      put(2, headY0 + 3, 2, hc);
-      put(5, headY0 + 3, 2, hc);
-    }
-    if (face.mouthW === 2) {
-      put(3, headY0 + 1, 2, face.mouth);
-      put(4, headY0 + 1, 2, face.mouth);
-    } else {
-      put(3, headY0 + 1, 2, face.mouth);
-    }
-    if (face.blush) {
-      put(1, headY0 + 1, 2, "#ff8fa3");
-      put(6, headY0 + 1, 2, "#ff8fa3");
-    }
-    function capFull() {
-      for (var cx = 1; cx <= 6; cx++) {
-        for (var cz = 0; cz <= 2; cz++) put(cx, capY, cz, hc);
+      for (z = 0; z <= 2; z++) { put(0, headY1, z, hc); put(7, headY1, z, hc); }
+      break;
+    default: break;
+  }
+  /* headwear (resolved piece; drawn over hair) */
+  if (head && head.id !== 'none' && head.id !== 'auto') {
+    var hm = head.main, ht = head.trim;
+    if (head.kind === 'cap') {
+      for (x = 1; x <= 6; x++) {
+        for (z = 0; z <= 2; z++) put(x, capY, z, hm);
+        put(x, headY1, 3, charShade(hm, 0.8)); /* brim */
       }
-    }
-    switch (s.hair) {
-      case "bald": break;
-      case "buzz": capFull(); break;
-      case "fade":
-        capFull();
-        put(1, headY1, 0, hc); put(1, headY1, 1, hc); put(1, headY1, 2, hc);
-        put(6, headY1, 0, hc); put(6, headY1, 1, hc); put(6, headY1, 2, hc);
-        break;
-      case "spikes":
-        capFull();
-        put(1, topY, 1, hc); put(3, topY, 0, hc); put(5, topY, 2, hc);
-        put(6, topY, 1, hc); put(3, topY + 1, 1, hc);
-        break;
-      case "mohawk":
-        for (x = 3; x <= 4; x++) {
-          for (z = 0; z <= 2; z++) { put(x, capY, z, hc); put(x, topY, z, hc); }
-        }
-        put(3, topY + 1, 1, hc); put(4, topY + 1, 1, hc);
-        break;
-      case "waves":
-        capFull();
-        for (x = 1; x <= 6; x++) put(x, headY1, 2, hc);
-        break;
-      case "bun":
-        capFull();
-        put(3, topY, 0, hc); put(4, topY, 0, hc);
-        put(3, topY, 1, hc); put(4, topY, 1, hc);
-        break;
-      case "ponytail":
-        capFull();
-        for (y = headY0; y <= headY1; y++) put(3, y, 0, hc);
-        break;
-      case "braids":
-        capFull();
-        for (y = headY0; y <= headY1; y++) {
-          put(1, y, 2, hc); put(6, y, 2, hc);
-        }
-        break;
-      case "dreads":
-        capFull();
-        for (y = headY0 + 1; y <= headY1; y++) {
-          for (z = 0; z <= 2; z++) { put(1, y, z, hc); put(6, y, z, hc); }
-        }
-        for (y = headY0 + 2; y <= headY1; y++) {
-          for (x = 2; x <= 5; x++) put(x, y, 0, hc);
-        }
-        break;
-      case "long":
-        capFull();
-        for (y = headY0; y <= headY1; y++) {
-          for (x = 1; x <= 6; x++) put(x, y, 0, hc);
-          put(1, y, 1, hc); put(6, y, 1, hc);
-        }
-        for (y = torsoY0; y <= torsoY1; y++) {
-          for (x = 2; x <= 5; x++) put(x, y, 0, hc);
-        }
-        break;
-      case "afro":
-        capFull();
-        for (x = 0; x <= 7; x++) {
-          for (z = 0; z <= 2; z++) put(x, topY, z, hc);
-        }
-        for (x = 1; x <= 6; x++) {
-          for (z = 0; z <= 2; z++) put(x, topY + 1, z, hc);
-        }
-        for (z = 0; z <= 2; z++) { put(0, headY1, z, hc); put(7, headY1, z, hc); }
-        break;
-      default: break;
-    }
-    switch (s.accessory) {
-      case "none": break;
-      case "chain":
-        put(tx0, torsoY1, 2, "#f4c542"); put(tx1, torsoY1, 2, "#f4c542");
-        put(3, torsoY1 - 1, 2, "#f4c542"); put(4, torsoY1 - 1, 2, "#f4c542");
-        break;
-      case "headphones":
-        put(0, headY0 + 1, 1, "#e10618"); put(0, headY0 + 2, 1, "#e10618");
-        put(7, headY0 + 1, 1, "#e10618"); put(7, headY0 + 2, 1, "#e10618");
-        for (x = 1; x <= 6; x++) put(x, topY, 1, "#232733");
-        break;
-      case "crown":
-        for (x = 1; x <= 6; x++) { put(x, topY, 0, "#f4c542"); put(x, topY, 2, "#f4c542"); }
-        put(1, topY, 1, "#f4c542"); put(6, topY, 1, "#f4c542");
-        put(1, topY + 1, 0, "#f4c542"); put(6, topY + 1, 0, "#f4c542");
-        put(1, topY + 1, 2, "#f4c542"); put(6, topY + 1, 2, "#f4c542");
-        break;
-      case "cap":
-        for (x = 1; x <= 6; x++) {
-          for (z = 0; z <= 2; z++) put(x, capY, z, "#e10618");
-          put(x, headY1, 2, "#e10618");
-        }
-        break;
-      case "shades":
-        for (x = 1; x <= 6; x++) put(x, headY0 + 2, 2, "#101014");
-        break;
-      case "mic":
-        put(ax1, hipY + 1, 2, "#17171a");
-        put(ax1, hipY + 2, 2, "#d8d8dc");
-        break;
-      case "sword":
-        put(ax1, hipY + 1, 2, "#f4c542");
-        put(ax1, hipY + 2, 2, "#d8d8dc");
-        put(ax1, hipY + 3, 2, "#d8d8dc");
-        put(ax1, hipY + 4, 2, "#d8d8dc");
-        put(ax1, hipY + 5, 2, "#d8d8dc");
-        break;
-      case "shield":
-        for (y = torsoY0; y <= torsoY1 - 1; y++) put(ax0, y, 2, "#8d8d93");
-        put(ax0, torsoY0 + 1, 2, outfit.accent);
-        break;
-      case "halo":
-        for (x = 2; x <= 5; x++) { put(x, topY + 1, 0, "#ffd94a"); put(x, topY + 1, 2, "#ffd94a"); }
-        put(2, topY + 1, 1, "#ffd94a"); put(5, topY + 1, 1, "#ffd94a");
-        break;
-      case "earrings":
-        put(1, headY0 + 1, 2, "#f4c542");
-        put(6, headY0 + 1, 2, "#f4c542");
-        break;
-      case "bandana":
-        for (x = 1; x <= 6; x++) {
-          put(x, headY1, 2, "#27408b");
-          put(x, headY1, 0, "#27408b");
-        }
-        put(1, headY1, 1, "#27408b"); put(6, headY1, 1, "#27408b");
-        break;
-      default: break;
-    }
-    if (aura && aura.color) {
-      if (aura.ring === "feet" || aura.ring === "posts") {
-        for (x = 0; x <= 7; x++) {
-          for (z = 0; z <= 2; z++) {
-            if (x === 0 || x === 7 || z === 2) put(x, 0, z, aura.color);
-          }
-        }
-        if (aura.ring === "posts") {
-          for (y = 1; y <= 2; y++) {
-            put(0, y, 0, aura.color); put(7, y, 0, aura.color);
-            put(0, y, 2, aura.color); put(7, y, 2, aura.color);
-          }
-        }
-      } else if (aura.ring === "top") {
-        for (x = 2; x <= 5; x++) {
-          put(x, topY + 1, 0, aura.color); put(x, topY + 1, 2, aura.color);
-        }
-        put(2, topY + 1, 1, aura.color); put(5, topY + 1, 1, aura.color);
+      put(3, topY, 1, ht); put(4, topY, 1, ht);
+    } else if (head.kind === 'beanie') {
+      for (x = 1; x <= 6; x++) {
+        for (z = 0; z <= 2; z++) { put(x, capY, z, hm); put(x, headY1, z, hm); }
+        put(x, headY1, 3, ht);
       }
+    } else if (head.kind === 'bucket') {
+      for (x = 0; x <= 7; x++) {
+        for (z = 0; z <= 2; z++) put(x, capY, z, hm);
+        put(x, headY1, 3, charShade(hm, 0.85));
+      }
+      put(0, headY1, 1, charShade(hm, 0.85)); put(7, headY1, 1, charShade(hm, 0.85));
+      put(0, headY1, 2, charShade(hm, 0.85)); put(7, headY1, 2, charShade(hm, 0.85));
+    } else if (head.kind === 'band' || head.kind === 'bandana') {
+      for (x = 1; x <= 6; x++) { put(x, headY1, 2, hm); put(x, headY1, 0, hm); }
+      put(1, headY1, 1, hm); put(6, headY1, 1, hm);
+      if (head.kind === 'bandana') {
+        put(6, headY0 + 3, 0, charShade(hm, 0.8));
+        put(6, headY0 + 2, 0, charShade(hm, 0.8));
+        put(3, headY1, 2, ht); put(4, headY1, 2, ht);
+      }
+    } else if (head.kind === 'hood') {
+      for (y = headY0 + 2; y <= capY; y++) {
+        for (x = 0; x <= 7; x++) put(x, y, 0, hm);
+        put(0, y, 1, hm); put(7, y, 1, hm);
+        put(0, y, 2, hm); put(7, y, 2, hm);
+      }
+      for (x = 0; x <= 7; x++) {
+        for (z = 0; z <= 2; z++) put(x, capY, z, hm);
+      }
+      for (x = 1; x <= 6; x++) put(x, capY, 2, ht);
+      for (x = 2; x <= 5; x++) {
+        for (z = 0; z <= 2; z++) put(x, neckY, z, charShade(hm, 0.9));
+      }
+    } else if (head.kind === 'visor') {
+      for (x = 1; x <= 6; x++) {
+        for (z = 0; z <= 2; z++) put(x, headY1, z, hm);
+        put(x, headY0 + 3, 3, ht); /* gold lens over the eyes */
+      }
+      put(1, headY0 + 3, 2, hm); put(6, headY0 + 3, 2, hm);
+    } else if (head.kind === 'mask') {
+      for (y = headY0; y <= headY0 + 2; y++) {
+        for (x = 1; x <= 6; x++) put(x, y, 3, hm);
+      }
+      put(3, headY0 + 1, 3, ht); put(4, headY0 + 1, 3, ht);
+      put(1, headY0 + 1, 1, hm); put(6, headY0 + 1, 1, hm);
     }
-    return Object.keys(B).map(function (k) { return B[k]; })
+  }
+  /* accessory */
+  switch (acc) {
+    case 'none': break;
+    case 'chain': {
+      var gold = '#f4c542';
+      put(tx0, torsoY1, 3, gold); put(tx1, torsoY1, 3, gold);
+      put(3, torsoY1 - 1, 3, gold); put(4, torsoY1 - 1, 3, gold);
+      break;
+    }
+    case 'gold-medallion': {
+      var gold = '#f4c542';
+      put(tx0, torsoY1, 3, gold); put(tx1, torsoY1, 3, gold);
+      put(3, torsoY1 - 1, 3, gold); put(4, torsoY1 - 1, 3, gold);
+      put(3, torsoY1 - 2, 3, gold); put(4, torsoY1 - 2, 3, '#ffd94a');
+      break;
+    }
+    case 'vinyl-charm':
+      put(3, torsoY1 - 1, 3, '#17171a'); put(4, torsoY1 - 1, 3, '#17171a');
+      put(3, torsoY1 - 2, 3, '#17171a'); put(4, torsoY1 - 2, 3, outfit.accent);
+      break;
+    case 'glow-wristband':
+      put(ax1, hipY + 1, 1, '#39ff6a'); put(ax0, hipY + 1, 1, '#39ff6a');
+      put(ax1, hipY + 1, 0, '#39ff6a'); put(ax0, hipY + 1, 0, '#39ff6a');
+      break;
+    case 'side-bag':
+      put(ax0, hipY, 2, '#8a5a2b'); put(ax0, hipY, 3, '#8a5a2b');
+      put(ax0, hipY + 1, 3, '#6b4a26');
+      put(3, torsoY1 - 1, 3, '#8a5a2b');
+      break;
+    case 'scroll-case':
+      put(3, torsoY0 + 1, 0, '#d9c9a3'); put(4, torsoY0 + 1, 0, '#d9c9a3');
+      put(3, torsoY0 + 2, 0, '#d9c9a3'); put(4, torsoY0 + 2, 0, '#8a5a2b');
+      break;
+    case 'headphones': {
+      var band = '#232733';
+      put(0, headY0 + 1, 1, '#e10618'); put(0, headY0 + 2, 1, '#e10618');
+      put(7, headY0 + 1, 1, '#e10618'); put(7, headY0 + 2, 1, '#e10618');
+      for (x = 1; x <= 6; x++) put(x, topY, 1, band);
+      break;
+    }
+    case 'crown': {
+      var gold = '#f4c542';
+      for (x = 1; x <= 6; x++) { put(x, topY, 0, gold); put(x, topY, 2, gold); }
+      put(1, topY, 1, gold); put(6, topY, 1, gold);
+      put(1, topY + 1, 0, gold); put(6, topY + 1, 0, gold);
+      put(1, topY + 1, 2, gold); put(6, topY + 1, 2, gold);
+      break;
+    }
+    case 'cap': {
+      var cap = '#e10618';
+      for (x = 1; x <= 6; x++) {
+        for (z = 0; z <= 2; z++) put(x, capY, z, cap);
+        put(x, headY1, 2, cap);
+      }
+      break;
+    }
+    case 'shades':
+      for (x = 1; x <= 6; x++) put(x, headY0 + 3, 3, '#101014');
+      break;
+    case 'mic':
+      put(ax1, hipY + 1, 2, '#17171a');
+      put(ax1, hipY + 2, 2, '#d8d8dc');
+      break;
+    case 'sword':
+      put(ax1, hipY + 1, 2, '#f4c542');
+      put(ax1, hipY + 2, 2, '#d8d8dc');
+      put(ax1, hipY + 3, 2, '#d8d8dc');
+      put(ax1, hipY + 4, 2, '#d8d8dc');
+      put(ax1, hipY + 5, 2, '#d8d8dc');
+      break;
+    case 'shield':
+      for (y = torsoY0; y <= torsoY1 - 1; y++) put(ax0, y, 2, '#8d8d93');
+      put(ax0, torsoY0 + 1, 2, outfit.accent);
+      break;
+    case 'halo': {
+      var gold = '#ffd94a';
+      for (x = 2; x <= 5; x++) { put(x, topY + 1, 0, gold); put(x, topY + 1, 2, gold); }
+      put(2, topY + 1, 1, gold); put(5, topY + 1, 1, gold);
+      break;
+    }
+    case 'black-halo': {
+      var dark = '#17171a';
+      for (x = 2; x <= 5; x++) { put(x, topY + 1, 0, dark); put(x, topY + 1, 2, dark); }
+      put(2, topY + 1, 1, dark); put(5, topY + 1, 1, dark);
+      break;
+    }
+    case 'earrings':
+      put(1, headY0 + 1, 3, '#f4c542');
+      put(6, headY0 + 1, 3, '#f4c542');
+      break;
+    case 'bandana': {
+      var bc = '#27408b';
+      for (x = 1; x <= 6; x++) {
+        put(x, headY1, 2, bc);
+        put(x, headY1, 0, bc);
+      }
+      put(1, headY1, 1, bc); put(6, headY1, 1, bc);
+      break;
+    }
+    default: break;
+  }
+  /* aura (drawn last: it wins ties against hair/accessory) */
+  if (aura && aura.color) {
+    if (aura.ring === 'feet' || aura.ring === 'posts') {
+      for (x = 0; x <= 7; x++) {
+        for (z = 0; z <= 2; z++) {
+          if (x === 0 || x === 7 || z === 2) put(x, 0, z, aura.color);
+        }
+      }
+      if (aura.ring === 'posts') {
+        for (y = 1; y <= 2; y++) {
+          put(0, y, 0, aura.color); put(7, y, 0, aura.color);
+          put(0, y, 2, aura.color); put(7, y, 2, aura.color);
+        }
+      }
+    } else if (aura.ring === 'top') {
+      for (x = 2; x <= 5; x++) {
+        put(x, topY + 1, 0, aura.color); put(x, topY + 1, 2, aura.color);
+      }
+      put(2, topY + 1, 1, aura.color); put(5, topY + 1, 1, aura.color);
+    }
+  }
+  return Object.keys(B).map(function (k) { return B[k]; })
       .sort(function (a, b) {
         return (a[1] - b[1]) || (a[2] - b[2]) || (a[0] - b[0]);
       });
-  }
+}
   function charModelHash(spec) {
     var model = charModel(spec);
     if (!model) return null;
@@ -683,11 +1002,21 @@
     if (j.op === "character") {
       for (i = 0; i < keys.length; i++) {
         k = keys[i];
-        if (k !== "p" && k !== "op" && k !== "traits") return null;
+        if (k !== "p" && k !== "op" && k !== "traits" && k !== "name") return null;
       }
       var traits = validateCharTraits(j.traits);
       if (traits === null) return null;
-      return { op: "character", traits: traits };
+      /* Optional citizen name (label only, never spec
+       * identity): blank = absent; malformed rejects. */
+      var cname = null;
+      if (j.name !== undefined) {
+        if (typeof j.name !== "string") return null;
+        if (j.name.trim().length > 0) {
+          cname = validateCharName(j.name);
+          if (cname === null) return null;
+        }
+      }
+      return { op: "character", traits: traits, name: cname };
     }
     return null;
   }
@@ -695,8 +1024,11 @@
   /* ---- local index ---- */
   /* v2 (2026-12-26 characters): v1 cached character
    * inscriptions as "not KATLAS" (the parser predates the
-   * character op), so the key bumps to drop those nulls. */
-  var CACHE_KEY = "katlas_parse_v2";
+   * character op), so the key bumps to drop those nulls.
+   * v3 (2026-12-26 gear + names): trait index arrays grew
+   * from 8 to 10 layers and character records carry the
+   * optional citizen name, so v2 entries are dropped too. */
+  var CACHE_KEY = "katlas_parse_v3";
   var idx = {
     ready: false, stale: false, error: null, scanning: false,
     height: null, registry: new Map(), scanned: 0, total: 0,
@@ -738,10 +1070,10 @@
         layer.options.forEach(function (o, i) {
           if (o.id === op.traits[layer.key]) idx2 = i;
         });
-        if (idx2 < 0) ok = false;
+        if (idx2 < 0 && !CHAR_OPTIONAL[layer.key]) ok = false;
         t.push(idx2);
       });
-      return ok ? { o: "h", t: t } : null;
+      return ok ? { o: "h", t: t, n: op.name || undefined } : null;
     }
     return { o: "b", p: op.plot, v: op.v, c: op.data ? op.data.length : 0 };
   }
@@ -752,11 +1084,15 @@
         && c.t.length === CHAR_LAYERS.length) {
       var traits = {}, ok2 = true;
       CHAR_LAYERS.forEach(function (layer, i) {
+        if (c.t[i] === -1 && CHAR_OPTIONAL[layer.key]) return;
         var o = layer.options[c.t[i]];
         if (!o) ok2 = false; else traits[layer.key] = o.id;
       });
       var spec = ok2 ? validateCharTraits(traits) : null;
-      return spec ? { op: "character", traits: spec } : null;
+      if (!spec) return null;
+      var nm = c.n !== undefined ? validateCharName(c.n) : null;
+      if (c.n !== undefined && nm === null) return null;
+      return { op: "character", traits: spec, name: nm };
     }
     // Build data is not cached (size); it is refetched on
     // demand by buildDataFor(). The registry only needs the
@@ -868,16 +1204,19 @@
       var confirmed = Number.isInteger(insc.height) && insc.height > 0;
       if (!confirmed) {
         if (!pending.has(key)) pending.set(key, []);
-        pending.get(key).push({ inscription: insc, traits: op.traits });
+        pending.get(key).push({ inscription: insc, traits: op.traits,
+          name: op.name || null });
         return;
       }
       var entry = chars.get(key);
       if (!entry) {
         chars.set(key, { spec: op.traits, key: key,
+          name: op.name || null,
           canonical: { inscription: insc, traits: op.traits },
           duplicates: [] });
       } else {
-        entry.duplicates.push({ inscription: insc, traits: op.traits });
+        entry.duplicates.push({ inscription: insc, traits: op.traits,
+          name: op.name || null });
       }
     });
     var byOwner = new Map();
@@ -899,6 +1238,7 @@
     var entry = idx.characters.get(key);
     if (entry) {
       return { status: "claimed", key: key, spec: traits, entry: entry,
+        name: charDisplayName(entry.name), rawName: entry.name || null,
         owner: liveOwnerOf(entry.canonical.inscription),
         inscriptionId: entry.canonical.inscription.id,
         number: entry.canonical.inscription.number,
@@ -908,11 +1248,13 @@
     var pend = idx.charPending ? (idx.charPending.get(key) || []) : [];
     if (pend.length) {
       return { status: "pending", key: key, spec: traits, entry: null,
+        name: charDisplayName(pend[0].name), rawName: pend[0].name || null,
         owner: null, inscriptionId: pend[0].inscription.id,
         number: pend[0].inscription.number, height: null,
         duplicateCount: 0, pendingCount: pend.length };
     }
     return { status: "available", key: key, spec: traits, entry: null,
+      name: charDisplayName(null), rawName: null,
       owner: null, inscriptionId: null, number: null, height: null,
       duplicateCount: 0 };
   }
@@ -1216,6 +1558,149 @@
     }
     return COL.locked;
   }
+  /* ---- map state language (2026-12-26 legibility pass) ----
+   * One mapping, used by the map, the district mosaics and
+   * the legend: colour is NEVER the only signal — pending
+   * carries diagonal stripes, locked a faint hatch, claimed
+   * a darker edge, yours is gold. Patterns are pre-rendered
+   * tiles (one canvas pass, no per-cell DOM). */
+  function cellState(n) {
+    var entry = idx.registry.get(n);
+    if (entry) {
+      var me = account();
+      return (me && liveOwner(entry) === me) ? "mine" : "claimed";
+    }
+    if (idx.pending && idx.pending.has(n)) return "pending";
+    if (idx.height !== null && rankOf(n) < unlockedCountAt(idx.height)) {
+      return "available";
+    }
+    return "locked";
+  }
+  var STATE_STYLE = {
+    mine: { fill: "#f4c542", edge: "#8a6d1f", pattern: "none" },
+    claimed: { fill: "#e10618", edge: "#6e0810", pattern: "edge" },
+    available: { fill: "#2ee66b", edge: null, pattern: "none" },
+    pending: { fill: "#ff8c1a", edge: null, pattern: "stripes" },
+    locked: { fill: "#232c3d", edge: null, pattern: "hatch" }
+  };
+  var STATE_STYLE_DIM = {
+    mine: { fill: "#f4c542", edge: "#8a6d1f", pattern: "none" },
+    claimed: { fill: "#33141a", edge: null, pattern: "none" },
+    available: { fill: "#2ee66b", edge: null, pattern: "none" },
+    pending: { fill: "#33200c", edge: null, pattern: "none" },
+    locked: { fill: "#12151d", edge: null, pattern: "none" }
+  };
+  function stateStyle(state, dim) {
+    var t = dim ? STATE_STYLE_DIM : STATE_STYLE;
+    return t[state] || STATE_STYLE.locked;
+  }
+  var availOnly = false;
+  var patternCache = {};
+  function patternTile(kind) {
+    if (patternCache[kind]) return patternCache[kind];
+    var t = document.createElement("canvas");
+    t.width = 8; t.height = 8;
+    var c = t.getContext && t.getContext("2d");
+    if (!c) return null;
+    if (kind === "stripes") {
+      c.fillStyle = "#ff8c1a"; c.fillRect(0, 0, 8, 8);
+      c.strokeStyle = "#a34d00"; c.lineWidth = 2.4;
+      c.beginPath();
+      c.moveTo(-2, 10); c.lineTo(10, -2);
+      c.moveTo(-2, 2); c.lineTo(2, -2);
+      c.moveTo(6, 10); c.lineTo(10, 6);
+      c.stroke();
+    } else { /* hatch */
+      c.fillStyle = "#232c3d"; c.fillRect(0, 0, 8, 8);
+      c.strokeStyle = "rgba(174,189,212,0.34)"; c.lineWidth = 1;
+      c.beginPath();
+      c.moveTo(0, 8); c.lineTo(8, 0);
+      c.moveTo(0, 0); c.lineTo(0.7, 0); c.moveTo(8, 7.3); c.lineTo(8, 8);
+      c.stroke();
+    }
+    patternCache[kind] = t;
+    return t;
+  }
+  function paintCell(ctx, n, px, py, sz) {
+    var st = cellState(n);
+    var style = stateStyle(st, availOnly);
+    if (style.pattern === "stripes" || style.pattern === "hatch") {
+      var tile = patternTile(style.pattern);
+      var pat = tile && ctx.createPattern ? ctx.createPattern(tile, "repeat") : null;
+      ctx.fillStyle = pat || style.fill;
+    } else {
+      ctx.fillStyle = style.fill;
+    }
+    ctx.fillRect(px, py, sz, sz);
+    if (style.edge && sz >= 4) {
+      ctx.strokeStyle = style.edge;
+      ctx.lineWidth = 1;
+      ctx.strokeRect(px + 0.5, py + 0.5, sz - 1, sz - 1);
+    }
+    return st;
+  }
+  /* The next ring that has NOT started unlocking yet: its
+   * first unlock height + blocks remaining. Ring r spans
+   * ranks [(100+2(r-1))^2, (100+2r)^2); genesis = ring 0. */
+  function ringStartHeight(r) {
+    if (r <= 0) return LAUNCH;
+    var prevArea = Math.pow(100 + 2 * (r - 1), 2);
+    return LAUNCH + Math.floor((prevArea - GENESIS_COUNT) / PER_BLOCK) + 1;
+  }
+  function ringOfRank(rank) {
+    if (rank < GENESIS_COUNT) return 0;
+    var r = Math.ceil((Math.sqrt(rank + 1) - 100) / 2);
+    return Math.max(1, r);
+  }
+  function nextRingInfo(height) {
+    if (!Number.isInteger(height)) return null;
+    var unlocked = unlockedCountAt(height);
+    if (unlocked >= CAP) return null;
+    var r = ringOfRank(unlocked);
+    if (ringStartHeight(r) <= height) r += 1;
+    var h = ringStartHeight(r);
+    return { ring: r, height: h, blocksAway: h - height };
+  }
+  function legendCounts() {
+    var h = idx.height;
+    var unlocked = h === null ? 0 : unlockedCountAt(h);
+    var claimed = idx.claimedCount || 0;
+    var pendingTotal = 0, pendingUnlocked = 0;
+    if (idx.pending) {
+      idx.pending.forEach(function (list, n) {
+        pendingTotal += list.length;
+        if (!idx.registry.has(n) && h !== null
+            && rankOf(n) < unlocked) pendingUnlocked++;
+      });
+    }
+    var available = Math.max(0, unlocked - claimed - pendingUnlocked);
+    return { height: h, claimed: claimed, available: available,
+      pending: pendingTotal, locked: Math.max(0, CAP - unlocked),
+      unlocked: unlocked, next: nextRingInfo(h) };
+  }
+  var legendTextCache = "";
+  function renderLegend() {
+    var box = $("ka-legend-counts");
+    if (!box) return;
+    var c = legendCounts();
+    var text;
+    if (!idx.ready || c.height === null) {
+      text = "Index not loaded yet — counts unknown until the scan finishes.";
+    } else {
+      text = "Claimed " + c.claimed.toLocaleString()
+        + " · Available " + c.available.toLocaleString()
+        + " · Pending " + c.pending.toLocaleString()
+        + " · Locked " + c.locked.toLocaleString()
+        + (c.next ? " · Next unlock: ring " + c.next.ring
+          + " from block " + c.next.height.toLocaleString()
+          + " (~" + c.next.blocksAway.toLocaleString() + " blocks away)"
+          : " · All plots unlocked");
+    }
+    if (text !== legendTextCache) {
+      legendTextCache = text;
+      box.textContent = text;
+    }
+  }
   function drawMap() {
     var cv = $("ka-map");
     if (!cv || !cv.getContext) return;
@@ -1226,19 +1711,46 @@
     ctx.fillStyle = "#0b0b0e";
     ctx.fillRect(0, 0, W, H);
     var step = s > 320 ? Math.ceil(s / 320) : 1;
-    var me = account();
-    void me;
+    var frontier = nextRingInfo(idx.height);
+    var frCells = [];
     for (var gy = view.oy; gy < view.oy + s; gy += step) {
       if (gy < 0 || gy >= GRID) continue;
       for (var gx = view.ox; gx < view.ox + s; gx += step) {
         if (gx < 0 || gx >= GRID) continue;
         var n = gy * GRID + gx;
-        ctx.fillStyle = cellColor(n);
         var px = (gx - view.ox) * cell, py = (gy - view.oy) * cell;
         var sz = Math.max(1, cell * step - (cell * step >= 4 ? 1 : 0));
-        ctx.fillRect(px, py, sz, sz);
+        paintCell(ctx, n, px, py, sz);
+        if (frontier && idx.height !== null
+            && ringOf(gx, gy) === frontier.ring
+            && !idx.registry.has(n)
+            && rankOf(n) >= unlockedCountAt(idx.height)) {
+          frCells.push([px, py, Math.max(sz, cell * step)]);
+        }
       }
     }
+    if (frCells.length && cell * step >= 2) {
+      ctx.strokeStyle = "#eaffea";
+      ctx.lineWidth = 2;
+    }
+    if (frCells.length && cell * step >= 2) {
+      var fx0 = Infinity, fy0 = Infinity;
+      frCells.forEach(function (fc) {
+        ctx.strokeRect(fc[0] - 1, fc[1] - 1, fc[2] + 2, fc[2] + 2);
+        if (fc[0] < fx0) fx0 = fc[0];
+        if (fc[1] < fy0) fy0 = fc[1];
+      });
+      var flabel = "Unlocks from block " + frontier.height.toLocaleString();
+      ctx.font = "bold 13px sans-serif";
+      var tw = ctx.measureText ? ctx.measureText(flabel).width : flabel.length * 8;
+      var lx = Math.max(2, Math.min(W - tw - 10, fx0));
+      var ly = Math.max(2, fy0 - 20);
+      ctx.fillStyle = "rgba(6,10,6,0.88)";
+      ctx.fillRect(lx - 3, ly - 3, tw + 8, 19);
+      ctx.fillStyle = "#eaffea";
+      ctx.fillText(flabel, lx + 1, ly + 11);
+    }
+    renderLegend();
     if (selected) {
       ctx.strokeStyle = "#ffffff";
       ctx.lineWidth = 2;
@@ -1250,7 +1762,7 @@
       lbl.textContent = "Map: plots X " + Math.max(0, view.ox) + "–"
         + Math.min(GRID - 1, view.ox + s - 1) + ", Y " + Math.max(0, view.oy)
         + "–" + Math.min(GRID - 1, view.oy + s - 1)
-        + " · gold = yours, red = claimed, green = unlocked, dark = locked, orange = claim pending"
+        + " · gold = yours, red = claimed, bright green = available, orange stripes = claim pending, blue-grey hatch = locked"
         + (idx.ready ? " · " + honestySuffix()
           + (idx.stale ? " · STALE — rescan failed (" + idx.error
             + "); showing last good scan" : "")
@@ -1258,7 +1770,10 @@
     }
   }
   function setView(ox, oy, span) {
-    view.span = Math.max(10, Math.min(2000, Math.round(span)));
+    /* Span capped at 180: at the 720px canvas that keeps a
+     * plot cell >= 4px, so the state colours + patterns stay
+     * readable at arm's length on a phone (legibility pass). */
+    view.span = Math.max(10, Math.min(180, Math.round(span)));
     view.ox = Math.max(-view.span + 1, Math.min(GRID - 1, Math.round(ox)));
     view.oy = Math.max(-view.span + 1, Math.min(GRID - 1, Math.round(oy)));
     drawMap();
@@ -1326,7 +1841,7 @@
     });
     var zoom = function (f) {
       var cx = view.ox + view.span / 2, cy = view.oy + view.span / 2;
-      var s = Math.max(10, Math.min(2000, Math.round(view.span * f)));
+      var s = Math.max(10, Math.min(180, Math.round(view.span * f)));
       setView(cx - s / 2, cy - s / 2, s);
     };
     $("ka-zoom-in").addEventListener("click", function () { zoom(0.6); out("Zoomed in — map shows " + view.span + " plots across."); });
@@ -1649,6 +2164,755 @@
     });
   }
 
+  /* ---- beginner guided claim: "Claim a Plot" (DeWayn
+   * 2026-12-26). The map flow above stays exactly as it is;
+   * this is a second, simpler door into the same claim:
+   * step 1 pick a plot (we pick the free plot nearest the
+   * city centre, or a short list), step 2 one honest price
+   * card before any wallet prompt, step 3 plain-language
+   * progress through the same FORGE two-approval signing
+   * the map flow uses. No new claim mechanics: the price
+   * comes from the FORGE fee estimator FORGE itself will
+   * use, the availability check is the same fresh-scan
+   * check claimSelected makes, and a funded FORGE recovery
+   * session is finished here (the RETRY REVEAL pattern),
+   * never restarted or double-charged. Beginner copy only
+   * on this path: plain words, no chain jargon. ---- */
+  var guide = { step: 1, mode: "pick", pick: null, shown: {},
+    notice: "", phase: "", forgeLines: [], result: null,
+    failMsg: "", balanceTried: false, feeTried: false };
+  var guidePoolCache = { key: "", views: [] };
+  function fmtKatExact(sat) {
+    var s = (sat / 100000000).toFixed(8).replace(/0+$/, "")
+      .replace(/\.$/, ".0");
+    return s + " KAT";
+  }
+  function gBtn(label, cls, fn) {
+    var b = document.createElement("button");
+    b.type = "button";
+    b.className = "btn" + (cls ? " " + cls : "");
+    b.textContent = label;
+    b.addEventListener("click", fn);
+    return b;
+  }
+  /* Free plots (unlocked at the current height, no confirmed
+   * claim, no claim in line) sorted nearest-first to the
+   * centre of the grid. Drawn ONLY from the local index's
+   * validated state — the same registry/pending maps
+   * plotView reads. Cached per index snapshot. */
+  function guidePool() {
+    if (!idx.ready || idx.height === null) return [];
+    var key = idx.updatedAt + "|" + idx.height + "|"
+      + idx.claimedCount + "|" + pendingTotal();
+    if (guidePoolCache.key === key && guidePoolCache.views.length) {
+      return guidePoolCache.views;
+    }
+    var maxRank = unlockedCountAt(idx.height);
+    var cand = [];
+    for (var k = 0; k <= 500; k++) {
+      var minRank = k === 0 ? 0 : (98 + 2 * k) * (98 + 2 * k);
+      if (minRank >= maxRank) break;
+      var x0 = GLO - k, x1 = GHI + k, y0 = GLO - k, y1 = GHI + k;
+      for (var y = y0; y <= y1; y++) {
+        for (var x = x0; x <= x1; x++) {
+          if (ringOf(x, y) !== k) continue;
+          var n = plotNumber(x, y);
+          if (rankOf(n) >= maxRank) continue;
+          if (idx.registry.has(n)) continue;
+          if (idx.pending && idx.pending.has(n)) continue;
+          var dx = x - 4999.5, dy = y - 4999.5;
+          cand.push({ n: n, d: dx * dx + dy * dy });
+        }
+      }
+    }
+    cand.sort(function (a, b) { return (a.d - b.d) || (a.n - b.n); });
+    var views = [];
+    for (var i = 0; i < cand.length && views.length < 60; i++) {
+      var v = plotView(cand[i].n);
+      if (v && v.status === "available") views.push(v);
+    }
+    guidePoolCache = { key: key, views: views };
+    return views;
+  }
+  function guideNextPick() {
+    var pool = guidePool();
+    if (!pool.length) { guide.pick = null; return null; }
+    for (var i = 0; i < pool.length; i++) {
+      if (!guide.shown[pool[i].plot]) {
+        guide.shown[pool[i].plot] = true;
+        guide.pick = pool[i];
+        return guide.pick;
+      }
+    }
+    guide.shown = {};
+    guide.shown[pool[0].plot] = true;
+    guide.pick = pool[0];
+    return guide.pick;
+  }
+  function guideDistanceText(v) {
+    if (v.ring === 0) return "Right by the city centre — the Genesis District, where KATLAS began.";
+    if (v.ring === 1) return "One ring out from the city centre.";
+    return v.ring + " rings out from the city centre.";
+  }
+  function guideCard(v, withChoose) {
+    var card = el("div", "ka-card");
+    var cv = document.createElement("canvas");
+    cv.width = 144; cv.height = 108; cv.className = "ka-thumb";
+    cv.setAttribute("aria-label", "Plot pattern for " + v.x + ", " + v.y);
+    card.appendChild(cv);
+    drawThumb(cv, v);
+    card.appendChild(el("div", "ka-card-name",
+      "Plot " + v.x.toLocaleString() + ", " + v.y.toLocaleString()));
+    card.appendChild(el("div", "ka-card-dist",
+      "#" + v.plot.toLocaleString() + " · " + v.district));
+    card.appendChild(el("div", "ka-card-sub", guideDistanceText(v)));
+    card.appendChild(el("div", "ka-card-sub",
+      "Free to claim — 1 KAT claim fee + small chain fees"));
+    if (withChoose) {
+      card.appendChild(gBtn("Choose this plot", "hot", function () {
+        guideChoose(v.plot);
+      }));
+    }
+    return card;
+  }
+  function guideChoose(n) {
+    var v = plotView(n);
+    if (!v) return;
+    guide.pick = v;
+    guide.shown[n] = true;
+    guide.notice = "";
+    guide.step = 2;
+    guide.balanceTried = false;
+    guide.feeTried = false;
+    renderGuide();
+  }
+  function guideEstimate(n) {
+    var F = window.__katForge;
+    if (!F || !F.fees || !F.fees.estimateInscribe || !F.feeSelection) {
+      return null;
+    }
+    var sel = null;
+    try { sel = F.feeSelection(); } catch (e) { sel = null; }
+    var rate = sel && typeof sel.rate === "number" && isFinite(sel.rate)
+      ? sel.rate : null;
+    if (rate === null) return { rate: null };
+    var payload = JSON.stringify({ p: "katlas", op: "claim", plot: n });
+    var bytes = new TextEncoder().encode(payload).length;
+    var est = F.fees.estimateInscribe(bytes, rate);
+    return { rate: rate, bytes: bytes, sizeSat: est.serviceFeeSat,
+      networkSat: est.networkFeeSat, postageSat: est.postageSat,
+      totalSat: FEE_SAT + est.totalSat };
+  }
+  function guideRefreshFees() {
+    try {
+      if (window.__katForge && window.__katForge.fees
+          && window.__katForge.fees.refreshFeeTiers) {
+        var p = window.__katForge.fees.refreshFeeTiers();
+        if (p && typeof p.then === "function") {
+          return p.then(function () {}, function () {});
+        }
+      }
+    } catch (e) { /* noop */ }
+    return Promise.resolve();
+  }
+  function guideBalanceKat() {
+    try {
+      var b = window.__katWallet && window.__katWallet.balance
+        ? window.__katWallet.balance() : null;
+      return (typeof b === "number" && isFinite(b)) ? b : null;
+    } catch (e) { return null; }
+  }
+  function guideRefreshBalance() {
+    try {
+      if (window.__katWallet && window.__katWallet.refreshBalance) {
+        var p = window.__katWallet.refreshBalance();
+        if (p && typeof p.then === "function") {
+          return p.then(function () {}, function () {});
+        }
+      }
+    } catch (e) { /* noop */ }
+    return Promise.resolve();
+  }
+  function guideConnect() {
+    try {
+      if (window.__katWallet && window.__katWallet.openModal) {
+        window.__katWallet.openModal();
+      }
+    } catch (e) { /* noop */ }
+    var tries = 0;
+    var iv = setInterval(function () {
+      tries++;
+      if (account() || tries > 40) {
+        clearInterval(iv);
+        if (account()) renderGuide();
+      }
+    }, 1500);
+  }
+  function guideOpenFaucet() {
+    var l = document.getElementById("faucet-link");
+    if (l && l.click) { l.click(); return; }
+    out("Get testnet KAT: open More (bottom bar) → Testnet Faucet — 10 free test KAT once a day.");
+  }
+  function openGuide() {
+    var sec = $("ka-guide");
+    if (sec) {
+      sec.hidden = false;
+      if (sec.scrollIntoView) sec.scrollIntoView({ block: "start" });
+    }
+    if (forgeRecovery()) {
+      guide.step = 3; guide.phase = "recover"; renderGuide();
+      return;
+    }
+    if (guide.phase === "working1" || guide.phase === "working2"
+        || guide.phase === "success" || guide.phase === "pending"
+        || guide.phase === "failed") {
+      guide.step = 3; renderGuide();
+      return;
+    }
+    guide.step = 1;
+    if (!guide.pick) guideNextPick();
+    renderGuide();
+    if (!idx.ready) {
+      scanIndex().then(function () {
+        if (!guide.pick) guideNextPick();
+        if (guide.step === 1) renderGuide();
+      });
+    }
+  }
+  function closeGuide() {
+    var sec = $("ka-guide");
+    if (sec) sec.hidden = true;
+  }
+  function renderGuide() {
+    var body = $("ka-guide-body");
+    if (!body) return;
+    body.textContent = "";
+    var head = el("div", "ka-row");
+    head.appendChild(el("div", "ka-card-name",
+      "Claim a Plot — one step at a time"));
+    head.appendChild(gBtn("Close", "", closeGuide));
+    body.appendChild(head);
+    body.appendChild(el("div", "ka-card-dist",
+      guide.step === 1 ? "Step 1 of 3 · Pick your plot"
+        : guide.step === 2 ? "Step 2 of 3 · Check the price"
+        : "Step 3 of 3 · Make it yours"));
+    if (guide.notice) {
+      body.appendChild(el("div", "ka-guide-note", guide.notice));
+    }
+    if (guide.step === 1) renderGuidePick(body);
+    else if (guide.step === 2) renderGuidePrice(body);
+    else renderGuideClaim(body);
+  }
+  function renderGuidePick(body) {
+    var modes = el("div", "ka-row");
+    modes.appendChild(gBtn("Pick for me",
+      guide.mode === "pick" ? "hot" : "", function () {
+        guide.mode = "pick";
+        if (!guide.pick) guideNextPick();
+        renderGuide();
+      }));
+    modes.appendChild(gBtn("Choose from a list",
+      guide.mode === "list" ? "hot" : "", function () {
+        guide.mode = "list";
+        renderGuide();
+      }));
+    modes.appendChild(gBtn("Pick on the map", "", function () {
+      closeGuide();
+      showKaView("map");
+      var m = $("ka-map");
+      if (m && m.scrollIntoView) m.scrollIntoView({ block: "start" });
+      out("Pick on the map: tap any bright green plot, then tap Claim this Plot. Gold = yours, red = claimed, bright green = available, orange stripes = claim in line, blue-grey hatch = locked.");
+    }));
+    body.appendChild(modes);
+    if (!idx.ready) {
+      body.appendChild(el("div", "ka-guide-note",
+        "Loading the free plots near the city centre…"));
+      return;
+    }
+    if (guide.mode === "list") {
+      var pool = guidePool().slice(0, 12);
+      if (!pool.length) {
+        body.appendChild(el("div", "ka-guide-note",
+          "No free plots near the centre right now. More land unlocks with every new block — try again in a few minutes."));
+        return;
+      }
+      body.appendChild(el("div", null,
+        "The free plots closest to the city centre:"));
+      var grid = el("div", "ka-cards");
+      pool.forEach(function (v) { grid.appendChild(guideCard(v, true)); });
+      body.appendChild(grid);
+      return;
+    }
+    var v = guide.pick;
+    if (!v) {
+      body.appendChild(el("div", "ka-guide-note",
+        "No free plots near the centre right now. More land unlocks with every new block — try again in a few minutes, or pick on the map."));
+      return;
+    }
+    body.appendChild(el("div", null, "Here's a free plot picked for you:"));
+    var wrap = el("div", "ka-cards");
+    wrap.appendChild(guideCard(v, false));
+    body.appendChild(wrap);
+    var row = el("div", "ka-row");
+    row.appendChild(gBtn("Show me another", "", function () {
+      guideNextPick();
+      renderGuide();
+    }));
+    row.appendChild(gBtn("This one — continue", "hot", function () {
+      guideChoose(v.plot);
+    }));
+    body.appendChild(row);
+  }
+  function renderGuidePrice(body) {
+    var v = guide.pick;
+    if (!v) { guide.step = 1; renderGuide(); return; }
+    body.appendChild(el("div", "ka-card-name",
+      "Plot " + v.x.toLocaleString() + ", " + v.y.toLocaleString()));
+    body.appendChild(el("div", "ka-card-dist",
+      "#" + v.plot.toLocaleString() + " · " + v.district + " · "
+      + guideDistanceText(v)));
+    var backBtn = function () {
+      return gBtn("Back", "", function () {
+        guide.step = 1; renderGuide();
+      });
+    };
+    var a = account();
+    if (!a) {
+      body.appendChild(el("div", "ka-guide-note",
+        "First, connect your wallet — your plot will live in it, and only your wallet can prove the plot is yours."));
+      var rowC = el("div", "ka-row");
+      rowC.appendChild(gBtn("Connect wallet", "hot", guideConnect));
+      rowC.appendChild(backBtn());
+      body.appendChild(rowC);
+      return;
+    }
+    var est = guideEstimate(v.plot);
+    if (!est || est.rate === null) {
+      body.appendChild(el("div", "ka-guide-note",
+        guide.feeTried
+          ? "The network fee estimate hasn't loaded yet — check your connection, then tap Try again. Nothing has been signed."
+          : "Getting the current network fee…"));
+      if (!guide.feeTried) {
+        guide.feeTried = true;
+        guideRefreshFees().then(function () { renderGuide(); });
+      }
+      var rowF = el("div", "ka-row");
+      rowF.appendChild(gBtn("Try again", "hot", function () {
+        guide.feeTried = false; renderGuide();
+      }));
+      rowF.appendChild(backBtn());
+      body.appendChild(rowF);
+      return;
+    }
+    var bal = guideBalanceKat();
+    if (bal === null) {
+      body.appendChild(el("div", "ka-guide-note",
+        guide.balanceTried
+          ? "We couldn't read your balance yet — check your connection, then tap Check again. Nothing has been signed."
+          : "Reading your balance…"));
+      if (!guide.balanceTried) {
+        guide.balanceTried = true;
+        guideRefreshBalance().then(function () { renderGuide(); });
+      }
+      var rowB = el("div", "ka-row");
+      rowB.appendChild(gBtn("Check again", "hot", function () {
+        guide.balanceTried = false; renderGuide();
+      }));
+      rowB.appendChild(backBtn());
+      body.appendChild(rowB);
+      return;
+    }
+    var priceBox = el("div", "ka-guide-price");
+    priceBox.appendChild(el("div", "ka-guide-line", "Claim fee: 1 KAT"));
+    priceBox.appendChild(el("div", "ka-guide-line",
+      "Writing it on the chain: ~" + fmtKatExact(est.sizeSat) + " (by size)"));
+    priceBox.appendChild(el("div", "ka-guide-line",
+      "Network fee: ~" + fmtKatExact(est.networkSat) + " (for the miners)"));
+    priceBox.appendChild(el("div", "ka-guide-line",
+      "Postage: " + fmtKatExact(est.postageSat)
+      + " — stays locked to your plot, still yours"));
+    priceBox.appendChild(el("div", "ka-guide-total",
+      "Total: ~" + fmtKatExact(est.totalSat)));
+    priceBox.appendChild(el("div", "ka-guide-note",
+      "Estimate — the network fee part can move a little before you approve. The claim fee never changes."));
+    body.appendChild(priceBox);
+    body.appendChild(el("div", "ka-guide-note",
+      "You'll be asked to approve 2 times — that's normal, both are needed to put your name on the plot."));
+    var balSat = Math.round(bal * 100000000);
+    if (balSat < est.totalSat) {
+      body.appendChild(el("div", "ka-guide-note",
+        "Your balance is " + fmtKatExact(balSat) + " — this claim needs about "
+        + fmtKatExact(est.totalSat)
+        + ". The faucet gives 10 free test KAT, once a day."));
+      var rowL = el("div", "ka-row");
+      rowL.appendChild(gBtn("Get testnet KAT", "hot", guideOpenFaucet));
+      rowL.appendChild(backBtn());
+      body.appendChild(rowL);
+      return;
+    }
+    body.appendChild(el("div", "ka-guide-note",
+      "Your balance: " + fmtKatExact(balSat) + " — enough for this claim."));
+    var row = el("div", "ka-row");
+    row.appendChild(backBtn());
+    row.appendChild(gBtn("Claim my plot", "hot", guideStartClaim));
+    body.appendChild(row);
+  }
+  function renderGuideClaim(body) {
+    if (guide.phase === "recover") {
+      var rec = forgeRecovery();
+      var m = rec && rec.title
+        ? /Claim KATLAS Plot ([\d,]+)/.exec(rec.title) : null;
+      if (!rec) {
+        body.appendChild(el("div", "ka-guide-note",
+          "Nothing left to finish — the earlier claim is done or was cleared."));
+        body.appendChild(gBtn("Back to step 1", "", function () {
+          guide.phase = ""; guide.step = 1; renderGuide();
+        }));
+        return;
+      }
+      if (!m) {
+        body.appendChild(el("div", "ka-guide-note",
+          "You have an unfinished payment in FORGE (\"" + (rec.title || "an earlier action")
+          + "\"). Finish that first from its own screen — this guide can't finish it, and starting a new claim now could charge you twice."));
+        body.appendChild(gBtn("Close", "", closeGuide));
+        return;
+      }
+      body.appendChild(el("div", "ka-guide-note",
+        "You already paid to reserve " + (m ? "Plot " + m[1] : "a plot")
+        + " — the first step is done. Finish putting your name on it now. Finishing costs only a tiny network fee — never the claim fee again."));
+      var rowR = el("div", "ka-row");
+      rowR.appendChild(gBtn("Finish my claim", "hot", guideFinishRecovery));
+      rowR.appendChild(gBtn("Close", "", closeGuide));
+      body.appendChild(rowR);
+      return;
+    }
+    if (guide.phase === "working1" || guide.phase === "working2") {
+      var prog = el("div", "ka-guide-line");
+      prog.id = "ka-guide-progress";
+      prog.textContent = guide.phase === "working2"
+        ? "Step 2 of 2 — putting your name on it…"
+        : "Step 1 of 2 — reserving your plot…";
+      body.appendChild(prog);
+      body.appendChild(el("div", "ka-guide-note",
+        guide.phase === "working2"
+          ? "One more approval in your wallet — this is the second of the 2 approvals."
+          : "Approve the request in your wallet — this is the first of the 2 approvals."));
+      body.appendChild(el("div", "ka-guide-note",
+        "Keep this page open — don't start the claim again."));
+      return;
+    }
+    if (guide.phase === "pending") {
+      var pv = guide.result || guide.pick;
+      body.appendChild(el("div", "ka-card-name", "Your claim is in line"));
+      if (pv) {
+        body.appendChild(el("div", null,
+          "Plot " + pv.x.toLocaleString() + ", " + pv.y.toLocaleString()
+          + " — your name goes on it as soon as the chain confirms. It shows orange on the map while it waits, then turns gold."));
+      }
+      var rowP = el("div", "ka-row");
+      rowP.appendChild(gBtn("See it on the map", "hot", function () {
+        if (pv) {
+          centerOn(pv.x, pv.y, Math.min(view.span, 141));
+          selectPlot(pv.plot);
+        }
+        closeGuide();
+        var mm = $("ka-map");
+        if (mm && mm.scrollIntoView) mm.scrollIntoView({ block: "start" });
+      }));
+      rowP.appendChild(gBtn("Close", "", closeGuide));
+      body.appendChild(rowP);
+      return;
+    }
+    if (guide.phase === "success") {
+      var sv = guide.result || guide.pick;
+      if (sv) {
+        var wrap = el("div", "ka-cards");
+        wrap.appendChild(guideCard(sv, false));
+        body.appendChild(wrap);
+        body.appendChild(el("div", "ka-card-name",
+          "Plot " + sv.x.toLocaleString() + ", " + sv.y.toLocaleString()
+          + " is yours"));
+        body.appendChild(el("div", "ka-guide-note",
+          (sv.claimNumber !== null && sv.claimNumber !== undefined
+            ? "Claim inscription #" + sv.claimNumber
+              + " — that's your receipt. "
+            : "Claim confirmed on the chain. ")
+          + "The plot now lives in your wallet."));
+        var rowS = el("div", "ka-row");
+        rowS.appendChild(gBtn("See it in my wallet", "hot", function () {
+          try {
+            if (window.__katDrawer && window.__katDrawer.open) {
+              window.__katDrawer.open();
+              if (window.__katDrawer.setTab) {
+                window.__katDrawer.setTab("plots");
+              }
+            } else {
+              var l = document.getElementById("kw-drawer-link");
+              if (l && l.click) l.click();
+            }
+          } catch (e) { /* noop */ }
+        }));
+        rowS.appendChild(gBtn("Build on it", "", function () {
+          closeGuide();
+          selectPlot(sv.plot);
+          openEditor(sv.plot);
+        }));
+        rowS.appendChild(gBtn("Enter the city here", "", function () {
+          closeGuide();
+          centerOn(sv.x, sv.y, 71);
+          selectPlot(sv.plot);
+          openCity();
+        }));
+        body.appendChild(rowS);
+        var rowS2 = el("div", "ka-row");
+        rowS2.appendChild(gBtn("Claim another plot", "", function () {
+          guide.pick = null; guide.shown = {}; guide.result = null;
+          guide.phase = ""; guide.notice = ""; guide.step = 1;
+          guide.mode = "pick";
+          guideNextPick();
+          renderGuide();
+        }));
+        rowS2.appendChild(gBtn("Close", "", closeGuide));
+        body.appendChild(rowS2);
+        return;
+      }
+    }
+    if (guide.phase === "failed") {
+      body.appendChild(el("div", "ka-card-name", "The claim didn't finish"));
+      body.appendChild(el("div", "ka-guide-note", guide.failMsg
+        || "Something stopped it — nothing new was charged by this failure."));
+      var rowX = el("div", "ka-row");
+      if (forgeRecovery()) {
+        rowX.appendChild(gBtn("Finish my claim", "hot", function () {
+          guide.phase = "recover"; renderGuide();
+        }));
+      } else {
+        rowX.appendChild(gBtn("Start over", "hot", function () {
+          guide.phase = ""; guide.step = 1; renderGuide();
+        }));
+      }
+      rowX.appendChild(gBtn("Close", "", closeGuide));
+      body.appendChild(rowX);
+      return;
+    }
+    body.appendChild(el("div", "ka-guide-note", "Nothing is running right now."));
+    body.appendChild(gBtn("Back to step 1", "", function () {
+      guide.step = 1; renderGuide();
+    }));
+  }
+  function guideProgressRender() {
+    var prog = $("ka-guide-progress");
+    if (prog) {
+      prog.textContent = guide.phase === "working2"
+        ? "Step 2 of 2 — putting your name on it…"
+        : "Step 1 of 2 — reserving your plot…";
+    }
+  }
+  function guideStartClaim() {
+    if (busy) {
+      guide.notice = "A claim is already running — keep this page open and wait for it.";
+      renderGuide();
+      return;
+    }
+    if (forgeRecovery()) {
+      guide.step = 3; guide.phase = "recover"; renderGuide();
+      return;
+    }
+    var a = account();
+    if (!a || !/^tkat1p[ac-hj-np-z02-9]{58}$/.test(a)) {
+      guide.step = 2;
+      guide.notice = "Connect a tkat1p testnet wallet first — nothing was sent.";
+      renderGuide();
+      return;
+    }
+    if (!window.__katForge || !window.__katForge.prepare
+        || !window.__katForge.signAndBroadcast) {
+      guide.step = 3; guide.phase = "failed";
+      guide.failMsg = "Signing isn't available in this build — nothing was sent or charged.";
+      renderGuide();
+      return;
+    }
+    if (!guide.pick) { guide.step = 1; renderGuide(); return; }
+    var n = guide.pick.plot;
+    guide.step = 3;
+    guide.phase = "working1";
+    guide.forgeLines = ["Checking the plot is still free…"];
+    renderGuide();
+    scanIndex().then(function () {
+      var d = plotView(n);
+      if (!d || d.status !== "available") {
+        guideTakenReroute(d);
+        return;
+      }
+      guide.pick = d;
+      guideRunForge(n);
+    });
+  }
+  function guideTakenReroute(d) {
+    var old = guide.pick;
+    guidePoolCache.key = "";
+    guide.shown = {};
+    var next = guideNextPick();
+    guide.step = 1;
+    guide.mode = "pick";
+    guide.phase = "";
+    guide.notice = "Plot " + (old ? old.x + ", " + old.y : "")
+      + " was just taken"
+      + (d && d.status === "pending"
+        ? " — someone else's claim is in line for it."
+        : d && d.status === "claimed"
+          ? " — someone claimed it first."
+          : " — it's not free any more.")
+      + (next
+        ? " Here's the next free plot near the centre."
+        : " No other free plot near the centre right now — more land unlocks with every block.");
+    renderGuide();
+  }
+  function guideForgeMirror(F) {
+    var sawSecond = false;
+    return setInterval(function () {
+      try {
+        var st = F.state && F.state();
+        if (st) {
+          if (st.lines) guide.forgeLines = st.lines;
+          if (st.stage === "COMMIT_CONFIRMED"
+              || st.stage === "COMMIT_UNCONFIRMED_REVEAL_PENDING"
+              || st.stage === "REVEAL_BROADCAST_UNCONFIRMED") {
+            sawSecond = true;
+          }
+          guide.phase = sawSecond ? "working2" : "working1";
+          guideProgressRender();
+        }
+      } catch (e) { /* noop */ }
+    }, 1000);
+  }
+  function guideRunForge(n) {
+    busy = true;
+    guide.phase = "working1";
+    guide.forgeLines = ["Reserving your plot — approve the request in your wallet."];
+    renderGuide();
+    var F = window.__katForge;
+    var payloadObj = { p: "katlas", op: "claim", plot: n };
+    var bytes = new TextEncoder().encode(JSON.stringify(payloadObj));
+    F.prepare({
+      kind: "inscribe-text", contentType: "application/json",
+      payloadBytes: bytes, extraServiceFeeSat: FEE_SAT,
+      title: "Claim KATLAS Plot " + n.toLocaleString()
+    }).then(function () {
+      var mirror = guideForgeMirror(F);
+      return F.signAndBroadcast().then(function (st) {
+        clearInterval(mirror);
+        busy = false;
+        guideForgeDone(n, st);
+      }, function (e) {
+        clearInterval(mirror);
+        busy = false;
+        guideForgeFail(e);
+      });
+    }).catch(function (e) {
+      busy = false;
+      guideForgeFail(e);
+    });
+  }
+  function guideFinishRecovery() {
+    if (busy) return;
+    var rec = forgeRecovery();
+    if (!rec) {
+      guide.phase = ""; guide.step = 1; renderGuide();
+      return;
+    }
+    var n = null;
+    var m = /Plot ([\d,]+)/.exec(rec.title || "");
+    if (m) n = parseInt(m[1].replace(/,/g, ""), 10);
+    busy = true;
+    guide.step = 3;
+    guide.phase = "working2";
+    guide.forgeLines = ["Finishing your claim — putting your name on it…"];
+    renderGuide();
+    var F = window.__katForge;
+    var mirror = guideForgeMirror(F);
+    F.signAndBroadcast().then(function (st) {
+      clearInterval(mirror);
+      busy = false;
+      if (n !== null && isFinite(n)) { guideForgeDone(n, st); return; }
+      scanIndex().then(function () {
+        var mine = ownerPlotsList(account());
+        var best = null;
+        mine.forEach(function (v) {
+          if (!best || (v.claimHeight || 0) > (best.claimHeight || 0)) {
+            best = v;
+          }
+        });
+        if (best) { guideForgeDone(best.plot, st); return; }
+        guide.phase = "pending";
+        guide.result = guide.pick;
+        renderGuide();
+      });
+    }, function (e) {
+      clearInterval(mirror);
+      busy = false;
+      guideForgeFail(e);
+    });
+  }
+  function guideForgeDone(n, st) {
+    var stage = st && st.stage ? st.stage : "UNKNOWN";
+    if (st && st.lines) guide.forgeLines = st.lines;
+    if (stage === "INSCRIBED_CONFIRMED") {
+      guideResolve(n, 10);
+      return;
+    }
+    if (stage === "REVEAL_BROADCAST_UNCONFIRMED"
+        || stage === "CONFIRMATION_PENDING"
+        || stage === "BROADCAST_PENDING"
+        || stage === "COMMIT_CONFIRMED"
+        || stage === "COMMIT_UNCONFIRMED_REVEAL_PENDING") {
+      guideResolve(n, 6);
+      return;
+    }
+    guideForgeFail({ code: stage });
+  }
+  function guideResolve(n, tries) {
+    scanIndex().then(function () {
+      var v = plotView(n);
+      if (v && v.status === "claimed") {
+        guide.phase = "success";
+        guide.result = v;
+        selected = v;
+        drawMap();
+        renderPlotPanel();
+        renderGuide();
+        return;
+      }
+      if (v && v.status === "pending") {
+        guide.phase = "pending";
+        guide.result = v;
+        renderGuide();
+        return;
+      }
+      if (tries > 0) {
+        setTimeout(function () { guideResolve(n, tries - 1); }, 5000);
+        return;
+      }
+      guide.phase = "pending";
+      guide.result = v || guide.pick;
+      guide.notice = "Your claim went through — the map is still catching up. It will show the plot as yours in a moment.";
+      renderGuide();
+    });
+  }
+  function guideForgeFail(e) {
+    guide.phase = "failed";
+    /* Plain words in the guide; the technical code goes to
+     * the log line under the map, where it belongs. */
+    out("Guided claim stopped: "
+      + ((e && e.code) || (e && e.message) || "UNKNOWN")
+      + " — if a payment was funded, the guide offers Finish my claim; nothing new was charged by this failure.");
+    guide.failMsg = "Something stopped it before it finished — nothing new was charged by this failure."
+      + (forgeRecovery()
+        ? " But the payment from this claim is already made — finish it below. Don't start over."
+        : "");
+    renderGuide();
+  }
+
   /* ---- voxel character generator (DeWayn 2026-12-26) ----
    * Generate = free unlimited local rerolls with a live 3D
    * preview (rotate/zoom); manual mode = pick every layer.
@@ -1811,11 +3075,27 @@
         renderCharPanel();
         return;
       }
-      var payload = JSON.stringify({ p: "katlas", op: "character", traits: spec });
+      var nameEl = $("ka-char-name");
+      var rawName = nameEl ? String(nameEl.value || "") : "";
+      var citizenName = null;
+      if (rawName.trim().length > 0) {
+        citizenName = validateCharName(rawName);
+        if (citizenName === null) {
+          out("Citizen name not used — names are up to " + CHAR_NAME_MAX
+            + " characters with no control characters. Fix the name or clear it for the default '"
+            + CHAR_DEFAULT_NAME + "'. Nothing signed.");
+          return;
+        }
+      }
+      var envObj = { p: "katlas", op: "character", traits: spec };
+      if (citizenName) envObj.name = citizenName;
+      var payload = JSON.stringify(envObj);
       var bytes = new TextEncoder().encode(payload).length;
       var sizeKat = (bytes * 0.00005).toFixed(5);
       if (!window.confirm("Claim this KATLAS character on KAT TESTNET?\n"
         + charSummary(spec) + "\n"
+        + "Citizen name: " + (citizenName || CHAR_DEFAULT_NAME + " (default)")
+        + " — a label only; the name never changes which character this is.\n"
         + "Protocol fee: NONE — character claims carry no protocol fee.\n"
         + "Inscription size fee: ~" + sizeKat + " KAT (0.05 KAT/KB, "
         + bytes + " bytes)\n"
@@ -1825,7 +3105,7 @@
         return;
       }
       gen.claiming = true; renderCharPanel();
-      forgeRun({ p: "katlas", op: "character", traits: spec }, 0,
+      forgeRun(envObj, 0,
         "Claim KATLAS character",
         "Character claimed — re-indexing so the generator, the city and your wallet show it.")
         .then(function (st2) {
@@ -1857,6 +3137,7 @@
         });
       });
     }
+    showKaView("citizens");
     var sec = $("ka-char-sec");
     if (sec && sec.scrollIntoView) sec.scrollIntoView();
     if (found) {
@@ -1879,7 +3160,8 @@
   var charGl = { gl: null, prog: null, vao: null, instBuf: null,
     tex: null, count: 0, yaw: 0.55, pitch: -0.14, dist: 15,
     dragging: false, px: 0, py: 0, started: false,
-    frames: 0, fpsTs: 0, fps: 0, prLevel: 0, modelKey: null };
+    frames: 0, fpsTs: 0, fps: 0, prLevel: 0, modelKey: null,
+    walk: false, blocks: null, spec: null };
   function charGlInit() {
     var cv = $("ka-char-view");
     if (!cv || !cv.getContext) return false;
@@ -1981,26 +3263,64 @@
     var key = charSpecKey(spec);
     if (!charGlInit()) return;
     if (key !== charGl.modelKey) {
-      var model = charModel(spec) || [];
-      var list = [];
-      /* ground stage */
-      list.push(0, -0.62, 0, 5.4, 0.24, 3.4, 0.16, 0.15, 0.22);
-      model.forEach(function (b) {
-        var t = hexRgb(b[3]);
-        list.push((b[0] - 3.5) * 0.55, b[1] * 0.55, (b[2] - 1) * 0.55,
-          0.55, 0.55, 0.55, t[0], t[1], t[2]);
-      });
-      var gl = charGl.gl;
-      gl.bindBuffer(gl.ARRAY_BUFFER, charGl.instBuf);
-      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(list), gl.DYNAMIC_DRAW);
-      charGl.count = list.length / 9;
+      charGl.blocks = charModel(spec) || [];
+      charGl.spec = spec;
       charGl.modelKey = key;
+      charGlCompose(0);
     }
     if (!charGl.started) {
       charGl.started = true;
       charGl.fpsTs = 0;
       requestAnimationFrame(charGlFrame);
     }
+  }
+  /* Compose the instance buffer. Walk mode swings leg and
+   * arm blocks around their hip / shoulder pivots (pendulum
+   * offset by depth below the pivot, opposite phases per
+   * side); idle mode is the static pose — the gentle bob
+   * and slow turntable live in the frame loop's camera. */
+  function charGlCompose(phase) {
+    var gl = charGl.gl;
+    if (!gl || !charGl.blocks) return;
+    var body = null;
+    for (var li = 0; li < CHAR_LAYERS.length; li++) {
+      if (CHAR_LAYERS[li].key !== "body") continue;
+      for (var oi = 0; oi < CHAR_LAYERS[li].options.length; oi++) {
+        if (CHAR_LAYERS[li].options[oi].id === charGl.spec.body) {
+          body = CHAR_LAYERS[li].options[oi];
+        }
+      }
+    }
+    var legLen = body ? body.legLen : 4;
+    var shoulderY = legLen + (body ? body.torsoLen : 5);
+    var list = [];
+    list.push(0, -0.62, 0, 5.4, 0.24, 3.4, 0.16, 0.15, 0.22);
+    charGl.blocks.forEach(function (b) {
+      var dx = 0, dy = 0, dz = 0;
+      if (charGl.walk) {
+        var pivot = -1, side = -1;
+        if (b[1] < legLen && b[0] >= 2 && b[0] <= 5 && b[2] <= 2) {
+          pivot = legLen; side = b[0] < 4 ? 0 : 1;
+        } else if (b[1] >= legLen && b[1] < shoulderY
+            && (b[0] <= 1 || b[0] >= 6)) {
+          pivot = shoulderY; side = b[0] < 4 ? 0 : 1;
+        }
+        if (pivot > 0) {
+          var depth = Math.max(1, pivot - b[1]);
+          var th = 0.55 * Math.sin(phase + (side ? Math.PI : 0));
+          dz = Math.sin(th) * depth * 0.8;
+          dy = (1 - Math.cos(th)) * depth * 0.45;
+        }
+      }
+      var t = hexRgb(b[3]);
+      list.push((b[0] - 3.5) * 0.55, (b[1] + dy) * 0.55,
+        (b[2] + dz - 1) * 0.55,
+        0.55, 0.55, 0.55, t[0], t[1], t[2]);
+      void dx;
+    });
+    gl.bindBuffer(gl.ARRAY_BUFFER, charGl.instBuf);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(list), gl.DYNAMIC_DRAW);
+    charGl.count = list.length / 9;
   }
   function charGlFrame(ts) {
     charGl.raf = requestAnimationFrame(charGlFrame);
@@ -2022,6 +3342,7 @@
           && charGl.prLevel < CHAR_PR_STEPS.length - 1) charGl.prLevel++;
     }
     if (!charGl.dragging) charGl.yaw += 0.004;
+    if (charGl.walk) charGlCompose(ts * 0.0075);
     var w = cv.clientWidth || 300;
     var h = Math.round(w * 0.82);
     var pr = Math.min(window.devicePixelRatio || 1,
@@ -2033,7 +3354,7 @@
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     var cp = Math.cos(charGl.pitch), sp = Math.sin(charGl.pitch);
     var fx = Math.sin(charGl.yaw) * cp, fy = sp, fz = -Math.cos(charGl.yaw) * cp;
-    var target = { x: 0, y: 5.2, z: 0 };
+    var target = { x: 0, y: 5.2 + Math.sin(ts * 0.0016) * 0.07, z: 0 };
     var cam = { x: target.x - fx * charGl.dist,
       y: target.y - fy * charGl.dist, z: target.z - fz * charGl.dist,
       yaw: charGl.yaw, pitch: charGl.pitch };
@@ -2058,6 +3379,16 @@
     });
     var c = $("ka-char-claim");
     if (c) c.addEventListener("click", claimCharacter);
+    var wk = $("ka-char-walk");
+    if (wk) wk.addEventListener("click", function () {
+      charGl.walk = !charGl.walk;
+      wk.setAttribute("aria-pressed", charGl.walk ? "true" : "false");
+      wk.textContent = charGl.walk ? "Stop walk preview" : "Walk preview";
+      if (!charGl.walk) charGlCompose(0);
+      out(charGl.walk
+        ? "Walk preview on — the generator figure walks in place."
+        : "Walk preview off.");
+    });
     renderCharPanel();
   }
 
@@ -2464,6 +3795,7 @@
      * their avatar on their first owned plot — or at spawn
      * (the genesis centre) when they own no plot. */
     city.avatar = null;
+    city.avatarRange = null;
     var av = charAvatarFor(account());
     if (av) {
       var avPlot = av.plot !== null && av.plot !== undefined
@@ -2471,6 +3803,7 @@
       var ac = coordsOf(avPlot);
       var awx = ac.x * CITY_WORLD, awz = ac.y * CITY_WORLD;
       var avModel = charModel(av.spec) || [];
+      var avStart = list.length / 9;
       avModel.forEach(function (b) {
         cityPush(list, boxes, avPlot,
           awx + 11 + (b[0] - 3.5) * 0.6, b[1] * 0.6,
@@ -2479,6 +3812,8 @@
       });
       city.avatar = { plot: avPlot, blocks: avModel.length,
         atSpawn: av.atSpawn, spec: av.spec };
+      city.avatarRange = { start: avStart, count: avModel.length,
+        base: null };
     }
     var gl = city.gl;
     var data = new Float32Array(list);
@@ -2486,6 +3821,11 @@
     gl.bindBuffer(gl.ARRAY_BUFFER, city.instBuf);
     gl.bufferData(gl.ARRAY_BUFFER, data, gl.DYNAMIC_DRAW);
     city.instCount = data.length / 9;
+    if (city.avatarRange) {
+      city.avatarRange.base = data.slice(
+        city.avatarRange.start * 9,
+        (city.avatarRange.start + city.avatarRange.count) * 9);
+    }
     city.boxes = boxes;
     city.chunkKey = key;
     city.building = false;
@@ -2564,6 +3904,20 @@
     cityMatPerspective(cityProjM, 1.13, cv.width / Math.max(1, cv.height), 0.5, 1400);
     gl.uniformMatrix4fv(city.uView, false, cityViewM);
     gl.uniformMatrix4fv(city.uProj, false, cityProjM);
+    /* Idle bob for the standing city avatar: only its own
+     * instance range is re-uploaded (bufferSubData), the
+     * buildings stay static. The avatar stands on its plot
+     * (it does not walk in this build), so no limb swing
+     * applies in the city — the walk cycle lives in the
+     * generator preview. */
+    if (city.avatarRange && city.avatarRange.base && city.instBuf) {
+      var ar = city.avatarRange;
+      var upd = Float32Array.from(ar.base);
+      var bob = Math.sin(ts * 0.0016) * 0.12;
+      for (var ai = 0; ai < ar.count; ai++) upd[ai * 9 + 1] += bob;
+      gl.bindBuffer(gl.ARRAY_BUFFER, city.instBuf);
+      gl.bufferSubData(gl.ARRAY_BUFFER, ar.start * 9 * 4, upd);
+    }
     if (city.instCount) gl.drawElementsInstanced(gl.TRIANGLES, 36, gl.UNSIGNED_SHORT, 0, city.instCount);
   }
   function cityRaycast(clientX, clientY) {
@@ -3280,7 +4634,7 @@
     card.appendChild(btn);
     return card;
   }
-  function charBrowseCard(spec, insc, owner, pending) {
+  function charBrowseCard(spec, insc, owner, pending, citizenName) {
     var card = el("div", "ka-card");
     var cv = document.createElement("canvas");
     cv.width = 144; cv.height = 180;
@@ -3288,7 +4642,8 @@
     cv.setAttribute("aria-label", "Voxel character portrait");
     card.appendChild(cv);
     drawCharPortrait(cv, spec);
-    card.appendChild(el("div", "ka-card-name",
+    card.appendChild(el("div", "ka-card-name", charDisplayName(citizenName)));
+    card.appendChild(el("div", "ka-card-sub",
       "Character #" + (insc.number !== null && insc.number !== undefined
         ? insc.number : "—")));
     card.appendChild(el("div", "ka-card-dist", charSummary(spec)));
@@ -3300,6 +4655,7 @@
     load.type = "button"; load.className = "btn";
     load.textContent = "Load in generator";
     load.addEventListener("click", function () {
+      showKaView("citizens");
       charLoadSpec(spec);
       var sec = $("ka-char-sec");
       if (sec && sec.scrollIntoView) sec.scrollIntoView();
@@ -3338,17 +4694,93 @@
     claimed.forEach(function (entry) {
       grid.appendChild(charBrowseCard(entry.spec,
         entry.canonical.inscription,
-        liveOwnerOf(entry.canonical.inscription), false));
+        liveOwnerOf(entry.canonical.inscription), false, entry.name));
     });
     idx.charPending.forEach(function (list) {
       list.forEach(function (p) {
-        grid.appendChild(charBrowseCard(p.traits, p.inscription, null, true));
+        grid.appendChild(charBrowseCard(p.traits, p.inscription, null, true,
+          p.name));
       });
     });
     if (count) {
       count.textContent = claimed.length.toLocaleString()
         + " generator-claimed characters · " + pendingCharTotal()
         + " pending · 12 game-wave set";
+    }
+  }
+  /* ---- KATLAS sub-views (2026-12-26): Map & Plots /
+   * Citizens / Browse — one visible at a time inside the
+   * KATLAS tab. The Citizens view is the generator's home:
+   * "Generate your Citizen" + My Citizens / All Citizens. */
+  var kaView = "map";
+  var citMode = "all";
+  function showKaView(v) {
+    kaView = v;
+    var g = $("ka-group-map"); if (g) g.hidden = v !== "map";
+    var b = $("ka-browse-sec"); if (b) b.hidden = v !== "browse";
+    var c = $("ka-char-sec"); if (c) c.hidden = v !== "citizens";
+    [["ka-nav-map", "map"], ["ka-nav-citizens", "citizens"],
+     ["ka-nav-browse", "browse"]].forEach(function (p) {
+      var btn = $(p[0]);
+      if (btn) btn.setAttribute("aria-selected",
+        kaView === p[1] ? "true" : "false");
+    });
+    if (v === "citizens") { renderCharPanel(); renderCitizens(); }
+    if (v === "browse") { renderBrowse(); renderDistricts(); }
+    if (v === "map") drawMap();
+  }
+  function renderCitizens() {
+    var grid = $("ka-citizens"), count = $("ka-citizens-count");
+    if (!grid) return;
+    var mineBtn = $("ka-cit-tab-mine"), allBtn = $("ka-cit-tab-all");
+    if (mineBtn) mineBtn.setAttribute("aria-selected",
+      citMode === "mine" ? "true" : "false");
+    if (allBtn) allBtn.setAttribute("aria-selected",
+      citMode === "all" ? "true" : "false");
+    grid.textContent = "";
+    if (!idx.ready) {
+      if (count) count.textContent = idx.scanning
+        ? "Indexing inscriptions…" : "Citizens load with the index.";
+      return;
+    }
+    var me = account();
+    var shown = 0;
+    if (citMode === "all") {
+      GW_CHARS.forEach(function (g) { grid.appendChild(gwCharCard(g)); shown++; });
+    }
+    var claimed = [];
+    idx.characters.forEach(function (entry) { claimed.push(entry); });
+    claimed.sort(function (a, b) {
+      return (a.canonical.inscription.number || 0)
+        - (b.canonical.inscription.number || 0);
+    });
+    claimed.forEach(function (entry) {
+      var owner = liveOwnerOf(entry.canonical.inscription);
+      if (citMode === "mine" && (!me || owner !== me)) return;
+      grid.appendChild(charBrowseCard(entry.spec,
+        entry.canonical.inscription, owner, false, entry.name));
+      shown++;
+    });
+    idx.charPending.forEach(function (list) {
+      list.forEach(function (p) {
+        if (citMode === "mine"
+            && (!me || (p.inscription.owner || null) !== me)) return;
+        grid.appendChild(charBrowseCard(p.traits, p.inscription, null, true,
+          p.name));
+        shown++;
+      });
+    });
+    if (count) {
+      count.textContent = citMode === "mine"
+        ? (me ? shown.toLocaleString() + " citizen(s) held by your wallet"
+          : "Connect a wallet to see your citizens.")
+        : claimed.length.toLocaleString() + " generator-claimed citizens · "
+          + pendingCharTotal() + " pending · 12 game-wave set";
+    }
+    if (!shown && citMode === "mine") {
+      grid.appendChild(el("div", "fg-help", me
+        ? "No citizens held by this wallet yet — generate one above and claim it."
+        : "Connect a tkat1p wallet to see your citizens."));
     }
   }
   function renderBrowse() {
@@ -3439,9 +4871,20 @@
             return pt[0] >= 0 && pt[1] >= 0 && pt[0] < GRID && pt[1] < GRID
               && isUnlockedAt(plotNumber(pt[0], pt[1]), h);
           });
+        var pendingInDistrict = 0;
+        if (idx.pending) {
+          idx.pending.forEach(function (list, pn) {
+            var pc = coordsOf(pn);
+            if (pc.x >= x0 && pc.x < x0 + 100 && pc.y >= y0 && pc.y < y0 + 100
+                && !idx.registry.has(pn)) pendingInDistrict += list.length;
+          });
+        }
         outList.push({ dx: dx, dy: dy, x0: x0, y0: y0,
           name: (dx === 0 && dy === 0) ? "Genesis District" : "District " + dx + ", " + dy,
           claimed: claimed, unlocked: unlockedInDistrict,
+          pending: pendingInDistrict,
+          available: Math.max(0, unlockedInDistrict - claimed - pendingInDistrict),
+          locked: Math.max(0, 10000 - unlockedInDistrict),
           state: fullyUnlocked ? "Fully unlocked"
             : anyUnlocked ? "Unlocking — frontier ring" : "Locked" });
       }
@@ -3462,11 +4905,13 @@
         var n = plotNumber(x, y), entry = idx.registry.get(n);
         var col;
         if (entry) {
-          col = (me && liveOwner(entry) === me) ? "#ffd94a"
-            : THUMB_TONES[hashStr(String(n)) % 3];
+          col = (me && liveOwner(entry) === me) ? "#f4c542"
+            : ["#e10618", "#b00515", "#c40d1d"][hashStr(String(n)) % 3];
+        } else if (idx.pending && idx.pending.has(n)) {
+          col = "#ff8c1a";
         } else if (idx.height !== null && rankOf(n) < unlockedCountAt(idx.height)) {
-          col = "#3a2a12";
-        } else col = "#0d0d0f";
+          col = "#1e9e4a";
+        } else col = "#232c3d";
         ctx.fillStyle = col;
         ctx.fillRect(gx * cw + 0.5, gy * ch + 0.5, Math.max(1, cw - 1), Math.max(1, ch - 1));
       }
@@ -3489,8 +4934,11 @@
       drawDistrictThumb(cv, d);
       card.appendChild(el("div", "ka-card-name", d.name));
       card.appendChild(el("div", "ka-card-sub",
-        "Claimed " + d.claimed.toLocaleString() + " / 10,000 plots · Unlocked "
-        + d.unlocked.toLocaleString() + " / 10,000 · " + d.state));
+        "Claimed " + d.claimed.toLocaleString()
+        + " · Available " + d.available.toLocaleString()
+        + " · Pending " + d.pending.toLocaleString()
+        + " · Locked " + d.locked.toLocaleString()
+        + " / 10,000 plots · " + d.state));
       var b = document.createElement("button");
       b.type = "button"; b.className = "btn";
       b.textContent = "Open district";
@@ -3663,6 +5111,30 @@
       loadMine();
       out("My Plots refreshed from the local index — tap one to jump to it on the map.");
     });
+    var guideBtn = $("ka-guide-open");
+    if (guideBtn) guideBtn.addEventListener("click", openGuide);
+    var navMap = $("ka-nav-map");
+    if (navMap) navMap.addEventListener("click", function () { showKaView("map"); });
+    var navCit = $("ka-nav-citizens");
+    if (navCit) navCit.addEventListener("click", function () { showKaView("citizens"); });
+    var navBr = $("ka-nav-browse");
+    if (navBr) navBr.addEventListener("click", function () { showKaView("browse"); });
+    var citMine = $("ka-cit-tab-mine");
+    if (citMine) citMine.addEventListener("click", function () {
+      citMode = "mine"; renderCitizens();
+    });
+    var citAll = $("ka-cit-tab-all");
+    if (citAll) citAll.addEventListener("click", function () {
+      citMode = "all"; renderCitizens();
+    });
+    var availOnlyBox = $("ka-avail-only");
+    if (availOnlyBox) availOnlyBox.addEventListener("change", function () {
+      availOnly = !!availOnlyBox.checked;
+      drawMap();
+      out(availOnly
+        ? "Available only: claimed, pending and locked plots are dimmed so claimable plots stand out."
+        : "Available only off — full map colours restored.");
+    });
     renderStatus();
     drawMap();
     deepLink();
@@ -3682,12 +5154,32 @@
     scanIndex: scanIndex, plotView: plotView, selectPlot: selectPlot,
     drawThumb: drawThumb, deepLink: deepLink,
     claimSelected: claimSelected, openViewer: openViewer,
+    guide: { open: openGuide, close: closeGuide,
+      choose: guideChoose, startClaim: guideStartClaim,
+      finishRecovery: guideFinishRecovery,
+      reroll: function () { var v = guideNextPick(); renderGuide(); return v; },
+      pool: guidePool, estimate: guideEstimate,
+      state: function () {
+        return { step: guide.step, mode: guide.mode,
+          phase: guide.phase, notice: guide.notice,
+          pick: guide.pick ? guide.pick.plot : null,
+          result: guide.result ? { plot: guide.result.plot,
+            status: guide.result.status,
+            claimNumber: guide.result.claimNumber,
+            claimInscriptionId: guide.result.claimInscriptionId,
+            owner: guide.result.owner } : null };
+      } },
     openEditor: openEditor, loadMine: loadMine,
     parseInscription: parseInscription,
     unlockedCountAt: unlockedCountAt, isUnlockedAt: isUnlockedAt,
     unlockHeightOf: unlockHeightOf, rankOf: rankOf, ringOf: ringOf,
     districtOf: districtOf, setView: setView, drawMap: drawMap,
     cellColor: cellColor, browseUniverse: browseUniverse,
+    cellState: cellState, stateStyle: stateStyle,
+    frontier: nextRingInfo, legendCounts: legendCounts,
+    renderLegend: renderLegend,
+    view: { show: showKaView, current: function () { return kaView; },
+      citizens: renderCitizens },
     districtsList: districtsList,
     city: { open: openCity, close: closeCity,
       info: function () {

@@ -23,7 +23,12 @@ for (const id of ['ka-status', 'ka-map', 'ka-map-label', 'ka-zoom-in',
     'ka-ed-view', 'ka-ed-publish', 'ka-ed-close', 'ka-ed-out',
     'ka-city-enter', 'ka-city-sec', 'ka-city', 'ka-city-fps',
     'ka-city-load', 'ka-city-stick', 'ka-city-nub', 'ka-city-card',
-    'ka-city-out', 'ka-city-close']) {
+    'ka-city-out', 'ka-city-close',
+    'ka-guide-open', 'ka-guide', 'ka-guide-body',
+    'ka-subnav', 'ka-nav-map', 'ka-nav-citizens', 'ka-nav-browse',
+    'ka-group-map', 'ka-legend', 'ka-legend-counts', 'ka-avail-only',
+    'ka-char-name', 'ka-char-walk', 'ka-cit-tab-mine', 'ka-cit-tab-all',
+    'ka-citizens', 'ka-citizens-count']) {
   assert.ok(idx.includes('id="' + id + '"'), 'missing #' + id);
 }
 console.log('ok KATLAS panel + controls present');

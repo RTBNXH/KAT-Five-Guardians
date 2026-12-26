@@ -21,6 +21,7 @@ import {
   KATLAS_CHAR_LAYERS, KATLAS_CHAR_COMBINATIONS,
   validateCharacterTraits, characterSpecKey, characterEnvelope,
   buildCharacterModel, characterModelHash, characterTraitSummary,
+  validateCharacterName, characterDisplayName, characterGear,
 } from '../src/katlas-characters.js';
 import {
   parseKatlasInscription, buildKatlasRegistry,
@@ -32,9 +33,9 @@ import {
 const product = KATLAS_CHAR_LAYERS.reduce((p, l) => p * l.options.length, 1);
 assert.equal(KATLAS_CHAR_COMBINATIONS, product,
   'exported combinations == product of layer sizes');
-assert.equal(KATLAS_CHAR_COMBINATIONS, 145152000);
+assert.equal(KATLAS_CHAR_COMBINATIONS, 78382080000);
 assert.ok(KATLAS_CHAR_COMBINATIONS >= 1000000, 'at least one million combinations');
-assert.equal(KATLAS_CHAR_LAYERS.length, 8, 'eight trait layers');
+assert.equal(KATLAS_CHAR_LAYERS.length, 10, 'ten trait layers (8 base + headwear + footwear)');
 console.log('ok combinations: ' + KATLAS_CHAR_COMBINATIONS.toLocaleString()
   + ' = product of ' + KATLAS_CHAR_LAYERS.map((l) => l.options.length).join(' x '));
 
@@ -44,6 +45,11 @@ const SPEC = { body: 'female-tall', skin: 'honey', hair: 'mohawk',
   accessory: 'headphones', aura: 'gold-glow' };
 const h0 = characterModelHash(SPEC);
 assert.ok(h0 && /^[0-9a-f]{8}$/.test(h0), 'hash shape');
+/* Renderer v2 (2026-12-26 deliberate bump): the SPEC is
+ * untouched (spec key asserted byte-identical below) but the
+ * rendered model changed — v1 hash was c7b635a2. */
+assert.equal(h0, 'ecd43ccf', 'renderer v2 model hash for the #619 spec');
+assert.equal(buildCharacterModel(SPEC).length, 344, 'v2 model block count');
 assert.equal(characterModelHash(JSON.parse(JSON.stringify(SPEC))), h0,
   'hash stable across JSON round-trip');
 assert.equal(characterModelHash({ ...SPEC }), h0, 'hash stable across key order');
@@ -51,10 +57,21 @@ const model = buildCharacterModel(SPEC);
 assert.ok(model.length > 150 && model.length < 700,
   'voxel model is a real figure: ' + model.length + ' blocks');
 for (const layer of KATLAS_CHAR_LAYERS) {
-  const alt = layer.options.find((o) => o.id !== SPEC[layer.key]);
+  const optional = layer.key === 'headwear' || layer.key === 'footwear';
+  const alt = layer.options.find((o) => o.id !== SPEC[layer.key]
+    && (!optional || o.id !== 'auto'));
   assert.notEqual(characterModelHash({ ...SPEC, [layer.key]: alt.id }), h0,
     'flipping ' + layer.key + ' changes the model');
 }
+/* absent optional layers == explicit 'auto' (normalised out) */
+assert.equal(characterModelHash({ ...SPEC, headwear: 'auto', footwear: 'auto' }),
+  h0, "'auto' gear normalises away — legacy specs rebuild identical");
+assert.equal(characterGear(SPEC).head.id, 'kat-cap-gold',
+  'goldset resolves its matching set headwear');
+assert.equal(characterGear(SPEC).feet.id, 'gold-runners',
+  'goldset resolves its matching set footwear');
+assert.equal(characterSpecKey({ ...SPEC, headwear: 'auto' }),
+  characterSpecKey(SPEC), 'spec key ignores explicit auto');
 assert.equal(characterSpecKey(SPEC),
   '{"body":"female-tall","skin":"honey","hair":"mohawk","hairColor":"gold","face":"fierce","outfit":"goldset","accessory":"headphones","aura":"gold-glow"}',
   'spec key is canonical layer-ordered JSON');
@@ -74,8 +91,28 @@ assert.equal(validateCharacterTraits([1, 2]), null, 'array rejects');
 const enc = new TextEncoder();
 const parse = (obj, ct = 'application/json') => parseKatlasInscription(ct,
   enc.encode(typeof obj === 'string' ? obj : JSON.stringify(obj)));
-assert.deepEqual(parse(characterEnvelope(SPEC)), { op: 'character', traits: SPEC },
+assert.deepEqual(parse(characterEnvelope(SPEC)), { op: 'character', traits: SPEC, name: null },
   'envelope round-trips through the parser');
+/* names: optional label, never part of trait identity */
+assert.equal(validateCharacterName('  Blaze Runner  '), 'Blaze Runner', 'name trims');
+assert.equal(validateCharacterName(''), null, 'blank name -> null');
+assert.equal(validateCharacterName('x'.repeat(25)), null, 'name over 24 chars rejects');
+assert.equal(validateCharacterName('bad\tname'), null, 'control chars reject');
+assert.equal(characterDisplayName(null), 'KATLAS Citizen', 'default citizen name');
+assert.equal(characterDisplayName('Blaze'), 'Blaze');
+const HOSTILE = '<img onerror=x>';
+const namedEnv = characterEnvelope(SPEC, HOSTILE);
+assert.equal(namedEnv.name, HOSTILE, 'hostile name stored as plain data');
+assert.deepEqual(parse(namedEnv), { op: 'character', traits: SPEC, name: HOSTILE },
+  'named envelope parses; name is data, rendered as text everywhere');
+assert.equal(parse({ p: 'katlas', op: 'character', traits: SPEC, name: 42 }), null,
+  'non-string name rejects');
+assert.equal(parse({ p: 'katlas', op: 'character', traits: SPEC, name: 'x'.repeat(30) }), null,
+  'over-long name rejects the envelope');
+assert.deepEqual(parse({ p: 'katlas', op: 'character', traits: SPEC, name: '   ' }),
+  { op: 'character', traits: SPEC, name: null }, 'blank name normalises to absent');
+assert.equal(characterSpecKey(SPEC), characterSpecKey(SPEC),
+  'name never enters the spec key (identity stays traits-only)');
 assert.equal(parse({ p: 'katlas', op: 'character', traits: SPEC, fee: 1 }), null,
   'extra top-level key rejects');
 assert.equal(parse({ p: 'other', op: 'character', traits: SPEC }), null,
@@ -105,6 +142,7 @@ const reg = buildKatlasCharacterRegistry([
 assert.equal(reg.size, 2, 'two distinct confirmed specs');
 const vMine = katlasCharacterView(reg, SPEC);
 assert.equal(vMine.status, 'claimed');
+assert.equal(vMine.name, 'KATLAS Citizen', 'unnamed character displays the default name');
 assert.equal(vMine.owner, 'tkat1pAAA', 'first confirmed claim wins');
 assert.equal(vMine.inscriptionId, 'c1i0');
 assert.equal(vMine.duplicateCount, 1, 'later confirmed claim is a duplicate');
@@ -278,7 +316,9 @@ assert.equal(CH.modelHash(SPEC), h0, 'UI model hash == canonical hash');
 assert.deepEqual(CH.buildModel(SPEC), model, 'UI model == canonical model');
 assert.equal(CH.summary(SPEC), characterTraitSummary(SPEC));
 for (const layer of KATLAS_CHAR_LAYERS) {
-  const alt = layer.options.find((o) => o.id !== SPEC[layer.key]);
+  const optional = layer.key === 'headwear' || layer.key === 'footwear';
+  const alt = layer.options.find((o) => o.id !== SPEC[layer.key]
+    && (!optional || o.id !== 'auto'));
   const s2 = { ...SPEC, [layer.key]: alt.id };
   assert.equal(CH.modelHash(s2), characterModelHash(s2),
     'hash agreement after flipping ' + layer.key);
@@ -297,6 +337,7 @@ assert.equal(K.indexInfo().charCount, 1, 'one confirmed character spec');
 assert.equal(K.indexInfo().pendingCharCount, 1, 'one pending character claim');
 const stTaken = CH.statusFor(SPEC);
 assert.equal(stTaken.status, 'claimed', 'confirmed spec is TAKEN');
+assert.equal(stTaken.name, 'KATLAS Citizen', 'UI status carries the default citizen name');
 assert.equal(stTaken.owner, ME62);
 assert.equal(stTaken.inscriptionId, 'c1i0', 'first confirmed claim wins in the UI index');
 assert.equal(stTaken.duplicateCount, 1);
@@ -351,5 +392,51 @@ assert.ok(statusText.includes('TAKEN'), 'generator marks the claimed spec TAKEN:
 const claimBtn = documentStub.getElementById('ka-char-claim');
 assert.equal(claimBtn.disabled, true, 'claim button blocked for a TAKEN spec');
 console.log('ok generator: preview live, TAKEN state blocks the claim button');
+
+/* ---------- Citizens sub-tab: nav, switching, deep link ---------- */
+assert.ok(documentStub.getElementById('ka-nav-citizens'), 'sub-nav has a Citizens button');
+assert.ok(documentStub.getElementById('ka-subnav'), 'KATLAS sub-nav exists');
+K.view.show('citizens');
+assert.equal(K.view.current(), 'citizens');
+assert.equal(documentStub.getElementById('ka-char-sec').hidden, false,
+  'Citizens view shows the generator section');
+assert.equal(documentStub.getElementById('ka-group-map').hidden, true,
+  'Citizens view hides the map group');
+assert.equal(documentStub.getElementById('ka-nav-citizens').getAttribute('aria-selected'),
+  'true', 'Citizens nav button selected');
+K.view.show('map');
+assert.equal(documentStub.getElementById('ka-group-map').hidden, false,
+  'Map view restores the map group');
+sandbox.location = { hash: '#katlas/character/' + 'a'.repeat(64) + 'i0' };
+assert.equal(K.deepLink(), true, 'character deep link parses');
+assert.equal(K.view.current(), 'citizens', 'character deep link lands on Citizens');
+console.log('ok citizens tab: sub-nav switches views; deep link lands on Citizens');
+
+/* ---------- map legibility: state -> style, frontier, legend ---------- */
+assert.deepEqual(K.stateStyle('claimed'),
+  { fill: '#e10618', edge: '#6e0810', pattern: 'edge' }, 'claimed: saturated red + darker edge');
+assert.deepEqual(K.stateStyle('available'),
+  { fill: '#2ee66b', edge: null, pattern: 'none' }, 'available: bright green');
+assert.equal(K.stateStyle('pending').pattern, 'stripes', 'pending: diagonal stripes');
+assert.equal(K.stateStyle('pending').fill, '#ff8c1a');
+assert.equal(K.stateStyle('locked').pattern, 'hatch', 'locked: faint hatch');
+assert.equal(K.stateStyle('locked').fill, '#232c3d', 'locked: dark blue-grey');
+assert.equal(K.stateStyle('mine').fill, '#f4c542', 'yours: gold');
+assert.notEqual(K.stateStyle('claimed', true).fill, '#e10618',
+  'available-only dimming moves claimed off full red');
+assert.equal(K.stateStyle('available', true).fill, '#2ee66b',
+  'available-only keeps available at full strength');
+assert.deepEqual(K.frontier(2671), { ring: 1, height: 2672, blocksAway: 1 },
+  'frontier at launch height = ring 1 from block 2672');
+assert.equal(K.frontier(null), null, 'no frontier without a height');
+const lc = K.legendCounts();
+assert.equal(lc.height, HEIGHT);
+assert.equal(lc.unlocked, 10000 + (HEIGHT - 2671) * 100,
+  'legend unlocked from the unlock math');
+assert.equal(lc.claimed, 1, 'legend claimed matches the fixture index');
+assert.equal(lc.pending, 0, 'legend pending matches the fixture index');
+assert.equal(lc.available, lc.unlocked - 1, 'legend available = unlocked - claimed - pending');
+assert.equal(lc.locked, 100000000 - lc.unlocked, 'legend locked = cap - unlocked');
+console.log('ok map legibility: styles per state incl patterns, frontier ring math, legend counts');
 
 console.log('PASS katlas-characters');

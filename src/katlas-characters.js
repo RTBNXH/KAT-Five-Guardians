@@ -1,12 +1,15 @@
 /* KATLAS voxel characters (DeWayn 2026-12-26): generative
  * trait-layer characters for the KATLAS city. A character is
- * FULLY described by its trait spec — eight layers, each a
- * named option — and any client rebuilds the identical voxel
- * model from the spec alone (buildCharacterModel is pure and
+ * FULLY described by its trait spec — ten layers, each a named
+ * option — and any client rebuilds the identical voxel model
+ * from the spec alone (buildCharacterModel is pure and
  * deterministic; characterModelHash fingerprints the model).
  *
  * Claim envelope (inscription, JSON, <= 65,000 B):
  *   {"p":"katlas","op":"character","traits":{...spec...}}
+ *   plus an OPTIONAL envelope-level "name" (citizen name,
+ *   <= 24 chars, trimmed; absent = "KATLAS Citizen"). The name
+ *   is a LABEL only — never part of spec identity/uniqueness.
  * First confirmed claim wins the exact combination; the
  * registry lives in src/katlas.js (buildKatlasCharacterRegistry)
  * and is mirrored by the portal local index in
@@ -14,6 +17,35 @@
  * (0.05 KAT/KB) + network ONLY — no protocol fee (DeWayn set
  * none). Characters are VOXEL style, matching the city
  * renderer — never 2D layered (DeWayn 2026-12-26 10:11).
+ *
+ * RENDERER v2 (2026-12-26, DeWayn's proportion/shading sheet):
+ * bigger head with a jaw taper, nose and ears, real voxel face
+ * features per face trait (grin/frown/smirk/flat mouths, teeth,
+ * brows), segmented legs with a knee seam, tapered torso with
+ * a PROUD front relief layer (outfit emblems sit a voxel step
+ * off the body), sleeve/elbow/hand arm segmentation, hair with
+ * volume and a darker under-layer, and two new trait layers —
+ * headwear + footwear — whose pieces render as real geometry.
+ * The SPEC format grew by exactly those two OPTIONAL layers:
+ * a spec without them (e.g. inscription #619) validates
+ * unchanged, keeps the identical spec key, and resolves its
+ * gear from the outfit's coordinated set ("auto"). Renderer v2
+ * is a deliberate visual bump for every character, claimed and
+ * new; spec identity did not change.
+ *
+ * Gear lines (all ORIGINAL designs, style reference only —
+ * no Minecraft/Mojang or any other game's assets):
+ *   RTBNXH/BLOCKCHAIN — KAT-gold medallion fits, Genesis
+ *     hoodie, rune-etched jacket, circuit-trace bomber,
+ *     waveform prints, Guardian pieces (FORGE hammer tee,
+ *     SENTINEL visor), turntable/vinyl charms. No price/moon/
+ *     hype graphics (house rule).
+ *   URBAN HIP-HOP — oversized hoodies, baggy cargos, snapbacks,
+ *     beanies, high-tops, varsity jacket, camo set.
+ *   ROCK'N'ROLL — leather jacket, RTBNXH band tee, ripped
+ *     jeans, boots, studded belt, denim vest.
+ *   MYSTERIOUS — hooded cloaks, shadow robes, masks, long
+ *     eclipse coat.
  *
  * Model grid: x 0..7 (width), z 0..3 (depth, front = z 2/3
  * face), y 0.. up. Blocks are [x, y, z, "#rrggbb"].
@@ -23,7 +55,11 @@
 /* ---- trait layers ----
  * Order is canonical: spec objects are always serialised in
  * this layer order, and the combination count is the true
- * product of the option counts (computed, never hardcoded). */
+ * product of the option counts (computed, never hardcoded).
+ * headwear/footwear come LAST and are OPTIONAL in a spec:
+ * absent (or the explicit id "auto") resolves to the outfit
+ * set's matching pieces, and "auto" is normalised OUT of the
+ * canonical spec so an old 8-layer spec keeps its exact key. */
 export const KATLAS_CHAR_LAYERS = [
   { key: 'body', name: 'Body', options: [
     { id: 'male', name: 'Male', legLen: 4, torsoLen: 5, torsoW: 6, hipW: 4, shoulderW: 6 },
@@ -74,32 +110,48 @@ export const KATLAS_CHAR_LAYERS = [
     { id: 'white', name: 'White', color: '#f5f5f7' },
   ] },
   { key: 'face', name: 'Face', options: [
-    { id: 'determined', name: 'Determined', eye: '#17171a', mouth: '#7a2a1a', mouthW: 2, brows: true, blush: false },
-    { id: 'chill', name: 'Chill', eye: '#17171a', mouth: '#8a5a2b', mouthW: 1, brows: false, blush: false },
-    { id: 'fierce', name: 'Fierce', eye: '#e10618', mouth: '#9e1220', mouthW: 2, brows: true, blush: false },
-    { id: 'happy', name: 'Happy', eye: '#17171a', mouth: '#c4552a', mouthW: 2, brows: false, blush: true },
-    { id: 'cool', name: 'Cool', eye: '#29b6ff', mouth: '#5a3a6b', mouthW: 1, brows: false, blush: false },
-    { id: 'royal', name: 'Royal', eye: '#27408b', mouth: '#7a2a1a', mouthW: 1, brows: true, blush: false },
-    { id: 'sly', name: 'Sly', eye: '#2fa84f', mouth: '#2e7d32', mouthW: 1, brows: true, blush: false },
-    { id: 'sweet', name: 'Sweet', eye: '#52300f', mouth: '#ff6bd5', mouthW: 2, brows: false, blush: true },
-    { id: 'stoic', name: 'Stoic', eye: '#3a3a40', mouth: '#3a3a40', mouthW: 1, brows: true, blush: false },
-    { id: 'star', name: 'Star', eye: '#f4c542', mouth: '#c4552a', mouthW: 2, brows: false, blush: true },
+    { id: 'determined', name: 'Determined', eye: '#17171a', mouth: '#7a2a1a', mouthShape: 'flat', mouthW: 2, brows: true, blush: false },
+    { id: 'chill', name: 'Chill', eye: '#17171a', mouth: '#8a5a2b', mouthShape: 'flat', mouthW: 1, brows: false, blush: false },
+    { id: 'fierce', name: 'Fierce', eye: '#e10618', mouth: '#9e1220', mouthShape: 'frown', mouthW: 2, brows: true, blush: false },
+    { id: 'happy', name: 'Happy', eye: '#17171a', mouth: '#c4552a', mouthShape: 'grin', mouthW: 2, teeth: true, brows: false, blush: true },
+    { id: 'cool', name: 'Cool', eye: '#29b6ff', mouth: '#5a3a6b', mouthShape: 'flat', mouthW: 1, brows: false, blush: false },
+    { id: 'royal', name: 'Royal', eye: '#27408b', mouth: '#7a2a1a', mouthShape: 'flat', mouthW: 1, brows: true, blush: false },
+    { id: 'sly', name: 'Sly', eye: '#2fa84f', mouth: '#2e7d32', mouthShape: 'smirk', mouthW: 2, brows: true, blush: false },
+    { id: 'sweet', name: 'Sweet', eye: '#52300f', mouth: '#ff6bd5', mouthShape: 'grin', mouthW: 2, teeth: false, brows: false, blush: true },
+    { id: 'stoic', name: 'Stoic', eye: '#3a3a40', mouth: '#3a3a40', mouthShape: 'flat', mouthW: 1, brows: true, blush: false },
+    { id: 'star', name: 'Star', eye: '#f4c542', mouth: '#c4552a', mouthShape: 'grin', mouthW: 2, teeth: true, brows: false, blush: true },
   ] },
   { key: 'outfit', name: 'Outfit', options: [
-    { id: 'hoodie', name: 'Hoodie', primary: '#2e7d32', accent: '#f5f5f7', pants: '#27408b' },
-    { id: 'denim', name: 'Denim Jacket', primary: '#27408b', accent: '#d8d8dc', pants: '#17171a' },
-    { id: 'leather', name: 'Leather Jacket', primary: '#241f31', accent: '#8a5a2b', pants: '#17171a' },
-    { id: 'armor', name: 'Knight Armor', primary: '#8d8d93', accent: '#f4c542', pants: '#6e6e73' },
-    { id: 'robe', name: 'Sorcerer Robe', primary: '#5b2a86', accent: '#b26bff', pants: '#241f31' },
-    { id: 'tee', name: 'Classic Tee', primary: '#f5f5f7', accent: '#e10618', pants: '#8a5a2b' },
-    { id: 'suit', name: 'Midnight Suit', primary: '#141821', accent: '#f4c542', pants: '#141821' },
-    { id: 'crimson', name: 'Crimson Street', primary: '#9e1220', accent: '#17171a', pants: '#17171a' },
-    { id: 'goldset', name: 'Gold Set', primary: '#f4c542', accent: '#17171a', pants: '#241f31' },
-    { id: 'neon', name: 'Neon Suit', primary: '#10131c', accent: '#29b6ff', pants: '#10131c' },
-    { id: 'forest', name: 'Forest Kit', primary: '#4a6741', accent: '#8a5a2b', pants: '#6b4a26' },
-    { id: 'royal', name: 'Royal Fit', primary: '#27408b', accent: '#f4c542', pants: '#1a2a52' },
-    { id: 'sunset', name: 'Sunset Set', primary: '#ff7a00', accent: '#ff6bd5', pants: '#5b2a86' },
-    { id: 'shadow', name: 'Shadow Ops', primary: '#17171a', accent: '#3a3a40', pants: '#0d0d10' },
+    /* Original 14 sets (ids locked — claimed specs use them).
+     * set.head / set.feet = the coordinated "auto" gear. */
+    { id: 'hoodie', name: 'Hoodie', primary: '#2e7d32', accent: '#f5f5f7', pants: '#27408b', set: { head: 'none', feet: 'hightops' } },
+    { id: 'denim', name: 'Denim Jacket', primary: '#27408b', accent: '#d8d8dc', pants: '#17171a', set: { head: 'none', feet: 'work-boots' } },
+    { id: 'leather', name: 'Leather Jacket', primary: '#241f31', accent: '#8a5a2b', pants: '#17171a', set: { head: 'leather-band', feet: 'leather-boots' } },
+    { id: 'armor', name: 'Knight Armor', primary: '#8d8d93', accent: '#f4c542', pants: '#6e6e73', set: { head: 'none', feet: 'eclipse-boots' } },
+    { id: 'robe', name: 'Sorcerer Robe', primary: '#5b2a86', accent: '#b26bff', pants: '#241f31', long: true, set: { head: 'hood-shadow', feet: 'silent-slippers' } },
+    { id: 'tee', name: 'Classic Tee', primary: '#f5f5f7', accent: '#e10618', pants: '#8a5a2b', sleeve: 'short', set: { head: 'snapback', feet: 'hightops' } },
+    { id: 'suit', name: 'Midnight Suit', primary: '#141821', accent: '#f4c542', pants: '#141821', set: { head: 'none', feet: 'chelsea-boots' } },
+    { id: 'crimson', name: 'Crimson Street', primary: '#9e1220', accent: '#17171a', pants: '#17171a', set: { head: 'bandana-rock', feet: 'studded-boots' } },
+    { id: 'goldset', name: 'Gold Set', primary: '#f4c542', accent: '#17171a', pants: '#241f31', set: { head: 'kat-cap-gold', feet: 'gold-runners' } },
+    { id: 'neon', name: 'Neon Suit', primary: '#10131c', accent: '#29b6ff', pants: '#10131c', set: { head: 'sentinel-visor', feet: 'circuit-kicks' } },
+    { id: 'forest', name: 'Forest Kit', primary: '#4a6741', accent: '#8a5a2b', pants: '#6b4a26', set: { head: 'bucket-camo', feet: 'work-boots' } },
+    { id: 'royal', name: 'Royal Fit', primary: '#27408b', accent: '#f4c542', pants: '#1a2a52', set: { head: 'none', feet: 'chelsea-boots' } },
+    { id: 'sunset', name: 'Sunset Set', primary: '#ff7a00', accent: '#ff6bd5', pants: '#5b2a86', set: { head: 'waveform-beanie', feet: 'retro-runners' } },
+    { id: 'shadow', name: 'Shadow Ops', primary: '#17171a', accent: '#3a3a40', pants: '#0d0d10', set: { head: 'eclipse-cowl', feet: 'shadow-wraps' } },
+    /* RTBNXH / BLOCKCHAIN line (original designs). */
+    { id: 'genesis-hoodie', name: 'Genesis Hoodie Set', line: 'RTBNXH', primary: '#141416', accent: '#f4c542', pants: '#1c1c20', emblem: 'medallion', set: { head: 'genesis-hood', feet: 'gold-runners' } },
+    { id: 'rune-jacket', name: 'Rune-Etched Jacket Set', line: 'RTBNXH', primary: '#1a2340', accent: '#f4c542', pants: '#10131c', emblem: 'rune', set: { head: 'none', feet: 'circuit-kicks' } },
+    { id: 'circuit-bomber', name: 'Circuit Bomber Set', line: 'RTBNXH', primary: '#101820', accent: '#29b6ff', pants: '#17171a', emblem: 'wave', set: { head: 'waveform-beanie', feet: 'circuit-kicks' } },
+    { id: 'forge-crew', name: 'FORGE Hammer Tee Set', line: 'RTBNXH', primary: '#232733', accent: '#ff7a00', pants: '#3a2e22', emblem: 'hammer', sleeve: 'short', set: { head: 'none', feet: 'work-boots' } },
+    /* URBAN HIP-HOP line. */
+    { id: 'camo-set', name: 'Camo Field Set', line: 'Urban', primary: '#4a6741', accent: '#8a5a2b', pants: '#55613f', set: { head: 'bucket-camo', feet: 'hightops' } },
+    { id: 'varsity', name: 'Varsity Jacket Set', line: 'Urban', primary: '#9e1220', accent: '#f5f5f7', pants: '#27408b', set: { head: 'snapback', feet: 'retro-runners' } },
+    /* ROCK'N'ROLL line. */
+    { id: 'band-tee', name: 'RTBNXH Band Tee Set', line: 'Rock', primary: '#17171a', accent: '#e10618', pants: '#27408b', detail: 'rips', sleeve: 'short', set: { head: 'bandana-rock', feet: 'studded-boots' } },
+    { id: 'denim-vest', name: 'Denim Vest Set', line: 'Rock', primary: '#3a5a8c', accent: '#d8d8dc', pants: '#17171a', sleeve: 'vest', set: { head: 'leather-band', feet: 'leather-boots' } },
+    /* MYSTERIOUS line. */
+    { id: 'eclipse-coat', name: 'Eclipse Coat Set', line: 'Mysterious', primary: '#241b33', accent: '#8a4bd6', pants: '#17121f', long: true, set: { head: 'eclipse-cowl', feet: 'eclipse-boots' } },
+    { id: 'shadow-robe', name: 'Shadow Robe Set', line: 'Mysterious', primary: '#101014', accent: '#3a3a40', pants: '#0d0d10', long: true, set: { head: 'hood-shadow', feet: 'shadow-wraps' } },
   ] },
   { key: 'accessory', name: 'Accessory', options: [
     { id: 'none', name: 'None' },
@@ -114,6 +166,13 @@ export const KATLAS_CHAR_LAYERS = [
     { id: 'halo', name: 'Halo' },
     { id: 'earrings', name: 'Earrings' },
     { id: 'bandana', name: 'Bandana' },
+    /* 2026-12-26 gear expansion (original designs). */
+    { id: 'gold-medallion', name: 'KAT-Gold Medallion' },
+    { id: 'vinyl-charm', name: 'Vinyl Charm' },
+    { id: 'glow-wristband', name: 'Glow Wristband' },
+    { id: 'side-bag', name: 'Side Bag' },
+    { id: 'black-halo', name: 'Black Halo' },
+    { id: 'scroll-case', name: 'Scroll Case' },
   ] },
   { key: 'aura', name: 'Aura', options: [
     { id: 'none', name: 'None', color: null, ring: null },
@@ -127,15 +186,62 @@ export const KATLAS_CHAR_LAYERS = [
     { id: 'shadow', name: 'Shadow', color: '#3a3a40', ring: 'posts' },
     { id: 'white-halo', name: 'White Halo', color: '#f5f5f7', ring: 'top' },
   ] },
+  { key: 'headwear', name: 'Headwear', options: [
+    { id: 'auto', name: 'Auto — outfit set match' },
+    { id: 'none', name: 'None' },
+    /* RTBNXH / BLOCKCHAIN */
+    { id: 'kat-cap-gold', name: 'KAT-Gold Cap', line: 'RTBNXH', kind: 'cap', main: '#f4c542', trim: '#17171a' },
+    { id: 'genesis-hood', name: 'Genesis Hood', line: 'RTBNXH', kind: 'hood', main: '#141416', trim: '#f4c542' },
+    { id: 'sentinel-visor', name: 'SENTINEL Visor', line: 'RTBNXH', kind: 'visor', main: '#141821', trim: '#f4c542' },
+    { id: 'waveform-beanie', name: 'Waveform Beanie', line: 'RTBNXH', kind: 'beanie', main: '#232733', trim: '#29b6ff' },
+    /* URBAN HIP-HOP */
+    { id: 'snapback', name: 'Crimson Snapback', line: 'Urban', kind: 'cap', main: '#9e1220', trim: '#17171a' },
+    { id: 'beanie-grey', name: 'Grey Beanie', line: 'Urban', kind: 'beanie', main: '#4a4a52', trim: '#d8d8dc' },
+    { id: 'bucket-camo', name: 'Camo Bucket Hat', line: 'Urban', kind: 'bucket', main: '#4a6741', trim: '#8a5a2b' },
+    { id: 'fitted-royal', name: 'Royal Fitted Cap', line: 'Urban', kind: 'cap', main: '#27408b', trim: '#f4c542' },
+    /* ROCK'N'ROLL */
+    { id: 'leather-band', name: 'Leather Headband', line: 'Rock', kind: 'band', main: '#241f31', trim: '#8a5a2b' },
+    { id: 'bandana-rock', name: 'Rock Bandana', line: 'Rock', kind: 'bandana', main: '#17171a', trim: '#e10618' },
+    /* MYSTERIOUS */
+    { id: 'hood-shadow', name: 'Shadow Hood', line: 'Mysterious', kind: 'hood', main: '#101014', trim: '#3a3a40' },
+    { id: 'eclipse-cowl', name: 'Eclipse Cowl', line: 'Mysterious', kind: 'hood', main: '#241b33', trim: '#8a4bd6' },
+    { id: 'void-mask', name: 'Void Mask', line: 'Mysterious', kind: 'mask', main: '#101014', trim: '#8a4bd6' },
+  ] },
+  { key: 'footwear', name: 'Footwear', options: [
+    { id: 'auto', name: 'Auto — outfit set match' },
+    { id: 'barefoot', name: 'Barefoot' },
+    /* RTBNXH / BLOCKCHAIN */
+    { id: 'gold-runners', name: 'Gold Runners', line: 'RTBNXH', main: '#f4c542', sole: '#f5f5f7', accent: '#17171a' },
+    { id: 'circuit-kicks', name: 'Circuit Kicks', line: 'RTBNXH', main: '#101820', sole: '#29b6ff', accent: '#29b6ff' },
+    { id: 'genesis-boots', name: 'Genesis Boots', line: 'RTBNXH', main: '#141416', sole: '#3a3a40', accent: '#f4c542' },
+    /* URBAN HIP-HOP */
+    { id: 'hightops', name: 'High-Top Sneakers', line: 'Urban', main: '#f5f5f7', sole: '#e10618', accent: '#17171a' },
+    { id: 'retro-runners', name: 'Retro Runners', line: 'Urban', main: '#e8cf7a', sole: '#f5f5f7', accent: '#9e1220' },
+    { id: 'work-boots', name: 'Work Boots', line: 'Urban', main: '#8a5a2b', sole: '#3a2a16', accent: '#d8d8dc' },
+    /* ROCK'N'ROLL */
+    { id: 'leather-boots', name: 'Leather Boots', line: 'Rock', main: '#241f31', sole: '#17171a', accent: '#8a5a2b' },
+    { id: 'studded-boots', name: 'Studded Boots', line: 'Rock', main: '#17171a', sole: '#101014', accent: '#d8d8dc' },
+    { id: 'chelsea-boots', name: 'Chelsea Boots', line: 'Rock', main: '#3a3a40', sole: '#17171a', accent: '#6e6e73' },
+    /* MYSTERIOUS */
+    { id: 'shadow-wraps', name: 'Shadow Wraps', line: 'Mysterious', main: '#101014', sole: '#0d0d10', accent: '#3a3a40' },
+    { id: 'eclipse-boots', name: 'Eclipse Boots', line: 'Mysterious', main: '#241b33', sole: '#17121f', accent: '#8a4bd6' },
+    { id: 'silent-slippers', name: 'Silent Slippers', line: 'Mysterious', main: '#5b2a86', sole: '#241f31', accent: '#b26bff' },
+  ] },
 ];
 
-export const KATLAS_CHAR_LAYER_KEYS =
-  KATLAS_CHAR_LAYERS.map((l) => l.key);
+/* Layers that may be absent from a spec (see header). */
+export const KATLAS_CHAR_OPTIONAL_KEYS = ['headwear', 'footwear'];
+/* Display name for a citizen with no name key (label only). */
+export const KATLAS_CHARACTER_DEFAULT_NAME = 'KATLAS Citizen';
+export const KATLAS_CHARACTER_NAME_MAX = 24;
 
 /* The TRUE combination count: the product of the layer
  * option counts, computed from the tables above. */
 export const KATLAS_CHAR_COMBINATIONS = KATLAS_CHAR_LAYERS
   .reduce((p, l) => p * l.options.length, 1);
+
+export const KATLAS_CHAR_LAYER_KEYS =
+  KATLAS_CHAR_LAYERS.map((l) => l.key);
 
 const LAYER_BY_KEY = new Map(KATLAS_CHAR_LAYERS.map((l) => [l.key, l]));
 export function charLayerOption(layerKey, optionId) {
@@ -145,19 +251,30 @@ export function charLayerOption(layerKey, optionId) {
 }
 
 /* Validate a raw traits value into a canonical spec (keys in
- * layer order, option ids only). Strict: non-object, missing
- * or extra trait keys, non-string or unknown options all
- * reject — fail closed, mirroring the plot parsers. */
+ * layer order, option ids only). Strict: non-object, unknown
+ * trait keys, missing BASE layers, non-string or unknown
+ * options all reject — fail closed, mirroring the plot parsers.
+ * The two optional layers (headwear/footwear) may be absent;
+ * the explicit id "auto" normalises AWAY (absent === auto), so
+ * a pre-expansion spec keeps its exact canonical key. */
 export function validateCharacterTraits(traits) {
   if (!traits || typeof traits !== 'object' || Array.isArray(traits)) {
     return null;
   }
-  const keys = Object.keys(traits);
-  if (keys.length !== KATLAS_CHAR_LAYERS.length) return null;
+  for (const k of Object.keys(traits)) {
+    if (!LAYER_BY_KEY.has(k)) return null;
+  }
   const spec = {};
   for (const layer of KATLAS_CHAR_LAYERS) {
     const v = traits[layer.key];
+    if (v === undefined) {
+      if (KATLAS_CHAR_OPTIONAL_KEYS.includes(layer.key)) continue;
+      return null;
+    }
     if (!charLayerOption(layer.key, v)) return null;
+    if (KATLAS_CHAR_OPTIONAL_KEYS.includes(layer.key) && v === 'auto') {
+      continue;
+    }
     spec[layer.key] = v;
   }
   return spec;
@@ -165,32 +282,78 @@ export function validateCharacterTraits(traits) {
 
 /* Canonical uniqueness key for a spec: JSON with the trait
  * keys in layer order. Two specs are the same character iff
- * their keys are equal strings. */
+ * their keys are equal strings. Names never enter the key. */
 export function characterSpecKey(spec) {
   const s = validateCharacterTraits(spec);
   if (!s) return null;
   return JSON.stringify(s);
 }
 
-export function characterEnvelope(spec) {
+export function characterEnvelope(spec, name) {
   const s = validateCharacterTraits(spec);
   if (!s) return null;
-  return { p: 'katlas', op: 'character', traits: s };
+  const env = { p: 'katlas', op: 'character', traits: s };
+  if (name !== undefined && name !== null) {
+    const n = validateCharacterName(name);
+    if (n === null) return null;
+    env.name = n;
+  }
+  return env;
+}
+
+/* Citizen name validation (envelope-level label): a string
+ * that trims to 1..24 chars with no control characters.
+ * Returns the trimmed name or null. Blank/absent is NOT an
+ * error at envelope level — callers treat it as no name. */
+export function validateCharacterName(name) {
+  if (typeof name !== 'string') return null;
+  const t = name.trim();
+  if (t.length < 1 || t.length > KATLAS_CHARACTER_NAME_MAX) return null;
+  if (/[\u0000-\u001f\u007f]/.test(t)) return null;
+  return t;
+}
+export function characterDisplayName(name) {
+  return validateCharacterName(name) || KATLAS_CHARACTER_DEFAULT_NAME;
+}
+
+/* Resolve a spec's effective gear: explicit headwear/footwear
+ * win; absent/"auto" falls back to the outfit set's matching
+ * pieces. Returns option objects (head may be the 'none'
+ * option). */
+export function characterGear(spec) {
+  const s = validateCharacterTraits(spec);
+  if (!s) return null;
+  const outfit = charLayerOption('outfit', s.outfit);
+  const headId = s.headwear !== undefined ? s.headwear
+    : (outfit.set ? outfit.set.head : 'none');
+  const feetId = s.footwear !== undefined ? s.footwear
+    : (outfit.set ? outfit.set.feet : 'barefoot');
+  return { head: charLayerOption('headwear', headId),
+    feet: charLayerOption('footwear', feetId), outfit };
 }
 
 /* Human summary: "Female — Tall · Honey · Mohawk · Gold ·
- * Fierce · Gold Set · Headphones · Gold Glow". */
+ * Fierce · Gold Set · Headphones · Gold Glow" — optional
+ * layers appear only when the spec carries them explicitly. */
 export function characterTraitSummary(spec) {
   const s = validateCharacterTraits(spec);
   if (!s) return null;
-  return KATLAS_CHAR_LAYERS.map((layer) => {
-    const o = charLayerOption(layer.key, s[layer.key]);
-    return layer.key === 'hairColor' || layer.key === 'aura'
-      ? o.name : o.name;
-  }).join(' · ');
+  return KATLAS_CHAR_LAYERS
+    .filter((layer) => s[layer.key] !== undefined)
+    .map((layer) => charLayerOption(layer.key, s[layer.key]).name)
+    .join(' · ');
 }
 
-/* ---- voxel model ----
+/* Deterministic per-colour shading for seams/under-layers:
+ * multiply each RGB channel by f (0..1), clamp, re-encode. */
+export function shadeHex(hex, f) {
+  const n = parseInt(String(hex).slice(1), 16);
+  const c = (v) => Math.max(0, Math.min(255, Math.round(v * f)));
+  const r = c((n >> 16) & 255), g = c((n >> 8) & 255), b = c(n & 255);
+  return '#' + ((r << 16) | (g << 8) | b).toString(16).padStart(6, '0');
+}
+
+/* ---- voxel model (RENDERER v2) ----
  * Deterministic: the same spec always yields the same block
  * list, in the same order (sorted by y, then z, then x), on
  * every client. Returns [[x, y, z, "#rrggbb"], ...]. */
@@ -205,6 +368,8 @@ export function buildCharacterModel(spec) {
   const outfit = charLayerOption('outfit', s.outfit);
   const acc = s.accessory;
   const aura = charLayerOption('aura', s.aura);
+  const gear = characterGear(s);
+  const head = gear.head, feet = gear.feet;
   const B = new Map();
   const put = (x, y, z, c) => {
     if (x < 0 || x > 7 || z < 0 || z > 3 || y < 0 || y > 26) return;
@@ -214,77 +379,154 @@ export function buildCharacterModel(spec) {
   const hipY = legLen;
   const torsoY0 = legLen + 1, torsoY1 = legLen + torsoLen;
   const neckY = torsoY1 + 1;
-  const headY0 = neckY + 1, headY1 = headY0 + 3;
-  const capY = headY1, topY = headY1 + 1;
+  const headY0 = neckY + 1, headY1 = headY0 + 4;
+  const capY = headY1 + 1, topY = capY + 1;
   const tx0 = 4 - body.torsoW / 2, tx1 = 4 + body.torsoW / 2 - 1;
   const hx0 = 4 - body.hipW / 2, hx1 = 4 + body.hipW / 2 - 1;
   const sx0 = 4 - body.shoulderW / 2, sx1 = 4 + body.shoulderW / 2 - 1;
   let x, y, z;
-  /* legs + shoes (legs at x 2-3 and 4-5, z 0-1) */
-  for (y = 0; y < legLen; y++) {
+  /* feet + legs: footwear rows (sole + toe cap forward at
+   * z=3), then segmented pants with a darker knee seam; long
+   * outfits drape a skirt over the top two leg rows. */
+  const bare = !feet || feet.id === 'barefoot';
+  const shoe = bare ? skin : feet.main;
+  const sole = bare ? shadeHex(skin, 0.8) : feet.sole;
+  for (x = 2; x <= 5; x++) {
+    for (z = 0; z <= 2; z++) put(x, 0, z, z === 0 ? shadeHex(shoe, 0.7) : sole);
+    put(x, 0, 3, shoe); /* toe cap */
+    for (z = 0; z <= 2; z++) put(x, 1, z, shoe);
+    if (!bare && feet.accent) put(x, 1, 2, feet.accent);
+  }
+  const kneeY = legLen - 2;
+  for (y = 2; y < legLen; y++) {
     for (x = 2; x <= 5; x++) {
-      for (z = 0; z <= 1; z++) {
-        put(x, y, z, y === 0 ? '#17171a' : outfit.pants);
+      for (z = 0; z <= 2; z++) {
+        put(x, y, z, y === kneeY ? shadeHex(outfit.pants, 0.72) : outfit.pants);
+      }
+    }
+    if (outfit.detail === 'rips' && y === kneeY) {
+      put(2, y, 2, skin); put(5, y, 2, skin); /* ripped-jean skin flashes */
+    }
+  }
+  if (outfit.long) {
+    for (y = legLen - 2; y < legLen; y++) {
+      for (x = tx0; x <= tx1; x++) {
+        for (z = 0; z <= 2; z++) put(x, y, z, shadeHex(outfit.primary, 0.9));
       }
     }
   }
-  /* hips */
+  /* hips + belt row */
   for (x = hx0; x <= hx1; x++) {
-    for (z = 0; z <= 2; z++) put(x, hipY, z, outfit.primary);
+    for (z = 0; z <= 2; z++) put(x, hipY, z, shadeHex(outfit.primary, 0.92));
   }
-  /* torso + accent stripe down the front (z = 2) */
+  /* torso: tapered widths, belt at the bottom row, PROUD
+   * front relief layer at z=3 with the outfit emblem. */
   for (y = torsoY0; y <= torsoY1; y++) {
-    for (x = tx0; x <= tx1; x++) {
-      for (z = 0; z <= 2; z++) put(x, y, z, outfit.primary);
+    const w = y === torsoY0 ? body.hipW
+      : (y === torsoY1 && body.shoulderW > body.torsoW)
+        ? body.shoulderW : body.torsoW;
+    const wx0 = 4 - w / 2, wx1 = 4 + w / 2 - 1;
+    for (x = wx0; x <= wx1; x++) {
+      for (z = 0; z <= 2; z++) {
+        put(x, y, z, y === torsoY0 ? shadeHex(outfit.primary, 0.55)
+          : outfit.primary);
+      }
     }
-    put(3, y, 2, outfit.accent);
-    put(4, y, 2, outfit.accent);
-  }
-  /* broad shoulders: one wider row at the top of the torso */
-  if (body.shoulderW > body.torsoW) {
-    for (x = sx0; x <= sx1; x++) {
-      for (z = 0; z <= 2; z++) put(x, torsoY1, z, outfit.primary);
+    if (y === torsoY0) { put(3, y, 2, outfit.accent); put(4, y, 2, outfit.accent); }
+    if (y > torsoY0) {
+      for (x = wx0; x <= wx1; x++) put(x, y, 3, outfit.primary);
     }
-    put(3, torsoY1, 2, outfit.accent);
-    put(4, torsoY1, 2, outfit.accent);
   }
-  /* arms at the torso edges: sleeve above, skin below */
+  /* chest emblem on the relief layer (top two torso rows) */
+  const emb = outfit.emblem || null;
+  if (emb === 'medallion') {
+    put(3, torsoY1, 3, '#f4c542'); put(4, torsoY1, 3, '#f4c542');
+    put(3, torsoY1 - 1, 3, '#f4c542'); put(4, torsoY1 - 1, 3, '#f4c542');
+  } else if (emb === 'rune') {
+    for (y = torsoY0 + 1; y <= torsoY1; y++) put(3, y, 3, outfit.accent);
+    put(4, torsoY1, 3, outfit.accent); put(4, torsoY0 + 1, 3, outfit.accent);
+  } else if (emb === 'wave') {
+    put(2, torsoY1 - 1, 3, outfit.accent); put(3, torsoY1, 3, outfit.accent);
+    put(4, torsoY1 - 1, 3, outfit.accent); put(5, torsoY1, 3, outfit.accent);
+  } else if (emb === 'hammer') {
+    put(3, torsoY1, 3, outfit.accent); put(4, torsoY1, 3, outfit.accent);
+    put(3, torsoY1 - 1, 3, outfit.accent);
+    put(4, torsoY1 - 2, 3, outfit.accent);
+  } else {
+    put(3, torsoY1, 3, outfit.accent); put(4, torsoY1, 3, outfit.accent);
+    put(3, torsoY1 - 1, 3, outfit.accent); put(4, torsoY1 - 1, 3, outfit.accent);
+  }
+  /* arms: shoulder pad, sleeve rows, elbow seam, forearm by
+   * sleeve style, skin hand at the bottom. */
   const ax0 = Math.max(0, tx0 - 1), ax1 = Math.min(7, tx1 + 1);
   for (y = hipY; y <= torsoY1; y++) {
     for (z = 0; z <= 1; z++) {
-      const c = y > hipY + 1 ? outfit.primary : skin;
+      let c;
+      if (y === hipY) c = skin; /* hand */
+      else if (y >= torsoY1 - 1) c = outfit.primary; /* sleeve cap */
+      else if (y === torsoY1 - 2) c = shadeHex(outfit.primary, 0.7); /* elbow seam */
+      else if (outfit.sleeve === 'short' || outfit.sleeve === 'vest') c = skin;
+      else c = outfit.primary;
       put(ax0, y, z, c);
       put(ax1, y, z, c);
     }
   }
-  /* neck + head */
+  /* neck + head: jaw row narrower, full rows above, ears,
+   * nose proud at z=3. */
   for (x = 3; x <= 4; x++) {
-    for (z = 0; z <= 1; z++) put(x, neckY, z, skin);
+    for (z = 0; z <= 2; z++) put(x, neckY, z, skin);
   }
-  for (y = headY0; y <= headY1; y++) {
+  for (x = 2; x <= 5; x++) {
+    for (z = 0; z <= 2; z++) put(x, headY0, z, shadeHex(skin, 0.94));
+  }
+  for (y = headY0 + 1; y <= headY1; y++) {
     for (x = 1; x <= 6; x++) {
       for (z = 0; z <= 2; z++) put(x, y, z, skin);
     }
   }
-  /* face on the front plane (z = 2): eyes row headY0+2,
-   * mouth row headY0+1 */
-  put(2, headY0 + 2, 2, face.eye);
-  put(5, headY0 + 2, 2, face.eye);
+  put(0, headY0 + 2, 1, shadeHex(skin, 0.9));
+  put(7, headY0 + 2, 1, shadeHex(skin, 0.9));
+  put(3, headY0 + 1, 3, shadeHex(skin, 0.88));
+  put(4, headY0 + 1, 3, shadeHex(skin, 0.88));
+  /* face on the front relief plane (z=3): eyes row
+   * headY0+3, brow row headY0+4, mouth at headY0+1. */
+  put(2, headY0 + 3, 3, face.eye);
+  put(5, headY0 + 3, 3, face.eye);
+  put(2, headY0 + 3, 2, face.eye);
+  put(5, headY0 + 3, 2, face.eye);
   if (face.brows) {
-    put(2, headY0 + 3, 2, hc);
-    put(5, headY0 + 3, 2, hc);
+    put(1, headY0 + 4, 3, hc); put(2, headY0 + 4, 3, hc);
+    put(5, headY0 + 4, 3, hc); put(6, headY0 + 4, 3, hc);
   }
-  if (face.mouthW === 2) {
-    put(3, headY0 + 1, 2, face.mouth);
-    put(4, headY0 + 1, 2, face.mouth);
+  const my = headY0 + 1;
+  if (face.mouthShape === 'grin') {
+    put(2, my, 3, face.mouth);
+    put(5, my, 3, face.mouth);
+    if (face.teeth) { put(3, my, 3, '#f5f5f7'); put(4, my, 3, '#f5f5f7'); }
+    else { put(3, my, 3, face.mouth); put(4, my, 3, face.mouth); }
+  } else if (face.mouthShape === 'frown') {
+    put(3, my, 3, face.mouth); put(4, my, 3, face.mouth);
+    put(2, headY0, 3, face.mouth); put(5, headY0, 3, face.mouth);
+  } else if (face.mouthShape === 'smirk') {
+    put(4, my, 3, face.mouth); put(5, my, 3, face.mouth);
+    put(5, my + 1, 3, face.mouth);
+  } else if (face.mouthW === 2) {
+    put(3, my, 3, face.mouth); put(4, my, 3, face.mouth);
   } else {
-    put(3, headY0 + 1, 2, face.mouth);
+    put(3, my, 3, face.mouth);
   }
   if (face.blush) {
-    put(1, headY0 + 1, 2, '#ff8fa3');
-    put(6, headY0 + 1, 2, '#ff8fa3');
+    put(1, headY0 + 1, 3, '#ff8fa3');
+    put(6, headY0 + 1, 3, '#ff8fa3');
   }
-  /* hair */
+  /* hair: cap + volume, with a darker under-layer at the
+   * hairline (sides/back of the top head row). */
+  const under = shadeHex(hc, 0.62);
+  const hairline = () => {
+    for (x = 2; x <= 5; x++) put(x, headY1, 0, under);
+    put(1, headY1, 0, under); put(1, headY1, 1, under); put(1, headY1, 2, under);
+    put(6, headY1, 0, under); put(6, headY1, 1, under); put(6, headY1, 2, under);
+  };
   const capFull = () => {
     for (x = 1; x <= 6; x++) {
       for (z = 0; z <= 2; z++) put(x, capY, z, hc);
@@ -292,14 +534,14 @@ export function buildCharacterModel(spec) {
   };
   switch (hairStyle) {
     case 'bald': break;
-    case 'buzz': capFull(); break;
+    case 'buzz': hairline(); capFull(); break;
     case 'fade':
-      capFull();
+      hairline(); capFull();
       put(1, headY1, 0, hc); put(1, headY1, 1, hc); put(1, headY1, 2, hc);
       put(6, headY1, 0, hc); put(6, headY1, 1, hc); put(6, headY1, 2, hc);
       break;
     case 'spikes':
-      capFull();
+      hairline(); capFull();
       put(1, topY, 1, hc); put(3, topY, 0, hc); put(5, topY, 2, hc);
       put(6, topY, 1, hc); put(3, topY + 1, 1, hc);
       break;
@@ -310,26 +552,26 @@ export function buildCharacterModel(spec) {
       put(3, topY + 1, 1, hc); put(4, topY + 1, 1, hc);
       break;
     case 'waves':
-      capFull();
+      hairline(); capFull();
       for (x = 1; x <= 6; x++) put(x, headY1, 2, hc);
       break;
     case 'bun':
-      capFull();
+      hairline(); capFull();
       put(3, topY, 0, hc); put(4, topY, 0, hc);
       put(3, topY, 1, hc); put(4, topY, 1, hc);
       break;
     case 'ponytail':
-      capFull();
+      hairline(); capFull();
       for (y = headY0; y <= headY1; y++) put(3, y, 0, hc);
       break;
     case 'braids':
-      capFull();
+      hairline(); capFull();
       for (y = headY0; y <= headY1; y++) {
         put(1, y, 2, hc); put(6, y, 2, hc);
       }
       break;
     case 'dreads':
-      capFull();
+      hairline(); capFull();
       for (y = headY0 + 1; y <= headY1; y++) {
         for (z = 0; z <= 2; z++) { put(1, y, z, hc); put(6, y, z, hc); }
       }
@@ -338,7 +580,7 @@ export function buildCharacterModel(spec) {
       }
       break;
     case 'long':
-      capFull();
+      hairline(); capFull();
       for (y = headY0; y <= headY1; y++) {
         for (x = 1; x <= 6; x++) put(x, y, 0, hc);
         put(1, y, 1, hc); put(6, y, 1, hc);
@@ -348,7 +590,7 @@ export function buildCharacterModel(spec) {
       }
       break;
     case 'afro':
-      capFull();
+      hairline(); capFull();
       for (x = 0; x <= 7; x++) {
         for (z = 0; z <= 2; z++) put(x, topY, z, hc);
       }
@@ -359,15 +601,95 @@ export function buildCharacterModel(spec) {
       break;
     default: break;
   }
+  /* headwear (resolved piece; drawn over hair) */
+  if (head && head.id !== 'none' && head.id !== 'auto') {
+    const hm = head.main, ht = head.trim;
+    if (head.kind === 'cap') {
+      for (x = 1; x <= 6; x++) {
+        for (z = 0; z <= 2; z++) put(x, capY, z, hm);
+        put(x, headY1, 3, shadeHex(hm, 0.8)); /* brim */
+      }
+      put(3, topY, 1, ht); put(4, topY, 1, ht);
+    } else if (head.kind === 'beanie') {
+      for (x = 1; x <= 6; x++) {
+        for (z = 0; z <= 2; z++) { put(x, capY, z, hm); put(x, headY1, z, hm); }
+        put(x, headY1, 3, ht);
+      }
+    } else if (head.kind === 'bucket') {
+      for (x = 0; x <= 7; x++) {
+        for (z = 0; z <= 2; z++) put(x, capY, z, hm);
+        put(x, headY1, 3, shadeHex(hm, 0.85));
+      }
+      put(0, headY1, 1, shadeHex(hm, 0.85)); put(7, headY1, 1, shadeHex(hm, 0.85));
+      put(0, headY1, 2, shadeHex(hm, 0.85)); put(7, headY1, 2, shadeHex(hm, 0.85));
+    } else if (head.kind === 'band' || head.kind === 'bandana') {
+      for (x = 1; x <= 6; x++) { put(x, headY1, 2, hm); put(x, headY1, 0, hm); }
+      put(1, headY1, 1, hm); put(6, headY1, 1, hm);
+      if (head.kind === 'bandana') {
+        put(6, headY0 + 3, 0, shadeHex(hm, 0.8));
+        put(6, headY0 + 2, 0, shadeHex(hm, 0.8));
+        put(3, headY1, 2, ht); put(4, headY1, 2, ht);
+      }
+    } else if (head.kind === 'hood') {
+      for (y = headY0 + 2; y <= capY; y++) {
+        for (x = 0; x <= 7; x++) put(x, y, 0, hm);
+        put(0, y, 1, hm); put(7, y, 1, hm);
+        put(0, y, 2, hm); put(7, y, 2, hm);
+      }
+      for (x = 0; x <= 7; x++) {
+        for (z = 0; z <= 2; z++) put(x, capY, z, hm);
+      }
+      for (x = 1; x <= 6; x++) put(x, capY, 2, ht);
+      for (x = 2; x <= 5; x++) {
+        for (z = 0; z <= 2; z++) put(x, neckY, z, shadeHex(hm, 0.9));
+      }
+    } else if (head.kind === 'visor') {
+      for (x = 1; x <= 6; x++) {
+        for (z = 0; z <= 2; z++) put(x, headY1, z, hm);
+        put(x, headY0 + 3, 3, ht); /* gold lens over the eyes */
+      }
+      put(1, headY0 + 3, 2, hm); put(6, headY0 + 3, 2, hm);
+    } else if (head.kind === 'mask') {
+      for (y = headY0; y <= headY0 + 2; y++) {
+        for (x = 1; x <= 6; x++) put(x, y, 3, hm);
+      }
+      put(3, headY0 + 1, 3, ht); put(4, headY0 + 1, 3, ht);
+      put(1, headY0 + 1, 1, hm); put(6, headY0 + 1, 1, hm);
+    }
+  }
   /* accessory */
   switch (acc) {
     case 'none': break;
     case 'chain': {
       const gold = '#f4c542';
-      put(tx0, torsoY1, 2, gold); put(tx1, torsoY1, 2, gold);
-      put(3, torsoY1 - 1, 2, gold); put(4, torsoY1 - 1, 2, gold);
+      put(tx0, torsoY1, 3, gold); put(tx1, torsoY1, 3, gold);
+      put(3, torsoY1 - 1, 3, gold); put(4, torsoY1 - 1, 3, gold);
       break;
     }
+    case 'gold-medallion': {
+      const gold = '#f4c542';
+      put(tx0, torsoY1, 3, gold); put(tx1, torsoY1, 3, gold);
+      put(3, torsoY1 - 1, 3, gold); put(4, torsoY1 - 1, 3, gold);
+      put(3, torsoY1 - 2, 3, gold); put(4, torsoY1 - 2, 3, '#ffd94a');
+      break;
+    }
+    case 'vinyl-charm':
+      put(3, torsoY1 - 1, 3, '#17171a'); put(4, torsoY1 - 1, 3, '#17171a');
+      put(3, torsoY1 - 2, 3, '#17171a'); put(4, torsoY1 - 2, 3, outfit.accent);
+      break;
+    case 'glow-wristband':
+      put(ax1, hipY + 1, 1, '#39ff6a'); put(ax0, hipY + 1, 1, '#39ff6a');
+      put(ax1, hipY + 1, 0, '#39ff6a'); put(ax0, hipY + 1, 0, '#39ff6a');
+      break;
+    case 'side-bag':
+      put(ax0, hipY, 2, '#8a5a2b'); put(ax0, hipY, 3, '#8a5a2b');
+      put(ax0, hipY + 1, 3, '#6b4a26');
+      put(3, torsoY1 - 1, 3, '#8a5a2b');
+      break;
+    case 'scroll-case':
+      put(3, torsoY0 + 1, 0, '#d9c9a3'); put(4, torsoY0 + 1, 0, '#d9c9a3');
+      put(3, torsoY0 + 2, 0, '#d9c9a3'); put(4, torsoY0 + 2, 0, '#8a5a2b');
+      break;
     case 'headphones': {
       const band = '#232733';
       put(0, headY0 + 1, 1, '#e10618'); put(0, headY0 + 2, 1, '#e10618');
@@ -392,7 +714,7 @@ export function buildCharacterModel(spec) {
       break;
     }
     case 'shades':
-      for (x = 1; x <= 6; x++) put(x, headY0 + 2, 2, '#101014');
+      for (x = 1; x <= 6; x++) put(x, headY0 + 3, 3, '#101014');
       break;
     case 'mic':
       put(ax1, hipY + 1, 2, '#17171a');
@@ -415,9 +737,15 @@ export function buildCharacterModel(spec) {
       put(2, topY + 1, 1, gold); put(5, topY + 1, 1, gold);
       break;
     }
+    case 'black-halo': {
+      const dark = '#17171a';
+      for (x = 2; x <= 5; x++) { put(x, topY + 1, 0, dark); put(x, topY + 1, 2, dark); }
+      put(2, topY + 1, 1, dark); put(5, topY + 1, 1, dark);
+      break;
+    }
     case 'earrings':
-      put(1, headY0 + 1, 2, '#f4c542');
-      put(6, headY0 + 1, 2, '#f4c542');
+      put(1, headY0 + 1, 3, '#f4c542');
+      put(6, headY0 + 1, 3, '#f4c542');
       break;
     case 'bandana': {
       const bc = '#27408b';
@@ -457,7 +785,9 @@ export function buildCharacterModel(spec) {
 
 /* Stable fingerprint of the model a spec rebuilds to:
  * FNV-1a 32-bit over the canonical model JSON. Two clients
- * agree on a character iff their hashes match. */
+ * agree on a character iff their hashes match. (Renderer v2
+ * changed the model for every spec on 2026-12-26 — the SPEC
+ * and its key did not change.) */
 export function characterModelHash(spec) {
   const model = buildCharacterModel(spec);
   if (!model) return null;

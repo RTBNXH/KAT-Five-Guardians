@@ -43,6 +43,7 @@
 
 import {
   validateCharacterTraits, characterSpecKey,
+  validateCharacterName, characterDisplayName,
 } from './katlas-characters.js';
 
 export const KATLAS_GRID = 10000;
@@ -241,11 +242,24 @@ export function parseKatlasInscription(contentType, content) {
   }
   if (j.op === 'character') {
     for (const key of Object.keys(j)) {
-      if (!['p', 'op', 'traits'].includes(key)) return null;
+      if (!['p', 'op', 'traits', 'name'].includes(key)) return null;
     }
     const traits = validateCharacterTraits(j.traits);
     if (traits === null) return null;
-    return { op: 'character', traits };
+    /* Optional citizen name: a LABEL on the envelope, never
+     * part of the trait spec or its uniqueness key. Blank
+     * string = no name; a present-but-malformed name (not a
+     * string, > 24 chars trimmed, control characters) rejects
+     * the envelope — strict as everything else here. */
+    let name = null;
+    if (j.name !== undefined) {
+      if (typeof j.name !== 'string') return null;
+      if (j.name.trim().length > 0) {
+        name = validateCharacterName(j.name);
+        if (name === null) return null;
+      }
+    }
+    return { op: 'character', traits, name };
   }
   return null;
 }
@@ -623,16 +637,19 @@ export function buildKatlasCharacterRegistry(inscriptions, opts = {}) {
     const confirmed = Number.isInteger(insc.height) && insc.height > 0;
     if (!confirmed) {
       if (!pending.has(key)) pending.set(key, []);
-      pending.get(key).push({ inscription: insc, traits: op.traits });
+      pending.get(key).push({ inscription: insc, traits: op.traits,
+        name: op.name ?? null });
       continue;
     }
     const entry = characters.get(key);
     if (!entry) {
       characters.set(key, { spec: op.traits, key,
+        name: op.name ?? null,
         canonical: { inscription: insc, traits: op.traits },
         duplicates: [] });
     } else {
-      entry.duplicates.push({ inscription: insc, traits: op.traits });
+      entry.duplicates.push({ inscription: insc, traits: op.traits,
+        name: op.name ?? null });
     }
   }
   const byOwner = new Map();
@@ -655,6 +672,8 @@ export function katlasCharacterView(characters, spec) {
   const entry = characters.get(key);
   if (entry) {
     return { status: 'claimed', key, spec: traits, entry,
+      name: characterDisplayName(entry.name),
+      rawName: entry.name ?? null,
       owner: liveOwnerOf(entry.canonical.inscription),
       inscriptionId: entry.canonical.inscription.id,
       number: inscriptionNumberOf(entry.canonical.inscription),
@@ -665,12 +684,15 @@ export function katlasCharacterView(characters, spec) {
     ? (characters.pendingCharacters.get(key) || []) : [];
   if (pend.length) {
     return { status: 'pending', key, spec: traits, entry: null,
+      name: characterDisplayName(pend[0].name),
+      rawName: pend[0].name ?? null,
       owner: null,
       inscriptionId: pend[0].inscription.id,
       number: inscriptionNumberOf(pend[0].inscription),
       height: null, duplicateCount: 0, pendingCount: pend.length };
   }
   return { status: 'available', key, spec: traits, entry: null,
+    name: characterDisplayName(null), rawName: null,
     owner: null, inscriptionId: null, number: null, height: null,
     duplicateCount: 0 };
 }

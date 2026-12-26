@@ -279,9 +279,9 @@ assert.equal(K.cellColor(plotA), '#e10618', 'claimed by other = red');
 currentAccount = OTHER;
 assert.equal(K.cellColor(plotB), '#e10618', 'theirs = red once account swaps');
 currentAccount = ME;
-assert.equal(K.cellColor(katlasPlotNumber(4950, 4950)), '#1e9e4a', 'unlocked = green');
-assert.equal(K.cellColor(katlasPlotNumber(4930, 4930)), '#101014', 'locked = dark');
-assert.equal(K.cellColor(plotD), '#ff7a00', 'pending = orange');
+assert.equal(K.cellColor(katlasPlotNumber(4950, 4950)), '#2ee66b', 'unlocked = bright green (2026-12-26 legibility palette)');
+assert.equal(K.cellColor(katlasPlotNumber(4930, 4930)), '#232c3d', 'locked = dark blue-grey (legibility palette)');
+assert.equal(K.cellColor(plotD), '#ff8c1a', 'pending = orange');
 
 /* drawn pixels on the default window (4930-5070) */
 const mapEl = documentStub.getElementById('ka-map');
@@ -298,9 +298,9 @@ function drawnColor(x, y) {
 }
 assert.equal(drawnColor(5001, 5000), '#f4c542', 'map: my plot gold');
 assert.equal(drawnColor(5000, 5000), '#e10618', 'map: other plot red');
-assert.equal(drawnColor(4950, 4950), '#1e9e4a', 'map: unlocked green');
-assert.equal(drawnColor(4930, 4930), '#101014', 'map: locked dark');
-assert.equal(drawnColor(4955, 4955), '#ff7a00', 'map: pending orange');
+assert.equal(drawnColor(4950, 4950), '#2ee66b', 'map: unlocked bright green');
+assert.equal(drawnColor(4930, 4930), '#232c3d', 'map: locked dark blue-grey');
+assert.equal(drawnColor(4955, 4955), '#ff8c1a', 'map: pending orange');
 /* ---- plot by number: 630007 resolves with real data ---- */
 {
   const v = K.plotView(630007);
