@@ -141,6 +141,78 @@ classified-sat card, isolated exactly by the rarity filter),
 citizen portrait renderer probe passed, and zero page errors
 in the final run.
 
+## Regression fix — 2026-12-27 (later the same day)
+
+The plot-sharing wave's audit caught two failures that traced
+to this morning's NFT-market build files (not to the sharing
+wave). Both fixed at the root; no test weakened, no lint
+exemption added.
+
+1. **`tests/run.mjs` repo-scan lint — 6 `innerHTML` sinks in
+   `src/nft-market-glue.js`.** The repo lint
+   (`tools/security-scan.mjs`, rule `lint-innerhtml-assign`)
+   bans `.innerHTML =` in shipped `src/` code outright, and
+   the rest of the codebase builds DOM with
+   `createElement`/`textContent`. The glue was the outlier:
+   the collections empty state, a collection-card heading and
+   stat strip, the whole collection banner (heading, backed
+   line, stats, settlement-history rows, clear button), the
+   detail title, and the detail spec table were all built as
+   HTML strings. All six sites are rewritten as element
+   construction — new `appendBadge` / `statSpan` helpers
+   replace the `backedBadge` HTML-string builder, every
+   dynamic value (collection names, rune names, seller
+   addresses, asset ids, prices) now lands in `textContent`,
+   and the now-dead `esc()` helper is removed. Rendered
+   output is unchanged (same elements, classes and text —
+   proven by the live verification below).
+   `tools/security-scan.mjs`: **PASS, 326 files, 0 findings**.
+2. **`katlas-trading` + `katlas-plot-ranking` threw at
+   `src/markets-ui.js:698`** — the storefront hook added
+   `c.dataset.listingId = …`, the only `dataset` write in
+   shipped code; the suites' DOM stub elements (like several
+   other harnesses) expose `setAttribute` but no `dataset`,
+   so card rendering threw `TypeError: Cannot set properties
+   of undefined`. Fixed the codebase way (same pattern as
+   `src/katlas-ui.js`): `c.setAttribute("data-listing-id", …)`
+   — in a real browser this is the identical attribute the
+   storefront's filter/sort reads back as
+   `card.dataset.listingId`, so page behaviour is unchanged.
+
+Proof after the fix:
+
+- `tests/katlas-trading.mjs` 9 passed;
+  `tests/katlas-plot-ranking.mjs` 8 passed;
+  `tests/run.mjs` **135 passed** (includes the repo-scan
+  lint assertion); `tests/markets-ui.mjs` 12 passed;
+  `tools/markets.test.mjs` green.
+- `website/check-site.mjs` 225 ok / **0 FAIL**;
+  `website/check-nft-market.mjs` all ok.
+- Live-page verification re-run against the rebuilt page
+  (Playwright, built `docs/` under the real origin, real
+  gateway): board reads **38 active listings**, 38/38 town
+  plots classified, collections stats match ground truth
+  (Plots: floor 0.22 KAT, sales 15, volume 6.78 KAT), detail
+  view, search, price filter + sort (both read
+  `data-listing-id` back through `dataset` — working),
+  portrait probe, Rare Sats shelf in both states (public
+  "index syncing"; exactly 1 classified-sat card against the
+  local index, isolated exactly by the rarity filter).
+  One check in that proof script still reads FAIL and it is
+  **not** a regression: the script hardcodes the Rare Sats
+  index height from ship time (3425); the live local index
+  has since advanced with the chain to **3480**, which is
+  what the shelf correctly reports. The stale expectation
+  lives in the one-off proof script, not in shipped code or
+  any test suite, and was left untouched rather than edited
+  to pass.
+- Sizes: portal `index.html` **1,686,071 B** (cap
+  1,696,000 B; +14 B vs the pre-fix build — the one-line
+  `setAttribute` change), md5 `bf0626e031979efe403621f30158d6e8`;
+  `nft-market.html` 169,436 B, md5
+  `38e48d9765f74fe11200dc708905291c` (website/, docs/ and
+  hub-bundle/ copies byte-identical).
+
 ## Honest limits
 
 - The Rare Sats shelf lights up publicly only when the gateway

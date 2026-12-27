@@ -1373,11 +1373,6 @@ window.__katCharModel={buildCharacterModel:buildCharacterModel,characterTraitSum
   function kat(sat) {
     return (sat / 1e8).toFixed(8).replace(/0+$/, "").replace(/\.$/, ".0") + " KAT";
   }
-  function esc(s) {
-    return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {
-      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
-    });
-  }
   function getJson(path, ms) {
     return fetch(G + path, { credentials: "omit", cache: "no-store",
       signal: AbortSignal.timeout(ms || 12000) })
@@ -1509,8 +1504,25 @@ window.__katCharModel={buildCharacterModel:buildCharacterModel,characterTraitSum
       })
       .catch(function () {});
   }
-  function backedBadge(key) {
-    return backedEntry(key) ? '<span class="backed">KAT-BACKED</span>' : "";
+  /* Safe-DOM helpers (no innerHTML anywhere in this file —
+   * the repo lint bans the sink): the KAT-BACKED badge and the
+   * stat-strip spans are built as elements, with every dynamic
+   * string landing in textContent. */
+  function appendBadge(parent, key) {
+    if (!backedEntry(key)) return;
+    parent.appendChild(document.createTextNode(" "));
+    var sp = document.createElement("span");
+    sp.className = "backed";
+    sp.textContent = "KAT-BACKED";
+    parent.appendChild(sp);
+  }
+  function statSpan(label, value) {
+    var sp = document.createElement("span");
+    sp.appendChild(document.createTextNode(label));
+    var b = document.createElement("b");
+    b.textContent = value;
+    sp.appendChild(b);
+    return sp;
   }
 
   var currentColl = null;
@@ -1519,7 +1531,11 @@ window.__katCharModel={buildCharacterModel:buildCharacterModel,characterTraitSum
     if (!box) return;
     var keys = allCollKeys();
     if (!keys.length) {
-      box.innerHTML = '<p class="sub">No collections to show — the gateway returned no listings or settlements. Nothing invented.</p>';
+      box.textContent = "";
+      var np = document.createElement("p");
+      np.className = "sub";
+      np.textContent = "No collections to show — the gateway returned no listings or settlements. Nothing invented.";
+      box.appendChild(np);
       return;
     }
     box.textContent = "";
@@ -1529,7 +1545,8 @@ window.__katCharModel={buildCharacterModel:buildCharacterModel,characterTraitSum
       var card = document.createElement("div");
       card.className = "coll-card";
       var h = document.createElement("h3");
-      h.innerHTML = esc(collName(key)) + " " + backedBadge(key);
+      h.textContent = collName(key);
+      appendBadge(h, key);
       card.appendChild(h);
       var d = document.createElement("p");
       d.className = "sub";
@@ -1538,11 +1555,10 @@ window.__katCharModel={buildCharacterModel:buildCharacterModel,characterTraitSum
       card.appendChild(d);
       var st = document.createElement("div");
       st.className = "coll-stats";
-      st.innerHTML =
-        "<span>Items<b>" + s.items + "</b></span>" +
-        "<span>Floor — lowest asking<b>" + (s.floor === null ? "—" : esc(kat(s.floor))) + "</b></span>" +
-        "<span>Volume — real settlements<b>" + esc(kat(s.volume)) + "</b></span>" +
-        "<span>Sales<b>" + s.sales + "</b></span>";
+      st.appendChild(statSpan("Items", String(s.items)));
+      st.appendChild(statSpan("Floor — lowest asking", s.floor === null ? "—" : kat(s.floor)));
+      st.appendChild(statSpan("Volume — real settlements", kat(s.volume)));
+      st.appendChild(statSpan("Sales", String(s.sales)));
       card.appendChild(st);
       var btn = document.createElement("button");
       btn.type = "button";
@@ -1574,37 +1590,89 @@ window.__katCharModel={buildCharacterModel:buildCharacterModel,characterTraitSum
     if (!key) { b.hidden = true; b.textContent = ""; return; }
     var s = collStats(key);
     var be = backedEntry(key);
-    var html = "<h3>" + esc(collName(key)) + " " + backedBadge(key) + "</h3>" +
-      '<p class="sub">' + esc(COLL_DEFS[key] ? COLL_DEFS[key].desc : "Whole-outpoint listings of this rune.") + "</p>" +
-      (be ? '<p class="sub">KAT-Backed: the launcher staked <b>' +
-        (Number.isSafeInteger(be.stakeSat) ? esc(kat(be.stakeSat)) : "KAT") +
-        "</b> before this collection opened — recorded backing data, shown only because the record exists.</p>" : "") +
-      '<div class="stats">' +
-      "<span>Items<b>" + s.items + "</b></span>" +
-      "<span>Floor — lowest asking price<b>" + (s.floor === null ? "—" : esc(kat(s.floor))) + "</b></span>" +
-      "<span>Volume — real settlements<b>" + esc(kat(s.volume)) + "</b></span>" +
-      "<span>Sales<b>" + s.sales + "</b></span></div>" +
-      '<p class="sub">Atomic settlement — payment and asset move together in the same on-chain transaction, or neither moves.</p>';
-    if (s.sold.length) {
-      var rows = s.sold.slice().sort(function (a2, b2) {
-        return (b2.soldHeight || 0) - (a2.soldHeight || 0);
-      }).slice(0, 8).map(function (l) {
-        return '<div class="hist-row"><span>' + esc(assetLabel(l)) + '</span>' +
-          '<span class="p">' + esc(kat(l.priceSat)) + "</span>" +
-          "<span>block " + (l.soldHeight != null ? l.soldHeight : "?") + "</span>" +
-          (l.soldTxid ? '<a href="' + G + "/tx/" + esc(l.soldTxid) +
-            '" target="_blank" rel="noopener noreferrer">settlement tx</a>' : "") +
-          "</div>";
-      }).join("");
-      html += '<div class="hist"><h4>SETTLEMENT HISTORY — REAL SALES ONLY</h4>' + rows + "</div>";
-    } else {
-      html += '<div class="hist"><h4>SETTLEMENT HISTORY</h4><p class="sub">No settled sales for this collection in the gateway window yet — the first real sale will appear here with its transaction.</p></div>';
+    b.textContent = "";
+    var h = document.createElement("h3");
+    h.textContent = collName(key);
+    appendBadge(h, key);
+    b.appendChild(h);
+    var desc = document.createElement("p");
+    desc.className = "sub";
+    desc.textContent = COLL_DEFS[key] ? COLL_DEFS[key].desc
+      : "Whole-outpoint listings of this rune.";
+    b.appendChild(desc);
+    if (be) {
+      var bp = document.createElement("p");
+      bp.className = "sub";
+      bp.appendChild(document.createTextNode("KAT-Backed: the launcher staked "));
+      var stake = document.createElement("b");
+      stake.textContent = Number.isSafeInteger(be.stakeSat) ? kat(be.stakeSat) : "KAT";
+      bp.appendChild(stake);
+      bp.appendChild(document.createTextNode(
+        " before this collection opened — recorded backing data, shown only because the record exists."));
+      b.appendChild(bp);
     }
-    html += '<p style="margin-top:10px"><button type="button" class="btn" id="banner-clear">← Show all collections</button></p>';
-    b.innerHTML = html;
+    var stats = document.createElement("div");
+    stats.className = "stats";
+    stats.appendChild(statSpan("Items", String(s.items)));
+    stats.appendChild(statSpan("Floor — lowest asking price", s.floor === null ? "—" : kat(s.floor)));
+    stats.appendChild(statSpan("Volume — real settlements", kat(s.volume)));
+    stats.appendChild(statSpan("Sales", String(s.sales)));
+    b.appendChild(stats);
+    var atomic = document.createElement("p");
+    atomic.className = "sub";
+    atomic.textContent = "Atomic settlement — payment and asset move together in the same on-chain transaction, or neither moves.";
+    b.appendChild(atomic);
+    var hist = document.createElement("div");
+    hist.className = "hist";
+    var hh = document.createElement("h4");
+    if (s.sold.length) {
+      hh.textContent = "SETTLEMENT HISTORY — REAL SALES ONLY";
+      hist.appendChild(hh);
+      s.sold.slice().sort(function (a2, b2) {
+        return (b2.soldHeight || 0) - (a2.soldHeight || 0);
+      }).slice(0, 8).forEach(function (l) {
+        var r = document.createElement("div");
+        r.className = "hist-row";
+        var a1 = document.createElement("span");
+        a1.textContent = assetLabel(l);
+        r.appendChild(a1);
+        var a2 = document.createElement("span");
+        a2.className = "p";
+        a2.textContent = kat(l.priceSat);
+        r.appendChild(a2);
+        var a3 = document.createElement("span");
+        a3.textContent = "block " + (l.soldHeight != null ? l.soldHeight : "?");
+        r.appendChild(a3);
+        if (l.soldTxid) {
+          var tx = document.createElement("a");
+          tx.href = G + "/tx/" + l.soldTxid;
+          tx.target = "_blank";
+          tx.rel = "noopener noreferrer";
+          tx.textContent = "settlement tx";
+          r.appendChild(tx);
+        }
+        hist.appendChild(r);
+      });
+    } else {
+      hh.textContent = "SETTLEMENT HISTORY";
+      hist.appendChild(hh);
+      var np = document.createElement("p");
+      np.className = "sub";
+      np.textContent = "No settled sales for this collection in the gateway window yet — the first real sale will appear here with its transaction.";
+      hist.appendChild(np);
+    }
+    b.appendChild(hist);
+    var pp = document.createElement("p");
+    pp.style.marginTop = "10px";
+    var bc = document.createElement("button");
+    bc.type = "button";
+    bc.className = "btn";
+    bc.id = "banner-clear";
+    bc.textContent = "← Show all collections";
+    bc.addEventListener("click", function () { selectCollection(null, true); });
+    pp.appendChild(bc);
+    b.appendChild(pp);
     b.hidden = false;
-    var bc = el("banner-clear");
-    if (bc) bc.addEventListener("click", function () { selectCollection(null, true); });
   }
   function chipClick(label) {
     var chips = document.querySelectorAll("#kmkt-list .kmkt-chips .btn");
@@ -1730,11 +1798,11 @@ window.__katCharModel={buildCharacterModel:buildCharacterModel,characterTraitSum
     var m = M();
     var kind = kindOf(l);
     var b = m ? m.breakdown(l.priceSat) : null;
-    el("detail-title").innerHTML =
-      (kind === "plot" ? "KATLAS Plot listing"
-        : kind === "citizen" ? "KATLAS Citizen listing"
-        : kind === "rune" ? "Rune listing" : "Inscription listing") +
-      " " + backedBadge(collKey(l));
+    var dt = el("detail-title");
+    dt.textContent = (kind === "plot" ? "KATLAS Plot listing"
+      : kind === "citizen" ? "KATLAS Citizen listing"
+      : kind === "rune" ? "Rune listing" : "Inscription listing");
+    appendBadge(dt, collKey(l));
     var art = el("detail-art");
     art.textContent = "";
     var info = m ? m.kinds()[l.assetId] : null;
@@ -1786,38 +1854,71 @@ window.__katCharModel={buildCharacterModel:buildCharacterModel,characterTraitSum
       art.textContent = "Preview UNKNOWN — asset not recognized.";
     }
     var rows = [];
-    function row(k, v, mono) {
-      rows.push('<tr><td class="k">' + esc(k) + '</td><td' +
-        (mono ? ' class="mono"' : "") + ">" + v + "</td></tr>");
+    function row(k, v, mono, bold) {
+      rows.push({ k: k, v: v, mono: !!mono, bold: !!bold });
     }
     if (kind === "plot" && info && info.plot != null) {
       var labels = m ? m.katlasNumberLabels(info.plot) : [];
       row("Plot", "#" + Number(info.plot).toLocaleString() +
-        (labels.length ? " · " + esc(labels.join(" · ")) : ""));
+        (labels.length ? " · " + labels.join(" · ") : ""));
     }
-    if (kind === "citizen" && info && info.name) row("Citizen", esc(info.name));
-    row("Asset id", esc(l.assetId), true);
-    row("Asset UTXO", esc((l.outpoint || {}).txid || "UNKNOWN") + ":" +
-      esc((l.outpoint || {}).vout), true);
+    if (kind === "citizen" && info && info.name) row("Citizen", info.name);
+    row("Asset id", l.assetId, true);
+    var op = l.outpoint || {};
+    row("Asset UTXO", (op.txid || "UNKNOWN") + ":" +
+      (op.vout == null ? "" : op.vout), true);
     row("Postage", Number.isSafeInteger(l.assetValueSat) ? l.assetValueSat + " sat" : "UNKNOWN");
     if (b) {
-      row("Asking price", "<b>" + esc(kat(b.priceSat)) + "</b>");
-      row("Marketplace fee (1.5%, buyer pays)", esc(kat(b.feeSat)));
-      row("Total before network fee", esc(kat(b.totalSat)));
+      row("Asking price", kat(b.priceSat), false, true);
+      row("Marketplace fee (1.5%, buyer pays)", kat(b.feeSat));
+      row("Total before network fee", kat(b.totalSat));
     } else {
       row("Asking price", "UNKNOWN — listing carried no priceSat");
     }
-    row("Seller", esc(l.sellerAddress || "UNKNOWN"), true);
-    row("Status", esc(l.status || "UNKNOWN") +
+    row("Seller", l.sellerAddress || "UNKNOWN", true);
+    row("Status", (l.status || "UNKNOWN") +
       (l.expiresAt ? " · expires " + new Date(l.expiresAt * 1000).toISOString() : ""));
     row("Settlement", "Atomic — payment and asset move together in one on-chain transaction, or neither moves");
     row("Network", "KAT testnet — coins have no value");
-    var html = "<table>" + rows.join("") + "</table>";
-    if (kind === "plot" && m) html += '<p class="warn">' + esc(m.PLOT_SALE_WARNING) + "</p>";
-    if (kind === "citizen" && m) html += '<p class="warn">' + esc(m.CITIZEN_SALE_WARNING) + "</p>";
-    html += '<p class="kmkt-explain">' + esc(m ? m.BEARER_WARNING :
-      "Listing = signed offer in orderbook (off-chain). Sale settles on-chain in one tx.") + "</p>";
-    el("detail-body").innerHTML = html;
+    var dbody = el("detail-body");
+    dbody.textContent = "";
+    var table = document.createElement("table");
+    rows.forEach(function (r) {
+      var tr = document.createElement("tr");
+      var tdK = document.createElement("td");
+      tdK.className = "k";
+      tdK.textContent = r.k;
+      tr.appendChild(tdK);
+      var tdV = document.createElement("td");
+      if (r.mono) tdV.className = "mono";
+      if (r.bold) {
+        var bb = document.createElement("b");
+        bb.textContent = r.v;
+        tdV.appendChild(bb);
+      } else {
+        tdV.textContent = r.v;
+      }
+      tr.appendChild(tdV);
+      table.appendChild(tr);
+    });
+    dbody.appendChild(table);
+    if (kind === "plot" && m) {
+      var wp = document.createElement("p");
+      wp.className = "warn";
+      wp.textContent = m.PLOT_SALE_WARNING;
+      dbody.appendChild(wp);
+    }
+    if (kind === "citizen" && m) {
+      var wc = document.createElement("p");
+      wc.className = "warn";
+      wc.textContent = m.CITIZEN_SALE_WARNING;
+      dbody.appendChild(wc);
+    }
+    var ex = document.createElement("p");
+    ex.className = "kmkt-explain";
+    ex.textContent = m ? m.BEARER_WARNING :
+      "Listing = signed offer in orderbook (off-chain). Sale settles on-chain in one tx.";
+    dbody.appendChild(ex);
     var row2 = el("detail-row");
     row2.textContent = "";
     function linkBtn(label, href) {
@@ -2868,7 +2969,7 @@ function card(l){var g=gateway();
   * open a full listing view; the portal does not define it, so
   * portal cards are byte-for-byte the old behaviour apart from
   * the data attribute. */
- c.dataset.listingId=String(l.id||"");
+ c.setAttribute("data-listing-id",String(l.id||""));
  if(typeof window.__katMarketDetail==="function"){
   var det=document.createElement("button");det.type="button";det.className="btn";
   det.textContent="Details";

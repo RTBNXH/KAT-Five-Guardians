@@ -3538,7 +3538,7 @@ buy.addEventListener("click",function(){buyListing(l);});row.appendChild(buy);
 var cancel=document.createElement("button");cancel.type="button";cancel.className="btn";
 cancel.textContent="Delist offer";cancel.title=EXPLAIN;
 cancel.addEventListener("click",function(){cancelListing(l);});row.appendChild(cancel);
-c.dataset.listingId=String(l.id||"");
+c.setAttribute("data-listing-id",String(l.id||""));
 if(typeof window.__katMarketDetail==="function"){
 var det=document.createElement("button");det.type="button";det.className="btn";
 det.textContent="Details";

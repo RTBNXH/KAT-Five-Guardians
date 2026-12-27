@@ -695,7 +695,7 @@ function card(l){var g=gateway();
   * open a full listing view; the portal does not define it, so
   * portal cards are byte-for-byte the old behaviour apart from
   * the data attribute. */
- c.dataset.listingId=String(l.id||"");
+ c.setAttribute("data-listing-id",String(l.id||""));
  if(typeof window.__katMarketDetail==="function"){
   var det=document.createElement("button");det.type="button";det.className="btn";
   det.textContent="Details";
