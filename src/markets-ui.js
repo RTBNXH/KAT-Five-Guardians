@@ -359,7 +359,13 @@ return listingKind(l,kinds)===filter;});}
 function classifyListing(l){
 if(!l||l.assetType!=="inscription")return Promise.resolve(null);
 var id=l.assetId,cur=mkKinds[id];
-if(cur)return cur.promise||Promise.resolve(cur);
+if(cur){
+/* A transient gateway failure must not permanently classify an
+ * asset as a plain inscription (2026-12-27 storefront finding:
+ * content-fetch flakes locked town plots in as inscriptions).
+ * Failed entries retry after a cooldown instead. */
+if(cur.state==="failed"&&Date.now()>=cur.retryAt)delete mkKinds[id];
+else return cur.promise||Promise.resolve(cur);}
 var g=gateway();
 var entry={state:"loading",kind:null,plot:null,traits:null,name:null};
 mkKinds[id]=entry;
@@ -383,7 +389,7 @@ if(k.kind==="citizen"){entry.traits=k.traits;entry.name=k.name;}}}
 entry.state="done";
 if(mkListings.length)render(mkListings);
 return entry;})
-.catch(function(){entry.state="done";entry.kind=null;return entry;});
+.catch(function(){entry.state="failed";entry.retryAt=Date.now()+45000;entry.kind=null;return entry;});
 return entry.promise;}
 function classifyAll(listings){
 (listings||[]).forEach(function(l){
@@ -684,6 +690,17 @@ function card(l){var g=gateway();
  var cancel=document.createElement("button");cancel.type="button";cancel.className="btn";
  cancel.textContent="Delist offer";cancel.title=EXPLAIN;
  cancel.addEventListener("click",function(){cancelListing(l);});row.appendChild(cancel);
+ /* Storefront detail hook (2026-12-27, NFT Market page): the
+  * standalone storefront defines window.__katMarketDetail to
+  * open a full listing view; the portal does not define it, so
+  * portal cards are byte-for-byte the old behaviour apart from
+  * the data attribute. */
+ c.dataset.listingId=String(l.id||"");
+ if(typeof window.__katMarketDetail==="function"){
+  var det=document.createElement("button");det.type="button";det.className="btn";
+  det.textContent="Details";
+  det.addEventListener("click",function(){window.__katMarketDetail(l);});
+  row.appendChild(det);}
  c.appendChild(row);
  var ex=document.createElement("p");ex.className="kmkt-explain";ex.textContent=EXPLAIN;c.appendChild(ex);
  fillArt(art,t,l,ksub);
@@ -916,6 +933,7 @@ function showRune(id){mkFilter="rune";mkRuneId=String(id||"");
 mkShown=PAGE_SIZE;
 if(mkListings.length)render(mkListings);else load();}
 window.__katMarkets={feeSat:feeSat,breakdown:breakdown,load:load,render:render,showRune:showRune,PAGE_SIZE:PAGE_SIZE,
+buyListing:buyListing,cancelListing:cancelListing,listings:function(){return mkListings;},
 spendable:spendable,utxoDepth:utxoDepth,
 marketSigner:marketSigner,account:account,buildListParams:buildListParams,
 buildBuyParams:buildBuyParams,buildCancelParams:buildCancelParams,
