@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>KAT Rare Sats — every satoshi, numbered · KAT Testnet</title>
+<title>KAT Rare Sats — every Katoshi, numbered · KAT Testnet</title>
 <style>
 :root{--bg:#07090d;--panel:#0e131c;--panel2:#121a28;--line:#22304a;--txt:#eef3fa;--mut:#93a5bd;--red:#ff3b30;--cyan:#2dd4ee;--gold:#f4c542;--violet:#a78bfa;--orange:#fb923c;--green:#34d399;--grey:#8b98a9}
 *{box-sizing:border-box}html{scroll-behavior:smooth}
@@ -85,9 +85,10 @@ details.plan summary{cursor:pointer;font-weight:700}
 </header>
 <div class="wrap">
   <div class="hero">
-    <h1>Every satoshi has a number.<br><span class="g">Some have a story.</span></h1>
-    <p class="lede">This is KAT's own Rare Sats engine — not a copy of Bitcoin's. Every one of the
-    chain's satoshis is numbered in the order it was issued, tracked sat-by-sat through every
+    <h1>Every Katoshi has a number.<br><span class="g">Some have a story.</span></h1>
+    <p class="lede">This is KAT's own Rare Sats engine — not a copy of Bitcoin's. KAT's own
+    satoshis are <b>Katoshis</b> (1 KAT = 100,000,000 Katoshis), and every one of them is
+    numbered in the order it was issued, tracked Katoshi-by-Katoshi through every
     transaction by a deterministic FIFO indexer, and classified by rules derived from KAT's
     actual consensus: 12.375 KAT blocks, 840,000-block halvings, DigiShield difficulty that
     adjusts every block. A little different than Bitcoin — on purpose.</p>
@@ -95,22 +96,30 @@ details.plan summary{cursor:pointer;font-weight:700}
     <div class="stats" id="rs-stats"></div>
   </div>
 
-  <section aria-label="The Mythic sat">
+  <section aria-label="Your wallet">
+    <div class="card" id="rs-wallet-bar">
+      <h4>Your wallet</h4>
+      <p id="rs-wallet-state" aria-live="polite">Checking for your wallet…</p>
+      <div id="rs-wallet-actions"></div>
+    </div>
+  </section>
+
+  <section aria-label="The Mythic Katoshi">
     <div class="mythic">
-      <div class="tag">MYTHIC · ORDINAL 0 · ONE OF ONE, FOREVER</div>
-      <h3>The Genesis Sat</h3>
-      <p class="sat mono" id="mythic-satpoint">satpoint —</p>
-      <p id="mythic-text">The first satoshi ever issued on KAT, in the genesis coinbase whose
+      <div class="tag">MYTHIC · KATOSHI #0 · ONE OF ONE, FOREVER</div>
+      <h3>The Genesis Katoshi</h3>
+      <p class="sat mono" id="mythic-satpoint">location —</p>
+      <p id="mythic-text">The first Katoshi ever issued on KAT, in the genesis coinbase whose
       text reads: “29/Nov/2026 — Next Hustle since 1997, one man built his own chain, no
-      permission asked.” The genesis output never entered the UTXO set, so this sat is
+      permission asked.” The genesis output never entered the UTXO set, so this Katoshi is
       preserved exactly where it was born — unspendable, unmovable, and provably first.</p>
-      <button type="button" class="btn gold" id="mythic-open">Inspect sat 0</button>
+      <button type="button" class="btn gold" id="mythic-open">Inspect Katoshi #0</button>
     </div>
   </section>
 
   <section aria-label="Rarity tiers">
     <h2>Six tiers, KAT rules</h2>
-    <p class="sub">Bitcoin's “rare” sat marks a difficulty-adjustment boundary. KAT retargets
+    <p class="sub">Bitcoin's rare satoshi marks a difficulty-adjustment boundary. KAT retargets
     difficulty <i>every block</i> (DigiShield), so that boundary does not exist here. KAT keeps a
     2,016-block <b>numbering epoch</b> as a declared convention — labelled as a convention,
     never dressed up as a difficulty event. Everything below is counted from the real index.</p>
@@ -118,20 +127,20 @@ details.plan summary{cursor:pointer;font-weight:700}
   </section>
 
   <section aria-label="Search">
-    <h2>Find a sat</h2>
-    <p class="sub">Search by ordinal number, block height, transaction id, or wallet address.</p>
+    <h2>Find a Katoshi</h2>
+    <p class="sub">Search by Katoshi number, block height, transaction id, or wallet address.</p>
     <form class="searchbar" id="rs-form">
-      <input id="rs-q" type="text" autocomplete="off" placeholder="e.g. 0 · 2016's first sat · a txid · tkat1…">
+      <input id="rs-q" type="text" autocomplete="off" placeholder="e.g. 0 · block 2016's first Katoshi · a txid · tkat1…">
       <button class="btn hot" type="submit">Search</button>
     </form>
     <div id="rs-result"></div>
   </section>
 
-  <section aria-label="Classified sats explorer">
-    <h2>The classified sats</h2>
-    <p class="sub">Every block's first sat is a classified sat — one MYTHIC, the RARE epoch
-    openers, and an UNCOMMON opener for every block on the chain. Tap any sat for its full
-    detail, its preservation status, and its claim / inscribe plans.</p>
+  <section aria-label="Classified Katoshis explorer">
+    <h2>The classified Katoshis</h2>
+    <p class="sub">Every block's first Katoshi is a classified Katoshi — one MYTHIC, the RARE
+    epoch openers, and an UNCOMMON opener for every block on the chain. Tap any Katoshi for
+    its full detail, its preservation status, and its claim / inscribe plans.</p>
     <div class="chips" id="rs-chips" role="group" aria-label="Filter by rarity"></div>
     <div class="rows" id="rs-rows"></div>
     <p><button type="button" class="btn" id="rs-more">Show more</button></p>
@@ -147,8 +156,8 @@ details.plan summary{cursor:pointer;font-weight:700}
   <section aria-label="Wallet scanner">
     <h2>Scan your wallet</h2>
     <p class="sub">Paste a tkat1 address. No keys, ever — the scan reads public chain data and
-    reports the classified and exotic sats sitting in that wallet's UTXOs, so they are never
-    spent by accident.</p>
+    reports the classified and exotic Katoshis sitting in that wallet's UTXOs, so they are
+    never spent by accident.</p>
     <form class="searchbar" id="rs-wallet-form">
       <input id="rs-wallet-q" type="text" autocomplete="off" placeholder="tkat1…">
       <button class="btn" type="submit">Scan address</button>
@@ -163,19 +172,20 @@ details.plan summary{cursor:pointer;font-weight:700}
     <div class="timeline" id="rs-timeline"></div>
   </section>
 
-  <section aria-label="Sat detail">
+  <section aria-label="Katoshi detail">
     <div id="rs-detail"></div>
   </section>
 
   <div class="foot">
-    <p><b>How it works.</b> A range-based FIFO indexer rebuilds every satoshi's journey from
+    <p><b>How it works.</b> A range-based FIFO indexer rebuilds every Katoshi's journey from
     canonical chain data: inputs in order, outputs in order, fees to the coinbase, new issuance
-    last in line at the front of the coinbase stream — the ord BIP method, re-derived for KAT's
-    issuance (12.5 KAT genesis, 12.375 KAT blocks, D13-C premine tranches of 1,750 KAT every
-    17,280 blocks). Anyone can rebuild the index and must land on the same state hash.
-    Rarity is deterministic indexer-derived metadata — reproducible by any operator — not a
-    consensus rule. Claim / isolate and inscribe-on-a-sat actions are prepared as exact plans
-    by the Rare Sats API and executed only through your wallet's authorization (wallet packet
+    last in line at the front of the coinbase stream — the first-in-first-out ordering method,
+    re-derived for KAT's issuance (12.5 KAT genesis, 12.375 KAT blocks, D13-C premine tranches
+    of 1,750 KAT every 17,280 blocks). Anyone can rebuild the index and must land on the same
+    state hash. Rarity is deterministic indexer-derived metadata — reproducible by any
+    operator — not a consensus rule. Claim / isolate and inscribe-on-a-Katoshi actions are
+    prepared as exact plans by the Rare Sats API, unlock only for Katoshis in your own
+    wallet's UTXOs, and are executed only through your wallet's authorization (wallet packet
     phase). Nothing on this page signs or broadcasts anything.</p>
     <p>KAT testnet — testnet coins have no value. KAT mainnet is not live.</p>
   </div>
@@ -197,65 +207,157 @@ function firstSat(h){var t=0,e=0,rem=h;while(rem>0){var n=Math.min(rem,HALV);if(
 function rarityOfBlock(h){if(h===0)return "MYTHIC";var hv=h%HALV===0,ep=h%2016===0;if(hv&&ep)return "LEGENDARY";if(hv)return "EPIC";if(ep)return "RARE";return "UNCOMMON"}
 function isPrime(n){if(n<2)return false;for(var i=2;i*i<=n&&i<1000;i++){if(n%i===0)return false}if(n<1000000){for(var i=1001;i*i<=n;i+=2){if(n%i===0)return false}return true}return null}
 function exotics(o){var s=String(o),out=[];var pal=true;for(var i=0;i<s.length/2;i++){if(s[i]!==s[s.length-1-i]){pal=false;break}}if(pal&&s.length>=2)out.push("palindrome");if(s.length>=3&&s.split("").every(function(c){return c===s[0]}))out.push("repeating_digits");var tz=0;for(var i=s.length-1;i>=0&&s[i]==="0";i--)tz++;if(o>0&&tz>=5)out.push("round_number");var r=Math.round(Math.sqrt(o));if(r*r===o)out.push("perfect_square");var c=Math.round(Math.cbrt(o));if(c*c*c===o)out.push("perfect_cube");function isSq(v){var q=Math.round(Math.sqrt(v));return q*q===v}var t=5*o*o;if(isSq(t+4)||(t>=4&&isSq(t-4)))out.push("fibonacci");return out}
+/* ---- wallet state (portal parity) ---- */
+var WALLET=null; /* {address, sourceLabel, signNote} */
+function shortAddr(a){return a&&a.length>22?a.slice(0,12)+"…"+a.slice(-6):(a||"")}
+function extProvider(){var p=window.cat||window.katordinals;return (p&&p.isKatordinalsWallet===true&&typeof p.getAccounts==="function")?p:null}
+function acctAddr(a){if(!a)return null;if(typeof a==="string")return a;return a.address||a.addr||null}
+function renderWalletBar(){
+  var st=$("rs-wallet-state"),ac=$("rs-wallet-actions");if(!st||!ac)return;
+  ac.textContent="";
+  if(WALLET){
+    st.textContent="Wallet connected: "+WALLET.address+" — "+WALLET.sourceLabel+". Claim / isolate and inscribe unlock below for Katoshis sitting in this wallet's UTXOs."+(WALLET.signNote?" "+WALLET.signNote:"");
+    var b=el("button","btn","Scan my wallet for classified Katoshis");b.type="button";
+    b.addEventListener("click",function(){$("rs-wallet-q").value=WALLET.address;walletScan(WALLET.address);var t=$("rs-wallet-result");if(t)t.scrollIntoView({behavior:"smooth",block:"start"})});
+    ac.appendChild(b);
+    return;
+  }
+  if(extProvider()){
+    st.textContent="The KATORDINALS extension is here, but no wallet is connected to this page yet. Connect it and your address shows here — claim / isolate and inscribe then unlock for your own Katoshis.";
+    var c=el("button","btn hot","Connect wallet");c.type="button";
+    c.addEventListener("click",connectExtension);
+    ac.appendChild(c);
+    return;
+  }
+  st.textContent="No wallet is connected on this page. Open the portal and unlock the built-in web wallet, or install the KATORDINALS extension — then your address shows here and claim / inscribe unlock for your own Katoshis.";
+  var l=el("a","btn","Open the portal");l.href="index.html";l.style.display="inline-flex";l.style.alignItems="center";l.style.textDecoration="none";
+  ac.appendChild(l);
+}
+function connectExtension(){
+  var p=extProvider();if(!p)return;
+  var st=$("rs-wallet-state");st.textContent="Waiting for the extension — approve the connection in the wallet popup…";
+  p.requestAccounts(["kat:testnet"]).then(function(a){
+    var addr=acctAddr(a&&a[0]);
+    if(addr){WALLET={address:addr,sourceLabel:"KATORDINALS extension",signNote:""};renderWalletBar();}
+    else{st.textContent="The extension didn't return an account — no wallet is connected.";}
+  }).catch(function(){st.textContent="The connection wasn't approved — no wallet is connected on this page.";});
+}
+function detectWallet(){
+  var p=extProvider();
+  if(p){p.getAccounts().then(function(a){var addr=acctAddr(a&&a[0]);if(addr)WALLET={address:addr,sourceLabel:"KATORDINALS extension",signNote:""};renderWalletBar();}).catch(function(){renderWalletBar()});return}
+  var v=null;try{v=JSON.parse(localStorage.getItem("kat-web-wallet-v1")||"null")}catch(e){}
+  if(v&&typeof v.address==="string"&&v.address)WALLET={address:v.address,sourceLabel:"portal web wallet saved in this browser",signNote:"Signing itself happens in the portal Wallet tab, where you unlock it."};
+  renderWalletBar();
+}
+/* ---- ownership gate for claim / inscribe ---- */
+function gateFor(rec){
+  if(rec.status==="genesis_unspendable")return{ok:false,reason:"This Katoshi sits in the Genesis coinbase — it isn't in your wallet, and it can never move. It stays preserved exactly where it was issued."};
+  if(rec.status==="burned")return{ok:false,reason:"This Katoshi was burned in an unspendable output — nobody holds it, so nobody can claim or inscribe it."};
+  if(rec.status==="destroyed")return{ok:false,reason:"This Katoshi was displaced by a duplicate transaction — it no longer sits in any UTXO, so nobody can claim or inscribe it."};
+  if(rec.status&&rec.status!=="utxo")return{ok:false,reason:"This Katoshi is not sitting in a spendable UTXO right now, so claim and inscribe stay locked for it."};
+  if(!WALLET)return{ok:false,connect:true,reason:"No wallet is connected on this page. Claim and inscribe only unlock for Katoshis sitting in your own wallet's UTXOs — connect your wallet above and this Katoshi's actions will be checked against it."};
+  if(!rec.address)return{ok:false,reason:"This Katoshi's current home couldn't be confirmed against your wallet, so claim and inscribe stay locked for it."};
+  if(rec.address!==WALLET.address)return{ok:false,reason:"This Katoshi sits in a different wallet ("+shortAddr(rec.address)+") — only its owner can claim or inscribe it. Your connected wallet is "+shortAddr(WALLET.address)+"."};
+  return{ok:true};
+}
+function kwords(s){return String(s).replace(/satoshis/g,"Katoshis").replace(/satoshi/g,"Katoshi").replace(/ sats\b/g," Katoshis").replace(/ sat\b/g," Katoshi").replace(/\bSat\b/g,"Katoshi")}
+function planFailSentence(kind,p){
+  var st=p&&(p.status||"");var bl=(p&&p.blockers)||[];
+  var joined=bl.join(" ");
+  if(st==="genesis_unspendable"||joined.indexOf("GENESIS_UNSPENDABLE")===0)return "This Katoshi sits in the Genesis coinbase — it isn't in your wallet, and it can never move.";
+  if(st==="burned"||joined.indexOf("BURNED")===0)return "This Katoshi was burned in an unspendable output — nobody holds it, so there is nothing to plan.";
+  if(st==="destroyed"||joined.indexOf("DESTROYED")===0)return "This Katoshi was displaced by a duplicate transaction — it no longer sits in any UTXO.";
+  if(joined.indexOf("ENVELOPE_TOO_LARGE")===0)return "That content is bigger than the 65,000-byte FORGE envelope — shrink it and try again.";
+  if(p&&(p.error==="SAT_NOT_IN_SPENDABLE_UTXO"||p.error==="SAT_NOT_FOUND"))return "This Katoshi has moved since the index was built — give the index a moment to catch up, then open it again.";
+  return kind==="isolate"?"An isolation plan can't be prepared for this Katoshi right now. Nothing was signed or sent.":"An inscribe plan can't be prepared for this Katoshi right now. Nothing was signed or sent.";
+}
+function renderPlan(kind,p,out){
+  var dl=el("dl","kv");
+  function row(k,v){var dt=el("dt",null,k);var dd=el("dd",null,v);dl.appendChild(dt);dl.appendChild(dd)}
+  if(kind==="isolate"){
+    row("Plan","Isolate Katoshi #"+fmt(p.ordinal)+" into its own output, alone at offset 0");
+    if(p.sourceUtxo)row("From UTXO",p.sourceUtxo.outpoint+" ("+fmt(p.sourceUtxo.valueSat)+" Katoshis; this Katoshi sits at offset "+fmt(p.sourceUtxo.targetOffset)+")");
+    (p.outputs||[]).forEach(function(o,i){
+      var label=o.role==="dedicated_rare_sat"?"Dedicated output — this Katoshi alone":o.role==="prefix_preserve"?"Prefix output — Katoshis before it, preserved":"Remainder output — Katoshis after it, preserved";
+      row("Output "+(i+1),label+" · "+fmt(o.valueSat)+" Katoshis");
+    });
+    if(p.estimatedFeeSat!=null)row("Estimated network fee","≈ "+fmt(p.estimatedFeeSat)+" Katoshis");
+  }else{
+    row("Plan","Inscribe on Katoshi #"+fmt(p.ordinal));
+    row("Directly inscribable",p.directlyInscibable?"Yes — it already sits in a spendable UTXO of your wallet":"Not directly — the steps below prepare it first");
+    (p.steps||[]).forEach(function(s){row("Step "+s.step,s.action.replace(/_/g," ")+" — "+kwords(s.detail))});
+    if(p.estimates&&p.estimates.revealFeeSat!=null)row("Estimated reveal fee","≈ "+fmt(p.estimates.revealFeeSat)+" Katoshis");
+  }
+  out.appendChild(dl);
+  (p.warnings||[]).forEach(function(w){out.appendChild(el("p","sub",kwords(w)))});
+  out.appendChild(el("p","sub","Plan only — nothing is signed or broadcast here. Your wallet reviews and authorizes this exact plan in the wallet-packet phase."));
+}
 function detail(rec){
   var host=$("rs-detail");host.textContent="";
   var card=el("div","card");card.id="detail-card";
-  card.appendChild(el("h4",null,"Sat "+fmt(rec.ordinal)));
+  card.appendChild(el("h4",null,"Katoshi #"+fmt(rec.ordinal)));
   var pills=el("p");var p=el("span","pill "+rec.rarity,rec.rarity);pills.appendChild(p);
   (rec.exotics||[]).forEach(function(x){var q=el("span","pill",x.replace(/_/g," "));q.style.marginLeft="6px";pills.appendChild(q)});
   card.appendChild(pills);
   var dl=el("dl","kv");
   function row(k,v){var dt=el("dt",null,k);var dd=el("dd",null,v);dl.appendChild(dt);dl.appendChild(dd)}
   row("Issued in block",fmt(rec.issuedHeight));
-  row("Status",rec.status==="genesis_unspendable"?"Genesis — preserved in place (unspendable)":rec.status);
-  row("Satpoint",satpointText(rec.satpoint));
+  row("Status",rec.status==="genesis_unspendable"?"Genesis — preserved in place (unspendable)":rec.status==="utxo"?"In a live UTXO":rec.status);
+  row("Location",satpointText(rec.satpoint));
   row("Held by",rec.address||"— (no address / unspendable output)");
   card.appendChild(dl);
-  var note=el("p","sub","Claim / isolate: the Rare Sats API prepares the exact isolation split for this sat — prefix preserved, the sat alone at offset 0 of a dedicated output, remainder preserved — for your wallet to authorize. Inscribe on this sat: the API prepares the commit/reveal plan with this sat's UTXO first in the reveal, pointer 0.");
-  card.appendChild(note);
-  var b1=el("button","btn gold","Claim / isolate this sat");b1.type="button";
-  var b2=el("button","btn","Inscribe on this sat");b2.type="button";b2.style.marginLeft="8px";
+  var gate=gateFor(rec);
   var out=el("div");out.setAttribute("aria-live","polite");
-  function plan(kind){
-    out.textContent="";
-    if(!APIBASE){
-      var d=el("details","plan");var s=el("summary",null,"Plan endpoint — live index API; signing is the wallet-packet phase");
-      var body=el("p",null,"This button fetches the exact unsigned plan from the live Rare Sats API at:");
-      var code=el("p","mono",(kind==="isolate"?"/sats/"+rec.ordinal+"/isolation-plan":"/sats/"+rec.ordinal+"/inscribe-plan"));
-      d.appendChild(s);d.appendChild(body);d.appendChild(code);out.appendChild(d);return;
+  if(!gate.ok){
+    card.appendChild(el("p","sub",gate.reason));
+    if(gate.connect){
+      var cb=el("button","btn hot","Connect wallet");cb.type="button";
+      cb.addEventListener("click",function(){var bar=$("rs-wallet-bar");if(bar)bar.scrollIntoView({behavior:"smooth",block:"start"});if(extProvider())connectExtension();});
+      card.appendChild(cb);
     }
-    out.textContent="Fetching plan…";
-    fetch(APIBASE+(kind==="isolate"?"/sats/"+rec.ordinal+"/isolation-plan":"/sats/"+rec.ordinal+"/inscribe-plan"))
-      .then(function(r){return r.json()}).then(function(j){
-        out.textContent="";var pre=el("pre","mono",JSON.stringify(j.plan||j,null,1));out.appendChild(pre);
-      }).catch(function(){out.textContent="Plan API unreachable — nothing was signed or sent."});
+  }else{
+    card.appendChild(el("p","sub","This Katoshi sits in your wallet ("+shortAddr(WALLET.address)+"). Claim / isolate: the Rare Sats API prepares the exact isolation split — prefix preserved, this Katoshi alone at offset 0 of a dedicated output, remainder preserved — for your wallet to authorize. Inscribe on this Katoshi: the API prepares the commit/reveal plan with this Katoshi's UTXO first in the reveal, pointer 0."));
+    var b1=el("button","btn gold","Claim / isolate this Katoshi");b1.type="button";
+    var b2=el("button","btn","Inscribe on this Katoshi");b2.type="button";b2.style.marginLeft="8px";
+    function plan(kind){
+      out.textContent="Preparing your plan…";
+      fetch(APIBASE+(kind==="isolate"?"/sats/"+rec.ordinal+"/isolation-plan":"/sats/"+rec.ordinal+"/inscribe-plan"))
+        .then(function(r){return r.json().catch(function(){return null})})
+        .then(function(j){
+          out.textContent="";
+          var pl=j&&j.plan;
+          if(!pl||pl.ok===false){out.appendChild(el("p","sub",planFailSentence(kind,pl)));return}
+          renderPlan(kind,pl,out);
+        }).catch(function(){out.textContent="";out.appendChild(el("p","sub","The plan couldn't be prepared just now — the index didn't answer. Nothing was signed or sent; try again in a moment."))});
+    }
+    b1.addEventListener("click",function(){plan("isolate")});
+    b2.addEventListener("click",function(){plan("inscribe")});
+    card.appendChild(b1);card.appendChild(b2);
   }
-  b1.addEventListener("click",function(){plan("isolate")});
-  b2.addEventListener("click",function(){plan("inscribe")});
-  card.appendChild(b1);card.appendChild(b2);card.appendChild(out);
+  card.appendChild(out);
   host.appendChild(card);
   card.scrollIntoView({behavior:"smooth",block:"start"});
 }
 function renderStats(){
   var ov=SNAP.overview,host=$("rs-stats");host.textContent="";
-  [["Total sats issued",fmt(ov.totalIssuedSat)],["KAT issued",(ov.totalIssuedSat/1e8).toLocaleString("en-US",{maximumFractionDigits:8})+" KAT"],["Chain height",fmt(SNAP.height)],["UTXOs tracked",fmt(ov.utxoCount)],["Transactions indexed",fmt(ov.txCount)],["Burned sats",fmt(ov.burnedSat)]].forEach(function(x){
+  [["Total Katoshis issued",fmt(ov.totalIssuedSat)],["KAT issued",(ov.totalIssuedSat/1e8).toLocaleString("en-US",{maximumFractionDigits:8})+" KAT"],["Chain height",fmt(SNAP.height)],["UTXOs tracked",fmt(ov.utxoCount)],["Transactions indexed",fmt(ov.txCount)],["Burned Katoshis",fmt(ov.burnedSat)]].forEach(function(x){
     var d=el("div","stat");d.appendChild(el("b",null,x[1]));d.appendChild(el("span",null,x[0]));host.appendChild(d);
   });
   $("rs-status").textContent="Verified index · height "+fmt(SNAP.height)+" · state hash "+(SNAP.stateHash?SNAP.stateHash.slice(0,16)+"…":"—")+" · rebuild the indexer and you must land on the same hash.";
 }
 function renderTiers(){
   var dist=SNAP.overview.rarityDistribution, inU=SNAP.overview.classifiedInUtxos, host=$("rs-tiers");host.textContent="";
-  var rules={MYTHIC:"First sat of the genesis block. One exists. There will never be another.",LEGENDARY:"First sat where a halving meets a numbering epoch. First arrives at block 2,520,000.",EPIC:"First sat of each 840,000-block halving epoch. First arrives at block 840,000.",RARE:"First sat of each 2,016-block numbering epoch — KAT's declared convention in place of a difficulty boundary.",UNCOMMON:"The opening sat of every block — the first sat a miner ever touches in that block.",COMMON:"Every other sat: the working currency of the chain, each one numbered and traceable."};
+  var rules={MYTHIC:"First Katoshi of the genesis block. One exists. There will never be another.",LEGENDARY:"First Katoshi where a halving meets a numbering epoch. First arrives at block 2,520,000.",EPIC:"First Katoshi of each 840,000-block halving epoch. First arrives at block 840,000.",RARE:"First Katoshi of each 2,016-block numbering epoch — KAT's declared convention in place of a difficulty boundary.",UNCOMMON:"The opening Katoshi of every block — the first Katoshi a miner ever touches in that block.",COMMON:"Every other Katoshi: the working currency of the chain, each one numbered and traceable."};
   ["MYTHIC","LEGENDARY","EPIC","RARE","UNCOMMON","COMMON"].forEach(function(k){
     var d=el("div","tier t-"+k);d.appendChild(el("h4",null,k));d.appendChild(el("p",null,rules[k]));
-    if(dist[k]>0){var b=el("b","count",fmt(dist[k]));d.appendChild(b);d.appendChild(el("p",null,k==="COMMON"?"sats issued":"classified sats issued · "+fmt(inU[k]||0)+" in UTXOs now"))}
+    if(dist[k]>0){var b=el("b","count",fmt(dist[k]));d.appendChild(b);d.appendChild(el("p",null,k==="COMMON"?"Katoshis issued":"classified Katoshis issued · "+fmt(inU[k]||0)+" in UTXOs now"))}
     else{var n=el("p","none","None issued yet — the engine already knows exactly where the first will land.");n.style.marginTop="10px";d.appendChild(n)}
     host.appendChild(d);
   });
 }
 function satRow(rec){
   var b=el("button","satrow");b.type="button";
-  b.appendChild(el("div","ord","Sat "+fmt(rec.ordinal)));
+  b.appendChild(el("div","ord","Katoshi #"+fmt(rec.ordinal)));
   var m=el("div","meta");var p=el("span","pill "+rec.rarity,rec.rarity);m.appendChild(p);
   m.appendChild(el("span",null,"  block "+fmt(rec.issuedHeight)+" · "+(rec.status==="genesis_unspendable"?"genesis, preserved":rec.status)));
   b.appendChild(m);
@@ -282,7 +384,7 @@ function renderExotics(){
   (SNAP.showcase||[]).slice(0,24).forEach(function(x){
     var b=el("button","exo");b.type="button";
     b.appendChild(el("div","kind",x.kind.replace(/_/g," ").toUpperCase()));
-    b.appendChild(el("div","ord","Sat "+fmt(x.ordinal)));
+    b.appendChild(el("div","ord","Katoshi #"+fmt(x.ordinal)));
     b.appendChild(el("div","meta",x.status+" · "+satpointText(x.satpoint)));
     b.addEventListener("click",function(){
       var ih=0;/* issued height via binary search on firstSat */
@@ -303,7 +405,7 @@ function renderHistory(){
     d.appendChild(meta);
     d.appendChild(el("p",null,e.narrative));
     var ref=el("p","mono",(e.refKind||"ref")+": "+e.ref);d.appendChild(ref);
-    if(typeof e.sat==="number"){var sb=el("button","btn","See block "+fmt(e.height)+" first sat");sb.type="button";sb.style.minHeight="44px";
+    if(typeof e.sat==="number"){var sb=el("button","btn","See block "+fmt(e.height)+"'s first Katoshi");sb.type="button";sb.style.minHeight="44px";
       sb.addEventListener("click",function(){var rec=BYORD.get(e.sat);if(rec)detail({ordinal:rec.ordinal,rarity:rec.rarity,issuedHeight:rec.issuedHeight,status:rec.status,satpoint:rec.satpoint,address:rec.address,exotics:exotics(rec.ordinal)})});
       d.appendChild(sb)}
     host.appendChild(d);
@@ -316,26 +418,26 @@ function doSearch(q){
   if(/^\d+$/.test(q)){
     var n=Number(q);
     if(BYORD.has(n)){var r=BYORD.get(n);detail({ordinal:r.ordinal,rarity:r.rarity,issuedHeight:r.issuedHeight,status:r.status,satpoint:r.satpoint,address:r.address,exotics:exotics(n)});return}
-    if(n<=SNAP.height){var c=card("Block "+fmt(n));var f=firstSat(n);c.appendChild(el("p",null,"First sat of block "+fmt(n)+": "+fmt(f)+" — "+rarityOfBlock(n)+". Tap a classified row above to inspect it, or search the sat number directly."));return}
+    if(n<=SNAP.height){var c=card("Block "+fmt(n));var f=firstSat(n);c.appendChild(el("p",null,"First Katoshi of block "+fmt(n)+": #"+fmt(f)+" — "+rarityOfBlock(n)+". Tap a classified row above to inspect it, or search the Katoshi number directly."));return}
     if(n<SNAP.overview.totalIssuedSat){var lo=0,hi=SNAP.height;while(lo<hi){var mid=Math.floor((lo+hi+1)/2);if(firstSat(mid)<=n)lo=mid;else hi=mid-1}
       if(LIVE){fetch(APIBASE+"/sats/"+n).then(function(r){return r.json()}).then(function(j){
         if(j&&j.ok&&j.sat){detail({ordinal:j.sat.ordinal,rarity:j.sat.rarity,issuedHeight:j.sat.issuedHeight,status:j.sat.status,satpoint:j.sat.satpoint,address:j.sat.address,exotics:j.sat.exotics||exotics(n)})}
         else{detail({ordinal:n,rarity:"COMMON",issuedHeight:lo,status:"origin computed locally",satpoint:null,address:null,exotics:exotics(n)})}
       }).catch(function(){detail({ordinal:n,rarity:"COMMON",issuedHeight:lo,status:"origin computed locally",satpoint:null,address:null,exotics:exotics(n)})});return}
       detail({ordinal:n,rarity:"COMMON",issuedHeight:lo,status:"origin computed locally",satpoint:null,address:null,exotics:exotics(n)});
-      var note=el("p","sub","This is a COMMON sat: its origin block and attributes are exact. Its current UTXO location is served by the live Rare Sats API (the bundled snapshot tracks every classified sat).");$("rs-detail").appendChild(note);return}
-    card("Not found").appendChild(el("p",null,"No sat "+fmt(n)+" exists yet — "+fmt(SNAP.overview.totalIssuedSat)+" sats issued so far."));return;
+      var note=el("p","sub","This is a COMMON Katoshi: its origin block and attributes are exact. Its current UTXO location is served by the live Rare Sats API (the bundled snapshot tracks every classified Katoshi).");$("rs-detail").appendChild(note);return}
+    card("Not found").appendChild(el("p",null,"No Katoshi #"+fmt(n)+" exists yet — "+fmt(SNAP.overview.totalIssuedSat)+" Katoshis issued so far."));return;
   }
   if(/^[0-9a-f]{64}$/i.test(q)){
     var txid=q.toLowerCase();
     if(LIVE){
-      var cL=card("Transaction "+q.slice(0,18)+"…");cL.appendChild(el("p",null,"Reading live UTXO sat ranges…"));
+      var cL=card("Transaction "+q.slice(0,18)+"…");cL.appendChild(el("p",null,"Reading live UTXO Katoshi ranges…"));
       fetch(APIBASE+"/rare-sats/search?q="+txid).then(function(r){return r.json()}).then(function(j){
         cL.textContent="";cL.appendChild(el("h4",null,"Transaction "+q.slice(0,18)+"…"));
         var uts=(j&&j.utxos)||[];
         if(!uts.length){cL.appendChild(el("p",null,"No live UTXOs for this transaction in the index (spent, or not a transaction id). The chain record itself is on the gateway explorer."));return}
         uts.forEach(function(u){
-          cL.appendChild(el("p",null,"Output "+u.vout+" · "+fmt(u.valueSat)+" sat · "+(u.ranges||[]).length+" sat range(s)"+(u.hasClassified?" · carries classified sats — PROTECTED UTXO":"")));
+          cL.appendChild(el("p",null,"Output "+u.vout+" · "+fmt(u.valueSat)+" Katoshis · "+(u.ranges||[]).length+" Katoshi range(s)"+(u.hasClassified?" · carries classified Katoshis — PROTECTED UTXO":"")));
           (u.classifiedSats||[]).forEach(function(cs){var rec=BYORD.get(cs.ordinal);if(rec)cL.appendChild(satRow(rec))});
         });
       }).catch(function(){cL.textContent="Live index unreachable for this lookup — try again in a moment."});
@@ -343,8 +445,8 @@ function doSearch(q){
     }
     var hits=SNAP.classified.filter(function(r){return r.satpoint&&r.satpoint.txid===txid});
     var c2=card("Transaction "+q.slice(0,18)+"…");
-    if(hits.length){c2.appendChild(el("p",null,hits.length+" classified sat(s) currently sit in this transaction's outputs:"));hits.forEach(function(r){c2.appendChild(satRow(r))})}
-    else c2.appendChild(el("p",null,"No classified sats in this transaction's live outputs in the snapshot. Full per-UTXO range inspection is served by the live API (/utxo/:txid/:vout/sats). The chain record itself is on the gateway explorer."));
+    if(hits.length){c2.appendChild(el("p",null,hits.length+" classified Katoshi(s) currently sit in this transaction's outputs:"));hits.forEach(function(r){c2.appendChild(satRow(r))})}
+    else c2.appendChild(el("p",null,"No classified Katoshis in this transaction's live outputs in the snapshot. Full per-UTXO range inspection is served by the live API. The chain record itself is on the gateway explorer."));
     return;
   }
   walletScan(q,host);
@@ -357,16 +459,16 @@ function walletScan(addr,host){
       c0.textContent="";c0.appendChild(el("h4",null,"Wallet scan — "+addr));
       var w=(j&&j.wallet)||{rareUtxos:[],utxoCount:0,totalSat:0};
       var ords=[];(w.rareUtxos||[]).forEach(function(u){(u.classifiedSats||[]).forEach(function(cs){ords.push(cs.ordinal)})});
-      c0.appendChild(el("p",null,fmt(w.utxoCount||0)+" UTXO(s) · "+fmt(w.totalSat||0)+" sat · "+fmt(ords.length)+" classified sat(s) in "+fmt((w.rareUtxos||[]).length)+" UTXO(s). UTXOs carrying classified sats are PROTECTED: never let ordinary coin selection spend them as plain KAT or fees."));
+      c0.appendChild(el("p",null,fmt(w.utxoCount||0)+" UTXO(s) · "+fmt(w.totalSat||0)+" Katoshis · "+fmt(ords.length)+" classified Katoshi(s) in "+fmt((w.rareUtxos||[]).length)+" UTXO(s). UTXOs carrying classified Katoshis are PROTECTED: never let ordinary coin selection spend them as plain KAT or fees."));
       ords.slice(0,48).forEach(function(o){var rec=BYORD.get(o);if(rec)c0.appendChild(satRow(rec))});
-      if(ords.length>48)c0.appendChild(el("p","sub","Showing the first 48 — the full list is on the live API at /wallet/:address/rare-sats."));
+      if(ords.length>48)c0.appendChild(el("p","sub","Showing the first 48 — the live API wallet scan has the full list."));
     }).catch(function(){c0.textContent="Live index unreachable for this scan — try again in a moment."});
     return;
   }
   var hits=SNAP.classified.filter(function(r){return r.address===addr});
   var c=el("div","card");c.appendChild(el("h4",null,"Wallet scan — "+addr));
-  if(hits.length){c.appendChild(el("p",null,hits.length+" classified sat(s) found in this wallet's UTXOs. These UTXOs are PROTECTED: never let ordinary coin selection spend them as plain KAT or fees."));hits.forEach(function(r){c.appendChild(satRow(r))})}
-  else c.appendChild(el("p",null,"No classified sats in this address's UTXOs in the snapshot. The full scan (including mathematical exotics inside ordinary ranges) runs on the live API at /wallet/:address/rare-sats."));
+  if(hits.length){c.appendChild(el("p",null,hits.length+" classified Katoshi(s) found in this wallet's UTXOs. These UTXOs are PROTECTED: never let ordinary coin selection spend them as plain KAT or fees."));hits.forEach(function(r){c.appendChild(satRow(r))})}
+  else c.appendChild(el("p",null,"No classified Katoshis in this address's UTXOs in the snapshot. The full scan (including mathematical exotics inside ordinary ranges) runs on the live API wallet scan."));
   host.appendChild(c);
 }
 $("rs-form").addEventListener("submit",function(ev){ev.preventDefault();doSearch($("rs-q").value)});
@@ -395,7 +497,7 @@ function liveSync(){
       BYORD=new Map();items.forEach(function(r){BYORD.set(r.ordinal,r)});
       LIVE=true;shown=PAGE;
       renderStats();renderTiers();renderChips();renderRows();
-      $("rs-status").textContent="Live index · height "+fmt(SNAP.height)+" · state hash "+String(SNAP.stateHash).slice(0,16)+"… · read live from the gateway Rare Sats API · "+fmt(total)+" classified sats tracked. (Bundled snapshot height "+fmt(SNAP.snapshotHeight)+" is the offline fallback.)";
+      $("rs-status").textContent="Live index · height "+fmt(SNAP.height)+" · state hash "+String(SNAP.stateHash).slice(0,16)+"… · read live from the gateway Rare Sats API · "+fmt(total)+" classified Katoshis tracked. (Bundled snapshot height "+fmt(SNAP.snapshotHeight)+" is the offline fallback.)";
     });
   }).catch(function(){
     $("rs-status").textContent="Verified snapshot · index height "+fmt(SNAP.height)+" · state hash "+(SNAP.stateHash?SNAP.stateHash.slice(0,16)+"…":"—")+" · the live API did not answer just now, so this page is showing the bundled verified snapshot.";
@@ -409,6 +511,8 @@ Promise.all([
   SNAP=res[0];HIST=res[1]||[];SNAP.snapshotHeight=SNAP.height;
   SNAP.classified.forEach(function(r){BYORD.set(r.ordinal,r)});
   renderStats();renderTiers();renderChips();renderRows();renderExotics();renderHistory();
+  var g0=BYORD.get(0);if(g0)$("mythic-satpoint").textContent="Location "+satpointText(g0.satpoint)+" · genesis coinbase, block 0";
+  detectWallet();
   liveSync();
   var h=new URLSearchParams(location.search).get("sat");if(h&&/^\d+$/.test(h))doSearch(h);
 }).catch(function(){
