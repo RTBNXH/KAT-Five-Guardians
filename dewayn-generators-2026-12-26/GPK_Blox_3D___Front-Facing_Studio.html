@@ -1,0 +1,1909 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>GPK BLOX 3D — Gross-Out Avatar & Card Studio</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Bangers&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script src="https://cdn.jsdelivr.net/npm/babylonjs@7.34.0/babylon.js"></script>
+
+  <style>
+    :root {
+      --bg-night: #07090e;
+      --panel-bg: rgba(10, 14, 24, 0.85);
+      --panel-border: rgba(109, 255, 79, 0.25);
+      --slime: #6dff4f;
+      --slime-glow: rgba(109, 255, 79, 0.38);
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: 'Inter', sans-serif;
+      background-color: var(--bg-night);
+      background-image: radial-gradient(circle at 50% 36%, #131c28 0%, #07090e 72%);
+      color: #f1f5f9;
+      user-select: none;
+    }
+
+    #renderCanvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+      outline: none;
+      touch-action: none;
+      cursor: grab;
+    }
+    #renderCanvas:active {
+      cursor: grabbing;
+    }
+
+    .font-gpk {
+      font-family: 'Bangers', cursive;
+      letter-spacing: 0.045em;
+    }
+
+    .glass-panel {
+      background: var(--panel-bg);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid var(--panel-border);
+      box-shadow: 0 22px 55px rgba(0, 0, 0, 0.72), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+    }
+
+    .glass-pill {
+      background: rgba(20, 28, 44, 0.78);
+      border: 1px solid rgba(255, 255, 255, 0.09);
+      color: #e2e8f0;
+      transition: transform 0.15s ease, background-color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .glass-pill:hover {
+      background: rgba(33, 45, 68, 0.94);
+      border-color: rgba(109, 255, 79, 0.45);
+      transform: translateY(-1px);
+    }
+
+    .glass-pill.active {
+      background: linear-gradient(135deg, rgba(109, 255, 79, 0.24), rgba(16, 185, 129, 0.22));
+      border-color: var(--slime);
+      box-shadow: 0 0 15px var(--slime-glow);
+      color: #ffffff;
+    }
+
+    .swatch-btn {
+      transition: transform 0.15s ease, box-shadow 0.15s ease;
+    }
+    .swatch-btn:hover {
+      transform: scale(1.14);
+    }
+    .swatch-btn.active {
+      transform: scale(1.18);
+      box-shadow: 0 0 0 2px #07090e, 0 0 0 4px #6dff4f;
+    }
+
+    .custom-scroll::-webkit-scrollbar {
+      width: 4px;
+      height: 4px;
+    }
+    .custom-scroll::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    .custom-scroll::-webkit-scrollbar-thumb {
+      background: rgba(109, 255, 79, 0.3);
+      border-radius: 9999px;
+    }
+
+    @keyframes grossShake {
+      0%, 100% { transform: translate(0, 0) rotate(0deg); }
+      20% { transform: translate(-4px, 3px) rotate(-0.65deg); }
+      40% { transform: translate(4px, -3px) rotate(0.65deg); }
+      60% { transform: translate(-3px, -2px) rotate(-0.4deg); }
+      80% { transform: translate(3px, 2px) rotate(0.4deg); }
+    }
+    .shake-active {
+      animation: grossShake 0.34s ease-in-out;
+    }
+
+    #gpk-card-frame {
+      box-shadow: inset 0 0 0 10px #facc15, inset 0 0 0 14px #111827, 0 0 48px rgba(0, 0, 0, 0.85);
+    }
+    .gpk-banner {
+      background: linear-gradient(180deg, #ff2e63 0%, #b91c1c 100%);
+      border: 3px solid #111827;
+      box-shadow: 3px 4px 0px #111827;
+      transform: rotate(-1.5deg);
+    }
+    .gpk-nameplate {
+      background: linear-gradient(180deg, #fef08a 0%, #facc15 100%);
+      border: 3px solid #111827;
+      box-shadow: 4px 5px 0px #111827;
+      transform: rotate(1deg);
+    }
+
+    #lower-studio-drawer {
+      transition: opacity 0.22s ease, transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+      transform-origin: bottom center;
+    }
+    #lower-studio-drawer.is-closed {
+      opacity: 0;
+      transform: translateY(22px);
+      pointer-events: none;
+    }
+    #lower-studio-drawer.is-open {
+      opacity: 1;
+      transform: translateY(0);
+      pointer-events: auto;
+    }
+
+    #toast {
+      transition: opacity 0.22s ease, transform 0.22s ease;
+    }
+  </style>
+</head>
+<body id="app-body" class="relative w-full h-full bg-[#07090e] text-slate-100">
+
+  <!-- Babylon.js 3D Studio Canvas -->
+  <canvas id="renderCanvas"></canvas>
+
+  <!-- Dismissible Runtime / Toast Banner -->
+  <div id="error-banner" class="hidden fixed top-20 left-1/2 -translate-x-1/2 z-50 max-w-md w-[92%] glass-panel border-rose-500/60 rounded-2xl px-4 py-2.5 text-xs text-rose-200 flex items-center justify-between gap-3">
+    <span id="error-banner-text">Studio notice</span>
+    <button onclick="dismissErrorBanner()" class="text-[11px] font-bold px-2 py-0.5 rounded-lg bg-rose-500/20 hover:bg-rose-500/35 text-rose-100 shrink-0">
+      Dismiss
+    </button>
+  </div>
+
+  <!-- 1980s Die-Cut Trading Card Frame Overlay -->
+  <div id="gpk-card-frame" class="fixed inset-2 sm:inset-4 z-10 rounded-2xl pointer-events-none hidden flex-col justify-between p-4 sm:p-6">
+    <div class="flex items-start justify-between mt-14 sm:mt-16">
+      <div class="gpk-banner px-3.5 py-1 rounded-lg">
+        <span class="font-gpk text-xl sm:text-3xl text-yellow-300 drop-shadow-[2px_2px_0_#111827]">
+          GARBAGE BLOX KIDS
+        </span>
+      </div>
+      <div class="bg-yellow-300 text-slate-950 font-black text-xs sm:text-sm px-3 py-1 rounded-full border-2 border-slate-950 shadow-[3px_3px_0_#111827]">
+        CARD #<span id="card-number-display">142a</span>
+      </div>
+    </div>
+
+    <div class="flex justify-center mb-14 sm:mb-4">
+      <div class="gpk-nameplate px-6 py-1.5 sm:px-8 sm:py-2 rounded-xl text-center">
+        <div class="text-[9px] font-black uppercase tracking-widest text-red-700 leading-none">COLLECTOR SERIES • 1985</div>
+        <div id="card-name-display" class="font-gpk text-3xl sm:text-5xl text-slate-950 tracking-wider leading-tight">
+          SLIMY SIMON
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Top HUD Bar -->
+  <header class="fixed top-2.5 left-2.5 right-2.5 sm:top-4 sm:left-4 sm:right-4 z-30 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
+    <div class="glass-panel rounded-2xl px-3 py-2 sm:px-4 sm:py-2.5 flex items-center gap-3 pointer-events-auto">
+      <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-[#6dff4f] via-emerald-400 to-teal-700 flex items-center justify-center shadow-lg shadow-[#6dff4f]/25 shrink-0">
+        <svg class="w-5 h-5 text-slate-950" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3">
+          <path d="M12 2c2.5 3.5 5 6.2 5 9.5a5 5 0 0 1-10 0C7 8.2 9.5 5.5 12 2z" fill="rgba(0,0,0,0.2)" />
+          <circle cx="10" cy="12" r="1" fill="currentColor" />
+          <circle cx="14" cy="13" r="1.2" fill="currentColor" />
+        </svg>
+      </div>
+      <div>
+        <div class="flex items-center gap-2 flex-wrap">
+          <h1 class="font-gpk text-lg sm:text-xl tracking-wide text-[#6dff4f] leading-none">
+            GPK <span class="text-white">BLOX</span> 3D
+          </h1>
+          <span id="combo-badge" class="text-[10px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded-full bg-[#6dff4f]/15 text-[#6dff4f] border border-[#6dff4f]/35">
+            1,492,992+ COMBOS
+          </span>
+        </div>
+        <div class="flex items-center gap-2 mt-0.5 text-[11px] text-slate-400">
+          <span>DNA: <strong id="header-dna" class="text-amber-300 font-mono">#GPK-104829</strong></span>
+          <span class="hidden md:inline">• Click mutant for jump, burst &amp; SFX</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="glass-panel rounded-2xl p-1.5 flex items-center gap-1 sm:gap-1.5 pointer-events-auto">
+      <button onclick="toggleCardMode()" id="btn-card-mode" title="Toggle 1980s GPK Trading Card Frame"
+        class="glass-pill rounded-xl px-2.5 py-2 text-xs font-bold flex items-center gap-1.5">
+        <span>🃏</span>
+        <span class="hidden sm:inline">Card</span>
+      </button>
+
+      <button onclick="cycleCameraPreset()" id="btn-cam" title="Cycle Camera Preset (Front, 3/4, Close-Up, Sewer)"
+        class="glass-pill rounded-xl px-2.5 py-2 text-xs font-semibold flex items-center gap-1.5">
+        <span>🎥</span>
+        <span id="cam-label" class="hidden md:inline">Front</span>
+      </button>
+
+      <button onclick="toggleSound()" id="btn-sound" title="Toggle Retro Web Audio Synth SFX"
+        class="glass-pill active rounded-xl px-2.5 py-2 text-xs font-semibold flex items-center gap-1">
+        <span id="icon-sound">🔊</span>
+        <span class="hidden lg:inline">SFX</span>
+      </button>
+
+      <div class="w-px h-6 bg-white/10 mx-0.5"></div>
+
+      <button onclick="mutateRandom()" title="Roll 1 of 1,492,992+ Random Mutants"
+        class="rounded-xl px-3 py-2 text-xs font-extrabold text-slate-950 bg-gradient-to-r from-[#6dff4f] via-lime-300 to-emerald-400 hover:brightness-110 active:scale-95 transition flex items-center gap-1.5 shadow-lg shadow-[#6dff4f]/25">
+        <span>🧪</span>
+        <span>MUTATE 1M+</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Floating Toast Feedback -->
+  <div id="toast" class="fixed top-20 left-1/2 -translate-x-1/2 z-40 opacity-0 pointer-events-none transform -translate-y-2">
+    <div class="glass-panel rounded-full px-4 py-1.5 text-xs font-bold text-[#6dff4f] flex items-center gap-2 border-[#6dff4f]/45">
+      <span class="w-2 h-2 rounded-full bg-[#6dff4f] animate-ping"></span>
+      <span id="toast-text">SQUELCH! Gross Mutation!</span>
+    </div>
+  </div>
+
+  <!-- Collapsible Bottom Drawer Toggle Pill (Starts CLOSED on launch) -->
+  <div id="drawer-toggle-bar" class="fixed bottom-3 left-1/2 -translate-x-1/2 sm:left-4 sm:translate-x-0 z-40 pointer-events-auto transition-all duration-200">
+    <button onclick="toggleDrawer()" id="btn-toggle-drawer" aria-expanded="false" aria-controls="lower-studio-drawer"
+      class="glass-panel rounded-2xl px-4 py-2.5 text-xs font-extrabold text-[#6dff4f] border border-[#6dff4f]/45 shadow-xl flex items-center gap-2 hover:brightness-110 active:scale-95 transition">
+      <span id="icon-drawer-arrow" class="inline-block transition-transform duration-200">▲</span>
+      <span id="label-toggle-drawer">Open Studio &amp; Emotes</span>
+    </button>
+  </div>
+
+  <!-- Collapsible Lower Studio Drawer & Emotes Strip (CLOSED by default at launch) -->
+  <section id="lower-studio-drawer" class="is-closed fixed inset-x-0 bottom-0 z-30 pointer-events-none">
+    <!-- Emotes Strip -->
+    <div class="fixed bottom-[252px] sm:bottom-4 left-2.5 right-2.5 sm:right-auto sm:left-4 z-30 flex justify-center sm:justify-start pointer-events-none">
+      <div class="glass-panel rounded-2xl p-1.5 flex items-center gap-1 pointer-events-auto overflow-x-auto max-w-full custom-scroll">
+        <button onclick="setAnimation('idle')" id="anim-idle" class="glass-pill active rounded-xl px-2.5 py-1.5 text-[11px] font-bold flex items-center gap-1 shrink-0">
+          <span>🧍</span><span>Idle</span>
+        </button>
+        <button onclick="setAnimation('run')" id="anim-run" class="glass-pill rounded-xl px-2.5 py-1.5 text-[11px] font-bold flex items-center gap-1 shrink-0">
+          <span>🏃</span><span>Run</span>
+        </button>
+        <button onclick="setAnimation('wave')" id="anim-wave" class="glass-pill rounded-xl px-2.5 py-1.5 text-[11px] font-bold flex items-center gap-1 shrink-0">
+          <span>👋</span><span>Wave</span>
+        </button>
+        <button onclick="setAnimation('dance')" id="anim-dance" class="glass-pill rounded-xl px-2.5 py-1.5 text-[11px] font-bold flex items-center gap-1 shrink-0">
+          <span>🕺</span><span>Dance</span>
+        </button>
+        <button onclick="setAnimation('twitch')" id="anim-twitch" class="glass-pill rounded-xl px-2.5 py-1.5 text-[11px] font-bold flex items-center gap-1 shrink-0">
+          <span>🧬</span><span>Twitch</span>
+        </button>
+        <button onclick="triggerCharacterJump()" class="glass-pill rounded-xl px-2.5 py-1.5 text-[11px] font-bold flex items-center gap-1 shrink-0 text-[#6dff4f]">
+          <span>💥</span><span>Jump</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Customizer Drawer Panel -->
+    <aside class="fixed bottom-2.5 left-2.5 right-2.5 sm:left-auto sm:top-20 sm:bottom-4 sm:right-4 sm:w-[364px] h-[238px] sm:h-auto z-30 glass-panel rounded-3xl flex flex-col overflow-hidden pointer-events-auto">
+      <div class="grid grid-cols-4 gap-1 p-1.5 border-b border-white/10 bg-slate-950/60 shrink-0">
+        <button onclick="switchTab('mutate')" id="tab-mutate" class="glass-pill active rounded-xl py-1.5 px-1 text-[11px] font-bold flex items-center justify-center gap-1">
+          <span>☣️</span><span>Mutate</span>
+        </button>
+        <button onclick="switchTab('facehat')" id="tab-facehat" class="glass-pill rounded-xl py-1.5 px-1 text-[11px] font-bold flex items-center justify-center gap-1">
+          <span>🤪</span><span>Face/Hat</span>
+        </button>
+        <button onclick="switchTab('colors')" id="tab-colors" class="glass-pill rounded-xl py-1.5 px-1 text-[11px] font-bold flex items-center justify-center gap-1">
+          <span>🧪</span><span>Colors</span>
+        </button>
+        <button onclick="switchTab('cardio')" id="tab-cardio" class="glass-pill rounded-xl py-1.5 px-1 text-[11px] font-bold flex items-center justify-center gap-1">
+          <span>💾</span><span>Card/IO</span>
+        </button>
+      </div>
+
+      <div class="p-3 sm:p-3.5 overflow-y-auto custom-scroll flex-1">
+        <!-- TAB 1: MUTATE -->
+        <div id="panel-mutate" class="space-y-3">
+          <div class="flex items-center gap-1.5 bg-slate-900/90 p-1.5 rounded-xl border border-white/10">
+            <span class="text-[10px] font-extrabold text-[#6dff4f] px-1.5">SEED</span>
+            <input id="seed-input" type="number" min="1" max="9999999" value="104829"
+              class="w-full bg-transparent text-xs font-mono font-bold text-white focus:outline-none" />
+            <button onclick="applySeedFromInput()" class="glass-pill rounded-lg px-2.5 py-1 text-[11px] font-bold text-[#6dff4f] shrink-0">
+              Load
+            </button>
+          </div>
+
+          <div>
+            <div class="flex items-center justify-between mb-1.5">
+              <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">9 Head Mutations</span>
+              <span id="label-head-mut" class="text-[10px] font-bold text-[#6dff4f]">Swollen Brain</span>
+            </div>
+            <div id="grid-head-mut" class="grid grid-cols-3 gap-1.5"></div>
+          </div>
+
+          <div>
+            <div class="flex items-center justify-between mb-1.5">
+              <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">6 Body / Limb Horrors</span>
+              <span id="label-body-mut" class="text-[10px] font-bold text-amber-300">Mutant Tentacle Arm</span>
+            </div>
+            <div id="grid-body-mut" class="grid grid-cols-3 gap-1.5"></div>
+          </div>
+
+          <div class="grid grid-cols-2 gap-1.5 pt-0.5">
+            <button onclick="toggleFlies()" id="btn-flies" class="glass-pill active rounded-xl py-1.5 px-2.5 text-[11px] font-bold flex items-center justify-between">
+              <span>🪰 Orbit Flies</span>
+              <span class="text-[10px] text-[#6dff4f]">ON</span>
+            </button>
+            <button onclick="toggleFumes()" id="btn-fumes" class="glass-pill active rounded-xl py-1.5 px-2.5 text-[11px] font-bold flex items-center justify-between">
+              <span>💨 Stink Fumes</span>
+              <span class="text-[10px] text-[#6dff4f]">ON</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- TAB 2: GROSS FACES (12) & GROSS SHIRTS (12) -->
+        <div id="panel-facehat" class="hidden space-y-2.5">
+          <div class="grid grid-cols-2 gap-1 bg-slate-900/90 p-1 rounded-xl border border-white/10">
+            <button onclick="switchSubPicker('faces')" id="sub-faces" class="glass-pill active rounded-lg py-1 text-[11px] font-bold">
+              Gross Faces (12)
+            </button>
+            <button onclick="switchSubPicker('shirts')" id="sub-shirts" class="glass-pill rounded-lg py-1 text-[11px] font-bold">
+              Gross Shirts (12)
+            </button>
+          </div>
+          <div id="grid-faces" class="grid grid-cols-3 gap-1.5"></div>
+          <div id="grid-shirts" class="hidden grid-cols-3 gap-1.5"></div>
+        </div>
+
+        <!-- TAB 3: COLORS -->
+        <div id="panel-colors" class="hidden space-y-3">
+          <div>
+            <span class="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">Skin Tone</span>
+            <div id="swatches-skin" class="flex flex-wrap gap-1.5"></div>
+          </div>
+          <div>
+            <span class="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">Slime / Ooze Color</span>
+            <div id="swatches-slime" class="flex flex-wrap gap-1.5"></div>
+          </div>
+          <div>
+            <span class="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">Shirt / Torso Color</span>
+            <div id="swatches-shirt" class="flex flex-wrap gap-1.5"></div>
+          </div>
+          <div>
+            <span class="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">Pants Color</span>
+            <div id="swatches-pants" class="flex flex-wrap gap-1.5"></div>
+          </div>
+        </div>
+
+        <!-- TAB 4: CARD & MANUAL JSON EXPORT / IMPORT -->
+        <div id="panel-cardio" class="hidden space-y-3">
+          <div class="bg-slate-900/90 p-2.5 rounded-xl border border-white/10 space-y-2">
+            <div class="flex items-center justify-between">
+              <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Punny GPK Card Name</span>
+              <button onclick="rerollCardName()" class="text-[10px] font-bold text-amber-300 hover:underline">🎲 Reroll Name</button>
+            </div>
+            <input id="card-name-input" type="text" maxlength="22" value="SLIMY SIMON"
+              oninput="updateCustomCardName(this.value)"
+              class="w-full bg-slate-950 border border-white/10 rounded-lg px-2.5 py-1.5 text-xs font-extrabold uppercase tracking-wide text-yellow-300 focus:outline-none focus:border-[#6dff4f]" />
+          </div>
+
+          <div class="space-y-1.5">
+            <span class="block text-[10px] font-bold uppercase tracking-wider text-slate-400">Manual JSON Export / Import</span>
+            <div class="grid grid-cols-2 gap-2">
+              <button onclick="exportJSON()" class="glass-pill rounded-xl py-2 px-3 text-xs font-bold text-[#6dff4f] flex items-center justify-center gap-1.5">
+                <span>⬇️</span><span>Export JSON</span>
+              </button>
+              <label class="glass-pill rounded-xl py-2 px-3 text-xs font-bold text-sky-300 flex items-center justify-center gap-1.5 cursor-pointer">
+                <span>⬆️</span><span>Import JSON</span>
+                <input id="json-file-input" type="file" accept=".json,application/json" class="hidden" onchange="importJSON(event)" />
+              </label>
+            </div>
+            <button onclick="copyJSONClipboard()" class="w-full glass-pill rounded-xl py-1.5 px-3 text-[11px] font-semibold text-slate-300">
+              📋 Copy Avatar DNA JSON
+            </button>
+          </div>
+        </div>
+      </div>
+    </aside>
+  </section>
+
+  <script>
+    /**
+     * =========================================================================
+     * GPK BLOX 3D — STANDALONE BABYLON.JS GARBAGE PAIL KIDS CHARACTER STUDIO
+     * Front-facing (-Z) cylinder & UV alignment:
+     * Camera sits at (0, 2.2, -7.2) targeting (0, 2.0, 0) in Babylon left-handed space.
+     * In CreateCylinder with arc = faceArc, theta = -PI/2 faces -Z (front).
+     * Setting startAngle = -Math.PI * 0.5 - faceArc * 0.5 centers the arc on -Z.
+     * Setting sideOrientation = BABYLON.Mesh.FRONTSIDE, uScale = -1, uOffset = 1
+     * maps u=0 to viewer's left (-X) and u=1 to viewer's right (+X) with zero mirroring.
+     * =========================================================================
+     */
+
+    const GPK_ADJECTIVES = [
+      'SLIMY', 'BOOGER', 'BARFIE', 'TOXIC', 'MELTY', 'TRASHY', 'OOZY', 'STINKY',
+      'CRUSTY', 'ZITTY', 'BRAINY', 'ROTTEN', 'MOLDY', 'SNOTTY', 'GROSS', 'MUTANT',
+      'GASSY', 'SQUISHY', 'PUTRID', 'CHUNKY', 'GREASY', 'ACID', 'MUCKY', 'SLOPPY'
+    ];
+
+    const GPK_NAMES = [
+      'SIMON', 'BARRY', 'BARBARA', 'TIMMY', 'BILLY', 'MIKE', 'TREVOR', 'OZZIE',
+      'STAN', 'GARY', 'KEVIN', 'LARRY', 'MORTY', 'NED', 'PETE', 'RALPH',
+      'VINNY', 'WALLY', 'BLOX', 'CHUCK', 'DAVE', 'EDDIE', 'FRANK', 'GREG'
+    ];
+
+    const COLOR_PALETTES = {
+      skin: ['#6DFF4F', '#F5CD47', '#86EFAC', '#93C5FD', '#FCA5A5', '#D8B4FE', '#FDBA74', '#CBD5E1', '#FDE047', '#5EEAD4'],
+      slime: ['#6DFF4F', '#22C55E', '#EAB308', '#EC4899', '#06B6D4', '#A855F7', '#F97316', '#EF4444'],
+      shirt: ['#1E293B', '#7C3AED', '#DC2626', '#059669', '#D97706', '#2563EB', '#DB2777', '#334155', '#4D7C0F', '#0F172A'],
+      pants: ['#0F172A', '#1E3A8A', '#3F6212', '#7F1D1D', '#4C1D95', '#334155', '#78350F', '#111827']
+    };
+
+    // 9 Head Mutations
+    const HEAD_MUTATIONS = [
+      { id: 'bald', name: 'Bald Scalp' },
+      { id: 'brain', name: 'Swollen Brain' },
+      { id: 'slime', name: 'Melting Slime' },
+      { id: 'plunger', name: 'Toilet Plunger' },
+      { id: 'cracked', name: 'Cracked Skull' },
+      { id: 'trashlid', name: 'Trash Can Lid' },
+      { id: 'springs', name: 'Spring Eyeballs' },
+      { id: 'mohawk', name: 'Toxic Mohawk' },
+      { id: 'bag', name: 'Garbage Bag' }
+    ];
+
+    // 6 Body / Limb Horrors
+    const BODY_MUTATIONS = [
+      { id: 'normal', name: 'Normal Blox' },
+      { id: 'tentacle', name: 'Mutant Tentacle Arm' },
+      { id: 'ribs', name: 'Exposed Ribs' },
+      { id: 'bolts', name: 'Stitched Bolts' },
+      { id: 'trashbin', name: 'Trash Bin Torso' },
+      { id: 'drips', name: 'Slime Drips' }
+    ];
+
+    // 12 Gross Expressions
+    const GROSS_FACES = [
+      { id: 'snot', name: 'Snot Rocket' },
+      { id: 'barf', name: 'Slime Barf' },
+      { id: 'bugeyed', name: 'Bug-Eyed' },
+      { id: 'zit', name: 'Zit Volcano' },
+      { id: 'rot', name: 'Stitched Rot' },
+      { id: 'melt', name: 'Face Melt' },
+      { id: 'dangle', name: 'Dangling Eye' },
+      { id: 'xscream', name: 'X-Eyes Screamer' },
+      { id: 'toothless', name: 'Toothless Grin' },
+      { id: 'wink', name: 'Fly-Swatter Wink' },
+      { id: 'snort', name: 'Booger Snort' },
+      { id: 'drool', name: 'Acid Drool' }
+    ];
+
+    // 12 Gross Shirts
+    const GROSS_SHIRTS = [
+      { id: 'trash', name: 'I ♥ TRASH' },
+      { id: 'bio', name: 'Biohazard' },
+      { id: 'guts', name: 'Exposed Guts' },
+      { id: 'burger', name: 'Sloppy Burger' },
+      { id: 'rotten', name: 'ROTTEN Tee' },
+      { id: 'bandaid', name: 'Mega Band-Aid' },
+      { id: 'cheese', name: 'Moldy Swiss' },
+      { id: 'roaches', name: 'Roach Nest' },
+      { id: 'barrel', name: 'Ooze Barrel' },
+      { id: 'worms', name: 'Worm Infested' },
+      { id: 'splatter', name: 'Slime Splatter' },
+      { id: 'hazmat', name: 'Hazmat Suit' }
+    ];
+
+    const TOTAL_COMBINATIONS =
+      GROSS_FACES.length * GROSS_SHIRTS.length * HEAD_MUTATIONS.length *
+      BODY_MUTATIONS.length * COLOR_PALETTES.skin.length * COLOR_PALETTES.slime.length *
+      COLOR_PALETTES.shirt.length * COLOR_PALETTES.pants.length;
+
+    const state = {
+      isOpen: false,
+      seed: 104829,
+      cardName: 'SLIMY SIMON',
+      cardNumber: '142a',
+      cardFrameOpen: false,
+      headMutation: 'brain',
+      bodyMutation: 'tentacle',
+      face: 'snot',
+      shirtDecal: 'trash',
+      skinColor: '#6DFF4F',
+      slimeColor: '#6DFF4F',
+      shirtColor: '#7C3AED',
+      pantsColor: '#0F172A',
+      flies: true,
+      fumes: true,
+      animation: 'idle',
+      soundEnabled: true
+    };
+
+    // -------------------------------------------------------------------------
+    // RETRO WEB AUDIO SYNTH SFX
+    // -------------------------------------------------------------------------
+    let audioCtx = null;
+    function playRetroSFX(type = 'squelch') {
+      if (!state.soundEnabled) return;
+      try {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return;
+        if (!audioCtx) audioCtx = new AudioCtx();
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+
+        const now = audioCtx.currentTime;
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        const filter = audioCtx.createBiquadFilter();
+
+        if (type === 'jump') {
+          osc.type = 'sawtooth';
+          osc.frequency.setValueAtTime(135, now);
+          osc.frequency.exponentialRampToValueAtTime(420, now + 0.12);
+          osc.frequency.exponentialRampToValueAtTime(68, now + 0.30);
+          filter.type = 'lowpass';
+          filter.frequency.setValueAtTime(1400, now);
+          gain.gain.setValueAtTime(0.20, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.32);
+        } else {
+          osc.type = 'square';
+          osc.frequency.setValueAtTime(220, now);
+          osc.frequency.exponentialRampToValueAtTime(590, now + 0.08);
+          osc.frequency.exponentialRampToValueAtTime(150, now + 0.19);
+          filter.type = 'bandpass';
+          filter.frequency.setValueAtTime(920, now);
+          gain.gain.setValueAtTime(0.14, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.21);
+        }
+
+        osc.connect(filter);
+        filter.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(now);
+        osc.stop(now + 0.34);
+      } catch (_err) {
+        // Ignore audio restrictions silently
+      }
+    }
+
+    function showErrorBanner(msg) {
+      const banner = document.getElementById('error-banner');
+      const textEl = document.getElementById('error-banner-text');
+      if (textEl) textEl.textContent = msg;
+      if (banner) banner.classList.remove('hidden');
+    }
+
+    function dismissErrorBanner() {
+      const banner = document.getElementById('error-banner');
+      if (banner) banner.classList.add('hidden');
+    }
+
+    let toastTimer = null;
+    function showToast(msg) {
+      const toast = document.getElementById('toast');
+      const label = document.getElementById('toast-text');
+      if (!toast || !label) return;
+      label.textContent = msg;
+      toast.classList.remove('opacity-0', '-translate-y-2');
+      toast.classList.add('opacity-100', 'translate-y-0');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        toast.classList.add('opacity-0', '-translate-y-2');
+        toast.classList.remove('opacity-100', 'translate-y-0');
+      }, 1800);
+    }
+
+    // -------------------------------------------------------------------------
+    // SYNCHRONOUS 512x512 DYNAMIC TEXTURE DRAWING (12 FACES & 12 SHIRTS)
+    // Drawn left-to-right (x: 0..256 in logical coords) so when mapped onto the
+    // front (-Z) cylinder with uScale = -1, uOffset = 1, viewer's left (-X)
+    // shows left eye/side and viewer's right (+X) shows right eye/side.
+    // -------------------------------------------------------------------------
+    function drawFaceToDynamicTexture(tex, faceId, slimeHex) {
+      const ctx = tex.getContext();
+      const W = 512, H = 512;
+      ctx.clearRect(0, 0, W, H);
+
+      ctx.save();
+      ctx.scale(W / 256, H / 256);
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+
+      const drawEye = (x, y, r, px = x, py = y, pr = 6, sclera = '#FFFFFF') => {
+        ctx.beginPath();
+        ctx.arc(x, y, r, 0, Math.PI * 2);
+        ctx.fillStyle = sclera;
+        ctx.fill();
+        ctx.lineWidth = 6;
+        ctx.strokeStyle = '#111111';
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.arc(px, py, pr, 0, Math.PI * 2);
+        ctx.fillStyle = '#111111';
+        ctx.fill();
+      };
+
+      const drawXEye = (x, y, s = 15) => {
+        ctx.strokeStyle = '#111111';
+        ctx.lineWidth = 9;
+        ctx.beginPath();
+        ctx.moveTo(x - s, y - s); ctx.lineTo(x + s, y + s);
+        ctx.moveTo(x + s, y - s); ctx.lineTo(x - s, y + s);
+        ctx.stroke();
+      };
+
+      switch (faceId) {
+        case 'snot': {
+          drawEye(88, 102, 20, 93, 105, 7);
+          drawEye(168, 102, 16, 163, 99, 6);
+          ctx.strokeStyle = '#111111';
+          ctx.lineWidth = 10;
+          ctx.beginPath();
+          ctx.moveTo(78, 162); ctx.quadraticCurveTo(128, 142, 178, 164);
+          ctx.stroke();
+          ctx.fillStyle = slimeHex;
+          ctx.strokeStyle = '#111111';
+          ctx.lineWidth = 6;
+          ctx.beginPath();
+          ctx.moveTo(134, 124);
+          ctx.quadraticCurveTo(148, 168, 138, 196);
+          ctx.arc(125, 198, 16, 0, Math.PI * 1.35);
+          ctx.quadraticCurveTo(122, 162, 124, 124);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+          break;
+        }
+        case 'barf': {
+          drawXEye(87, 102, 15);
+          drawXEye(169, 102, 15);
+          ctx.fillStyle = '#111111';
+          ctx.beginPath();
+          ctx.ellipse(128, 156, 44, 24, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = slimeHex;
+          ctx.strokeStyle = '#111111';
+          ctx.lineWidth = 6;
+          ctx.beginPath();
+          ctx.moveTo(92, 154); ctx.quadraticCurveTo(128, 146, 164, 154);
+          ctx.lineTo(178, 246); ctx.lineTo(154, 246); ctx.lineTo(148, 212);
+          ctx.lineTo(136, 246); ctx.lineTo(114, 246); ctx.lineTo(104, 218); ctx.lineTo(84, 246);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+          break;
+        }
+        case 'bugeyed': {
+          drawEye(84, 100, 27, 84, 100, 10, '#FEF2F2');
+          drawEye(172, 100, 27, 172, 100, 10, '#FEF2F2');
+          ctx.fillStyle = '#111111';
+          ctx.beginPath();
+          ctx.moveTo(76, 154); ctx.quadraticCurveTo(128, 198, 180, 154); ctx.closePath();
+          ctx.fill();
+          ctx.fillStyle = '#FEF08A';
+          ctx.fillRect(98, 156, 14, 14);
+          ctx.fillRect(142, 156, 14, 14);
+          break;
+        }
+        case 'zit': {
+          drawEye(90, 104, 13, 90, 104, 12, '#111111');
+          drawEye(166, 104, 13, 166, 104, 12, '#111111');
+          [[58, 128, 14], [196, 86, 13], [128, 70, 11]].forEach(([px, py, pr]) => {
+            ctx.fillStyle = '#F43F5E'; ctx.strokeStyle = '#111111'; ctx.lineWidth = 4;
+            ctx.beginPath(); ctx.arc(px, py, pr, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+            ctx.fillStyle = slimeHex;
+            ctx.beginPath(); ctx.arc(px, py, pr * 0.42, 0, Math.PI * 2); ctx.fill();
+          });
+          ctx.strokeStyle = '#111111'; ctx.lineWidth = 10;
+          ctx.beginPath(); ctx.moveTo(86, 164); ctx.quadraticCurveTo(128, 144, 170, 168); ctx.stroke();
+          break;
+        }
+        case 'rot': {
+          drawEye(88, 102, 18, 88, 102, 5, '#FEF08A');
+          drawXEye(167, 103, 15);
+          ctx.strokeStyle = '#111111'; ctx.lineWidth = 9;
+          ctx.beginPath(); ctx.moveTo(74, 156); ctx.lineTo(182, 152); ctx.stroke();
+          ctx.lineWidth = 5;
+          [94, 118, 142, 164].forEach(sx => {
+            ctx.beginPath(); ctx.moveTo(sx, 142); ctx.lineTo(sx, 166); ctx.stroke();
+          });
+          break;
+        }
+        case 'melt': {
+          drawEye(88, 96, 14, 88, 96, 13, '#111111');
+          ctx.fillStyle = '#111111';
+          ctx.beginPath(); ctx.ellipse(168, 122, 14, 24, 0, 0, Math.PI * 2); ctx.fill();
+          ctx.strokeStyle = slimeHex; ctx.lineWidth = 12;
+          ctx.beginPath(); ctx.moveTo(168, 144); ctx.quadraticCurveTo(172, 186, 164, 210); ctx.stroke();
+          ctx.fillStyle = '#111111';
+          ctx.beginPath();
+          ctx.moveTo(82, 148); ctx.quadraticCurveTo(124, 144, 156, 184);
+          ctx.quadraticCurveTo(118, 194, 82, 168); ctx.closePath();
+          ctx.fill();
+          break;
+        }
+        case 'dangle': {
+          drawEye(88, 100, 14, 84, 94, 5, '#111111');
+          ctx.fillStyle = '#450A0A'; ctx.strokeStyle = '#111111'; ctx.lineWidth = 6;
+          ctx.beginPath(); ctx.arc(168, 102, 20, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+          ctx.strokeStyle = '#EF4444'; ctx.lineWidth = 7;
+          ctx.beginPath(); ctx.moveTo(168, 106); ctx.quadraticCurveTo(186, 146, 174, 184); ctx.stroke();
+          drawEye(174, 192, 20, 174, 192, 7, '#FFFFFF');
+          break;
+        }
+        case 'xscream': {
+          drawXEye(86, 98, 17);
+          drawXEye(170, 98, 17);
+          ctx.fillStyle = '#991B1B'; ctx.strokeStyle = '#111111'; ctx.lineWidth = 7;
+          ctx.beginPath();
+          ctx.moveTo(82, 144); ctx.lineTo(174, 144); ctx.lineTo(166, 204); ctx.lineTo(90, 204);
+          ctx.closePath();
+          ctx.fill(); ctx.stroke();
+          ctx.fillStyle = '#F87171';
+          ctx.beginPath(); ctx.ellipse(128, 184, 24, 13, 0, 0, Math.PI * 2); ctx.fill();
+          break;
+        }
+        case 'toothless': {
+          drawEye(90, 100, 16, 86, 96, 6);
+          drawEye(166, 100, 16, 170, 96, 6);
+          ctx.fillStyle = '#7F1D1D'; ctx.strokeStyle = '#111111'; ctx.lineWidth = 7;
+          ctx.beginPath(); ctx.moveTo(74, 144); ctx.quadraticCurveTo(128, 202, 182, 144); ctx.closePath();
+          ctx.fill(); ctx.stroke();
+          ctx.fillStyle = '#FB7185';
+          ctx.beginPath(); ctx.ellipse(128, 172, 28, 12, 0, 0, Math.PI * 2); ctx.fill();
+          break;
+        }
+        case 'wink': {
+          ctx.strokeStyle = '#111111'; ctx.lineWidth = 10;
+          ctx.beginPath(); ctx.moveTo(68, 102); ctx.lineTo(108, 102); ctx.stroke();
+          drawEye(168, 102, 20, 168, 102, 7);
+          ctx.beginPath(); ctx.moveTo(84, 158); ctx.quadraticCurveTo(132, 184, 176, 148); ctx.stroke();
+          ctx.fillStyle = slimeHex;
+          ctx.beginPath(); ctx.arc(178, 146, 10, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+          break;
+        }
+        case 'snort': {
+          drawEye(88, 100, 16, 88, 100, 6);
+          drawEye(168, 100, 16, 168, 100, 6);
+          ctx.fillStyle = slimeHex; ctx.strokeStyle = '#111111'; ctx.lineWidth = 6;
+          ctx.beginPath(); ctx.ellipse(112, 134, 12, 18, -0.2, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+          ctx.beginPath(); ctx.ellipse(144, 134, 12, 18, 0.2, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+          ctx.strokeStyle = '#111111'; ctx.lineWidth = 9;
+          ctx.beginPath(); ctx.moveTo(86, 174); ctx.quadraticCurveTo(128, 154, 170, 174); ctx.stroke();
+          break;
+        }
+        case 'drool':
+        default: {
+          drawEye(90, 100, 15, 86, 95, 5, '#111111');
+          drawEye(166, 106, 19, 170, 108, 7, '#FFFFFF');
+          ctx.fillStyle = '#7F1D1D'; ctx.strokeStyle = '#111111'; ctx.lineWidth = 7;
+          ctx.beginPath(); ctx.moveTo(78, 146); ctx.quadraticCurveTo(128, 196, 178, 146); ctx.closePath();
+          ctx.fill(); ctx.stroke();
+          ctx.fillStyle = slimeHex;
+          ctx.beginPath(); ctx.ellipse(112, 198, 10, 26, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+          break;
+        }
+      }
+
+      ctx.restore();
+      tex.update(true);
+    }
+
+    function drawShirtToDynamicTexture(tex, shirtId, bgHex, slimeHex) {
+      const ctx = tex.getContext();
+      const W = 512, H = 512;
+      ctx.fillStyle = bgHex;
+      ctx.fillRect(0, 0, W, H);
+
+      ctx.save();
+      ctx.scale(W / 256, H / 256);
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.strokeStyle = '#111111';
+      ctx.lineWidth = 7;
+
+      if (shirtId === 'bio') {
+        ctx.fillStyle = '#FACC15';
+        ctx.beginPath(); ctx.arc(128, 128, 74, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.lineWidth = 10;
+        [[128, 104], [106, 142], [150, 142]].forEach(([cx, cy]) => {
+          ctx.beginPath(); ctx.arc(cx, cy, 22, 0, Math.PI * 2); ctx.stroke();
+        });
+        ctx.fillStyle = slimeHex;
+        ctx.beginPath(); ctx.arc(128, 128, 14, 0, Math.PI * 2); ctx.fill();
+      } else if (shirtId === 'guts') {
+        ctx.fillStyle = '#7F1D1D';
+        ctx.beginPath(); ctx.ellipse(128, 134, 76, 84, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.strokeStyle = '#FB7185'; ctx.lineWidth = 15;
+        [96, 128, 160].forEach(y => {
+          ctx.beginPath(); ctx.moveTo(84, y); ctx.quadraticCurveTo(128, y + 20, 172, y); ctx.stroke();
+        });
+      } else if (shirtId === 'burger') {
+        ctx.fillStyle = '#D97706';
+        ctx.beginPath(); ctx.arc(128, 114, 62, Math.PI, 0); ctx.fill(); ctx.stroke();
+        ctx.strokeStyle = slimeHex; ctx.lineWidth = 13;
+        ctx.beginPath(); ctx.moveTo(58, 124); ctx.quadraticCurveTo(128, 146, 198, 124); ctx.stroke();
+        ctx.fillStyle = '#78350F'; ctx.strokeStyle = '#111111'; ctx.lineWidth = 6;
+        ctx.fillRect(60, 134, 136, 22); ctx.strokeRect(60, 134, 136, 22);
+        ctx.fillStyle = '#D97706';
+        ctx.fillRect(66, 158, 124, 22); ctx.strokeRect(66, 158, 124, 22);
+      } else if (shirtId === 'rotten') {
+        ctx.font = '900 52px Impact, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillStyle = slimeHex;
+        ctx.strokeText('ROTTEN', 128, 144);
+        ctx.fillText('ROTTEN', 128, 144);
+      } else if (shirtId === 'bandaid') {
+        ctx.translate(128, 128);
+        ctx.rotate(-0.52);
+        ctx.fillStyle = '#FDBA74';
+        ctx.fillRect(-84, -32, 168, 64); ctx.strokeRect(-84, -32, 168, 64);
+        ctx.fillStyle = slimeHex;
+        ctx.beginPath(); ctx.arc(0, 0, 14, 0, Math.PI * 2); ctx.fill();
+      } else if (shirtId === 'cheese') {
+        ctx.fillStyle = '#FACC15';
+        ctx.beginPath(); ctx.moveTo(46, 184); ctx.lineTo(128, 64); ctx.lineTo(210, 184); ctx.closePath();
+        ctx.fill(); ctx.stroke();
+        ctx.fillStyle = slimeHex;
+        [[112, 136, 12], [142, 156, 10], [126, 166, 8]].forEach(([hx, hy, hr]) => {
+          ctx.beginPath(); ctx.arc(hx, hy, hr, 0, Math.PI * 2); ctx.fill();
+        });
+      } else {
+        ctx.font = '900 48px Impact, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillStyle = '#FFFFFF';
+        ctx.strokeText('I ♥', 128, 100);
+        ctx.fillText('I ♥', 128, 100);
+        ctx.fillStyle = '#FACC15';
+        ctx.strokeText('TRASH', 128, 182);
+        ctx.fillText('TRASH', 128, 182);
+        ctx.fillStyle = slimeHex;
+        ctx.beginPath(); ctx.arc(194, 62, 16, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      }
+
+      ctx.restore();
+      tex.update(true);
+    }
+
+    // -------------------------------------------------------------------------
+    // BABYLON.JS 3D SCENE, RIGGED CHARACTER, MUTATIONS, FLIES & BASEPLATE
+    // -------------------------------------------------------------------------
+    let engine = null;
+    let scene = null;
+    let camera = null;
+    let shadowGenerator = null;
+
+    let characterRoot = null;
+    let bodyPivot = null;
+    let headPivot = null;
+    let leftUpperArm = null, leftLowerArm = null;
+    let rightUpperArm = null, rightLowerArm = null;
+    let leftUpperLeg = null, leftLowerLeg = null;
+    let rightUpperLeg = null, rightLowerLeg = null;
+    let faceWrapMesh = null;
+    let shirtFrontMesh = null;
+    let backpackMesh = null;
+
+    let mats = {};
+    let faceDynTex = null;
+    let shirtDynTex = null;
+    let headMutMeshes = {};
+    let bodyMutMeshes = {};
+    let flyNodes = [];
+    let slimeBurst = null;
+    let fumeSystem = null;
+
+    let clockSec = 0;
+    let jumpStartSec = -10;
+
+    function createScene() {
+      const canvas = document.getElementById('renderCanvas');
+      engine = new BABYLON.Engine(canvas, true, { preserveDrawingBuffer: true, antialias: true });
+      scene = new BABYLON.Scene(engine);
+      scene.clearColor = new BABYLON.Color4(0.027, 0.035, 0.055, 1.0);
+
+      // Front camera at (0, 2.2, -7.2) targeting (0, 2.0, 0) in Babylon.js left-handed coordinates
+      camera = new BABYLON.ArcRotateCamera(
+        'MainCam',
+        -Math.PI / 2,
+        Math.PI / 2.24,
+        7.35,
+        new BABYLON.Vector3(0, 2.0, 0),
+        scene
+      );
+      camera.setPosition(new BABYLON.Vector3(0, 2.2, -7.2));
+      camera.setTarget(new BABYLON.Vector3(0, 2.0, 0));
+      camera.attachControl(canvas, true);
+      camera.lowerRadiusLimit = 3.0;
+      camera.upperRadiusLimit = 12.0;
+      camera.lowerBetaLimit = 0.25;
+      camera.upperBetaLimit = Math.PI / 2 - 0.04;
+      camera.wheelPrecision = 36;
+      camera.panningSensibility = 0;
+
+      const hemi = new BABYLON.HemisphericLight('Hemi', new BABYLON.Vector3(0, 1, 0), scene);
+      hemi.intensity = 0.8;
+      hemi.groundColor = new BABYLON.Color3(0.06, 0.16, 0.07);
+
+      const keyLight = new BABYLON.DirectionalLight('KeyLight', new BABYLON.Vector3(-0.4, -1.1, 0.8), scene);
+      keyLight.position = new BABYLON.Vector3(5, 12, -9);
+      keyLight.intensity = 1.15;
+
+      const frontFill = new BABYLON.PointLight('FrontFill', new BABYLON.Vector3(0, 2.6, -4.2), scene);
+      frontFill.diffuse = new BABYLON.Color3(0.92, 1.0, 0.9);
+      frontFill.intensity = 0.65;
+
+      shadowGenerator = new BABYLON.ShadowGenerator(1024, keyLight);
+      shadowGenerator.useBlurExponentialShadowMap = true;
+      shadowGenerator.blurKernel = 18;
+
+      initMaterials();
+      buildSewerBaseplate();
+      buildCharacterRig();
+      buildGrossMutations();
+      buildOrbitingFlies();
+      buildParticleSystems();
+
+      scene.onPointerDown = (_evt, pick) => {
+        if (pick && pick.hit && pick.pickedMesh && pick.pickedMesh.metadata && pick.pickedMesh.metadata.isChar) {
+          triggerCharacterJump();
+        }
+      };
+
+      scene.registerBeforeRender(() => {
+        const dt = Math.min(engine.getDeltaTime() / 1000, 0.05);
+        clockSec += dt;
+        animateRig(clockSec);
+        animateFlies(clockSec);
+      });
+
+      return scene;
+    }
+
+    function initMaterials() {
+      mats.skin = new BABYLON.StandardMaterial('SkinMat', scene);
+      mats.skin.diffuseColor = BABYLON.Color3.FromHexString(state.skinColor);
+      mats.skin.specularColor = new BABYLON.Color3(0.28, 0.34, 0.25);
+
+      mats.slime = new BABYLON.StandardMaterial('SlimeMat', scene);
+      mats.slime.diffuseColor = BABYLON.Color3.FromHexString(state.slimeColor);
+      mats.slime.emissiveColor = BABYLON.Color3.FromHexString(state.slimeColor).scale(0.28);
+      mats.slime.specularColor = new BABYLON.Color3(0.75, 0.85, 0.7);
+      mats.slime.specularPower = 64;
+
+      faceDynTex = new BABYLON.DynamicTexture('FaceDynTex', { width: 512, height: 512 }, scene, true);
+      faceDynTex.hasAlpha = true;
+      // Map u=0 -> viewer's left (-X) and u=1 -> viewer's right (+X) on the front (-Z) cylinder arc
+      faceDynTex.uScale = -1;
+      faceDynTex.uOffset = 1;
+
+      mats.face = new BABYLON.StandardMaterial('FaceMat', scene);
+      mats.face.diffuseTexture = faceDynTex;
+      mats.face.opacityTexture = faceDynTex;
+      mats.face.emissiveColor = new BABYLON.Color3(0.22, 0.22, 0.22);
+      mats.face.specularColor = new BABYLON.Color3(0.05, 0.05, 0.05);
+      mats.face.backFaceCulling = true;
+      mats.face.zOffset = -2;
+
+      shirtDynTex = new BABYLON.DynamicTexture('ShirtDynTex', { width: 512, height: 512 }, scene, true);
+
+      mats.shirt = new BABYLON.StandardMaterial('ShirtMat', scene);
+      mats.shirt.diffuseTexture = shirtDynTex;
+      mats.shirt.emissiveColor = new BABYLON.Color3(0.14, 0.14, 0.14);
+      mats.shirt.backFaceCulling = true;
+      mats.shirt.zOffset = -2;
+
+      mats.shirtBase = new BABYLON.StandardMaterial('ShirtBaseMat', scene);
+      mats.shirtBase.diffuseColor = BABYLON.Color3.FromHexString(state.shirtColor);
+
+      mats.pants = new BABYLON.StandardMaterial('PantsMat', scene);
+      mats.pants.diffuseColor = BABYLON.Color3.FromHexString(state.pantsColor);
+
+      mats.brain = new BABYLON.StandardMaterial('BrainMat', scene);
+      mats.brain.diffuseColor = new BABYLON.Color3(0.96, 0.44, 0.58);
+      mats.brain.emissiveColor = new BABYLON.Color3(0.18, 0.04, 0.08);
+
+      mats.bone = new BABYLON.StandardMaterial('BoneMat', scene);
+      mats.bone.diffuseColor = new BABYLON.Color3(0.95, 0.92, 0.82);
+
+      mats.metal = new BABYLON.StandardMaterial('MetalMat', scene);
+      mats.metal.diffuseColor = new BABYLON.Color3(0.46, 0.52, 0.58);
+
+      mats.dark = new BABYLON.StandardMaterial('DarkMat', scene);
+      mats.dark.diffuseColor = new BABYLON.Color3(0.07, 0.09, 0.13);
+
+      mats.red = new BABYLON.StandardMaterial('RedMat', scene);
+      mats.red.diffuseColor = new BABYLON.Color3(0.88, 0.15, 0.22);
+
+      mats.eyeWhite = new BABYLON.StandardMaterial('EyeWhiteMat', scene);
+      mats.eyeWhite.diffuseColor = new BABYLON.Color3(0.98, 0.96, 0.96);
+    }
+
+    function regMesh(mesh, mat) {
+      mesh.material = mat;
+      mesh.metadata = { isChar: true };
+      shadowGenerator.addShadowCaster(mesh);
+      return mesh;
+    }
+
+    function buildSewerBaseplate() {
+      const podium = BABYLON.MeshBuilder.CreateCylinder('SewerBaseplate', {
+        diameter: 5.5,
+        height: 0.34,
+        tessellation: 48
+      }, scene);
+      podium.position.y = -0.17;
+      podium.material = mats.dark;
+      podium.receiveShadows = true;
+
+      // Sewer studs
+      for (let i = 0; i < 16; i++) {
+        const ang = (i / 16) * Math.PI * 2;
+        const stud = BABYLON.MeshBuilder.CreateCylinder('SewerStud_' + i, {
+          diameter: 0.24,
+          height: 0.08,
+          tessellation: 16
+        }, scene);
+        stud.position.set(Math.cos(ang) * 2.28, 0.04, Math.sin(ang) * 2.28);
+        stud.material = mats.metal;
+      }
+
+      // Glowing toxic slime puddles
+      const puddles = [
+        { x: -1.1, z: -0.9, rx: 1.25, rz: 0.85 },
+        { x: 1.15, z: -0.7, rx: 1.05, rz: 1.2 },
+        { x: 0.1, z: -1.45, rx: 0.85, rz: 0.65 }
+      ];
+      puddles.forEach((p, idx) => {
+        const puddle = BABYLON.MeshBuilder.CreateCylinder('SlimePuddle_' + idx, {
+          diameter: 1.0,
+          height: 0.03,
+          tessellation: 24
+        }, scene);
+        puddle.position.set(p.x, 0.015, p.z);
+        puddle.scaling.set(p.rx, 1, p.rz);
+        puddle.material = mats.slime;
+      });
+
+      const ring = BABYLON.MeshBuilder.CreateTorus('ToxicRing', {
+        diameter: 5.55,
+        thickness: 0.055,
+        tessellation: 64
+      }, scene);
+      ring.position.y = -0.01;
+      ring.material = mats.slime;
+    }
+
+    function buildCharacterRig() {
+      characterRoot = new BABYLON.TransformNode('CharRoot', scene);
+
+      bodyPivot = new BABYLON.TransformNode('BodyPivot', scene);
+      bodyPivot.parent = characterRoot;
+      bodyPivot.position.y = 1.25;
+
+      // Torso
+      const torso = BABYLON.MeshBuilder.CreateBox('Torso', { width: 1.32, height: 1.36, depth: 0.68 }, scene);
+      torso.parent = bodyPivot;
+      torso.position.y = 0.68;
+      regMesh(torso, mats.shirtBase);
+
+      // Front shirt decal facing -Z (toward front camera at (0, 2.2, -7.2))
+      shirtFrontMesh = BABYLON.MeshBuilder.CreatePlane('ShirtFront', {
+        width: 1.28,
+        height: 1.32,
+        sideOrientation: BABYLON.Mesh.FRONTSIDE
+      }, scene);
+      shirtFrontMesh.parent = torso;
+      shirtFrontMesh.position.z = -0.348;
+      shirtFrontMesh.rotation.y = Math.PI;
+      regMesh(shirtFrontMesh, mats.shirt);
+
+      // Backpack on back (+Z)
+      backpackMesh = BABYLON.MeshBuilder.CreateBox('Backpack', { width: 0.88, height: 0.96, depth: 0.34 }, scene);
+      backpackMesh.parent = torso;
+      backpackMesh.position.set(0, 0.06, 0.50);
+      regMesh(backpackMesh, mats.dark);
+
+      // Cylindrical Roblox head with top/bottom caps
+      headPivot = new BABYLON.TransformNode('HeadPivot', scene);
+      headPivot.parent = bodyPivot;
+      headPivot.position.y = 1.36;
+
+      const headCyl = BABYLON.MeshBuilder.CreateCylinder('HeadCyl', { diameter: 0.96, height: 0.76, tessellation: 32 }, scene);
+      headCyl.parent = headPivot;
+      headCyl.position.y = 0.48;
+      regMesh(headCyl, mats.skin);
+
+      const headTop = BABYLON.MeshBuilder.CreateSphere('HeadTop', { diameterX: 0.96, diameterY: 0.34, diameterZ: 0.96, segments: 24 }, scene);
+      headTop.parent = headPivot;
+      headTop.position.y = 0.85;
+      regMesh(headTop, mats.skin);
+
+      const headBot = BABYLON.MeshBuilder.CreateSphere('HeadBot', { diameterX: 0.96, diameterY: 0.30, diameterZ: 0.96, segments: 24 }, scene);
+      headBot.parent = headPivot;
+      headBot.position.y = 0.12;
+      regMesh(headBot, mats.skin);
+
+      // Front-facing (-Z) curved FaceWrap cylinder centered on theta = -PI/2
+      const faceArc = 0.62;
+      faceWrapMesh = BABYLON.MeshBuilder.CreateCylinder('FaceWrap', {
+        diameter: 0.988,
+        height: 0.78,
+        arc: faceArc,
+        startAngle: -Math.PI * 0.5 - faceArc * 0.5,
+        sideOrientation: BABYLON.Mesh.FRONTSIDE,
+        tessellation: 36
+      }, scene);
+      faceWrapMesh.parent = headPivot;
+      faceWrapMesh.position.y = 0.48;
+      faceWrapMesh.material = mats.face;
+      faceWrapMesh.metadata = { isChar: true };
+
+      // Left Upper & Lower Arm (viewer's left from -Z camera -> +X in left-handed space)
+      leftUpperArm = new BABYLON.TransformNode('LeftUpperArmPivot', scene);
+      leftUpperArm.parent = bodyPivot;
+      leftUpperArm.position.set(0.98, 1.24, 0);
+
+      const lSleeve = BABYLON.MeshBuilder.CreateBox('LeftSleeve', { width: 0.58, height: 0.46, depth: 0.62 }, scene);
+      lSleeve.parent = leftUpperArm; lSleeve.position.y = -0.14;
+      regMesh(lSleeve, mats.shirtBase);
+
+      leftLowerArm = new BABYLON.TransformNode('LeftLowerArmPivot', scene);
+      leftLowerArm.parent = leftUpperArm;
+      leftLowerArm.position.set(0, -0.36, 0);
+
+      const lForearm = BABYLON.MeshBuilder.CreateBox('LeftForearm', { width: 0.56, height: 0.68, depth: 0.60 }, scene);
+      lForearm.parent = leftLowerArm; lForearm.position.y = -0.34;
+      regMesh(lForearm, mats.skin);
+
+      // Right Upper & Lower Arm (viewer's right from -Z camera -> -X in left-handed space)
+      rightUpperArm = new BABYLON.TransformNode('RightUpperArmPivot', scene);
+      rightUpperArm.parent = bodyPivot;
+      rightUpperArm.position.set(-0.98, 1.24, 0);
+
+      const rSleeve = BABYLON.MeshBuilder.CreateBox('RightSleeve', { width: 0.58, height: 0.46, depth: 0.62 }, scene);
+      rSleeve.parent = rightUpperArm; rSleeve.position.y = -0.14;
+      regMesh(rSleeve, mats.shirtBase);
+
+      rightLowerArm = new BABYLON.TransformNode('RightLowerArmPivot', scene);
+      rightLowerArm.parent = rightUpperArm;
+      rightLowerArm.position.set(0, -0.36, 0);
+
+      const rForearm = BABYLON.MeshBuilder.CreateBox('RightForearm', { width: 0.56, height: 0.68, depth: 0.60 }, scene);
+      rForearm.parent = rightLowerArm; rForearm.position.y = -0.34;
+      regMesh(rForearm, mats.skin);
+
+      // Left Upper & Lower Leg + Shoe (viewer's left -> +X)
+      leftUpperLeg = new BABYLON.TransformNode('LeftUpperLegPivot', scene);
+      leftUpperLeg.parent = bodyPivot;
+      leftUpperLeg.position.set(0.34, 0, 0);
+
+      const lThigh = BABYLON.MeshBuilder.CreateBox('LeftThigh', { width: 0.62, height: 0.62, depth: 0.64 }, scene);
+      lThigh.parent = leftUpperLeg; lThigh.position.y = -0.31;
+      regMesh(lThigh, mats.pants);
+
+      leftLowerLeg = new BABYLON.TransformNode('LeftLowerLegPivot', scene);
+      leftLowerLeg.parent = leftUpperLeg;
+      leftLowerLeg.position.set(0, -0.62, 0);
+
+      const lCalf = BABYLON.MeshBuilder.CreateBox('LeftCalf', { width: 0.60, height: 0.54, depth: 0.62 }, scene);
+      lCalf.parent = leftLowerLeg; lCalf.position.y = -0.27;
+      regMesh(lCalf, mats.pants);
+
+      const lShoe = BABYLON.MeshBuilder.CreateBox('LeftShoe', { width: 0.64, height: 0.16, depth: 0.72 }, scene);
+      lShoe.parent = leftLowerLeg; lShoe.position.set(0, -0.52, -0.04);
+      regMesh(lShoe, mats.dark);
+
+      // Right Upper & Lower Leg + Shoe (viewer's right -> -X)
+      rightUpperLeg = new BABYLON.TransformNode('RightUpperLegPivot', scene);
+      rightUpperLeg.parent = bodyPivot;
+      rightUpperLeg.position.set(-0.34, 0, 0);
+
+      const rThigh = BABYLON.MeshBuilder.CreateBox('RightThigh', { width: 0.62, height: 0.62, depth: 0.64 }, scene);
+      rThigh.parent = rightUpperLeg; rThigh.position.y = -0.31;
+      regMesh(rThigh, mats.pants);
+
+      rightLowerLeg = new BABYLON.TransformNode('RightLowerLegPivot', scene);
+      rightLowerLeg.parent = rightUpperLeg;
+      rightLowerLeg.position.set(0, -0.62, 0);
+
+      const rCalf = BABYLON.MeshBuilder.CreateBox('RightCalf', { width: 0.60, height: 0.54, depth: 0.62 }, scene);
+      rCalf.parent = rightLowerLeg; rCalf.position.y = -0.27;
+      regMesh(rCalf, mats.pants);
+
+      const rShoe = BABYLON.MeshBuilder.CreateBox('RightShoe', { width: 0.64, height: 0.16, depth: 0.72 }, scene);
+      rShoe.parent = rightLowerLeg; rShoe.position.set(0, -0.52, -0.04);
+      regMesh(rShoe, mats.dark);
+    }
+
+    function buildGrossMutations() {
+      // 1. Swollen Brain (crown above face)
+      const brainGrp = new BABYLON.TransformNode('HeadMut_Brain', scene);
+      brainGrp.parent = headPivot; brainGrp.position.set(0, 0.94, 0.04);
+      const lobeL = BABYLON.MeshBuilder.CreateSphere('BrainL', { diameterX: 0.64, diameterY: 0.52, diameterZ: 0.90 }, scene);
+      lobeL.parent = brainGrp; lobeL.position.x = 0.23; regMesh(lobeL, mats.brain);
+      const lobeR = BABYLON.MeshBuilder.CreateSphere('BrainR', { diameterX: 0.64, diameterY: 0.52, diameterZ: 0.90 }, scene);
+      lobeR.parent = brainGrp; lobeR.position.x = -0.23; regMesh(lobeR, mats.brain);
+      headMutMeshes.brain = brainGrp;
+
+      // 2. Melting Slime (crown above face)
+      const slimeGrp = new BABYLON.TransformNode('HeadMut_Slime', scene);
+      slimeGrp.parent = headPivot; slimeGrp.position.y = 0.88;
+      const sCap = BABYLON.MeshBuilder.CreateSphere('SlimeCap', { diameterX: 1.06, diameterY: 0.40, diameterZ: 1.06, slice: 0.55 }, scene);
+      sCap.parent = slimeGrp; regMesh(sCap, mats.slime);
+      for (let i = 0; i < 6; i++) {
+        const ang = (i / 6) * Math.PI * 2;
+        const drip = BABYLON.MeshBuilder.CreateCylinder('SlimeDrip_' + i, { diameter: 0.13, height: 0.28 + (i % 3) * 0.08 }, scene);
+        drip.parent = slimeGrp;
+        drip.position.set(Math.cos(ang) * 0.48, -0.10, Math.sin(ang) * 0.48);
+        regMesh(drip, mats.slime);
+      }
+      headMutMeshes.slime = slimeGrp;
+
+      // 3. Toilet Plunger
+      const plungerGrp = new BABYLON.TransformNode('HeadMut_Plunger', scene);
+      plungerGrp.parent = headPivot; plungerGrp.position.set(-0.06, 0.95, 0.02); plungerGrp.rotation.z = 0.18;
+      const cup = BABYLON.MeshBuilder.CreateSphere('PlungerCup', { diameterX: 0.56, diameterY: 0.44, diameterZ: 0.56, slice: 0.55 }, scene);
+      cup.parent = plungerGrp; regMesh(cup, mats.red);
+      const stick = BABYLON.MeshBuilder.CreateCylinder('PlungerStick', { diameter: 0.11, height: 1.02 }, scene);
+      stick.parent = plungerGrp; stick.position.y = 0.64; regMesh(stick, mats.bone);
+      headMutMeshes.plunger = plungerGrp;
+
+      // 4. Cracked Skull
+      const crackedGrp = new BABYLON.TransformNode('HeadMut_Cracked', scene);
+      crackedGrp.parent = headPivot; crackedGrp.position.y = 0.90;
+      const miniB = BABYLON.MeshBuilder.CreateSphere('MiniBrain', { diameter: 0.68 }, scene);
+      miniB.parent = crackedGrp; regMesh(miniB, mats.brain);
+      const shard = BABYLON.MeshBuilder.CreateCylinder('SkullShard', { diameter: 1.02, height: 0.22, arc: 0.6 }, scene);
+      shard.parent = crackedGrp; shard.position.y = -0.05; shard.rotation.z = -0.25; regMesh(shard, mats.skin);
+      headMutMeshes.cracked = crackedGrp;
+
+      // 5. Trash Can Lid
+      const lidGrp = new BABYLON.TransformNode('HeadMut_TrashLid', scene);
+      lidGrp.parent = headPivot; lidGrp.position.set(0.04, 0.96, 0.02); lidGrp.rotation.z = -0.14;
+      const disc = BABYLON.MeshBuilder.CreateCylinder('LidDisc', { diameter: 1.26, height: 0.1, tessellation: 24 }, scene);
+      disc.parent = lidGrp; regMesh(disc, mats.metal);
+      const handle = BABYLON.MeshBuilder.CreateTorus('LidHandle', { diameter: 0.28, thickness: 0.06 }, scene);
+      handle.parent = lidGrp; handle.position.y = 0.08; regMesh(handle, mats.metal);
+      headMutMeshes.trashlid = lidGrp;
+
+      // 6. Spring Eyeballs (mounted above the brow so they never cover the face)
+      const springGrp = new BABYLON.TransformNode('HeadMut_Springs', scene);
+      springGrp.parent = headPivot; springGrp.position.set(0, 0.92, -0.34);
+      [-0.24, 0.24].forEach((xPos, idx) => {
+        const stalk = BABYLON.MeshBuilder.CreateCylinder('SpringStalk_' + idx, { diameter: 0.08, height: 0.36 }, scene);
+        stalk.parent = springGrp; stalk.rotation.x = Math.PI / 2.6; stalk.position.set(xPos, 0.06, -0.14);
+        regMesh(stalk, mats.red);
+        const ball = BABYLON.MeshBuilder.CreateSphere('SpringBall_' + idx, { diameter: 0.28 }, scene);
+        ball.parent = springGrp; ball.position.set(xPos * 1.1, 0.16, -0.28);
+        regMesh(ball, mats.eyeWhite);
+      });
+      headMutMeshes.springs = springGrp;
+
+      // 7. Toxic Mohawk
+      const mohawkGrp = new BABYLON.TransformNode('HeadMut_Mohawk', scene);
+      mohawkGrp.parent = headPivot; mohawkGrp.position.y = 0.98;
+      for (let i = -2; i <= 2; i++) {
+        const spike = BABYLON.MeshBuilder.CreateCylinder('MohawkSpike_' + i, { diameterTop: 0, diameterBottom: 0.22, height: 0.44, tessellation: 5 }, scene);
+        spike.parent = mohawkGrp; spike.position.set(0, 0.12, i * 0.2); spike.rotation.x = i * 0.14;
+        regMesh(spike, mats.slime);
+      }
+      headMutMeshes.mohawk = mohawkGrp;
+
+      // 8. Garbage Bag
+      const bagGrp = new BABYLON.TransformNode('HeadMut_Bag', scene);
+      bagGrp.parent = headPivot; bagGrp.position.y = 0.92;
+      const dome = BABYLON.MeshBuilder.CreateSphere('BagDome', { diameterX: 1.04, diameterY: 0.58, diameterZ: 1.04, slice: 0.6 }, scene);
+      dome.parent = bagGrp; regMesh(dome, mats.dark);
+      const tie = BABYLON.MeshBuilder.CreateCylinder('BagTie', { diameterTop: 0.38, diameterBottom: 0.14, height: 0.28 }, scene);
+      tie.parent = bagGrp; tie.position.y = 0.34; regMesh(tie, mats.dark);
+      headMutMeshes.bag = bagGrp;
+
+      // Body / Limb Horrors
+      // 1. Mutant Tentacle Arm (on viewer's right arm -> rightLowerArm)
+      const tentGrp = new BABYLON.TransformNode('BodyMut_Tentacle', scene);
+      tentGrp.parent = rightLowerArm;
+      for (let i = 0; i < 4; i++) {
+        const seg = BABYLON.MeshBuilder.CreateSphere('TentSeg_' + i, { diameter: 0.52 - i * 0.08 }, scene);
+        seg.parent = tentGrp; seg.position.set(Math.sin(i * 0.8) * 0.14, -0.15 - i * 0.24, -i * 0.08);
+        regMesh(seg, mats.slime);
+      }
+      bodyMutMeshes.tentacle = tentGrp;
+
+      // 2. Exposed Ribs (facing front -Z)
+      const ribsGrp = new BABYLON.TransformNode('BodyMut_Ribs', scene);
+      ribsGrp.parent = bodyPivot; ribsGrp.position.set(0, 0.72, -0.35);
+      for (let r = 0; r < 4; r++) {
+        const rib = BABYLON.MeshBuilder.CreateTorus('RibBone_' + r, { diameter: 0.88, thickness: 0.09, arc: 0.45 }, scene);
+        rib.parent = ribsGrp; rib.position.y = 0.32 - r * 0.22; rib.rotation.y = Math.PI * 0.28;
+        regMesh(rib, mats.bone);
+      }
+      bodyMutMeshes.ribs = ribsGrp;
+
+      // 3. Stitched Bolts
+      const boltsGrp = new BABYLON.TransformNode('BodyMut_Bolts', scene);
+      boltsGrp.parent = headPivot;
+      [-0.55, 0.55].forEach((x, idx) => {
+        const bolt = BABYLON.MeshBuilder.CreateCylinder('Bolt_' + idx, { diameter: 0.14, height: 0.28 }, scene);
+        bolt.parent = boltsGrp; bolt.rotation.z = Math.PI / 2; bolt.position.set(x, 0.22, 0);
+        regMesh(bolt, mats.metal);
+      });
+      bodyMutMeshes.bolts = boltsGrp;
+
+      // 4. Trash Bin Torso
+      const binGrp = new BABYLON.TransformNode('BodyMut_TrashBin', scene);
+      binGrp.parent = bodyPivot; binGrp.position.y = 0.68;
+      const binCyl = BABYLON.MeshBuilder.CreateCylinder('BinCyl', { diameterTop: 1.54, diameterBottom: 1.36, height: 1.34, tessellation: 18 }, scene);
+      binCyl.parent = binGrp; regMesh(binCyl, mats.metal);
+      bodyMutMeshes.trashbin = binGrp;
+
+      // 5. Slime Drips
+      const dripsGrp = new BABYLON.TransformNode('BodyMut_Drips', scene);
+      dripsGrp.parent = bodyPivot;
+      [[-0.98, 1.28], [0.98, 1.28], [-0.45, 0.05], [0.45, 0.05]].forEach(([x, y], idx) => {
+        const blob = BABYLON.MeshBuilder.CreateSphere('DripBlob_' + idx, { diameterX: 0.66, diameterY: 0.32, diameterZ: 0.68 }, scene);
+        blob.parent = dripsGrp; blob.position.set(x, y, 0);
+        regMesh(blob, mats.slime);
+      });
+      bodyMutMeshes.drips = dripsGrp;
+    }
+
+    function buildOrbitingFlies() {
+      flyNodes = [];
+      for (let i = 0; i < 6; i++) {
+        const piv = new BABYLON.TransformNode('OrbitFly_' + i, scene);
+        piv.parent = headPivot;
+        const body = BABYLON.MeshBuilder.CreateSphere('FlyBody_' + i, { diameter: 0.11 }, scene);
+        body.parent = piv;
+        body.material = mats.dark;
+        flyNodes.push({
+          node: piv,
+          radius: 0.72 + (i % 3) * 0.16,
+          speed: 3.1 + i * 0.5,
+          phase: i * 1.1,
+          y: 0.55 + (i % 3) * 0.18
+        });
+      }
+    }
+
+    function animateFlies(t) {
+      flyNodes.forEach(f => {
+        if (!f.node) return;
+        f.node.setEnabled(Boolean(state.flies));
+        if (!state.flies) return;
+        const ang = t * f.speed + f.phase;
+        // Keep orbiting flies slightly behind or around sides/top so they never block the front face (-Z)
+        const zPos = Math.sin(ang) * f.radius + 0.18;
+        f.node.position.set(
+          Math.cos(ang) * f.radius,
+          f.y + Math.sin(t * 7 + f.phase) * 0.1,
+          zPos
+        );
+      });
+    }
+
+    function buildParticleSystems() {
+      const tex = new BABYLON.DynamicTexture('ParticleTex', { width: 64, height: 64 }, scene, true);
+      tex.hasAlpha = true;
+      const pctx = tex.getContext();
+      pctx.fillStyle = '#FFFFFF';
+      pctx.beginPath();
+      pctx.arc(32, 32, 26, 0, Math.PI * 2);
+      pctx.fill();
+      tex.update(true);
+
+      slimeBurst = new BABYLON.ParticleSystem('SlimeBurst', 80, scene);
+      slimeBurst.particleTexture = tex;
+      slimeBurst.emitter = new BABYLON.Vector3(0, 2.1, -0.2);
+      slimeBurst.minEmitBox = new BABYLON.Vector3(-0.45, -0.25, -0.45);
+      slimeBurst.maxEmitBox = new BABYLON.Vector3(0.45, 0.65, 0.45);
+      slimeBurst.minSize = 0.12;
+      slimeBurst.maxSize = 0.28;
+      slimeBurst.minLifeTime = 0.35;
+      slimeBurst.maxLifeTime = 0.75;
+      slimeBurst.emitRate = 0;
+      slimeBurst.minEmitPower = 2.0;
+      slimeBurst.maxEmitPower = 4.4;
+      slimeBurst.gravity = new BABYLON.Vector3(0, -6.5, 0);
+      slimeBurst.start();
+
+      fumeSystem = new BABYLON.ParticleSystem('StinkFumes', 32, scene);
+      fumeSystem.particleTexture = tex;
+      fumeSystem.emitter = new BABYLON.Vector3(0, 1.6, 0.1);
+      fumeSystem.minEmitBox = new BABYLON.Vector3(-0.7, -0.4, -0.35);
+      fumeSystem.maxEmitBox = new BABYLON.Vector3(0.7, 1.3, 0.75);
+      fumeSystem.color1 = new BABYLON.Color4(0.42, 1.0, 0.31, 0.22);
+      fumeSystem.color2 = new BABYLON.Color4(0.15, 0.75, 0.25, 0.14);
+      fumeSystem.colorDead = new BABYLON.Color4(0.05, 0.35, 0.1, 0);
+      fumeSystem.minSize = 0.32;
+      fumeSystem.maxSize = 0.68;
+      fumeSystem.minLifeTime = 1.3;
+      fumeSystem.maxLifeTime = 2.2;
+      fumeSystem.emitRate = 10;
+      fumeSystem.minEmitPower = 0.2;
+      fumeSystem.maxEmitPower = 0.5;
+      fumeSystem.gravity = new BABYLON.Vector3(0, 0.32, 0);
+      fumeSystem.start();
+    }
+
+    function triggerCharacterJump() {
+      jumpStartSec = clockSec;
+      playRetroSFX('jump');
+
+      if (slimeBurst) {
+        const c = BABYLON.Color3.FromHexString(state.slimeColor);
+        slimeBurst.color1 = new BABYLON.Color4(c.r, c.g, c.b, 1);
+        slimeBurst.color2 = new BABYLON.Color4(1, 0.9, 0.2, 1);
+        slimeBurst.manualEmitCount = 36;
+      }
+
+      const bodyEl = document.getElementById('app-body');
+      if (bodyEl) {
+        bodyEl.classList.remove('shake-active');
+        void bodyEl.offsetWidth;
+        bodyEl.classList.add('shake-active');
+      }
+      showToast('SPLAT! Mutant Jump Burst!');
+    }
+
+    function animateRig(t) {
+      let bodyY = 1.25;
+      let bodyRotX = 0, bodyRotY = 0, bodyRotZ = 0;
+      let headRotX = 0, headRotY = 0, headRotZ = 0;
+      let lUpX = 0, lUpZ = 0.08, lLowX = 0;
+      let rUpX = 0, rUpZ = -0.08, rLowX = 0;
+      let lLegUpX = 0, lLegLowX = 0;
+      let rLegUpX = 0, rLegLowX = 0;
+
+      if (state.animation === 'idle') {
+        const b = Math.sin(t * 2.6);
+        bodyY = 1.25 + b * 0.02;
+        headRotY = Math.sin(t * 1.2) * 0.12;
+        lUpZ = 0.1 + b * 0.03;
+        rUpZ = -0.1 - b * 0.03;
+      } else if (state.animation === 'run') {
+        const s = Math.sin(t * 11);
+        bodyY = 1.25 + Math.abs(Math.cos(t * 11)) * 0.12;
+        bodyRotX = 0.18;
+        lLegUpX = s * 0.85; lLegLowX = Math.max(0, -s) * 0.7;
+        rLegUpX = -s * 0.85; rLegLowX = Math.max(0, s) * 0.7;
+        lUpX = -s * 0.75; lLowX = -0.35;
+        rUpX = s * 0.75; rLowX = -0.35;
+      } else if (state.animation === 'wave') {
+        bodyY = 1.25 + Math.sin(t * 3) * 0.02;
+        lUpX = -2.45;
+        lUpZ = 0.35;
+        lLowX = -0.35 + Math.sin(t * 10) * 0.35;
+        headRotZ = -0.12;
+      } else if (state.animation === 'dance') {
+        const beat = Math.sin(t * 7.5);
+        bodyY = 1.25 + Math.abs(beat) * 0.14;
+        bodyRotZ = beat * 0.18;
+        lUpX = -1.0 + beat * 0.55;
+        rUpX = -1.0 - beat * 0.55;
+        lLegUpX = beat * 0.45;
+        rLegUpX = -beat * 0.45;
+      } else if (state.animation === 'twitch') {
+        const tw = Math.sin(t * 21) * (Math.sin(t * 2.4) > 0.82 ? 0.16 : 0);
+        bodyY = 1.25 + Math.sin(t * 4) * 0.025;
+        headRotZ = -0.08 - tw;
+        headRotX = tw * 0.6;
+        lLowX = -0.45 + tw;
+        rLowX = -0.45 - tw;
+      }
+
+      const jElapsed = t - jumpStartSec;
+      if (jElapsed >= 0 && jElapsed < 0.7) {
+        const jp = jElapsed / 0.7;
+        bodyY += Math.sin(jp * Math.PI) * 1.15;
+        bodyRotY += jp * Math.PI * 2;
+        lUpZ = 2.25;
+        rUpZ = -2.25;
+      }
+
+      const k = 0.24;
+      bodyPivot.position.y += (bodyY - bodyPivot.position.y) * k;
+      bodyPivot.rotation.x += (bodyRotX - bodyPivot.rotation.x) * k;
+      bodyPivot.rotation.y += (bodyRotY - bodyPivot.rotation.y) * k;
+      bodyPivot.rotation.z += (bodyRotZ - bodyPivot.rotation.z) * k;
+
+      headPivot.rotation.x += (headRotX - headPivot.rotation.x) * k;
+      headPivot.rotation.y += (headRotY - headPivot.rotation.y) * k;
+      headPivot.rotation.z += (headRotZ - headPivot.rotation.z) * k;
+
+      leftUpperArm.rotation.x += (lUpX - leftUpperArm.rotation.x) * k;
+      leftUpperArm.rotation.z += (lUpZ - leftUpperArm.rotation.z) * k;
+      leftLowerArm.rotation.x += (lLowX - leftLowerArm.rotation.x) * k;
+
+      rightUpperArm.rotation.x += (rUpX - rightUpperArm.rotation.x) * k;
+      rightUpperArm.rotation.z += (rUpZ - rightUpperArm.rotation.z) * k;
+      rightLowerArm.rotation.x += (rLowX - rightLowerArm.rotation.x) * k;
+
+      leftUpperLeg.rotation.x += (lLegUpX - leftUpperLeg.rotation.x) * k;
+      leftLowerLeg.rotation.x += (lLegLowX - leftLowerLeg.rotation.x) * k;
+      rightUpperLeg.rotation.x += (rLegUpX - rightUpperLeg.rotation.x) * k;
+      rightLowerLeg.rotation.x += (rLegLowX - rightLowerLeg.rotation.x) * k;
+    }
+
+    // -------------------------------------------------------------------------
+    // SEED RANDOMIZER (1,492,992+ COMBINATIONS) & STATE SYNC
+    // -------------------------------------------------------------------------
+    function mulberry32(seed) {
+      let a = seed >>> 0;
+      return function () {
+        a |= 0;
+        a = (a + 0x6D2B79F5) | 0;
+        let t = Math.imul(a ^ (a >>> 15), 1 | a);
+        t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+      };
+    }
+
+    function applySeed(seedNum) {
+      const clean = Math.max(1, Math.min(9999999, Math.floor(Number(seedNum) || 104829)));
+      state.seed = clean;
+      const rng = mulberry32(clean);
+      const pick = (arr) => arr[Math.floor(rng() * arr.length)];
+
+      state.face = pick(GROSS_FACES).id;
+      state.shirtDecal = pick(GROSS_SHIRTS).id;
+      state.headMutation = pick(HEAD_MUTATIONS).id;
+      state.bodyMutation = pick(BODY_MUTATIONS).id;
+      state.skinColor = pick(COLOR_PALETTES.skin);
+      state.slimeColor = pick(COLOR_PALETTES.slime);
+      state.shirtColor = pick(COLOR_PALETTES.shirt);
+      state.pantsColor = pick(COLOR_PALETTES.pants);
+      state.cardName = `${pick(GPK_ADJECTIVES)} ${pick(GPK_NAMES)}`;
+      state.cardNumber = `${(clean % 499) + 1}${rng() > 0.5 ? 'a' : 'b'}`;
+
+      syncAllVisuals();
+    }
+
+    function mutateRandom() {
+      const nextSeed = Math.floor(Math.random() * 9999999) + 1;
+      applySeed(nextSeed);
+      triggerCharacterJump();
+    }
+
+    function applySeedFromInput() {
+      const input = document.getElementById('seed-input');
+      applySeed(input ? input.value : state.seed);
+      playRetroSFX('squelch');
+      showToast(`Loaded Seed #GPK-${state.seed}`);
+    }
+
+    function rerollCardName() {
+      const adj = GPK_ADJECTIVES[Math.floor(Math.random() * GPK_ADJECTIVES.length)];
+      const nom = GPK_NAMES[Math.floor(Math.random() * GPK_NAMES.length)];
+      state.cardName = `${adj} ${nom}`;
+      state.cardNumber = `${Math.floor(Math.random() * 499) + 1}${Math.random() > 0.5 ? 'a' : 'b'}`;
+      syncCardUI();
+    }
+
+    function updateCustomCardName(val) {
+      state.cardName = (val || 'SLIMY SIMON').toUpperCase();
+      syncCardUI();
+    }
+
+    function syncCardUI() {
+      const setText = (id, txt) => {
+        const el = document.getElementById(id);
+        if (el) el.textContent = txt;
+      };
+      const setVal = (id, val) => {
+        const el = document.getElementById(id);
+        if (el && document.activeElement !== el) el.value = val;
+      };
+
+      setText('card-name-display', state.cardName);
+      setText('card-number-display', state.cardNumber);
+      setText('header-dna', `#GPK-${state.seed}`);
+      setVal('card-name-input', state.cardName);
+      setVal('seed-input', state.seed);
+    }
+
+    function syncAllVisuals() {
+      if (scene && mats.skin) {
+        mats.skin.diffuseColor = BABYLON.Color3.FromHexString(state.skinColor);
+        mats.slime.diffuseColor = BABYLON.Color3.FromHexString(state.slimeColor);
+        mats.slime.emissiveColor = BABYLON.Color3.FromHexString(state.slimeColor).scale(0.28);
+        mats.shirtBase.diffuseColor = BABYLON.Color3.FromHexString(state.shirtColor);
+        mats.pants.diffuseColor = BABYLON.Color3.FromHexString(state.pantsColor);
+
+        if (faceDynTex) drawFaceToDynamicTexture(faceDynTex, state.face, state.slimeColor);
+        if (shirtDynTex) drawShirtToDynamicTexture(shirtDynTex, state.shirtDecal, state.shirtColor, state.slimeColor);
+
+        Object.keys(headMutMeshes).forEach(k => {
+          if (headMutMeshes[k]) headMutMeshes[k].setEnabled(k === state.headMutation);
+        });
+        Object.keys(bodyMutMeshes).forEach(k => {
+          if (bodyMutMeshes[k]) bodyMutMeshes[k].setEnabled(k === state.bodyMutation);
+        });
+
+        if (fumeSystem) fumeSystem.emitRate = state.fumes ? 10 : 0;
+      }
+
+      const hObj = HEAD_MUTATIONS.find(m => m.id === state.headMutation);
+      const bObj = BODY_MUTATIONS.find(m => m.id === state.bodyMutation);
+      const hLbl = document.getElementById('label-head-mut');
+      const bLbl = document.getElementById('label-body-mut');
+      if (hLbl && hObj) hLbl.textContent = hObj.name;
+      if (bLbl && bObj) bLbl.textContent = bObj.name;
+
+      const btnFlies = document.getElementById('btn-flies');
+      if (btnFlies) {
+        btnFlies.classList.toggle('active', state.flies);
+        if (btnFlies.lastElementChild) btnFlies.lastElementChild.textContent = state.flies ? 'ON' : 'OFF';
+      }
+
+      const btnFumes = document.getElementById('btn-fumes');
+      if (btnFumes) {
+        btnFumes.classList.toggle('active', state.fumes);
+        if (btnFumes.lastElementChild) btnFumes.lastElementChild.textContent = state.fumes ? 'ON' : 'OFF';
+      }
+
+      syncCardUI();
+      renderPickers();
+    }
+
+    // -------------------------------------------------------------------------
+    // DRAWER, CAMERA PRESETS, TABS & MANUAL JSON EXPORT / IMPORT
+    // -------------------------------------------------------------------------
+    function syncDrawerUI() {
+      const drawer = document.getElementById('lower-studio-drawer');
+      const btn = document.getElementById('btn-toggle-drawer');
+      const label = document.getElementById('label-toggle-drawer');
+      const arrow = document.getElementById('icon-drawer-arrow');
+      const bar = document.getElementById('drawer-toggle-bar');
+
+      if (!drawer || !btn || !label || !arrow || !bar) return;
+
+      drawer.classList.toggle('is-open', state.isOpen);
+      drawer.classList.toggle('is-closed', !state.isOpen);
+      btn.setAttribute('aria-expanded', String(state.isOpen));
+      btn.classList.toggle('active', state.isOpen);
+
+      if (state.isOpen) {
+        label.textContent = 'Close Studio';
+        arrow.style.transform = 'rotate(180deg)';
+        bar.classList.remove('bottom-3');
+        bar.classList.add('bottom-[316px]', 'sm:bottom-4');
+      } else {
+        label.textContent = 'Open Studio & Emotes';
+        arrow.style.transform = 'rotate(0deg)';
+        bar.classList.remove('bottom-[316px]', 'sm:bottom-4');
+        bar.classList.add('bottom-3');
+      }
+    }
+
+    function toggleDrawer() {
+      state.isOpen = !state.isOpen;
+      syncDrawerUI();
+      playRetroSFX('squelch');
+    }
+
+    const CAM_PRESETS = [
+      { label: 'Front', pos: new BABYLON.Vector3(0, 2.2, -7.2), target: new BABYLON.Vector3(0, 2.0, 0) },
+      { label: '3/4', pos: new BABYLON.Vector3(-2.6, 2.5, -6.8), target: new BABYLON.Vector3(0, 2.0, 0) },
+      { label: 'Close-Up', pos: new BABYLON.Vector3(-0.4, 3.15, -3.4), target: new BABYLON.Vector3(0, 3.05, 0) },
+      { label: 'Sewer', pos: new BABYLON.Vector3(3.6, 1.35, -4.8), target: new BABYLON.Vector3(0, 1.15, 0) }
+    ];
+    let camPresetIdx = 0;
+
+    function cycleCameraPreset() {
+      camPresetIdx = (camPresetIdx + 1) % CAM_PRESETS.length;
+      const p = CAM_PRESETS[camPresetIdx];
+      if (camera) {
+        camera.setPosition(p.pos.clone());
+        camera.setTarget(p.target.clone());
+      }
+      const lbl = document.getElementById('cam-label');
+      if (lbl) lbl.textContent = p.label;
+      playRetroSFX('squelch');
+      showToast(`Camera: ${p.label}`);
+    }
+
+    function switchTab(tabId) {
+      ['mutate', 'facehat', 'colors', 'cardio'].forEach(id => {
+        const tBtn = document.getElementById('tab-' + id);
+        const panel = document.getElementById('panel-' + id);
+        if (tBtn) tBtn.classList.toggle('active', id === tabId);
+        if (panel) panel.classList.toggle('hidden', id !== tabId);
+      });
+    }
+
+    function switchSubPicker(subId) {
+      ['faces', 'shirts'].forEach(id => {
+        const sBtn = document.getElementById('sub-' + id);
+        const grid = document.getElementById('grid-' + id);
+        if (sBtn) sBtn.classList.toggle('active', id === subId);
+        if (grid) grid.classList.toggle('hidden', id !== subId);
+      });
+    }
+
+    function setAnimation(animId) {
+      state.animation = animId;
+      ['idle', 'run', 'wave', 'dance', 'twitch'].forEach(id => {
+        const el = document.getElementById('anim-' + id);
+        if (el) el.classList.toggle('active', id === animId);
+      });
+      playRetroSFX('squelch');
+    }
+
+    function toggleCardMode() {
+      state.cardFrameOpen = !state.cardFrameOpen;
+      const frame = document.getElementById('gpk-card-frame');
+      const btn = document.getElementById('btn-card-mode');
+      if (frame) frame.classList.toggle('hidden', !state.cardFrameOpen);
+      if (btn) btn.classList.toggle('active', state.cardFrameOpen);
+    }
+
+    function toggleSound() {
+      state.soundEnabled = !state.soundEnabled;
+      const btn = document.getElementById('btn-sound');
+      const icon = document.getElementById('icon-sound');
+      if (btn) btn.classList.toggle('active', state.soundEnabled);
+      if (icon) icon.textContent = state.soundEnabled ? '🔊' : '🔇';
+      if (state.soundEnabled) playRetroSFX('squelch');
+    }
+
+    function toggleFlies() {
+      state.flies = !state.flies;
+      syncAllVisuals();
+    }
+
+    function toggleFumes() {
+      state.fumes = !state.fumes;
+      syncAllVisuals();
+    }
+
+    function renderPickers() {
+      const headGrid = document.getElementById('grid-head-mut');
+      if (headGrid) {
+        headGrid.innerHTML = HEAD_MUTATIONS.map(m => `
+          <button onclick="state.headMutation='${m.id}'; syncAllVisuals(); playRetroSFX('squelch');"
+            class="glass-pill ${state.headMutation === m.id ? 'active' : ''} rounded-xl py-1.5 px-2 text-[10px] font-bold truncate">
+            ${m.name}
+          </button>`).join('');
+      }
+
+      const bodyGrid = document.getElementById('grid-body-mut');
+      if (bodyGrid) {
+        bodyGrid.innerHTML = BODY_MUTATIONS.map(m => `
+          <button onclick="state.bodyMutation='${m.id}'; syncAllVisuals(); playRetroSFX('squelch');"
+            class="glass-pill ${state.bodyMutation === m.id ? 'active' : ''} rounded-xl py-1.5 px-2 text-[10px] font-bold truncate">
+            ${m.name}
+          </button>`).join('');
+      }
+
+      const facesGrid = document.getElementById('grid-faces');
+      if (facesGrid) {
+        facesGrid.innerHTML = GROSS_FACES.map(f => `
+          <button onclick="state.face='${f.id}'; syncAllVisuals(); playRetroSFX('squelch');"
+            class="glass-pill ${state.face === f.id ? 'active' : ''} rounded-xl py-1.5 px-2 text-[10px] font-bold truncate">
+            ${f.name}
+          </button>`).join('');
+      }
+
+      const shirtsGrid = document.getElementById('grid-shirts');
+      if (shirtsGrid) {
+        shirtsGrid.innerHTML = GROSS_SHIRTS.map(s => `
+          <button onclick="state.shirtDecal='${s.id}'; syncAllVisuals(); playRetroSFX('squelch');"
+            class="glass-pill ${state.shirtDecal === s.id ? 'active' : ''} rounded-xl py-1.5 px-2 text-[10px] font-bold truncate">
+            ${s.name}
+          </button>`).join('');
+      }
+
+      const renderSwatches = (elId, key, activeHex) => {
+        const el = document.getElementById(elId);
+        if (!el) return;
+        el.innerHTML = COLOR_PALETTES[key].map(hex => `
+          <button onclick="state['${key}Color']='${hex}'; syncAllVisuals(); playRetroSFX('squelch');"
+            class="swatch-btn ${activeHex.toUpperCase() === hex.toUpperCase() ? 'active' : ''} w-6 h-6 rounded-full border border-white/25"
+            style="background:${hex};"></button>`).join('');
+      };
+
+      renderSwatches('swatches-skin', 'skin', state.skinColor);
+      renderSwatches('swatches-slime', 'slime', state.slimeColor);
+      renderSwatches('swatches-shirt', 'shirt', state.shirtColor);
+      renderSwatches('swatches-pants', 'pants', state.pantsColor);
+    }
+
+    function exportJSON() {
+      try {
+        const payload = JSON.stringify(Object.assign({}, state, { isOpen: false }), null, 2);
+        const blob = new Blob([payload], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `gpk-blox-${state.seed}.json`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+        showToast('Exported Mutant JSON');
+      } catch (err) {
+        showErrorBanner('Export error: ' + (err && err.message ? err.message : 'Unable to export'));
+      }
+    }
+
+    function importJSON(event) {
+      const file = event && event.target && event.target.files ? event.target.files[0] : null;
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        try {
+          const parsed = JSON.parse(String(e.target.result || '{}'));
+          if (parsed && typeof parsed === 'object') {
+            if (typeof parsed.seed === 'number') state.seed = parsed.seed;
+            if (typeof parsed.cardName === 'string') state.cardName = parsed.cardName.slice(0, 22);
+            if (typeof parsed.cardNumber === 'string') state.cardNumber = parsed.cardNumber.slice(0, 8);
+            if (typeof parsed.headMutation === 'string') state.headMutation = parsed.headMutation;
+            if (typeof parsed.bodyMutation === 'string') state.bodyMutation = parsed.bodyMutation;
+            if (typeof parsed.face === 'string') state.face = parsed.face;
+            if (typeof parsed.shirtDecal === 'string') state.shirtDecal = parsed.shirtDecal;
+            if (typeof parsed.skinColor === 'string') state.skinColor = parsed.skinColor;
+            if (typeof parsed.slimeColor === 'string') state.slimeColor = parsed.slimeColor;
+            if (typeof parsed.shirtColor === 'string') state.shirtColor = parsed.shirtColor;
+            if (typeof parsed.pantsColor === 'string') state.pantsColor = parsed.pantsColor;
+            if (typeof parsed.flies === 'boolean') state.flies = parsed.flies;
+            if (typeof parsed.fumes === 'boolean') state.fumes = parsed.fumes;
+            syncAllVisuals();
+            triggerCharacterJump();
+            showToast('Imported Mutant DNA JSON');
+          }
+        } catch (_err) {
+          showErrorBanner('Invalid JSON file.');
+        }
+      };
+      reader.readAsText(file);
+      event.target.value = '';
+    }
+
+    function copyJSONClipboard() {
+      const ta = document.createElement('textarea');
+      ta.value = JSON.stringify(Object.assign({}, state, { isOpen: false }));
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand('copy');
+        showToast('Copied Avatar DNA JSON');
+      } catch (_err) {
+        showErrorBanner('Clipboard copy failed.');
+      }
+      document.body.removeChild(ta);
+    }
+
+    // -------------------------------------------------------------------------
+    // STARTUP (LOWER DRAWER STARTS CLOSED; NO AUTO-SAVE)
+    // -------------------------------------------------------------------------
+    window.addEventListener('DOMContentLoaded', () => {
+      state.isOpen = false;
+      syncDrawerUI();
+
+      const badge = document.getElementById('combo-badge');
+      if (badge) badge.textContent = `${TOTAL_COMBINATIONS.toLocaleString()}+ COMBOS`;
+
+      try {
+        if (typeof BABYLON === 'undefined') {
+          showErrorBanner('Babylon.js failed to load from CDN.');
+          return;
+        }
+        createScene();
+        syncAllVisuals();
+        engine.runRenderLoop(() => {
+          if (scene) scene.render();
+        });
+        window.addEventListener('resize', () => {
+          if (engine) engine.resize();
+        });
+      } catch (err) {
+        showErrorBanner('3D Studio error: ' + (err && err.message ? err.message : 'Unable to start WebGL'));
+      }
+    });
+  </script>
+</body>
+</html>

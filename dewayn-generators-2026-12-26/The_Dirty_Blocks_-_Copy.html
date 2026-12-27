@@ -1,0 +1,3293 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>DIRTY BLOCKS — Voxel Mutant Avatar & Collector Card Lab</title>
+
+  <!-- Google Fonts: Press Start 2P, Bangers, Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Bangers&family=Inter:wght@400;500;600;700;800&family=Press+Start+2P&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Babylon.js v7+ -->
+  <script src="https://cdn.babylonjs.com/babylon.js"></script>
+
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            pixel: ['"Press Start 2P"', 'monospace'],
+            comic: ['"Bangers"', 'cursive'],
+            sans: ['"Inter"', 'sans-serif'],
+          },
+          colors: {
+            void: '#07090e',
+            slateAbyss: '#131c28',
+            slime: '#6dff4f',
+            cyberYellow: '#facc15',
+            netherPurple: '#a855f7',
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    :root {
+      --slime: #6dff4f;
+      --yellow: #facc15;
+      --void: #07090e;
+      --slate-vignette: #131c28;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    input[type="text"], input[type="number"] {
+      user-select: text;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: radial-gradient(circle at 50% 42%, var(--slate-vignette) 0%, var(--void) 78%);
+      font-family: 'Inter', sans-serif;
+      color: #f8fafc;
+    }
+
+    /* Full-screen Babylon Canvas */
+    #renderCanvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+      outline: none;
+      touch-action: none;
+      z-index: 1;
+    }
+
+    /* Screen Shake Animation on Jump Burst / Mutate */
+    @keyframes rotShake {
+      0% { transform: translate(0, 0) rotate(0deg); }
+      15% { transform: translate(-5px, 4px) rotate(-0.8deg); }
+      30% { transform: translate(5px, -3px) rotate(0.8deg); }
+      45% { transform: translate(-4px, -4px) rotate(-0.5deg); }
+      60% { transform: translate(4px, 3px) rotate(0.5deg); }
+      75% { transform: translate(-2px, 2px) rotate(-0.2deg); }
+      100% { transform: translate(0, 0) rotate(0deg); }
+    }
+
+    .rot-shake {
+      animation: rotShake 0.36s cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+    }
+
+    /* Glassmorphic HUD Styling */
+    .hud-glass {
+      background: rgba(10, 14, 24, 0.85);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1.5px solid rgba(109, 255, 79, 0.45);
+      box-shadow: 0 8px 32px rgba(0, 0, 0, 0.65), inset 0 0 14px rgba(109, 255, 79, 0.08);
+    }
+
+    .hud-glass-gold {
+      background: rgba(10, 14, 24, 0.88);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1.5px solid rgba(250, 204, 21, 0.65);
+      box-shadow: 0 8px 28px rgba(0, 0, 0, 0.7), 0 0 16px rgba(109, 255, 79, 0.18);
+    }
+
+    /* Holographic Legendary Glow */
+    @keyframes holoPulse {
+      0%, 100% { box-shadow: 0 0 12px #facc15, 0 0 24px rgba(109, 255, 79, 0.55); border-color: #facc15; }
+      50% { box-shadow: 0 0 18px #6dff4f, 0 0 32px rgba(168, 85, 247, 0.75); border-color: #6dff4f; }
+    }
+    .legendary-aura {
+      animation: holoPulse 2.4s infinite ease-in-out;
+    }
+
+    /* Hide scrollbars on horizontal quick strips */
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+    /* Custom thin scrollbar inside drawer */
+    .drawer-scroll::-webkit-scrollbar { width: 5px; height: 5px; }
+    .drawer-scroll::-webkit-scrollbar-track { background: rgba(7, 9, 14, 0.5); }
+    .drawer-scroll::-webkit-scrollbar-thumb { background: rgba(109, 255, 79, 0.45); border-radius: 999px; }
+
+    /* 1985 Collector Card Die-Cut Overlay */
+    .card-diecut-frame {
+      pointer-events: none;
+      border: 10px solid #facc15;
+      outline: 4px solid #090b10;
+      box-shadow: inset 0 0 0 4px #090b10, 0 0 50px rgba(0, 0, 0, 0.85);
+      border-radius: 18px;
+    }
+
+    .card-banner-tilt {
+      transform: rotate(-2.2deg);
+      background: linear-gradient(180deg, #ef4444 0%, #b91c1c 100%);
+      border: 3.5px solid #090b10;
+      box-shadow: 4px 5px 0px #090b10;
+    }
+
+    .card-nameplate {
+      background: linear-gradient(180deg, #fde047 0%, #eab308 100%);
+      border: 3.5px solid #090b10;
+      box-shadow: 4px 5px 0px #090b10;
+    }
+
+    /* Drawer Slide Transition */
+    #customizerDrawer {
+      max-height: 52vh;
+      padding-bottom: calc(0.9rem + env(safe-area-inset-bottom));
+      transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.22s ease;
+    }
+    #customizerDrawer.drawer-closed {
+      transform: translateY(115%);
+      opacity: 0;
+      pointer-events: none;
+    }
+    #customizerDrawer.drawer-open {
+      transform: translateY(0%);
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    /* Virtual Joystick */
+    #virtualJoystickZone {
+      touch-action: none;
+    }
+  </style>
+</head>
+<body class="overflow-hidden select-none">
+
+  <!-- Main Wrapper for Screen Shake -->
+  <div id="appRoot" class="relative w-full h-full overflow-hidden">
+
+    <!-- 3D Babylon.js Canvas -->
+    <canvas id="renderCanvas"></canvas>
+
+    <!-- 1985 Die-Cut Collector Card Overlay (Toggleable) -->
+    <div id="collectorCardOverlay" class="hidden fixed inset-2 sm:inset-5 z-20 card-diecut-frame flex flex-col justify-between p-3 sm:p-5">
+      <!-- Top Card Header -->
+      <div class="flex items-start justify-between gap-2 pt-11 sm:pt-12">
+        <div class="card-banner-tilt px-3 sm:px-5 py-1.5 sm:py-2 rounded-lg">
+          <div class="font-comic text-2xl sm:text-4xl tracking-wider text-yellow-300 drop-shadow-[2px_2px_0_#090b10] leading-none">
+            DIRTY BLOCKS
+          </div>
+          <div class="font-pixel text-[8px] sm:text-[9px] text-white tracking-tight mt-1">
+            TOXIC BIOME SERIES • EST. 2026
+          </div>
+        </div>
+
+        <div class="flex flex-col items-end gap-1.5">
+          <span id="cardNumberBadge" class="bg-black/90 text-cyberYellow border-2 border-cyberYellow font-pixel text-[10px] sm:text-xs px-2.5 py-1 rounded-md shadow-md">
+            #042a
+          </span>
+          <span id="cardRarityBadge" class="bg-slate-900/95 text-slime border-2 border-slime font-pixel text-[9px] sm:text-[10px] px-2.5 py-1 rounded-md shadow-md">
+            SLIME CHUNK
+          </span>
+        </div>
+      </div>
+
+      <!-- Bottom Card Nameplate -->
+      <div class="flex flex-col items-center mb-14 sm:mb-12">
+        <div class="card-nameplate px-5 sm:px-8 py-2 sm:py-2.5 rounded-xl text-center max-w-[92%]">
+          <div id="cardCharacterName" class="font-comic text-2xl sm:text-4xl tracking-wider text-black leading-none uppercase">
+            CREEPER CARL
+          </div>
+          <div id="cardSubtitleInfo" class="font-pixel text-[8px] sm:text-[9px] text-neutral-900 mt-1">
+            ROT SCORE: 78 • SEED 1985042
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- COMPACT SINGLE-ROW TOP HEADER (Mobile-First Clutter-Free) -->
+    <header class="fixed top-0 left-0 right-0 z-30 px-2.5 sm:px-4 pt-2.5 sm:pt-3 pointer-events-none">
+      <div class="max-w-6xl mx-auto flex items-center justify-between gap-1.5">
+        <!-- Brand Badge -->
+        <div class="hud-glass pointer-events-auto flex items-center gap-2 px-2.5 sm:px-3.5 py-1.5 rounded-xl">
+          <!-- Glowing Toxic Slime-Block SVG Icon -->
+          <svg class="w-6 h-6 sm:w-7 sm:h-7 shrink-0 drop-shadow-[0_0_8px_rgba(109,255,79,0.85)]" viewBox="0 0 32 32" fill="none">
+            <rect x="3" y="3" width="26" height="26" rx="4" fill="#22c55e" stroke="#6dff4f" stroke-width="2.5"/>
+            <rect x="6" y="6" width="20" height="20" rx="2" fill="#4ade80" fill-opacity="0.45"/>
+            <rect x="9" y="10" width="4" height="4" fill="#052e16"/>
+            <rect x="19" y="10" width="4" height="4" fill="#052e16"/>
+            <rect x="13" y="16" width="6" height="4" fill="#052e16"/>
+            <rect x="8" y="25" width="4" height="5" rx="1" fill="#6dff4f"/>
+            <rect x="20" y="24" width="3" height="6" rx="1" fill="#6dff4f"/>
+          </svg>
+          <div class="leading-tight">
+            <div class="flex items-center gap-1.5">
+              <span class="font-comic text-lg sm:text-2xl tracking-wider text-slime drop-shadow-[0_1px_0_#000]">DIRTY BLOCKS</span>
+              <span class="bg-cyberYellow text-black font-pixel text-[8px] px-1.5 py-0.5 rounded font-bold">DB 3D</span>
+            </div>
+            <p class="hidden md:block text-[10px] text-slate-300 font-medium tracking-wide">
+              Voxel Mutant Avatar &amp; Collector Card Lab • <span class="text-cyberYellow">TOXIC BIOME SERIES • EST. 2026</span>
+            </p>
+          </div>
+        </div>
+
+        <!-- Right Status Pills & Single "..." Menu Button -->
+        <div class="flex items-center gap-1.5 pointer-events-auto">
+          <!-- Dynamic Rarity Pill -->
+          <div id="topRarityPill" class="hud-glass px-2.5 py-1.5 rounded-xl flex items-center gap-1.5">
+            <span id="topRarityDot" class="w-2.5 h-2.5 rounded-full bg-slime shadow-[0_0_8px_#6dff4f]"></span>
+            <span id="topRarityLabel" class="font-pixel text-[8px] sm:text-[9px] text-slime whitespace-nowrap">SLIME CHUNK</span>
+          </div>
+
+          <!-- Gamepad Status Pill -->
+          <div id="padStatusPill" title="No Gamepad Detected — Connect USB/BT Controller" class="hud-glass px-2 py-1.5 rounded-xl flex items-center gap-1.5 cursor-default">
+            <span id="padStatusDot" class="w-2 h-2 rounded-full bg-slate-500"></span>
+            <span id="padStatusText" class="hidden sm:inline font-pixel text-[8px] text-slate-400">PAD: READY</span>
+          </div>
+
+          <!-- Single "..." Menu Button -->
+          <div class="relative">
+            <button id="menuToggleBtn" aria-label="Studio Menu" class="hud-glass-gold hover:bg-slate-800/90 active:scale-95 transition px-3 py-1.5 rounded-xl font-pixel text-xs text-cyberYellow flex items-center justify-center min-w-[40px] min-h-[36px]">
+              •••
+            </button>
+
+            <!-- Popover Menu -->
+            <div id="headerMenuPopover" class="hidden absolute right-0 mt-2 w-60 hud-glass-gold rounded-2xl p-3 z-50 space-y-3">
+              <div>
+                <div class="font-pixel text-[8px] text-cyberYellow uppercase mb-1.5">Camera Presets</div>
+                <div class="grid grid-cols-2 gap-1.5">
+                  <button data-cam="front" class="cam-preset-btn bg-slate-900/90 hover:bg-slime/20 border border-slime/40 rounded-lg py-1.5 px-2 text-[11px] font-semibold text-slate-100">Front</button>
+                  <button data-cam="iso" class="cam-preset-btn bg-slate-900/90 hover:bg-slime/20 border border-slime/40 rounded-lg py-1.5 px-2 text-[11px] font-semibold text-slate-100">3/4 Iso</button>
+                  <button data-cam="mugshot" class="cam-preset-btn bg-slate-900/90 hover:bg-slime/20 border border-slime/40 rounded-lg py-1.5 px-2 text-[11px] font-semibold text-slate-100">Mugshot</button>
+                  <button data-cam="floor" class="cam-preset-btn bg-slate-900/90 hover:bg-slime/20 border border-slime/40 rounded-lg py-1.5 px-2 text-[11px] font-semibold text-slate-100">Block Floor</button>
+                </div>
+              </div>
+
+              <div class="border-t border-slate-700/70 pt-2.5 space-y-1.5">
+                <button id="menuCardToggleBtn" class="w-full flex items-center justify-between bg-slate-900/90 hover:bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-xs font-semibold">
+                  <span>1985 Card Frame</span>
+                  <span id="menuCardState" class="font-pixel text-[9px] text-slate-400">OFF</span>
+                </button>
+                <button id="menuAudioToggleBtn" class="w-full flex items-center justify-between bg-slate-900/90 hover:bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-xs font-semibold">
+                  <span>8-Bit Synth Audio</span>
+                  <span id="menuAudioState" class="font-pixel text-[9px] text-slime">ON</span>
+                </button>
+                <button id="menuTouchToggleBtn" class="w-full flex items-center justify-between bg-slate-900/90 hover:bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-xs font-semibold">
+                  <span>Virtual Touch Pad</span>
+                  <span id="menuTouchState" class="font-pixel text-[9px] text-slime">AUTO</span>
+                </button>
+                <button id="menuCenterBtn" class="w-full flex items-center justify-between bg-slate-900/90 hover:bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-xs font-semibold text-cyberYellow">
+                  <span>Re-Center Mutant</span>
+                  <span class="font-pixel text-[9px]">[C]</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <!-- SMART TOUCH CONTROLS (Bottom-Left Virtual Joystick & Bottom-Right Action Cluster) -->
+    <div id="touchControlsLayer" class="fixed inset-x-0 bottom-20 sm:bottom-24 z-20 px-4 pointer-events-none flex items-end justify-between">
+      <!-- Bottom-Left Virtual Analog Joystick -->
+      <div id="virtualJoystickZone" class="pointer-events-auto relative w-24 h-24 sm:w-28 sm:h-28 rounded-full hud-glass border-slime/50 flex items-center justify-center opacity-85 active:opacity-100">
+        <div class="w-12 h-12 rounded-full border border-dashed border-slime/35 pointer-events-none"></div>
+        <div id="joystickThumb" class="absolute w-10 h-10 rounded-full bg-gradient-to-br from-slime to-emerald-600 border-2 border-black shadow-[0_0_12px_rgba(109,255,79,0.8)] pointer-events-none transition-transform duration-75"></div>
+      </div>
+
+      <!-- Bottom-Right Compact 2-Button Touch Action Cluster -->
+      <div class="pointer-events-auto flex flex-col gap-2.5 items-end">
+        <button id="touchMutateBtn" class="w-14 h-14 rounded-2xl hud-glass-gold active:scale-90 transition flex flex-col items-center justify-center shadow-lg">
+          <span class="text-base leading-none">☣️</span>
+          <span class="font-pixel text-[7px] text-cyberYellow mt-1">MUTATE</span>
+        </button>
+        <button id="touchJumpBtn" class="w-16 h-16 rounded-2xl bg-gradient-to-b from-slime to-emerald-500 border-2 border-black active:scale-90 transition flex flex-col items-center justify-center shadow-[0_0_18px_rgba(109,255,79,0.6)]">
+          <span class="text-lg leading-none">⬆️</span>
+          <span class="font-pixel text-[8px] text-black font-bold mt-1">JUMP</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- BOTTOM ACTION DOCK (Floating Pill + Compact Quick Actions Strip) -->
+    <div id="bottomActionDock" class="fixed bottom-0 inset-x-0 z-30 px-3 pb-3 pt-1 pointer-events-none flex flex-col items-center gap-2" style="padding-bottom: calc(0.75rem + env(safe-area-inset-bottom));">
+      <div class="pointer-events-auto flex items-center gap-1.5 max-w-full overflow-x-auto no-scrollbar py-1 px-1">
+        <!-- Main Drawer Toggle Pill -->
+        <button id="openDrawerBtn" class="hud-glass-gold hover:bg-slate-800 active:scale-95 transition px-4 py-2.5 rounded-full flex items-center gap-2 shrink-0 shadow-xl">
+          <span class="w-2.5 h-2.5 rounded-full bg-slime animate-pulse"></span>
+          <span class="font-pixel text-[9px] sm:text-[10px] text-cyberYellow">Customize &amp; Emotes</span>
+        </button>
+
+        <!-- Quick Action Strip -->
+        <button id="quickMutateBtn" class="hud-glass hover:bg-slime/20 active:scale-95 transition px-3 py-2.5 rounded-full font-pixel text-[9px] text-slime shrink-0">
+          ☣️ Mutate
+        </button>
+        <button id="quickJumpBtn" class="hud-glass hover:bg-slime/20 active:scale-95 transition px-3 py-2.5 rounded-full font-pixel text-[9px] text-white shrink-0">
+          ⬆️ Jump
+        </button>
+        <button id="quickEmoteBtn" class="hud-glass hover:bg-slime/20 active:scale-95 transition px-3 py-2.5 rounded-full font-pixel text-[9px] text-purple-300 shrink-0">
+          🕺 <span id="quickEmoteLabel">Idle</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- SLIDE-UP 4-TAB CUSTOMIZER DRAWER (Starts Closed on Launch, max-height: 52vh) -->
+    <!-- Backdrop Tap-to-Close Layer -->
+    <div id="drawerBackdrop" class="hidden fixed inset-0 z-30 bg-black/45 backdrop-blur-[1px]"></div>
+
+    <section id="customizerDrawer" class="drawer-closed fixed bottom-0 inset-x-0 z-40 hud-glass-gold rounded-t-3xl border-b-0 flex flex-col max-w-3xl mx-auto shadow-[0_-12px_40px_rgba(0,0,0,0.85)]">
+      <!-- Top Drag / Tap-to-Close Handle -->
+      <button id="drawerHandleBtn" type="button" aria-label="Collapse Drawer" class="w-full pt-2 pb-1 flex items-center justify-center shrink-0 cursor-pointer">
+        <span class="w-11 h-1.5 rounded-full bg-cyberYellow/70"></span>
+      </button>
+
+      <!-- Drawer Handle & Header Bar -->
+      <div class="flex items-center justify-between gap-2 px-3.5 sm:px-4 pt-0.5 pb-2 border-b border-slate-700/70 shrink-0">
+        <div class="flex items-center gap-2 min-w-0">
+          <span class="font-comic text-lg sm:text-xl tracking-wider text-slime truncate">DIRTY BLOCKS LAB</span>
+          <span id="drawerSeedTag" class="font-pixel text-[8px] text-slate-400 bg-slate-900/90 px-2 py-0.5 rounded shrink-0">#2026042</span>
+        </div>
+
+        <!-- Emote Quick Selector & Prominent Accessible Close Button -->
+        <div class="flex items-center gap-1.5 shrink-0">
+          <select id="drawerEmoteSelect" aria-label="Select Emote" class="bg-slate-900 border border-slime/50 text-slime font-pixel text-[8px] rounded-lg px-2 py-2 min-h-[44px] outline-none">
+            <option value="idle">Emote: Idle</option>
+            <option value="sprint">Emote: Sprint</option>
+            <option value="wave">Emote: Wave</option>
+            <option value="dance">Emote: Voxel Dance</option>
+            <option value="twitch">Emote: Zombie Twitch</option>
+          </select>
+          <button id="closeDrawerBtn" type="button" aria-label="Close Drawer" class="relative z-50 bg-red-950/90 hover:bg-red-800 active:scale-95 text-yellow-200 hover:text-white border-2 border-cyberYellow rounded-xl px-3 py-2 min-w-[44px] min-h-[44px] font-pixel text-[10px] flex items-center justify-center gap-1 shadow-lg">
+            <span>✕</span>
+            <span class="hidden sm:inline">Close</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- 4 Main Studio Tabs -->
+      <div class="grid grid-cols-4 gap-1 px-3 pt-2 shrink-0">
+        <button data-tab="mutate" class="studio-tab-btn bg-slime text-black font-pixel text-[8px] sm:text-[9px] py-2 rounded-xl font-bold transition">
+          Mutate
+        </button>
+        <button data-tab="faceshirt" class="studio-tab-btn bg-slate-900/90 text-slate-300 hover:text-white font-pixel text-[8px] sm:text-[9px] py-2 rounded-xl transition">
+          Face/Shirt
+        </button>
+        <button data-tab="colors" class="studio-tab-btn bg-slate-900/90 text-slate-300 hover:text-white font-pixel text-[8px] sm:text-[9px] py-2 rounded-xl transition">
+          Colors
+        </button>
+        <button data-tab="cardio" class="studio-tab-btn bg-slate-900/90 text-slate-300 hover:text-white font-pixel text-[8px] sm:text-[9px] py-2 rounded-xl transition">
+          Card/IO
+        </button>
+      </div>
+
+      <!-- Scrollable Tab Content Area -->
+      <div class="flex-1 overflow-y-auto drawer-scroll px-4 py-3 space-y-3">
+
+        <!-- TAB 1: MUTATE -->
+        <div id="tab-mutate" class="studio-tab-panel space-y-3">
+          <!-- DNA Seed Input + Load + Randomize -->
+          <div class="flex flex-wrap items-center gap-1.5">
+            <input id="seedInput" type="number" placeholder="DNA Seed..." class="flex-1 min-w-[110px] bg-slate-950 border border-slime/50 rounded-xl px-3 py-1.5 text-xs font-mono text-slime outline-none focus:border-cyberYellow" />
+            <button id="loadSeedBtn" class="bg-slate-800 hover:bg-slate-700 border border-slime/40 text-slime font-pixel text-[8px] px-3 py-2 rounded-xl">
+              Load
+            </button>
+            <button id="drawerRandomizeBtn" class="bg-gradient-to-r from-slime to-emerald-500 text-black font-pixel text-[8px] px-3 py-2 rounded-xl font-bold">
+              ☣️ Mutate 1M+
+            </button>
+          </div>
+
+          <!-- Atmospheric VFX Toggles -->
+          <div class="flex items-center gap-2">
+            <button id="toggleFliesBtn" class="flex-1 bg-slate-900 border border-slime/50 text-slime rounded-xl py-1.5 px-2.5 text-xs font-semibold flex items-center justify-between">
+              <span>🪰 Orbit Flies (6)</span>
+              <span id="fliesStateBadge" class="font-pixel text-[8px]">ON</span>
+            </button>
+            <button id="toggleFumesBtn" class="flex-1 bg-slate-900 border border-slime/50 text-slime rounded-xl py-1.5 px-2.5 text-xs font-semibold flex items-center justify-between">
+              <span>💨 Stink Fumes</span>
+              <span id="fumesStateBadge" class="font-pixel text-[8px]">ON</span>
+            </button>
+          </div>
+
+          <!-- 9 Voxel Head Mutations Grid -->
+          <div>
+            <div class="font-pixel text-[8px] text-cyberYellow uppercase mb-1.5">Voxel Head Mutation (9)</div>
+            <div id="headMutationGrid" class="grid grid-cols-3 gap-1.5"></div>
+          </div>
+
+          <!-- 6 Body / Limb Horrors Grid -->
+          <div>
+            <div class="font-pixel text-[8px] text-cyberYellow uppercase mb-1.5">Body / Limb Horrors (6)</div>
+            <div id="bodyHorrorGrid" class="grid grid-cols-2 sm:grid-cols-3 gap-1.5"></div>
+          </div>
+        </div>
+
+        <!-- TAB 2: FACE / SHIRT -->
+        <div id="tab-faceshirt" class="studio-tab-panel hidden space-y-2.5">
+          <div class="flex gap-1.5">
+            <button id="subTabFaceBtn" class="flex-1 bg-cyberYellow text-black font-pixel text-[8px] py-1.5 rounded-lg font-bold">
+              12 Voxel Faces
+            </button>
+            <button id="subTabShirtBtn" class="flex-1 bg-slate-900 text-slate-300 font-pixel text-[8px] py-1.5 rounded-lg">
+              12 Filthy Shirts
+            </button>
+          </div>
+
+          <div id="faceGrid" class="grid grid-cols-3 sm:grid-cols-4 gap-1.5"></div>
+          <div id="shirtGrid" class="hidden grid-cols-3 sm:grid-cols-4 gap-1.5"></div>
+        </div>
+
+        <!-- TAB 3: COLORS -->
+        <div id="tab-colors" class="studio-tab-panel hidden space-y-3">
+          <div>
+            <div class="flex justify-between text-[11px] font-semibold mb-1">
+              <span class="text-slate-300">Mutant Skin Tone</span>
+              <span id="skinColorName" class="font-pixel text-[8px] text-slime"></span>
+            </div>
+            <div id="skinSwatches" class="flex flex-wrap gap-2"></div>
+          </div>
+
+          <div>
+            <div class="flex justify-between text-[11px] font-semibold mb-1">
+              <span class="text-slate-300">Toxic Slime / Ooze</span>
+              <span id="slimeColorName" class="font-pixel text-[8px] text-slime"></span>
+            </div>
+            <div id="slimeSwatches" class="flex flex-wrap gap-2"></div>
+          </div>
+
+          <div>
+            <div class="flex justify-between text-[11px] font-semibold mb-1">
+              <span class="text-slate-300">Grimy Shirt Base</span>
+              <span id="shirtColorName" class="font-pixel text-[8px] text-slime"></span>
+            </div>
+            <div id="shirtSwatches" class="flex flex-wrap gap-2"></div>
+          </div>
+
+          <div>
+            <div class="flex justify-between text-[11px] font-semibold mb-1">
+              <span class="text-slate-300">Tattered Pants / Boots</span>
+              <span id="pantsColorName" class="font-pixel text-[8px] text-slime"></span>
+            </div>
+            <div id="pantsSwatches" class="flex flex-wrap gap-2"></div>
+          </div>
+        </div>
+
+        <!-- TAB 4: CARD / IO -->
+        <div id="tab-cardio" class="studio-tab-panel hidden space-y-3">
+          <!-- Character Name Editor -->
+          <div class="space-y-1.5">
+            <div class="flex items-center justify-between">
+              <label for="charNameInput" class="font-pixel text-[8px] text-cyberYellow">Mutant Card Name</label>
+              <label class="flex items-center gap-1.5 text-[11px] text-slate-300 cursor-pointer">
+                <input id="keepDefaultNameChk" type="checkbox" class="accent-slime rounded" />
+                <span>Keep Name on Mutate</span>
+              </label>
+            </div>
+            <div class="flex gap-1.5">
+              <input id="charNameInput" type="text" maxlength="24" value="CREEPER CARL" class="flex-1 bg-slate-950 border border-cyberYellow/60 rounded-xl px-3 py-1.5 font-comic text-lg tracking-wider text-yellow-300 uppercase outline-none" />
+              <button id="rerollNameBtn" class="bg-slate-800 hover:bg-slate-700 border border-cyberYellow/50 text-cyberYellow font-pixel text-[8px] px-3 py-2 rounded-xl">
+                🎲 Reroll
+              </button>
+            </div>
+          </div>
+
+          <!-- Collector Card Frame Toggle -->
+          <button id="drawerCardToggleBtn" class="w-full bg-slate-900 hover:bg-slate-800 border border-cyberYellow/50 rounded-xl py-2 px-3 flex items-center justify-between text-xs font-semibold">
+            <span>🃏 2026 Die-Cut Collector Card Border</span>
+            <span id="drawerCardState" class="font-pixel text-[8px] text-cyberYellow">OFF</span>
+          </button>
+
+          <!-- SVG & JSON Export / Import Actions -->
+          <div class="grid grid-cols-2 sm:grid-cols-3 gap-2">
+            <button id="exportSvgBtn" class="bg-gradient-to-r from-slime to-emerald-500 text-black font-pixel text-[8px] py-2.5 px-2 rounded-xl font-bold shadow">
+              💾 Save Vector .SVG
+            </button>
+            <button id="importFileBtn" class="bg-slate-800 hover:bg-slate-700 border border-slime/50 text-slime font-pixel text-[8px] py-2.5 px-2 rounded-xl">
+              📂 Import .SVG/.JSON
+            </button>
+            <button id="exportJsonBtn" class="bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-200 font-pixel text-[8px] py-2.5 px-2 rounded-xl">
+              📦 Export .JSON
+            </button>
+            <button id="downloadLinkedJsonBtn" class="bg-slate-900 hover:bg-slate-800 border border-slime/40 text-slime font-pixel text-[8px] py-2 px-2 rounded-xl">
+              🔗 Linked .JSON
+            </button>
+            <button id="copyJsonBtn" class="col-span-2 sm:col-span-1 bg-slate-900 hover:bg-slate-800 border border-slate-700 text-cyberYellow font-pixel text-[8px] py-2 px-2 rounded-xl">
+              📋 Copy Metadata
+            </button>
+          </div>
+
+          <!-- Hidden File Input for SVG/JSON -->
+          <input id="hiddenFileInput" type="file" accept=".svg,.json,image/svg+xml,application/json" class="hidden" />
+
+          <!-- Imported External SVG Preview Box (Shown when external SVG is loaded) -->
+          <div id="externalSvgPreviewBox" class="hidden bg-slate-950/90 border border-slime/40 rounded-xl p-2.5 flex items-center gap-3">
+            <img id="externalSvgThumb" alt="Imported SVG Preview" class="w-14 h-14 object-contain bg-slate-900 rounded-lg border border-slate-700 p-1" />
+            <div class="min-w-0 flex-1">
+              <div class="font-pixel text-[8px] text-slime">EXTERNAL SVG PALETTE MAPPED</div>
+              <div id="externalSvgTitle" class="text-xs font-semibold text-white truncate mt-0.5">Custom Vector</div>
+              <div id="externalSvgSwatches" class="flex gap-1 mt-1"></div>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- Full-Screen Drag & Drop Overlay -->
+    <div id="dropZoneOverlay" class="hidden fixed inset-0 z-50 bg-void/90 backdrop-blur-md border-4 border-dashed border-slime m-3 rounded-3xl flex flex-col items-center justify-center text-center p-6 pointer-events-none">
+      <div class="text-5xl mb-3">☣️</div>
+      <div class="font-comic text-4xl text-slime tracking-wider">DROP .SVG OR .JSON MUTANT FILE</div>
+      <p class="font-pixel text-[10px] text-cyberYellow mt-2">Restores Dirty Blocks DNA or Extracts Custom SVG Palette</p>
+    </div>
+
+    <!-- Non-Blocking Toast Notification -->
+    <div id="toastBanner" class="fixed top-16 left-1/2 -translate-x-1/2 z-50 pointer-events-none opacity-0 transition-opacity duration-200">
+      <div id="toastText" class="hud-glass-gold px-4 py-2 rounded-full font-pixel text-[9px] text-slime shadow-xl whitespace-nowrap">
+        MUTATION COMPLETE!
+      </div>
+    </div>
+
+  </div>
+
+  <script>
+    (() => {
+      'use strict';
+
+      /* ============================================================================
+         1. DETERMINISTIC PRNG (MULBERRY32) & CATALOG DEFINITIONS
+         ============================================================================ */
+      function mulberry32(seed) {
+        let a = seed >>> 0;
+        return function () {
+          a |= 0;
+          a = (a + 0x6D2B79F5) | 0;
+          let t = Math.imul(a ^ (a >>> 15), 1 | a);
+          t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+          return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+        };
+      }
+
+      const SKIN_PALETTE = [
+        { id: 'zombie_green', name: 'Zombie Moss', hex: '#6aa84f', shade: '#487833' },
+        { id: 'rotten_olive', name: 'Rotten Olive', hex: '#8b9a46', shade: '#5e692c' },
+        { id: 'bruised_violet', name: 'Bruised Violet', hex: '#8e7cc3', shade: '#5f4f8f' },
+        { id: 'corpse_blue', name: 'Corpse Teal', hex: '#5da9a6', shade: '#3c7573' },
+        { id: 'jaundice_tan', name: 'Jaundice Tan', hex: '#d4b46a', shade: '#9e8140' },
+        { id: 'peach_blox', name: 'Classic Blox', hex: '#d99b72', shade: '#a66d49' },
+        { id: 'umber_clay', name: 'Umber Clay', hex: '#8d5524', shade: '#5c3413' },
+        { id: 'ash_ghoul', name: 'Ash Ghoul', hex: '#94a3b8', shade: '#64748b' },
+        { id: 'toxic_lime', name: 'Radioactive Skin', hex: '#84cc16', shade: '#4d7c0f' },
+        { id: 'crimson_rash', name: 'Crimson Rash', hex: '#c25959', shade: '#8a3737' },
+      ];
+
+      const SLIME_PALETTE = [
+        { id: 'radioactive_lime', name: 'Toxic Lime', hex: '#6dff4f', dark: '#22c55e' },
+        { id: 'acid_yellow', name: 'Acid Bile', hex: '#facc15', dark: '#ca8a04' },
+        { id: 'nether_purple', name: 'Nether Ooze', hex: '#c084fc', dark: '#7e22ce' },
+        { id: 'ectoplasm_cyan', name: 'Ectoplasm', hex: '#22d3ee', dark: '#0891b2' },
+        { id: 'blood_sludge', name: 'Blood Sludge', hex: '#f43f5e', dark: '#be123c' },
+        { id: 'booger_green', name: 'Booger Snot', hex: '#a3e635', dark: '#4d7c0f' },
+        { id: 'tar_black', name: 'Void Tar', hex: '#38bdf8', dark: '#0369a1' },
+        { id: 'mutagen_pink', name: 'Mutagen Pink', hex: '#f472b6', dark: '#db2777' },
+      ];
+
+      const SHIRT_PALETTE = [
+        { id: 'grime_charcoal', name: 'Grime Charcoal', hex: '#27272a', shade: '#18181b' },
+        { id: 'cyan_steve', name: 'Faded Cyan', hex: '#0ea5e9', shade: '#0369a1' },
+        { id: 'mold_white', name: 'Stained White', hex: '#cbd5e1', shade: '#94a3b8' },
+        { id: 'hazard_yellow', name: 'Hazard Gold', hex: '#eab308', shade: '#a16207' },
+        { id: 'rust_orange', name: 'Rust Orange', hex: '#ea580c', shade: '#9a3412' },
+        { id: 'sludge_olive', name: 'Sludge Olive', hex: '#4d7c0f', shade: '#365314' },
+        { id: 'bruise_maroon', name: 'Dried Maroon', hex: '#881337', shade: '#4c0519' },
+        { id: 'cyber_indigo', name: 'Cyber Indigo', hex: '#4338ca', shade: '#312e81' },
+        { id: 'sewer_brown', name: 'Sewer Brown', hex: '#713f12', shade: '#422006' },
+        { id: 'toxic_mint', name: 'Toxic Mint', hex: '#10b981', shade: '#065f46' },
+      ];
+
+      const PANTS_PALETTE = [
+        { id: 'denim_rot', name: 'Rotted Denim', hex: '#1e3a8a', shade: '#172554' },
+        { id: 'cargo_mud', name: 'Mud Cargo', hex: '#57534e', shade: '#292524' },
+        { id: 'hazard_pants', name: 'Hazmat Yellow', hex: '#ca8a04', shade: '#854d0e' },
+        { id: 'void_slacks', name: 'Void Black', hex: '#18181b', shade: '#09090b' },
+        { id: 'swamp_greens', name: 'Swamp Moss', hex: '#14532d', shade: '#052e16' },
+        { id: 'purple_jorts', name: 'Nether Jorts', hex: '#581c87', shade: '#3b0764' },
+        { id: 'rust_trousers', name: 'Rust Workwear', hex: '#7c2d12', shade: '#431407' },
+        { id: 'ashen_gray', name: 'Ashen Gray', hex: '#475569', shade: '#1e293b' },
+      ];
+
+      const FACES = [
+        { id: 'snot_drip', name: 'Snot Drip', rot: 6 },
+        { id: 'slime_barf', name: 'Slime Barf', rot: 9 },
+        { id: 'bug_eyed', name: 'Bug-Eyed', rot: 5 },
+        { id: 'zit_creeper', name: 'Zit Creeper', rot: 7 },
+        { id: 'zombie_stitch', name: 'Zombie Stitch', rot: 6 },
+        { id: 'melting_pixels', name: 'Melting Pixels', rot: 10 },
+        { id: 'dangling_eyeball', name: 'Dangling Eye', rot: 11 },
+        { id: 'x_eyes_dead', name: 'X-Eyes Dead', rot: 5 },
+        { id: 'toothless_grin', name: 'Toothless Grin', rot: 6 },
+        { id: 'cyber_visor', name: 'Cyber Visor', rot: 8 },
+        { id: 'booger_snort', name: 'Booger Snort', rot: 8 },
+        { id: 'acid_drool', name: 'Acid Drool', rot: 9 },
+      ];
+
+      const SHIRTS = [
+        { id: 'i_heart_rot', name: 'I ♥ ROT', rot: 6 },
+        { id: 'biohazard_pixel', name: 'Biohazard', rot: 8 },
+        { id: 'exposed_ribs', name: 'Exposed Ribs', rot: 10 },
+        { id: 'sloppy_burger', name: 'Sloppy Burger', rot: 5 },
+        { id: 'rotten_tee', name: 'ROTTEN Tee', rot: 6 },
+        { id: 'mega_bandaid', name: 'Mega Band-Aid', rot: 5 },
+        { id: 'moldy_cheese', name: 'Moldy Cheese', rot: 7 },
+        { id: 'silverfish_nest', name: 'Silverfish Nest', rot: 9 },
+        { id: 'ooze_barrel', name: 'Ooze Barrel', rot: 8 },
+        { id: 'worm_infested', name: 'Worm Infested', rot: 9 },
+        { id: 'slime_splatter', name: 'Slime Splatter', rot: 7 },
+        { id: 'hazmat_suit', name: 'Hazmat Suit', rot: 8 },
+      ];
+
+      const HEAD_MUTATIONS = [
+        { id: 'bald_scalp', name: 'Bald Scalp', rot: 2 },
+        { id: 'exposed_brain', name: 'Exposed Brain', rot: 14 },
+        { id: 'melting_slime', name: 'Melting Slime', rot: 11 },
+        { id: 'toilet_plunger', name: 'Toilet Plunger', rot: 12 },
+        { id: 'cracked_skull', name: 'Cracked Skull', rot: 10 },
+        { id: 'trash_lid', name: 'Trash Can Lid', rot: 9 },
+        { id: 'spring_eyeballs', name: 'Spring Eyes', rot: 13 },
+        { id: 'cyber_mohawk', name: 'Cyber Mohawk', rot: 12 },
+        { id: 'garbage_bag', name: 'Garbage Bag', rot: 10 },
+      ];
+
+      const BODY_HORRORS = [
+        { id: 'standard_blox', name: 'Standard Blox', rot: 2 },
+        { id: 'tentacle_arm', name: 'Tentacle Arm', rot: 14 },
+        { id: 'hollow_ribcage', name: 'Hollow Ribcage', rot: 13 },
+        { id: 'neck_bolts', name: 'Neck Bolts', rot: 9 },
+        { id: 'trash_torso', name: 'Trash Bin Torso', rot: 12 },
+        { id: 'dripping_slime', name: 'Dripping Pixels', rot: 11 },
+      ];
+
+      const GROSS_NAMES = [
+        'CREEPER CARL', 'SLIME STEVE', 'ROTTY RICK', 'PIXEL PUKER',
+        'BOOGER BOB', 'MOLDY MIKE', 'TOXIC TIMMY', 'BARF BARRY',
+        'ZIT ZACH', 'OOZE OLLIE', 'GRIME GREG', 'STINKY STAN',
+        'MAGgot MATT', 'SEWER SAM', 'ACID ALEX', 'CRUDDY CHAD',
+        'FUNGUS FRED', 'PUTRID PETE', 'SLUDGE SID', 'WORM WALLY',
+        'MUTANT MAX', 'DECAY DAN', 'SNOTTY SCOTT', 'VOMIT VINCE'
+      ];
+
+      const EMOTES = ['idle', 'sprint', 'wave', 'dance', 'twitch'];
+      const EMOTE_LABELS = {
+        idle: 'Idle',
+        sprint: 'Sprint',
+        wave: 'Wave',
+        dance: 'Voxel Dance',
+        twitch: 'Zombie Twitch'
+      };
+
+      /* ============================================================================
+         2. APPLICATION STATE & RARITY ENGINE
+         ============================================================================ */
+      const state = {
+        seed: 2026042,
+        name: 'CREEPER CARL',
+        keepDefaultName: false,
+        skinIdx: 0,
+        slimeIdx: 0,
+        shirtIdx: 0,
+        pantsIdx: 0,
+        faceIdx: 0,
+        shirtDesignIdx: 0,
+        headMutationIdx: 1,
+        bodyHorrorIdx: 1,
+        fliesEnabled: true,
+        fumesEnabled: true,
+        cardFrameEnabled: false,
+        emote: 'idle',
+        audioEnabled: true,
+        touchPadMode: 'auto', // 'auto' | 'on' | 'off'
+        drawerOpen: false,
+        customPaletteHex: null,
+      };
+
+      function computeRarity() {
+        const faceRot = FACES[state.faceIdx].rot;
+        const shirtRot = SHIRTS[state.shirtDesignIdx].rot;
+        const headRot = HEAD_MUTATIONS[state.headMutationIdx].rot;
+        const bodyRot = BODY_HORRORS[state.bodyHorrorIdx].rot;
+        const rng = mulberry32(state.seed);
+        const seedBonus = Math.floor(rng() * 32);
+        const totalScore = Math.min(100, 28 + faceRot + shirtRot + headRot + bodyRot + seedBonus);
+
+        let tier = {
+          id: 'DIRT BLOCK',
+          color: '#94a3b8',
+          bg: 'rgba(148, 163, 184, 0.16)',
+          legendary: false,
+          score: totalScore
+        };
+
+        if (totalScore >= 88) {
+          tier = { id: 'CYBER OVERLORD', color: '#facc15', bg: 'rgba(250, 204, 21, 0.2)', legendary: true, score: totalScore };
+        } else if (totalScore >= 76) {
+          tier = { id: 'NETHER ROT', color: '#a855f7', bg: 'rgba(168, 85, 247, 0.2)', legendary: false, score: totalScore };
+        } else if (totalScore >= 62) {
+          tier = { id: 'SLIME CHUNK', color: '#6dff4f', bg: 'rgba(109, 255, 79, 0.18)', legendary: false, score: totalScore };
+        } else if (totalScore >= 48) {
+          tier = { id: 'MOSSY COBBLESTONE', color: '#10b981', bg: 'rgba(16, 185, 129, 0.18)', legendary: false, score: totalScore };
+        }
+
+        const cardNum = `#${String((state.seed % 899) + 100).padStart(3, '0')}${['a', 'b', 'x'][state.seed % 3]}`;
+        return { ...tier, cardNum };
+      }
+
+      /* ============================================================================
+         3. WEB AUDIO API 8-BIT CHIPTUNE SYNTHESIZER (ZERO EXTERNAL FILES)
+         ============================================================================ */
+      const SoundFX = (() => {
+        let ctx = null;
+
+        function ensureCtx() {
+          if (!state.audioEnabled) return null;
+          if (!ctx) {
+            const AudioCtx = window.AudioContext || window.webkitAudioContext;
+            if (AudioCtx) ctx = new AudioCtx();
+          }
+          if (ctx && ctx.state === 'suspended') {
+            ctx.resume().catch(() => {});
+          }
+          return ctx;
+        }
+
+        function playTone(type, startFreq, endFreq, duration, volume = 0.14, delay = 0) {
+          const ac = ensureCtx();
+          if (!ac) return;
+          const now = ac.currentTime + delay;
+          const osc = ac.createOscillator();
+          const gain = ac.createGain();
+          osc.type = type;
+          osc.frequency.setValueAtTime(startFreq, now);
+          osc.frequency.exponentialRampToValueAtTime(Math.max(20, endFreq), now + duration);
+
+          gain.gain.setValueAtTime(volume, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+
+          osc.connect(gain);
+          gain.connect(ac.destination);
+          osc.start(now);
+          osc.stop(now + duration + 0.02);
+        }
+
+        return {
+          jumpBoing() {
+            playTone('square', 140, 580, 0.22, 0.14, 0);
+            playTone('triangle', 220, 740, 0.25, 0.12, 0.04);
+          },
+          mutateSquelch() {
+            playTone('sawtooth', 320, 95, 0.14, 0.15, 0);
+            playTone('square', 110, 440, 0.16, 0.13, 0.09);
+            playTone('square', 280, 680, 0.18, 0.12, 0.18);
+          },
+          uiClick() {
+            playTone('square', 520, 660, 0.055, 0.08, 0);
+          },
+          cardFlip() {
+            playTone('triangle', 340, 540, 0.12, 0.11, 0);
+          }
+        };
+      })();
+
+      /* ============================================================================
+         4. BABYLON.JS 3D SCENE, PODIUM & ARTICULATED VOXEL RIG
+         ============================================================================ */
+      const canvas = document.getElementById('renderCanvas');
+      const engine = new BABYLON.Engine(canvas, true, { preserveDrawingBuffer: true, stencil: true });
+      const scene = new BABYLON.Scene(engine);
+      scene.clearColor = new BABYLON.Color4(0, 0, 0, 0);
+
+      // Front-Facing Coordinate Alignment: Character faces -Z toward camera at (0, 2.2, -7.2)
+      const camera = new BABYLON.ArcRotateCamera(
+        'MainCam',
+        -Math.PI / 2,
+        1.48,
+        7.35,
+        new BABYLON.Vector3(0, 2.0, 0),
+        scene
+      );
+      camera.setPosition(new BABYLON.Vector3(0, 2.2, -7.2));
+      camera.setTarget(new BABYLON.Vector3(0, 2.0, 0));
+      camera.attachControl(canvas, true);
+      camera.lowerRadiusLimit = 3.2;
+      camera.upperRadiusLimit = 13.5;
+      camera.lowerBetaLimit = 0.25;
+      camera.upperBetaLimit = Math.PI / 2 - 0.04;
+      camera.wheelPrecision = 40;
+      camera.panningSensibility = 0;
+
+      // Studio 3-Point Radioactive Lighting
+      const hemiLight = new BABYLON.HemisphericLight('HemiLight', new BABYLON.Vector3(0, 1, 0), scene);
+      hemiLight.intensity = 0.85;
+      hemiLight.groundColor = new BABYLON.Color3(0.08, 0.15, 0.1);
+
+      const keyLight = new BABYLON.DirectionalLight('KeyLight', new BABYLON.Vector3(0.45, -0.85, 0.65), scene);
+      keyLight.position = new BABYLON.Vector3(-4, 9, -6);
+      keyLight.intensity = 1.25;
+
+      const rimLight = new BABYLON.PointLight('ToxicRimLight', new BABYLON.Vector3(0, 0.6, 0), scene);
+      rimLight.diffuse = new BABYLON.Color3(0.43, 1.0, 0.31);
+      rimLight.intensity = 1.4;
+      rimLight.range = 8;
+
+      // Camera Presets
+      function setCameraPreset(preset) {
+        SoundFX.uiClick();
+        if (preset === 'front') {
+          camera.setTarget(new BABYLON.Vector3(0, 2.0, 0));
+          camera.setPosition(new BABYLON.Vector3(0, 2.2, -7.2));
+        } else if (preset === 'iso') {
+          camera.setTarget(new BABYLON.Vector3(0, 1.9, 0));
+          camera.setPosition(new BABYLON.Vector3(-4.8, 4.1, -5.4));
+        } else if (preset === 'mugshot') {
+          camera.setTarget(new BABYLON.Vector3(0, 3.05, 0));
+          camera.setPosition(new BABYLON.Vector3(0, 3.1, -3.5));
+        } else if (preset === 'floor') {
+          camera.setTarget(new BABYLON.Vector3(0, 1.2, 0));
+          camera.setPosition(new BABYLON.Vector3(2.8, 0.9, -6.5));
+        }
+      }
+
+      /* ============================================================================
+         5. TOXIC VOXEL BASEPLATE PODIUM (Diameter 5.5, Slime Ring, 16 Studs, 3 Puddles)
+         ============================================================================ */
+      const podiumGroup = new BABYLON.TransformNode('PodiumGroup', scene);
+
+      // Procedural Bedrock Pixel Texture
+      function createBedrockTexture() {
+        const tex = new BABYLON.DynamicTexture('BedrockTex', { width: 64, height: 64 }, scene, false, BABYLON.Texture.NEAREST_SAMPLINGMODE);
+        const ctx = tex.getContext();
+        const rng = mulberry32(8085);
+        const shades = ['#11151e', '#1a202c', '#0b0e14', '#242c3d', '#161b26'];
+        for (let y = 0; y < 16; y++) {
+          for (let x = 0; x < 16; x++) {
+            ctx.fillStyle = shades[Math.floor(rng() * shades.length)];
+            ctx.fillRect(x * 4, y * 4, 4, 4);
+          }
+        }
+        tex.update(false);
+        return tex;
+      }
+
+      const bedrockMat = new BABYLON.StandardMaterial('BedrockMat', scene);
+      bedrockMat.diffuseTexture = createBedrockTexture();
+      bedrockMat.specularColor = new BABYLON.Color3(0.12, 0.16, 0.14);
+
+      const obsidianMat = new BABYLON.StandardMaterial('ObsidianMat', scene);
+      obsidianMat.diffuseColor = new BABYLON.Color3(0.08, 0.07, 0.13);
+      obsidianMat.emissiveColor = new BABYLON.Color3(0.04, 0.02, 0.08);
+
+      const slimeRingMat = new BABYLON.StandardMaterial('SlimeRingMat', scene);
+      slimeRingMat.diffuseColor = new BABYLON.Color3(0.43, 1.0, 0.31);
+      slimeRingMat.emissiveColor = new BABYLON.Color3(0.24, 0.78, 0.16);
+      slimeRingMat.alpha = 0.92;
+
+      // Stepped Octagonal / Square Podium (Diameter 5.5)
+      const baseLower = BABYLON.MeshBuilder.CreateCylinder('PodiumLower', {
+        diameter: 5.5,
+        height: 0.28,
+        tessellation: 8
+      }, scene);
+      baseLower.position.y = -0.14;
+      baseLower.material = obsidianMat;
+      baseLower.parent = podiumGroup;
+
+      const baseDeck = BABYLON.MeshBuilder.CreateBox('PodiumDeck', {
+        width: 4.9,
+        height: 0.18,
+        depth: 4.9
+      }, scene);
+      baseDeck.position.y = 0.06;
+      baseDeck.material = bedrockMat;
+      baseDeck.parent = podiumGroup;
+
+      // Glowing Toxic Slime-Block Border Ring (#6dff4f)
+      const borderConfigs = [
+        { w: 5.15, h: 0.22, d: 0.22, x: 0, z: -2.48 },
+        { w: 5.15, h: 0.22, d: 0.22, x: 0, z: 2.48 },
+        { w: 0.22, h: 0.22, d: 4.74, x: -2.48, z: 0 },
+        { w: 0.22, h: 0.22, d: 4.74, x: 2.48, z: 0 },
+      ];
+      borderConfigs.forEach((b, idx) => {
+        const bar = BABYLON.MeshBuilder.CreateBox(`SlimeBorder_${idx}`, { width: b.w, height: b.h, depth: b.d }, scene);
+        bar.position.set(b.x, 0.11, b.z);
+        bar.material = slimeRingMat;
+        bar.parent = podiumGroup;
+      });
+
+      // 16 Corner Pixel Studs (4 at each corner)
+      const cornerOffsets = [
+        [-2.2, -2.2], [-1.85, -2.2], [-2.2, -1.85], [-1.85, -1.85],
+        [2.2, -2.2], [1.85, -2.2], [2.2, -1.85], [1.85, -1.85],
+        [-2.2, 2.2], [-1.85, 2.2], [-2.2, 1.85], [-1.85, 1.85],
+        [2.2, 2.2], [1.85, 2.2], [2.2, 1.85], [1.85, 1.85],
+      ];
+      cornerOffsets.forEach(([sx, sz], i) => {
+        const stud = BABYLON.MeshBuilder.CreateBox(`CornerStud_${i}`, { width: 0.22, height: 0.1, depth: 0.22 }, scene);
+        stud.position.set(sx, 0.2, sz);
+        stud.material = slimeRingMat;
+        stud.parent = podiumGroup;
+      });
+
+      // 3 Glossy Emissive Toxic Ooze Puddles on the Deck
+      const puddleSpecs = [
+        { x: -1.25, z: -1.15, w: 0.95, d: 0.72 },
+        { x: 1.35, z: -0.85, w: 1.1, d: 0.85 },
+        { x: -0.55, z: 1.45, w: 1.25, d: 0.78 },
+      ];
+      const oozePuddles = puddleSpecs.map((p, idx) => {
+        const puddle = BABYLON.MeshBuilder.CreateBox(`OozePuddle_${idx}`, { width: p.w, height: 0.04, depth: p.d }, scene);
+        puddle.position.set(p.x, 0.16, p.z);
+        puddle.material = slimeRingMat;
+        puddle.parent = podiumGroup;
+        return puddle;
+      });
+
+      /* ============================================================================
+         6. PROCEDURAL PIXEL-ART DYNAMIC TEXTURES (NEAREST_SAMPLINGMODE)
+         ============================================================================ */
+      function makeNearestTex(name, size) {
+        const tex = new BABYLON.DynamicTexture(name, { width: size, height: size }, scene, false, BABYLON.Texture.NEAREST_SAMPLINGMODE);
+        tex.hasAlpha = true;
+        const ctx = tex.getContext();
+        ctx.imageSmoothingEnabled = false;
+        return tex;
+      }
+
+      const headFrontTex = makeNearestTex('HeadFrontTex', 64);
+      const headSideTex = makeNearestTex('HeadSideTex', 64);
+      const headHatTex = makeNearestTex('HeadHatTex', 64);
+      const torsoFrontTex = makeNearestTex('TorsoFrontTex', 64);
+      const torsoBackTex = makeNearestTex('TorsoBackTex', 64);
+      const limbTex = makeNearestTex('LimbTex', 64);
+      const legTex = makeNearestTex('LegTex', 64);
+
+      function px(ctx, x, y, w, h, color, scale = 8) {
+        ctx.fillStyle = color;
+        ctx.fillRect(x * scale, y * scale, w * scale, h * scale);
+      }
+
+      function drawHeadVoxelGrid(ctx, gx, gy, gw, gh, color) {
+        const s = 8;
+        ctx.fillStyle = color;
+        ctx.fillRect(gx * s, gy * s, gw * s, gh * s);
+      }
+
+      function uploadHeadTexture(tex, drawGridFn) {
+        const ctx = tex.getContext();
+        const scratch = document.createElement('canvas');
+        scratch.width = 64;
+        scratch.height = 64;
+        const sctx = scratch.getContext('2d');
+        sctx.imageSmoothingEnabled = false;
+        sctx.clearRect(0, 0, 64, 64);
+
+        drawGridFn((gx, gy, gw, gh, color) => drawHeadVoxelGrid(sctx, gx, gy, gw, gh, color));
+
+        ctx.save();
+        ctx.clearRect(0, 0, 64, 64);
+        ctx.imageSmoothingEnabled = false;
+        ctx.translate(0, 64);
+        ctx.scale(1, -1);
+        ctx.drawImage(scratch, 0, 0);
+        ctx.restore();
+        tex.update(false);
+      }
+
+      function renderCharacterTextures() {
+        const skin = SKIN_PALETTE[state.skinIdx];
+        const slime = SLIME_PALETTE[state.slimeIdx];
+        const shirt = SHIRT_PALETTE[state.shirtIdx];
+        const pants = PANTS_PALETTE[state.pantsIdx];
+        const faceId = FACES[state.faceIdx].id;
+        const shirtId = SHIRTS[state.shirtDesignIdx].id;
+
+        slimeRingMat.diffuseColor = BABYLON.Color3.FromHexString(slime.hex);
+        slimeRingMat.emissiveColor = BABYLON.Color3.FromHexString(slime.dark);
+        rimLight.diffuse = BABYLON.Color3.FromHexString(slime.hex);
+
+        uploadHeadTexture(headSideTex, (vpx) => {
+          vpx(0, 0, 8, 8, skin.hex);
+          vpx(1, 1, 2, 1, skin.shade);
+          vpx(5, 2, 2, 2, skin.shade);
+          vpx(2, 6, 3, 1, skin.shade);
+          vpx(6, 0, 2, 2, slime.hex);
+        });
+
+        uploadHeadTexture(headFrontTex, (vpx) => {
+          vpx(0, 0, 8, 8, skin.hex);
+          vpx(0, 0, 8, 1, skin.shade);
+          vpx(0, 7, 8, 1, skin.shade);
+          vpx(0, 1, 1, 6, skin.shade);
+          vpx(7, 1, 1, 6, skin.shade);
+
+          const drawEyes = (lx, ly, rx, ry, pupil = '#090b10') => {
+            vpx(lx, Math.max(1, ly - 1), 2, 1, skin.shade);
+            vpx(rx, Math.max(1, ry - 1), 2, 1, skin.shade);
+            vpx(lx, ly, 2, 1, '#ffffff');
+            vpx(lx + 1, ly, 1, 1, pupil);
+            vpx(rx, ry, 2, 1, '#ffffff');
+            vpx(rx, ry, 1, 1, pupil);
+          };
+
+          switch (faceId) {
+            case 'snot_drip':
+              drawEyes(1, 3, 5, 3);
+              vpx(3, 4, 2, 1, skin.shade);
+              vpx(2, 6, 4, 1, '#2a1215');
+              vpx(4, 4, 1, 3, slime.hex);
+              vpx(4, 7, 1, 1, slime.dark);
+              break;
+            case 'slime_barf':
+              vpx(1, 2, 2, 2, '#ffffff');
+              vpx(2, 3, 1, 1, '#ef4444');
+              vpx(5, 2, 2, 2, '#ffffff');
+              vpx(5, 3, 1, 1, '#ef4444');
+              vpx(2, 5, 4, 2, slime.hex);
+              vpx(3, 6, 2, 2, slime.dark);
+              break;
+            case 'bug_eyed':
+              vpx(0, 2, 3, 2, '#ffffff');
+              vpx(2, 3, 1, 1, '#090b10');
+              vpx(5, 2, 3, 2, '#ffffff');
+              vpx(5, 3, 1, 1, '#090b10');
+              vpx(2, 6, 4, 1, '#090b10');
+              vpx(3, 6, 1, 1, '#facc15');
+              break;
+            case 'zit_creeper':
+              drawEyes(1, 3, 5, 3, '#16a34a');
+              vpx(1, 1, 2, 1, '#ef4444');
+              vpx(1, 1, 1, 1, '#fef08a');
+              vpx(6, 5, 1, 2, '#ef4444');
+              vpx(6, 6, 1, 1, slime.hex);
+              vpx(3, 5, 2, 2, '#090b10');
+              vpx(2, 6, 1, 2, '#090b10');
+              vpx(5, 6, 1, 2, '#090b10');
+              break;
+            case 'zombie_stitch':
+              drawEyes(1, 3, 5, 3, '#dc2626');
+              vpx(1, 1, 6, 1, '#3f1d2e');
+              vpx(2, 1, 1, 2, '#cbd5e1');
+              vpx(5, 1, 1, 2, '#cbd5e1');
+              vpx(2, 6, 4, 1, '#1e1b18');
+              vpx(3, 5, 1, 2, '#cbd5e1');
+              break;
+            case 'melting_pixels':
+              vpx(1, 2, 2, 2, '#ffffff');
+              vpx(2, 3, 1, 1, '#090b10');
+              vpx(5, 2, 2, 2, '#ffffff');
+              vpx(5, 3, 1, 1, '#090b10');
+              vpx(1, 4, 1, 3, slime.hex);
+              vpx(6, 4, 1, 3, slime.dark);
+              vpx(2, 6, 4, 1, '#1f1218');
+              break;
+            case 'dangling_eyeball':
+              vpx(1, 2, 2, 2, '#ffffff');
+              vpx(2, 3, 1, 1, '#090b10');
+              vpx(5, 2, 2, 2, '#7f1d1d');
+              vpx(6, 4, 1, 2, '#ef4444');
+              vpx(5, 6, 2, 2, '#ffffff');
+              vpx(6, 7, 1, 1, '#2563eb');
+              vpx(2, 6, 2, 1, '#090b10');
+              break;
+            case 'x_eyes_dead':
+              vpx(1, 2, 1, 1, '#ef4444'); vpx(2, 3, 1, 1, '#ef4444');
+              vpx(2, 2, 1, 1, '#090b10'); vpx(1, 3, 1, 1, '#090b10');
+              vpx(5, 2, 1, 1, '#ef4444'); vpx(6, 3, 1, 1, '#ef4444');
+              vpx(6, 2, 1, 1, '#090b10'); vpx(5, 3, 1, 1, '#090b10');
+              vpx(2, 5, 4, 2, '#18181b');
+              vpx(3, 6, 2, 1, '#f43f5e');
+              break;
+            case 'toothless_grin':
+              drawEyes(1, 3, 5, 3);
+              vpx(1, 5, 6, 2, '#290d14');
+              vpx(2, 5, 1, 1, '#fef08a');
+              vpx(5, 6, 1, 1, '#fef08a');
+              break;
+            case 'cyber_visor':
+              vpx(0, 2, 8, 2, '#090b10');
+              vpx(1, 3, 6, 1, '#ef4444');
+              vpx(2, 3, 4, 1, '#facc15');
+              vpx(2, 6, 4, 1, '#1e293b');
+              break;
+            case 'booger_snort':
+              drawEyes(1, 3, 5, 3);
+              vpx(3, 4, 2, 1, '#14532d');
+              vpx(2, 4, 1, 3, slime.hex);
+              vpx(2, 6, 1, 2, slime.dark);
+              vpx(4, 6, 2, 1, '#090b10');
+              break;
+            case 'acid_drool':
+              vpx(1, 2, 2, 2, slime.hex);
+              vpx(2, 3, 1, 1, '#090b10');
+              vpx(5, 2, 2, 2, slime.hex);
+              vpx(5, 3, 1, 1, '#090b10');
+              vpx(2, 5, 4, 1, '#090b10');
+              vpx(2, 6, 1, 2, slime.hex);
+              vpx(5, 6, 1, 2, slime.dark);
+              break;
+          }
+        });
+
+        uploadHeadTexture(headHatTex, (vpx) => {
+          vpx(0, 0, 8, 1, slime.hex);
+          vpx(0, 1, 1, 3, slime.hex);
+          vpx(7, 1, 1, 3, slime.hex);
+          vpx(0, 7, 1, 1, slime.dark);
+          vpx(7, 7, 1, 1, slime.dark);
+        });
+
+        {
+          const ctx = torsoFrontTex.getContext();
+          ctx.clearRect(0, 0, 64, 64);
+          const pxT = (x, y, w, h, col) => {
+            ctx.fillStyle = col;
+            ctx.fillRect(x * 8, Math.floor(y * (64 / 12)), w * 8, Math.ceil(h * (64 / 12)));
+          };
+
+          pxT(0, 0, 8, 12, shirt.hex);
+          pxT(0, 0, 8, 1, shirt.shade);
+          pxT(0, 11, 8, 1, shirt.shade);
+          pxT(3, 0, 2, 1, skin.hex);
+
+          switch (shirtId) {
+            case 'i_heart_rot':
+              pxT(1, 2, 1, 2, '#ffffff');
+              pxT(3, 2, 2, 2, '#ef4444');
+              pxT(6, 2, 1, 2, '#ffffff');
+              pxT(1, 5, 6, 3, slime.hex);
+              pxT(2, 6, 4, 1, '#090b10');
+              break;
+            case 'biohazard_pixel':
+              pxT(2, 3, 4, 5, '#facc15');
+              pxT(3, 4, 2, 3, '#090b10');
+              pxT(2, 3, 1, 1, '#090b10');
+              pxT(5, 3, 1, 1, '#090b10');
+              pxT(3, 7, 2, 1, '#090b10');
+              break;
+            case 'exposed_ribs':
+              pxT(1, 2, 6, 8, '#450a0a');
+              pxT(1, 3, 2, 1, '#f8fafc'); pxT(5, 3, 2, 1, '#f8fafc');
+              pxT(1, 5, 2, 1, '#f8fafc'); pxT(5, 5, 2, 1, '#f8fafc');
+              pxT(1, 7, 2, 1, '#f8fafc'); pxT(5, 7, 2, 1, '#f8fafc');
+              pxT(3, 4, 2, 3, slime.hex);
+              break;
+            case 'sloppy_burger':
+              pxT(2, 3, 4, 1, '#d97706');
+              pxT(1, 4, 6, 1, '#22c55e');
+              pxT(2, 5, 4, 1, '#78350f');
+              pxT(2, 6, 4, 1, '#facc15');
+              pxT(2, 7, 4, 1, '#d97706');
+              pxT(5, 7, 1, 3, slime.hex);
+              break;
+            case 'rotten_tee':
+              pxT(1, 3, 6, 4, '#090b10');
+              pxT(2, 4, 4, 2, '#ef4444');
+              pxT(1, 8, 2, 2, slime.hex);
+              pxT(5, 9, 2, 2, slime.dark);
+              break;
+            case 'mega_bandaid':
+              pxT(1, 3, 6, 4, '#f59e0b');
+              pxT(2, 4, 4, 2, '#fde68a');
+              pxT(3, 4, 2, 2, '#dc2626');
+              break;
+            case 'moldy_cheese':
+              pxT(1, 2, 6, 7, '#facc15');
+              pxT(2, 3, 1, 1, '#ca8a04');
+              pxT(5, 5, 1, 2, '#22c55e');
+              pxT(2, 7, 2, 1, '#15803d');
+              break;
+            case 'silverfish_nest':
+              pxT(2, 3, 4, 5, '#1e293b');
+              pxT(3, 4, 2, 1, '#94a3b8');
+              pxT(2, 6, 2, 1, '#cbd5e1');
+              pxT(4, 7, 2, 1, '#94a3b8');
+              break;
+            case 'ooze_barrel':
+              pxT(2, 2, 4, 8, '#16a34a');
+              pxT(2, 4, 4, 1, '#090b10');
+              pxT(2, 7, 4, 1, '#090b10');
+              pxT(3, 5, 2, 2, '#facc15');
+              break;
+            case 'worm_infested':
+              pxT(1, 3, 2, 1, '#f472b6');
+              pxT(2, 4, 2, 1, '#db2777');
+              pxT(4, 6, 3, 1, '#f472b6');
+              pxT(2, 8, 2, 2, '#f472b6');
+              break;
+            case 'slime_splatter':
+              pxT(1, 2, 5, 4, slime.hex);
+              pxT(2, 6, 4, 3, slime.dark);
+              pxT(5, 3, 2, 5, slime.hex);
+              break;
+            case 'hazmat_suit':
+              pxT(0, 1, 8, 10, '#facc15');
+              pxT(3, 1, 2, 10, '#090b10');
+              pxT(1, 3, 2, 2, '#ef4444');
+              break;
+          }
+          torsoFrontTex.update(false);
+        }
+
+        {
+          const ctx = torsoBackTex.getContext();
+          ctx.clearRect(0, 0, 64, 64);
+          px(ctx, 0, 0, 8, 8, shirt.hex);
+          px(ctx, 0, 0, 8, 1, shirt.shade);
+          px(ctx, 2, 2, 4, 3, slime.hex);
+          px(ctx, 3, 5, 2, 2, slime.dark);
+          torsoBackTex.update(false);
+        }
+
+        {
+          const ctx = limbTex.getContext();
+          ctx.clearRect(0, 0, 64, 64);
+          px(ctx, 0, 0, 8, 3, shirt.hex);
+          px(ctx, 0, 3, 8, 3, skin.hex);
+          px(ctx, 0, 6, 8, 2, slime.dark);
+          limbTex.update(false);
+        }
+        {
+          const ctx = legTex.getContext();
+          ctx.clearRect(0, 0, 64, 64);
+          px(ctx, 0, 0, 8, 6, pants.hex);
+          px(ctx, 2, 2, 3, 2, pants.shade);
+          px(ctx, 0, 6, 8, 2, '#18181b');
+          px(ctx, 1, 7, 6, 1, slime.hex);
+          legTex.update(false);
+        }
+      }
+
+      /* ============================================================================
+         7. HIERARCHICAL VOXEL RIG (CharRoot -> BodyPivot -> Head, Arms, Legs)
+         ============================================================================ */
+      const charRoot = new BABYLON.TransformNode('CharRoot', scene);
+      charRoot.position.set(0, 0.15, 0);
+
+      const bodyPivot = new BABYLON.TransformNode('BodyPivot', scene);
+      bodyPivot.parent = charRoot;
+      bodyPivot.position.y = 1.5;
+
+      const headFrontMat = new BABYLON.StandardMaterial('HeadFrontMat', scene);
+      headFrontMat.diffuseTexture = headFrontTex;
+      headFrontMat.specularColor = new BABYLON.Color3(0.1, 0.1, 0.1);
+
+      const headSideMat = new BABYLON.StandardMaterial('HeadSideMat', scene);
+      headSideMat.diffuseTexture = headSideTex;
+      headSideMat.specularColor = new BABYLON.Color3(0.1, 0.1, 0.1);
+
+      const headHatMat = new BABYLON.StandardMaterial('HeadHatMat', scene);
+      headHatMat.diffuseTexture = headHatTex;
+      headHatMat.useAlphaFromDiffuseTexture = true;
+      headHatMat.transparencyMode = BABYLON.Material.MATERIAL_ALPHATESTANDBLEND;
+
+      const torsoFrontMat = new BABYLON.StandardMaterial('TorsoFrontMat', scene);
+      torsoFrontMat.diffuseTexture = torsoFrontTex;
+      torsoFrontMat.specularColor = new BABYLON.Color3(0.12, 0.12, 0.12);
+
+      const torsoBackMat = new BABYLON.StandardMaterial('TorsoBackMat', scene);
+      torsoBackMat.diffuseTexture = torsoBackTex;
+
+      const limbMat = new BABYLON.StandardMaterial('LimbMat', scene);
+      limbMat.diffuseTexture = limbTex;
+
+      const legMat = new BABYLON.StandardMaterial('LegMat', scene);
+      legMat.diffuseTexture = legTex;
+
+      const torsoFaceUV = new Array(6).fill(new BABYLON.Vector4(0, 0, 1, 1));
+      const torsoMesh = BABYLON.MeshBuilder.CreateBox('TorsoMesh', {
+        width: 1.0,
+        height: 1.5,
+        depth: 0.5,
+        faceUV: torsoFaceUV
+      }, scene);
+      torsoMesh.position.y = 0.75;
+      torsoMesh.parent = bodyPivot;
+
+      const torsoMultiMat = new BABYLON.MultiMaterial('TorsoMultiMat', scene);
+      torsoMultiMat.subMaterials = [
+        torsoBackMat,
+        torsoFrontMat,
+        torsoBackMat,
+        torsoBackMat,
+        torsoBackMat,
+        torsoBackMat
+      ];
+      torsoMesh.subMeshes = [];
+      const vCount = torsoMesh.getTotalVertices();
+      for (let f = 0; f < 6; f++) {
+        new BABYLON.SubMesh(f, 0, vCount, f * 6, 6, torsoMesh);
+      }
+      torsoMesh.material = torsoMultiMat;
+
+      const headPivot = new BABYLON.TransformNode('HeadPivot', scene);
+      headPivot.parent = bodyPivot;
+      headPivot.position.y = 1.5;
+
+      const headFaceUV = new Array(6).fill(new BABYLON.Vector4(0, 0, 1, 1));
+
+      const headMesh = BABYLON.MeshBuilder.CreateBox('HeadMesh', {
+        width: 1.0,
+        height: 1.0,
+        depth: 1.0,
+        faceUV: headFaceUV
+      }, scene);
+      headMesh.position.y = 0.5;
+      headMesh.parent = headPivot;
+
+      const headMultiMat = new BABYLON.MultiMaterial('HeadMultiMat', scene);
+      headMultiMat.subMaterials = [
+        headSideMat,
+        headFrontMat,
+        headSideMat,
+        headSideMat,
+        headSideMat,
+        headSideMat
+      ];
+      headMesh.subMeshes = [];
+      const hvCount = headMesh.getTotalVertices();
+      for (let f = 0; f < 6; f++) {
+        new BABYLON.SubMesh(f, 0, hvCount, f * 6, 6, headMesh);
+      }
+      headMesh.material = headMultiMat;
+
+      const hatFaceUV = new Array(6).fill(new BABYLON.Vector4(0, 0, 1, 1));
+      const hatOverlayMesh = BABYLON.MeshBuilder.CreateBox('HatOverlayMesh', {
+        width: 1.08,
+        height: 1.08,
+        depth: 1.08,
+        faceUV: hatFaceUV
+      }, scene);
+      hatOverlayMesh.position.y = 0.5;
+      hatOverlayMesh.parent = headPivot;
+      hatOverlayMesh.material = headHatMat;
+
+      const leftArmPivot = new BABYLON.TransformNode('LeftArmPivot', scene);
+      leftArmPivot.parent = bodyPivot;
+      leftArmPivot.position.set(0.75, 1.38, 0);
+
+      const leftArmMesh = BABYLON.MeshBuilder.CreateBox('LeftArmMesh', { width: 0.5, height: 1.5, depth: 0.5 }, scene);
+      leftArmMesh.position.y = -0.63;
+      leftArmMesh.material = limbMat;
+      leftArmMesh.parent = leftArmPivot;
+
+      const rightArmPivot = new BABYLON.TransformNode('RightArmPivot', scene);
+      rightArmPivot.parent = bodyPivot;
+      rightArmPivot.position.set(-0.75, 1.38, 0);
+
+      const rightArmMesh = BABYLON.MeshBuilder.CreateBox('RightArmMesh', { width: 0.5, height: 1.5, depth: 0.5 }, scene);
+      rightArmMesh.position.y = -0.63;
+      rightArmMesh.material = limbMat;
+      rightArmMesh.parent = rightArmPivot;
+
+      const leftLegPivot = new BABYLON.TransformNode('LeftLegPivot', scene);
+      leftLegPivot.parent = bodyPivot;
+      leftLegPivot.position.set(0.25, 0, 0);
+
+      const leftLegMesh = BABYLON.MeshBuilder.CreateBox('LeftLegMesh', { width: 0.5, height: 1.5, depth: 0.5 }, scene);
+      leftLegMesh.position.y = -0.75;
+      leftLegMesh.material = legMat;
+      leftLegMesh.parent = leftLegPivot;
+
+      const rightLegPivot = new BABYLON.TransformNode('RightLegPivot', scene);
+      rightLegPivot.parent = bodyPivot;
+      rightLegPivot.position.set(-0.25, 0, 0);
+
+      const rightLegMesh = BABYLON.MeshBuilder.CreateBox('RightLegMesh', { width: 0.5, height: 1.5, depth: 0.5 }, scene);
+      rightLegMesh.position.y = -0.75;
+      rightLegMesh.material = legMat;
+      rightLegMesh.parent = rightLegPivot;
+
+      /* ============================================================================
+         8. 3D SCULPTED VOXEL HEAD MUTATIONS (9) & BODY HORRORS (6)
+         ============================================================================ */
+      const headMutationContainer = new BABYLON.TransformNode('HeadMutationContainer', scene);
+      headMutationContainer.parent = headPivot;
+      headMutationContainer.position.y = 1.0;
+
+      const bodyHorrorContainer = new BABYLON.TransformNode('BodyHorrorContainer', scene);
+      bodyHorrorContainer.parent = bodyPivot;
+
+      function clearChildren(node) {
+        node.getChildren().forEach((c) => c.dispose());
+      }
+
+      function solidMat(name, hex, emissiveHex = null, alpha = 1.0) {
+        const m = new BABYLON.StandardMaterial(name, scene);
+        m.diffuseColor = BABYLON.Color3.FromHexString(hex);
+        if (emissiveHex) m.emissiveColor = BABYLON.Color3.FromHexString(emissiveHex);
+        m.alpha = alpha;
+        return m;
+      }
+
+      function rebuild3DMutations() {
+        clearChildren(headMutationContainer);
+        clearChildren(bodyHorrorContainer);
+
+        leftArmMesh.isVisible = true;
+        torsoMesh.isVisible = true;
+
+        const slime = SLIME_PALETTE[state.slimeIdx];
+        const headMutId = HEAD_MUTATIONS[state.headMutationIdx].id;
+        const bodyHorId = BODY_HORRORS[state.bodyHorrorIdx].id;
+
+        if (headMutId === 'exposed_brain') {
+          const brainMat = solidMat('BrainMat', '#f472b6', '#831843');
+          const lobe1 = BABYLON.MeshBuilder.CreateBox('BrainL1', { width: 0.42, height: 0.32, depth: 0.75 }, scene);
+          lobe1.position.set(-0.23, 0.14, -0.02);
+          lobe1.material = brainMat;
+          lobe1.parent = headMutationContainer;
+
+          const lobe2 = BABYLON.MeshBuilder.CreateBox('BrainL2', { width: 0.42, height: 0.36, depth: 0.78 }, scene);
+          lobe2.position.set(0.23, 0.16, -0.03);
+          lobe2.material = brainMat;
+          lobe2.parent = headMutationContainer;
+        } else if (headMutId === 'melting_slime') {
+          const sMat = solidMat('MeltHatMat', slime.hex, slime.dark, 0.9);
+          const cap = BABYLON.MeshBuilder.CreateBox('SlimeCap', { width: 1.12, height: 0.24, depth: 1.12 }, scene);
+          cap.position.y = 0.05;
+          cap.material = sMat;
+          cap.parent = headMutationContainer;
+
+          [[-0.45, -0.35, -0.58], [0.42, -0.45, -0.58], [0.56, -0.3, 0.2]].forEach(([dx, dy, dz], i) => {
+            const drip = BABYLON.MeshBuilder.CreateBox(`MeltDrip_${i}`, { width: 0.18, height: 0.48, depth: 0.18 }, scene);
+            drip.position.set(dx, dy, dz);
+            drip.material = sMat;
+            drip.parent = headMutationContainer;
+          });
+        } else if (headMutId === 'toilet_plunger') {
+          const rubberMat = solidMat('PlungerCupMat', '#dc2626', '#450a0a');
+          const woodMat = solidMat('PlungerWoodMat', '#b45309');
+          const cup = BABYLON.MeshBuilder.CreateBox('PlungerCup', { width: 0.55, height: 0.32, depth: 0.55 }, scene);
+          cup.position.set(0.08, 0.16, -0.05);
+          cup.rotation.z = -0.15;
+          cup.material = rubberMat;
+          cup.parent = headMutationContainer;
+
+          const handle = BABYLON.MeshBuilder.CreateBox('PlungerHandle', { width: 0.16, height: 0.95, depth: 0.16 }, scene);
+          handle.position.set(0.18, 0.72, -0.05);
+          handle.rotation.z = -0.15;
+          handle.material = woodMat;
+          handle.parent = headMutationContainer;
+        } else if (headMutId === 'cracked_skull') {
+          const boneMat = solidMat('BoneMat', '#f1f5f9', '#334155');
+          const shard1 = BABYLON.MeshBuilder.CreateBox('SkullShard1', { width: 0.45, height: 0.25, depth: 0.45 }, scene);
+          shard1.position.set(-0.28, 0.14, -0.22);
+          shard1.rotation.z = 0.28;
+          shard1.material = boneMat;
+          shard1.parent = headMutationContainer;
+
+          const shard2 = BABYLON.MeshBuilder.CreateBox('SkullShard2', { width: 0.48, height: 0.22, depth: 0.5 }, scene);
+          shard2.position.set(0.28, 0.12, 0.16);
+          shard2.rotation.z = -0.24;
+          shard2.material = boneMat;
+          shard2.parent = headMutationContainer;
+        } else if (headMutId === 'trash_lid') {
+          const tinMat = solidMat('TrashTinMat', '#94a3b8', '#1e293b');
+          const lid = BABYLON.MeshBuilder.CreateBox('TrashLid', { width: 1.24, height: 0.14, depth: 1.24 }, scene);
+          lid.position.set(0.05, 0.08, 0);
+          lid.rotation.z = -0.12;
+          lid.material = tinMat;
+          lid.parent = headMutationContainer;
+
+          const handle = BABYLON.MeshBuilder.CreateBox('TrashLidHandle', { width: 0.34, height: 0.16, depth: 0.16 }, scene);
+          handle.position.set(0.07, 0.22, 0);
+          handle.rotation.z = -0.12;
+          handle.material = tinMat;
+          handle.parent = headMutationContainer;
+        } else if (headMutId === 'spring_eyeballs') {
+          const springMat = solidMat('SpringMat', '#cbd5e1');
+          const eyeMat = solidMat('BoingEyeMat', '#ffffff', '#6dff4f');
+          const pupilMat = solidMat('BoingPupilMat', '#ef4444');
+          [-0.28, 0.28].forEach((ex, i) => {
+            const spring = BABYLON.MeshBuilder.CreateBox(`Spring_${i}`, { width: 0.1, height: 0.48, depth: 0.1 }, scene);
+            spring.position.set(ex, -0.45, -0.68);
+            spring.rotation.x = -0.35;
+            spring.material = springMat;
+            spring.parent = headMutationContainer;
+
+            const ball = BABYLON.MeshBuilder.CreateBox(`EyeBall_${i}`, { width: 0.28, height: 0.28, depth: 0.28 }, scene);
+            ball.position.set(ex * 1.15, -0.35, -0.88);
+            ball.material = eyeMat;
+            ball.parent = headMutationContainer;
+
+            const pup = BABYLON.MeshBuilder.CreateBox(`EyePupil_${i}`, { width: 0.12, height: 0.12, depth: 0.06 }, scene);
+            pup.position.set(ex * 1.15, -0.35, -1.03);
+            pup.material = pupilMat;
+            pup.parent = headMutationContainer;
+          });
+        } else if (headMutId === 'cyber_mohawk') {
+          const spikeMat = solidMat('MohawkMat', slime.hex, slime.hex);
+          for (let s = 0; s < 4; s++) {
+            const spike = BABYLON.MeshBuilder.CreateBox(`MohawkSpike_${s}`, {
+              width: 0.18,
+              height: 0.32 + (s % 2) * 0.16,
+              depth: 0.2
+            }, scene);
+            spike.position.set(0, 0.18, -0.36 + s * 0.24);
+            spike.material = spikeMat;
+            spike.parent = headMutationContainer;
+          }
+        } else if (headMutId === 'garbage_bag') {
+          const bagMat = solidMat('GarbageBagMat', '#18181b', '#09090b');
+          const tieMat = solidMat('BagTieMat', '#ef4444');
+          const sack = BABYLON.MeshBuilder.CreateBox('GarbageSack', { width: 1.14, height: 0.85, depth: 1.14 }, scene);
+          sack.position.y = -0.32;
+          sack.material = bagMat;
+          sack.parent = headMutationContainer;
+
+          const knot = BABYLON.MeshBuilder.CreateBox('BagKnot', { width: 0.32, height: 0.28, depth: 0.32 }, scene);
+          knot.position.y = 0.22;
+          knot.material = bagMat;
+          knot.parent = headMutationContainer;
+
+          const tie = BABYLON.MeshBuilder.CreateBox('BagTie', { width: 0.36, height: 0.08, depth: 0.36 }, scene);
+          tie.position.y = 0.12;
+          tie.material = tieMat;
+          tie.parent = headMutationContainer;
+        }
+
+        if (bodyHorId === 'tentacle_arm') {
+          leftArmMesh.isVisible = false;
+          const tentMat = solidMat('TentacleMat', slime.hex, slime.dark);
+          for (let seg = 0; seg < 4; seg++) {
+            const box = BABYLON.MeshBuilder.CreateBox(`TentSeg_${seg}`, {
+              width: 0.45 - seg * 0.07,
+              height: 0.42,
+              depth: 0.45 - seg * 0.07
+            }, scene);
+            box.position.set(0.75 + Math.sin(seg * 0.9) * 0.14, 1.25 - seg * 0.38, -seg * 0.08);
+            box.material = tentMat;
+            box.parent = bodyHorrorContainer;
+          }
+        } else if (bodyHorId === 'hollow_ribcage') {
+          torsoMesh.isVisible = false;
+          const spineMat = solidMat('SpineMat', '#e2e8f0', '#334155');
+          const coreMat = solidMat('SlimeCoreMat', slime.hex, slime.hex);
+
+          const spine = BABYLON.MeshBuilder.CreateBox('SpineCol', { width: 0.24, height: 1.5, depth: 0.24 }, scene);
+          spine.position.set(0, 0.75, 0.12);
+          spine.material = spineMat;
+          spine.parent = bodyHorrorContainer;
+
+          const core = BABYLON.MeshBuilder.CreateBox('GlowingCore', { width: 0.38, height: 0.55, depth: 0.28 }, scene);
+          core.position.set(0, 0.85, -0.02);
+          core.material = coreMat;
+          core.parent = bodyHorrorContainer;
+
+          for (let r = 0; r < 3; r++) {
+            const rib = BABYLON.MeshBuilder.CreateBox(`Rib_${r}`, { width: 0.98, height: 0.16, depth: 0.48 }, scene);
+            rib.position.set(0, 0.45 + r * 0.38, 0);
+            rib.material = spineMat;
+            rib.parent = bodyHorrorContainer;
+          }
+        } else if (bodyHorId === 'neck_bolts') {
+          const boltMat = solidMat('BoltMat', '#cbd5e1', '#475569');
+          [-0.65, 0.65].forEach((bx, i) => {
+            const shaft = BABYLON.MeshBuilder.CreateBox(`BoltShaft_${i}`, { width: 0.35, height: 0.14, depth: 0.14 }, scene);
+            shaft.position.set(bx, 1.48, 0);
+            shaft.material = boltMat;
+            shaft.parent = bodyHorrorContainer;
+
+            const nut = BABYLON.MeshBuilder.CreateBox(`BoltNut_${i}`, { width: 0.14, height: 0.28, depth: 0.28 }, scene);
+            nut.position.set(bx + (bx > 0 ? 0.14 : -0.14), 1.48, 0);
+            nut.material = boltMat;
+            nut.parent = bodyHorrorContainer;
+          });
+        } else if (bodyHorId === 'trash_torso') {
+          torsoMesh.isVisible = false;
+          const canMat = solidMat('TrashCanBodyMat', '#475569', '#0f172a');
+          const rimMat = solidMat('TrashCanRimMat', '#94a3b8');
+          const can = BABYLON.MeshBuilder.CreateBox('TrashCanTorso', { width: 1.15, height: 1.48, depth: 0.85 }, scene);
+          can.position.set(0, 0.74, 0);
+          can.material = canMat;
+          can.parent = bodyHorrorContainer;
+
+          const rim = BABYLON.MeshBuilder.CreateBox('TrashCanRim', { width: 1.24, height: 0.16, depth: 0.94 }, scene);
+          rim.position.set(0, 1.44, 0);
+          rim.material = rimMat;
+          rim.parent = bodyHorrorContainer;
+        } else if (bodyHorId === 'dripping_slime') {
+          const dripMat = solidMat('BodySlimeDripMat', slime.hex, slime.dark);
+          [
+            [-0.42, 0.1, -0.28], [0.38, -0.1, -0.28],
+            [-0.82, 0.55, 0], [0.82, 0.45, 0]
+          ].forEach(([dx, dy, dz], i) => {
+            const drop = BABYLON.MeshBuilder.CreateBox(`BodyDrop_${i}`, { width: 0.16, height: 0.42, depth: 0.16 }, scene);
+            drop.position.set(dx, dy, dz);
+            drop.material = dripMat;
+            drop.parent = bodyHorrorContainer;
+          });
+        }
+      }
+
+      /* ============================================================================
+         9. LIVE VOXEL VFX: 6 ORBITING FLIES, STINK FUMES & 36-CUBE SLIME SPLAT BURST
+         ============================================================================ */
+      const flyMat = solidMat('FlyBodyMat', '#090b10');
+      const flyWingMat = solidMat('FlyWingMat', '#e2e8f0', '#6dff4f', 0.8);
+      const flies = [];
+      for (let i = 0; i < 6; i++) {
+        const flyNode = new BABYLON.TransformNode(`VoxelFly_${i}`, scene);
+        flyNode.parent = headPivot;
+        const body = BABYLON.MeshBuilder.CreateBox(`FlyBox_${i}`, { width: 0.11, height: 0.09, depth: 0.13 }, scene);
+        body.material = flyMat;
+        body.parent = flyNode;
+
+        const wing = BABYLON.MeshBuilder.CreateBox(`FlyWing_${i}`, { width: 0.24, height: 0.03, depth: 0.07 }, scene);
+        wing.position.y = 0.05;
+        wing.material = flyWingMat;
+        wing.parent = flyNode;
+
+        flies.push({
+          node: flyNode,
+          wing,
+          angle: (i / 6) * Math.PI * 2,
+          radius: 0.85 + (i % 3) * 0.18,
+          height: 0.45 + (i % 4) * 0.22,
+          speed: 2.2 + (i % 3) * 0.65
+        });
+      }
+
+      const fumeMat = solidMat('StinkFumeMat', '#a3e635', '#4d7c0f', 0.65);
+      const fumes = [];
+      for (let i = 0; i < 18; i++) {
+        const cube = BABYLON.MeshBuilder.CreateBox(`StinkCube_${i}`, { size: 0.14 }, scene);
+        cube.material = fumeMat;
+        fumes.push({
+          mesh: cube,
+          life: (i / 18),
+          offsetX: (Math.sin(i * 2.1) * 0.55),
+          offsetZ: (Math.cos(i * 1.7) * 0.45)
+        });
+      }
+
+      const splatCubes = [];
+      const splatMat = solidMat('SplatCubeMat', '#6dff4f', '#22c55e');
+      for (let i = 0; i < 36; i++) {
+        const c = BABYLON.MeshBuilder.CreateBox(`SplatCube_${i}`, { size: 0.16 }, scene);
+        c.material = splatMat;
+        c.isVisible = false;
+        splatCubes.push({
+          mesh: c,
+          vx: 0,
+          vy: 0,
+          vz: 0,
+          active: false,
+          life: 0
+        });
+      }
+
+      function triggerSlimeSplatBurst() {
+        const slime = SLIME_PALETTE[state.slimeIdx];
+        splatMat.diffuseColor = BABYLON.Color3.FromHexString(slime.hex);
+        splatMat.emissiveColor = BABYLON.Color3.FromHexString(slime.dark);
+
+        splatCubes.forEach((sc, i) => {
+          const angle = (i / 36) * Math.PI * 2 + Math.random() * 0.3;
+          const speed = 1.6 + Math.random() * 2.8;
+          sc.mesh.position.set(charRoot.position.x, charRoot.position.y + 1.4, charRoot.position.z);
+          sc.vx = Math.cos(angle) * speed;
+          sc.vy = 2.4 + Math.random() * 3.2;
+          sc.vz = Math.sin(angle) * speed;
+          sc.active = true;
+          sc.life = 1.0;
+          sc.mesh.isVisible = true;
+        });
+      }
+
+      /* ============================================================================
+         10. LOCOMOTION, JUMP 360° FLIP, EMOTES, KEYBOARD, TOUCH JOYSTICK & GAMEPAD
+         ============================================================================ */
+      const locomotion = {
+        vx: 0,
+        vz: 0,
+        yaw: 0,
+        jumpY: 0,
+        jumpVy: 0,
+        isJumping: false,
+        flipAngle: 0,
+        walkPhase: 0,
+        maxRadius: 2.18
+      };
+
+      const keysDown = new Set();
+      const touchJoy = { active: false, pointerId: null, x: 0, y: 0 };
+      let gamepadConnected = false;
+      let prevPadButtons = [];
+
+      function triggerScreenShake() {
+        const rootEl = document.getElementById('appRoot');
+        rootEl.classList.remove('rot-shake');
+        void rootEl.offsetWidth;
+        rootEl.classList.add('rot-shake');
+      }
+
+      function performJumpBurst() {
+        if (locomotion.isJumping) return;
+        locomotion.isJumping = true;
+        locomotion.jumpVy = 6.8;
+        locomotion.flipAngle = 0;
+        SoundFX.jumpBoing();
+        triggerScreenShake();
+        triggerSlimeSplatBurst();
+      }
+
+      function recenterCharacter() {
+        charRoot.position.x = 0;
+        charRoot.position.z = 0;
+        locomotion.vx = 0;
+        locomotion.vz = 0;
+        locomotion.yaw = 0;
+        SoundFX.uiClick();
+        showToast('RE-CENTERED ON BASEPLATE');
+      }
+
+      function cycleEmote() {
+        const idx = (EMOTES.indexOf(state.emote) + 1) % EMOTES.length;
+        state.emote = EMOTES[idx];
+        document.getElementById('quickEmoteLabel').textContent = EMOTE_LABELS[state.emote];
+        document.getElementById('drawerEmoteSelect').value = state.emote;
+        SoundFX.uiClick();
+      }
+
+      scene.onPointerObservable.add((pointerInfo) => {
+        if (pointerInfo.type === BABYLON.PointerEventTypes.POINTERPICK) {
+          const picked = pointerInfo.pickInfo?.pickedMesh;
+          if (picked && (picked.name.includes('Head') || picked.name.includes('Torso') || picked.name.includes('Arm') || picked.name.includes('Leg'))) {
+            performJumpBurst();
+          }
+        }
+      });
+
+      window.addEventListener('keydown', (e) => {
+        if (e.code === 'Escape' && state.drawerOpen) {
+          e.preventDefault();
+          SoundFX.uiClick();
+          toggleDrawer(false);
+          return;
+        }
+
+        const tag = document.activeElement?.tagName;
+        if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+
+        const code = e.code;
+        keysDown.add(code);
+
+        if (code === 'Space') {
+          e.preventDefault();
+          performJumpBurst();
+        } else if (code === 'KeyM') {
+          mutateRandomSeed();
+        } else if (code === 'KeyC') {
+          recenterCharacter();
+        } else if (code === 'KeyE') {
+          cycleEmote();
+        } else if (['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5'].includes(code)) {
+          const eIdx = parseInt(code.replace('Digit', ''), 10) - 1;
+          if (EMOTES[eIdx]) {
+            state.emote = EMOTES[eIdx];
+            document.getElementById('quickEmoteLabel').textContent = EMOTE_LABELS[state.emote];
+            document.getElementById('drawerEmoteSelect').value = state.emote;
+          }
+        }
+      });
+
+      window.addEventListener('keyup', (e) => {
+        keysDown.delete(e.code);
+      });
+
+      const joyZone = document.getElementById('virtualJoystickZone');
+      const joyThumb = document.getElementById('joystickThumb');
+
+      joyZone.addEventListener('pointerdown', (e) => {
+        e.preventDefault();
+        joyZone.setPointerCapture(e.pointerId);
+        touchJoy.active = true;
+        touchJoy.pointerId = e.pointerId;
+        updateJoystickFromEvent(e);
+      });
+
+      joyZone.addEventListener('pointermove', (e) => {
+        if (!touchJoy.active || e.pointerId !== touchJoy.pointerId) return;
+        updateJoystickFromEvent(e);
+      });
+
+      function releaseJoystick(e) {
+        if (e && touchJoy.pointerId !== null && e.pointerId !== touchJoy.pointerId) return;
+        touchJoy.active = false;
+        touchJoy.pointerId = null;
+        touchJoy.x = 0;
+        touchJoy.y = 0;
+        joyThumb.style.transform = 'translate(0px, 0px)';
+      }
+
+      joyZone.addEventListener('pointerup', releaseJoystick);
+      joyZone.addEventListener('pointercancel', releaseJoystick);
+
+      function updateJoystickFromEvent(e) {
+        const rect = joyZone.getBoundingClientRect();
+        const cx = rect.left + rect.width / 2;
+        const cy = rect.top + rect.height / 2;
+        const maxDist = rect.width * 0.36;
+        let dx = e.clientX - cx;
+        let dy = e.clientY - cy;
+        const dist = Math.hypot(dx, dy);
+        if (dist > maxDist) {
+          dx = (dx / dist) * maxDist;
+          dy = (dy / dist) * maxDist;
+        }
+        touchJoy.x = dx / maxDist;
+        touchJoy.y = dy / maxDist;
+        joyThumb.style.transform = `translate(${dx}px, ${dy}px)`;
+      }
+
+      window.addEventListener('gamepadconnected', (e) => {
+        gamepadConnected = true;
+        updatePadStatusUI(e.gamepad);
+        updateTouchControlsVisibility();
+        showToast(`PAD CONNECTED: ${e.gamepad.id.slice(0, 22)}`);
+      });
+
+      window.addEventListener('gamepaddisconnected', () => {
+        gamepadConnected = false;
+        updatePadStatusUI(null);
+        updateTouchControlsVisibility();
+      });
+
+      function updatePadStatusUI(gp) {
+        const pill = document.getElementById('padStatusPill');
+        const dot = document.getElementById('padStatusDot');
+        const txt = document.getElementById('padStatusText');
+        if (gp) {
+          pill.title = `USB/BT Controller Active: ${gp.id}`;
+          dot.className = 'w-2 h-2 rounded-full bg-slime shadow-[0_0_8px_#6dff4f]';
+          txt.textContent = 'PAD: USB/BT CONNECTED';
+          txt.className = 'hidden sm:inline font-pixel text-[8px] text-slime';
+        } else {
+          pill.title = 'No Gamepad Detected — Connect USB/BT Controller';
+          dot.className = 'w-2 h-2 rounded-full bg-slate-500';
+          txt.textContent = 'PAD: READY';
+          txt.className = 'hidden sm:inline font-pixel text-[8px] text-slate-400';
+        }
+      }
+
+      function pollGamepads(dt) {
+        if (!navigator.getGamepads) return { moveX: 0, moveY: 0, sprint: false };
+        const pads = navigator.getGamepads();
+        let activePad = null;
+        for (let i = 0; i < pads.length; i++) {
+          if (pads[i] && pads[i].connected) {
+            activePad = pads[i];
+            break;
+          }
+        }
+
+        if (!activePad) {
+          if (gamepadConnected) {
+            gamepadConnected = false;
+            updatePadStatusUI(null);
+            updateTouchControlsVisibility();
+          }
+          return { moveX: 0, moveY: 0, sprint: false };
+        }
+
+        if (!gamepadConnected) {
+          gamepadConnected = true;
+          updatePadStatusUI(activePad);
+          updateTouchControlsVisibility();
+        }
+
+        const deadzone = 0.15;
+        let lx = Math.abs(activePad.axes[0] || 0) > deadzone ? activePad.axes[0] : 0;
+        let ly = Math.abs(activePad.axes[1] || 0) > deadzone ? activePad.axes[1] : 0;
+
+        if (activePad.buttons[12]?.pressed) ly = -1;
+        if (activePad.buttons[13]?.pressed) ly = 1;
+        if (activePad.buttons[14]?.pressed) lx = -1;
+        if (activePad.buttons[15]?.pressed) lx = 1;
+
+        const rx = Math.abs(activePad.axes[2] || 0) > deadzone ? activePad.axes[2] : 0;
+        const ry = Math.abs(activePad.axes[3] || 0) > deadzone ? activePad.axes[3] : 0;
+        if (rx !== 0 || ry !== 0) {
+          camera.alpha -= rx * 2.2 * dt;
+          camera.beta = Math.max(0.25, Math.min(Math.PI / 2 - 0.05, camera.beta + ry * 1.6 * dt));
+        }
+
+        const pressed = activePad.buttons.map((b) => Boolean(b && b.pressed));
+        const justPressed = (idx) => pressed[idx] && !prevPadButtons[idx];
+
+        if (justPressed(0)) performJumpBurst();
+        if (justPressed(1)) recenterCharacter();
+        if (justPressed(2)) mutateRandomSeed();
+        if (justPressed(3)) cycleEmote();
+        if (justPressed(9)) toggleCollectorCard();
+
+        prevPadButtons = pressed;
+
+        const sprint = Boolean(
+          pressed[4] || pressed[5] || pressed[6] || pressed[7] ||
+          (activePad.buttons[6]?.value > 0.3) || (activePad.buttons[7]?.value > 0.3)
+        );
+
+        return { moveX: lx, moveY: ly, sprint };
+      }
+
+      /* ============================================================================
+         11. MAIN ANIMATION LOOP (LOCOMOTION, ARTICULATION, VFX, JUMP & FLIES)
+         ============================================================================ */
+      let elapsedTime = 0;
+
+      scene.onBeforeRenderObservable.add(() => {
+        const dt = Math.min(0.05, engine.getDeltaTime() / 1000);
+        elapsedTime += dt;
+
+        const padInput = pollGamepads(dt);
+
+        let inputX = padInput.moveX;
+        let inputY = padInput.moveY;
+        let isSprinting = padInput.sprint || keysDown.has('ShiftLeft') || keysDown.has('ShiftRight');
+
+        if (keysDown.has('KeyA') || keysDown.has('ArrowLeft')) inputX -= 1;
+        if (keysDown.has('KeyD') || keysDown.has('ArrowRight')) inputX += 1;
+        if (keysDown.has('KeyW') || keysDown.has('ArrowUp')) inputY -= 1;
+        if (keysDown.has('KeyS') || keysDown.has('ArrowDown')) inputY += 1;
+
+        if (touchJoy.active) {
+          inputX += touchJoy.x;
+          inputY += touchJoy.y;
+        }
+
+        const mag = Math.hypot(inputX, inputY);
+        if (mag > 1) {
+          inputX /= mag;
+          inputY /= mag;
+        }
+
+        const forward = camera.getTarget().subtract(camera.position);
+        forward.y = 0;
+        if (forward.lengthSquared() < 0.0001) forward.z = 1;
+        forward.normalize();
+        const right = BABYLON.Vector3.Cross(BABYLON.Axis.Y, forward).normalize();
+
+        const moveSpeed = isSprinting ? 4.4 : 2.5;
+        const targetVx = (right.x * inputX + forward.x * (-inputY)) * moveSpeed;
+        const targetVz = (right.z * inputX + forward.z * (-inputY)) * moveSpeed;
+
+        locomotion.vx += (targetVx - locomotion.vx) * Math.min(1, dt * 12);
+        locomotion.vz += (targetVz - locomotion.vz) * Math.min(1, dt * 12);
+
+        charRoot.position.x += locomotion.vx * dt;
+        charRoot.position.z += locomotion.vz * dt;
+
+        const distFromCenter = Math.hypot(charRoot.position.x, charRoot.position.z);
+        if (distFromCenter > locomotion.maxRadius) {
+          const scale = locomotion.maxRadius / distFromCenter;
+          charRoot.position.x *= scale;
+          charRoot.position.z *= scale;
+        }
+
+        const horizSpeed = Math.hypot(locomotion.vx, locomotion.vz);
+        if (horizSpeed > 0.12) {
+          const desiredYaw = Math.atan2(-locomotion.vx, -locomotion.vz);
+          let diff = desiredYaw - locomotion.yaw;
+          while (diff > Math.PI) diff -= Math.PI * 2;
+          while (diff < -Math.PI) diff += Math.PI * 2;
+          locomotion.yaw += diff * Math.min(1, dt * 12);
+        }
+        charRoot.rotation.y = locomotion.yaw;
+
+        if (locomotion.isJumping) {
+          locomotion.jumpY += locomotion.jumpVy * dt;
+          locomotion.jumpVy -= 18.5 * dt;
+          locomotion.flipAngle += Math.PI * 2 * (dt / 0.72);
+          if (locomotion.jumpY <= 0) {
+            locomotion.jumpY = 0;
+            locomotion.jumpVy = 0;
+            locomotion.isJumping = false;
+            locomotion.flipAngle = 0;
+          }
+        }
+        charRoot.position.y = 0.15 + locomotion.jumpY;
+        bodyPivot.rotation.x = locomotion.isJumping ? locomotion.flipAngle : 0;
+
+        const swingSpeed = isSprinting ? 14 : 9;
+        if (horizSpeed > 0.12) {
+          locomotion.walkPhase += dt * swingSpeed;
+        } else {
+          locomotion.walkPhase += dt * 2.2;
+        }
+
+        const walkBlend = Math.min(1, horizSpeed / 1.5);
+        const walkSwing = Math.sin(locomotion.walkPhase) * 0.85 * walkBlend;
+
+        let lArmX = walkSwing + Math.sin(elapsedTime * 2.4) * 0.05;
+        let rArmX = -walkSwing - Math.sin(elapsedTime * 2.4) * 0.05;
+        let lArmZ = 0.06 + Math.abs(Math.sin(elapsedTime * 2)) * 0.04;
+        let rArmZ = -0.06 - Math.abs(Math.sin(elapsedTime * 2)) * 0.04;
+        let lLegX = -walkSwing;
+        let rLegX = walkSwing;
+        let headYaw = Math.sin(elapsedTime * 1.1) * 0.12;
+        let headPitch = Math.sin(elapsedTime * 1.8) * 0.05;
+        let headRoll = 0;
+        let bobY = Math.abs(Math.sin(locomotion.walkPhase)) * 0.08 * walkBlend;
+
+        if (state.emote === 'sprint') {
+          const sp = Math.sin(elapsedTime * 15) * 1.15;
+          lArmX = sp;
+          rArmX = -sp;
+          lLegX = -sp;
+          rLegX = sp;
+          bobY = Math.abs(Math.sin(elapsedTime * 15)) * 0.12;
+        } else if (state.emote === 'wave') {
+          lArmZ = 2.65;
+          lArmX = Math.sin(elapsedTime * 11) * 0.35;
+          headRoll = 0.14;
+        } else if (state.emote === 'dance') {
+          const beat = elapsedTime * 8.5;
+          bobY = Math.abs(Math.sin(beat)) * 0.18;
+          lArmZ = 1.4 + Math.sin(beat) * 0.7;
+          rArmZ = -1.4 + Math.sin(beat) * 0.7;
+          lLegX = Math.sin(beat) * 0.45;
+          rLegX = -Math.sin(beat) * 0.45;
+          headYaw = Math.sin(beat * 0.5) * 0.35;
+        } else if (state.emote === 'twitch') {
+          const jolt = Math.sin(elapsedTime * 22) * Math.cos(elapsedTime * 7);
+          lArmX = -1.25 + jolt * 0.25;
+          rArmX = -1.15 - jolt * 0.25;
+          headRoll = 0.24 + jolt * 0.18;
+          headPitch = 0.15;
+        }
+
+        bodyPivot.position.y = 1.5 + bobY;
+        leftArmPivot.rotation.set(lArmX, 0, lArmZ);
+        rightArmPivot.rotation.set(rArmX, 0, rArmZ);
+        leftLegPivot.rotation.set(lLegX, 0, 0);
+        rightLegPivot.rotation.set(rLegX, 0, 0);
+        headPivot.rotation.set(headPitch, headYaw, headRoll);
+
+        flies.forEach((f, idx) => {
+          f.node.isVisible = state.fliesEnabled;
+          if (!state.fliesEnabled) return;
+          f.angle += f.speed * dt;
+          f.node.position.set(
+            Math.cos(f.angle) * f.radius,
+            f.height + Math.sin(elapsedTime * 6 + idx) * 0.12,
+            Math.sin(f.angle) * f.radius
+          );
+          f.node.rotation.y = -f.angle;
+          f.wing.rotation.z = Math.sin(elapsedTime * 48 + idx) * 0.45;
+        });
+
+        fumes.forEach((fm) => {
+          fm.mesh.isVisible = state.fumesEnabled;
+          if (!state.fumesEnabled) return;
+          fm.life += dt * 0.48;
+          if (fm.life > 1) fm.life -= 1;
+          fm.mesh.position.set(
+            charRoot.position.x + fm.offsetX + Math.sin(fm.life * 6) * 0.15,
+            charRoot.position.y + 1.2 + fm.life * 2.5,
+            charRoot.position.z + fm.offsetZ
+          );
+          const s = (1 - fm.life) * 1.15;
+          fm.mesh.scaling.set(s, s, s);
+        });
+
+        splatCubes.forEach((sc) => {
+          if (!sc.active) return;
+          sc.life -= dt * 1.25;
+          if (sc.life <= 0) {
+            sc.active = false;
+            sc.mesh.isVisible = false;
+            return;
+          }
+          sc.mesh.position.x += sc.vx * dt;
+          sc.mesh.position.y += sc.vy * dt;
+          sc.mesh.position.z += sc.vz * dt;
+          sc.vy -= 9.8 * dt;
+          if (sc.mesh.position.y < 0.22) {
+            sc.mesh.position.y = 0.22;
+            sc.vy *= -0.35;
+            sc.vx *= 0.7;
+            sc.vz *= 0.7;
+          }
+          sc.mesh.scaling.set(sc.life, sc.life, sc.life);
+        });
+
+        oozePuddles.forEach((p, i) => {
+          const pulse = 1 + Math.sin(elapsedTime * 3 + i) * 0.04;
+          p.scaling.set(pulse, 1, pulse);
+        });
+      });
+
+      engine.runRenderLoop(() => scene.render());
+      window.addEventListener('resize', () => engine.resize());
+
+      /* ============================================================================
+         12. MUTATION GENERATOR & UI SYNCHRONIZATION
+         ============================================================================ */
+      function mutateRandomSeed(customSeed = null) {
+        const newSeed = customSeed !== null ? (Math.abs(parseInt(customSeed, 10)) || 1985042) : Math.floor(100000 + Math.random() * 8999999);
+        state.seed = newSeed;
+        const rng = mulberry32(newSeed);
+
+        state.skinIdx = Math.floor(rng() * SKIN_PALETTE.length);
+        state.slimeIdx = Math.floor(rng() * SLIME_PALETTE.length);
+        state.shirtIdx = Math.floor(rng() * SHIRT_PALETTE.length);
+        state.pantsIdx = Math.floor(rng() * PANTS_PALETTE.length);
+        state.faceIdx = Math.floor(rng() * FACES.length);
+        state.shirtDesignIdx = Math.floor(rng() * SHIRTS.length);
+        state.headMutationIdx = Math.floor(rng() * HEAD_MUTATIONS.length);
+        state.bodyHorrorIdx = Math.floor(rng() * BODY_HORRORS.length);
+        state.customPaletteHex = null;
+
+        if (!state.keepDefaultName) {
+          state.name = GROSS_NAMES[Math.floor(rng() * GROSS_NAMES.length)];
+        }
+
+        SoundFX.mutateSquelch();
+        triggerScreenShake();
+        triggerSlimeSplatBurst();
+        syncAllStateToSceneAndUI();
+      }
+
+      function syncAllStateToSceneAndUI() {
+        renderCharacterTextures();
+        rebuild3DMutations();
+
+        const rarity = computeRarity();
+
+        const topPill = document.getElementById('topRarityPill');
+        const topDot = document.getElementById('topRarityDot');
+        const topLabel = document.getElementById('topRarityLabel');
+        topLabel.textContent = rarity.id;
+        topLabel.style.color = rarity.color;
+        topDot.style.backgroundColor = rarity.color;
+        topDot.style.boxShadow = `0 0 8px ${rarity.color}`;
+        topPill.classList.toggle('legendary-aura', rarity.legendary);
+
+        document.getElementById('cardNumberBadge').textContent = rarity.cardNum;
+        const cardRarityBadge = document.getElementById('cardRarityBadge');
+        cardRarityBadge.textContent = rarity.id;
+        cardRarityBadge.style.color = rarity.color;
+        cardRarityBadge.style.borderColor = rarity.color;
+        document.getElementById('cardCharacterName').textContent = state.name || 'DIRTY BLOCK';
+        document.getElementById('cardSubtitleInfo').textContent = `ROT SCORE: ${rarity.score} • SEED ${state.seed}`;
+
+        document.getElementById('drawerSeedTag').textContent = `#${state.seed}`;
+        document.getElementById('seedInput').value = state.seed;
+        document.getElementById('charNameInput').value = state.name;
+        document.getElementById('keepDefaultNameChk').checked = state.keepDefaultName;
+        document.getElementById('fliesStateBadge').textContent = state.fliesEnabled ? 'ON' : 'OFF';
+        document.getElementById('fumesStateBadge').textContent = state.fumesEnabled ? 'ON' : 'OFF';
+
+        document.getElementById('collectorCardOverlay').classList.toggle('hidden', !state.cardFrameEnabled);
+        document.getElementById('menuCardState').textContent = state.cardFrameEnabled ? 'ON' : 'OFF';
+        document.getElementById('menuCardState').className = state.cardFrameEnabled ? 'font-pixel text-[9px] text-cyberYellow' : 'font-pixel text-[9px] text-slate-400';
+        document.getElementById('drawerCardState').textContent = state.cardFrameEnabled ? 'ON' : 'OFF';
+
+        document.getElementById('quickEmoteLabel').textContent = EMOTE_LABELS[state.emote] || 'Idle';
+        document.getElementById('drawerEmoteSelect').value = state.emote || 'idle';
+
+        document.getElementById('skinColorName').textContent = SKIN_PALETTE[state.skinIdx].name;
+        document.getElementById('slimeColorName').textContent = SLIME_PALETTE[state.slimeIdx].name;
+        document.getElementById('shirtColorName').textContent = SHIRT_PALETTE[state.shirtIdx].name;
+        document.getElementById('pantsColorName').textContent = PANTS_PALETTE[state.pantsIdx].name;
+
+        document.querySelectorAll('[data-head-mut]').forEach((btn) => {
+          const active = parseInt(btn.dataset.headMut, 10) === state.headMutationIdx;
+          btn.className = active
+            ? 'bg-slime text-black font-bold rounded-xl p-2 text-[11px] text-left border border-slime shadow'
+            : 'bg-slate-900/90 hover:bg-slate-800 text-slate-200 rounded-xl p-2 text-[11px] text-left border border-slate-700/80';
+        });
+
+        document.querySelectorAll('[data-body-hor]').forEach((btn) => {
+          const active = parseInt(btn.dataset.bodyHor, 10) === state.bodyHorrorIdx;
+          btn.className = active
+            ? 'bg-slime text-black font-bold rounded-xl p-2 text-[11px] text-left border border-slime shadow'
+            : 'bg-slate-900/90 hover:bg-slate-800 text-slate-200 rounded-xl p-2 text-[11px] text-left border border-slate-700/80';
+        });
+
+        document.querySelectorAll('[data-face-idx]').forEach((btn) => {
+          const active = parseInt(btn.dataset.faceIdx, 10) === state.faceIdx;
+          btn.className = active
+            ? 'bg-cyberYellow text-black font-bold rounded-xl p-2 text-[11px] text-left border border-cyberYellow'
+            : 'bg-slate-900/90 hover:bg-slate-800 text-slate-200 rounded-xl p-2 text-[11px] text-left border border-slate-700/80';
+        });
+
+        document.querySelectorAll('[data-shirt-idx]').forEach((btn) => {
+          const active = parseInt(btn.dataset.shirtIdx, 10) === state.shirtDesignIdx;
+          btn.className = active
+            ? 'bg-cyberYellow text-black font-bold rounded-xl p-2 text-[11px] text-left border border-cyberYellow'
+            : 'bg-slate-900/90 hover:bg-slate-800 text-slate-200 rounded-xl p-2 text-[11px] text-left border border-slate-700/80';
+        });
+
+        refreshSwatchSelection('skin', state.skinIdx);
+        refreshSwatchSelection('slime', state.slimeIdx);
+        refreshSwatchSelection('shirt', state.shirtIdx);
+        refreshSwatchSelection('pants', state.pantsIdx);
+      }
+
+      function refreshSwatchSelection(group, activeIdx) {
+        document.querySelectorAll(`[data-swatch-group="${group}"]`).forEach((el) => {
+          const isSel = parseInt(el.dataset.swatchIdx, 10) === activeIdx;
+          el.style.outline = isSel ? '2.5px solid #facc15' : 'none';
+          el.style.transform = isSel ? 'scale(1.12)' : 'scale(1)';
+        });
+      }
+
+      /* ============================================================================
+         13. POPULATE STUDIO GRIDS & SWATCHES
+         ============================================================================ */
+      function initStudioDOM() {
+        const headGrid = document.getElementById('headMutationGrid');
+        HEAD_MUTATIONS.forEach((m, idx) => {
+          const btn = document.createElement('button');
+          btn.dataset.headMut = idx;
+          btn.textContent = m.name;
+          btn.addEventListener('click', () => {
+            state.headMutationIdx = idx;
+            SoundFX.uiClick();
+            syncAllStateToSceneAndUI();
+          });
+          headGrid.appendChild(btn);
+        });
+
+        const bodyGrid = document.getElementById('bodyHorrorGrid');
+        BODY_HORRORS.forEach((b, idx) => {
+          const btn = document.createElement('button');
+          btn.dataset.bodyHor = idx;
+          btn.textContent = b.name;
+          btn.addEventListener('click', () => {
+            state.bodyHorrorIdx = idx;
+            SoundFX.uiClick();
+            syncAllStateToSceneAndUI();
+          });
+          bodyGrid.appendChild(btn);
+        });
+
+        const faceGrid = document.getElementById('faceGrid');
+        FACES.forEach((f, idx) => {
+          const btn = document.createElement('button');
+          btn.dataset.faceIdx = idx;
+          btn.textContent = f.name;
+          btn.addEventListener('click', () => {
+            state.faceIdx = idx;
+            SoundFX.uiClick();
+            syncAllStateToSceneAndUI();
+          });
+          faceGrid.appendChild(btn);
+        });
+
+        const shirtGrid = document.getElementById('shirtGrid');
+        SHIRTS.forEach((s, idx) => {
+          const btn = document.createElement('button');
+          btn.dataset.shirtIdx = idx;
+          btn.textContent = s.name;
+          btn.addEventListener('click', () => {
+            state.shirtDesignIdx = idx;
+            SoundFX.uiClick();
+            syncAllStateToSceneAndUI();
+          });
+          shirtGrid.appendChild(btn);
+        });
+
+        const buildSwatches = (containerId, palette, groupKey, stateKey) => {
+          const wrap = document.getElementById(containerId);
+          palette.forEach((item, idx) => {
+            const sw = document.createElement('button');
+            sw.dataset.swatchGroup = groupKey;
+            sw.dataset.swatchIdx = idx;
+            sw.title = item.name;
+            sw.className = 'w-7 h-7 rounded-lg border border-black shadow-md transition-transform';
+            sw.style.backgroundColor = item.hex;
+            sw.addEventListener('click', () => {
+              state[stateKey] = idx;
+              SoundFX.uiClick();
+              syncAllStateToSceneAndUI();
+            });
+            wrap.appendChild(sw);
+          });
+        };
+
+        buildSwatches('skinSwatches', SKIN_PALETTE, 'skin', 'skinIdx');
+        buildSwatches('slimeSwatches', SLIME_PALETTE, 'slime', 'slimeIdx');
+        buildSwatches('shirtSwatches', SHIRT_PALETTE, 'shirt', 'shirtIdx');
+        buildSwatches('pantsSwatches', PANTS_PALETTE, 'pants', 'pantsIdx');
+      }
+
+      /* ============================================================================
+         14. DRAWER, POPOVER MENU, COLLECTOR CARD & SMART TOUCH VISIBILITY
+         ============================================================================ */
+      function toggleDrawer(forceState = null) {
+        state.drawerOpen = forceState !== null ? forceState : !state.drawerOpen;
+        const drawer = document.getElementById('customizerDrawer');
+        const backdrop = document.getElementById('drawerBackdrop');
+        const dock = document.getElementById('bottomActionDock');
+        if (state.drawerOpen) {
+          drawer.classList.remove('drawer-closed');
+          drawer.classList.add('drawer-open');
+          backdrop.classList.remove('hidden');
+          dock.classList.add('hidden');
+        } else {
+          drawer.classList.remove('drawer-open');
+          drawer.classList.add('drawer-closed');
+          backdrop.classList.add('hidden');
+          dock.classList.remove('hidden');
+        }
+        updateTouchControlsVisibility();
+      }
+
+      function toggleCollectorCard() {
+        state.cardFrameEnabled = !state.cardFrameEnabled;
+        const overlay = document.getElementById('collectorCardOverlay');
+        overlay.classList.toggle('hidden', !state.cardFrameEnabled);
+        document.getElementById('menuCardState').textContent = state.cardFrameEnabled ? 'ON' : 'OFF';
+        document.getElementById('menuCardState').className = state.cardFrameEnabled ? 'font-pixel text-[9px] text-cyberYellow' : 'font-pixel text-[9px] text-slate-400';
+        document.getElementById('drawerCardState').textContent = state.cardFrameEnabled ? 'ON' : 'OFF';
+        SoundFX.cardFlip();
+      }
+
+      function updateTouchControlsVisibility() {
+        const layer = document.getElementById('touchControlsLayer');
+        const badge = document.getElementById('menuTouchState');
+        badge.textContent = state.touchPadMode.toUpperCase();
+
+        if (state.touchPadMode === 'off') {
+          layer.classList.add('hidden');
+          return;
+        }
+        if (state.touchPadMode === 'on') {
+          layer.classList.remove('hidden');
+          return;
+        }
+        if (state.drawerOpen || gamepadConnected) {
+          layer.classList.add('hidden');
+        } else {
+          layer.classList.remove('hidden');
+        }
+      }
+
+      let toastTimer = null;
+      function showToast(msg) {
+        const banner = document.getElementById('toastBanner');
+        document.getElementById('toastText').textContent = msg;
+        banner.style.opacity = '1';
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => {
+          banner.style.opacity = '0';
+        }, 2400);
+      }
+
+      /* ============================================================================
+         15. ROCK-SOLID VECTOR .SVG METADATA PAYLOAD & BIDIRECTIONAL .SVG / .JSON I/O
+         ============================================================================ */
+      function escapeXmlAttr(str) {
+        return String(str ?? '')
+          .replace(/&/g, '&amp;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&apos;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;');
+      }
+
+      function escapeXmlText(str) {
+        return String(str ?? '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;');
+      }
+
+      // UTF-8 safe Base64 helpers so arbitrary characters in names/JSON never break XML
+      function encodeUtf8Base64(str) {
+        const bytes = new TextEncoder().encode(str);
+        let binary = '';
+        for (let i = 0; i < bytes.length; i++) {
+          binary += String.fromCharCode(bytes[i]);
+        }
+        return btoa(binary);
+      }
+
+      function decodeUtf8Base64(b64) {
+        const cleaned = String(b64 ?? '').replace(/[^A-Za-z0-9+/=]/g, '');
+        const binary = atob(cleaned);
+        const bytes = new Uint8Array(binary.length);
+        for (let i = 0; i < binary.length; i++) {
+          bytes[i] = binary.charCodeAt(i);
+        }
+        return new TextDecoder().decode(bytes);
+      }
+
+      function buildExportMetadataObject() {
+        const rarity = computeRarity();
+        const characterStatePayload = {
+          name: String(state.name || 'DIRTY BLOCK'),
+          keepDefaultName: Boolean(state.keepDefaultName),
+          seed: Number(state.seed) || 2026042,
+          skinIdx: Number(state.skinIdx) || 0,
+          slimeIdx: Number(state.slimeIdx) || 0,
+          shirtIdx: Number(state.shirtIdx) || 0,
+          pantsIdx: Number(state.pantsIdx) || 0,
+          faceIdx: Number(state.faceIdx) || 0,
+          shirtDesignIdx: Number(state.shirtDesignIdx) || 0,
+          headMutationIdx: Number(state.headMutationIdx) || 0,
+          bodyHorrorIdx: Number(state.bodyHorrorIdx) || 0,
+          fliesEnabled: Boolean(state.fliesEnabled),
+          fumesEnabled: Boolean(state.fumesEnabled),
+          cardFrameEnabled: Boolean(state.cardFrameEnabled),
+          emote: EMOTES.includes(state.emote) ? state.emote : 'idle'
+        };
+
+        return {
+          app: 'DIRTY BLOCKS',
+          series: 'TOXIC BIOME SERIES • EST. 2026',
+          version: '1.1.0',
+          characterName: characterStatePayload.name,
+          keepDefaultName: characterStatePayload.keepDefaultName,
+          seed: characterStatePayload.seed,
+          cardNumber: rarity.cardNum,
+          rarity: {
+            tier: rarity.id,
+            score: rarity.score,
+            color: rarity.color
+          },
+          traits: {
+            skin: SKIN_PALETTE[characterStatePayload.skinIdx],
+            slime: SLIME_PALETTE[characterStatePayload.slimeIdx],
+            shirtColor: SHIRT_PALETTE[characterStatePayload.shirtIdx],
+            pantsColor: PANTS_PALETTE[characterStatePayload.pantsIdx],
+            face: FACES[characterStatePayload.faceIdx],
+            shirtDesign: SHIRTS[characterStatePayload.shirtDesignIdx],
+            headMutation: HEAD_MUTATIONS[characterStatePayload.headMutationIdx],
+            bodyHorror: BODY_HORRORS[characterStatePayload.bodyHorrorIdx],
+            fliesEnabled: characterStatePayload.fliesEnabled,
+            fumesEnabled: characterStatePayload.fumesEnabled,
+            cardFrameEnabled: characterStatePayload.cardFrameEnabled
+          },
+          character: characterStatePayload,
+          studioState: { ...state, ...characterStatePayload }
+        };
+      }
+
+      function generateStandaloneVectorSVG() {
+        const meta = buildExportMetadataObject();
+        const skin = SKIN_PALETTE[state.skinIdx];
+        const slime = SLIME_PALETTE[state.slimeIdx];
+        const shirt = SHIRT_PALETTE[state.shirtIdx];
+        const pants = PANTS_PALETTE[state.pantsIdx];
+        const face = FACES[state.faceIdx];
+        const shirtDes = SHIRTS[state.shirtDesignIdx];
+        const headMut = HEAD_MUTATIONS[state.headMutationIdx];
+        const bodyHor = BODY_HORRORS[state.bodyHorrorIdx];
+        const rarity = meta.rarity;
+
+        const displayName = (state.name || 'DIRTY BLOCK').trim().toUpperCase();
+        const jsonCompact = JSON.stringify(meta);
+        const jsonBase64 = encodeUtf8Base64(jsonCompact);
+
+        let headMutSVG = '';
+        if (headMut.id === 'exposed_brain') {
+          headMutSVG = `
+            <rect x="232" y="164" width="66" height="36" fill="#f472b6" stroke="#090b10" stroke-width="4"/>
+            <rect x="302" y="160" width="66" height="40" fill="#ec4899" stroke="#090b10" stroke-width="4"/>
+            <rect x="248" y="172" width="18" height="8" fill="#831843"/>
+            <rect x="318" y="174" width="22" height="8" fill="#831843"/>
+          `;
+        } else if (headMut.id === 'melting_slime') {
+          headMutSVG = `
+            <rect x="218" y="186" width="164" height="28" fill="${slime.hex}" stroke="#090b10" stroke-width="4"/>
+            <rect x="226" y="214" width="22" height="44" fill="${slime.hex}" stroke="#090b10" stroke-width="3"/>
+            <rect x="352" y="214" width="20" height="54" fill="${slime.dark}" stroke="#090b10" stroke-width="3"/>
+          `;
+        } else if (headMut.id === 'toilet_plunger') {
+          headMutSVG = `
+            <rect x="288" y="88" width="24" height="82" fill="#b45309" stroke="#090b10" stroke-width="4"/>
+            <rect x="255" y="164" width="90" height="32" fill="#dc2626" stroke="#090b10" stroke-width="4"/>
+          `;
+        } else if (headMut.id === 'cracked_skull') {
+          headMutSVG = `
+            <polygon points="225,195 275,168 292,195" fill="#f1f5f9" stroke="#090b10" stroke-width="4"/>
+            <polygon points="308,195 335,170 375,195" fill="#e2e8f0" stroke="#090b10" stroke-width="4"/>
+          `;
+        } else if (headMut.id === 'trash_lid') {
+          headMutSVG = `
+            <rect x="276" y="158" width="48" height="18" fill="#94a3b8" stroke="#090b10" stroke-width="4"/>
+            <rect x="206" y="176" width="188" height="20" fill="#cbd5e1" stroke="#090b10" stroke-width="4"/>
+          `;
+        } else if (headMut.id === 'spring_eyeballs') {
+          headMutSVG = `
+            <rect x="246" y="154" width="12" height="42" fill="#cbd5e1" stroke="#090b10" stroke-width="3"/>
+            <rect x="342" y="154" width="12" height="42" fill="#cbd5e1" stroke="#090b10" stroke-width="3"/>
+            <rect x="232" y="122" width="40" height="36" fill="#ffffff" stroke="#090b10" stroke-width="4"/>
+            <rect x="328" y="122" width="40" height="36" fill="#ffffff" stroke="#090b10" stroke-width="4"/>
+            <rect x="246" y="134" width="14" height="14" fill="#ef4444"/>
+            <rect x="340" y="134" width="14" height="14" fill="#ef4444"/>
+          `;
+        } else if (headMut.id === 'cyber_mohawk') {
+          headMutSVG = `
+            <rect x="286" y="136" width="28" height="60" fill="${slime.hex}" stroke="#090b10" stroke-width="4"/>
+            <rect x="260" y="156" width="22" height="40" fill="${slime.dark}" stroke="#090b10" stroke-width="4"/>
+            <rect x="318" y="156" width="22" height="40" fill="${slime.dark}" stroke="#090b10" stroke-width="4"/>
+          `;
+        } else if (headMut.id === 'garbage_bag') {
+          headMutSVG = `
+            <rect x="278" y="152" width="44" height="34" fill="#18181b" stroke="#090b10" stroke-width="4"/>
+            <rect x="274" y="180" width="52" height="10" fill="#ef4444"/>
+            <rect x="216" y="190" width="168" height="110" fill="#18181b" stroke="#090b10" stroke-width="4"/>
+          `;
+        }
+
+        let faceSVG = `
+          <rect x="242" y="232" width="32" height="18" fill="#ffffff"/>
+          <rect x="256" y="232" width="16" height="18" fill="#090b10"/>
+          <rect x="326" y="232" width="32" height="18" fill="#ffffff"/>
+          <rect x="326" y="232" width="16" height="18" fill="#090b10"/>
+        `;
+        if (face.id === 'cyber_visor') {
+          faceSVG = `
+            <rect x="224" y="228" width="152" height="28" fill="#090b10"/>
+            <rect x="236" y="234" width="128" height="12" fill="#ef4444"/>
+            <rect x="264" y="246" width="56" height="6" fill="#facc15"/>
+          `;
+        } else if (face.id === 'x_eyes_dead') {
+          faceSVG = `
+            <path d="M242,228 L272,254 M272,228 L242,254 M328,228 L358,254 M358,228 L328,254" stroke="#ef4444" stroke-width="8"/>
+          `;
+        }
+
+        const mouthSVG = `
+          <rect x="258" y="276" width="84" height="20" fill="#1e0b10"/>
+          <rect x="292" y="284" width="22" height="46" fill="${slime.hex}" stroke="#090b10" stroke-width="3"/>
+          <rect x="272" y="276" width="14" height="10" fill="#fef08a"/>
+        `;
+
+        let torsoSVG = `
+          <rect x="224" y="328" width="152" height="196" fill="${shirt.hex}" stroke="#090b10" stroke-width="5"/>
+          <rect x="278" y="328" width="44" height="16" fill="${skin.hex}"/>
+          <rect x="244" y="376" width="112" height="68" fill="${slime.hex}" fill-opacity="0.85" stroke="#090b10" stroke-width="3"/>
+          <text x="300" y="418" text-anchor="middle" font-family="monospace" font-weight="bold" font-size="16" fill="#090b10">${escapeXmlText(shirtDes.name.toUpperCase())}</text>
+        `;
+        if (bodyHor.id === 'hollow_ribcage') {
+          torsoSVG = `
+            <rect x="286" y="328" width="28" height="196" fill="#cbd5e1" stroke="#090b10" stroke-width="4"/>
+            <rect x="232" y="352" width="136" height="22" fill="#f8fafc" stroke="#090b10" stroke-width="4"/>
+            <rect x="232" y="402" width="136" height="22" fill="#f8fafc" stroke="#090b10" stroke-width="4"/>
+            <rect x="232" y="452" width="136" height="22" fill="#f8fafc" stroke="#090b10" stroke-width="4"/>
+            <rect x="272" y="384" width="56" height="62" fill="${slime.hex}" stroke="#090b10" stroke-width="4"/>
+          `;
+        } else if (bodyHor.id === 'trash_torso') {
+          torsoSVG = `
+            <rect x="216" y="328" width="168" height="196" fill="#475569" stroke="#090b10" stroke-width="5"/>
+            <rect x="208" y="328" width="184" height="20" fill="#94a3b8" stroke="#090b10" stroke-width="4"/>
+            <rect x="252" y="374" width="14" height="120" fill="#1e293b"/>
+            <rect x="293" y="374" width="14" height="120" fill="#1e293b"/>
+            <rect x="334" y="374" width="14" height="120" fill="#1e293b"/>
+          `;
+        }
+
+        const neckBoltsSVG = bodyHor.id === 'neck_bolts' ? `
+          <rect x="192" y="314" width="36" height="14" fill="#cbd5e1" stroke="#090b10" stroke-width="3"/>
+          <rect x="184" y="306" width="14" height="30" fill="#94a3b8" stroke="#090b10" stroke-width="3"/>
+          <rect x="372" y="314" width="36" height="14" fill="#cbd5e1" stroke="#090b10" stroke-width="3"/>
+          <rect x="402" y="306" width="14" height="30" fill="#94a3b8" stroke="#090b10" stroke-width="3"/>
+        ` : '';
+
+        const leftArmSVG = bodyHor.id === 'tentacle_arm' ? `
+          <rect x="378" y="332" width="64" height="52" fill="${slime.hex}" stroke="#090b10" stroke-width="4"/>
+          <rect x="386" y="384" width="54" height="52" fill="${slime.dark}" stroke="#090b10" stroke-width="4"/>
+          <rect x="394" y="436" width="44" height="52" fill="${slime.hex}" stroke="#090b10" stroke-width="4"/>
+          <rect x="402" y="488" width="32" height="44" fill="${slime.dark}" stroke="#090b10" stroke-width="4"/>
+        ` : `
+          <rect x="378" y="330" width="66" height="54" fill="${shirt.hex}" stroke="#090b10" stroke-width="5"/>
+          <rect x="378" y="384" width="66" height="92" fill="${skin.hex}" stroke="#090b10" stroke-width="5"/>
+          <rect x="378" y="476" width="66" height="46" fill="${slime.dark}" stroke="#090b10" stroke-width="5"/>
+        `;
+
+        const fliesSVG = state.fliesEnabled ? `
+          <g>
+            <rect x="148" y="184" width="16" height="12" fill="#090b10"/>
+            <rect x="144" y="176" width="24" height="6" fill="#6dff4f"/>
+            <rect x="442" y="210" width="16" height="12" fill="#090b10"/>
+            <rect x="438" y="202" width="24" height="6" fill="#6dff4f"/>
+            <rect x="172" y="264" width="14" height="10" fill="#090b10"/>
+            <rect x="424" y="156" width="14" height="10" fill="#090b10"/>
+          </g>
+        ` : '';
+
+        const fumesSVG = state.fumesEnabled ? `
+          <g opacity="0.72">
+            <rect x="176" y="132" width="18" height="18" fill="#a3e635"/>
+            <rect x="408" y="116" width="22" height="22" fill="#6dff4f"/>
+            <rect x="292" y="96" width="16" height="16" fill="#a3e635"/>
+          </g>
+        ` : '';
+
+        const cardOverlaySVG = state.cardFrameEnabled ? `
+          <rect x="12" y="12" width="576" height="776" rx="22" fill="none" stroke="#facc15" stroke-width="18"/>
+          <rect x="12" y="12" width="576" height="776" rx="22" fill="none" stroke="#090b10" stroke-width="6"/>
+          <g transform="rotate(-2.2 180 65)">
+            <rect x="34" y="34" width="310" height="64" rx="10" fill="#dc2626" stroke="#090b10" stroke-width="5"/>
+            <text x="52" y="76" font-family="Impact, sans-serif" font-size="38" fill="#fde047" letter-spacing="2">DIRTY BLOCKS</text>
+          </g>
+          <rect x="438" y="36" width="124" height="32" rx="8" fill="#090b10" stroke="#facc15" stroke-width="3"/>
+          <text x="500" y="57" text-anchor="middle" font-family="monospace" font-weight="bold" font-size="16" fill="#facc15">${escapeXmlText(rarity.cardNum)}</text>
+          <rect x="408" y="74" width="154" height="28" rx="8" fill="#090b10" stroke="${rarity.color}" stroke-width="3"/>
+          <text x="485" y="93" text-anchor="middle" font-family="monospace" font-weight="bold" font-size="12" fill="${rarity.color}">${escapeXmlText(rarity.id)}</text>
+          <rect x="74" y="692" width="452" height="72" rx="14" fill="#facc15" stroke="#090b10" stroke-width="5"/>
+          <text x="300" y="734" text-anchor="middle" font-family="Impact, sans-serif" font-size="36" fill="#090b10" letter-spacing="2">${escapeXmlText(displayName)}</text>
+          <text x="300" y="754" text-anchor="middle" font-family="monospace" font-weight="bold" font-size="11" fill="#18181b">TOXIC BIOME SERIES • EST. 2026 • ROT ${rarity.score}</text>
+        ` : '';
+
+        // Store UTF-8 Base64 JSON + escaped JSON in <g id="DirtyBlocksJSONData"> and explicit data-* attributes on <svg>.
+        // Base64 only uses [A-Za-z0-9+/=], preventing XML parser corruption or CDATA/entity truncation.
+        return `<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg"
+     viewBox="0 0 600 800"
+     width="600"
+     height="800"
+     data-app="DIRTY BLOCKS"
+     data-name="${escapeXmlAttr(displayName)}"
+     data-keep-default-name="${Boolean(state.keepDefaultName)}"
+     data-seed="${Number(state.seed)}"
+     data-skin-idx="${Number(state.skinIdx)}"
+     data-slime-idx="${Number(state.slimeIdx)}"
+     data-shirt-idx="${Number(state.shirtIdx)}"
+     data-pants-idx="${Number(state.pantsIdx)}"
+     data-face-idx="${Number(state.faceIdx)}"
+     data-shirt-design-idx="${Number(state.shirtDesignIdx)}"
+     data-head-mutation-idx="${Number(state.headMutationIdx)}"
+     data-body-horror-idx="${Number(state.bodyHorrorIdx)}"
+     data-flies-enabled="${Boolean(state.fliesEnabled)}"
+     data-fumes-enabled="${Boolean(state.fumesEnabled)}"
+     data-card-frame-enabled="${Boolean(state.cardFrameEnabled)}"
+     data-card-number="${escapeXmlAttr(rarity.cardNum)}"
+     data-rarity="${escapeXmlAttr(rarity.id)}"
+     data-rot-score="${rarity.score}">
+  <title>DIRTY BLOCKS — ${escapeXmlText(displayName)} (${escapeXmlText(rarity.cardNum)})</title>
+  <desc>Dirty Blocks Voxel Mutant Character | Name: ${escapeXmlText(displayName)} | Seed: ${state.seed} | Rarity: ${escapeXmlText(rarity.id)} (${rarity.score})</desc>
+  <g id="DirtyBlocksJSONData"
+     data-json-base64="${jsonBase64}"
+     data-json-payload="${escapeXmlAttr(jsonCompact)}"></g>
+
+  <defs>
+    <radialGradient id="abyssBg" cx="50%" cy="45%" r="65%">
+      <stop offset="0%" stop-color="#131c28"/>
+      <stop offset="100%" stop-color="#07090e"/>
+    </radialGradient>
+  </defs>
+
+  <rect width="600" height="800" fill="url(#abyssBg)"/>
+
+  <g id="BaseplatePodium">
+    <polygon points="96,650 504,650 546,684 54,684" fill="#161b26" stroke="#090b10" stroke-width="5"/>
+    <rect x="54" y="684" width="492" height="24" fill="#0b0e14" stroke="#6dff4f" stroke-width="4"/>
+    <rect x="116" y="660" width="68" height="12" fill="${slime.hex}"/>
+    <rect x="388" y="664" width="84" height="12" fill="${slime.hex}"/>
+    <rect x="258" y="670" width="76" height="10" fill="${slime.dark}"/>
+  </g>
+
+  <g id="VoxelMutantCharacter">
+    <rect x="226" y="524" width="72" height="114" fill="${pants.hex}" stroke="#090b10" stroke-width="5"/>
+    <rect x="226" y="638" width="72" height="28" fill="#18181b" stroke="#090b10" stroke-width="5"/>
+    <rect x="234" y="656" width="56" height="8" fill="${slime.hex}"/>
+
+    <rect x="302" y="524" width="72" height="114" fill="${pants.hex}" stroke="#090b10" stroke-width="5"/>
+    <rect x="302" y="638" width="72" height="28" fill="#18181b" stroke="#090b10" stroke-width="5"/>
+    <rect x="310" y="656" width="56" height="8" fill="${slime.hex}"/>
+
+    ${torsoSVG}
+    ${neckBoltsSVG}
+
+    <rect x="156" y="330" width="66" height="54" fill="${shirt.hex}" stroke="#090b10" stroke-width="5"/>
+    <rect x="156" y="384" width="66" height="92" fill="${skin.hex}" stroke="#090b10" stroke-width="5"/>
+    <rect x="156" y="476" width="66" height="46" fill="${slime.dark}" stroke="#090b10" stroke-width="5"/>
+
+    ${leftArmSVG}
+
+    <rect x="224" y="196" width="152" height="132" fill="${skin.hex}" stroke="#090b10" stroke-width="5"/>
+    <rect x="224" y="196" width="152" height="14" fill="${slime.hex}" fill-opacity="0.7"/>
+    ${faceSVG}
+    ${mouthSVG}
+
+    ${headMutSVG}
+  </g>
+
+  ${fliesSVG}
+  ${fumesSVG}
+
+  ${cardOverlaySVG}
+</svg>`;
+      }
+
+      function triggerDownload(filename, content, mimeType) {
+        const blob = new Blob([content], { type: mimeType });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        setTimeout(() => URL.revokeObjectURL(url), 1200);
+      }
+
+      function clampIndex(val, len, fallback = 0) {
+        const n = Number(val);
+        if (!Number.isFinite(n)) return fallback;
+        return ((Math.trunc(n) % len) + len) % len;
+      }
+
+      function parseBool(val, fallback) {
+        if (typeof val === 'boolean') return val;
+        if (typeof val === 'string') {
+          const low = val.trim().toLowerCase();
+          if (low === 'true' || low === '1' || low === 'yes' || low === 'on') return true;
+          if (low === 'false' || low === '0' || low === 'no' || low === 'off') return false;
+        }
+        return fallback;
+      }
+
+      function applyRestoredMetadata(meta) {
+        if (!meta || typeof meta !== 'object') {
+          showToast('EMPTY METADATA PAYLOAD');
+          return false;
+        }
+
+        const src = meta.character || meta.studioState || meta;
+        const traits = meta.traits || {};
+        const findIdx = (arr, id) => {
+          if (!id) return null;
+          const idx = arr.findIndex((x) => x.id === id);
+          return idx >= 0 ? idx : null;
+        };
+
+        const restoredSeed = Number(src.seed ?? meta.seed);
+        if (Number.isFinite(restoredSeed) && restoredSeed > 0) {
+          state.seed = Math.trunc(restoredSeed);
+        }
+
+        const restoredName = src.name ?? meta.characterName ?? meta.name;
+        if (typeof restoredName === 'string' && restoredName.trim().length > 0) {
+          state.name = restoredName.trim().toUpperCase().slice(0, 24);
+        }
+
+        if (src.keepDefaultName !== undefined || meta.keepDefaultName !== undefined) {
+          state.keepDefaultName = parseBool(src.keepDefaultName ?? meta.keepDefaultName, state.keepDefaultName);
+        }
+
+        state.skinIdx = src.skinIdx !== undefined
+          ? clampIndex(src.skinIdx, SKIN_PALETTE.length, state.skinIdx)
+          : (findIdx(SKIN_PALETTE, traits.skin?.id) ?? state.skinIdx);
+
+        state.slimeIdx = src.slimeIdx !== undefined
+          ? clampIndex(src.slimeIdx, SLIME_PALETTE.length, state.slimeIdx)
+          : (findIdx(SLIME_PALETTE, traits.slime?.id) ?? state.slimeIdx);
+
+        state.shirtIdx = src.shirtIdx !== undefined
+          ? clampIndex(src.shirtIdx, SHIRT_PALETTE.length, state.shirtIdx)
+          : (findIdx(SHIRT_PALETTE, traits.shirtColor?.id) ?? state.shirtIdx);
+
+        state.pantsIdx = src.pantsIdx !== undefined
+          ? clampIndex(src.pantsIdx, PANTS_PALETTE.length, state.pantsIdx)
+          : (findIdx(PANTS_PALETTE, traits.pantsColor?.id) ?? state.pantsIdx);
+
+        state.faceIdx = src.faceIdx !== undefined
+          ? clampIndex(src.faceIdx, FACES.length, state.faceIdx)
+          : (findIdx(FACES, traits.face?.id) ?? state.faceIdx);
+
+        state.shirtDesignIdx = src.shirtDesignIdx !== undefined
+          ? clampIndex(src.shirtDesignIdx, SHIRTS.length, state.shirtDesignIdx)
+          : (findIdx(SHIRTS, traits.shirtDesign?.id) ?? state.shirtDesignIdx);
+
+        state.headMutationIdx = src.headMutationIdx !== undefined
+          ? clampIndex(src.headMutationIdx, HEAD_MUTATIONS.length, state.headMutationIdx)
+          : (findIdx(HEAD_MUTATIONS, traits.headMutation?.id) ?? state.headMutationIdx);
+
+        state.bodyHorrorIdx = src.bodyHorrorIdx !== undefined
+          ? clampIndex(src.bodyHorrorIdx, BODY_HORRORS.length, state.bodyHorrorIdx)
+          : (findIdx(BODY_HORRORS, traits.bodyHorror?.id) ?? state.bodyHorrorIdx);
+
+        state.fliesEnabled = parseBool(src.fliesEnabled ?? traits.fliesEnabled, state.fliesEnabled);
+        state.fumesEnabled = parseBool(src.fumesEnabled ?? traits.fumesEnabled, state.fumesEnabled);
+        state.cardFrameEnabled = parseBool(src.cardFrameEnabled ?? traits.cardFrameEnabled, state.cardFrameEnabled);
+
+        if (typeof src.emote === 'string' && EMOTES.includes(src.emote)) {
+          state.emote = src.emote;
+        }
+
+        state.customPaletteHex = null;
+        document.getElementById('externalSvgPreviewBox').classList.add('hidden');
+
+        SoundFX.mutateSquelch();
+        triggerScreenShake();
+        triggerSlimeSplatBurst();
+        syncAllStateToSceneAndUI();
+        showToast(`RESTORED ${state.name} (#${state.seed})`);
+        return true;
+      }
+
+      function extractDirtyBlocksPayloadFromSVG(svgText) {
+        // 1. Try DOMParser first
+        try {
+          const parser = new DOMParser();
+          const doc = parser.parseFromString(svgText, 'image/svg+xml');
+          const svgEl = doc.querySelector('svg');
+
+          // Check dedicated JSON holder element (#DirtyBlocksJSONData)
+          const holder = doc.getElementById('DirtyBlocksJSONData') || doc.querySelector('[data-json-base64], [data-json-payload]');
+          if (holder) {
+            const b64 = holder.getAttribute('data-json-base64');
+            if (b64) {
+              const decoded = decodeUtf8Base64(b64);
+              const parsed = JSON.parse(decoded);
+              if (parsed && typeof parsed === 'object') return { kind: 'dirty_blocks', data: parsed };
+            }
+            const rawJson = holder.getAttribute('data-json-payload');
+            if (rawJson) {
+              const parsed = JSON.parse(rawJson);
+              if (parsed && typeof parsed === 'object') return { kind: 'dirty_blocks', data: parsed };
+            }
+          }
+
+          // Check <metadata> or <desc> JSON blocks if present
+          const metaEl = doc.querySelector('metadata');
+          if (metaEl && metaEl.textContent) {
+            const trimmed = metaEl.textContent.trim();
+            if (trimmed.startsWith('{')) {
+              const parsed = JSON.parse(trimmed);
+              if (parsed && typeof parsed === 'object') return { kind: 'dirty_blocks', data: parsed };
+            }
+          }
+
+          // Check data-* attributes directly on <svg>
+          if (svgEl && (svgEl.getAttribute('data-app') === 'DIRTY BLOCKS' || svgEl.hasAttribute('data-seed'))) {
+            const fromAttrs = {
+              app: svgEl.getAttribute('data-app') || 'DIRTY BLOCKS',
+              name: svgEl.getAttribute('data-name') || 'CREEPER CARL',
+              keepDefaultName: parseBool(svgEl.getAttribute('data-keep-default-name'), false),
+              seed: Number(svgEl.getAttribute('data-seed')) || 2026042,
+              skinIdx: Number(svgEl.getAttribute('data-skin-idx') ?? 0),
+              slimeIdx: Number(svgEl.getAttribute('data-slime-idx') ?? 0),
+              shirtIdx: Number(svgEl.getAttribute('data-shirt-idx') ?? 0),
+              pantsIdx: Number(svgEl.getAttribute('data-pants-idx') ?? 0),
+              faceIdx: Number(svgEl.getAttribute('data-face-idx') ?? 0),
+              shirtDesignIdx: Number(svgEl.getAttribute('data-shirt-design-idx') ?? 0),
+              headMutationIdx: Number(svgEl.getAttribute('data-head-mutation-idx') ?? 0),
+              bodyHorrorIdx: Number(svgEl.getAttribute('data-body-horror-idx') ?? 0),
+              fliesEnabled: parseBool(svgEl.getAttribute('data-flies-enabled'), true),
+              fumesEnabled: parseBool(svgEl.getAttribute('data-fumes-enabled'), true),
+              cardFrameEnabled: parseBool(svgEl.getAttribute('data-card-frame-enabled'), false)
+            };
+            return { kind: 'dirty_blocks', data: fromAttrs };
+          }
+        } catch {
+          // Fall through to regex extraction below
+        }
+
+        // 2. Fallback regex extraction for raw text / partially mangled XML
+        const b64Match = svgText.match(/data-json-base64\s*=\s*["']([A-Za-z0-9+/=\s]+)["']/i);
+        if (b64Match && b64Match[1]) {
+          try {
+            const parsed = JSON.parse(decodeUtf8Base64(b64Match[1]));
+            if (parsed && typeof parsed === 'object') return { kind: 'dirty_blocks', data: parsed };
+          } catch {
+            // Ignore malformed base64
+          }
+        }
+
+        const appMatch = svgText.match(/data-app\s*=\s*["']DIRTY BLOCKS["']/i);
+        if (appMatch) {
+          const getAttr = (attr) => {
+            const m = svgText.match(new RegExp(`${attr}\\s*=\\s*["']([^"']*)["']`, 'i'));
+            return m ? m[1] : null;
+          };
+          return {
+            kind: 'dirty_blocks',
+            data: {
+              app: 'DIRTY BLOCKS',
+              name: getAttr('data-name') || 'CREEPER CARL',
+              keepDefaultName: parseBool(getAttr('data-keep-default-name'), false),
+              seed: Number(getAttr('data-seed')) || 2026042,
+              skinIdx: Number(getAttr('data-skin-idx') ?? 0),
+              slimeIdx: Number(getAttr('data-slime-idx') ?? 0),
+              shirtIdx: Number(getAttr('data-shirt-idx') ?? 0),
+              pantsIdx: Number(getAttr('data-pants-idx') ?? 0),
+              faceIdx: Number(getAttr('data-face-idx') ?? 0),
+              shirtDesignIdx: Number(getAttr('data-shirt-design-idx') ?? 0),
+              headMutationIdx: Number(getAttr('data-head-mutation-idx') ?? 0),
+              bodyHorrorIdx: Number(getAttr('data-body-horror-idx') ?? 0),
+              fliesEnabled: parseBool(getAttr('data-flies-enabled'), true),
+              fumesEnabled: parseBool(getAttr('data-fumes-enabled'), true),
+              cardFrameEnabled: parseBool(getAttr('data-card-frame-enabled'), false)
+            }
+          };
+        }
+
+        return null;
+      }
+
+      function hexToRgb(hex) {
+        const clean = hex.replace('#', '');
+        const full = clean.length === 3 ? clean.split('').map((c) => c + c).join('') : clean;
+        const num = parseInt(full, 16);
+        return [(num >> 16) & 255, (num >> 8) & 255, num & 255];
+      }
+
+      function closestPaletteIndex(hex, palette) {
+        const [r1, g1, b1] = hexToRgb(hex);
+        let bestIdx = 0;
+        let bestDist = Infinity;
+        palette.forEach((p, idx) => {
+          const [r2, g2, b2] = hexToRgb(p.hex);
+          const d = (r1 - r2) ** 2 + (g1 - g2) ** 2 + (b1 - b2) ** 2;
+          if (d < bestDist) {
+            bestDist = d;
+            bestIdx = idx;
+          }
+        });
+        return bestIdx;
+      }
+
+      function importExternalCustomSVG(svgText, filename) {
+        const parser = new DOMParser();
+        const doc = parser.parseFromString(svgText, 'image/svg+xml');
+        const svgEl = doc.querySelector('svg');
+        if (!svgEl && !/<svg[\s>]/i.test(svgText)) {
+          showToast('INVALID SVG FILE');
+          return;
+        }
+
+        const titleEl = doc.querySelector('title');
+        const rawTitle = (titleEl?.textContent || filename.replace(/\.svg$/i, '') || 'CUSTOM MUTANT').trim();
+        state.name = rawTitle.slice(0, 22).toUpperCase();
+
+        const hexMatches = svgText.match(/#[0-9a-fA-F]{6}\b/g) || [];
+        const freq = {};
+        hexMatches.forEach((h) => {
+          const up = h.toLowerCase();
+          if (up !== '#000000' && up !== '#ffffff' && up !== '#090b10' && up !== '#07090e') {
+            freq[up] = (freq[up] || 0) + 1;
+          }
+        });
+        const sortedHexes = Object.entries(freq).sort((a, b) => b[1] - a[1]).map((e) => e[0]);
+
+        let hash = 2166136261;
+        for (let i = 0; i < svgText.length; i++) {
+          hash ^= svgText.charCodeAt(i);
+          hash = Math.imul(hash, 16777619);
+        }
+        const detSeed = ((hash >>> 0) % 8999999) + 100000;
+        mutateRandomSeed(detSeed);
+
+        if (sortedHexes[0]) state.skinIdx = closestPaletteIndex(sortedHexes[0], SKIN_PALETTE);
+        if (sortedHexes[1]) state.slimeIdx = closestPaletteIndex(sortedHexes[1], SLIME_PALETTE);
+        if (sortedHexes[2]) state.shirtIdx = closestPaletteIndex(sortedHexes[2], SHIRT_PALETTE);
+        if (sortedHexes[3]) state.pantsIdx = closestPaletteIndex(sortedHexes[3], PANTS_PALETTE);
+
+        const previewBox = document.getElementById('externalSvgPreviewBox');
+        const thumbImg = document.getElementById('externalSvgThumb');
+        const swatchRow = document.getElementById('externalSvgSwatches');
+        const blobUrl = URL.createObjectURL(new Blob([svgText], { type: 'image/svg+xml' }));
+        thumbImg.src = blobUrl;
+        document.getElementById('externalSvgTitle').textContent = state.name;
+        swatchRow.innerHTML = '';
+        sortedHexes.slice(0, 5).forEach((hx) => {
+          const dot = document.createElement('span');
+          dot.className = 'w-4 h-4 rounded border border-black';
+          dot.style.backgroundColor = hx;
+          swatchRow.appendChild(dot);
+        });
+        previewBox.classList.remove('hidden');
+
+        syncAllStateToSceneAndUI();
+        showToast(`MAPPED EXTERNAL SVG: ${state.name}`);
+      }
+
+      function handleImportedFile(file) {
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+          const text = String(ev.target?.result || '');
+          const isJsonFile = file.name.toLowerCase().endsWith('.json') || (!/<svg[\s>]/i.test(text) && text.trim().startsWith('{'));
+
+          if (isJsonFile) {
+            try {
+              const parsed = JSON.parse(text.trim());
+              applyRestoredMetadata(parsed);
+            } catch {
+              showToast('INVALID JSON METADATA FILE');
+            }
+            return;
+          }
+
+          const extracted = extractDirtyBlocksPayloadFromSVG(text);
+          if (extracted && extracted.kind === 'dirty_blocks') {
+            applyRestoredMetadata(extracted.data);
+            return;
+          }
+
+          importExternalCustomSVG(text, file.name);
+        };
+        reader.onerror = () => {
+          showToast('FAILED TO READ FILE');
+        };
+        reader.readAsText(file, 'utf-8');
+      }
+
+      /* ============================================================================
+         16. WIRE UP EVENT LISTENERS
+         ============================================================================ */
+      function bindUIEvents() {
+        const menuToggleBtn = document.getElementById('menuToggleBtn');
+        const menuPopover = document.getElementById('headerMenuPopover');
+        menuToggleBtn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          SoundFX.uiClick();
+          menuPopover.classList.toggle('hidden');
+        });
+
+        document.addEventListener('click', (e) => {
+          if (!menuPopover.contains(e.target) && e.target !== menuToggleBtn) {
+            menuPopover.classList.add('hidden');
+          }
+        });
+
+        document.querySelectorAll('.cam-preset-btn').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            setCameraPreset(btn.dataset.cam);
+            menuPopover.classList.add('hidden');
+          });
+        });
+
+        document.getElementById('menuCardToggleBtn').addEventListener('click', () => {
+          toggleCollectorCard();
+          menuPopover.classList.add('hidden');
+        });
+
+        document.getElementById('menuAudioToggleBtn').addEventListener('click', () => {
+          state.audioEnabled = !state.audioEnabled;
+          const lbl = document.getElementById('menuAudioState');
+          lbl.textContent = state.audioEnabled ? 'ON' : 'OFF';
+          lbl.className = state.audioEnabled ? 'font-pixel text-[9px] text-slime' : 'font-pixel text-[9px] text-slate-400';
+          if (state.audioEnabled) SoundFX.uiClick();
+        });
+
+        document.getElementById('menuTouchToggleBtn').addEventListener('click', () => {
+          const modes = ['auto', 'on', 'off'];
+          state.touchPadMode = modes[(modes.indexOf(state.touchPadMode) + 1) % modes.length];
+          SoundFX.uiClick();
+          updateTouchControlsVisibility();
+        });
+
+        document.getElementById('menuCenterBtn').addEventListener('click', () => {
+          recenterCharacter();
+          menuPopover.classList.add('hidden');
+        });
+
+        document.getElementById('openDrawerBtn').addEventListener('click', () => {
+          SoundFX.uiClick();
+          toggleDrawer(true);
+        });
+        document.getElementById('closeDrawerBtn').addEventListener('click', (e) => {
+          e.stopPropagation();
+          SoundFX.uiClick();
+          toggleDrawer(false);
+        });
+        document.getElementById('drawerHandleBtn').addEventListener('click', (e) => {
+          e.stopPropagation();
+          SoundFX.uiClick();
+          toggleDrawer(false);
+        });
+        document.getElementById('drawerBackdrop').addEventListener('click', () => {
+          SoundFX.uiClick();
+          toggleDrawer(false);
+        });
+
+        document.getElementById('quickMutateBtn').addEventListener('click', () => mutateRandomSeed());
+        document.getElementById('quickJumpBtn').addEventListener('click', () => performJumpBurst());
+        document.getElementById('quickEmoteBtn').addEventListener('click', () => cycleEmote());
+        document.getElementById('touchMutateBtn').addEventListener('click', () => mutateRandomSeed());
+        document.getElementById('touchJumpBtn').addEventListener('click', () => performJumpBurst());
+
+        document.getElementById('drawerEmoteSelect').addEventListener('change', (e) => {
+          state.emote = e.target.value;
+          document.getElementById('quickEmoteLabel').textContent = EMOTE_LABELS[state.emote];
+          SoundFX.uiClick();
+        });
+
+        document.querySelectorAll('.studio-tab-btn').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const targetTab = btn.dataset.tab;
+            SoundFX.uiClick();
+            document.querySelectorAll('.studio-tab-btn').forEach((b) => {
+              const active = b.dataset.tab === targetTab;
+              b.className = active
+                ? 'studio-tab-btn bg-slime text-black font-pixel text-[8px] sm:text-[9px] py-2 rounded-xl font-bold transition'
+                : 'studio-tab-btn bg-slate-900/90 text-slate-300 hover:text-white font-pixel text-[8px] sm:text-[9px] py-2 rounded-xl transition';
+            });
+            document.querySelectorAll('.studio-tab-panel').forEach((panel) => {
+              panel.classList.toggle('hidden', panel.id !== `tab-${targetTab}`);
+            });
+          });
+        });
+
+        const subFaceBtn = document.getElementById('subTabFaceBtn');
+        const subShirtBtn = document.getElementById('subTabShirtBtn');
+        subFaceBtn.addEventListener('click', () => {
+          SoundFX.uiClick();
+          subFaceBtn.className = 'flex-1 bg-cyberYellow text-black font-pixel text-[8px] py-1.5 rounded-lg font-bold';
+          subShirtBtn.className = 'flex-1 bg-slate-900 text-slate-300 font-pixel text-[8px] py-1.5 rounded-lg';
+          document.getElementById('faceGrid').classList.remove('hidden');
+          document.getElementById('faceGrid').classList.add('grid');
+          document.getElementById('shirtGrid').classList.add('hidden');
+          document.getElementById('shirtGrid').classList.remove('grid');
+        });
+        subShirtBtn.addEventListener('click', () => {
+          SoundFX.uiClick();
+          subShirtBtn.className = 'flex-1 bg-cyberYellow text-black font-pixel text-[8px] py-1.5 rounded-lg font-bold';
+          subFaceBtn.className = 'flex-1 bg-slate-900 text-slate-300 font-pixel text-[8px] py-1.5 rounded-lg';
+          document.getElementById('shirtGrid').classList.remove('hidden');
+          document.getElementById('shirtGrid').classList.add('grid');
+          document.getElementById('faceGrid').classList.add('hidden');
+          document.getElementById('faceGrid').classList.remove('grid');
+        });
+
+        document.getElementById('loadSeedBtn').addEventListener('click', () => {
+          const val = parseInt(document.getElementById('seedInput').value, 10);
+          if (!isNaN(val)) mutateRandomSeed(val);
+        });
+        document.getElementById('drawerRandomizeBtn').addEventListener('click', () => mutateRandomSeed());
+
+        document.getElementById('toggleFliesBtn').addEventListener('click', () => {
+          state.fliesEnabled = !state.fliesEnabled;
+          SoundFX.uiClick();
+          syncAllStateToSceneAndUI();
+        });
+        document.getElementById('toggleFumesBtn').addEventListener('click', () => {
+          state.fumesEnabled = !state.fumesEnabled;
+          SoundFX.uiClick();
+          syncAllStateToSceneAndUI();
+        });
+
+        document.getElementById('charNameInput').addEventListener('input', (e) => {
+          state.name = e.target.value.toUpperCase();
+          document.getElementById('cardCharacterName').textContent = state.name || 'DIRTY BLOCK';
+        });
+        document.getElementById('keepDefaultNameChk').addEventListener('change', (e) => {
+          state.keepDefaultName = e.target.checked;
+        });
+        document.getElementById('rerollNameBtn').addEventListener('click', () => {
+          state.name = GROSS_NAMES[Math.floor(Math.random() * GROSS_NAMES.length)];
+          SoundFX.uiClick();
+          syncAllStateToSceneAndUI();
+        });
+        document.getElementById('drawerCardToggleBtn').addEventListener('click', () => toggleCollectorCard());
+
+        document.getElementById('exportSvgBtn').addEventListener('click', () => {
+          const svgStr = generateStandaloneVectorSVG();
+          const slug = (state.name || 'dirty_block').toLowerCase().replace(/[^a-z0-9]+/g, '_');
+          triggerDownload(`dirty_blocks_${slug}_${state.seed}.svg`, svgStr, 'image/svg+xml;charset=utf-8');
+          SoundFX.uiClick();
+          showToast(`SAVED .SVG WITH JSON (${state.name})`);
+        });
+
+        const exportJsonAction = () => {
+          const jsonStr = JSON.stringify(buildExportMetadataObject(), null, 2);
+          const slug = (state.name || 'dirty_block').toLowerCase().replace(/[^a-z0-9]+/g, '_');
+          triggerDownload(`dirty_blocks_${slug}_${state.seed}.json`, jsonStr, 'application/json;charset=utf-8');
+          SoundFX.uiClick();
+          showToast(`EXPORTED .JSON (${state.name})`);
+        };
+
+        document.getElementById('exportJsonBtn').addEventListener('click', exportJsonAction);
+        document.getElementById('downloadLinkedJsonBtn').addEventListener('click', exportJsonAction);
+
+        document.getElementById('copyJsonBtn').addEventListener('click', () => {
+          const jsonStr = JSON.stringify(buildExportMetadataObject(), null, 2);
+          const ta = document.createElement('textarea');
+          ta.value = jsonStr;
+          ta.style.position = 'fixed';
+          ta.style.opacity = '0';
+          document.body.appendChild(ta);
+          ta.select();
+          try {
+            document.execCommand('copy');
+            showToast('COPIED METADATA JSON!');
+          } catch {
+            showToast('COPY FAILED');
+          }
+          document.body.removeChild(ta);
+          SoundFX.uiClick();
+        });
+
+        const hiddenFileInput = document.getElementById('hiddenFileInput');
+        document.getElementById('importFileBtn').addEventListener('click', () => {
+          hiddenFileInput.value = '';
+          hiddenFileInput.click();
+        });
+        hiddenFileInput.addEventListener('change', (e) => {
+          if (e.target.files && e.target.files[0]) {
+            handleImportedFile(e.target.files[0]);
+          }
+        });
+
+        const dropOverlay = document.getElementById('dropZoneOverlay');
+        let dragCounter = 0;
+
+        window.addEventListener('dragenter', (e) => {
+          e.preventDefault();
+          dragCounter++;
+          dropOverlay.classList.remove('hidden');
+        });
+
+        window.addEventListener('dragover', (e) => {
+          e.preventDefault();
+        });
+
+        window.addEventListener('dragleave', (e) => {
+          e.preventDefault();
+          dragCounter--;
+          if (dragCounter <= 0) {
+            dragCounter = 0;
+            dropOverlay.classList.add('hidden');
+          }
+        });
+
+        window.addEventListener('drop', (e) => {
+          e.preventDefault();
+          dragCounter = 0;
+          dropOverlay.classList.add('hidden');
+          const file = e.dataTransfer?.files?.[0];
+          if (file) handleImportedFile(file);
+        });
+      }
+
+      /* ============================================================================
+         17. INITIALIZE APPLICATION
+         ============================================================================ */
+      initStudioDOM();
+      bindUIEvents();
+      syncAllStateToSceneAndUI();
+      updateTouchControlsVisibility();
+    })();
+  </script>
+</body>
+</html>

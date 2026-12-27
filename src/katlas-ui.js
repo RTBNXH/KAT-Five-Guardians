@@ -1369,6 +1369,104 @@
   function charDisplayName(name) {
     return validateCharName(name) || CHAR_DEFAULT_NAME;
   }
+  /* ---- DeWayn's engines — mirror of src/katlas-engines.js ----
+   * The three character generators DeWayn wrote (The Dirty
+   * Blocks / Clowns on the Block / GPK Blox) as KATLAS Citizens
+   * engines. Seed-deterministic (Mulberry32 in his studios); a
+   * citizen is engine + native spec. Validators, canonical keys
+   * and summaries mirror the canonical module exactly — the
+   * agreement is asserted in tests/katlas-engines.mjs. */
+  var ENGINES = {
+    "dirty-blocks": { title: "The Dirty Blocks", seedMin: 0, seedMax: 4294967295, fields: [
+      ["skin", { kind: "index", size: 10, names: ["Zombie Moss","Rotten Olive","Bruised Violet","Corpse Teal","Jaundice Tan","Classic Blox","Umber Clay","Ash Ghoul","Radioactive Skin","Crimson Rash"] }],
+      ["accent", { kind: "index", size: 8, names: ["Toxic Lime","Acid Bile","Nether Ooze","Ectoplasm","Blood Sludge","Booger Snot","Void Tar","Mutagen Pink"] }],
+      ["shirtColor", { kind: "index", size: 10, names: ["Grime Charcoal","Faded Cyan","Stained White","Hazard Gold","Rust Orange","Sludge Olive","Dried Maroon","Cyber Indigo","Sewer Brown","Toxic Mint"] }],
+      ["pantsColor", { kind: "index", size: 8, names: ["Rotted Denim","Mud Cargo","Hazmat Yellow","Void Black","Swamp Moss","Nether Jorts","Rust Workwear","Ashen Gray"] }],
+      ["face", { kind: "index", size: 12, names: ["Snot Drip","Slime Barf","Bug-Eyed","Zit Creeper","Zombie Stitch","Melting Pixels","Dangling Eye","X-Eyes Dead","Toothless Grin","Cyber Visor","Booger Snort","Acid Drool"] }],
+      ["shirt", { kind: "index", size: 12, names: ["I ♥ ROT","Biohazard","Exposed Ribs","Sloppy Burger","ROTTEN Tee","Mega Band-Aid","Moldy Cheese","Silverfish Nest","Ooze Barrel","Worm Infested","Slime Splatter","Hazmat Suit"] }],
+      ["head", { kind: "index", size: 9, names: ["Bald Scalp","Exposed Brain","Melting Slime","Toilet Plunger","Cracked Skull","Trash Can Lid","Spring Eyes","Cyber Mohawk","Garbage Bag"] }],
+      ["body", { kind: "index", size: 6, names: ["Standard Blox","Tentacle Arm","Hollow Ribcage","Neck Bolts","Trash Bin Torso","Dripping Pixels"] }],
+      ["flies", { kind: "bool" }], ["fumes", { kind: "bool" }] ] },
+    "clowns": { title: "Clowns on the Block", seedMin: 0, seedMax: 9999999, fields: [
+      ["skin", { kind: "index", size: 10, names: ["Chalk White","Grease Cream","Peach Block","Warm Tan","Cocoa Brick","Zombie Mint","Toxic Slime","Bubblegum","Ghost Blue","Asphalt Gray"] }],
+      ["accent", { kind: "index", size: 8, names: ["Circus Red","Toxic Lime","Cyber Purple","Electric Cyan","Hot Magenta","Blaze Orange","Circus Gold","Cobalt Blue"] }],
+      ["shirtColor", { kind: "index", size: 10, names: ["Arcade Black","Bulls-Eye Red","Block Yellow","Slime Green","Royal Purple","Street Blue","Traffic Orange","Neon Pink","Cloud White","Teal Turq"] }],
+      ["pantsColor", { kind: "index", size: 8, names: ["Baggy Denim","Checker Purple","Clown Crimson","Mustard Baggy","Alley Charcoal","Acid Green","Bubble Pink","Subway Teal"] }],
+      ["face", { kind: "index", size: 12, names: ["Manic Grin","Sad Trombone","Bug-Eyed","Paint Smear","Stitched Smile","Melting Makeup","Popped Eyeball","X-Eyes KO","Gap-Tooth Laugh","Neon Shades","Honk Snort","Dripping Grease"] }],
+      ["shirt", { kind: "index", size: 12, names: ["Polka Riot","Stripes & Stars","Target Bulls-Eye","Boombox Crew","BLOCK KING Tee","Giant Bowtie","Confetti Splash","Chain & Ruff","Hazard Clown","Starburst","Paint Splatter","Street Suit"] }],
+      ["head", { kind: "index", size: 9, names: ["Bald Block Dome","Rainbow Voxel Fro","Dunce / Party Cone","Top Hat","Propeller Beanie","Jester Horns","Spring Eyeballs","Mohawk Spikes","Bucket Hat"] }],
+      ["body", { kind: "index", size: 6, names: ["Classic Block Rig","Balloon-Animal Arm","Giant Ruff Collar","Oversized Shoe Rig","Spring-Coil Torso","Dripping Paint FX"] }] ] },
+    "gpk-blox": { title: "GPK Blox", seedMin: 1, seedMax: 9999999, fields: [
+      ["skin", { kind: "hex", size: 10, hexes: ["#6DFF4F","#F5CD47","#86EFAC","#93C5FD","#FCA5A5","#D8B4FE","#FDBA74","#CBD5E1","#FDE047","#5EEAD4"] }],
+      ["accent", { kind: "hex", size: 8, hexes: ["#6DFF4F","#22C55E","#EAB308","#EC4899","#06B6D4","#A855F7","#F97316","#EF4444"] }],
+      ["shirtColor", { kind: "hex", size: 10, hexes: ["#1E293B","#7C3AED","#DC2626","#059669","#D97706","#2563EB","#DB2777","#334155","#4D7C0F","#0F172A"] }],
+      ["pantsColor", { kind: "hex", size: 8, hexes: ["#0F172A","#1E3A8A","#3F6212","#7F1D1D","#4C1D95","#334155","#78350F","#111827"] }],
+      ["face", { kind: "id", size: 12, ids: ["snot","barf","bugeyed","zit","rot","melt","dangle","xscream","toothless","wink","snort","drool"], names: ["Snot Rocket","Slime Barf","Bug-Eyed","Zit Volcano","Stitched Rot","Face Melt","Dangling Eye","X-Eyes Screamer","Toothless Grin","Fly-Swatter Wink","Booger Snort","Acid Drool"] }],
+      ["shirt", { kind: "id", size: 12, ids: ["trash","bio","guts","burger","rotten","bandaid","cheese","roaches","barrel","worms","splatter","hazmat"], names: ["I ♥ TRASH","Biohazard","Exposed Guts","Sloppy Burger","ROTTEN Tee","Mega Band-Aid","Moldy Swiss","Roach Nest","Ooze Barrel","Worm Infested","Slime Splatter","Hazmat Suit"] }],
+      ["head", { kind: "id", size: 9, ids: ["bald","brain","slime","plunger","cracked","trashlid","springs","mohawk","bag"], names: ["Bald Scalp","Swollen Brain","Melting Slime","Toilet Plunger","Cracked Skull","Trash Can Lid","Spring Eyeballs","Toxic Mohawk","Garbage Bag"] }],
+      ["body", { kind: "id", size: 6, ids: ["normal","tentacle","ribs","bolts","trashbin","drips"], names: ["Normal Blox","Mutant Tentacle Arm","Exposed Ribs","Stitched Bolts","Trash Bin Torso","Slime Drips"] }],
+      ["flies", { kind: "bool" }], ["fumes", { kind: "bool" }] ] }
+  };
+  var ENGINE_IDS = ["dirty-blocks", "clowns", "gpk-blox"];
+  function engineDef(id) {
+    return (typeof id === "string"
+      && Object.prototype.hasOwnProperty.call(ENGINES, id))
+      ? ENGINES[id] : null;
+  }
+  function validateEngineSpec(engineId, spec) {
+    var e = engineDef(engineId);
+    if (!e || !spec || typeof spec !== "object" || Array.isArray(spec)) return null;
+    var allowed = { seed: 1 };
+    e.fields.forEach(function (f) { allowed[f[0]] = 1; });
+    for (var k of Object.keys(spec)) if (!allowed[k]) return null;
+    if (!Number.isInteger(spec.seed) || spec.seed < e.seedMin
+        || spec.seed > e.seedMax) return null;
+    var out = { seed: spec.seed };
+    for (var i = 0; i < e.fields.length; i++) {
+      var key = e.fields[i][0], f = e.fields[i][1], v = spec[key];
+      if (f.kind === "index") {
+        if (!Number.isInteger(v) || v < 0 || v >= f.size) return null;
+        out[key] = v;
+      } else if (f.kind === "id") {
+        if (typeof v !== "string" || f.ids.indexOf(v) < 0) return null;
+        out[key] = v;
+      } else if (f.kind === "hex") {
+        if (typeof v !== "string") return null;
+        var up = v.toUpperCase();
+        if (f.hexes.indexOf(up) < 0) return null;
+        out[key] = up;
+      } else if (f.kind === "bool") {
+        if (typeof v !== "boolean") return null;
+        out[key] = v;
+      } else return null;
+    }
+    return out;
+  }
+  function engineSpecKey(engineId, spec) {
+    var s = validateEngineSpec(engineId, spec);
+    return s ? "eng:" + engineId + ":" + JSON.stringify(s) : null;
+  }
+  function engineSummary(engineId, spec) {
+    var e = engineDef(engineId);
+    var s = validateEngineSpec(engineId, spec);
+    if (!e || !s) return null;
+    var parts = ["Seed " + s.seed];
+    e.fields.forEach(function (f) {
+      var key = f[0], d = f[1];
+      if (d.kind === "index") parts.push(d.names[s[key]]);
+      else if (d.kind === "id") parts.push(d.names[d.ids.indexOf(s[key])]);
+      else if (d.kind === "hex") parts.push(s[key]);
+      else if (d.kind === "bool" && s[key]) parts.push(key === "flies" ? "Flies" : "Fumes");
+    });
+    return parts.join(" · ");
+  }
+  function engineCombinations(engineId) {
+    var e = engineDef(engineId);
+    if (!e) return null;
+    return e.fields.reduce(function (p, f) {
+      return p * (f[1].kind === "bool" ? 1 : f[1].size);
+    }, 1);
+  }
   /* Deterministic voxel model — mirror of
    * buildCharacterModel in src/katlas-characters.js.
    * Returns [[x, y, z, "#rrggbb"], ...] sorted (y, z, x). */
@@ -2061,10 +2159,9 @@
     if (j.op === "character") {
       for (i = 0; i < keys.length; i++) {
         k = keys[i];
-        if (k !== "p" && k !== "op" && k !== "traits" && k !== "name") return null;
+        if (k !== "p" && k !== "op" && k !== "traits" && k !== "name"
+            && k !== "engine" && k !== "spec") return null;
       }
-      var traits = validateCharTraits(j.traits);
-      if (traits === null) return null;
       /* Optional citizen name (label only, never spec
        * identity): blank = absent; malformed rejects. */
       var cname = null;
@@ -2075,6 +2172,21 @@
           if (cname === null) return null;
         }
       }
+      /* Engine citizens (DeWayn's generators): 'engine' +
+       * native 'spec', never mixed with voxel 'traits'.
+       * Unknown engine / invalid spec rejects — fail closed,
+       * mirror of src/katlas.js. */
+      if (j.engine !== undefined) {
+        if (!engineDef(j.engine)) return null;
+        if (j.traits !== undefined) return null;
+        var espec = validateEngineSpec(j.engine, j.spec);
+        if (espec === null) return null;
+        return { op: "character", engine: j.engine, spec: espec,
+          name: cname };
+      }
+      if (j.spec !== undefined) return null;
+      var traits = validateCharTraits(j.traits);
+      if (traits === null) return null;
       return { op: "character", traits: traits, name: cname };
     }
     return null;
@@ -2086,8 +2198,11 @@
    * character op), so the key bumps to drop those nulls.
    * v3 (2026-12-26 gear + names): trait index arrays grew
    * from 8 to 10 layers and character records carry the
-   * optional citizen name, so v2 entries are dropped too. */
-  var CACHE_KEY = "katlas_parse_v3";
+   * optional citizen name, so v2 entries are dropped too.
+   * v4 (2026-12-26 engines): engine citizens (engine + native
+   * spec) parse now; v3 cached them as "not KATLAS" nulls, so
+   * v3 entries are dropped too. */
+  var CACHE_KEY = "katlas_parse_v4";
   var idx = {
     ready: false, stale: false, error: null, scanning: false,
     height: null, registry: new Map(), scanned: 0, total: 0,
@@ -2122,6 +2237,10 @@
   function opToCache(op) {
     if (!op) return null;
     if (op.op === "claim") return { o: "c", p: op.plot };
+    if (op.op === "character" && op.engine) {
+      return { o: "e", g: op.engine, s: op.spec,
+        n: op.name || undefined };
+    }
     if (op.op === "character") {
       var t = [], ok = true;
       CHAR_LAYERS.forEach(function (layer) {
@@ -2139,6 +2258,13 @@
   function opFromCache(c, inscId) {
     if (!c) return null;
     if (c.o === "c") return { op: "claim", plot: c.p };
+    if (c.o === "e" && typeof c.g === "string") {
+      var espec2 = validateEngineSpec(c.g, c.s);
+      if (!espec2) return null;
+      var enm = c.n !== undefined ? validateCharName(c.n) : null;
+      if (c.n !== undefined && enm === null) return null;
+      return { op: "character", engine: c.g, spec: espec2, name: enm };
+    }
     if (c.o === "h" && Array.isArray(c.t)
         && c.t.length === CHAR_LAYERS.length) {
       var traits = {}, ok2 = true;
@@ -2258,28 +2384,41 @@
     sorted.forEach(function (insc) {
       var op = opsById[insc.id];
       if (!op || op.op !== "character") return;
-      var key = charSpecKey(op.traits);
+      var isEng = typeof op.engine === "string";
+      var key = isEng ? engineSpecKey(op.engine, op.spec)
+        : charSpecKey(op.traits);
       if (key === null) return;
+      var rec = isEng
+        ? { inscription: insc, traits: null, engine: op.engine,
+            spec: op.spec, name: op.name || null }
+        : { inscription: insc, traits: op.traits, engine: null,
+            spec: op.traits, name: op.name || null };
       var confirmed = Number.isInteger(insc.height) && insc.height > 0;
       if (!confirmed) {
         if (!pending.has(key)) pending.set(key, []);
-        pending.get(key).push({ inscription: insc, traits: op.traits,
-          name: op.name || null });
+        pending.get(key).push(rec);
         return;
       }
       var entry = chars.get(key);
       if (!entry) {
-        chars.set(key, { spec: op.traits, key: key,
+        chars.set(key, { spec: rec.spec, key: key,
+          traits: rec.traits, engine: rec.engine,
           name: op.name || null,
-          canonical: { inscription: insc, traits: op.traits },
+          canonical: { inscription: insc, traits: rec.traits,
+            engine: rec.engine, spec: rec.spec },
           duplicates: [] });
       } else {
-        entry.duplicates.push({ inscription: insc, traits: op.traits,
-          name: op.name || null });
+        entry.duplicates.push(rec);
       }
     });
     var byOwner = new Map();
     chars.forEach(function (entry) {
+      /* City avatar = VOXEL citizens only in this pass: the
+       * city figure is built from the voxel trait model, and
+       * an engine citizen must never be fake-mapped into it.
+       * Engine citizens display through their own engine's
+       * renderer (studio view + cards) instead. */
+      if (entry.engine) return;
       var owner = liveOwnerOf(entry.canonical.inscription);
       if (owner && !byOwner.has(owner)) byOwner.set(owner, entry);
     });
@@ -2314,6 +2453,37 @@
     }
     return { status: "available", key: key, spec: traits, entry: null,
       name: charDisplayName(null), rawName: null,
+      owner: null, inscriptionId: null, number: null, height: null,
+      duplicateCount: 0 };
+  }
+  /* One engine spec's claim status — mirror of
+   * katlasEngineCharacterView (src/katlas.js). */
+  function engineCharSpecStatus(engine, spec) {
+    var s = validateEngineSpec(engine, spec);
+    if (!s) return null;
+    var key = engineSpecKey(engine, s);
+    var entry = idx.characters.get(key);
+    if (entry) {
+      return { status: "claimed", key: key, engine: engine, spec: s,
+        entry: entry, name: charDisplayName(entry.name),
+        rawName: entry.name || null,
+        owner: liveOwnerOf(entry.canonical.inscription),
+        inscriptionId: entry.canonical.inscription.id,
+        number: entry.canonical.inscription.number,
+        height: entry.canonical.inscription.height || null,
+        duplicateCount: entry.duplicates.length };
+    }
+    var pend = idx.charPending ? (idx.charPending.get(key) || []) : [];
+    if (pend.length) {
+      return { status: "pending", key: key, engine: engine, spec: s,
+        entry: null, name: charDisplayName(pend[0].name),
+        rawName: pend[0].name || null, owner: null,
+        inscriptionId: pend[0].inscription.id,
+        number: pend[0].inscription.number, height: null,
+        duplicateCount: 0, pendingCount: pend.length };
+    }
+    return { status: "available", key: key, engine: engine, spec: s,
+      entry: null, name: charDisplayName(null), rawName: null,
       owner: null, inscriptionId: null, number: null, height: null,
       duplicateCount: 0 };
   }
@@ -4298,6 +4468,390 @@
         + ((e && e.message) || "UNKNOWN") + ". Nothing signed. Tap Claim again.");
     });
   }
+  /* ---- DeWayn's engines in the Citizens tab (2026-12-26) ----
+   * Style chooser: 'KATLAS Voxel' (the built-in generator) or
+   * one of DeWayn's own studios — The Dirty Blocks / Clowns on
+   * the Block / GPK Blox — running in a sandboxed iframe with
+   * every dependency vendored (engines/<id>.html, no network).
+   * A bridge script in each studio posts its current character
+   * as a native engine spec; claiming inscribes
+   * {p:'katlas', op:'character', engine, spec, name?} through
+   * the SAME forgeRun flow as voxel citizens — inscription
+   * size fee + network only, no protocol fee, first confirmed
+   * claim wins the engine + spec combination. */
+  var eng = { id: null, spec: null, claiming: false, loadedFor: null };
+  /* The studio iframe is created dynamically, never static
+   * markup (house rule: the page stays iframe-free in HTML;
+   * dynamic previews build their frames in JS). */
+  function engFrame() {
+    var f = $("ka-eng-frame");
+    if (f) return f;
+    var slot = $("ka-eng-frame-slot");
+    if (!slot) return null;
+    f = document.createElement("iframe");
+    f.id = "ka-eng-frame";
+    f.title = "Character studio";
+    f.setAttribute("sandbox", "allow-scripts");
+    f.style.cssText = "width:100%;height:620px;border:1px solid #333;"
+      + "border-radius:12px;background:#0b0e14";
+    slot.appendChild(f);
+    return f;
+  }
+  function engOut(lines) {
+    var e1 = $("ka-eng-out");
+    if (e1) e1.textContent = (Array.isArray(lines) ? lines : [lines]).join("\n");
+    charOut(lines);
+  }
+  function setEngineMode(id) {
+    eng.id = id || null;
+    eng.spec = null;
+    var voxelIds = ["ka-char-wrap", "ka-char-portrait",
+      "ka-char-pickers", "ka-char-summary", "ka-char-status"];
+    voxelIds.forEach(function (x) {
+      var n = $(x); if (n) n.style.display = eng.id ? "none" : "";
+    });
+    ["ka-char-gen", "ka-char-walk", "ka-char-claim"].forEach(function (x) {
+      var n = $(x); if (n) n.style.display = eng.id ? "none" : "";
+    });
+    var nogl = $("ka-char-nogl");
+    if (nogl && eng.id) nogl.hidden = true;
+    var panel = $("ka-eng-panel");
+    if (panel) panel.hidden = !eng.id;
+    [["ka-eng-tab-voxel", null], ["ka-eng-tab-dirty-blocks", "dirty-blocks"],
+     ["ka-eng-tab-clowns", "clowns"], ["ka-eng-tab-gpk-blox", "gpk-blox"]
+    ].forEach(function (p) {
+      var b = $(p[0]);
+      if (b) b.setAttribute("aria-selected",
+        eng.id === p[1] ? "true" : "false");
+    });
+    var combos = $("ka-char-combos");
+    if (eng.id) {
+      var d = engineDef(eng.id);
+      if (combos) combos.textContent =
+        engineCombinations(eng.id).toLocaleString()
+        + " possible characters in " + d.title
+        + " · Generate in the studio is free · claiming costs inscription + network only";
+      var frame = engFrame();
+      if (frame && eng.loadedFor !== eng.id) {
+        eng.loadedFor = eng.id;
+        frame.src = "engines/" + eng.id + ".html";
+        engOut(d.title + " studio loading — it runs fully offline (Babylon.js vendored with the portal). If the studio stays blank, you are probably viewing a downloaded copy of this page: open the live portal at 8ie8ieengine.xyz and tap Citizens again.");
+      }
+      renderEnginePanel();
+    } else {
+      if (combos) combos.textContent = "";
+      renderCharPanel();
+    }
+  }
+  function renderEnginePanel() {
+    var sum = $("ka-eng-summary"), st = $("ka-eng-status"),
+      btn = $("ka-eng-claim");
+    if (!eng.id) return;
+    var d = engineDef(eng.id);
+    if (!eng.spec) {
+      if (sum) sum.textContent = d.title + " — no character read from the studio yet.";
+      if (st) st.textContent = "Roll or pick traits in the studio above; the exact character appears here, checked against the claim index before you sign anything.";
+      if (btn) { btn.disabled = false; btn.textContent = "Claim this citizen (waiting for the studio)"; }
+      return;
+    }
+    if (sum) sum.textContent = d.title + " · " + engineSummary(eng.id, eng.spec);
+    var vst = engineCharSpecStatus(eng.id, eng.spec);
+    if (st) {
+      if (!idx.ready) st.textContent = "Index not loaded yet — claim availability is unknown until the scan finishes. Generating in the studio is free either way.";
+      else if (vst && vst.status === "claimed") st.textContent = "TAKEN — this exact " + d.title + " combination is already claimed: inscription #" + vst.number + " · " + vst.inscriptionId + " · held by " + (vst.owner || "unknown") + ". Roll another in the studio — first confirmed claim wins.";
+      else if (vst && vst.status === "pending") st.textContent = "PENDING — a claim for this exact combination is in the mempool (inscription " + vst.inscriptionId + "), unconfirmed. First confirmed claim wins — wait for it or roll another.";
+      else st.textContent = "Available — not claimed yet. First confirmed claim wins this exact " + d.title + " combination.";
+    }
+    if (btn) {
+      var blocked = eng.claiming
+        || (vst && vst.status !== "available" && idx.ready);
+      btn.disabled = !!blocked;
+      btn.textContent = eng.claiming ? "Claim working — watch for the wallet prompts…"
+        : (vst && vst.status === "claimed") ? "Taken — already claimed"
+        : (vst && vst.status === "pending") ? "Pending — claim in mempool"
+        : !idx.ready ? "Claim this citizen (index still loading — tap to check)"
+        : "Claim this citizen";
+    }
+  }
+  function claimEngineCharacter() {
+    try {
+      claimEngineCharacterInner();
+    } catch (e) {
+      eng.claiming = false;
+      try { renderEnginePanel(); } catch (e2) { /* noop */ }
+      engOut("CLAIM STOPPED — unexpected error before any wallet prompt: "
+        + ((e && e.message) || "UNKNOWN")
+        + ". Nothing was signed by this tap. Tap Claim again; if it repeats, reload the page.");
+    }
+  }
+  function claimEngineCharacterInner() {
+    if (forgeRecovery()) {
+      engOut("A funded commit from an earlier claim is still waiting — finishing that one first (RETRY REVEAL ONLY). No new charge.");
+      retryRevealOnly("character claim", engOut);
+      return;
+    }
+    if (busy || gen.claiming || eng.claiming) {
+      engOut("A FORGE flow is already working — wait for the wallet prompt. Nothing new sent.");
+      return;
+    }
+    if (!eng.id || !eng.spec) {
+      engOut("Generate a character in the studio first — there is nothing to claim yet.");
+      return;
+    }
+    var a = account();
+    if (!a || !/^tkat1p[ac-hj-np-z02-9]{58}$/.test(a)) {
+      engOut(claimWalletBlockReason());
+      try { if (window.__katWallet && window.__katWallet.openModal) window.__katWallet.openModal(); } catch (e) { /* noop */ }
+      return;
+    }
+    if (!window.__katForge || !window.__katForge.prepare
+        || !window.__katForge.signAndBroadcast) {
+      engOut("FORGE SIGNING UNAVAILABLE IN THIS BUILD — reload the portal and tap Claim again. Nothing claimed.");
+      return;
+    }
+    if (!idx.ready) {
+      engOut("STILL LOADING THE CLAIM INDEX — the first scan on this device can take a little while. Checking again now; tap Claim once more when the line above says this combination is Available. Nothing signed.");
+      scanIndex();
+      return;
+    }
+    var engineId = eng.id, spec = eng.spec;
+    var d = engineDef(engineId);
+    engOut("Re-checking this character — fresh inscription scan before signing…");
+    scanIndex().then(function () {
+      var st = engineCharSpecStatus(engineId, spec);
+      if (!st || st.status !== "available") {
+        engOut("Claim stopped — this exact combination is "
+          + (st ? st.status.toUpperCase() : "UNKNOWN")
+          + (st && st.status === "claimed" ? " · claim inscription "
+            + st.inscriptionId + " · owner " + (st.owner || "unknown") : "")
+          + (st && st.status === "pending" ? " · pending inscription "
+            + st.inscriptionId : "")
+          + ". Nothing signed. Uniqueness is never invented.");
+        renderEnginePanel();
+        return;
+      }
+      var nameEl = $("ka-char-name");
+      var rawName = nameEl ? String(nameEl.value || "") : "";
+      var citizenName = null;
+      if (rawName.trim().length > 0) {
+        citizenName = validateCharName(rawName);
+        if (citizenName === null) {
+          engOut("Citizen name not used — names are up to " + CHAR_NAME_MAX
+            + " characters with no control characters. Fix the name or clear it for the default '"
+            + CHAR_DEFAULT_NAME + "'. Nothing signed.");
+          return;
+        }
+      }
+      var envObj = { p: "katlas", op: "character",
+        engine: engineId, spec: spec };
+      if (citizenName) envObj.name = citizenName;
+      var payload = JSON.stringify(envObj);
+      var bytes = new TextEncoder().encode(payload).length;
+      var sizeKat = (bytes * 0.00005).toFixed(5);
+      if (!window.confirm("Claim this " + d.title + " citizen on KAT TESTNET?\n"
+        + engineSummary(engineId, spec) + "\n"
+        + "Citizen name: " + (citizenName || CHAR_DEFAULT_NAME + " (default)")
+        + " — a label only; the name never changes which character this is.\n"
+        + "Protocol fee: NONE — character claims carry no protocol fee.\n"
+        + "Inscription size fee: ~" + sizeKat + " KAT (0.05 KAT/KB, "
+        + bytes + " bytes)\n"
+        + "Plus network fee. First confirmed claim wins this exact combination. Testnet, no value.\n"
+        + "Both wallet approvals happen back-to-back up front (1 of 2, then 2 of 2) — after that the rest is automatic and the progress card stays on screen until it confirms.")) {
+        engOut("Citizen claim cancelled at the confirm step — nothing signed or broadcast.");
+        return;
+      }
+      eng.claiming = true; renderEnginePanel();
+      forgeRun(envObj, 0,
+        "Claim KATLAS citizen — " + d.title,
+        "Citizen claimed — re-indexing so the Citizens list and your wallet show it.",
+        engOut)
+        .then(function (st2) {
+          eng.claiming = false; renderEnginePanel();
+          if (st2 && st2.stage === "INSCRIBED_CONFIRMED") {
+            return waitForEngineIndexed(engineSpecKey(engineId, spec), 10);
+          }
+          if (!st2) {
+            engOut("The claim did not finish — read the FORGE failure line above for the wallet's exact reason. If a commit was funded, tapping Claim again resumes it (RETRY REVEAL ONLY) instead of charging twice.");
+          }
+        })
+        .catch(function (e) {
+          eng.claiming = false; renderEnginePanel();
+          engOut("CLAIM STOPPED — " + ((e && e.code) || (e && e.message) || "UNKNOWN")
+            + ". Nothing new was charged by this failure.");
+        });
+    }).catch(function (e) {
+      engOut("CLAIM STOPPED — the pre-claim index check failed: "
+        + ((e && e.message) || "UNKNOWN") + ". Nothing signed. Tap Claim again.");
+    });
+  }
+  function waitForEngineIndexed(key, tries) {
+    var st = eng.spec ? engineCharSpecStatus(eng.id, eng.spec) : null;
+    if (st && st.status === "claimed" && st.key === key) {
+      renderEnginePanel(); renderCitizens();
+      engOut("Citizen CLAIMED in the local index — inscription "
+        + st.inscriptionId + " (#" + st.number + ") · owner " + st.owner
+        + ". It is yours — find it under My Citizens and in your wallet.");
+      return Promise.resolve(st);
+    }
+    if (tries <= 0) {
+      engOut("Reveal confirmed; the local index has not picked the citizen up yet — press Refresh in a few seconds. Nothing to re-sign.");
+      return Promise.resolve(st);
+    }
+    return new Promise(function (res) { setTimeout(res, 15000); })
+      .then(function () { return scanIndex(); })
+      .then(function () { return waitForEngineIndexed(key, tries - 1); });
+  }
+  /* Studio bridge (parent side): only the generator iframe's
+   * own messages count, and every spec is re-validated here —
+   * the iframe is never trusted. */
+  if (typeof window !== "undefined" && window.addEventListener) {
+    window.addEventListener("message", function (ev) {
+    var d = ev.data;
+    if (!d || d.katlasEngineBridge !== 1) return;
+    var frame = $("ka-eng-frame");
+    if (!frame || ev.source !== frame.contentWindow) return;
+    if (!eng.id || d.engine !== eng.id) return;
+    var s = validateEngineSpec(d.engine, d.spec);
+    if (!s) return;
+    eng.spec = s;
+    renderEnginePanel();
+    });
+  }
+  /* Full-screen studio viewer for a claimed engine citizen:
+   * the character rendered by DeWayn's own engine, loaded with
+   * the exact claimed spec (#spec= viewer mode). */
+  function openEngineViewer(engine, spec) {
+    var ov = $("ka-eng-viewer");
+    if (!ov) {
+      ov = document.createElement("div");
+      ov.id = "ka-eng-viewer";
+      ov.style.cssText = "position:fixed;inset:0;z-index:9990;background:rgba(4,6,10,.94);display:flex;flex-direction:column;padding:10px";
+      var bar = document.createElement("div");
+      bar.className = "ka-row";
+      var title = document.createElement("span");
+      title.id = "ka-eng-viewer-title";
+      title.className = "ka-card-name";
+      var close = document.createElement("button");
+      close.type = "button"; close.className = "btn hot";
+      close.textContent = "Close";
+      close.addEventListener("click", function () {
+        ov.hidden = true;
+        var f = $("ka-eng-viewer-frame");
+        if (f) f.src = "about:blank";
+      });
+      bar.appendChild(title); bar.appendChild(close);
+      var fr = document.createElement("iframe");
+      fr.id = "ka-eng-viewer-frame";
+      fr.setAttribute("sandbox", "allow-scripts");
+      fr.setAttribute("title", "Citizen studio viewer");
+      fr.style.cssText = "flex:1;width:100%;border:1px solid #333;border-radius:12px;background:#0b0e14";
+      ov.appendChild(bar); ov.appendChild(fr);
+      document.body.appendChild(ov);
+    }
+    var t = $("ka-eng-viewer-title");
+    if (t) t.textContent = engineDef(engine).title + " — "
+      + engineSummary(engine, spec);
+    var f2 = $("ka-eng-viewer-frame");
+    if (f2) f2.src = "engines/" + engine + ".html#spec="
+      + encodeURIComponent(JSON.stringify(spec));
+    ov.hidden = false;
+  }
+  /* Card for an engine citizen (Citizens list + Browse):
+   * rendered honestly — DeWayn's engine title, his catalog
+   * trait names, his palette colours as swatches, and the full
+   * 3D character one tap away in his own studio. Never a fake
+   * voxel portrait. */
+  var ENG_SWATCH = {
+    "dirty-blocks": {
+      skin: ["#6aa84f","#8b9a46","#8e7cc3","#5da9a6","#d4b46a","#d99b72","#8d5524","#94a3b8","#84cc16","#c25959"],
+      accent: ["#6dff4f","#facc15","#c084fc","#22d3ee","#f43f5e","#a3e635","#38bdf8","#f472b6"],
+      shirtColor: ["#27272a","#0ea5e9","#cbd5e1","#eab308","#ea580c","#4d7c0f","#881337","#4338ca","#713f12","#10b981"],
+      pantsColor: ["#1e3a8a","#57534e","#ca8a04","#18181b","#14532d","#581c87","#7c2d12","#475569"] },
+    "clowns": {
+      skin: ["#f8fafc","#fef3c7","#fed7aa","#d97706","#78350f","#a7f3d0","#bef264","#fbcfe8","#bae6fd","#94a3b8"],
+      accent: ["#ef4444","#6dff4f","#a855f7","#06b6d4","#ec4899","#f97316","#facc15","#3b82f6"],
+      shirtColor: ["#1e293b","#dc2626","#eab308","#16a34a","#7e22ce","#2563eb","#ea580c","#db2777","#f1f5f9","#0d9488"],
+      pantsColor: ["#1d4ed8","#6b21a8","#b91c1c","#ca8a04","#0f172a","#4d7c0f","#be185d","#0f766e"] }
+  };
+  function engineSwatches(engine, spec) {
+    var row = el("div", "ka-row");
+    row.style.gap = "4px";
+    var table = ENG_SWATCH[engine];
+    ["skin", "accent", "shirtColor", "pantsColor"].forEach(function (k) {
+      var chip = document.createElement("span");
+      var hex = null;
+      if (engine === "gpk-blox") hex = spec[k];
+      else if (table && table[k]) hex = table[k][spec[k]];
+      chip.style.cssText = "display:inline-block;width:22px;height:22px;border-radius:6px;border:1px solid #000;background:"
+        + (hex || "#222");
+      chip.title = k + ": " + (hex || "?");
+      row.appendChild(chip);
+    });
+    return row;
+  }
+  function engineCharCard(spec, engine, insc, owner, pending, citizenName) {
+    var card = el("div", "ka-card");
+    card.appendChild(el("div", "ka-card-name", charDisplayName(citizenName)));
+    card.appendChild(el("div", "ka-card-sub",
+      engineDef(engine).title + " · Character #"
+      + (insc.number !== null && insc.number !== undefined ? insc.number : "—")));
+    card.appendChild(engineSwatches(engine, spec));
+    card.appendChild(el("div", "ka-card-dist", engineSummary(engine, spec)));
+    card.appendChild(el("div", pending ? "ka-card-sub pending" : "ka-card-sub gold",
+      pending ? "PENDING — claim unconfirmed (mempool)"
+        : "Claimed · owner " + (owner || "unknown")));
+    var engListing = (!pending && insc && insc.id)
+      ? (idx.listings.get(insc.id) || null) : null;
+    if (engListing) {
+      card.appendChild(el("div", "ka-card-price",
+        fmtKat(engListing.priceSat) + " · listed on the Marketplace"));
+    }
+    var row = el("div", "ka-row");
+    var view = document.createElement("button");
+    view.type = "button"; view.className = "btn hot";
+    view.textContent = "View in studio";
+    view.addEventListener("click", function () {
+      openEngineViewer(engine, spec);
+    });
+    row.appendChild(view);
+    var viewBtn = document.createElement("button");
+    viewBtn.type = "button"; viewBtn.className = "btn";
+    viewBtn.textContent = "View claim";
+    viewBtn.addEventListener("click", function () {
+      if (typeof window.openInscDetail === "function") {
+        window.openInscDetail(insc.id);
+      } else {
+        out("Citizen claim inscription " + insc.id + ".");
+      }
+    });
+    row.appendChild(viewBtn);
+    var me = account();
+    if (!pending && owner && me && owner === me && !engListing) {
+      var lf = document.createElement("button");
+      lf.type = "button"; lf.className = "btn";
+      lf.textContent = "List for sale";
+      lf.addEventListener("click", function () {
+        out("List " + charDisplayName(citizenName) + " for sale — the Marketplace list form opens prefilled with its citizen claim inscription. "
+          + CITIZEN_SALE_WARNING
+          + " Nothing is listed until you set a price and sign there.");
+        gotoMarketList(insc.id,
+          "List form prefilled with the citizen claim inscription for "
+          + charDisplayName(citizenName) + " (" + insc.id + "). Set your price and tap List — nothing is listed yet. "
+          + CITIZEN_SALE_WARNING);
+      });
+      row.appendChild(lf);
+    }
+    card.appendChild(row);
+    return card;
+  }
+  function charCardFor(rec, insc, owner, pending) {
+    if (rec.engine) {
+      return engineCharCard(rec.spec, rec.engine, insc, owner,
+        pending, rec.name);
+    }
+    return charBrowseCard(rec.traits, insc, owner, pending, rec.name);
+  }
+
   function charAvatarFor(address) {
     if (!address) return null;
     var entry = idx.charByOwner.get(address);
@@ -4310,22 +4864,35 @@
   function openCharacterById(id) {
     var found = null;
     idx.characters.forEach(function (e) {
-      if (e.canonical.inscription.id === id) found = e.spec;
+      if (e.canonical.inscription.id === id) found = e;
     });
     if (!found) {
       idx.charPending.forEach(function (list) {
         list.forEach(function (p) {
-          if (p.inscription.id === id) found = p.traits;
+          if (p.inscription.id === id) found = p;
         });
       });
     }
     showKaView("citizens");
     var sec = $("ka-char-sec");
     if (sec && sec.scrollIntoView) sec.scrollIntoView();
-    if (found) {
-      charLoadSpec(found);
+    if (found && found.engine) {
+      setEngineMode(found.engine);
+      eng.spec = validateEngineSpec(found.engine, found.spec);
+      renderEnginePanel();
+      var fr = engFrame();
+      if (fr && fr.contentWindow) {
+        try { fr.contentWindow.postMessage({ katlasEngineBridge: 1,
+          type: "apply", spec: found.spec }, "*"); } catch (e) { /* noop */ }
+      }
+      engOut("Citizen " + id + " — a " + engineDef(found.engine).title
+        + " character (" + engineSummary(found.engine, found.spec)
+        + "). Its studio above shows it rendered by DeWayn's own engine.");
+    } else if (found) {
+      setEngineMode(null);
+      charLoadSpec(found.spec);
       charOut("Character " + id + " loaded in the generator — "
-        + charSummary(found) + ".");
+        + charSummary(found.spec) + ".");
     } else if (idx.ready) {
       charOut("Character inscription " + id
         + " is not in the local index — it may still be confirming. Generate below is free.");
@@ -4561,6 +5128,18 @@
     });
     var c = $("ka-char-claim");
     if (c) c.addEventListener("click", claimCharacter);
+    [["ka-eng-tab-voxel", null], ["ka-eng-tab-dirty-blocks", "dirty-blocks"],
+     ["ka-eng-tab-clowns", "clowns"], ["ka-eng-tab-gpk-blox", "gpk-blox"]
+    ].forEach(function (p) {
+      var b = $(p[0]);
+      if (b) b.addEventListener("click", function () {
+        setEngineMode(p[1]);
+        var sec2 = $("ka-char-sec");
+        if (sec2 && sec2.scrollIntoView) sec2.scrollIntoView();
+      });
+    });
+    var ec = $("ka-eng-claim");
+    if (ec) ec.addEventListener("click", claimEngineCharacter);
     var wk = $("ka-char-walk");
     if (wk) wk.addEventListener("click", function () {
       charGl.walk = !charGl.walk;
@@ -7907,14 +8486,13 @@
         - (b.canonical.inscription.number || 0);
     });
     claimed.forEach(function (entry) {
-      grid.appendChild(charBrowseCard(entry.spec,
+      grid.appendChild(charCardFor(entry,
         entry.canonical.inscription,
-        liveOwnerOf(entry.canonical.inscription), false, entry.name));
+        liveOwnerOf(entry.canonical.inscription), false));
     });
     idx.charPending.forEach(function (list) {
       list.forEach(function (p) {
-        grid.appendChild(charBrowseCard(p.traits, p.inscription, null, true,
-          p.name));
+        grid.appendChild(charCardFor(p, p.inscription, null, true));
       });
     });
     if (count) {
@@ -7972,16 +8550,15 @@
     claimed.forEach(function (entry) {
       var owner = liveOwnerOf(entry.canonical.inscription);
       if (citMode === "mine" && (!me || owner !== me)) return;
-      grid.appendChild(charBrowseCard(entry.spec,
-        entry.canonical.inscription, owner, false, entry.name));
+      grid.appendChild(charCardFor(entry,
+        entry.canonical.inscription, owner, false));
       shown++;
     });
     idx.charPending.forEach(function (list) {
       list.forEach(function (p) {
         if (citMode === "mine"
             && (!me || (p.inscription.owner || null) !== me)) return;
-        grid.appendChild(charBrowseCard(p.traits, p.inscription, null, true,
-          p.name));
+        grid.appendChild(charCardFor(p, p.inscription, null, true));
         shown++;
       });
     });
@@ -8444,6 +9021,9 @@
       validate: validateCharTraits, specKey: charSpecKey,
       buildModel: charModel, modelHash: charModelHash,
       summary: charSummary, statusFor: charSpecStatus,
+      engines: ENGINES, validateEngineSpec: validateEngineSpec,
+      engineSpecKey: engineSpecKey, engineSummary: engineSummary,
+      engineStatusFor: engineCharSpecStatus,
       avatarFor: charAvatarFor, drawPortrait: drawCharPortrait,
       loadSpec: charLoadSpec, randomSpec: charRandomSpec,
       claim: claimCharacter, GAME_WAVE: GW_CHARS,

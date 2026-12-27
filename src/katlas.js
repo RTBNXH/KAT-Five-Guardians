@@ -45,6 +45,9 @@ import {
   validateCharacterTraits, characterSpecKey,
   validateCharacterName, characterDisplayName,
 } from './katlas-characters.js';
+import {
+  katlasEngine, validateEngineSpec, engineSpecKey,
+} from './katlas-engines.js';
 
 export const KATLAS_GRID = 10000;
 export const KATLAS_CAP = 100000000;
@@ -89,6 +92,7 @@ export const KATLAS_BLOCK_TYPES = [
   { id: 22, name: 'Black', color: '#17171a' },
   { id: 23, name: 'Crimson', color: '#9e1220' },
   { id: 24, name: 'Royal', color: '#27408b' },
+  { id: 25, name: 'Water', color: '#2f7fe0' },
 ];
 export const KATLAS_BLOCK_IDS = new Set(
   KATLAS_BLOCK_TYPES.map((b) => b.id));
@@ -242,10 +246,9 @@ export function parseKatlasInscription(contentType, content) {
   }
   if (j.op === 'character') {
     for (const key of Object.keys(j)) {
-      if (!['p', 'op', 'traits', 'name'].includes(key)) return null;
+      if (!['p', 'op', 'traits', 'name', 'engine', 'spec']
+        .includes(key)) return null;
     }
-    const traits = validateCharacterTraits(j.traits);
-    if (traits === null) return null;
     /* Optional citizen name: a LABEL on the envelope, never
      * part of the trait spec or its uniqueness key. Blank
      * string = no name; a present-but-malformed name (not a
@@ -259,6 +262,22 @@ export function parseKatlasInscription(contentType, content) {
         if (name === null) return null;
       }
     }
+    /* Engine citizens (2026-12-26): DeWayn's own character
+     * generators (src/katlas-engines.js). An envelope carrying
+     * 'engine' must carry that engine's native 'spec' and must
+     * NOT carry voxel 'traits' — the two citizen kinds never
+     * mix in one envelope. Unknown engines and invalid native
+     * specs reject, fail closed. */
+    if (j.engine !== undefined) {
+      if (katlasEngine(j.engine) === null) return null;
+      if (j.traits !== undefined) return null;
+      const spec = validateEngineSpec(j.engine, j.spec);
+      if (spec === null) return null;
+      return { op: 'character', engine: j.engine, spec, name };
+    }
+    if (j.spec !== undefined) return null;
+    const traits = validateCharacterTraits(j.traits);
+    if (traits === null) return null;
     return { op: 'character', traits, name };
   }
   return null;
@@ -632,28 +651,44 @@ export function buildKatlasCharacterRegistry(inscriptions, opts = {}) {
       if (cacheKey) cache.set(cacheKey, op);
     }
     if (!op || op.op !== 'character') continue;
-    const key = characterSpecKey(op.traits);
+    /* Identity: voxel citizens key on their trait spec;
+     * engine citizens (DeWayn's generators) key on engine +
+     * native spec. The two key spaces can never collide
+     * (engine keys carry the 'eng:' prefix). */
+    const isEngine = typeof op.engine === 'string';
+    const key = isEngine
+      ? engineSpecKey(op.engine, op.spec)
+      : characterSpecKey(op.traits);
     if (key === null) continue;
+    const rec = isEngine
+      ? { inscription: insc, traits: null, engine: op.engine,
+          spec: op.spec, name: op.name ?? null }
+      : { inscription: insc, traits: op.traits, engine: null,
+          spec: op.traits, name: op.name ?? null };
     const confirmed = Number.isInteger(insc.height) && insc.height > 0;
     if (!confirmed) {
       if (!pending.has(key)) pending.set(key, []);
-      pending.get(key).push({ inscription: insc, traits: op.traits,
-        name: op.name ?? null });
+      pending.get(key).push(rec);
       continue;
     }
     const entry = characters.get(key);
     if (!entry) {
-      characters.set(key, { spec: op.traits, key,
+      characters.set(key, { spec: rec.spec, key,
+        traits: rec.traits, engine: rec.engine,
         name: op.name ?? null,
-        canonical: { inscription: insc, traits: op.traits },
+        canonical: { inscription: insc, traits: rec.traits,
+          engine: rec.engine, spec: rec.spec },
         duplicates: [] });
     } else {
-      entry.duplicates.push({ inscription: insc, traits: op.traits,
-        name: op.name ?? null });
+      entry.duplicates.push(rec);
     }
   }
   const byOwner = new Map();
   for (const entry of characters.values()) {
+    /* .byOwner is the CITY AVATAR lookup: voxel citizens only.
+     * Engine citizens are never fake-mapped into the voxel
+     * city figure; they render through their own engine. */
+    if (entry.engine) continue;
     const owner = liveOwnerOf(entry.canonical.inscription);
     if (owner && !byOwner.has(owner)) byOwner.set(owner, entry);
   }
@@ -692,6 +727,41 @@ export function katlasCharacterView(characters, spec) {
       height: null, duplicateCount: 0, pendingCount: pend.length };
   }
   return { status: 'available', key, spec: traits, entry: null,
+    name: characterDisplayName(null), rawName: null,
+    owner: null, inscriptionId: null, number: null, height: null,
+    duplicateCount: 0 };
+}
+
+/* One engine spec's status against a character registry —
+ * the engine twin of katlasCharacterView. Same semantics:
+ * first confirmed claim wins the engine + spec combination. */
+export function katlasEngineCharacterView(characters, engine, spec) {
+  const s = validateEngineSpec(engine, spec);
+  if (s === null) return null;
+  const key = engineSpecKey(engine, s);
+  const entry = characters.get(key);
+  if (entry) {
+    return { status: 'claimed', key, engine, spec: s, entry,
+      name: characterDisplayName(entry.name),
+      rawName: entry.name ?? null,
+      owner: liveOwnerOf(entry.canonical.inscription),
+      inscriptionId: entry.canonical.inscription.id,
+      number: inscriptionNumberOf(entry.canonical.inscription),
+      height: entry.canonical.inscription.height ?? null,
+      duplicateCount: entry.duplicates.length };
+  }
+  const pend = characters.pendingCharacters
+    ? (characters.pendingCharacters.get(key) || []) : [];
+  if (pend.length) {
+    return { status: 'pending', key, engine, spec: s, entry: null,
+      name: characterDisplayName(pend[0].name),
+      rawName: pend[0].name ?? null,
+      owner: null,
+      inscriptionId: pend[0].inscription.id,
+      number: inscriptionNumberOf(pend[0].inscription),
+      height: null, duplicateCount: 0, pendingCount: pend.length };
+  }
+  return { status: 'available', key, engine, spec: s, entry: null,
     name: characterDisplayName(null), rawName: null,
     owner: null, inscriptionId: null, number: null, height: null,
     duplicateCount: 0 };
