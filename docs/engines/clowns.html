@@ -2137,7 +2137,7 @@
       const slug = studioState.characterName.toLowerCase().replace(/[^a-z0-9]+/g, "-") || "voxel-clown";
       downloadTextFile(`cotb-${slug}-${studioState.seed}.svg`, svgText, "image/svg+xml;charset=utf-8");
       playClownSfx("honk");
-      showToast("SAVED VECTOR .SVG CARD!");
+      showToast("SVG SENT TO THE PORTAL — PAY 8 KAT THERE TO SAVE IT");
     }
 
     function exportCharacterJSON() {
@@ -2154,7 +2154,7 @@
       const slug = studioState.characterName.toLowerCase().replace(/[^a-z0-9]+/g, "-") || "voxel-clown";
       downloadTextFile(`cotb-${slug}-${studioState.seed}.json`, JSON.stringify(payload, null, 2), "application/json");
       playClownSfx("click");
-      showToast("EXPORTED .JSON DNA!");
+      showToast("JSON SENT TO THE PORTAL — IT DOWNLOADS FREE THERE");
     }
 
     function copyMetadataJSON() {
@@ -2918,6 +2918,31 @@
       if (!m) return false;
       try { applySpec(JSON.parse(decodeURIComponent(m[1]))); return true; }
       catch (e) { return false; }
+    }
+    /* Bridge-mediated exports (2026-12-26): the portal
+     * iframe is sandboxed WITHOUT allow-downloads, so the
+     * studio's own save dies there. downloadTextFile is the
+     * studio's single download choke point — wrap it: SVG /
+     * JSON payloads post to the portal, which performs the
+     * download from the top frame (the SVG after its 8 KAT
+     * export fee confirms through FORGE; JSON free). */
+    function postExport(kind, filename, content) {
+      try { parent.postMessage({ katlasEngineBridge: 1,
+        engine: ENGINE, type: 'export', kind: kind,
+        filename: filename, content: String(content) }, '*'); }
+      catch (e) { postError(e); }
+    }
+    if (typeof window.downloadTextFile === 'function') {
+      var origDownloadTextFile = window.downloadTextFile;
+      window.downloadTextFile = function (filename, content, mimeType) {
+        if (/\.svg$/i.test(filename)) {
+          postExport('svg', filename, content); return;
+        }
+        if (/\.json$/i.test(filename)) {
+          postExport('json', filename, content); return;
+        }
+        return origDownloadTextFile(filename, content, mimeType);
+      };
     }
     var last = '';
     setInterval(function () {

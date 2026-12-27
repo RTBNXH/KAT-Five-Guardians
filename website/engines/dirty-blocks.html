@@ -3315,6 +3315,27 @@
           state.headMutationIdx = s.head; state.bodyHorrorIdx = s.body;
           state.fliesEnabled = !!s.flies; state.fumesEnabled = !!s.fumes;
           syncAllStateToSceneAndUI();
+        },
+        /* Bridge-mediated exports (2026-12-26): the portal
+         * iframe is sandboxed without allow-downloads, so
+         * triggerDownload dies there. These build the EXACT
+         * payloads the studio's own export buttons build and
+         * hand them to the bridge, which posts them to the
+         * portal; the portal performs the download (the SVG
+         * after its 8 KAT export fee confirms). */
+        exportSvg: function () {
+          var slug = (state.name || 'dirty_block').toLowerCase()
+            .replace(/[^a-z0-9]+/g, '_');
+          return { filename: 'dirty_blocks_' + slug + '_' + state.seed
+              + '.svg',
+            content: generateStandaloneVectorSVG() };
+        },
+        exportJson: function () {
+          var slug = (state.name || 'dirty_block').toLowerCase()
+            .replace(/[^a-z0-9]+/g, '_');
+          return { filename: 'dirty_blocks_' + slug + '_' + state.seed
+              + '.json',
+            content: JSON.stringify(buildExportMetadataObject(), null, 2) };
         }
       };
       /* ============================================================================
@@ -3402,6 +3423,34 @@
         post();
       }
     });
+    /* Bridge-mediated exports (2026-12-26): the studio's
+     * export buttons call triggerDownload, which dies in the
+     * portal's sandboxed iframe (no allow-downloads). A
+     * capture-phase listener on the document runs BEFORE the
+     * studio's own button handlers: it stops them, builds the
+     * exact payload through the __katStudio hook, and posts
+     * it to the portal, which performs the download (the SVG
+     * after its 8 KAT export fee confirms; JSON free). */
+    function postExport(kind, filename, content) {
+      try { parent.postMessage({ katlasEngineBridge: 1,
+        engine: ENGINE, type: 'export', kind: kind,
+        filename: filename, content: String(content) }, '*'); }
+      catch (e) { postError(e); }
+    }
+    document.addEventListener('click', function (ev) {
+      var t = (ev.target && ev.target.closest)
+        ? ev.target.closest('#exportSvgBtn,#exportJsonBtn,'
+          + '#downloadLinkedJsonBtn') : null;
+      if (!t) return;
+      ev.preventDefault(); ev.stopPropagation();
+      try {
+        var out = t.id === 'exportSvgBtn'
+          ? window.__katStudio.exportSvg()
+          : window.__katStudio.exportJson();
+        postExport(t.id === 'exportSvgBtn' ? 'svg' : 'json',
+          out.filename, out.content);
+      } catch (e) { postError(e); }
+    }, true);
     function fromHash() {
       var m = /#spec=([^&]+)/.exec(location.hash || '');
       if (!m) return false;

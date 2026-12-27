@@ -1983,6 +1983,32 @@
       try { applySpec(JSON.parse(decodeURIComponent(m[1]))); return true; }
       catch (e) { return false; }
     }
+    /* Bridge-mediated export (2026-12-26): GPK's only file
+     * export is the mutant JSON (the exportJSON button uses
+     * onclick="exportJSON()", resolved at click time). Its
+     * own blob download dies in the portal's sandboxed iframe
+     * (no allow-downloads), so wrap it: build the EXACT same
+     * payload and post it to the portal, which performs the
+     * download from the top frame. JSON exports are free —
+     * GPK has no SVG export; the 8 KAT fee applies to the
+     * other studios' SVG exports only. */
+    function postExport(kind, filename, content) {
+      try { parent.postMessage({ katlasEngineBridge: 1,
+        engine: ENGINE, type: 'export', kind: kind,
+        filename: filename, content: String(content) }, '*'); }
+      catch (e) { postError(e); }
+    }
+    if (typeof window.exportJSON === 'function') {
+      window.exportJSON = function () {
+        try {
+          var payload = JSON.stringify(
+            Object.assign({}, state, { isOpen: false }), null, 2);
+          postExport('json', 'gpk-blox-' + state.seed + '.json', payload);
+          try { showToast('JSON sent to the portal — it downloads there'); }
+          catch (e) { /* toast is cosmetic; the export already posted */ }
+        } catch (e) { postError(e); }
+      };
+    }
     var last = '';
     setInterval(function () {
       try {
