@@ -67,10 +67,21 @@ link). Copy feedback is the panel's existing
 straight to the portal. In the same change that deploys the
 gateway `/s/` endpoint (checklist below), the switch flips to
 `true` and the shim routes via
-`https://gateway.8ie8ieengine.xyz/s/killah.kat` so the link
-picks up rich previews everywhere it travels. Links and QR
+`https://gateway.8ie8ieengine.xyz/s/killah.kat`. Links and QR
 codes printed before the flip keep working — the switch only
 changes where the shim's next hop points.
+
+**Crawler mechanics, stated plainly:** a social crawler
+fetching the `/d/?…` short link reads the *shim's* static tags
+— it never runs the JS redirect — so the short link itself can
+only ever show the shim's generic card. The URL that carries a
+domain's real preview is the `/s/<domain>` URL itself. That is
+why the deploy checklist also promotes the `/s/` URL to the
+domain Share panel's primary link once the endpoint is live:
+humans keep the neat `/d/` link, and anyone posting for reach
+gets the preview-carrying one. (The shims ship no `og:image`
+at all: the only candidate file 404s on Pages — see `/s/card`
+below — and a broken image tag is worse than none.)
 
 ## QR approach — and one honest deviation from the brief
 
@@ -202,12 +213,16 @@ Do these together, once, on DeWayn's go:
    shows the OG tags above, and
    `curl -sI https://gateway.8ie8ieengine.xyz/s/card` → 200
    `image/webp`.
-2. **Flip the domain shim switch:** set
-   `VIA_SHARE_ENDPOINT = true` in `website/d/index.html` and
-   `docs/d/index.html` (both copies, byte-identical), re-run
-   `website/check-site.mjs`, push both files, read back md5s.
-   From then on `/d/?<domain>` routes via `/s/<domain>` and
-   previews light up; old links/QRs keep working.
+2. **Flip the domain shim switch + promote the preview URL:**
+   set `VIA_SHARE_ENDPOINT = true` in `website/d/index.html`
+   and `docs/d/index.html` (both copies, byte-identical) so
+   `/d/?<domain>` routes via `/s/<domain>` for humans, AND in
+   the domain Share panel make the gateway `/s/<domain>` URL
+   the primary share link (the `/d/` short link stays as the
+   neat human link) — only the `/s/` URL itself carries the
+   preview to crawlers (see "Crawler mechanics" above).
+   Rebuild, re-run `website/check-site.mjs`, push, read back
+   md5s. Old links/QRs keep working throughout.
 3. **Rare Sats proxy** (from
    `~/workspace/rtbnxh-chain/rare-sats/docs/DEPLOYMENT.md`):
    ship `rare-sats/` (src + `data/index.json`) to the anchor,
