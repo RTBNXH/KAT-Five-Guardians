@@ -74,6 +74,8 @@ section.blk{margin-top:26px}
 .kmkt-more{width:100%;margin:10px 0}
 .kmkt-group{margin:16px 0 4px;font-size:15px}
 .kmkt-explain{font-size:12px;color:var(--mut);line-height:1.5}
+.kmkt-card-out{margin:8px 0 0;font-size:13px;line-height:1.5;color:var(--ink);border-left:3px solid var(--gold);padding:2px 0 2px 8px;overflow-wrap:anywhere}
+.kmkt-card-out:empty{display:none}
 .kmkt-grid{display:grid;grid-template-columns:1fr;gap:4px}
 @media(min-width:640px){.kmkt-grid{grid-template-columns:1fr 1fr}}
 .kmkt-num{font-size:21px;line-height:1.25}
@@ -113,11 +115,31 @@ section.blk{margin-top:26px}
 .sheet .row{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
 .x{position:sticky;top:0;float:right}
 /* ---- collections + rail + banner ---- */
-.coll-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px;margin:10px 0}
-.coll-card{border:1px solid var(--line);border-radius:14px;padding:14px;background:var(--panel)}
-.coll-card h3{margin:0 0 4px;font-size:17px}
-.coll-stats{display:flex;gap:6px 18px;flex-wrap:wrap;margin:8px 0;color:var(--mut);font-size:12.5px}
-.coll-stats b{display:block;color:var(--ink);font-size:16px}
+/* ---- collection rankings table (restyled 2026-12-27: ranked
+   rows, aligned tabular numbers — replaces the tall card stack) ---- */
+.rank-table{border:1px solid var(--line);border-radius:14px;background:var(--panel);overflow:hidden;margin:10px 0}
+.rk-head,.rk-row{display:grid;grid-template-columns:30px minmax(0,1fr) 78px 104px 52px 52px;gap:4px 10px;align-items:center;padding:9px 14px}
+.rk-head{border-bottom:1px solid var(--line);background:var(--panel2)}
+.rk-h{color:var(--mut);font:800 10.5px system-ui,sans-serif;letter-spacing:.14em;text-transform:uppercase;white-space:nowrap}
+.rk-h.r{text-align:right}
+.rk-row{width:100%;background:none;border:0;border-bottom:1px solid #161d2c;color:var(--ink);font:inherit;text-align:left;cursor:pointer}
+.rk-row:last-child{border-bottom:0}
+.rk-row:hover,.rk-row:focus-visible{background:var(--panel2)}
+.rk-rank{color:var(--gold);font:900 16px system-ui,sans-serif}
+.rk-name{min-width:0}
+.rk-nmt{display:block;font:700 15px system-ui,sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rk-desc{display:block;color:var(--mut);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rk-stats{display:contents}
+.rk-stat{text-align:right;font:600 13.5px ui-monospace,Menlo,Consolas,monospace;font-variant-numeric:tabular-nums;white-space:nowrap}
+.rk-stat b{font:inherit}
+.rk-lab{display:none;font:800 9.5px system-ui,sans-serif;font-style:normal;letter-spacing:.12em;text-transform:uppercase;color:var(--mut)}
+@media(max-width:620px){
+ .rk-head{display:none}
+ .rk-row{grid-template-columns:24px minmax(0,1fr);row-gap:3px;padding:10px 12px}
+ .rk-stats{display:flex;gap:8px 18px;flex-wrap:wrap;grid-column:2}
+ .rk-stat{text-align:left;font-size:13px}
+ .rk-lab{display:block}
+}
 .backed{display:inline-block;padding:2px 9px;border-radius:999px;font:800 10.5px system-ui,sans-serif;letter-spacing:.06em;background:linear-gradient(180deg,#f4c542,#b97f10);color:#171106;margin-left:6px;vertical-align:2px}
 .board-layout{display:grid;grid-template-columns:1fr;gap:14px;align-items:start}
 @media(min-width:900px){.board-layout{grid-template-columns:232px 1fr}.rail{position:sticky;top:10px}}
@@ -177,8 +199,8 @@ footer b{color:var(--ink)}
 
 <section class="blk" aria-labelledby="coll-h">
  <div class="blk-head"><h2 id="coll-h">Collections</h2><span class="tag">STATS FROM THE GATEWAY</span></div>
- <p class="sub">Stats read live from the gateway: <b>items</b> and <b>floor</b> (the lowest asking price) come from active listings; <b>volume</b> and <b>sales</b> count real settlements only — the 100 most recent the gateway returns. Nothing else is counted, and no number is projected. Collections whose launcher stakes KAT first earn a <b>KAT-Backed</b> badge; no backing data is published yet, so no badge shows — badges appear here the moment a launcher's stake is recorded.</p>
- <div id="collections" class="coll-grid"><p class="sub" id="collections-status" aria-live="polite">Loading collection stats from the gateway…</p></div>
+ <p class="sub">Stats read live from the gateway: <b>items</b> and <b>floor</b> (the lowest asking price) come from active listings; <b>volume</b> and <b>sales</b> count real settlements only — the 100 most recent the gateway returns. Nothing else is counted, and no number is projected. Rows are ranked by real settled volume, then sales; tap a row to open the collection. Collections whose launcher stakes KAT first earn a <b>KAT-Backed</b> badge; no backing data is published yet, so no badge shows — badges appear here the moment a launcher's stake is recorded.</p>
+ <div id="collections" class="rank-table"><p class="sub" id="collections-status" aria-live="polite">Loading collection stats from the gateway…</p></div>
 </section>
 
 <section class="blk" aria-labelledby="board-h">

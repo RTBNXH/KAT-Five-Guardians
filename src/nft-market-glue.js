@@ -178,6 +178,35 @@
     return sp;
   }
 
+  /* ---------- collection rankings (restyled 2026-12-27) ----------
+   * DeWayn, scrolling the storefront: the Collections block "still
+   * look very ugly" — a tower of identical tall cards, stats in a
+   * ragged wrap, no rank order. It is now a rankings table in the
+   * OpenSea / Magic Eden shape: one bordered panel, a header row,
+   * and one compact row per collection RANKED by real settled
+   * volume (then sales, then items) — the exact same collStats
+   * numbers as before (floor = lowest active asking, volume/sales
+   * from real settlements in the gateway window). No new data,
+   * nothing projected. The whole row opens the collection. */
+  function rankHeadCell(text, full, cls) {
+    var sp = document.createElement("span");
+    sp.className = "rk-h" + (cls ? " " + cls : "");
+    sp.textContent = text;
+    if (full) sp.title = full;
+    return sp;
+  }
+  function rankStat(label, value) {
+    var sp = document.createElement("span");
+    sp.className = "rk-stat";
+    var lab = document.createElement("i");
+    lab.className = "rk-lab";
+    lab.textContent = label;
+    sp.appendChild(lab);
+    var val = document.createElement("b");
+    val.textContent = value;
+    sp.appendChild(val);
+    return sp;
+  }
   var currentColl = null;
   function renderCollections() {
     var box = el("collections");
@@ -191,35 +220,58 @@
       box.appendChild(np);
       return;
     }
-    box.textContent = "";
     keys.forEach(function (key) {
       if (key.indexOf("rune:") === 0) resolveRuneName(key.slice(5));
-      var s = collStats(key);
-      var card = document.createElement("div");
-      card.className = "coll-card";
-      var h = document.createElement("h3");
-      h.textContent = collName(key);
-      appendBadge(h, key);
-      card.appendChild(h);
-      var d = document.createElement("p");
-      d.className = "sub";
-      d.textContent = COLL_DEFS[key] ? COLL_DEFS[key].desc
+    });
+    var ranked = keys.map(function (key) {
+      return { key: key, s: collStats(key) };
+    });
+    ranked.sort(function (a, b) {
+      return b.s.volume - a.s.volume || b.s.sales - a.s.sales
+        || b.s.items - a.s.items
+        || collName(a.key).localeCompare(collName(b.key));
+    });
+    box.textContent = "";
+    var head = document.createElement("div");
+    head.className = "rk-head";
+    head.appendChild(rankHeadCell("#"));
+    head.appendChild(rankHeadCell("Collection"));
+    head.appendChild(rankHeadCell("Floor", "Floor — lowest asking", "r"));
+    head.appendChild(rankHeadCell("Volume", "Volume — real settlements", "r"));
+    head.appendChild(rankHeadCell("Sales", null, "r"));
+    head.appendChild(rankHeadCell("Items", null, "r"));
+    box.appendChild(head);
+    ranked.forEach(function (r, i) {
+      var key = r.key, s = r.s;
+      var row = document.createElement("button");
+      row.type = "button";
+      row.className = "rk-row";
+      var rk = document.createElement("span");
+      rk.className = "rk-rank";
+      rk.textContent = String(i + 1);
+      row.appendChild(rk);
+      var nm = document.createElement("span");
+      nm.className = "rk-name";
+      var nmt = document.createElement("span");
+      nmt.className = "rk-nmt";
+      nmt.textContent = collName(key);
+      appendBadge(nmt, key);
+      nm.appendChild(nmt);
+      var ds = document.createElement("span");
+      ds.className = "rk-desc";
+      ds.textContent = COLL_DEFS[key] ? COLL_DEFS[key].desc
         : "Whole-outpoint listings of this rune.";
-      card.appendChild(d);
-      var st = document.createElement("div");
-      st.className = "coll-stats";
-      st.appendChild(statSpan("Items", String(s.items)));
-      st.appendChild(statSpan("Floor — lowest asking", s.floor === null ? "—" : kat(s.floor)));
-      st.appendChild(statSpan("Volume — real settlements", kat(s.volume)));
-      st.appendChild(statSpan("Sales", String(s.sales)));
-      card.appendChild(st);
-      var btn = document.createElement("button");
-      btn.type = "button";
-      btn.className = "btn hot";
-      btn.textContent = "View collection";
-      btn.addEventListener("click", function () { selectCollection(key, true); });
-      card.appendChild(btn);
-      box.appendChild(card);
+      nm.appendChild(ds);
+      row.appendChild(nm);
+      var stats = document.createElement("span");
+      stats.className = "rk-stats";
+      stats.appendChild(rankStat("Floor", s.floor === null ? "—" : kat(s.floor)));
+      stats.appendChild(rankStat("Volume", kat(s.volume)));
+      stats.appendChild(rankStat("Sales", String(s.sales)));
+      stats.appendChild(rankStat("Items", String(s.items)));
+      row.appendChild(stats);
+      row.addEventListener("click", function () { selectCollection(key, true); });
+      box.appendChild(row);
     });
     var note = el("collections-status");
     if (note) note.textContent = "";

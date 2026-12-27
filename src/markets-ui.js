@@ -685,11 +685,15 @@ function card(l){var g=gateway();
  if(g&&l.assetType==="inscription"&&/^[0-9a-f]{64}i\d{1,6}$/.test(l.assetId||"")){
   row.appendChild(linkBtn("Preview",g+"/preview/"+l.assetId));
   row.appendChild(linkBtn("Content / Raw",g+"/content/"+l.assetId));}
+ var cout=document.createElement("p");cout.className="kmkt-card-out";
+ cout.setAttribute("aria-live","polite");
+ if(mkSay[l.id])cout.textContent=mkSay[l.id];
+ var say=cardSay(l.id,cout);
  var buy=document.createElement("button");buy.type="button";buy.className="btn hot";buy.textContent="Buy (testnet)";
- buy.addEventListener("click",function(){buyListing(l);});row.appendChild(buy);
+ buy.addEventListener("click",function(){buyListing(l,say,buy);});row.appendChild(buy);
  var cancel=document.createElement("button");cancel.type="button";cancel.className="btn";
  cancel.textContent="Delist offer";cancel.title=EXPLAIN;
- cancel.addEventListener("click",function(){cancelListing(l);});row.appendChild(cancel);
+ cancel.addEventListener("click",function(){cancelListing(l,say,cancel);});row.appendChild(cancel);
  /* Storefront detail hook (2026-12-27, NFT Market page): the
   * standalone storefront defines window.__katMarketDetail to
   * open a full listing view; the portal does not define it, so
@@ -702,6 +706,7 @@ function card(l){var g=gateway();
   det.addEventListener("click",function(){window.__katMarketDetail(l);});
   row.appendChild(det);}
  c.appendChild(row);
+ c.appendChild(cout);
  var ex=document.createElement("p");ex.className="kmkt-explain";ex.textContent=EXPLAIN;c.appendChild(ex);
  fillArt(art,t,l,ksub);
  /* Rune logo Preview/Content buttons appear once logo known. */
@@ -838,27 +843,45 @@ if(r.status!==200||!r.data||r.data.ok===false){status("UNKNOWN — gateway /mark
 var listings=Array.isArray(r.data)?r.data:(r.data.listings||[]);
 status("Live from gateway /markets/listings — "+listings.length+" active listing(s). KAT testnet only; testnet coins have no value.");
 render(listings);classifyAll(listings);}).catch(function(e){status("UNKNOWN — could not reach gateway /markets/listings ("+(e.message||e)+"). Listings UNKNOWN, nothing invented.");render([]);});}
-function buyListing(l){
-var p=marketSigner();if(!p){out(NO_WALLET);return;}
-if(!Number.isSafeInteger(l.priceSat)){out("Buy refused: listing price UNKNOWN. Nothing signed.");return;}
+/* Per-listing card feedback (2026-12-27, DeWayn's silent-Buy
+ * report): every buy/delist step used to write ONLY to the
+ * panel-level #kmkt-out, which sits below the List form —
+ * ~11,000+ px under the card on a phone — so a tap looked dead
+ * even when the flow worked, and its one explanation (e.g.
+ * WALLET_UNAVAILABLE) was invisible. Feedback now lands IN the
+ * card that was tapped (and still in #kmkt-out as the panel
+ * log), the tapped button shows a working state, and the last
+ * message per listing survives the classification re-renders
+ * via mkSay, restored by card(). */
+var mkSay={};
+function cardSay(id,node){return function(m){mkSay[id]=m;
+if(node)node.textContent=m;out(m);};}
+function buyListing(l,say,btn){
+say=say||out;
+var p=marketSigner();if(!p){say(NO_WALLET);return;}
+if(!Number.isSafeInteger(l.priceSat)){say("Buy refused: listing price UNKNOWN. Nothing signed.");return;}
 var b=breakdown(l.priceSat);
-out("Buy breakdown — price "+kat(b.priceSat)+" + 1.5% marketplace fee "+kat(b.feeSat)+" = "+kat(b.totalSat)+
+if(btn){btn.disabled=true;btn.textContent="Working…";}
+say("Buy breakdown — price "+kat(b.priceSat)+" + 1.5% marketplace fee "+kat(b.feeSat)+" = "+kat(b.totalSat)+
 " + network fee. Building the completed sale (your dummy + payment inputs, seller asset input 1), wallet verifies the seller signature and asks your approval, then broadcast via gateway /api/tx/broadcast.");
-account().then(function(addr){
+return account().then(function(addr){
+say("Contacting the gateway — revealing the seller signature for this listing and reading your spendable UTXOs…");
 return revealListing(l,addr).then(function(revealed){
 return Promise.all([addressView(addr),getJson("/status")]).then(function(rs){
 var st=rs[1]||{};
 var rate=(typeof st.feeRateSatPerVb==="number"&&st.feeRateSatPerVb>0)?st.feeRateSatPerVb:1;
 var params=buildBuyParams(revealed,addr,rs[0].utxos,rate);
-out("Approve in your wallet: price "+kat(b.priceSat)+" + fee "+kat(b.feeSat)
+say("Approve in your wallet: price "+kat(b.priceSat)+" + fee "+kat(b.feeSat)
 +" + network fee "+params.psbt.feeSat+" sat at "+rate+" sat/vB. Nothing broadcast until you approve.");
 return p.signMarketPsbt(params);});});})
 .then(function(signed){if(!signed||!signed.txHex)throw new Error("Wallet returned no signed txHex; nothing broadcast.");
+say("Wallet approved — broadcasting the sale on KAT testnet…");
 return req("POST","/api/tx/broadcast",{txHex:signed.txHex});})
 .then(function(r){if(r.status!==200||!r.data||r.data.ok===false)
 throw new Error("Broadcast refused: HTTP "+r.status+" "+((r.data&&r.data.error)||"UNKNOWN")+" — sale NOT broadcast; listing unchanged.");
-out("Broadcast on KAT testnet. Txid: "+String(r.data.txid||"UNKNOWN")+" — sale/fee verified only when the indexer reads it back.");load();})
-.catch(function(e){out(String(e.message||e));});}
+say("Broadcast on KAT testnet. Txid: "+String(r.data.txid||"UNKNOWN")+" — sale/fee verified only when the indexer reads it back.");load();})
+.catch(function(e){say(String(e.message||e));})
+.then(function(){if(btn){btn.disabled=false;btn.textContent="Buy (testnet)";}});}
 var BEARER_WARNING="Listing = signed offer in orderbook (off-chain). Sale settles on-chain in one tx. Delist removes offer; to fully revoke signed offer move the UTXO. The seller signature is a bearer instrument: anyone holding it can fill at the listed price while the asset UTXO is unspent, even after delisting or expiry — move the asset UTXO (send it to yourself) and wait for confirmation to truly revoke.";
 function revealListing(l,buyer){
 return req("POST","/markets/reveal",{listingId:l.id,buyerAddress:buyer})
@@ -867,11 +890,13 @@ if(r.status!==200||!r.data||r.data.ok===false||!/^[0-9a-f]{128}$/.test(r.data.se
 throw new Error("Gateway did not reveal the seller signature (HTTP "+r.status+" "+((r.data&&r.data.error)||"UNKNOWN")+"). The listing may be delisted, expired, sold, or its UTXO spent — buy refused, nothing signed.");
 var copy={};Object.keys(l).forEach(function(k){copy[k]=l[k];});
 copy.sellerSigHex=r.data.sellerSigHex;return copy;});}
-function cancelListing(l){
-var p=marketSigner();if(!p){out(NO_WALLET);return;}
-out("Delist offer for listing "+String(l.id)+" (removes the orderbook offer) — wallet asks your approval to sign the canonical cancel proof; gateway verifies it, removes the listing and purges its stored signature. No tx, no fee. "+BEARER_WARNING);
+function cancelListing(l,say,btn){
+say=say||out;
+var p=marketSigner();if(!p){say(NO_WALLET);return;}
+if(btn){btn.disabled=true;btn.textContent="Working…";}
+say("Delist offer for listing "+String(l.id)+" (removes the orderbook offer) — wallet asks your approval to sign the canonical cancel proof; gateway verifies it, removes the listing and purges its stored signature. No tx, no fee. "+BEARER_WARNING);
 var n=nonce(),expiresAt=Date.now()+300000;
-account().then(function(addr){
+return account().then(function(addr){
 if(addr!==l.sellerAddress)throw new Error("Connected wallet "+addr+" is not the listing seller "+l.sellerAddress+" — cancel refused, nothing signed.");
 return p.signMarketPsbt(buildCancelParams(l,addr,n,expiresAt))
 .then(function(s){if(!s||!s.signatureHex||!s.message)
@@ -880,8 +905,9 @@ return req("POST","/markets/cancel",{listingId:l.id,sellerAddress:addr,
 message:s.message,nonce:n,expiresAt:expiresAt,signatureHex:s.signatureHex});});})
 .then(function(r){if(r.status!==200||!r.data||r.data.ok===false)
 throw new Error("Cancel refused by gateway: HTTP "+r.status+" "+((r.data&&r.data.error)||"UNKNOWN")+". Listing unchanged.");
-out("Gateway confirmed delist for listing "+String(l.id)+" and purged its stored signature. Offer removed, NOT revocation: "+BEARER_WARNING);load();})
-.catch(function(e){out(String(e.message||e));});}
+say("Gateway confirmed delist for listing "+String(l.id)+" and purged its stored signature. Offer removed, NOT revocation: "+BEARER_WARNING);load();})
+.catch(function(e){say(String(e.message||e));})
+.then(function(){if(btn){btn.disabled=false;btn.textContent="Delist offer";}});}
 function listAsset(){var id=(el("kmkt-asset").value||"").trim();
 var type=el("kmkt-type").value;var katVal=parseFloat(el("kmkt-price").value);
 var days=parseFloat(el("kmkt-days").value);

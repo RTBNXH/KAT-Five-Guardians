@@ -74,6 +74,8 @@ section.blk{margin-top:26px}
 .kmkt-more{width:100%;margin:10px 0}
 .kmkt-group{margin:16px 0 4px;font-size:15px}
 .kmkt-explain{font-size:12px;color:var(--mut);line-height:1.5}
+.kmkt-card-out{margin:8px 0 0;font-size:13px;line-height:1.5;color:var(--ink);border-left:3px solid var(--gold);padding:2px 0 2px 8px;overflow-wrap:anywhere}
+.kmkt-card-out:empty{display:none}
 .kmkt-grid{display:grid;grid-template-columns:1fr;gap:4px}
 @media(min-width:640px){.kmkt-grid{grid-template-columns:1fr 1fr}}
 .kmkt-num{font-size:21px;line-height:1.25}
@@ -113,11 +115,31 @@ section.blk{margin-top:26px}
 .sheet .row{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
 .x{position:sticky;top:0;float:right}
 /* ---- collections + rail + banner ---- */
-.coll-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px;margin:10px 0}
-.coll-card{border:1px solid var(--line);border-radius:14px;padding:14px;background:var(--panel)}
-.coll-card h3{margin:0 0 4px;font-size:17px}
-.coll-stats{display:flex;gap:6px 18px;flex-wrap:wrap;margin:8px 0;color:var(--mut);font-size:12.5px}
-.coll-stats b{display:block;color:var(--ink);font-size:16px}
+/* ---- collection rankings table (restyled 2026-12-27: ranked
+   rows, aligned tabular numbers — replaces the tall card stack) ---- */
+.rank-table{border:1px solid var(--line);border-radius:14px;background:var(--panel);overflow:hidden;margin:10px 0}
+.rk-head,.rk-row{display:grid;grid-template-columns:30px minmax(0,1fr) 78px 104px 52px 52px;gap:4px 10px;align-items:center;padding:9px 14px}
+.rk-head{border-bottom:1px solid var(--line);background:var(--panel2)}
+.rk-h{color:var(--mut);font:800 10.5px system-ui,sans-serif;letter-spacing:.14em;text-transform:uppercase;white-space:nowrap}
+.rk-h.r{text-align:right}
+.rk-row{width:100%;background:none;border:0;border-bottom:1px solid #161d2c;color:var(--ink);font:inherit;text-align:left;cursor:pointer}
+.rk-row:last-child{border-bottom:0}
+.rk-row:hover,.rk-row:focus-visible{background:var(--panel2)}
+.rk-rank{color:var(--gold);font:900 16px system-ui,sans-serif}
+.rk-name{min-width:0}
+.rk-nmt{display:block;font:700 15px system-ui,sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rk-desc{display:block;color:var(--mut);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rk-stats{display:contents}
+.rk-stat{text-align:right;font:600 13.5px ui-monospace,Menlo,Consolas,monospace;font-variant-numeric:tabular-nums;white-space:nowrap}
+.rk-stat b{font:inherit}
+.rk-lab{display:none;font:800 9.5px system-ui,sans-serif;font-style:normal;letter-spacing:.12em;text-transform:uppercase;color:var(--mut)}
+@media(max-width:620px){
+ .rk-head{display:none}
+ .rk-row{grid-template-columns:24px minmax(0,1fr);row-gap:3px;padding:10px 12px}
+ .rk-stats{display:flex;gap:8px 18px;flex-wrap:wrap;grid-column:2}
+ .rk-stat{text-align:left;font-size:13px}
+ .rk-lab{display:block}
+}
 .backed{display:inline-block;padding:2px 9px;border-radius:999px;font:800 10.5px system-ui,sans-serif;letter-spacing:.06em;background:linear-gradient(180deg,#f4c542,#b97f10);color:#171106;margin-left:6px;vertical-align:2px}
 .board-layout{display:grid;grid-template-columns:1fr;gap:14px;align-items:start}
 @media(min-width:900px){.board-layout{grid-template-columns:232px 1fr}.rail{position:sticky;top:10px}}
@@ -177,8 +199,8 @@ footer b{color:var(--ink)}
 
 <section class="blk" aria-labelledby="coll-h">
  <div class="blk-head"><h2 id="coll-h">Collections</h2><span class="tag">STATS FROM THE GATEWAY</span></div>
- <p class="sub">Stats read live from the gateway: <b>items</b> and <b>floor</b> (the lowest asking price) come from active listings; <b>volume</b> and <b>sales</b> count real settlements only — the 100 most recent the gateway returns. Nothing else is counted, and no number is projected. Collections whose launcher stakes KAT first earn a <b>KAT-Backed</b> badge; no backing data is published yet, so no badge shows — badges appear here the moment a launcher's stake is recorded.</p>
- <div id="collections" class="coll-grid"><p class="sub" id="collections-status" aria-live="polite">Loading collection stats from the gateway…</p></div>
+ <p class="sub">Stats read live from the gateway: <b>items</b> and <b>floor</b> (the lowest asking price) come from active listings; <b>volume</b> and <b>sales</b> count real settlements only — the 100 most recent the gateway returns. Nothing else is counted, and no number is projected. Rows are ranked by real settled volume, then sales; tap a row to open the collection. Collections whose launcher stakes KAT first earn a <b>KAT-Backed</b> badge; no backing data is published yet, so no badge shows — badges appear here the moment a launcher's stake is recorded.</p>
+ <div id="collections" class="rank-table"><p class="sub" id="collections-status" aria-live="polite">Loading collection stats from the gateway…</p></div>
 </section>
 
 <section class="blk" aria-labelledby="board-h">
@@ -1525,6 +1547,35 @@ window.__katCharModel={buildCharacterModel:buildCharacterModel,characterTraitSum
     return sp;
   }
 
+  /* ---------- collection rankings (restyled 2026-12-27) ----------
+   * DeWayn, scrolling the storefront: the Collections block "still
+   * look very ugly" — a tower of identical tall cards, stats in a
+   * ragged wrap, no rank order. It is now a rankings table in the
+   * OpenSea / Magic Eden shape: one bordered panel, a header row,
+   * and one compact row per collection RANKED by real settled
+   * volume (then sales, then items) — the exact same collStats
+   * numbers as before (floor = lowest active asking, volume/sales
+   * from real settlements in the gateway window). No new data,
+   * nothing projected. The whole row opens the collection. */
+  function rankHeadCell(text, full, cls) {
+    var sp = document.createElement("span");
+    sp.className = "rk-h" + (cls ? " " + cls : "");
+    sp.textContent = text;
+    if (full) sp.title = full;
+    return sp;
+  }
+  function rankStat(label, value) {
+    var sp = document.createElement("span");
+    sp.className = "rk-stat";
+    var lab = document.createElement("i");
+    lab.className = "rk-lab";
+    lab.textContent = label;
+    sp.appendChild(lab);
+    var val = document.createElement("b");
+    val.textContent = value;
+    sp.appendChild(val);
+    return sp;
+  }
   var currentColl = null;
   function renderCollections() {
     var box = el("collections");
@@ -1538,35 +1589,58 @@ window.__katCharModel={buildCharacterModel:buildCharacterModel,characterTraitSum
       box.appendChild(np);
       return;
     }
-    box.textContent = "";
     keys.forEach(function (key) {
       if (key.indexOf("rune:") === 0) resolveRuneName(key.slice(5));
-      var s = collStats(key);
-      var card = document.createElement("div");
-      card.className = "coll-card";
-      var h = document.createElement("h3");
-      h.textContent = collName(key);
-      appendBadge(h, key);
-      card.appendChild(h);
-      var d = document.createElement("p");
-      d.className = "sub";
-      d.textContent = COLL_DEFS[key] ? COLL_DEFS[key].desc
+    });
+    var ranked = keys.map(function (key) {
+      return { key: key, s: collStats(key) };
+    });
+    ranked.sort(function (a, b) {
+      return b.s.volume - a.s.volume || b.s.sales - a.s.sales
+        || b.s.items - a.s.items
+        || collName(a.key).localeCompare(collName(b.key));
+    });
+    box.textContent = "";
+    var head = document.createElement("div");
+    head.className = "rk-head";
+    head.appendChild(rankHeadCell("#"));
+    head.appendChild(rankHeadCell("Collection"));
+    head.appendChild(rankHeadCell("Floor", "Floor — lowest asking", "r"));
+    head.appendChild(rankHeadCell("Volume", "Volume — real settlements", "r"));
+    head.appendChild(rankHeadCell("Sales", null, "r"));
+    head.appendChild(rankHeadCell("Items", null, "r"));
+    box.appendChild(head);
+    ranked.forEach(function (r, i) {
+      var key = r.key, s = r.s;
+      var row = document.createElement("button");
+      row.type = "button";
+      row.className = "rk-row";
+      var rk = document.createElement("span");
+      rk.className = "rk-rank";
+      rk.textContent = String(i + 1);
+      row.appendChild(rk);
+      var nm = document.createElement("span");
+      nm.className = "rk-name";
+      var nmt = document.createElement("span");
+      nmt.className = "rk-nmt";
+      nmt.textContent = collName(key);
+      appendBadge(nmt, key);
+      nm.appendChild(nmt);
+      var ds = document.createElement("span");
+      ds.className = "rk-desc";
+      ds.textContent = COLL_DEFS[key] ? COLL_DEFS[key].desc
         : "Whole-outpoint listings of this rune.";
-      card.appendChild(d);
-      var st = document.createElement("div");
-      st.className = "coll-stats";
-      st.appendChild(statSpan("Items", String(s.items)));
-      st.appendChild(statSpan("Floor — lowest asking", s.floor === null ? "—" : kat(s.floor)));
-      st.appendChild(statSpan("Volume — real settlements", kat(s.volume)));
-      st.appendChild(statSpan("Sales", String(s.sales)));
-      card.appendChild(st);
-      var btn = document.createElement("button");
-      btn.type = "button";
-      btn.className = "btn hot";
-      btn.textContent = "View collection";
-      btn.addEventListener("click", function () { selectCollection(key, true); });
-      card.appendChild(btn);
-      box.appendChild(card);
+      nm.appendChild(ds);
+      row.appendChild(nm);
+      var stats = document.createElement("span");
+      stats.className = "rk-stats";
+      stats.appendChild(rankStat("Floor", s.floor === null ? "—" : kat(s.floor)));
+      stats.appendChild(rankStat("Volume", kat(s.volume)));
+      stats.appendChild(rankStat("Sales", String(s.sales)));
+      stats.appendChild(rankStat("Items", String(s.items)));
+      row.appendChild(stats);
+      row.addEventListener("click", function () { selectCollection(key, true); });
+      box.appendChild(row);
     });
     var note = el("collections-status");
     if (note) note.textContent = "";
@@ -2959,11 +3033,15 @@ function card(l){var g=gateway();
  if(g&&l.assetType==="inscription"&&/^[0-9a-f]{64}i\d{1,6}$/.test(l.assetId||"")){
   row.appendChild(linkBtn("Preview",g+"/preview/"+l.assetId));
   row.appendChild(linkBtn("Content / Raw",g+"/content/"+l.assetId));}
+ var cout=document.createElement("p");cout.className="kmkt-card-out";
+ cout.setAttribute("aria-live","polite");
+ if(mkSay[l.id])cout.textContent=mkSay[l.id];
+ var say=cardSay(l.id,cout);
  var buy=document.createElement("button");buy.type="button";buy.className="btn hot";buy.textContent="Buy (testnet)";
- buy.addEventListener("click",function(){buyListing(l);});row.appendChild(buy);
+ buy.addEventListener("click",function(){buyListing(l,say,buy);});row.appendChild(buy);
  var cancel=document.createElement("button");cancel.type="button";cancel.className="btn";
  cancel.textContent="Delist offer";cancel.title=EXPLAIN;
- cancel.addEventListener("click",function(){cancelListing(l);});row.appendChild(cancel);
+ cancel.addEventListener("click",function(){cancelListing(l,say,cancel);});row.appendChild(cancel);
  /* Storefront detail hook (2026-12-27, NFT Market page): the
   * standalone storefront defines window.__katMarketDetail to
   * open a full listing view; the portal does not define it, so
@@ -2976,6 +3054,7 @@ function card(l){var g=gateway();
   det.addEventListener("click",function(){window.__katMarketDetail(l);});
   row.appendChild(det);}
  c.appendChild(row);
+ c.appendChild(cout);
  var ex=document.createElement("p");ex.className="kmkt-explain";ex.textContent=EXPLAIN;c.appendChild(ex);
  fillArt(art,t,l,ksub);
  /* Rune logo Preview/Content buttons appear once logo known. */
@@ -3112,27 +3191,45 @@ if(r.status!==200||!r.data||r.data.ok===false){status("UNKNOWN — gateway /mark
 var listings=Array.isArray(r.data)?r.data:(r.data.listings||[]);
 status("Live from gateway /markets/listings — "+listings.length+" active listing(s). KAT testnet only; testnet coins have no value.");
 render(listings);classifyAll(listings);}).catch(function(e){status("UNKNOWN — could not reach gateway /markets/listings ("+(e.message||e)+"). Listings UNKNOWN, nothing invented.");render([]);});}
-function buyListing(l){
-var p=marketSigner();if(!p){out(NO_WALLET);return;}
-if(!Number.isSafeInteger(l.priceSat)){out("Buy refused: listing price UNKNOWN. Nothing signed.");return;}
+/* Per-listing card feedback (2026-12-27, DeWayn's silent-Buy
+ * report): every buy/delist step used to write ONLY to the
+ * panel-level #kmkt-out, which sits below the List form —
+ * ~11,000+ px under the card on a phone — so a tap looked dead
+ * even when the flow worked, and its one explanation (e.g.
+ * WALLET_UNAVAILABLE) was invisible. Feedback now lands IN the
+ * card that was tapped (and still in #kmkt-out as the panel
+ * log), the tapped button shows a working state, and the last
+ * message per listing survives the classification re-renders
+ * via mkSay, restored by card(). */
+var mkSay={};
+function cardSay(id,node){return function(m){mkSay[id]=m;
+if(node)node.textContent=m;out(m);};}
+function buyListing(l,say,btn){
+say=say||out;
+var p=marketSigner();if(!p){say(NO_WALLET);return;}
+if(!Number.isSafeInteger(l.priceSat)){say("Buy refused: listing price UNKNOWN. Nothing signed.");return;}
 var b=breakdown(l.priceSat);
-out("Buy breakdown — price "+kat(b.priceSat)+" + 1.5% marketplace fee "+kat(b.feeSat)+" = "+kat(b.totalSat)+
+if(btn){btn.disabled=true;btn.textContent="Working…";}
+say("Buy breakdown — price "+kat(b.priceSat)+" + 1.5% marketplace fee "+kat(b.feeSat)+" = "+kat(b.totalSat)+
 " + network fee. Building the completed sale (your dummy + payment inputs, seller asset input 1), wallet verifies the seller signature and asks your approval, then broadcast via gateway /api/tx/broadcast.");
-account().then(function(addr){
+return account().then(function(addr){
+say("Contacting the gateway — revealing the seller signature for this listing and reading your spendable UTXOs…");
 return revealListing(l,addr).then(function(revealed){
 return Promise.all([addressView(addr),getJson("/status")]).then(function(rs){
 var st=rs[1]||{};
 var rate=(typeof st.feeRateSatPerVb==="number"&&st.feeRateSatPerVb>0)?st.feeRateSatPerVb:1;
 var params=buildBuyParams(revealed,addr,rs[0].utxos,rate);
-out("Approve in your wallet: price "+kat(b.priceSat)+" + fee "+kat(b.feeSat)
+say("Approve in your wallet: price "+kat(b.priceSat)+" + fee "+kat(b.feeSat)
 +" + network fee "+params.psbt.feeSat+" sat at "+rate+" sat/vB. Nothing broadcast until you approve.");
 return p.signMarketPsbt(params);});});})
 .then(function(signed){if(!signed||!signed.txHex)throw new Error("Wallet returned no signed txHex; nothing broadcast.");
+say("Wallet approved — broadcasting the sale on KAT testnet…");
 return req("POST","/api/tx/broadcast",{txHex:signed.txHex});})
 .then(function(r){if(r.status!==200||!r.data||r.data.ok===false)
 throw new Error("Broadcast refused: HTTP "+r.status+" "+((r.data&&r.data.error)||"UNKNOWN")+" — sale NOT broadcast; listing unchanged.");
-out("Broadcast on KAT testnet. Txid: "+String(r.data.txid||"UNKNOWN")+" — sale/fee verified only when the indexer reads it back.");load();})
-.catch(function(e){out(String(e.message||e));});}
+say("Broadcast on KAT testnet. Txid: "+String(r.data.txid||"UNKNOWN")+" — sale/fee verified only when the indexer reads it back.");load();})
+.catch(function(e){say(String(e.message||e));})
+.then(function(){if(btn){btn.disabled=false;btn.textContent="Buy (testnet)";}});}
 var BEARER_WARNING="Listing = signed offer in orderbook (off-chain). Sale settles on-chain in one tx. Delist removes offer; to fully revoke signed offer move the UTXO. The seller signature is a bearer instrument: anyone holding it can fill at the listed price while the asset UTXO is unspent, even after delisting or expiry — move the asset UTXO (send it to yourself) and wait for confirmation to truly revoke.";
 function revealListing(l,buyer){
 return req("POST","/markets/reveal",{listingId:l.id,buyerAddress:buyer})
@@ -3141,11 +3238,13 @@ if(r.status!==200||!r.data||r.data.ok===false||!/^[0-9a-f]{128}$/.test(r.data.se
 throw new Error("Gateway did not reveal the seller signature (HTTP "+r.status+" "+((r.data&&r.data.error)||"UNKNOWN")+"). The listing may be delisted, expired, sold, or its UTXO spent — buy refused, nothing signed.");
 var copy={};Object.keys(l).forEach(function(k){copy[k]=l[k];});
 copy.sellerSigHex=r.data.sellerSigHex;return copy;});}
-function cancelListing(l){
-var p=marketSigner();if(!p){out(NO_WALLET);return;}
-out("Delist offer for listing "+String(l.id)+" (removes the orderbook offer) — wallet asks your approval to sign the canonical cancel proof; gateway verifies it, removes the listing and purges its stored signature. No tx, no fee. "+BEARER_WARNING);
+function cancelListing(l,say,btn){
+say=say||out;
+var p=marketSigner();if(!p){say(NO_WALLET);return;}
+if(btn){btn.disabled=true;btn.textContent="Working…";}
+say("Delist offer for listing "+String(l.id)+" (removes the orderbook offer) — wallet asks your approval to sign the canonical cancel proof; gateway verifies it, removes the listing and purges its stored signature. No tx, no fee. "+BEARER_WARNING);
 var n=nonce(),expiresAt=Date.now()+300000;
-account().then(function(addr){
+return account().then(function(addr){
 if(addr!==l.sellerAddress)throw new Error("Connected wallet "+addr+" is not the listing seller "+l.sellerAddress+" — cancel refused, nothing signed.");
 return p.signMarketPsbt(buildCancelParams(l,addr,n,expiresAt))
 .then(function(s){if(!s||!s.signatureHex||!s.message)
@@ -3154,8 +3253,9 @@ return req("POST","/markets/cancel",{listingId:l.id,sellerAddress:addr,
 message:s.message,nonce:n,expiresAt:expiresAt,signatureHex:s.signatureHex});});})
 .then(function(r){if(r.status!==200||!r.data||r.data.ok===false)
 throw new Error("Cancel refused by gateway: HTTP "+r.status+" "+((r.data&&r.data.error)||"UNKNOWN")+". Listing unchanged.");
-out("Gateway confirmed delist for listing "+String(l.id)+" and purged its stored signature. Offer removed, NOT revocation: "+BEARER_WARNING);load();})
-.catch(function(e){out(String(e.message||e));});}
+say("Gateway confirmed delist for listing "+String(l.id)+" and purged its stored signature. Offer removed, NOT revocation: "+BEARER_WARNING);load();})
+.catch(function(e){say(String(e.message||e));})
+.then(function(){if(btn){btn.disabled=false;btn.textContent="Delist offer";}});}
 function listAsset(){var id=(el("kmkt-asset").value||"").trim();
 var type=el("kmkt-type").value;var katVal=parseFloat(el("kmkt-price").value);
 var days=parseFloat(el("kmkt-days").value);

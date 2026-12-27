@@ -222,3 +222,109 @@ Proof after the fix:
   settlements the gateway returns; the page labels the window.
 - The KAT-Backed badge is UI + data contract only until the
   DeFi phase publishes backing records.
+
+## Portal Buy silence fix + Rankings restyle — 2026-12-27 (DeWayn playthrough)
+
+DeWayn's live taps (13:08 ET): in the **portal Marketplace panel**
+he tapped Buy on a KATLAS plot listing with his wallet active —
+"Nothing happens." And on this page, the Rankings area under
+Collections "still look very ugly." Both fixed, proven, pushed.
+
+### 1. Portal Buy silence — root cause
+
+The settlement machinery was never broken. Every buy/delist step
+in `src/markets-ui.js` wrote its feedback ONLY to the panel-level
+`#kmkt-out`, which sits **below the "List my asset" form at the
+bottom of the Marketplace panel** — measured **11,198 px**
+(no-wallet run) to **16,772 px** (connected run) below the tapped
+card at 390 px phone width. From the card's seat, a tap changed
+nothing visible: no approval prompt in view, no error, no state
+change. DeWayn's report was exact.
+
+Reproduced pre-fix in the harness (Playwright, phone width, the
+`docs/` build served under the real apex origin, gateway traffic
+proxied Node-side):
+
+- **No wallet:** tap → `WALLET_UNAVAILABLE — …` written invisibly
+  at the panel bottom; the post-tap screenshot shows zero visible
+  change (`shots/prefix-A-after-tap.png`).
+- **Connected wallet** (mock extension provider whose
+  `signMarketPsbt` really signs via `signWebMarket`, branch wallet
+  watchdog2): a full portal-panel buy completed — txid
+  `ac3cbcacd42831169ac2846f5fe713e3e11043296b7f398dbbbac8c1a33be388`,
+  confirmed h3509; seller exactly 28,000,000 sat, fee recipient
+  exactly 420,000 sat (1.5%), buyer owns the asset inscription,
+  listing inactive. The flow worked end-to-end — invisibly.
+
+### The fix (`src/markets-ui.js` + CSS in both builders)
+
+- Every listing card now carries its **own feedback line**
+  (`.kmkt-card-out`, aria-live) directly under its button row.
+  `buyListing`/`cancelListing` write every step to the card line
+  AND the panel output; a per-listing message map survives the
+  classification re-renders, so the last message is restored when
+  a card is redrawn.
+- The tapped button shows a busy state ("Working…", disabled,
+  restored when the flow settles).
+- Two step messages added so a tap always names the next step:
+  "Contacting the gateway — revealing the seller signature for
+  this listing and reading your spendable UTXOs…" and "Wallet
+  approved — broadcasting the sale on KAT testnet…".
+- Storefront callers unchanged (`buyListing(l)` bare still works;
+  the page still scrolls `#kmkt-out` into view as well).
+
+### Post-fix proof (same harness, rebuilt pages)
+
+- **No wallet:** the tapped card itself now shows
+  `WALLET_UNAVAILABLE — connect the KATORDINALS extension,
+  desktop wallet, or unlock the built-in web wallet first…`
+  in-card (`shots/postfix-A-card.png` element shot; the DOM dump
+  confirms the line sits between the button row and the card's
+  explainer, 102 px tall, display block).
+- **Connected buy of the exact listing class DeWayn tapped**
+  (Plot #49,995,021, 0.22 KAT, listing
+  `bb7b79d68795fd8d2ce64c2561370d00`, watchdog2 buying): the card
+  screenshot mid-flow shows the button reading **"Working…"**
+  with the step line under it; broadcast txid
+  `cdf2ac0f971bfe844b0b37aa9904c4d64651748b7f07164f35f2321d01a12c95`;
+  seller exactly **22,000,000** sat, fee recipient exactly
+  **330,000** sat (1.5%), buyer owns claim inscription
+  `dbce70bb5cbcc6b4abad08fd6d0ebbb5d6119b2d61a7ff399365b287f16a5a59i0`,
+  listing no longer active. (Watchdog2 was topped up 0.3 KAT from
+  the agent treasury first, txid
+  `2cbf0b1230c82f8458205d1bae40da418d177e0ca9df917aa669fcbe2f388218`.)
+- Honest note: one earlier pre-fix harness run stalled mid-flow
+  with no terminal message anywhere (transient, unexplained);
+  the settle-wait debug run and both later full runs completed
+  cleanly. DeWayn's own phone tap remains the final verdict.
+
+### 2. Rankings restyle (`src/nft-market-glue.js` + page CSS)
+
+The Collections block was a tower of full-height cards — every
+rune collection its own card, ragged misaligned stat lines, in
+fixed category order (`shots/rankings-before.png`). It is now a
+**rankings table**: one bordered panel, compact rows **ranked by
+real settled volume (desc), then sales, then items**, gold rank
+numbers, aligned tabular stats (Floor / Volume / Sales / Items),
+the whole row a button that opens the collection. Same
+`collStats` data as before — floor is still the lowest active
+asking price, volume/sales still count real settlements only;
+no new data, no invented stats. At phone width the header hides
+and each row's stats become a labelled strip under the name
+(`shots/rankings-after.png`: #1 Inscriptions 7.24209 KAT / 63
+sales in the gateway window, #2 KATLAS Plots floor 0.22 /
+6.21 KAT / 14 sales / 36 items — the window slides, and today's
+two proof settlements are inside it). KAT-Backed badge logic
+untouched (still data-driven; still nothing renders).
+
+### Gates + sizes
+
+check-site all ok / 0 FAIL · check-nft-market all ok ·
+security-scan PASS (326 files, 0 findings) · tests/run.mjs 135
+passed · tools/markets.test.mjs green · markets-ui 12 ·
+katlas-trading 9 · katlas-plot-ranking 8. Index **1,687,106 B**
+(cap 1,696,000 B; +1,035 B vs 1,686,071), md5
+`fc0f893fa15377cb44c4fd4e041e9e07`; nft-market.html 174,680 B,
+md5 `d3882083ab844668d196b5dbb1f312e6` (website/, docs/,
+hub-bundle/ byte-identical). Proof harness + screenshots:
+`~/workspace/goals/own-bitcoin-fork/hidden_files/kat-portal-buy-fix-2026-12-27/`.
