@@ -2424,6 +2424,7 @@ export function configFromEnv(env = process.env) {
     // claim/status/balance to the loopback faucet service. RPC
     // is never exposed; faucet caps/cooldown enforce server-side.
     faucetUrl: env.KAT_FAUCET_URL || 'http://127.0.0.1:18781',
+    rareSatsUrl: env.KAT_RARE_SATS_URL || 'http://127.0.0.1:19931',
     faucetEnabled: env.KAT_FAUCET_PUBLIC !== '0',
     faucetClaimRate: Number(env.KAT_FAUCET_CLAIM_RATE || 5),
     broadcastEnabled: env.KAT_TX_BROADCAST_PUBLIC !== '0',
@@ -2586,6 +2587,41 @@ export function createGateway(cfg, deps = {}) {
       if (!obj || typeof obj !== 'object') return fail(req, res, 502, 'FAUCET_UNAVAILABLE');
       return send(req, res, r.status, obj);
     } catch { return fail(req, res, 502, 'FAUCET_UNAVAILABLE'); }
+  }
+
+  /* KAT RARE SATS (2026-12-27): read-only proxy to the Rare Sats
+   * index service (kat-raresats.service, loopback :19931). The
+   * public prefix /rare-sats-api is stripped before forwarding:
+   * /rare-sats-api/sats/overview -> /sats/overview. GET only; the
+   * service is a deterministic FIFO sat indexer (ranges, rarity,
+   * exotics, isolation/inscribe PLANS — it never signs or
+   * broadcasts). Upstream failure is a plain 502, never a
+   * fabricated answer. */
+  async function rareSatsProxy(req, res, path) {
+    let base;
+    try {
+      const u = new URL(cfg.rareSatsUrl || 'http://127.0.0.1:19931');
+      if (u.protocol !== 'http:' || !LOOPBACK_HOSTS.has(u.hostname)
+          || u.username || u.password) throw new Error('BAD_RARE_SATS_URL');
+      base = u.origin;
+    } catch { return fail(req, res, 502, 'RARE_SATS_UNAVAILABLE'); }
+    const sub = path.slice('/rare-sats-api'.length) || '/';
+    let search = '';
+    try { search = new URL(req.url, 'http://127.0.0.1').search || ''; }
+    catch { search = ''; }
+    try {
+      const r = await (deps.fetchImpl || fetch)(base + sub + search, {
+        method: 'GET',
+        headers: { accept: 'application/json' },
+        signal: AbortSignal.timeout(15000),
+      });
+      const text = (await r.text()).slice(0, 4194304);
+      let obj; try { obj = JSON.parse(text); } catch { obj = null; }
+      if (!obj || typeof obj !== 'object') {
+        return fail(req, res, 502, 'RARE_SATS_UNAVAILABLE');
+      }
+      return send(req, res, r.status, obj);
+    } catch { return fail(req, res, 502, 'RARE_SATS_UNAVAILABLE'); }
   }
 
   /* KATLAS VISITING / PRESENCE v1 (2026-12-26): the signed
@@ -2900,6 +2936,21 @@ export function createGateway(cfg, deps = {}) {
       }
       if (req.method !== 'GET') return fail(req, res, 405, 'METHOD_NOT_ALLOWED');
       return faucetProxy(req, res, path, clientIp, null);
+    }
+    if (path === '/rare-sats-api' || path.startsWith('/rare-sats-api/')) {
+      if (req.method === 'OPTIONS') {
+        if (!originAllowed(req.headers.origin, cfg.origins)) {
+          return fail(req, res, 403, 'ORIGIN_NOT_ALLOWED');
+        }
+        return send(req, res, 204, {});
+      }
+      if (req.method !== 'GET') return fail(req, res, 405, 'METHOD_NOT_ALLOWED');
+      if (!originAllowed(req.headers.origin, cfg.origins)) {
+        return fail(req, res, 403, 'ORIGIN_NOT_ALLOWED');
+      }
+      const rsGate = rateCheck(clientIp);
+      if (!rsGate.ok) return rateLimited(req, res, rsGate);
+      return rareSatsProxy(req, res, path);
     }
     if (req.method !== 'GET') return fail(req, res, 405, 'METHOD_NOT_ALLOWED');
     if (!originAllowed(req.headers.origin, cfg.origins)) {
