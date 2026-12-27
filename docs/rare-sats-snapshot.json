@@ -1,21 +1,21 @@
 {
- "generatedAt": "2026-12-27T15:03:18.835Z",
- "height": 3425,
- "tipHash": "457b4f92fa342a3293a98ce1332e587d3de1c3762cd560b6df81161e2be97800",
- "stateHash": "9d5b14bba6199289261f0e18e30187b9ab2e8214864ea97f9aa7fe67f1c1bca7",
+ "generatedAt": "2026-12-27T17:11:21.042Z",
+ "height": 3480,
+ "tipHash": "64da3574c085f8c2e11b04d66b32ec2d92ec2963b779284c727302b9482a6dd4",
+ "stateHash": "da20308fc7a4a7cf9c4831b3218aa58a9d5571763f44c04bef9c8f1cdf6c9856",
  "overview": {
-  "height": 3425,
-  "tipHash": "457b4f92fa342a3293a98ce1332e587d3de1c3762cd560b6df81161e2be97800",
-  "totalIssuedSat": 4239687500000,
-  "totalIssuedKat": 42396.875,
-  "utxoCount": 6265,
-  "txCount": 10707,
+  "height": 3480,
+  "tipHash": "64da3574c085f8c2e11b04d66b32ec2d92ec2963b779284c727302b9482a6dd4",
+  "totalIssuedSat": 4307750000000,
+  "totalIssuedKat": 43077.5,
+  "utxoCount": 6323,
+  "txCount": 10772,
   "burnedSat": 0,
   "destroyedSat": 0,
   "unissuedSat": 0,
   "rarityDistribution": {
-   "COMMON": 4239687496574,
-   "UNCOMMON": 3424,
+   "COMMON": 4307749996519,
+   "UNCOMMON": 3479,
    "RARE": 1,
    "EPIC": 0,
    "LEGENDARY": 0,
@@ -23,7 +23,7 @@
   },
   "classifiedInUtxos": {
    "COMMON": 0,
-   "UNCOMMON": 3424,
+   "UNCOMMON": 3479,
    "RARE": 1,
    "EPIC": 0,
    "LEGENDARY": 0,
@@ -1202,9 +1202,9 @@
    "issuedHeight": 97,
    "status": "utxo",
    "satpoint": {
-    "txid": "c255bf468dd43883cc775c6f9fa622039c5998eb0e199b72e4e1fdc9c167e37c",
+    "txid": "233e139a9b86719deadf5b2bac5d5195c9f3ea93657f2ea22d69f9380f7800e3",
     "vout": 0,
-    "offset": 64791452
+    "offset": 59015492
    },
    "address": "tkat1prvfjsf0hz4xg5g4ghkgzeq5z4ye7agc4yfpkeu4rnp8ll76gv87qy3kcnh"
   },
@@ -4262,8 +4262,8 @@
    "issuedHeight": 352,
    "status": "utxo",
    "satpoint": {
-    "txid": "d811ad53653988e71c4992baa668c1f02f9b3ecda025ef9f93551ca632f25687",
-    "vout": 1,
+    "txid": "3622ac571a4180dd98dfa86787f313d19290d4d678210e2639552ecd56df59a6",
+    "vout": 0,
     "offset": 2341434
    },
    "address": "tkat1p8wunj2rgdfm0ty2rk89y9ju22aa52dvln43u0vt6tsqqxh0w4arsqjg86h"
@@ -5126,9 +5126,9 @@
    "issuedHeight": 424,
    "status": "utxo",
    "satpoint": {
-    "txid": "4c37660330a78510b1dda00312407ef3c12e37cc3b82226866dde2f8aade9812",
+    "txid": "25095723e3f9dc4cdee41d0b854c7c34b83e07239a295b886178eef86cf7276e",
     "vout": 1,
-    "offset": 1016252749
+    "offset": 983802749
    },
    "address": "tkat1pgdhylxk09yusx3yv5v9nhlk675a4xzgfup2h4z6w27egdt4umsdssj5xez"
   },
@@ -41139,6 +41139,666 @@
    "status": "utxo",
    "satpoint": {
     "txid": "f7978a6ac820c40d1f7a9331ecf23f8c072ed9c7696e98bc57c66d28fcee0af6",
+    "vout": 0,
+    "offset": 0
+   },
+   "address": "tkat1pq78g5yzw72v239uq4wpl32q6cswkdje5tj40tzve0uqqkj4jv54qrwvl0a"
+  },
+  {
+   "ordinal": 4239687500000,
+   "rarity": "UNCOMMON",
+   "issuedHeight": 3426,
+   "status": "utxo",
+   "satpoint": {
+    "txid": "b1e7416414f1b1ee6cdf3cfe9e7462387d1177409f3c4ed5ee071db3bf2c7539",
+    "vout": 0,
+    "offset": 0
+   },
+   "address": "tkat1pq78g5yzw72v239uq4wpl32q6cswkdje5tj40tzve0uqqkj4jv54qrwvl0a"
+  },
+  {
+   "ordinal": 4240925000000,
+   "rarity": "UNCOMMON",
+   "issuedHeight": 3427,
+   "status": "utxo",
+   "satpoint": {
+    "txid": "ac37b32502969306e014c4ebf2da870167f1bac980e0081ac560b9c2a407aece",
+    "vout": 0,
+    "offset": 0
+   },
+   "address": "tkat1pq78g5yzw72v239uq4wpl32q6cswkdje5tj40tzve0uqqkj4jv54qrwvl0a"
+  },
+  {
+   "ordinal": 4242162500000,
+   "rarity": "UNCOMMON",
+   "issuedHeight": 3428,
+   "status": "utxo",
+   "satpoint": {
+    "txid": "4504342651b7537c42bc02e46eee5647052b6ecb66cc84603aa56e0e0dfb7486",
+    "vout": 0,
+    "offset": 0
+   },
+   "address": "tkat1pq78g5yzw72v239uq4wpl32q6cswkdje5tj40tzve0uqqkj4jv54qrwvl0a"
+  },
+  {
+   "ordinal": 4243400000000,
+   "rarity": "UNCOMMON",
+   "issuedHeight": 3429,
+   "status": "utxo",
+   "satpoint": {
+    "txid": "fcac12e7b295679da583f8c717748196f1e0e8c74199e1019315061b03acfdec",
+    "vout": 0,
+    "offset": 0
+   },
+   "address": "tkat1pq78g5yzw72v239uq4wpl32q6cswkdje5tj40tzve0uqqkj4jv54qrwvl0a"
+  },
+  {
+   "ordinal": 4244637500000,
+   "rarity": "UNCOMMON",
+   "issuedHeight": 3430,
+   "status": "utxo",
+   "satpoint": {
+    "txid": "7c40108d4f47c48ec4164246d42e78d1765bde9ea82aa3522897c4ca359ff288",
+    "vout": 0,
+    "offset": 0
+   },
+   "address": "tkat1pq78g5yzw72v239uq4wpl32q6cswkdje5tj40tzve0uqqkj4jv54qrwvl0a"
+  },
+  {
+   "ordinal": 4245875000000,
+   "rarity": "UNCOMMON",
+   "issuedHeight": 3431,
+   "status": "utxo",
+   "satpoint": {
+    "txid": "ab6db717364d75566f817b8d7de8b7807a0bb64755f065b0329c524917674203",
+    "vout": 0,
+    "offset": 0
+   },
+   "address": "tkat1pq78g5yzw72v239uq4wpl32q6cswkdje5tj40tzve0uqqkj4jv54qrwvl0a"
+  },
+  {
+   "ordinal": 4247112500000,
+   "rarity": "UNCOMMON",
+   "issuedHeight": 3432,
+   "status": "utxo",
+   "satpoint": {
+    "txid": "0e12394d448293439b9fe55c1d12d60258f9569732547d72d883256472291454",
+    "vout": 0,
+    "offset": 0
+   },
+   "address": "tkat1pq78g5yzw72v239uq4wpl32q6cswkdje5tj40tzve0uqqkj4jv54qrwvl0a"
+  },
+  {
+   "ordinal": 4248350000000,
+   "rarity": "UNCOMMON",
+   "issuedHeight": 3433,
+   "status": "utxo",
+   "satpoint": {
+    "txid": "cc8d697d5f934d9f53c08d90759bf222adf2b92b98015b9e742eee2b91b136b5",
+    "vout": 0,
+    "offset": 0
+   },
+   "address": "tkat1pq78g5yzw72v239uq4wpl32q6cswkdje5tj40tzve0uqqkj4jv54qrwvl0a"
+  },
+  {
+   "ordinal": 4249587500000,
+   "rarity": "UNCOMMON",
+   "issuedHeight": 3434,
+   "status": "utxo",
+   "satpoint": {
+    "txid": "cab15283d420d9ed912158c0055ae88c793da4c78564ee1f1e082e4da871354e",
+    "vout": 0,
+    "offset": 0
+   },
+   "address": "tkat1pq78g5yzw72v239uq4wpl32q6cswkdje5tj40tzve0uqqkj4jv54qrwvl0a"
+  },
+  {
+   "ordinal": 4250825000000,
+   "rarity": "UNCOMMON",
+   "issuedHeight": 3435,
+   "status": "utxo",
+   "satpoint": {
+    "txid": "36f4aa57833787337ac84f345b9b4c011c1db7bf295d9448a4884ba4023239c3",
+    "vout": 0,
+    "offset": 0
+   },
+   "address": "tkat1pq78g5yzw72v239uq4wpl32q6cswkdje5tj40tzve0uqqkj4jv54qrwvl0a"
+  },
+  {
+   "ordinal": 4252062500000,
+   "rarity": "UNCOMMON",
+   "issuedHeight": 3436,
+   "status": "utxo",
+   "satpoint": {
+    "txid": "6b42687703d84382019092bffe3f3cede06df38c0240d47d20f2d43a3adc94f9",
+    "vout": 0,
+    "offset": 0
+   },
+   "address": "tkat1pq78g5yzw72v239uq4wpl32q6cswkdje5tj40tzve0uqqkj4jv54qrwvl0a"
+  },
+  {
+   "ordinal": 4253300000000,
+   "rarity": "UNCOMMON",
+   "issuedHeight": 3437,
+   "status": "utxo",
+   "satpoint": {
+    "txid": "34d77805ad561c55b8dbadd5ce589cd43e8d3893ae7afe75131106cc9dd0e778",
+    "vout": 0,
+    "offset": 0
+   },
+   "address": "tkat1pq78g5yzw72v239uq4wpl32q6cswkdje5tj40tzve0uqqkj4jv54qrwvl0a"
+  },
+  {
+   "ordinal": 4254537500000,
+   "rarity": "UNCOMMON",
+   "issuedHeight": 3438,
+   "status": "utxo",
+   "satpoint": {
+    "txid": "4ae1fbe025220e7508b6166501e40ba0799357178ed8e143ddc2aff2b5c8f1d7",
+    "vout": 0,
+    "offset": 0
+   },
+   "address": "tkat1pq78g5yzw72v239uq4wpl32q6cswkdje5tj40tzve0uqqkj4jv54qrwvl0a"
+  },
+  {
+   "ordinal": 4255775000000,
+   "rarity": "UNCOMMON",
+   "issuedHeight": 3439,
+   "status": "utxo",
+   "satpoint": {
+    "txid": "554fda7f5ec6cd6a315743325aacd999537989a307e8ece18e880dc41425cc40",
+    "vout": 0,
+    "offset": 0
+   },
+   "address": "tkat1pq78g5yzw72v239uq4wpl32q6cswkdje5tj40tzve0uqqkj4jv54qrwvl0a"
+  },
+  {
+   "ordinal": 4257012500000,
+   "rarity": "UNCOMMON",
+   "issuedHeight": 3440,
+   "status": "utxo",
+   "satpoint": {
+    "txid": "721de9d21a4bee1f1537a8e8b9ce514b1f56670ac17a5a1ae150cea0095bb339",
+    "vout": 0,
+    "offset": 0
+   },
+   "address": "tkat1pq78g5yzw72v239uq4wpl32q6cswkdje5tj40tzve0uqqkj4jv54qrwvl0a"
+  },
+  {
+   "ordinal": 4258250000000,
+   "rarity": "UNCOMMON",
+   "issuedHeight": 3441,
+   "status": "utxo",
+   "satpoint": {
+    "txid": "ce0449b985d1983e1cbaaeabdd4a1b8944509694e824f797a234d0e43d55f965",
+    "vout": 0,
+    "offset": 0
+   },
+   "address": "tkat1pq78g5yzw72v239uq4wpl32q6cswkdje5tj40tzve0uqqkj4jv54qrwvl0a"
+  },
+  {
+   "ordinal": 4259487500000,
+   "rarity": "UNCOMMON",
+   "issuedHeight": 3442,
+   "status": "utxo",
+   "satpoint": {
+    "txid": "e7abbda99dd2df6c5347cd4ab139c49740db271cf39a6b472721c73c65ee7cc0",
+    "vout": 0,
+    "offset": 0
+   },
+   "address": "tkat1pq78g5yzw72v239uq4wpl32q6cswkdje5tj40tzve0uqqkj4jv54qrwvl0a"
+  },
+  {
+   "ordinal": 4260725000000,
+   "rarity": "UNCOMMON",
+   "issuedHeight": 3443,
+   "status": "utxo",
+   "satpoint": {
+    "txid": "ebea3b4449fede09e88593c615f10247b052aa6423c586d268c948e99ea04591",
+    "vout": 0,
+    "offset": 0
+   },
+   "address": "tkat1pq78g5yzw72v239uq4wpl32q6cswkdje5tj40tzve0uqqkj4jv54qrwvl0a"
+  },
+  {
+   "ordinal": 4261962500000,
+   "rarity": "UNCOMMON",
+   "issuedHeight": 3444,
+   "status": "utxo",
+   "satpoint": {
+    "txid": "09c5d09b6d4e16c8f3f8eee915df8fc28edd5f547e240cd06aff42f42ee136e6",
+    "vout": 0,
+    "offset": 0
+   },
+   "address": "tkat1pq78g5yzw72v239uq4wpl32q6cswkdje5tj40tzve0uqqkj4jv54qrwvl0a"
+  },
+  {
+   "ordinal": 4263200000000,
+   "rarity": "UNCOMMON",
+   "issuedHeight": 3445,
+   "status": "utxo",
+   "satpoint": {
+    "txid": "ecae781460e601026d1c3c698ffd5a6adfba87f01017ac4890cfbb9aecf7258f",
+    "vout": 0,
+    "offset": 0
+   },
+   "address": "tkat1pq78g5yzw72v239uq4wpl32q6cswkdje5tj40tzve0uqqkj4jv54qrwvl0a"
+  },
+  {
+   "ordinal": 4264437500000,
+   "rarity": "UNCOMMON",
+   "issuedHeight": 3446,
+   "status": "utxo",
+   "satpoint": {
+    "txid": "e0f261229bc7738da878cdd6a3bcc505378686dcec4aaf896de85facd2733f4a",
+    "vout": 0,
+    "offset": 0
+   },
+   "address": "tkat1pq78g5yzw72v239uq4wpl32q6cswkdje5tj40tzve0uqqkj4jv54qrwvl0a"
+  },
+  {
+   "ordinal": 4265675000000,
+   "rarity": "UNCOMMON",
+   "issuedHeight": 3447,
+   "status": "utxo",
+   "satpoint": {
+    "txid": "cf9bd497b3bd783a62abb30d9667d59c5a5f5094ae8ebdb14ad6464f7b32cc29",
+    "vout": 0,
+    "offset": 0
+   },
+   "address": "tkat1pq78g5yzw72v239uq4wpl32q6cswkdje5tj40tzve0uqqkj4jv54qrwvl0a"
+  },
+  {
+   "ordinal": 4266912500000,
+   "rarity": "UNCOMMON",
+   "issuedHeight": 3448,
+   "status": "utxo",
+   "satpoint": {
+    "txid": "0e9bb01fd9144459c624f8438dd5667e9ccb0ff409d82d4385f74a7c3fa80b29",
+    "vout": 0,
+    "offset": 0
+   },
+   "address": "tkat1pq78g5yzw72v239uq4wpl32q6cswkdje5tj40tzve0uqqkj4jv54qrwvl0a"
+  },
+  {
+   "ordinal": 4268150000000,
+   "rarity": "UNCOMMON",
+   "issuedHeight": 3449,
+   "status": "utxo",
+   "satpoint": {
+    "txid": "91ab98754fbe4dc6b6e75beb07e3238dd8b065e40527b755ab20b8f074f1eb4f",
+    "vout": 0,
+    "offset": 0
+   },
+   "address": "tkat1pq78g5yzw72v239uq4wpl32q6cswkdje5tj40tzve0uqqkj4jv54qrwvl0a"
+  },
+  {
+   "ordinal": 4269387500000,
+   "rarity": "UNCOMMON",
+   "issuedHeight": 3450,
+   "status": "utxo",
+   "satpoint": {
+    "txid": "7b4e9aa2d59933beac79e261971a0189d4d3ac9092c48fb8094da03d781ae24e",
+    "vout": 0,
+    "offset": 0
+   },
+   "address": "tkat1pq78g5yzw72v239uq4wpl32q6cswkdje5tj40tzve0uqqkj4jv54qrwvl0a"
+  },
+  {
+   "ordinal": 4270625000000,
+   "rarity": "UNCOMMON",
+   "issuedHeight": 3451,
+   "status": "utxo",
+   "satpoint": {
+    "txid": "b1aed7f20243af7e6bda698863c31d5200e1e951dc010b8b1b3ca941b1bdc341",
+    "vout": 0,
+    "offset": 0
+   },
+   "address": "tkat1pq78g5yzw72v239uq4wpl32q6cswkdje5tj40tzve0uqqkj4jv54qrwvl0a"
+  },
+  {
+   "ordinal": 4271862500000,
+   "rarity": "UNCOMMON",
+   "issuedHeight": 3452,
+   "status": "utxo",
+   "satpoint": {
+    "txid": "54e4c1916f94121bd1b56ec675b554fa34cd9b9752c41dff0719a3b7ba323169",
+    "vout": 0,
+    "offset": 0
+   },
+   "address": "tkat1pq78g5yzw72v239uq4wpl32q6cswkdje5tj40tzve0uqqkj4jv54qrwvl0a"
+  },
+  {
+   "ordinal": 4273100000000,
+   "rarity": "UNCOMMON",
+   "issuedHeight": 3453,
+   "status": "utxo",
+   "satpoint": {
+    "txid": "8d0a6c21712ec256563ed693d5a8f8cfec13c06f0b70013bca978582dfe7d454",
+    "vout": 0,
+    "offset": 0
+   },
+   "address": "tkat1pq78g5yzw72v239uq4wpl32q6cswkdje5tj40tzve0uqqkj4jv54qrwvl0a"
+  },
+  {
+   "ordinal": 4274337500000,
+   "rarity": "UNCOMMON",
+   "issuedHeight": 3454,
+   "status": "utxo",
+   "satpoint": {
+    "txid": "4dfaf73273171a057e2325cd5bea4afc2e24a7ea9d56d2f16919b7a8d9d6fdc3",
+    "vout": 0,
+    "offset": 0
+   },
+   "address": "tkat1pq78g5yzw72v239uq4wpl32q6cswkdje5tj40tzve0uqqkj4jv54qrwvl0a"
+  },
+  {
+   "ordinal": 4275575000000,
+   "rarity": "UNCOMMON",
+   "issuedHeight": 3455,
+   "status": "utxo",
+   "satpoint": {
+    "txid": "c1d21f936df6dd02b97df2cec2a7efe2fc85a6f26658fdeb2892aa62d0a4994b",
+    "vout": 0,
+    "offset": 0
+   },
+   "address": "tkat1pq78g5yzw72v239uq4wpl32q6cswkdje5tj40tzve0uqqkj4jv54qrwvl0a"
+  },
+  {
+   "ordinal": 4276812500000,
+   "rarity": "UNCOMMON",
+   "issuedHeight": 3456,
+   "status": "utxo",
+   "satpoint": {
+    "txid": "f93e45edc6e6cd16cbb5f554f5f9b47c17054127f7b2d5c3763f62709d1bb53d",
+    "vout": 0,
+    "offset": 0
+   },
+   "address": "tkat1pq78g5yzw72v239uq4wpl32q6cswkdje5tj40tzve0uqqkj4jv54qrwvl0a"
+  },
+  {
+   "ordinal": 4278050000000,
+   "rarity": "UNCOMMON",
+   "issuedHeight": 3457,
+   "status": "utxo",
+   "satpoint": {
+    "txid": "0e3040ac0bad0a2df9a977e5cf4078bad676999d41e51a1ee99d891cb6cb5c83",
+    "vout": 0,
+    "offset": 0
+   },
+   "address": "tkat1pq78g5yzw72v239uq4wpl32q6cswkdje5tj40tzve0uqqkj4jv54qrwvl0a"
+  },
+  {
+   "ordinal": 4279287500000,
+   "rarity": "UNCOMMON",
+   "issuedHeight": 3458,
+   "status": "utxo",
+   "satpoint": {
+    "txid": "133aed867dc049ee4181b5e6bc8fe0f50ec98eef672ac01cc03e86d164cf2b8f",
+    "vout": 0,
+    "offset": 0
+   },
+   "address": "tkat1pq78g5yzw72v239uq4wpl32q6cswkdje5tj40tzve0uqqkj4jv54qrwvl0a"
+  },
+  {
+   "ordinal": 4280525000000,
+   "rarity": "UNCOMMON",
+   "issuedHeight": 3459,
+   "status": "utxo",
+   "satpoint": {
+    "txid": "8416a8de562d7c5b45fbcf0951c165238985fe192b95aff681a4571877d391d9",
+    "vout": 0,
+    "offset": 0
+   },
+   "address": "tkat1pq78g5yzw72v239uq4wpl32q6cswkdje5tj40tzve0uqqkj4jv54qrwvl0a"
+  },
+  {
+   "ordinal": 4281762500000,
+   "rarity": "UNCOMMON",
+   "issuedHeight": 3460,
+   "status": "utxo",
+   "satpoint": {
+    "txid": "1d9ec1688fc77f9ab27eb619f45a44a7ca8bc138e5e6eac6435ab696e8c38d3f",
+    "vout": 0,
+    "offset": 0
+   },
+   "address": "tkat1pq78g5yzw72v239uq4wpl32q6cswkdje5tj40tzve0uqqkj4jv54qrwvl0a"
+  },
+  {
+   "ordinal": 4283000000000,
+   "rarity": "UNCOMMON",
+   "issuedHeight": 3461,
+   "status": "utxo",
+   "satpoint": {
+    "txid": "ac4487919a35c18ac3662cad556bd82bc495a76a2574d187d85197537ba4e9d9",
+    "vout": 0,
+    "offset": 0
+   },
+   "address": "tkat1pq78g5yzw72v239uq4wpl32q6cswkdje5tj40tzve0uqqkj4jv54qrwvl0a"
+  },
+  {
+   "ordinal": 4284237500000,
+   "rarity": "UNCOMMON",
+   "issuedHeight": 3462,
+   "status": "utxo",
+   "satpoint": {
+    "txid": "87af1be59a3e9160958096e8cf52f17600e8371f38fd158f817033ee09f521f0",
+    "vout": 0,
+    "offset": 0
+   },
+   "address": "tkat1pq78g5yzw72v239uq4wpl32q6cswkdje5tj40tzve0uqqkj4jv54qrwvl0a"
+  },
+  {
+   "ordinal": 4285475000000,
+   "rarity": "UNCOMMON",
+   "issuedHeight": 3463,
+   "status": "utxo",
+   "satpoint": {
+    "txid": "e832cc7ef35cd2a72b27d25dab3db4939f354a7575b77d394140e07122cb7d33",
+    "vout": 0,
+    "offset": 0
+   },
+   "address": "tkat1pq78g5yzw72v239uq4wpl32q6cswkdje5tj40tzve0uqqkj4jv54qrwvl0a"
+  },
+  {
+   "ordinal": 4286712500000,
+   "rarity": "UNCOMMON",
+   "issuedHeight": 3464,
+   "status": "utxo",
+   "satpoint": {
+    "txid": "69d1ba33f4345ae9f5003ef13694720d556fcc29a1d8adacaf060756983aee15",
+    "vout": 0,
+    "offset": 0
+   },
+   "address": "tkat1pq78g5yzw72v239uq4wpl32q6cswkdje5tj40tzve0uqqkj4jv54qrwvl0a"
+  },
+  {
+   "ordinal": 4287950000000,
+   "rarity": "UNCOMMON",
+   "issuedHeight": 3465,
+   "status": "utxo",
+   "satpoint": {
+    "txid": "82cd1233fff0a3e0dafdd3d0428aa7675d757aaf80052d34fe1dfb5ba9ea22f5",
+    "vout": 0,
+    "offset": 0
+   },
+   "address": "tkat1pq78g5yzw72v239uq4wpl32q6cswkdje5tj40tzve0uqqkj4jv54qrwvl0a"
+  },
+  {
+   "ordinal": 4289187500000,
+   "rarity": "UNCOMMON",
+   "issuedHeight": 3466,
+   "status": "utxo",
+   "satpoint": {
+    "txid": "e44aec28610a90b38804c1d1b41073e573074258723fc77fc554aecb2438170f",
+    "vout": 0,
+    "offset": 0
+   },
+   "address": "tkat1pq78g5yzw72v239uq4wpl32q6cswkdje5tj40tzve0uqqkj4jv54qrwvl0a"
+  },
+  {
+   "ordinal": 4290425000000,
+   "rarity": "UNCOMMON",
+   "issuedHeight": 3467,
+   "status": "utxo",
+   "satpoint": {
+    "txid": "b304246597cc8ad398a3044ad8c6d561417a5b0a75ae6a9e48a35dc3f9920d11",
+    "vout": 0,
+    "offset": 0
+   },
+   "address": "tkat1pq78g5yzw72v239uq4wpl32q6cswkdje5tj40tzve0uqqkj4jv54qrwvl0a"
+  },
+  {
+   "ordinal": 4291662500000,
+   "rarity": "UNCOMMON",
+   "issuedHeight": 3468,
+   "status": "utxo",
+   "satpoint": {
+    "txid": "dc6f128873d39a43010d745020958d86bf0341bb3a7e61ed67a06bfef7a4c977",
+    "vout": 0,
+    "offset": 0
+   },
+   "address": "tkat1pq78g5yzw72v239uq4wpl32q6cswkdje5tj40tzve0uqqkj4jv54qrwvl0a"
+  },
+  {
+   "ordinal": 4292900000000,
+   "rarity": "UNCOMMON",
+   "issuedHeight": 3469,
+   "status": "utxo",
+   "satpoint": {
+    "txid": "171aa1bd83fd396400ff692eac449463e151a92ccfee4fc562784c620c2c9266",
+    "vout": 0,
+    "offset": 0
+   },
+   "address": "tkat1pq78g5yzw72v239uq4wpl32q6cswkdje5tj40tzve0uqqkj4jv54qrwvl0a"
+  },
+  {
+   "ordinal": 4294137500000,
+   "rarity": "UNCOMMON",
+   "issuedHeight": 3470,
+   "status": "utxo",
+   "satpoint": {
+    "txid": "ac8eb7f6cd34113b8cf952a44f3c69b1e5123038cfc24938c8e41ace9090a252",
+    "vout": 0,
+    "offset": 0
+   },
+   "address": "tkat1pq78g5yzw72v239uq4wpl32q6cswkdje5tj40tzve0uqqkj4jv54qrwvl0a"
+  },
+  {
+   "ordinal": 4295375000000,
+   "rarity": "UNCOMMON",
+   "issuedHeight": 3471,
+   "status": "utxo",
+   "satpoint": {
+    "txid": "585776447406fac0eddfd20081ef5891378e7aeef103b946f72344ca844811e9",
+    "vout": 0,
+    "offset": 0
+   },
+   "address": "tkat1pq78g5yzw72v239uq4wpl32q6cswkdje5tj40tzve0uqqkj4jv54qrwvl0a"
+  },
+  {
+   "ordinal": 4296612500000,
+   "rarity": "UNCOMMON",
+   "issuedHeight": 3472,
+   "status": "utxo",
+   "satpoint": {
+    "txid": "ef2c756805ff8d3a96a5f9db938719b6a25827e99e1cb21b17c86f16c791da3b",
+    "vout": 0,
+    "offset": 0
+   },
+   "address": "tkat1pq78g5yzw72v239uq4wpl32q6cswkdje5tj40tzve0uqqkj4jv54qrwvl0a"
+  },
+  {
+   "ordinal": 4297850000000,
+   "rarity": "UNCOMMON",
+   "issuedHeight": 3473,
+   "status": "utxo",
+   "satpoint": {
+    "txid": "d9b24159d988bc3818705a86299d3c4caf7aba975391a113e26d1629b693bb6e",
+    "vout": 0,
+    "offset": 0
+   },
+   "address": "tkat1pq78g5yzw72v239uq4wpl32q6cswkdje5tj40tzve0uqqkj4jv54qrwvl0a"
+  },
+  {
+   "ordinal": 4299087500000,
+   "rarity": "UNCOMMON",
+   "issuedHeight": 3474,
+   "status": "utxo",
+   "satpoint": {
+    "txid": "782489e9916bde06ea1a94ee35691ae5a90885674ec452994a6847e1a0291148",
+    "vout": 0,
+    "offset": 0
+   },
+   "address": "tkat1pq78g5yzw72v239uq4wpl32q6cswkdje5tj40tzve0uqqkj4jv54qrwvl0a"
+  },
+  {
+   "ordinal": 4300325000000,
+   "rarity": "UNCOMMON",
+   "issuedHeight": 3475,
+   "status": "utxo",
+   "satpoint": {
+    "txid": "6ffbfd2b468af17b56a6d00edeb3611d550fcd484e6cc05313214a6e3db80308",
+    "vout": 0,
+    "offset": 0
+   },
+   "address": "tkat1pq78g5yzw72v239uq4wpl32q6cswkdje5tj40tzve0uqqkj4jv54qrwvl0a"
+  },
+  {
+   "ordinal": 4301562500000,
+   "rarity": "UNCOMMON",
+   "issuedHeight": 3476,
+   "status": "utxo",
+   "satpoint": {
+    "txid": "6304ba659703851c917f98b6057f26d399c01fe4fb17e76a3dc3a056d514bfab",
+    "vout": 0,
+    "offset": 0
+   },
+   "address": "tkat1pq78g5yzw72v239uq4wpl32q6cswkdje5tj40tzve0uqqkj4jv54qrwvl0a"
+  },
+  {
+   "ordinal": 4302800000000,
+   "rarity": "UNCOMMON",
+   "issuedHeight": 3477,
+   "status": "utxo",
+   "satpoint": {
+    "txid": "7358d52015857208fb32a406eacded14c9e06b03dd4134062d0aafbeec42cc8f",
+    "vout": 0,
+    "offset": 0
+   },
+   "address": "tkat1pq78g5yzw72v239uq4wpl32q6cswkdje5tj40tzve0uqqkj4jv54qrwvl0a"
+  },
+  {
+   "ordinal": 4304037500000,
+   "rarity": "UNCOMMON",
+   "issuedHeight": 3478,
+   "status": "utxo",
+   "satpoint": {
+    "txid": "f23af88b2ef034c0e727a4fb999590f754cf0c8b28b16b177c3478d24343c06b",
+    "vout": 0,
+    "offset": 0
+   },
+   "address": "tkat1pq78g5yzw72v239uq4wpl32q6cswkdje5tj40tzve0uqqkj4jv54qrwvl0a"
+  },
+  {
+   "ordinal": 4305275000000,
+   "rarity": "UNCOMMON",
+   "issuedHeight": 3479,
+   "status": "utxo",
+   "satpoint": {
+    "txid": "e6eacc48b4c174822ca5b706ce1319297baab985361b43e06b73f16a55679ab3",
+    "vout": 0,
+    "offset": 0
+   },
+   "address": "tkat1pq78g5yzw72v239uq4wpl32q6cswkdje5tj40tzve0uqqkj4jv54qrwvl0a"
+  },
+  {
+   "ordinal": 4306512500000,
+   "rarity": "UNCOMMON",
+   "issuedHeight": 3480,
+   "status": "utxo",
+   "satpoint": {
+    "txid": "a9a0825240d9656045810487b417ea6cc51dfc9df950a2a47b943bd4b682dae7",
     "vout": 0,
     "offset": 0
    },
