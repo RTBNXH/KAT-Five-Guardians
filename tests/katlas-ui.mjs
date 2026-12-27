@@ -91,4 +91,18 @@ assert.ok(idx.includes('id="km-sub-katordi"'),
 assert.ok(!idx.includes('id="panel-katordi"'),
   'katordi top panel removed (2026-12-26)');
 console.log('ok no existing tab stripped');
+
+// Plot sharing (2026-12-27): Share button in the plot panel, short
+// link on the portal's own domain, QR drawn with the in-page
+// encoder the portal already ships (window.__katQr), copy with a
+// named state change, native share sheet where offered.
+for (const marker of ['.id = "ka-share-btn"', 'Share this plot',
+    'function plotShortUrl', '/p/?', '.id = "ka-share-card"',
+    '.id = "ka-share-link"', '.id = "ka-share-qr"',
+    '.id = "ka-share-copy"',
+    'function drawPlotShareQr', 'function renderShareCard',
+    'window.__katQr', 'Copied ✓', 'Close share card']) {
+  assert.ok(idx.includes(marker), 'plot share marker: ' + marker);
+}
+console.log('ok plot share card + short link + QR markers');
 console.log('PASS katlas-ui');

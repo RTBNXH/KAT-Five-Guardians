@@ -668,3 +668,238 @@ test('rune logo linking: etch-tx, text, file; third party rejected; '
     assert.equal(addr.utxos[0].protected, true);
   });
 });
+
+/* ---- pagination + fairness + plain errors (2026-12-23) ---- */
+import { createRateLimiter, plainNodeReject, decodeUtxoCursor }
+  from './testnet-gateway.mjs';
+
+test('address UTXOs: keyset pagination drains >100, no dup/missing', () => {
+  const idx = new BlockIndexer(mockRpc());
+  idx.height = 300; idx.state = 'synced';
+  for (let i = 0; i < 250; i++) {
+    const txid = i.toString(16).padStart(64, '0');
+    idx.utxos.set(txid + ':0', { txid, vout: 0, address: ADDR,
+      valueSat: 1000 + i, height: i, coinbase: false });
+  }
+  // Default page = old behavior: first 100, truncated flag set.
+  const first = idx.addressView(ADDR);
+  assert.equal(first.utxoCount, 250);
+  assert.equal(first.utxos.length, 100);
+  assert.equal(first.utxosTruncated, true);
+  assert.equal(first.utxosHasMore, true);
+  assert.ok(first.utxosNextCursor);
+  // Drain via cursor at limit 60: 60+60+60+60+10 = 250 unique.
+  const seen = new Set(); let cursor = null; let pages = 0;
+  for (;;) {
+    const v = idx.addressView(ADDR,
+      { limit: 60, cursor: cursor ? decodeUtxoCursor(cursor) : null });
+    pages++;
+    for (const u of v.utxos) {
+      const k = u.txid + ':' + u.vout;
+      assert.ok(!seen.has(k), 'duplicate ' + k);
+      seen.add(k);
+    }
+    if (!v.utxosHasMore) {
+      assert.equal(v.utxosNextCursor, null);
+      assert.equal(v.utxosTruncated, false);
+      break;
+    }
+    cursor = v.utxosNextCursor;
+    assert.ok(pages < 10);
+  }
+  assert.equal(seen.size, 250);
+  assert.equal(pages, 5);
+  // Balance/spendable always over the FULL set, not the page.
+  assert.equal(first.balanceSat,
+    Array.from({ length: 250 }, (_, i) => 1000 + i)
+      .reduce((a, b) => a + b, 0));
+});
+
+test('address pagination: bad cursor/limit fail closed 400', async () => {
+  await withGateway(async (base) => {
+    const bad = await fetch(base + '/address/' + ADDR
+      + '?utxo_cursor=not!!valid');
+    assert.equal(bad.status, 400);
+    assert.equal((await bad.json()).error, 'BAD_UTXO_CURSOR');
+    const badLim = await fetch(base + '/address/' + ADDR
+      + '?utxo_limit=0');
+    assert.equal(badLim.status, 400);
+    const ok = await (await fetch(base + '/address/' + ADDR
+      + '?utxo_limit=1')).json();
+    assert.equal(ok.utxosReturned, 1);
+    assert.equal(ok.utxosHasMore, false);
+  });
+});
+
+test('rate limiter: token bucket burst, exact retry, smooth refill', () => {
+  let now = 1000000;
+  const lim = createRateLimiter(5, () => now); // 5/min = 1 per 12s
+  for (let i = 0; i < 5; i++) assert.equal(lim.check('ip1').ok, true);
+  const denied = lim.check('ip1');
+  assert.equal(denied.ok, false);
+  assert.equal(denied.retryAfterMs, 12000);
+  // Fairness: another client is unaffected by ip1's burst.
+  assert.equal(lim.check('ip2').ok, true);
+  now += 6000; // half a token: still denied, 6s to go
+  assert.equal(lim.check('ip1').retryAfterMs, 6000);
+  now += 6000; // one full token refilled
+  assert.equal(lim.check('ip1').ok, true);
+});
+
+test('429 carries Retry-After + edge-throttle plain detail', async () => {
+  await withGateway(async (base) => {
+    await fetch(base + '/health');
+    const r = await fetch(base + '/health');
+    assert.equal(r.status, 429);
+    assert.ok(Number(r.headers.get('retry-after')) >= 1);
+    const j = await r.json();
+    assert.equal(j.error, 'RATE_LIMITED');
+    assert.equal(j.errorClass, 'edge-throttle');
+    assert.ok(j.retryAfterMs > 0);
+    assert.match(j.detail, /not the chain rejecting/);
+  }, { rateLimit: 1 });
+});
+
+test('plain node reject: -26 reasons mapped, raw message not needed', () => {
+  assert.equal(plainNodeReject(-26, 'txn-mempool-conflict').reason,
+    'CONFLICT');
+  assert.equal(plainNodeReject(-26,
+    'bad-txns-inputs-missingorspent').reason,
+    'INPUT_SPENT_OR_UNKNOWN');
+  assert.equal(plainNodeReject(-26, 'too-long-mempool-chain').reason,
+    'TOO_MANY_UNCONFIRMED');
+  assert.equal(plainNodeReject(-26, 'min relay fee not met').reason,
+    'FEE_TOO_LOW');
+  assert.equal(plainNodeReject(-26, 'dust').reason, 'DUST_OUTPUT');
+  const unk = plainNodeReject(-26, 'something novel');
+  assert.equal(unk.reason, 'NODE_REJECTED_UNKNOWN');
+  assert.match(unk.detail, /coins did not move/);
+});
+
+test('broadcast node reject: errorClass splits node vs edge', async () => {
+  await withBroadcastGateway(async (base) => {
+    const rej = await postTx(base, 'dead' + 'ab'.repeat(98));
+    const j = await rej.json();
+    assert.equal(j.errorClass, 'node-rejection');
+    assert.equal(j.rpcCode, -26);
+    assert.ok(j.reason && j.detail);
+    const bad = await postTx(base, 'zz'.repeat(100));
+    const bj = await bad.json();
+    assert.equal(bj.error, 'BAD_TX_HEX');
+    assert.equal(bj.errorClass, 'client-format');
+  }, { broadcastRate: 50 });
+});
+
+test('bad address shape is 400, wellformed unknown is found:false', async () => {
+  await withGateway(async (base) => {
+    const bad = await fetch(base + '/address/notanaddress');
+    assert.equal(bad.status, 400);
+    assert.equal((await bad.json()).error, 'BAD_ADDRESS');
+    const unk = await (await fetch(base
+      + '/address/tkat1pqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq')).json();
+    assert.equal(unk.found, false);
+  });
+});
+
+/* ---- domain share pages (/s/<name>, 2026-12-27) ---- */
+const SHARE_GIF_B64 = 'R0lGODlhAQABAAAAACw='; // 1x1 GIF header bytes
+function shareStubIndexer(domains) {
+  return {
+    state: 'synced', height: 3000, chain: 'test',
+    bestHash: HASH1, updatedAt: 1,
+    inscriptions: new Map(),
+    async syncOnce() { return 'synced'; },
+    resolveKatDomain(name) {
+      const d = domains[String(name).toLowerCase()];
+      return d || null;
+    },
+  };
+}
+async function withShareGateway(fn, domains) {
+  const cfg = {
+    port: 0, rpcUrl: 'http://127.0.0.1:18443', cookieFile: null,
+    rpcUser: null, rpcPass: null,
+    origins: parseOrigins(null, true), rateLimit: 1000,
+    pollMs: 60000, maxBlocks: 20000,
+    sharePortalBase: 'https://portal.example',
+    shareGatewayBase: 'https://gateway.example',
+  };
+  const gw = createGateway(cfg, {
+    rpc: mockRpc(), indexer: shareStubIndexer(domains),
+    markets: { refresh() {}, counts: () => ({}),
+      handle() { throw new Error('markets unused in share tests'); } },
+  });
+  const addr = await gw.start();
+  try { await fn('http://127.0.0.1:' + addr.port); }
+  finally { await gw.stop(); }
+}
+const SHARE_SITE_HTML = '<!doctype html><html><head>'
+  + '<title>Cool Site // v2</title></head><body>'
+  + '<h1>Cool</h1><img src="data:image/gif;base64,'
+  + SHARE_GIF_B64 + '"></body></html>';
+
+test('share page: OG tags from the real site record + redirect', async () => {
+  await withShareGateway(async (base) => {
+    const r = await fetch(base + '/s/cool.kat');
+    assert.equal(r.status, 200);
+    assert.match(r.headers.get('content-type'), /text\/html/);
+    const html = await r.text();
+    assert.ok(html.includes('<meta property="og:title" content="cool.kat">'));
+    assert.ok(html.includes('Cool Site // v2'),
+      'description comes from the site <title>');
+    assert.ok(html.includes('<meta property="og:image" content="https://gateway.example/s/cool.kat/image">'),
+      'data: image in the site -> gateway /image route');
+    assert.ok(html.includes('https://portal.example/#domain/cool.kat/open'),
+      'human redirect targets the portal site view');
+    const img = await fetch(base + '/s/cool.kat/image');
+    assert.equal(img.status, 200);
+    assert.equal(img.headers.get('content-type'), 'image/gif');
+    const bytes = Buffer.from(await img.arrayBuffer());
+    assert.ok(bytes.equals(Buffer.from(SHARE_GIF_B64, 'base64')),
+      'image route serves the exact data: bytes');
+  }, {
+    'cool.kat': { name: 'cool.kat', available: false,
+      owner: ADDR, records: { site: {
+        contentType: 'text/html', data: SHARE_SITE_HTML,
+        version: 1 } } },
+  });
+});
+
+test('share page: no image in site -> KAT card fallback; no site -> detail redirect', async () => {
+  await withShareGateway(async (base) => {
+    const r = await fetch(base + '/s/plain.kat');
+    const html = await r.text();
+    assert.ok(html.includes('<meta property="og:image" content="https://gateway.example/s/card">'),
+      'fallback og:image is the gateway emblem card');
+    const card = await fetch(base + '/s/card');
+    assert.equal(card.status, 200);
+    assert.equal(card.headers.get('content-type'), 'image/webp');
+    const cardBytes = Buffer.from(await card.arrayBuffer());
+    assert.equal(cardBytes.subarray(0, 4).toString(), 'RIFF');
+    assert.equal(cardBytes.subarray(8, 12).toString(), 'WEBP');
+    assert.ok(html.includes('https://portal.example/#domain/plain.kat/open'));
+    const img = await fetch(base + '/s/plain.kat/image');
+    assert.equal(img.status, 404);
+    assert.equal((await img.json()).error, 'NO_SITE_IMAGE');
+    const bare = await (await fetch(base + '/s/bare.kat')).text();
+    assert.ok(bare.includes('https://portal.example/#domain/bare.kat"'),
+      'no site -> redirect to the domain detail, not /open');
+    assert.ok(!bare.includes('#domain/bare.kat/open'));
+  }, {
+    'plain.kat': { name: 'plain.kat', available: false,
+      owner: ADDR, records: { site: {
+        contentType: 'text/html',
+        data: '<html><head><title>Plain</title></head><body>text</body></html>',
+        version: 1 } } },
+    'bare.kat': { name: 'bare.kat', available: false,
+      owner: ADDR, records: {} },
+  });
+});
+
+test('share page: invalid name is 400 BAD_DOMAIN_NAME like /domain', async () => {
+  await withShareGateway(async (base) => {
+    const r = await fetch(base + '/s/not%20a%20name');
+    assert.equal(r.status, 400);
+    assert.equal((await r.json()).error, 'BAD_DOMAIN_NAME');
+  }, {});
+});

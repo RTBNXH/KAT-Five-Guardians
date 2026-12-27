@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>KATLAS Plot — 8IE8IE Engine</title>
+<meta name="description" content="A KATLAS plot on the KAT testnet blockchain — opens in the 8IE8IE Engine portal.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="KATLAS Plot — 8IE8IE Engine">
+<meta property="og:description" content="A KATLAS plot on the KAT testnet blockchain — opens in the 8IE8IE Engine portal.">
+<meta property="og:image" content="https://8ie8ieengine.xyz/kat-emblem.webp">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="KATLAS Plot — 8IE8IE Engine">
+<meta name="twitter:description" content="A KATLAS plot on the KAT testnet blockchain — opens in the 8IE8IE Engine portal.">
+<meta name="twitter:image" content="https://8ie8ieengine.xyz/kat-emblem.webp">
+<style>
+body{margin:0;min-height:100vh;display:grid;place-items:center;background:#0b0b0e;color:#f2e9e4;font-family:system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:430px;padding:28px 22px;text-align:center}
+.mark{width:84px;height:84px;border-radius:50%;border:2px solid #e10618;margin:0 auto 14px;background:#160507;display:grid;place-items:center;font-weight:900;font-size:30px;color:#f4c542}
+h1{font-size:21px;margin:0 0 8px}
+p{color:#d8d8de;line-height:1.5;margin:6px 0}
+a.btn{display:inline-block;margin-top:14px;min-height:48px;line-height:48px;padding:0 22px;border-radius:12px;background:#e10618;color:#fff;font-weight:800;text-decoration:none}
+.small{font-size:13px;color:#9a9aa5}
+</style>
+</head>
+<body>
+<main>
+<div class="mark">K</div>
+<h1>KATLAS Plot</h1>
+<p id="p-status" aria-live="polite">Reading the plot number from this link…</p>
+<p><a class="btn" id="p-open" href="/">Open the 8IE8IE Engine portal</a></p>
+<p class="small">KAT testnet — testnet coins and plots have no monetary value.</p>
+</main>
+<script>
+(function () {
+  "use strict";
+  var status = document.getElementById("p-status");
+  var link = document.getElementById("p-open");
+  var q = (location.search || "").replace(/^\?/, "");
+  if (/^\d{1,8}$/.test(q) && Number(q) < 100000000) {
+    var n = Number(q);
+    var url = "/#katlas/plot/" + n;
+    status.textContent = "Opening Plot " + n.toLocaleString("en-US")
+      + " in KATLAS…";
+    link.href = url;
+    link.textContent = "Open Plot " + n.toLocaleString("en-US") + " now";
+    location.replace(url);
+  } else {
+    status.textContent = "This link does not carry a valid KATLAS plot"
+      + " number, so nothing was opened. Use the button below to"
+      + " enter the portal and pick a plot on the map.";
+    link.href = "/";
+    link.textContent = "Open the 8IE8IE Engine portal";
+  }
+})();
+</script>
+</body>
+</html>

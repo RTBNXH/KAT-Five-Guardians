@@ -104,6 +104,20 @@
  *                     reserved = available:false, invalid = 400;
  *                     burned/lost/unbound canonical = owner null,
  *                     records {}, never re-claimable
+ *  /s/<name>          crawler-readable share page: Open Graph /
+ *                     Twitter tags generated from the indexer's
+ *                     site record (title = the domain name,
+ *                     description from the site, image = the
+ *                     site's first image or the KAT card image),
+ *                     then a human redirect to the portal domain
+ *                     view; invalid name = 400 like /domain
+ *  /s/<name>/image    the site's first image bytes (data: image
+ *                     decoded, SVG site served as-is, absolute
+ *                     image URL = 302 to it); none = 404
+ *  /s/card            the KAT emblem card image (WebP) — the
+ *                     og:image fallback for sites with no image
+ *                     of their own; embedded as base64 text in
+ *                     this source (Pages has no standalone file)
  *  /address/<address>/domains  canonical .kat domains currently
  *                     owned by the address (cap 100)
  *  /runes             all etched runes, latest first (etch
@@ -604,6 +618,352 @@ export function safeContentType(ct) {
 }
 export function contentTypeBase(ct) {
   return safeContentType(ct).split(';')[0].trim().toLowerCase();
+}
+
+/* ---- domain share pages (/s/<name>, 2026-12-27) ----
+ * Social crawlers (Facebook / X / iMessage) do not run JS and
+ * do not read hash fragments, so the portal's #domain/<name>
+ * URL can never render a preview card by itself. This endpoint
+ * serves a tiny crawler-readable HTML page whose Open Graph /
+ * Twitter tags are generated from the indexer's own site
+ * record for the domain, then sends humans on to the portal
+ * view. Everything dynamic is escaped; the site's own HTML is
+ * NEVER embedded — only its extracted description text and
+ * first image reference are used. */
+/* KAT emblem card image (website/kat-emblem.webp, 12056 B WebP)
+ * as base64 text: the repo snapshot push is UTF-8-only and
+ * GitHub Pages therefore has no standalone emblem file —
+ * the share fallback card must travel inside this source.
+ * Regenerate: base64 -w0 website/kat-emblem.webp. */
+export const SHARE_CARD_WEBP_B64 =
+  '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';
+
+export function escShareHtml(s) {
+  return String(s == null ? '' : s)
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+function shareTextOf(html) {
+  return String(html || '')
+    .replace(/<script[\s\S]*?<\/script>/gi, ' ')
+    .replace(/<style[\s\S]*?<\/style>/gi, ' ')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/&nbsp;/gi, ' ').replace(/&amp;/gi, '&')
+    .replace(/&lt;/gi, '<').replace(/&gt;/gi, '>')
+    .replace(/&quot;/gi, '"').replace(/&#39;|&apos;/gi, "'")
+    .replace(/\s+/g, ' ').trim();
+}
+/* What a share card says about the site, from the site itself:
+ * its meta description, else its <title>, else its first
+ * heading/text — capped plain text. Null when nothing in the
+ * site is extractable. */
+export function siteShareDescription(site) {
+  if (!site || typeof site.data !== 'string') return null;
+  if (contentTypeBase(site.contentType) === 'image/svg+xml') {
+    return null;
+  }
+  const data = site.data;
+  let m = /<meta[^>]+name=["']description["'][^>]+content=["']([^"']+)["']/i
+    .exec(data)
+    || /<meta[^>]+content=["']([^"']+)["'][^>]+name=["']description["']/i
+      .exec(data);
+  if (m) { const t = shareTextOf(m[1]); if (t) return t.slice(0, 200); }
+  m = /<title[^>]*>([\s\S]*?)<\/title>/i.exec(data);
+  if (m) { const t = shareTextOf(m[1]); if (t) return t.slice(0, 200); }
+  const t = shareTextOf(data);
+  return t ? t.slice(0, 200) : null;
+}
+/* The first image a share card can use, from the site record:
+ *  {kind:'site'}    the site itself is an image (SVG)
+ *  {kind:'url',url} absolute http(s) image — including the
+ *                   site's own declared og:image, honored first
+ *  {kind:'data',contentType,base64} inline data: image
+ *  {kind:'content',id} inscription content the gateway already
+ *                   serves at /content/<id>
+ *  null             nothing usable — the caller falls back to
+ *                   the KAT-branded card image. */
+export function extractSiteImage(site) {
+  if (!site || typeof site.data !== 'string') return null;
+  const ct = contentTypeBase(site.contentType);
+  if (ct === 'image/svg+xml') return { kind: 'site' };
+  if (ct !== 'text/html' && ct !== 'application/xhtml+xml') return null;
+  const data = site.data;
+  const srcs = [];
+  const m = /<meta[^>]+property=["']og:image["'][^>]+content=["']([^"']+)["']/i
+    .exec(data)
+    || /<meta[^>]+content=["']([^"']+)["'][^>]+property=["']og:image["']/i
+      .exec(data);
+  if (m) srcs.push(m[1]);
+  const imgRe = /<img[^>]+src=["']([^"']+)["']/gi;
+  let im;
+  while ((im = imgRe.exec(data)) !== null) srcs.push(im[1]);
+  for (const raw of srcs) {
+    const src = String(raw || '').trim();
+    if (!src) continue;
+    const dm = /^data:(image\/[a-z0-9.+-]+);base64,([a-z0-9+/=\s]+)$/i
+      .exec(src);
+    if (dm) {
+      return { kind: 'data', contentType: dm[1].toLowerCase(),
+        base64: dm[2].replace(/\s+/g, '') };
+    }
+    if (/^https?:\/\//i.test(src)) return { kind: 'url', url: src };
+    const cm = /(?:^|\/)content\/([0-9a-f]{64}i\d+)$/i.exec(src)
+      || /^([0-9a-f]{64}i\d+)$/i.exec(src);
+    if (cm) return { kind: 'content', id: cm[1].toLowerCase() };
+  }
+  return null;
+}
+export function domainShareImageUrl(domain, bases) {
+  const site = domain && domain.records ? domain.records.site : null;
+  const img = extractSiteImage(site);
+  if (!img) return bases.gateway + '/s/card';
+  if (img.kind === 'url') return img.url;
+  if (img.kind === 'content') {
+    return bases.gateway + '/content/' + img.id;
+  }
+  return bases.gateway + '/s/' + encodeURIComponent(domain.name)
+    + '/image';
+}
+/* Bytes behind /s/<name>/image, or a redirect for an absolute
+ * image URL, or null when the site has no servable image. */
+export function siteShareImageBytes(domain, indexer) {
+  const site = domain && domain.records ? domain.records.site : null;
+  const img = extractSiteImage(site);
+  if (!img) return null;
+  if (img.kind === 'url') return { redirect: img.url };
+  if (img.kind === 'data') {
+    const body = Buffer.from(img.base64, 'base64');
+    if (!body.length || body.length > 1000000) return null;
+    return { contentType: safeContentType(img.contentType), body };
+  }
+  if (img.kind === 'site') {
+    return { contentType: 'image/svg+xml',
+      body: Buffer.from(site.data, 'utf8') };
+  }
+  if (img.kind === 'content') {
+    const insc = indexer && indexer.inscriptions
+      ? indexer.inscriptions.get(img.id) : null;
+    if (!insc || !insc.content) return null;
+    return { contentType: safeContentType(insc.contentType),
+      body: insc.content };
+  }
+  return null;
+}
+export function buildDomainSharePage(domain, bases) {
+  const name = domain.name;
+  const site = domain && domain.records ? domain.records.site : null;
+  const hasSite = !!(site && typeof site.data === 'string'
+    && site.data.length);
+  const desc = siteShareDescription(site)
+    || (hasSite
+      ? 'A website published on the KAT testnet blockchain.'
+      : 'A domain name claimed on the KAT testnet blockchain.');
+  const shareUrl = bases.gateway + '/s/' + encodeURIComponent(name);
+  const portalUrl = bases.portal + '/#domain/'
+    + encodeURIComponent(name) + (hasSite ? '/open' : '');
+  const image = domainShareImageUrl(domain, bases);
+  const e = escShareHtml;
+  return '<!doctype html><html lang="en"><head>'
+    + '<meta charset="utf-8">'
+    + '<meta name="viewport" content="width=device-width,initial-scale=1">'
+    + '<title>' + e(name) + ' — KAT testnet website</title>'
+    + '<meta name="description" content="' + e(desc) + '">'
+    + '<meta property="og:type" content="website">'
+    + '<meta property="og:url" content="' + e(shareUrl) + '">'
+    + '<meta property="og:title" content="' + e(name) + '">'
+    + '<meta property="og:description" content="' + e(desc) + '">'
+    + '<meta property="og:image" content="' + e(image) + '">'
+    + '<meta property="og:image:alt" content="' + e(name) + '">'
+    + '<meta name="twitter:card" content="summary_large_image">'
+    + '<meta name="twitter:title" content="' + e(name) + '">'
+    + '<meta name="twitter:description" content="' + e(desc) + '">'
+    + '<meta name="twitter:image" content="' + e(image) + '">'
+    + '<meta http-equiv="refresh" content="0;url='
+    + e(portalUrl) + '">'
+    + '<style>body{margin:0;min-height:100vh;display:grid;'
+    + 'place-items:center;background:#0b0b0e;color:#f2e9e4;'
+    + 'font-family:system-ui,-apple-system,"Segoe UI",sans-serif}'
+    + 'main{max-width:460px;padding:28px 22px;text-align:center}'
+    + 'img.card{max-width:100%;border-radius:12px;'
+    + 'border:1px solid #5c1a21}h1{font-size:24px;'
+    + 'overflow-wrap:anywhere}p{color:#d8d8de;line-height:1.5}'
+    + 'a.btn{display:inline-block;margin-top:12px;min-height:48px;'
+    + 'line-height:48px;padding:0 22px;border-radius:12px;'
+    + 'background:#e10618;color:#fff;font-weight:800;'
+    + 'text-decoration:none}.small{font-size:13px;color:#9a9aa5}'
+    + '</style></head><body><main>'
+    + '<img class="card" src="' + e(image) + '" alt="'
+    + e(name) + '">'
+    + '<h1>' + e(name) + '</h1>'
+    + '<p>' + e(desc) + '</p>'
+    + '<p><a class="btn" href="' + e(portalUrl) + '">Open '
+    + e(name) + '</a></p>'
+    + '<p class="small">KAT testnet — testnet names and coins '
+    + 'have no monetary value.</p>'
+    + '</main>'
+    + '<script>location.replace('
+    + JSON.stringify(portalUrl) + ');</script>'
+    + '</body></html>';
 }
 function scriptTokens(buf) {
   const tokens = [];
@@ -2097,6 +2457,14 @@ export function configFromEnv(env = process.env) {
     marketsStorePath: env.KAT_MARKETS_STORE_PATH
       || fileURLToPath(new URL('./markets-store.json', import.meta.url)),
     marketsWriteRate: Number(env.KAT_MARKETS_WRITE_RATE || 10),
+    // Domain share pages (/s/<name>, 2026-12-27): public bases
+    // used ONLY to build the Open Graph URLs and the human
+    // redirect on the share page. Env-overridable for staging;
+    // defaults are the live public homes.
+    sharePortalBase: env.KAT_GATEWAY_SHARE_PORTAL_BASE
+      || 'https://8ie8ieengine.xyz',
+    shareGatewayBase: env.KAT_GATEWAY_SHARE_GATEWAY_BASE
+      || 'https://gateway.8ie8ieengine.xyz',
   };
 }
 
@@ -2612,7 +2980,7 @@ export function createGateway(cfg, deps = {}) {
       }
       // Data endpoints refuse unless the indexer is synced: stale
       // or partial answers dressed as truth are worse than a 502.
-      const dataRoute = ['block', 'blocks', 'txs', 'search', 'address', 'inscription', 'inscriptions', 'runes', 'rune', 'content', 'preview', 'r', 'domains', 'domain'].includes(parts[0]);
+      const dataRoute = ['block', 'blocks', 'txs', 'search', 'address', 'inscription', 'inscriptions', 'runes', 'rune', 'content', 'preview', 'r', 'domains', 'domain', 's'].includes(parts[0]);
       if (dataRoute && indexer.state !== 'synced') {
         return fail(req, res, 502, 'INDEXER_NOT_SYNCED');
       }
@@ -2999,6 +3367,79 @@ export function createGateway(cfg, deps = {}) {
           ok: true, ...label(), indexerHeight: indexer.height,
           ...domain,
         });
+      }
+      /* Domain share pages (2026-12-27): crawler-readable OG /
+       * Twitter card page from the indexer's site record, then
+       * a human redirect to the portal domain view. The image
+       * subroute serves the site's first image (data: bytes,
+       * the SVG site itself, or inscription content) so the
+       * card image URL always resolves on this gateway. */
+      if (parts[0] === 's' && parts.length === 2
+          && parts[1] === 'card') {
+        const card = Buffer.from(SHARE_CARD_WEBP_B64, 'base64');
+        res.writeHead(200, {
+          'content-type': 'image/webp',
+          'content-length': card.length,
+          'x-content-type-options': 'nosniff',
+          'cache-control': 'no-store',
+          'content-security-policy': 'sandbox',
+          'access-control-allow-origin': '*',
+          vary: 'Origin',
+        });
+        return res.end(card);
+      }
+      if (parts[0] === 's' && parts.length === 2) {
+        const domain = indexer.resolveKatDomain(parts[1]);
+        if (!domain) {
+          return send(req, res, 400, { ok: false,
+            error: 'BAD_DOMAIN_NAME', ...label(),
+            reason: normalizeKatDomainLookup(parts[1]).reason });
+        }
+        const page = buildDomainSharePage(domain, {
+          portal: cfg.sharePortalBase || 'https://8ie8ieengine.xyz',
+          gateway: cfg.shareGatewayBase
+            || 'https://gateway.8ie8ieengine.xyz' });
+        res.writeHead(200, {
+          'content-type': 'text/html;charset=utf-8',
+          'content-length': Buffer.byteLength(page),
+          'x-content-type-options': 'nosniff',
+          'cache-control': 'no-store',
+          'content-security-policy': "default-src 'none'; "
+            + "script-src 'unsafe-inline'; "
+            + "style-src 'unsafe-inline'; img-src https: data:; "
+            + "base-uri 'none'; form-action 'none'",
+          vary: 'Origin', 'x-kat-share-domain': domain.name,
+        });
+        return res.end(page);
+      }
+      if (parts[0] === 's' && parts.length === 3
+          && parts[2] === 'image') {
+        const domain = indexer.resolveKatDomain(parts[1]);
+        if (!domain) {
+          return send(req, res, 400, { ok: false,
+            error: 'BAD_DOMAIN_NAME', ...label(),
+            reason: normalizeKatDomainLookup(parts[1]).reason });
+        }
+        const img = siteShareImageBytes(domain, indexer);
+        if (!img) return fail(req, res, 404, 'NO_SITE_IMAGE');
+        if (img.redirect) {
+          res.writeHead(302, {
+            location: img.redirect,
+            'cache-control': 'no-store',
+            'x-content-type-options': 'nosniff',
+          });
+          return res.end();
+        }
+        res.writeHead(200, {
+          'content-type': img.contentType,
+          'content-length': img.body.length,
+          'x-content-type-options': 'nosniff',
+          'cache-control': 'no-store',
+          'content-security-policy': 'sandbox',
+          'access-control-allow-origin': '*',
+          vary: 'Origin', 'x-kat-share-domain': domain.name,
+        });
+        return res.end(img.body);
       }
       if (parts[0] === 'katlas' && parts[1] === 'status'
           && parts.length === 2) {

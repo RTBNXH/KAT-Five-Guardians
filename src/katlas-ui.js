@@ -2939,6 +2939,7 @@
   /* ---- state ---- */
   var view = { ox: 4930, oy: 4930, span: 141 };
   var selected = null;
+  var sharePlotOpen = -1;
   var busy = false;
   var presenceId = "v" + Math.random().toString(36).slice(2, 10);
   var presenceTimer = null;
@@ -3344,6 +3345,127 @@
     if (text !== undefined) d.textContent = text;
     return d;
   }
+  /* ---- plot sharing (2026-12-27): short link + QR + share sheet.
+   * The short link lives on the portal's own domain:
+   *   https://8ie8ieengine.xyz/p/?<plot>
+   * website/p/index.html routes it to #katlas/plot/<plot> — the
+   * exact view this panel shows. The QR encoder is the one the
+   * portal already ships for domain sharing and wallet Receive
+   * (window.__katQr, qrcode-generator 1.4.4) — reused here, so
+   * this feature adds no encoder weight to the page. */
+  function plotShortUrl(n) {
+    var o = (typeof location !== "undefined" && location.origin
+      && location.origin !== "null") ? location.origin
+      : "https://8ie8ieengine.xyz";
+    return o + "/p/?" + n;
+  }
+  function drawPlotShareQr(box, text) {
+    box.textContent = "";
+    var Q = typeof window !== "undefined" ? window.__katQr : null;
+    if (!Q) {
+      box.textContent = "QR unavailable on this device — copy the short link above instead.";
+      return;
+    }
+    try {
+      var qr = Q(0, "M"); qr.addData(text); qr.make();
+      var n = qr.getModuleCount(), cv = document.createElement("canvas");
+      cv.width = cv.height = (n + 8) * 6;
+      cv.setAttribute("role", "img");
+      cv.setAttribute("aria-label", "QR code for " + text);
+      var ctx = cv.getContext("2d");
+      ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, cv.width, cv.height);
+      ctx.fillStyle = "#000";
+      for (var r = 0; r < n; r++) for (var c = 0; c < n; c++)
+        if (qr.isDark(r, c)) ctx.fillRect((c + 4) * 6, (r + 4) * 6, 6, 6);
+      box.appendChild(cv);
+    } catch (e) {
+      box.textContent = "QR unavailable on this device — copy the short link above instead.";
+    }
+  }
+  function renderShareCard(panel, s) {
+    var card = el("div", "ka-share-card");
+    card.id = "ka-share-card";
+    var url = plotShortUrl(s.plot);
+    card.appendChild(el("div", "ka-card-name",
+      "Share Plot " + s.plot.toLocaleString()));
+    card.appendChild(el("div", "ka-card-sub",
+      "Short link — one neat line on 8ie8ieengine.xyz. It opens this exact plot."));
+    var linkBox = el("div", "ka-share-link", url);
+    linkBox.id = "ka-share-link";
+    card.appendChild(linkBox);
+    var qrBox = el("div", "ka-share-qr");
+    qrBox.id = "ka-share-qr";
+    card.appendChild(qrBox);
+    drawPlotShareQr(qrBox, url);
+    var status = el("div", "ka-share-status");
+    status.id = "ka-share-status";
+    status.setAttribute("aria-live", "polite");
+    status.textContent = "Scan the QR with a phone camera, or copy the link.";
+    var row = el("div", "ka-row");
+    var copyBtn = document.createElement("button");
+    copyBtn.type = "button"; copyBtn.className = "btn hot";
+    copyBtn.id = "ka-share-copy";
+    copyBtn.textContent = "Copy link";
+    copyBtn.addEventListener("click", function () {
+      var done = function (ok) {
+        if (ok) {
+          copyBtn.textContent = "Copied ✓";
+          status.textContent = "Copied — the short link for Plot "
+            + s.plot.toLocaleString()
+            + " is on your clipboard, ready to paste anywhere.";
+          setTimeout(function () { copyBtn.textContent = "Copy link"; }, 2400);
+        } else {
+          status.textContent = "Copy did not work on this device — long-press the link above and copy it by hand. Nothing else changed.";
+        }
+      };
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(url).then(function () { done(true); },
+          function () { done(false); });
+      } else {
+        try {
+          var ta = document.createElement("textarea");
+          ta.value = url; document.body.appendChild(ta); ta.select();
+          var okCopy = document.execCommand
+            && document.execCommand("copy");
+          if (ta.remove) ta.remove();
+          done(!!okCopy);
+        } catch (e) { done(false); }
+      }
+    });
+    row.appendChild(copyBtn);
+    if (typeof navigator !== "undefined" && navigator.share) {
+      var shBtn = document.createElement("button");
+      shBtn.type = "button"; shBtn.className = "btn";
+      shBtn.id = "ka-share-native";
+      shBtn.textContent = "Share…";
+      shBtn.addEventListener("click", function () {
+        navigator.share({
+          title: "KATLAS Plot " + s.plot.toLocaleString(),
+          text: "KATLAS Plot " + s.plot.toLocaleString()
+            + " (X " + s.x + ", Y " + s.y + ") on the KAT testnet — no value.",
+          url: url
+        }).then(function () {
+          status.textContent = "Share sheet finished — Plot "
+            + s.plot.toLocaleString() + " link sent your way.";
+        }, function () {
+          status.textContent = "Share cancelled — nothing was sent. The link and QR above still work.";
+        });
+      });
+      row.appendChild(shBtn);
+    }
+    var closeBtn = document.createElement("button");
+    closeBtn.type = "button"; closeBtn.className = "btn";
+    closeBtn.textContent = "Close share card";
+    closeBtn.addEventListener("click", function () {
+      sharePlotOpen = -1; renderPlotPanel();
+      out("Share card closed. Plot " + s.plot.toLocaleString()
+        + " is still selected.");
+    });
+    row.appendChild(closeBtn);
+    card.appendChild(row);
+    card.appendChild(status);
+    panel.appendChild(card);
+  }
   function renderPlotPanel() {
     var panel = $("ka-plot");
     if (!panel) return;
@@ -3488,7 +3610,30 @@
         }
       }
     }
+    var shareBtn = document.createElement("button");
+    shareBtn.type = "button"; shareBtn.className = "btn";
+    shareBtn.id = "ka-share-btn";
+    shareBtn.textContent = sharePlotOpen === s.plot
+      ? "Hide share card" : "Share this plot";
+    shareBtn.addEventListener("click", function () {
+      if (sharePlotOpen === s.plot) {
+        sharePlotOpen = -1; renderPlotPanel();
+        out("Share card hidden. Plot " + s.plot.toLocaleString()
+          + " is still selected.");
+      } else {
+        sharePlotOpen = s.plot; renderPlotPanel();
+        out("Share card open for Plot " + s.plot.toLocaleString()
+          + " — short link " + plotShortUrl(s.plot)
+          + " and its QR code are in the panel. Scan it or copy the link.");
+        var cardEl = $("ka-share-card");
+        if (cardEl && cardEl.scrollIntoView) {
+          cardEl.scrollIntoView({ block: "nearest" });
+        }
+      }
+    });
+    row.appendChild(shareBtn);
     panel.appendChild(row);
+    if (sharePlotOpen === s.plot) renderShareCard(panel, s);
     if (me && s.owner === me && s.status === "claimed" && s.build) {
       panel.appendChild(el("div", null,
         "Buildings on this plot: v" + s.build.version + " · " + s.build.blocks
@@ -7649,8 +7794,11 @@
    * fullscreen with a named exit (button + Esc), THIRD PERSON
    * by default (you see your own character walking), FIRST
    * PERSON on the camera toggle, and person-scale avatars —
-   * SCALE LOCKED: an avatar is exactly 2 blocks tall, a
-   * one-storey house runs ~5–8 blocks, trees vary; nobody is
+   * SCALE LOCKED (wave 2, DeWayn's own screenshots
+   * 2026-12-27): an avatar is exactly 1.6 blocks tall — in
+   * the real buildscape a house wall runs ~3 blocks, so 2.0
+   * read nearly as tall as the wall; 1.6 puts a person at
+   * roughly half the wall, the read he asked for. Nobody is
    * ever bigger than a building. Rendering reuses the build
    * editor's instanced WebGL2 voxel renderer (ED_VS / ED_FS
    * + the materials atlas): real build data from the local
@@ -7666,12 +7814,26 @@
    * fresh on open and REMOVED on close, so its context is
    * destroyed with it; exiting returns to the city overview
    * with visiting still on. */
-  var WALK_AVATAR_BLOCKS = 2;       /* person height: blocks */
+  var WALK_AVATAR_BLOCKS = 1.6;     /* person height: blocks */
   var WALK_SPEED = 6, WALK_RUN = 10;    /* blocks per second */
+  /* wave 2 physics (DeWayn 2026-12-27): AABB collision
+   * against the loaded scene's solid blocks (water, palette
+   * 25, is NOT solid — you wade), ground following with
+   * step-up <= 1 block, gravity + landing off edges, and a
+   * jump whose apex is ~1.25 blocks: clears a 1-block step,
+   * never a wall. Y is LOCAL ONLY — presence stays 2D and
+   * the relay protocol is unchanged. */
+  var WALK_BODY_HALF = 0.3;         /* body AABB half-width */
+  var WALK_GRAV = 24;               /* blocks / s^2 */
+  var WALK_JUMP_V = 7.75;   /* sqrt(2*24*1.25): apex 1.25 */
+  var WALK_STRIDE = 2.4;    /* blocks per full gait cycle */
   var walk = { open: false, gl: null, prog: null, skyProg: null,
     tex: null, vao: null, skyVao: null, avVao: null, aLoc: null,
     sceneBuf: null, avBuf: null, opCount: 0, trCount: 0,
-    x: 0, z: 0, yaw: 0, pitch: -0.1, mode: "third",
+    x: 0, z: 0, y: 0, vy: 0, grounded: true, jumpQ: false,
+    phase: 0, amp: 0,
+    solids: null, solidKey: "",
+    yaw: 0, pitch: -0.1, mode: "third",
     keys: {}, stick: null, look: null, raf: 0, lastTs: 0,
     sceneKey: "", building: false, dirty: true, moving: false,
     lastBeatTry: 0, fs: false, frames: 0, fpsTs: 0, fps: 0,
@@ -7805,6 +7967,7 @@
     walk.building = true; walk.dirty = false;
     var cx = Math.floor(walk.x), cz = Math.floor(walk.z);
     var op = [], tr = [], jobs = [], trimmed = 0;
+    var solids = new Set();
     for (var dz = -2; dz <= 2; dz++) {
       for (var dx = -2; dx <= 2; dx++) {
         var gx = cx + dx, gy = cz + dz;
@@ -7843,14 +8006,35 @@
             edPushInst(m.alpha < 1 ? tr : op, wx + b[0], b[1],
               wz + b[2], 1, 1, 1, m.tile, m.alpha, m.water,
               [1, 1, 1]);
+            /* collision mirrors the render exactly, except
+             * water (palette 25): you wade through it, the
+             * ground is the solid beneath */
+            if (b[3] !== 25 && b[1] >= 0 && b[1] < 128) {
+              solids.add(walkSolidKey(wx + b[0], b[1],
+                wz + b[2]));
+            }
           }
         } else if (v.status === "claimed") {
           var h = 6 + Math.floor(cityHash(n) * 15);
           edPushInst(op, wx + 7, 0, wz + 7, 18, h, 18,
             edBlockMeta(3).tile, 1, 0, [0.92, 0.80, 0.70]);
+          for (var ty = 0; ty < h; ty++) {
+            for (var tx = 7; tx < 25; tx++) {
+              for (var tz = 7; tz < 25; tz++) {
+                solids.add(walkSolidKey(wx + tx, ty, wz + tz));
+              }
+            }
+          }
         } else if (v.status === "pending") {
           edPushInst(op, wx + 10, 0, wz + 10, 12, 3, 12,
             edBlockMeta(3).tile, 1, 0, [1.1, 0.55, 0.12]);
+          for (var py = 0; py < 3; py++) {
+            for (var px = 10; px < 22; px++) {
+              for (var pz = 10; pz < 22; pz++) {
+                solids.add(walkSolidKey(wx + px, py, wz + pz));
+              }
+            }
+          }
         }
       }
     }
@@ -7860,6 +8044,7 @@
       new Float32Array(op.concat(tr)), gl.DYNAMIC_DRAW);
     walk.opCount = op.length / 13;
     walk.trCount = tr.length / 13;
+    walk.solids = solids;
     walk.sceneKey = cx + "," + cz;
     walk.building = false;
     if (trimmed) {
@@ -7873,15 +8058,216 @@
       });
     }
   }
+  /* ---- walk physics: collision against the loaded scene --
+   * The body is an AABB 0.6 blocks wide and WALK_AVATAR_BLOCKS
+   * tall standing at (walk.x*32, walk.y, walk.z*32) in world
+   * block units. The ground slab's top is y=0 everywhere;
+   * build blocks sit on it. Water is never solid. */
+  function walkSolidKey(bx, by, bz) {
+    return (bx * 128 + by) * 1048576 + bz;
+  }
+  function walkSolidAt(bx, by, bz) {
+    if (by < 0) return true;          /* below the slab */
+    if (!walk.solids || by >= 128) return false;
+    return walk.solids.has(walkSolidKey(bx, by, bz));
+  }
+  /* does the body AABB at world (x, y, z) touch any solid? */
+  function walkBodyFree(x, y, z) {
+    var hw = WALK_BODY_HALF, eps = 1e-4;
+    var bx0 = Math.floor(x - hw + eps),
+      bx1 = Math.floor(x + hw - eps);
+    var by0 = Math.floor(y + eps),
+      by1 = Math.floor(y + WALK_AVATAR_BLOCKS - eps);
+    var bz0 = Math.floor(z - hw + eps),
+      bz1 = Math.floor(z + hw - eps);
+    for (var bx = bx0; bx <= bx1; bx++) {
+      for (var by = by0; by <= by1; by++) {
+        for (var bz = bz0; bz <= bz1; bz++) {
+          if (walkSolidAt(bx, by, bz)) return false;
+        }
+      }
+    }
+    return true;
+  }
+  /* highest walkable top in one column at or below topLimit;
+   * the slab top (0) is the floor of the world */
+  function walkGroundAt(bx, bz, topLimit) {
+    var y = Math.min(127, Math.floor(topLimit));
+    for (; y >= 0; y--) {
+      if (walkSolidAt(bx, y, bz)) return y + 1;
+    }
+    return 0;
+  }
+  /* support height under the whole body footprint: the
+   * highest solid top at or below topLimit across the
+   * columns the body covers */
+  function walkBodyGround(x, z, topLimit) {
+    var hw = WALK_BODY_HALF, eps = 1e-4, g = 0;
+    var bx0 = Math.floor(x - hw + eps),
+      bx1 = Math.floor(x + hw - eps);
+    var bz0 = Math.floor(z - hw + eps),
+      bz1 = Math.floor(z + hw - eps);
+    for (var bx = bx0; bx <= bx1; bx++) {
+      for (var bz = bz0; bz <= bz1; bz++) {
+        var c = walkGroundAt(bx, bz, topLimit);
+        if (c > g) g = c;
+      }
+    }
+    return g;
+  }
+  /* one small horizontal substep (<= ~0.1 blocks) with
+   * step-up: try the full move at foot height, then stepped
+   * up onto any ledge <= 1 block in the way, then each axis
+   * alone (wall slide). Applies the first that fits; returns
+   * true if the walker moved. Step-up only while grounded —
+   * mid-jump you rise or fall on your own arc. */
+  function walkSubstep(dx, dz) {
+    var wx = walk.x * 32, wz = walk.z * 32, wy = walk.y;
+    var tries = [[wx + dx, wz + dz, wy]];
+    if (walk.grounded) {
+      var g = walkBodyGround(wx + dx, wz + dz, wy + 1.02);
+      if (g > wy + 1e-6 && g - wy <= 1.02) {
+        tries.push([wx + dx, wz + dz, g]);
+      }
+    }
+    if (dx !== 0) tries.push([wx + dx, wz, wy]);
+    if (dz !== 0) tries.push([wx, wz + dz, wy]);
+    if (walk.grounded) {
+      var gx = walkBodyGround(wx + dx, wz, wy + 1.02);
+      if (gx > wy + 1e-6 && gx - wy <= 1.02) {
+        tries.push([wx + dx, wz, gx]);
+      }
+      var gz = walkBodyGround(wx, wz + dz, wy + 1.02);
+      if (gz > wy + 1e-6 && gz - wy <= 1.02) {
+        tries.push([wx, wz + dz, gz]);
+      }
+    }
+    for (var i = 0; i < tries.length; i++) {
+      var t = tries[i];
+      if (walkBodyFree(t[0], t[2], t[1])) {
+        walk.x = t[0] / 32; walk.z = t[1] / 32;
+        if (t[2] !== wy) walk.y = t[2];
+        return true;
+      }
+    }
+    return false;
+  }
+  /* vertical pass for one frame: support, step-down snap,
+   * gravity, jump arc, landing. Runs after the horizontal
+   * substeps; walk.y never enters the presence channel. */
+  function walkVertical(dt, ts) {
+    var wx = walk.x * 32, wz = walk.z * 32;
+    var support = walkBodyGround(wx, wz, walk.y + 0.51);
+    if (walk.grounded) {
+      if (walk.jumpQ && ts - (walk.jumpQT || 0) <= 300) {
+        walk.jumpQ = false;
+        walk.grounded = false;
+        walk.vy = WALK_JUMP_V;
+        walk.y += walk.vy * dt;
+        return;
+      }
+      walk.jumpQ = false;
+      if (walk.y - support > 1.05) {
+        walk.grounded = false;      /* walked off an edge */
+        walk.vy = 0;
+      } else {
+        walk.y = support;           /* ground following */
+        walk.vy = 0;
+        return;
+      }
+    }
+    if (!walk.grounded) {
+      var prevY = walk.y;
+      walk.vy -= WALK_GRAV * dt;
+      walk.y += walk.vy * dt;
+      var land = walkBodyGround(wx, wz, prevY + 0.51);
+      if (walk.vy <= 0 && walk.y <= land) {
+        walk.y = land;
+        walk.vy = 0;
+        walk.grounded = true;
+      } else if (walk.y < 0) {
+        walk.y = 0; walk.vy = 0; walk.grounded = true;
+      }
+    }
+  }
+
+  /* The walk renders a citizen WITHOUT its aura's ground
+   * decoration (wave 2, DeWayn's photos 2026-12-27): the
+   * aura ring='feet'/'posts' styles draw a bright ring and
+   * corner posts around the feet — on his screen they read
+   * as white brackets flanking both feet, and he wants them
+   * GONE. The canonical model (and its hash, and every other
+   * view) is untouched: here we compose the model from the
+   * no-aura build (so shoe voxels the ring overwrote get
+   * their true colours back) and add back ONLY the aura
+   * voxels that float above y=2 — the top halo, which is
+   * part of the citizen's look and nowhere near the feet. */
+  function walkCitizenModel(spec) {
+    var full = charModel(spec);
+    if (!full) return null;
+    if (!spec || !spec.aura || spec.aura === "none") return full;
+    var bareSpec = {};
+    for (var k in spec) bareSpec[k] = spec[k];
+    bareSpec.aura = "none";
+    var bare = charModel(bareSpec);
+    if (!bare) return full;
+    var have = {};
+    bare.forEach(function (v) {
+      have[v[0] + "," + v[1] + "," + v[2]] = 1;
+    });
+    var out = bare.slice();
+    full.forEach(function (v) {
+      if (v[1] > 2 && !have[v[0] + "," + v[1] + "," + v[2]]) {
+        out.push(v);
+      }
+    });
+    return out;
+  }
   /* avatar model -> instance base scaled to person height:
-   * the model's own height maps to exactly WALK_AVATAR_BLOCKS */
-  function walkAvatarBase(model) {
+   * the model's own height maps to exactly WALK_AVATAR_BLOCKS.
+   * For citizens the base also carries walk-animation groups
+   * (renderer-v2's segmented limbs, recovered by position):
+   * 1/2 = left/right leg (feet + leg rows, split at the
+   * model's centre), 3/4 = left/right arm (the arm columns
+   * over the torso rows), each with a lever 0..1 (0 at the
+   * pivot — hip or shoulder — 1 at the foot or hand) so the
+   * compose step can shear-swing the limbs with distance
+   * travelled. Instances are axis-aligned boxes, so the
+   * swing is a shear: lower voxels travel further forward
+   * and back. The Ghost has no limbs — groups stay 0 and it
+   * animates by bob + sway instead. */
+  function walkAvatarBase(model, spec) {
     var maxY = 0, i;
     for (i = 0; i < model.length; i++) {
       if (model[i][1] > maxY) maxY = model[i][1];
     }
     var s = WALK_AVATAR_BLOCKS / (maxY + 1);
     var base = new Float32Array(model.length * 13);
+    var grp = null, lev = null;
+    if (spec) {
+      var body = charOpt("body", spec.body);
+      if (body) {
+        var legLen = body.legLen;
+        var torsoY1 = body.legLen + body.torsoLen;
+        var tx0 = 4 - body.torsoW / 2;
+        var tx1 = 4 + body.torsoW / 2 - 1;
+        var ax0 = Math.max(0, tx0 - 1), ax1 = Math.min(7, tx1 + 1);
+        grp = new Int8Array(model.length);
+        lev = new Float32Array(model.length);
+        for (i = 0; i < model.length; i++) {
+          var v = model[i], vx = v[0], vy = v[1], vz = v[2];
+          if (vy < legLen && vx >= 2 && vx <= 5) {
+            grp[i] = vx <= 3 ? 1 : 2;
+            lev[i] = (legLen - vy) / legLen;
+          } else if (vy >= legLen && vy <= torsoY1 && vz <= 1
+              && (vx === ax0 || vx === ax1)) {
+            grp[i] = vx === ax0 ? 3 : 4;
+            lev[i] = (torsoY1 - vy + 1)
+              / (torsoY1 - legLen + 1);
+          }
+        }
+      }
+    }
     for (i = 0; i < model.length; i++) {
       var b = model[i], rgb = hexRgb(b[3]), o = i * 13;
       base[o] = (b[0] - 3.5) * s; base[o + 1] = b[1] * s;
@@ -7893,15 +8279,17 @@
       base[o + 10] = Math.floor(ED_TILE_PLAIN / 8) * 0.25;
       base[o + 11] = 1; base[o + 12] = 0;
     }
-    return { base: base, count: model.length };
+    return { base: base, count: model.length,
+      anim: grp ? { g: grp, l: lev } : null };
   }
   function walkMyBase() {
     if (walk._myBaseFor === pres.characterId + "|" + pres.kind) {
       return walk._myBase;
     }
     var model = pres.kind === "ghost" ? ghostModel()
-      : charModel(pres.spec);
-    walk._myBase = model ? walkAvatarBase(model) : null;
+      : walkCitizenModel(pres.spec);
+    walk._myBase = model ? walkAvatarBase(model,
+      pres.kind === "ghost" ? null : pres.spec) : null;
     walk._myBaseFor = pres.characterId + "|" + pres.kind;
     return walk._myBase;
   }
@@ -7911,14 +8299,32 @@
   function walkComposeAvatars(ts, dt) {
     var out = walkAvScratch, n = 0, labels = [];
     var cap = out.length / 13;
-    function push(base, ax, az, heading, bob) {
+    /* anim = {phase, amp, sway}: citizens shear-swing their
+     * limb groups along the facing axis (local +z maps to
+     * the travel direction under this rotation); the Ghost
+     * sways sideways instead. amp eases to 0 at rest, so the
+     * figure settles to idle instead of freezing mid-stride. */
+    function push(base, ax, ay, az, heading, bob, anim) {
       if (!base || n + base.count > cap) return;
       var cH = Math.cos(heading), sH = Math.sin(heading);
+      var sw = anim && anim.amp > 0.003 ? anim : null;
+      var s1 = sw ? Math.sin(sw.phase) : 0;
+      var s2 = sw ? Math.sin(sw.phase + Math.PI) : 0;
       for (var i = 0; i < base.count; i++) {
         var b = base.base, o = (n + i) * 13, bo = i * 13;
-        out[o] = ax + b[bo] * cH + b[bo + 2] * sH;
-        out[o + 1] = b[bo + 1] + bob;
-        out[o + 2] = az + b[bo] * sH - b[bo + 2] * cH;
+        var lx = b[bo], lz = b[bo + 2];
+        if (sw && base.anim) {
+          var g = base.anim.g[i];
+          if (g === 1) lz += s1 * 0.30 * sw.amp * base.anim.l[i];
+          else if (g === 2) lz += s2 * 0.30 * sw.amp * base.anim.l[i];
+          else if (g === 3) lz += s2 * 0.20 * sw.amp * base.anim.l[i];
+          else if (g === 4) lz += s1 * 0.20 * sw.amp * base.anim.l[i];
+        } else if (sw && sw.sway) {
+          lx += s1 * 0.05 * sw.amp;
+        }
+        out[o] = ax + lx * cH + lz * sH;
+        out[o + 1] = ay + b[bo + 1] + bob;
+        out[o + 2] = az + lx * sH - lz * cH;
         for (var k = 3; k < 13; k++) out[o + k] = b[bo + k];
       }
       n += base.count;
@@ -7943,30 +8349,45 @@
       if (o.heading === undefined) o.heading = 0;
       if (!o._wbase) {
         var model = o.kind === "ghost" ? ghostModel()
-          : charModel(o.spec);
-        o._wbase = model ? walkAvatarBase(model) : null;
+          : walkCitizenModel(o.spec);
+        o._wbase = model ? walkAvatarBase(model,
+          o.kind === "ghost" ? null : o.spec) : null;
       }
-      var moving = Math.hypot(pdx, pdz) > 0.02;
+      /* gait: phase advances with the distance actually
+       * travelled this frame; amp follows the speed */
+      var movedB = Math.hypot(pdx * k, pdz * k) * 32;
+      o._phase = (o._phase || 0)
+        + movedB * (2 * Math.PI / WALK_STRIDE);
+      var spd = dt > 0 ? movedB / dt : 0;
+      var ampT = movedB > 0.001
+        ? Math.min(1, spd / WALK_SPEED) : 0;
+      o._amp = (o._amp || 0)
+        + (ampT - (o._amp || 0)) * Math.min(1, dt * 8);
+      var gy = walkBodyGround(o.x * 32, o.z * 32, 96);
       var bob = o.kind === "ghost"
-        ? 0.3 + Math.sin(ts * 0.0018 + o.x) * 0.08
-        : moving ? Math.abs(Math.sin(ts * 0.010 + o.z)) * 0.07
-          : Math.sin(ts * 0.0016 + o.x) * 0.02;
+        ? 0.24 + Math.sin(ts * 0.0018 + o.x) * 0.06
+        : Math.abs(Math.sin(o._phase)) * 0.05 * o._amp
+          + Math.sin(ts * 0.0016 + o.x) * 0.02 * (1 - o._amp);
       var ax = o.x * 32, az = o.z * 32;
-      push(o._wbase, ax, az, o.heading, bob);
+      push(o._wbase, ax, gy, az, o.heading, bob,
+        { phase: o._phase || 0, amp: o._amp || 0,
+          sway: o.kind === "ghost" });
       labels.push({ name: o.name || "Guest",
-        x: ax, y: WALK_AVATAR_BLOCKS + 0.45 + bob, z: az });
+        x: ax, y: gy + WALK_AVATAR_BLOCKS + 0.4 + bob, z: az });
     });
     /* me */
     var my = walkMyBase();
     if (my && walk.mode !== "first") {
       var mbob = pres.kind === "ghost"
-        ? 0.3 + Math.sin(ts * 0.0018) * 0.08
-        : walk.moving
-          ? Math.abs(Math.sin(ts * 0.010)) * 0.07
-          : Math.sin(ts * 0.0016) * 0.02;
-      push(my, walk.x * 32, walk.z * 32, walk.yaw, mbob);
+        ? 0.24 + Math.sin(ts * 0.0018) * 0.06
+        : Math.abs(Math.sin(walk.phase)) * 0.05 * walk.amp
+          + Math.sin(ts * 0.0016) * 0.02 * (1 - walk.amp);
+      push(my, walk.x * 32, walk.y, walk.z * 32, walk.yaw,
+        mbob, { phase: walk.phase, amp: walk.amp,
+          sway: pres.kind === "ghost" });
       labels.push({ name: pres.name || "You",
-        x: walk.x * 32, y: WALK_AVATAR_BLOCKS + 0.45 + mbob,
+        x: walk.x * 32,
+        y: walk.y + WALK_AVATAR_BLOCKS + 0.4 + mbob,
         z: walk.z * 32 });
     }
     walk._labelList = labels;
@@ -8056,7 +8477,10 @@
         walk.pr = Math.max(1, walk.pr - 0.25);
       }
     }
-    /* movement: keys + thumbstick, relative to look yaw */
+    /* movement: keys + thumbstick, relative to look yaw —
+     * resolved through collision substeps, so walls, houses
+     * and terrain stop the body (wave 2: "don't allow them
+     * to walk through nothing") */
     var fx = Math.sin(walk.yaw), fz = -Math.cos(walk.yaw);
     var rx = -fz, rz = fx;
     var mx = 0, mz = 0;
@@ -8070,13 +8494,36 @@
     }
     var ml = Math.sqrt(mx * mx + mz * mz);
     walk.moving = ml > 0.001;
+    var movedB = 0;
     if (walk.moving) {
       var run = walk.keys.ShiftLeft || walk.keys.ShiftRight;
-      var sp = (run ? WALK_RUN : WALK_SPEED) * dt;
-      walk.x += mx / ml * sp / 32;
-      walk.z += mz / ml * sp / 32;
+      var dist = (run ? WALK_RUN : WALK_SPEED) * dt;
+      var dxw = mx / ml * dist, dzw = mz / ml * dist;
+      var steps = Math.max(1, Math.ceil(dist / 0.08));
+      var sx = walk.x, sz = walk.z;
+      for (var si = 0; si < steps; si++) {
+        if (!walkSubstep(dxw / steps, dzw / steps)) break;
+      }
       walk.x = Math.max(0.02, Math.min(9999.98, walk.x));
       walk.z = Math.max(0.02, Math.min(9999.98, walk.z));
+      movedB = Math.hypot(walk.x - sx, walk.z - sz) * 32;
+    }
+    /* gait: phase advances with the distance actually
+     * travelled (pushing on a wall settles the legs) */
+    walk.phase += movedB * (2 * Math.PI / WALK_STRIDE);
+    var spdB = dt > 0 ? movedB / dt : 0;
+    var ampT = movedB > 0.0005
+      ? Math.min(1, spdB / WALK_SPEED) : 0;
+    walk.amp += (ampT - walk.amp) * Math.min(1, dt * 8);
+    /* vertical physics integrates in <=1/60s substeps so
+     * the jump arc is identical at any frame rate — a
+     * single 0.25s step (harness frame rates) overshot
+     * the apex to 2.4 blocks; the wave-2 proof caught it */
+    var vLeft = dt;
+    while (vLeft > 0) {
+      var vh = Math.min(vLeft, 1 / 60);
+      walkVertical(vh, ts);
+      vLeft -= vh;
     }
     if (!walk.building
         && (walk.dirty || walk.sceneKey
@@ -8104,11 +8551,13 @@
     var lx = fx * cp, ly = spp, lz = fz * cp;
     var cam;
     if (walk.mode === "first") {
-      cam = { x: ax + lx * 0.3, y: 1.62 + ly * 0.3,
+      /* eye at head height of the 1.6-block figure */
+      cam = { x: ax + lx * 0.3, y: walk.y + 1.3 + ly * 0.3,
         z: az + lz * 0.3, yaw: walk.yaw, pitch: walk.pitch };
     } else {
-      var cyp = 1.75 - ly * 7.5;
-      cam = { x: ax - lx * 7.5, y: cyp < 0.5 ? 0.5 : cyp,
+      var cyp = walk.y + 1.4 - ly * 7.5;
+      cam = { x: ax - lx * 7.5,
+        y: cyp < walk.y + 0.4 ? walk.y + 0.4 : cyp,
         z: az - lz * 7.5, yaw: walk.yaw, pitch: walk.pitch };
     }
     cityMatView(walkViewM, cam);
@@ -8232,6 +8681,9 @@
     var cs = $("ka-city-sec");
     if (cs) cs.hidden = true;
     walk.x = pres.x; walk.z = pres.z;
+    walk.y = 0; walk.vy = 0; walk.grounded = true;
+    walk.jumpQ = false; walk.jumpQT = 0;
+    walk.phase = 0; walk.amp = 0; walk.solids = null;
     walk.yaw = 0; walk.pitch = -0.1; walk.mode = "third";
     walk.keys = {}; walk.stick = null; walk.look = null;
     walk._myBase = null; walk._myBaseFor = null;
@@ -8254,12 +8706,16 @@
     var fb = $("ka-walk-fs");
     if (fb) fb.textContent = "Go fullscreen";
     walkBuildScene();
+    /* start standing on whatever is under the spawn point */
+    walk.y = walkBodyGround(walk.x * 32, walk.z * 32, 96);
     walkOut("You are walking as " + pres.name + " at ground "
       + "level — third person, so you can see "
       + (pres.kind === "ghost" ? "your Ghost" : "your citizen")
-      + ". You stand 2 blocks tall; a one-storey house runs "
-      + "about 5–8 blocks. WASD / arrows or the thumbstick "
-      + "walk; drag to look; Shift runs.");
+      + ". You stand 1.6 blocks tall; a house wall runs "
+      + "about 3 blocks. Walls and builds are solid — you "
+      + "walk around them, not through them. WASD / arrows "
+      + "or the thumbstick walk; drag to look; Shift runs; "
+      + "Space or the Jump button hops a one-block step.");
     cancelAnimationFrame(walk.raf);
     walk.raf = requestAnimationFrame(walkFrame);
   }
@@ -8294,6 +8750,17 @@
     if (cam) cam.addEventListener("click", walkToggleCam);
     var fs = $("ka-walk-fs");
     if (fs) fs.addEventListener("click", walkToggleFs);
+    var jb = $("ka-walk-jump");
+    if (jb) {
+      var fireJump = function (ev) {
+        if (ev) ev.preventDefault();
+        if (!walk.open) return;
+        walk.jumpQ = true;
+        walk.jumpQT = performance.now();
+      };
+      jb.addEventListener("pointerdown", fireJump);
+      jb.addEventListener("click", fireJump);
+    }
     document.addEventListener("fullscreenchange", function () {
       walk.fs = !!document.fullscreenElement;
       var b = $("ka-walk-fs");
@@ -8377,6 +8844,15 @@
       walk.keys[ev.code] = true;
       if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight",
           "Space"].indexOf(ev.code) >= 0) ev.preventDefault();
+      /* jump queues on the keydown EDGE, not the held
+       * state: on a slow device a quick tap can fall
+       * entirely between two frames and a held-state
+       * check in the frame loop would never see it
+       * (the wave-2 proof caught exactly that miss) */
+      if (ev.code === "Space" && !ev.repeat) {
+        walk.jumpQ = true;
+        walk.jumpQT = performance.now();
+      }
     });
     document.addEventListener("keyup", function (ev) {
       walk.keys[ev.code] = false;
@@ -11762,13 +12238,25 @@
       avatarInfo: function () { return city.avatar || null; } },
     walk: { open: walkOpen, close: walkClose,
       toggleCam: walkToggleCam, toggleFs: walkToggleFs,
+      jump: function () {
+        if (walk.open) {
+          walk.jumpQ = true;
+          walk.jumpQT = performance.now();
+        }
+      },
+      avatarModel: function (spec) {
+        return walkCitizenModel(spec);
+      },
       look: function (y, p) {
         walk.yaw = y;
         if (p !== undefined) walk.pitch = p;
       },
       state: function () {
         return { open: walk.open, mode: walk.mode, fs: walk.fs,
-          x: walk.x, z: walk.z, yaw: walk.yaw,
+          x: walk.x, z: walk.z, y: walk.y, vy: walk.vy,
+          grounded: walk.grounded, phase: walk.phase,
+          amp: walk.amp, yaw: walk.yaw,
+          solids: walk.solids ? walk.solids.size : 0,
           avatarBlocks: WALK_AVATAR_BLOCKS,
           scene: walk.opCount + walk.trCount,
           hasGl: !!walk.gl };

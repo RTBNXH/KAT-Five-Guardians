@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>KAT Domain — 8IE8IE Engine</title>
+<meta name="description" content="A domain website on the KAT testnet blockchain — opens in the 8IE8IE Engine portal.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="KAT Domain — 8IE8IE Engine">
+<meta property="og:description" content="A domain website on the KAT testnet blockchain — opens in the 8IE8IE Engine portal.">
+<meta property="og:image" content="https://8ie8ieengine.xyz/kat-emblem.webp">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="KAT Domain — 8IE8IE Engine">
+<meta name="twitter:description" content="A domain website on the KAT testnet blockchain — opens in the 8IE8IE Engine portal.">
+<meta name="twitter:image" content="https://8ie8ieengine.xyz/kat-emblem.webp">
+<style>
+body{margin:0;min-height:100vh;display:grid;place-items:center;background:#0b0b0e;color:#f2e9e4;font-family:system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:430px;padding:28px 22px;text-align:center}
+.mark{width:84px;height:84px;border-radius:50%;border:2px solid #e10618;margin:0 auto 14px;background:#160507;display:grid;place-items:center;font-weight:900;font-size:30px;color:#f4c542}
+h1{font-size:21px;margin:0 0 8px;overflow-wrap:anywhere}
+p{color:#d8d8de;line-height:1.5;margin:6px 0}
+a.btn{display:inline-block;margin-top:14px;min-height:48px;line-height:48px;padding:0 22px;border-radius:12px;background:#e10618;color:#fff;font-weight:800;text-decoration:none}
+.small{font-size:13px;color:#9a9aa5}
+</style>
+</head>
+<body>
+<main>
+<div class="mark">K</div>
+<h1 id="d-name">KAT Domain</h1>
+<p id="d-status" aria-live="polite">Reading the domain name from this link…</p>
+<p><a class="btn" id="d-open" href="/">Open the 8IE8IE Engine portal</a></p>
+<p class="small">KAT testnet — testnet names and coins have no monetary value.</p>
+</main>
+<script>
+(function () {
+  "use strict";
+  /* DEPLOY SWITCH (2026-12-27): while false, this shim routes
+   * straight to the portal domain site view. Flip to true in the
+   * same change that deploys the gateway share endpoint
+   * (gateway.8ie8ieengine.xyz/s/<name>, built in
+   * tools/testnet-gateway.mjs) — from then on the same short link
+   * routes via /s/ so Facebook / X / iMessage render the site's
+   * own preview card, and /s/ sends humans on to the identical
+   * portal view. Links and QR codes already shared keep working:
+   * only what this page routes through changes. See
+   * KATLAS-PLOT-SHARING-2026-12-27.md. */
+  var VIA_SHARE_ENDPOINT = false;
+  var status = document.getElementById("d-status");
+  var link = document.getElementById("d-open");
+  var heading = document.getElementById("d-name");
+  var raw = (location.search || "").replace(/^\?/, "");
+  var name = "";
+  try { name = decodeURIComponent(raw); } catch (e) { name = ""; }
+  name = (name || "").trim().toLowerCase();
+  var ok = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.(kat|company|nexthustle|katordinals|enterprise)$/
+    .test(name) && name.indexOf("--") < 0;
+  if (ok) {
+    var url = VIA_SHARE_ENDPOINT
+      ? "https://gateway.8ie8ieengine.xyz/s/" + name
+      : "/#domain/" + name + "/open";
+    heading.textContent = name;
+    status.textContent = "Opening " + name + "…";
+    link.href = url;
+    link.textContent = "Open " + name + " now";
+    location.replace(url);
+  } else {
+    status.textContent = "This link does not carry a valid KAT domain"
+      + " name, so nothing was opened. Use the button below to enter"
+      + " the portal and look the name up there.";
+    link.href = "/";
+    link.textContent = "Open the 8IE8IE Engine portal";
+  }
+})();
+</script>
+</body>
+</html>
