@@ -99,6 +99,18 @@ cards — spec: compact two-column grid, "two two then two two".
     ~480–560px by CSS construction. Domains — his named case — are
     now ~150px.)
 
+## Live verification
+
+- Pushed to RTBNXH/KAT-Five-Guardians main, commit
+  `8b9e294ba62d2c825ddadd63ae91c6a7ba94787b`.
+- Live read-back: `curl https://8ie8ieengine.xyz/` md5
+  **2c85c312d7642692e9f54d99da6cfe51** == local
+  website/index.html == docs/index.html == lite copy. (The tree was
+  rebuilt once after the first harness pass at identical byte size;
+  the full harness was re-run against this exact build — 20/20 PASS
+  at 390px, same numbers — and check-site/run.mjs re-verified green
+  on it: 219 ok / 0 FAIL, 135 passed.)
+
 ## Still owed
 
 - DeWayn's phone tap-through of: Citizens → character → close;
