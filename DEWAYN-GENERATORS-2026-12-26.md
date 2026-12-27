@@ -188,11 +188,23 @@ exporters as lightweight card portraits are the named follow-up.
   existing 1,568,000 B cap, no raise needed. The studio iframe
   is created dynamically in JS (the page's static markup stays
   iframe-free, per the house rule).
-- **Live claim proof** (real portal code, branch wallet
-  inscribe0, live gateway): see
-  `~/workspace/goals/own-bitcoin-fork/hidden_files/katlas-engine-proof-2026-12-26/`
-  — RESULT PENDING at doc-writing time; final numbers are in
-  `proof-result.json` there and summarised in the delivery note.
+- **Live claim proof — PASS** (real portal code, branch wallet
+  inscribe0, live gateway): a Clowns on the Block citizen (seed
+  851985, named "Proof Clown") was claimed through the real
+  engine path as **inscription #640** at height 3068,
+  `c4a0d2c416403feec00e6f8b42f4e69565b4710a584611852b9bcea6e4109d63i0`.
+  Fee reconciliation from the claim's own transactions: payload
+  180 bytes → FORGE received exactly **900,000 sat** (180 ×
+  5,000 sat/B size fee), **protocol fee 0**, network 197 + 181
+  sat, postage 330 — expected total 900,708 sat. The portal
+  index reads the spec back CLAIMED with the right owner and
+  name, and a second claim of the same engine + spec is marked
+  TAKEN and stops with nothing signed. Full record:
+  `~/workspace/goals/own-bitcoin-fork/hidden_files/katlas-engine-proof-2026-12-26/proof-result.json`
+  (the address-level balance delta is not used as evidence —
+  the shared branch wallet was concurrently active in other
+  KATLAS proof runs; the per-transaction fee reconciliation is
+  exact).
 
 ## Screenshots — blocked in this environment, honestly
 
