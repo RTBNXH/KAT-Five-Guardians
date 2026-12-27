@@ -1,0 +1,101 @@
+[
+ {
+  "id": "genesis",
+  "category": "Genesis Era",
+  "title": "Genesis block — the first satoshi",
+  "height": 0,
+  "ref": "ce616b2af3384345925d6a7ad42f304888da902199000c2ef69a294446d7fa46",
+  "refKind": "coinbase txid",
+  "verification": "VERIFIED-ON-CHAIN",
+  "sat": 0,
+  "narrative": "The genesis coinbase carries DeWayn’s line in its text: “29/Nov/2026 — Next Hustle since 1997, one man built his own chain, no permission asked.” Sat 0 is the KAT MYTHIC sat. The genesis output never entered the UTXO set (Bitcoin Core behaviour), so the Mythic sat is preserved in place, unspendable."
+ },
+ {
+  "id": "block-1",
+  "category": "First Mining Milestones",
+  "title": "Block 1 — mining begins",
+  "height": 1,
+  "ref": "f5ab516664ff37da4b14106f10d5cd7cf6b052a83b227203694a0a34fec334ae",
+  "refKind": "coinbase txid",
+  "verification": "VERIFIED-ON-CHAIN",
+  "sat": 1250000000,
+  "narrative": "The first mined block after genesis pays the plain 12.375 KAT subsidy. Its first sat is the chain’s first UNCOMMON sat."
+ },
+ {
+  "id": "first-transfer",
+  "category": "First Transactions",
+  "title": "First ordinary transfer",
+  "height": 102,
+  "ref": "2af32a33e2a929371cbcd12e976458d67a595a04a2c8cec77866cfc435bf832c",
+  "refKind": "txid",
+  "verification": "VERIFIED-ON-CHAIN",
+  "sat": 126237500000,
+  "narrative": "The first non-coinbase transaction on the chain — sats begin to move hand to hand under FIFO order."
+ },
+ {
+  "id": "first-rune",
+  "category": "First Runes and Inscriptions",
+  "title": "First rune etched — KILLAH•TOOLS•TEST",
+  "height": 240,
+  "ref": "240:1",
+  "refKind": "rune id",
+  "verification": "VERIFIED-ON-CHAIN",
+  "sat": 297012500000,
+  "narrative": "Etched at height 240 (etch tx see gateway /rune/240:1). The first Rune on KAT, from the testnet proving era."
+ },
+ {
+  "id": "first-inscription",
+  "category": "First Runes and Inscriptions",
+  "title": "First inscription (#0)",
+  "height": 261,
+  "ref": "5de6a02417b675d117beb7f669c724038c847ac24f61b2879d65708f40eb4c9fi0",
+  "refKind": "inscription id",
+  "verification": "VERIFIED-ON-CHAIN",
+  "sat": 323000000000,
+  "narrative": "The first KAT inscription, revealed at height 261 and numbered #0 by the gateway indexer. Its sat is the first sat of the reveal transaction’s first input, by ord placement rules."
+ },
+ {
+  "id": "first-market-settlement",
+  "category": "Historical Community Milestones",
+  "title": "First marketplace settlement",
+  "height": 297,
+  "ref": "3f7a99d6924edea7f0ec20ed78ed2a903e542c123ef27b49bcaa79b02e4fd326",
+  "refKind": "settlement txid",
+  "verification": "VERIFIED-ON-CHAIN",
+  "sat": 367550000000,
+  "narrative": "The marketplace’s first settled trade: a signed off-chain offer settled on-chain with the 1.5% buyer-side fee exact."
+ },
+ {
+  "id": "first-domain",
+  "category": "Network Launch Events",
+  "title": "First .kat domain — killah.kat",
+  "height": 2325,
+  "ref": "0767b898d5ffafae4b13a0ec0547e1deb4a398564eab7ea18533824fba101abei0",
+  "refKind": "inscription id",
+  "verification": "VERIFIED-ON-CHAIN",
+  "sat": 2877200000000,
+  "narrative": "The first claimed name in the .kat namespace, later carrying the first domain website. DeWayn confirmed it live on 2026-12-25."
+ },
+ {
+  "id": "usd-rune",
+  "category": "Major Technical Breakthroughs",
+  "title": "USD rune etched (testnet unit of account)",
+  "height": 2678,
+  "ref": "2678:1",
+  "refKind": "rune id",
+  "verification": "VERIFIED-ON-CHAIN",
+  "sat": 3314037500000,
+  "narrative": "Etched at height 2678 with a 100,000,000 premine to the agent treasury and a closed mint. Standing rule, in DeWayn’s record: a testnet unit-of-account token with NO dollar backing or redemption — never a stablecoin, never described as pegged."
+ },
+ {
+  "id": "town-wave",
+  "category": "Historical Community Milestones",
+  "title": "The town wave — New Hustle founded in KATLAS",
+  "height": 3293,
+  "ref": "ab5b37e04977bc20673a582d25e7731bc80770e9dbe550b815a30181a5136adei0",
+  "refKind": "inscription id (newhustle.enterprise)",
+  "verification": "VERIFIED-ON-CHAIN",
+  "sat": 4075100000000,
+  "narrative": "On 2026-12-27, fifty builder wallets claimed 51 adjacent plots around a Town Square, raised 51 buildings along Main Street and Cross Street, and registered newhustle.enterprise as the town hub. Twelve marketplace settlements followed the same morning, reconciled to the sat."
+ }
+]

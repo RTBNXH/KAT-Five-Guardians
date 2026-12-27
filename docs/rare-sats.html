@@ -1,0 +1,359 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>KAT Rare Sats — every satoshi, numbered · KAT Testnet</title>
+<style>
+:root{--bg:#07090d;--panel:#0e131c;--panel2:#121a28;--line:#22304a;--txt:#eef3fa;--mut:#93a5bd;--red:#ff3b30;--cyan:#2dd4ee;--gold:#f4c542;--violet:#a78bfa;--orange:#fb923c;--green:#34d399;--grey:#8b98a9}
+*{box-sizing:border-box}html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--txt);font:16px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+a{color:var(--cyan)}
+.wrap{max-width:1060px;margin:0 auto;padding:0 16px 64px}
+header.top{display:flex;align-items:center;gap:10px;padding:14px 16px;border-bottom:1px solid var(--line);position:sticky;top:0;background:rgba(7,9,13,.92);backdrop-filter:blur(6px);z-index:9}
+header.top a.back{color:var(--txt);text-decoration:none;font-weight:700}
+.badge{display:inline-block;font:800 11px system-ui;letter-spacing:.08em;padding:3px 9px;border-radius:999px;border:1px solid var(--gold);color:var(--gold)}
+.badge.red{border-color:var(--red);color:#ff8a80}
+.hero{padding:44px 0 10px;text-align:left}
+.hero h1{font-size:clamp(30px,6vw,52px);line-height:1.08;margin:0 0 10px;font-weight:900;letter-spacing:-.01em}
+.hero h1 .g{background:linear-gradient(92deg,var(--gold),#ffdf7e 45%,var(--cyan));-webkit-background-clip:text;background-clip:text;color:transparent}
+.hero p.lede{font-size:clamp(16px,2.6vw,20px);color:var(--mut);max-width:44em;margin:0 0 18px}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:18px 0}
+.stat{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px}
+.stat b{display:block;font-size:22px;line-height:1.2}
+.stat span{color:var(--mut);font-size:12.5px;letter-spacing:.04em}
+section{margin:38px 0}
+h2{font-size:24px;margin:0 0 6px}h2+p.sub,.sub{color:var(--mut);margin:0 0 14px}
+.mythic{position:relative;border-radius:20px;padding:26px;background:radial-gradient(120% 160% at 12% 0%,#3a2c07 0%,#171106 42%,#0b0e14 100%);border:1px solid #6b5518;overflow:hidden}
+.mythic:before{content:"";position:absolute;inset:0;background:radial-gradient(420px 200px at 85% -10%,rgba(244,197,66,.25),transparent 70%);pointer-events:none}
+.mythic .tag{font:800 12px system-ui;letter-spacing:.22em;color:var(--gold)}
+.mythic h3{font-size:30px;margin:6px 0 4px}
+.mythic .sat{font-size:15px;color:#ffe9a8;overflow-wrap:anywhere}
+.mythic p{color:#d8cfae;max-width:46em}
+.tiers{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px}
+.tier{border-radius:16px;padding:16px;background:var(--panel);border:1px solid var(--line);border-top:4px solid var(--grey)}
+.tier h4{margin:0 0 4px;font-size:17px;letter-spacing:.06em}
+.tier p{margin:0;color:var(--mut);font-size:13.5px}
+.tier b.count{display:block;font-size:24px;margin-top:10px;color:var(--txt)}
+.tier .none{color:var(--mut);font-size:13px}
+.t-MYTHIC{border-top-color:var(--gold)}.t-LEGENDARY{border-top-color:var(--violet)}.t-EPIC{border-top-color:var(--orange)}.t-RARE{border-top-color:var(--cyan)}.t-UNCOMMON{border-top-color:var(--green)}.t-COMMON{border-top-color:var(--grey)}
+.pill{display:inline-block;font:700 11px system-ui;padding:2px 8px;border-radius:999px;border:1px solid var(--line);color:var(--mut)}
+.pill.MYTHIC{color:var(--gold);border-color:var(--gold)}.pill.LEGENDARY{color:var(--violet);border-color:var(--violet)}.pill.EPIC{color:var(--orange);border-color:var(--orange)}.pill.RARE{color:var(--cyan);border-color:var(--cyan)}.pill.UNCOMMON{color:var(--green);border-color:var(--green)}
+.searchbar{display:flex;gap:8px;flex-wrap:wrap}
+.searchbar input{flex:1 1 260px;min-height:48px;font-size:16px;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--txt)}
+.btn{min-height:48px;padding:10px 18px;border-radius:10px;border:1px solid var(--line);background:var(--panel2);color:var(--txt);font-weight:700;cursor:pointer;font-size:15px}
+.btn.hot{background:var(--red);border-color:var(--red);color:#fff}
+.btn.gold{background:var(--gold);border-color:var(--gold);color:#191204}
+.btn:disabled{opacity:.5}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px;margin:12px 0;overflow-wrap:anywhere}
+.card h4{margin:0 0 6px}
+.kv{display:grid;grid-template-columns:130px 1fr;gap:4px 12px;font-size:14.5px}
+.kv dt{color:var(--mut)}.kv dd{margin:0;overflow-wrap:anywhere}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
+.chips .btn{min-height:44px;padding:8px 14px}
+.chips .btn[aria-pressed="true"]{outline:2px solid var(--cyan)}
+.rows{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:10px}
+.satrow{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px;cursor:pointer;text-align:left;color:var(--txt);width:100%}
+.satrow:hover{border-color:var(--cyan)}
+.satrow .ord{font-weight:800;font-size:17px}
+.satrow .meta{color:var(--mut);font-size:12.5px;overflow-wrap:anywhere}
+.timeline{border-left:3px solid var(--line);margin:8px 0 0 8px;padding:0 0 0 22px}
+.tl{position:relative;margin:0 0 22px}
+.tl:before{content:"";position:absolute;left:-31px;top:5px;width:13px;height:13px;border-radius:50%;background:var(--gold);border:3px solid var(--bg)}
+.tl h4{margin:0 0 2px;font-size:17px}
+.tl .meta{color:var(--mut);font-size:13px}
+.tl p{margin:6px 0 0;color:#c6d2e2;max-width:46em}
+.verified{color:var(--green);font-weight:700}
+details.plan{background:var(--panel2);border:1px dashed var(--line);border-radius:12px;padding:12px 14px;margin:10px 0}
+details.plan summary{cursor:pointer;font-weight:700}
+.mono{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13px}
+.foot{color:var(--mut);font-size:13.5px;border-top:1px solid var(--line);padding-top:16px;margin-top:44px}
+.hidden{display:none}
+#rs-status{color:var(--mut);font-size:13.5px}
+.exotics{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px}
+.exo{background:linear-gradient(160deg,var(--panel2),var(--panel));border:1px solid var(--line);border-radius:12px;padding:12px;cursor:pointer;text-align:left;color:var(--txt);width:100%}
+.exo .ord{font-weight:800;font-size:18px}
+.exo .kind{color:var(--gold);font-size:12.5px;letter-spacing:.05em}
+@media (max-width:560px){.kv{grid-template-columns:104px 1fr}}
+</style>
+</head>
+<body>
+<header class="top">
+  <a class="back" href="index.html#marketplace">← Marketplace</a>
+  <span class="badge">KAT TESTNET</span>
+  <span class="badge red">TESTNET COINS HAVE NO VALUE</span>
+</header>
+<div class="wrap">
+  <div class="hero">
+    <h1>Every satoshi has a number.<br><span class="g">Some have a story.</span></h1>
+    <p class="lede">This is KAT's own Rare Sats engine — not a copy of Bitcoin's. Every one of the
+    chain's satoshis is numbered in the order it was issued, tracked sat-by-sat through every
+    transaction by a deterministic FIFO indexer, and classified by rules derived from KAT's
+    actual consensus: 12.375 KAT blocks, 840,000-block halvings, DigiShield difficulty that
+    adjusts every block. A little different than Bitcoin — on purpose.</p>
+    <p id="rs-status" aria-live="polite">Loading the verified index snapshot…</p>
+    <div class="stats" id="rs-stats"></div>
+  </div>
+
+  <section aria-label="The Mythic sat">
+    <div class="mythic">
+      <div class="tag">MYTHIC · ORDINAL 0 · ONE OF ONE, FOREVER</div>
+      <h3>The Genesis Sat</h3>
+      <p class="sat mono" id="mythic-satpoint">satpoint —</p>
+      <p id="mythic-text">The first satoshi ever issued on KAT, in the genesis coinbase whose
+      text reads: “29/Nov/2026 — Next Hustle since 1997, one man built his own chain, no
+      permission asked.” The genesis output never entered the UTXO set, so this sat is
+      preserved exactly where it was born — unspendable, unmovable, and provably first.</p>
+      <button type="button" class="btn gold" id="mythic-open">Inspect sat 0</button>
+    </div>
+  </section>
+
+  <section aria-label="Rarity tiers">
+    <h2>Six tiers, KAT rules</h2>
+    <p class="sub">Bitcoin's “rare” sat marks a difficulty-adjustment boundary. KAT retargets
+    difficulty <i>every block</i> (DigiShield), so that boundary does not exist here. KAT keeps a
+    2,016-block <b>numbering epoch</b> as a declared convention — labelled as a convention,
+    never dressed up as a difficulty event. Everything below is counted from the real index.</p>
+    <div class="tiers" id="rs-tiers"></div>
+  </section>
+
+  <section aria-label="Search">
+    <h2>Find a sat</h2>
+    <p class="sub">Search by ordinal number, block height, transaction id, or wallet address.</p>
+    <form class="searchbar" id="rs-form">
+      <input id="rs-q" type="text" autocomplete="off" placeholder="e.g. 0 · 2016's first sat · a txid · tkat1…">
+      <button class="btn hot" type="submit">Search</button>
+    </form>
+    <div id="rs-result"></div>
+  </section>
+
+  <section aria-label="Classified sats explorer">
+    <h2>The classified sats</h2>
+    <p class="sub">Every block's first sat is a classified sat — one MYTHIC, the RARE epoch
+    openers, and an UNCOMMON opener for every block on the chain. Tap any sat for its full
+    detail, its preservation status, and its claim / inscribe plans.</p>
+    <div class="chips" id="rs-chips" role="group" aria-label="Filter by rarity"></div>
+    <div class="rows" id="rs-rows"></div>
+    <p><button type="button" class="btn" id="rs-more">Show more</button></p>
+  </section>
+
+  <section aria-label="Exotics">
+    <h2>Mathematical treasures</h2>
+    <p class="sub">Palindromes, perfect squares, Fibonacci numbers, round numbers — properties
+    of the number itself, checkable by anyone. A sample from the live index:</p>
+    <div class="exotics" id="rs-exotics"></div>
+  </section>
+
+  <section aria-label="Wallet scanner">
+    <h2>Scan your wallet</h2>
+    <p class="sub">Paste a tkat1 address. No keys, ever — the scan reads public chain data and
+    reports the classified and exotic sats sitting in that wallet's UTXOs, so they are never
+    spent by accident.</p>
+    <form class="searchbar" id="rs-wallet-form">
+      <input id="rs-wallet-q" type="text" autocomplete="off" placeholder="tkat1…">
+      <button class="btn" type="submit">Scan address</button>
+    </form>
+    <div id="rs-wallet-result"></div>
+  </section>
+
+  <section aria-label="History">
+    <h2>The story so far</h2>
+    <p class="sub">KAT's historical archive: the moments that made the chain, each pinned to
+    its block, transaction, inscription, or rune — verified on-chain, nothing invented.</p>
+    <div class="timeline" id="rs-timeline"></div>
+  </section>
+
+  <section aria-label="Sat detail">
+    <div id="rs-detail"></div>
+  </section>
+
+  <div class="foot">
+    <p><b>How it works.</b> A range-based FIFO indexer rebuilds every satoshi's journey from
+    canonical chain data: inputs in order, outputs in order, fees to the coinbase, new issuance
+    last in line at the front of the coinbase stream — the ord BIP method, re-derived for KAT's
+    issuance (12.5 KAT genesis, 12.375 KAT blocks, D13-C premine tranches of 1,750 KAT every
+    17,280 blocks). Anyone can rebuild the index and must land on the same state hash.
+    Rarity is deterministic indexer-derived metadata — reproducible by any operator — not a
+    consensus rule. Claim / isolate and inscribe-on-a-sat actions are prepared as exact plans
+    by the Rare Sats API and executed only through your wallet's authorization (wallet packet
+    phase). Nothing on this page signs or broadcasts anything.</p>
+    <p>KAT testnet — testnet coins have no value. KAT mainnet is not live.</p>
+  </div>
+</div>
+<script>
+(function(){
+"use strict";
+var $=function(id){return document.getElementById(id)};
+var SNAP=null, HIST=[], BYORD=new Map(), PAGE=96, shown=PAGE, filter="ALL";
+var APIBASE=(new URLSearchParams(location.search).get("api"))||localStorage.getItem("katRareSatsApi")||"";
+function el(tag,cls,text){var e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e}
+function fmt(n){return Number(n).toLocaleString("en-US")}
+function satpointText(sp){return sp?sp.txid+":"+sp.vout+":"+sp.offset:"—"}
+/* KAT issuance math (mirror of the indexer's consensus module) */
+var GEN=1250000000, BASE=1237500000, HALV=840000, TR_I=17280, TR_N=120, TR_A=175000000000;
+function issuance(h){if(h===0)return GEN;var halv=Math.floor(h/HALV);var s=halv>=64?0:Math.floor(BASE/Math.pow(2,halv));if(h>0&&h%TR_I===0&&h/TR_I<=TR_N)s+=TR_A;return s}
+function firstSat(h){var t=0,e=0,rem=h;while(rem>0){var n=Math.min(rem,HALV);if(e===0){t+=GEN+(n-1)*BASE}else{t+=n*Math.floor(BASE/Math.pow(2,e))}rem-=n;e++}var tr=Math.min(Math.floor((h-1)/TR_I),TR_N);if(tr>0)t+=tr*TR_A;return t}
+function rarityOfBlock(h){if(h===0)return "MYTHIC";var hv=h%HALV===0,ep=h%2016===0;if(hv&&ep)return "LEGENDARY";if(hv)return "EPIC";if(ep)return "RARE";return "UNCOMMON"}
+function isPrime(n){if(n<2)return false;for(var i=2;i*i<=n&&i<1000;i++){if(n%i===0)return false}if(n<1000000){for(var i=1001;i*i<=n;i+=2){if(n%i===0)return false}return true}return null}
+function exotics(o){var s=String(o),out=[];var pal=true;for(var i=0;i<s.length/2;i++){if(s[i]!==s[s.length-1-i]){pal=false;break}}if(pal&&s.length>=2)out.push("palindrome");if(s.length>=3&&s.split("").every(function(c){return c===s[0]}))out.push("repeating_digits");var tz=0;for(var i=s.length-1;i>=0&&s[i]==="0";i--)tz++;if(o>0&&tz>=5)out.push("round_number");var r=Math.round(Math.sqrt(o));if(r*r===o)out.push("perfect_square");var c=Math.round(Math.cbrt(o));if(c*c*c===o)out.push("perfect_cube");function isSq(v){var q=Math.round(Math.sqrt(v));return q*q===v}var t=5*o*o;if(isSq(t+4)||(t>=4&&isSq(t-4)))out.push("fibonacci");return out}
+function detail(rec){
+  var host=$("rs-detail");host.textContent="";
+  var card=el("div","card");card.id="detail-card";
+  card.appendChild(el("h4",null,"Sat "+fmt(rec.ordinal)));
+  var pills=el("p");var p=el("span","pill "+rec.rarity,rec.rarity);pills.appendChild(p);
+  (rec.exotics||[]).forEach(function(x){var q=el("span","pill",x.replace(/_/g," "));q.style.marginLeft="6px";pills.appendChild(q)});
+  card.appendChild(pills);
+  var dl=el("dl","kv");
+  function row(k,v){var dt=el("dt",null,k);var dd=el("dd",null,v);dl.appendChild(dt);dl.appendChild(dd)}
+  row("Issued in block",fmt(rec.issuedHeight));
+  row("Status",rec.status==="genesis_unspendable"?"Genesis — preserved in place (unspendable)":rec.status);
+  row("Satpoint",satpointText(rec.satpoint));
+  row("Held by",rec.address||"— (no address / unspendable output)");
+  card.appendChild(dl);
+  var note=el("p","sub","Claim / isolate: the Rare Sats API prepares the exact isolation split for this sat — prefix preserved, the sat alone at offset 0 of a dedicated output, remainder preserved — for your wallet to authorize. Inscribe on this sat: the API prepares the commit/reveal plan with this sat's UTXO first in the reveal, pointer 0.");
+  card.appendChild(note);
+  var b1=el("button","btn gold","Claim / isolate this sat");b1.type="button";
+  var b2=el("button","btn","Inscribe on this sat");b2.type="button";b2.style.marginLeft="8px";
+  var out=el("div");out.setAttribute("aria-live","polite");
+  function plan(kind){
+    out.textContent="";
+    if(!APIBASE){
+      var d=el("details","plan");var s=el("summary",null,"Plan endpoint (staged — wallet packet phase)");
+      var body=el("p",null,"The planning API is staged for gateway deployment (see the Rare Sats deployment notes). On a deployment with the API live, this button fetches the exact unsigned plan from:");
+      var code=el("p","mono",(kind==="isolate"?"/sats/"+rec.ordinal+"/isolation-plan":"/sats/"+rec.ordinal+"/inscribe-plan"));
+      d.appendChild(s);d.appendChild(body);d.appendChild(code);out.appendChild(d);return;
+    }
+    out.textContent="Fetching plan…";
+    fetch(APIBASE+(kind==="isolate"?"/sats/"+rec.ordinal+"/isolation-plan":"/sats/"+rec.ordinal+"/inscribe-plan"))
+      .then(function(r){return r.json()}).then(function(j){
+        out.textContent="";var pre=el("pre","mono",JSON.stringify(j.plan||j,null,1));out.appendChild(pre);
+      }).catch(function(){out.textContent="Plan API unreachable — nothing was signed or sent."});
+  }
+  b1.addEventListener("click",function(){plan("isolate")});
+  b2.addEventListener("click",function(){plan("inscribe")});
+  card.appendChild(b1);card.appendChild(b2);card.appendChild(out);
+  host.appendChild(card);
+  card.scrollIntoView({behavior:"smooth",block:"start"});
+}
+function renderStats(){
+  var ov=SNAP.overview,host=$("rs-stats");host.textContent="";
+  [["Total sats issued",fmt(ov.totalIssuedSat)],["KAT issued",(ov.totalIssuedSat/1e8).toLocaleString("en-US",{maximumFractionDigits:8})+" KAT"],["Chain height",fmt(SNAP.height)],["UTXOs tracked",fmt(ov.utxoCount)],["Transactions indexed",fmt(ov.txCount)],["Burned sats",fmt(ov.burnedSat)]].forEach(function(x){
+    var d=el("div","stat");d.appendChild(el("b",null,x[1]));d.appendChild(el("span",null,x[0]));host.appendChild(d);
+  });
+  $("rs-status").textContent="Verified snapshot · index height "+fmt(SNAP.height)+" · state hash "+SNAP.stateHash.slice(0,16)+"… · rebuild the indexer and you must land on the same hash."+(APIBASE?" Live API connected: "+APIBASE:" Showing the bundled snapshot; the live API lights up when deployed to the gateway.");
+}
+function renderTiers(){
+  var dist=SNAP.overview.rarityDistribution, inU=SNAP.overview.classifiedInUtxos, host=$("rs-tiers");host.textContent="";
+  var rules={MYTHIC:"First sat of the genesis block. One exists. There will never be another.",LEGENDARY:"First sat where a halving meets a numbering epoch. First arrives at block 2,520,000.",EPIC:"First sat of each 840,000-block halving epoch. First arrives at block 840,000.",RARE:"First sat of each 2,016-block numbering epoch — KAT's declared convention in place of a difficulty boundary.",UNCOMMON:"The opening sat of every block — the first sat a miner ever touches in that block.",COMMON:"Every other sat: the working currency of the chain, each one numbered and traceable."};
+  ["MYTHIC","LEGENDARY","EPIC","RARE","UNCOMMON","COMMON"].forEach(function(k){
+    var d=el("div","tier t-"+k);d.appendChild(el("h4",null,k));d.appendChild(el("p",null,rules[k]));
+    if(dist[k]>0){var b=el("b","count",fmt(dist[k]));d.appendChild(b);d.appendChild(el("p",null,k==="COMMON"?"sats issued":"classified sats issued · "+fmt(inU[k]||0)+" in UTXOs now"))}
+    else{var n=el("p","none","None issued yet — the engine already knows exactly where the first will land.");n.style.marginTop="10px";d.appendChild(n)}
+    host.appendChild(d);
+  });
+}
+function satRow(rec){
+  var b=el("button","satrow");b.type="button";
+  b.appendChild(el("div","ord","Sat "+fmt(rec.ordinal)));
+  var m=el("div","meta");var p=el("span","pill "+rec.rarity,rec.rarity);m.appendChild(p);
+  m.appendChild(el("span",null,"  block "+fmt(rec.issuedHeight)+" · "+(rec.status==="genesis_unspendable"?"genesis, preserved":rec.status)));
+  b.appendChild(m);
+  b.appendChild(el("div","meta",satpointText(rec.satpoint)));
+  b.addEventListener("click",function(){detail({ordinal:rec.ordinal,rarity:rec.rarity,issuedHeight:rec.issuedHeight,status:rec.status,satpoint:rec.satpoint,address:rec.address,exotics:exotics(rec.ordinal)})});
+  return b;
+}
+function renderRows(){
+  var host=$("rs-rows");host.textContent="";
+  var list=SNAP.classified.filter(function(r){return filter==="ALL"||r.rarity===filter});
+  list.slice(0,shown).forEach(function(r){host.appendChild(satRow(r))});
+  $("rs-more").style.display=list.length>shown?"":"none";
+}
+function renderChips(){
+  var host=$("rs-chips");host.textContent="";
+  ["ALL","MYTHIC","RARE","UNCOMMON"].forEach(function(k){
+    var b=el("button","btn",k==="ALL"?"All classified":k);b.type="button";b.setAttribute("aria-pressed",filter===k?"true":"false");
+    b.addEventListener("click",function(){filter=k;shown=PAGE;renderChips();renderRows()});
+    host.appendChild(b);
+  });
+}
+function renderExotics(){
+  var host=$("rs-exotics");host.textContent="";
+  (SNAP.showcase||[]).slice(0,24).forEach(function(x){
+    var b=el("button","exo");b.type="button";
+    b.appendChild(el("div","kind",x.kind.replace(/_/g," ").toUpperCase()));
+    b.appendChild(el("div","ord","Sat "+fmt(x.ordinal)));
+    b.appendChild(el("div","meta",x.status+" · "+satpointText(x.satpoint)));
+    b.addEventListener("click",function(){
+      var ih=0;/* issued height via binary search on firstSat */
+      var lo=0,hi=SNAP.height;while(lo<hi){var mid=Math.floor((lo+hi+1)/2);if(firstSat(mid)<=x.ordinal)lo=mid;else hi=mid-1}ih=lo;
+      detail({ordinal:x.ordinal,rarity:x.ordinal===firstSat(ih)?rarityOfBlock(ih):"COMMON",issuedHeight:ih,status:x.status,satpoint:x.satpoint,address:x.address,exotics:x.attributes});
+    });
+    host.appendChild(b);
+  });
+}
+function renderHistory(){
+  var host=$("rs-timeline");host.textContent="";
+  HIST.forEach(function(e){
+    var d=el("div","tl");
+    d.appendChild(el("h4",null,e.title));
+    var meta=el("div","meta");
+    meta.appendChild(el("span",null,(e.height!=null?"Block "+fmt(e.height)+" · ":"")+e.category+" · "));
+    var v=el("span","verified",e.verification);meta.appendChild(v);
+    d.appendChild(meta);
+    d.appendChild(el("p",null,e.narrative));
+    var ref=el("p","mono",(e.refKind||"ref")+": "+e.ref);d.appendChild(ref);
+    if(typeof e.sat==="number"){var sb=el("button","btn","See block "+fmt(e.height)+" first sat");sb.type="button";sb.style.minHeight="44px";
+      sb.addEventListener("click",function(){var rec=BYORD.get(e.sat);if(rec)detail({ordinal:rec.ordinal,rarity:rec.rarity,issuedHeight:rec.issuedHeight,status:rec.status,satpoint:rec.satpoint,address:rec.address,exotics:exotics(rec.ordinal)})});
+      d.appendChild(sb)}
+    host.appendChild(d);
+  });
+}
+function doSearch(q){
+  var host=$("rs-result");host.textContent="";
+  q=(q||"").trim();if(!q)return;
+  function card(title){var c=el("div","card");c.appendChild(el("h4",null,title));host.appendChild(c);return c}
+  if(/^\d+$/.test(q)){
+    var n=Number(q);
+    if(BYORD.has(n)){var r=BYORD.get(n);detail({ordinal:r.ordinal,rarity:r.rarity,issuedHeight:r.issuedHeight,status:r.status,satpoint:r.satpoint,address:r.address,exotics:exotics(n)});return}
+    if(n<=SNAP.height){var c=card("Block "+fmt(n));var f=firstSat(n);c.appendChild(el("p",null,"First sat of block "+fmt(n)+": "+fmt(f)+" — "+rarityOfBlock(n)+". Tap a classified row above to inspect it, or search the sat number directly."));return}
+    if(n<SNAP.overview.totalIssuedSat){var lo=0,hi=SNAP.height;while(lo<hi){var mid=Math.floor((lo+hi+1)/2);if(firstSat(mid)<=n)lo=mid;else hi=mid-1}
+      detail({ordinal:n,rarity:"COMMON",issuedHeight:lo,status:APIBASE?"via API":"origin computed locally",satpoint:null,address:null,exotics:exotics(n)});
+      var note=el("p","sub","This is a COMMON sat: its origin block and attributes are exact. Its current UTXO location is served by the live Rare Sats API (snapshot mode tracks every classified sat).");$("rs-detail").appendChild(note);return}
+    card("Not found").appendChild(el("p",null,"No sat "+fmt(n)+" exists yet — "+fmt(SNAP.overview.totalIssuedSat)+" sats issued so far."));return;
+  }
+  if(/^[0-9a-f]{64}$/i.test(q)){
+    var hits=SNAP.classified.filter(function(r){return r.satpoint&&r.satpoint.txid===q.toLowerCase()});
+    var c2=card("Transaction "+q.slice(0,18)+"…");
+    if(hits.length){c2.appendChild(el("p",null,hits.length+" classified sat(s) currently sit in this transaction's outputs:"));hits.forEach(function(r){c2.appendChild(satRow(r))})}
+    else c2.appendChild(el("p",null,"No classified sats in this transaction's live outputs in the snapshot. Full per-UTXO range inspection is served by the live API (/utxo/:txid/:vout/sats). The chain record itself is on the gateway explorer."));
+    return;
+  }
+  walletScan(q,host);
+}
+function walletScan(addr,host){
+  host=host||$("rs-wallet-result");host.textContent="";
+  var hits=SNAP.classified.filter(function(r){return r.address===addr});
+  var c=el("div","card");c.appendChild(el("h4",null,"Wallet scan — "+addr));
+  if(hits.length){c.appendChild(el("p",null,hits.length+" classified sat(s) found in this wallet's UTXOs. These UTXOs are PROTECTED: never let ordinary coin selection spend them as plain KAT or fees."));hits.forEach(function(r){c.appendChild(satRow(r))})}
+  else c.appendChild(el("p",null,"No classified sats in this address's UTXOs in the snapshot. The full scan (including mathematical exotics inside ordinary ranges) runs on the live API at /wallet/:address/rare-sats."));
+  host.appendChild(c);
+}
+$("rs-form").addEventListener("submit",function(ev){ev.preventDefault();doSearch($("rs-q").value)});
+$("rs-wallet-form").addEventListener("submit",function(ev){ev.preventDefault();walletScan($("rs-wallet-q").value.trim())});
+$("rs-more").addEventListener("click",function(){shown+=PAGE;renderRows()});
+$("mythic-open").addEventListener("click",function(){var r=BYORD.get(0);if(r)detail({ordinal:0,rarity:"MYTHIC",issuedHeight:0,status:r.status,satpoint:r.satpoint,address:r.address,exotics:exotics(0)})});
+Promise.all([
+  fetch("rare-sats-snapshot.json").then(function(r){if(!r.ok)throw new Error("snapshot");return r.json()}),
+  fetch("rare-sats-history.json").then(function(r){return r.ok?r.json():[]}).catch(function(){return[]})
+]).then(function(res){
+  SNAP=res[0];HIST=res[1]||[];
+  SNAP.classified.forEach(function(r){BYORD.set(r.ordinal,r)});
+  renderStats();renderTiers();renderChips();renderRows();renderExotics();renderHistory();
+  var h=new URLSearchParams(location.search).get("sat");if(h&&/^\d+$/.test(h))doSearch(h);
+}).catch(function(){
+  $("rs-status").textContent="Snapshot failed to load — the page cannot show verified numbers without it, so it shows none. (rare-sats-snapshot.json missing beside this page.)";
+});
+})();
+</script>
+</body>
+</html>
