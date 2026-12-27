@@ -260,14 +260,16 @@ passed++;
   test('declutter: sub-tabs show one filtered view at a time', () => {
     M2.render(listings);
     const tabs = all(box, 'btn kmkt-tab');
-    assert.equal(tabs.length, 3);
+    assert.equal(tabs.length, 5);
     assert.deepEqual(tabs.map((t) => t.textContent),
-      ['All (31)', 'Inscriptions (30)', 'Runes (1)']);
-    tabs[2].listeners.click(); // Runes
+      ['All (31)', 'Inscriptions (30)', 'Plots (0)', 'Citizens (0)', 'Runes (1)']);
+    tabs[4].listeners.click(); // Runes
     assert.equal(all(box, 'kmkt-card').length, 1);
     assert.match(box.textContent, /Showing 1 of 1 listing\(s\) in Runes/);
     tabs[1].listeners.click(); // Inscriptions, back to page 1
     assert.equal(all(box, 'kmkt-card').length, 24);
+    tabs[2].listeners.click(); // Plots — none classified in this fixture
+    assert.match(box.textContent, /No active KATLAS plot listings right now/);
   });
   test('showRune: Trade lands on the one-rune filtered view + clear chip', () => {
     const mixed = [

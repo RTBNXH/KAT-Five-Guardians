@@ -127,6 +127,143 @@ if(l.assetType==="rune"&&l.runeAmount)return{kind:"rune",id:l.assetId,
 runeId:l.assetId,runeAmount:String(l.runeAmount),
 txid:l.outpoint.txid,vout:l.outpoint.vout,amountSat:l.assetValueSat};
 throw new Error("Listing asset type/amount UNKNOWN — buy refused, nothing signed.");}
+/* ---- KATLAS plots & citizens (2026-12-26 trading) ----
+ * Plots and citizens ARE inscriptions (claim / character
+ * envelopes), so they list, buy and delist through the exact
+ * inscription flow in this file — no new market mechanics, the
+ * same 1.5% buyer fee, the same settlement. The Plots /
+ * Citizens categories are a client-side classification of
+ * inscription listings: fetch the content from the gateway and
+ * parse the envelope with the strict mirror below (same rules
+ * as src/katlas.js parseKatlasInscription claim/character
+ * branches and the src/katlas-characters.js trait tables; the
+ * mirrored option lists are asserted equal to the canonical
+ * tables by tests/katlas-trading.mjs). Content that does not
+ * parse as a KATLAS envelope stays an ordinary inscription
+ * listing — never guessed into a category. Prices are KAT
+ * only; no USD figure appears anywhere in market UI. */
+var KATLAS_GRID=10000,KATLAS_CAP=100000000,KATLAS_GLO=4950;
+var KMKT_TRAIT_OPTIONS={
+body:["male","female","male-tall","female-tall","male-broad","female-broad"],
+skin:["porcelain","fair","sand","honey","tan","bronze","amber","umber","deep","espresso"],
+hair:["bald","buzz","fade","spikes","mohawk","waves","bun","ponytail","braids","dreads","long","afro"],
+hairColor:["black","brown","blonde","red","orange","gold","pink","purple","blue","green","silver","white"],
+face:["determined","chill","fierce","happy","cool","royal","sly","sweet","stoic","star"],
+outfit:["hoodie","denim","leather","armor","robe","tee","suit","crimson","goldset","neon","forest","royal","sunset","shadow","genesis-hoodie","rune-jacket","circuit-bomber","forge-crew","camo-set","varsity","band-tee","denim-vest","eclipse-coat","shadow-robe","tech-racer","tech-racer-blue","neon-circuit","neon-circuit-gold","shadow-ops-pro","gold-hood-set","cavalier","guardian-armor"],
+accessory:["none","chain","headphones","crown","cap","shades","mic","sword","shield","halo","earrings","bandana","gold-medallion","vinyl-charm","glow-wristband","side-bag","black-halo","scroll-case"],
+aura:["none","gold-glow","neon-red","neon-blue","neon-green","neon-pink","purple-haze","frost","shadow","white-halo"],
+headwear:["auto","none","kat-cap-gold","genesis-hood","sentinel-visor","waveform-beanie","snapback","beanie-grey","bucket-camo","fitted-royal","leather-band","bandana-rock","hood-shadow","eclipse-cowl","void-mask","tech-visor","racer-beanie","racer-headset","neon-visor","ops-mask","gold-hood","cavalier-hat","guardian-helm"],
+footwear:["auto","barefoot","gold-runners","circuit-kicks","genesis-boots","hightops","retro-runners","work-boots","leather-boots","studded-boots","chelsea-boots","shadow-wraps","eclipse-boots","silent-slippers","racer-hightops","neon-runners","ops-boots","buckle-boots","guardian-boots"]};
+var KMKT_TRAIT_REQUIRED=["body","skin","hair","hairColor","face","outfit","accessory","aura"];
+var KMKT_TRAIT_OPTIONAL=["headwear","footwear"];
+/* Mirror of validateCharacterTraits: strict keys, option ids
+ * only, optional layers may be absent and "auto" normalises
+ * away. Returns the canonical spec or null. */
+function kmktValidTraits(t){
+if(!t||typeof t!=="object"||Array.isArray(t))return null;
+var keys=Object.keys(t);
+for(var i=0;i<keys.length;i++){
+if(KMKT_TRAIT_REQUIRED.indexOf(keys[i])<0&&KMKT_TRAIT_OPTIONAL.indexOf(keys[i])<0)return null;}
+var spec={};
+var order=KMKT_TRAIT_REQUIRED.concat(KMKT_TRAIT_OPTIONAL);
+for(var j=0;j<order.length;j++){var k=order[j],v=t[k];
+if(v===undefined){if(KMKT_TRAIT_OPTIONAL.indexOf(k)>=0)continue;return null;}
+if(typeof v!=="string"||KMKT_TRAIT_OPTIONS[k].indexOf(v)<0)return null;
+if(KMKT_TRAIT_OPTIONAL.indexOf(k)>=0&&v==="auto")continue;
+spec[k]=v;}
+return spec;}
+/* Mirror of validateCharacterName: trims to 1..24 chars, no
+ * control characters; null when malformed. */
+function kmktValidName(n){
+if(typeof n!=="string")return null;
+var t=n.trim();
+if(t.length<1||t.length>24)return null;
+if(/[\u0000-\u001f\u007f]/.test(t))return null;
+return t;}
+/* Strict envelope classifier (mirror of the claim/character
+ * branches of parseKatlasInscription). Returns
+ * {kind:"plot",plot:n} | {kind:"citizen",traits,name} | null. */
+function classifyKatlasContent(contentType,text){
+var base=String(contentType||"").split(";")[0].trim().toLowerCase();
+if(base!=="application/json"&&base!=="text/plain")return null;
+if(typeof text!=="string"||!text.length||text.length>65000)return null;
+var j;try{j=JSON.parse(text);}catch(e){return null;}
+if(!j||typeof j!=="object"||Array.isArray(j))return null;
+if(j.p!=="katlas")return null;
+var keys=Object.keys(j);
+if(j.op==="claim"){
+for(var i=0;i<keys.length;i++)if(["p","op","plot"].indexOf(keys[i])<0)return null;
+if(!Number.isInteger(j.plot)||j.plot<0||j.plot>=KATLAS_CAP)return null;
+return{kind:"plot",plot:j.plot};}
+if(j.op==="character"){
+for(var i2=0;i2<keys.length;i2++)if(["p","op","traits","name"].indexOf(keys[i2])<0)return null;
+var traits=kmktValidTraits(j.traits);
+if(traits===null)return null;
+var name=null;
+if(j.name!==undefined){
+if(typeof j.name!=="string")return null;
+if(j.name.trim().length>0){name=kmktValidName(j.name);if(name===null)return null;}}
+return{kind:"citizen",traits:traits,name:name};}
+return null;}
+function katlasCoords(n){return{x:n%KATLAS_GRID,y:Math.floor(n/KATLAS_GRID)};}
+function katlasDistrictName(x,y){
+var dx=Math.floor((x-KATLAS_GLO)/100),dy=Math.floor((y-KATLAS_GLO)/100);
+return(dx===0&&dy===0)?"Genesis District":"District "+dx+", "+dy;}
+/* Classification state per inscription id:
+ * {state:"loading"|"done",kind:null|"plot"|"citizen",...}. */
+var mkKinds={};
+function listingKind(l,kinds){
+if(!l)return "inscription";
+if(l.assetType==="rune")return "rune";
+var k=kinds?kinds[l.assetId]:null;
+return k&&k.state==="done"&&k.kind?k.kind:"inscription";}
+function marketCounts(listings,kinds){
+var c={all:(listings||[]).length,inscription:0,plot:0,citizen:0,rune:0};
+(listings||[]).forEach(function(l){c[listingKind(l,kinds)]++;});
+return c;}
+function applyMarketFilter(listings,filter,runeId,kinds){
+return(listings||[]).filter(function(l){
+if(runeId)return l.assetType==="rune"&&String(l.assetId)===String(runeId);
+if(!filter||filter==="all")return true;
+return listingKind(l,kinds)===filter;});}
+function classifyListing(l){
+if(!l||l.assetType!=="inscription")return Promise.resolve(null);
+var id=l.assetId,cur=mkKinds[id];
+if(cur)return cur.promise||Promise.resolve(cur);
+var g=gateway();
+var entry={state:"loading",kind:null,plot:null,traits:null,name:null};
+mkKinds[id]=entry;
+if(!g){entry.state="done";return Promise.resolve(entry);}
+entry.promise=getJson("/inscription/"+encodeURIComponent(id)).then(function(d){
+var i=(d&&d.inscription)||d||{};
+var ct=String(i.contentType||"").split(";")[0].trim().toLowerCase();
+if((ct!=="application/json"&&ct!=="text/plain")
+||!(typeof i.size==="number"&&i.size<=65000))return null;
+return fetch(g+"/content/"+encodeURIComponent(id),
+{signal:AbortSignal.timeout(12000),credentials:"omit",cache:"no-store",
+referrerPolicy:"no-referrer"}).then(function(r){
+if(!r.ok)throw new Error("content HTTP "+r.status);
+var rct=r.headers.get("content-type")||i.contentType||"";
+return r.text().then(function(t){return{ct:rct,text:t};});});})
+.then(function(res){
+if(res){var k=classifyKatlasContent(res.ct,res.text);
+if(k){entry.kind=k.kind;
+if(k.kind==="plot")entry.plot=k.plot;
+if(k.kind==="citizen"){entry.traits=k.traits;entry.name=k.name;}}}
+entry.state="done";
+if(mkListings.length)render(mkListings);
+return entry;})
+.catch(function(){entry.state="done";entry.kind=null;return entry;});
+return entry.promise;}
+function classifyAll(listings){
+(listings||[]).forEach(function(l){
+if(l.assetType==="inscription")classifyListing(l);});}
+function classifyAssetId(type,id){
+if(type!=="inscription")return Promise.resolve(null);
+return classifyListing({assetType:"inscription",assetId:id})
+.then(function(e){return e?e.kind:null;});}
+var PLOT_SALE_WARNING="Buildings do NOT travel with the plot. You are selling the plot's claim inscription — the buyer gets the plot itself, and that is all. Your build inscriptions stay in your wallet: a build only shows on a plot while its creator owns the plot, so the buyer starts with bare land and can publish their own builds. If you own the plot again later, your builds show on it again.";
+var CITIZEN_SALE_WARNING="Citizens are avatars. If this citizen is the one standing on your plots as your city avatar, selling it makes it the buyer's avatar when the sale settles — and your next citizen (if you have one) becomes your avatar instead. The avatar follows whoever holds the character inscription.";
 function buildListParams(asset,seller,priceSat,listingExpiresAt){
 var f=feeSat(priceSat);
 return{action:"list",asset:asset,seller:seller,priceSat:priceSat,
@@ -242,7 +379,81 @@ function absGw(u,g){if(typeof u!=="string"||!u)return null;
  if(u.charAt(0)==="/")return g+u;
  try{var x=new URL(u);return x.origin===new URL(g).origin?u:null;}
  catch(e){return null;}}
-function fillArt(art,title,l){
+/* KATLAS card art: plot thumbnail + citizen portrait, drawn
+ * with the portal's own KATLAS renderers when the KATLAS tab
+ * module is present (window.__katKatlas), with a deterministic
+ * local fallback in the same gold/amber tones — never a
+ * letter, never invented art. */
+function drawPlotThumb(cv,l,info){
+ var n=info.plot,c=katlasCoords(n);
+ var KK=window.__katKatlas;
+ if(KK&&typeof KK.drawThumb==="function"){
+  try{KK.drawThumb(cv,{plot:n,x:c.x,y:c.y,status:"claimed",
+   claimInscriptionId:l.assetId});return;}catch(e){}}
+ var ctx=cv.getContext&&cv.getContext("2d");if(!ctx)return;
+ ctx.fillStyle="#0a0a0c";ctx.fillRect(0,0,cv.width,cv.height);
+ var tones=["#f4c542","#ffb020","#ff7a00","#c46a1b","#6e4514"];
+ var seed=2166136261;var s=String(c.x+","+c.y+":"+(l.assetId||""));
+ for(var i=0;i<s.length;i++){seed^=s.charCodeAt(i);seed=(seed*16777619)>>>0;}
+ function rnd(){seed^=seed<<13;seed^=seed>>>17;seed^=seed<<5;seed>>>=0;
+  return seed/4294967296;}
+ var cols=18,rows=13,cw=cv.width/cols,ch=cv.height/rows;
+ for(var gy=0;gy<rows;gy++)for(var gx=0;gx<cols;gx++){
+  if(rnd()>0.5)continue;
+  ctx.fillStyle=tones[Math.floor(rnd()*tones.length)];
+  ctx.fillRect(gx*cw+0.5,gy*ch+0.5,Math.max(1,cw-1),Math.max(1,ch-1));}}
+function drawCitizenPortrait(cv,info){
+ var KK=window.__katKatlas;
+ if(KK&&KK.characters&&typeof KK.characters.drawPortrait==="function"
+  &&info.traits){
+  try{KK.characters.drawPortrait(cv,info.traits);return;}catch(e){}}
+ var ctx=cv.getContext&&cv.getContext("2d");if(!ctx)return;
+ ctx.fillStyle="#141821";ctx.fillRect(0,0,cv.width,cv.height);
+ ctx.fillStyle="#f4c542";ctx.font="bold 52px sans-serif";
+ ctx.textAlign="center";
+ var nm=info.name||"KATLAS Citizen";
+ ctx.fillText(nm.slice(0,1).toUpperCase()||"K",cv.width/2,cv.height/2+18);}
+function prettyTrait(v){return String(v||"").replace(/-/g," ")
+ .replace(/\b\w/g,function(ch){return ch.toUpperCase();});}
+function citizenSummary(info){
+ var KK=window.__katKatlas;
+ if(KK&&KK.characters&&typeof KK.characters.summary==="function"
+  &&info.traits){
+  try{return KK.characters.summary(info.traits);}catch(e){}}
+ var t=info.traits||{};
+ return[t.body,t.skin,t.hair,t.face,t.outfit].filter(Boolean)
+  .map(prettyTrait).join(" · ");}
+function fillKatlasArt(art,title,l,kind,info,sub){
+ if(kind==="plot"){
+  if(!info||typeof info.plot!=="number"){
+   art.textContent="Plot UNKNOWN — claim envelope unreadable. Nothing invented.";return;}
+  var c=katlasCoords(info.plot);
+  title.textContent="Plot "+c.x.toLocaleString()+", "+c.y.toLocaleString();
+  if(sub)sub.textContent="KATLAS Plot #"+info.plot.toLocaleString()
+   +" · "+katlasDistrictName(c.x,c.y)
+   +" · Claim inscription "+(l.inscriptionNumber!=null
+     ?"#"+l.inscriptionNumber:String(l.assetId).slice(0,12)+"…");
+  var cv=document.createElement("canvas");cv.width=144;cv.height=108;
+  cv.setAttribute("aria-label","Plot pattern for "+c.x+", "+c.y);
+  art.textContent="";art.appendChild(cv);
+  drawPlotThumb(cv,l,info);return;}
+ if(kind==="citizen"){
+  if(!info||!info.traits){
+   art.textContent="Citizen UNKNOWN — character envelope unreadable. Nothing invented.";return;}
+  title.textContent=info.name||"KATLAS Citizen";
+  if(sub)sub.textContent="Character "
+   +(l.inscriptionNumber!=null?"#"+l.inscriptionNumber
+     :String(l.assetId).slice(0,12)+"…")
+   +" · "+citizenSummary(info);
+  var cv2=document.createElement("canvas");cv2.width=144;cv2.height=180;
+  cv2.setAttribute("aria-label","Voxel character portrait");
+  art.textContent="";art.appendChild(cv2);
+  drawCitizenPortrait(cv2,info);return;}
+ art.textContent="Preview UNKNOWN — asset type/id not recognized. Nothing invented.";}
+function fillArt(art,title,l,sub){
+ var kind=listingKind(l,mkKinds);
+ if(kind==="plot"||kind==="citizen"){
+  fillKatlasArt(art,title,l,kind,mkKinds[l.assetId],sub);return;}
  var g=gateway();if(!g){art.textContent="Preview UNKNOWN — no gateway configured.";return;}
  var joinedPv=absGw(l.previewUrl,g),joinedCt=l.contentType||null,
   joinedCu=absGw(l.contentUrl,g);
@@ -290,6 +501,8 @@ function card(l){var g=gateway();
  t.textContent=String(l.assetType||"asset")+" · "+String(l.assetId||"UNKNOWN asset")
   +(l.assetType==="rune"&&l.runeAmount?" · amount "+l.runeAmount+" (raw units)":"");
  c.appendChild(t);
+ var ksub=document.createElement("div");ksub.className="kmkt-meta";
+ c.appendChild(ksub);
  var lines=document.createElement("div");lines.className="kmkt-lines";
  if(!Number.isSafeInteger(l.priceSat)){lines.textContent="Price: UNKNOWN — gateway listing carried no priceSat.";}
  else{var b=breakdown(l.priceSat);
@@ -319,7 +532,7 @@ function card(l){var g=gateway();
  cancel.addEventListener("click",function(){cancelListing(l);});row.appendChild(cancel);
  c.appendChild(row);
  var ex=document.createElement("p");ex.className="kmkt-explain";ex.textContent=EXPLAIN;c.appendChild(ex);
- fillArt(art,t,l);
+ fillArt(art,t,l,ksub);
  /* Rune logo Preview/Content buttons appear once logo known. */
  if(g&&l.assetType==="rune"&&/^\d{1,10}:\d{1,6}$/.test(l.assetId||"")){
   getJson("/rune/"+encodeURIComponent(l.assetId)).then(function(d){
@@ -336,12 +549,10 @@ function render(listings){var box=el("kmkt-list");if(!box)return;
  if(!mkListings.length){var e=document.createElement("p");e.className="kmkt-empty";
   e.textContent="No active listings on KAT testnet right now. Empty means empty — no placeholder listings, floors, or volumes are invented.";
   box.appendChild(e);return;}
- var counts={all:mkListings.length,
-  inscription:mkListings.filter(function(l){return l.assetType==="inscription";}).length,
-  rune:mkListings.filter(function(l){return l.assetType==="rune";}).length};
+ var counts=marketCounts(mkListings,mkKinds);
  var chips=document.createElement("div");chips.className="kmkt-chips";
  chips.setAttribute("role","tablist");chips.setAttribute("aria-label","Marketplace filters");
- [["all","All"],["inscription","Inscriptions"],["rune","Runes"]].forEach(function(pair){
+ [["all","All"],["inscription","Inscriptions"],["plot","Plots"],["citizen","Citizens"],["rune","Runes"]].forEach(function(pair){
   var b=document.createElement("button");b.type="button";b.className="btn kmkt-tab";
   b.textContent=pair[1]+" ("+counts[pair[0]]+")";
   b.setAttribute("role","tab");
@@ -356,31 +567,37 @@ function render(listings){var box=el("kmkt-list");if(!box)return;
   cb.addEventListener("click",function(){mkRuneId=null;mkShown=PAGE_SIZE;render(mkListings);});
   chips.appendChild(cb);}
  box.appendChild(chips);
- var filtered=mkListings.filter(function(l){
-  if(mkRuneId)return l.assetType==="rune"&&String(l.assetId)===String(mkRuneId);
-  return mkFilter==="all"||l.assetType===mkFilter;});
+ var filtered=applyMarketFilter(mkListings,mkFilter,mkRuneId,mkKinds);
  if(!filtered.length){var e2=document.createElement("p");e2.className="kmkt-empty";
+  var FILTER_NOUN={inscription:"inscription",plot:"KATLAS plot",citizen:"KATLAS citizen",rune:"rune"};
   e2.textContent=mkRuneId?
    "No active listings for rune "+mkRuneId+" right now. Clear the rune filter above to see every listing — nothing invented.":
-   "No active "+(mkFilter==="rune"?"rune":"inscription")+" listings right now. Switch filter or refresh — nothing invented.";
+   "No active "+(FILTER_NOUN[mkFilter]||"inscription")+" listings right now. Switch filter or refresh — nothing invented.";
   box.appendChild(e2);return;}
  var shown=filtered.slice(0,mkShown);
  var count=document.createElement("p");count.className="kmkt-count";count.setAttribute("aria-live","polite");
+ var FILTER_LABEL={inscription:"Inscriptions",plot:"Plots",citizen:"Citizens",rune:"Runes"};
  count.textContent="Showing "+shown.length+" of "+filtered.length+" listing(s)"
-  +(mkRuneId?" for rune "+mkRuneId:mkFilter==="all"?"":" in "+(mkFilter==="rune"?"Runes":"Inscriptions"))+" · page size "+PAGE_SIZE+".";
+  +(mkRuneId?" for rune "+mkRuneId:mkFilter==="all"?"":" in "+(FILTER_LABEL[mkFilter]||"Inscriptions"))+" · page size "+PAGE_SIZE+".";
  box.appendChild(count);
  /* Collection grouping: rune listings grouped by rune (name
-    resolved on the card + header once fetched), inscriptions
-    under one collection header. */
+    resolved on the card + header once fetched), KATLAS plot
+    and citizen listings under their own collection headers,
+    other inscriptions under one collection header. */
  var groups=[],byKey={};
- shown.forEach(function(l){var key=l.assetType==="rune"?"rune:"+l.assetId:"inscriptions";
-  if(!byKey[key]){byKey[key]={key:key,type:l.assetType,id:l.assetId,items:[]};groups.push(byKey[key]);}
+ shown.forEach(function(l){var kind=listingKind(l,mkKinds);
+  var key=kind==="rune"?"rune:"+l.assetId:kind==="plot"?"plots"
+   :kind==="citizen"?"citizens":"inscriptions";
+  if(!byKey[key]){byKey[key]={key:key,type:l.assetType,kind:kind,id:l.assetId,items:[]};groups.push(byKey[key]);}
   byKey[key].items.push(l);});
  groups.forEach(function(gr){
   var h=document.createElement("h4");h.className="kmkt-group";
   var floor=Math.min.apply(null,gr.items.map(function(l){
    return Number.isSafeInteger(l.priceSat)?l.priceSat:Infinity;}));
-  h.textContent=(gr.type==="rune"?"Rune collection · "+gr.id:"Inscriptions collection")
+  h.textContent=(gr.kind==="rune"?"Rune collection · "+gr.id
+   :gr.kind==="plot"?"KATLAS Plots collection"
+   :gr.kind==="citizen"?"KATLAS Citizens collection"
+   :"Inscriptions collection")
    +" · "+gr.items.length+" listing(s)"
    +(isFinite(floor)?" · floor "+kat(floor):" · floor UNKNOWN");
   box.appendChild(h);
@@ -408,7 +625,7 @@ if(r.status!==200||!r.data||r.data.ok===false){status("UNKNOWN — gateway /mark
 (r.data&&r.data.error?" ("+r.data.error+")":"")+". Listings UNKNOWN, nothing invented.");render([]);return;}
 var listings=Array.isArray(r.data)?r.data:(r.data.listings||[]);
 status("Live from gateway /markets/listings — "+listings.length+" active listing(s). KAT testnet only; testnet coins have no value.");
-render(listings);}).catch(function(e){status("UNKNOWN — could not reach gateway /markets/listings ("+(e.message||e)+"). Listings UNKNOWN, nothing invented.");render([]);});}
+render(listings);classifyAll(listings);}).catch(function(e){status("UNKNOWN — could not reach gateway /markets/listings ("+(e.message||e)+"). Listings UNKNOWN, nothing invented.");render([]);});}
 function buyListing(l){
 var p=marketSigner();if(!p){out(NO_WALLET);return;}
 if(!Number.isSafeInteger(l.priceSat)){out("Buy refused: listing price UNKNOWN. Nothing signed.");return;}
@@ -469,13 +686,18 @@ var expiresAtSec=Math.floor(Date.now()/1000)+Math.round(days*86400);
 account().then(function(addr){
 return addressView(addr).then(function(view){
 var asset=resolveAsset(type,id,addr,view);
+return classifyAssetId(type,id).then(function(kind){
+if(kind==="plot")out("KATLAS PLOT — read before you sign: "+PLOT_SALE_WARNING
++" Listing breakdown — price "+kat(b.priceSat)+"; buyer pays +1.5% fee "+kat(b.feeSat)+". Wallet approval is next; nothing is listed until you approve.");
+else if(kind==="citizen")out("KATLAS CITIZEN — read before you sign: "+CITIZEN_SALE_WARNING
++" Listing breakdown — price "+kat(b.priceSat)+"; buyer pays +1.5% fee "+kat(b.feeSat)+". Wallet approval is next; nothing is listed until you approve.");
 return p.signMarketPsbt(buildListParams(asset,addr,priceSat,expiresAtSec*1000))
 .then(function(s){if(!s||!s.signedPsbtBase64||!s.sellerSigHex)
 throw new Error("Wallet returned no signed listing PSBT/sellerSigHex; nothing listed.");
 return req("POST","/markets/list",{sellerAddress:addr,assetType:type,assetId:id,
 runeAmount:type==="rune"?asset.runeAmount:undefined,
 priceSat:priceSat,expiresAt:expiresAtSec,
-psbtBase64:s.signedPsbtBase64,sellerSigHex:s.sellerSigHex});});});})
+psbtBase64:s.signedPsbtBase64,sellerSigHex:s.sellerSigHex});});});});})
 .then(function(r){if((r.status!==200&&r.status!==201)||!r.data||r.data.ok===false)
 throw new Error("Listing refused by gateway: HTTP "+r.status+" "+((r.data&&r.data.error)||"UNKNOWN")+". Nothing listed.");
 out("Listed on KAT testnet. Listing id: "+String((r.data.listing&&r.data.listing.id)||"UNKNOWN")
@@ -504,6 +726,12 @@ marketSigner:marketSigner,account:account,buildListParams:buildListParams,
 buildBuyParams:buildBuyParams,buildCancelParams:buildCancelParams,
 revealListing:revealListing,BEARER_WARNING:BEARER_WARNING,
 resolveAsset:resolveAsset,runestoneHex:runestoneHex,marketVsize:marketVsize,
-FEE_RECIPIENT:FEE_RECIPIENT};
+FEE_RECIPIENT:FEE_RECIPIENT,
+classifyKatlasContent:classifyKatlasContent,classifyListing:classifyListing,
+classifyAssetId:classifyAssetId,listingKind:listingKind,
+marketCounts:marketCounts,applyMarketFilter:applyMarketFilter,
+katlasCoords:katlasCoords,katlasDistrictName:katlasDistrictName,
+TRAIT_OPTIONS:KMKT_TRAIT_OPTIONS,kinds:function(){return mkKinds;},
+PLOT_SALE_WARNING:PLOT_SALE_WARNING,CITIZEN_SALE_WARNING:CITIZEN_SALE_WARNING};
 if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",init);else init();
 })();
