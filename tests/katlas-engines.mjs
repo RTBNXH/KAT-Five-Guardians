@@ -12,7 +12,8 @@ import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 import assert from 'node:assert/strict';
 import {
-  KATLAS_ENGINES, validateEngineSpec, engineSpecKey,
+  KATLAS_ENGINES, validateEngineSpec, validateEngineSpecVerbose,
+  engineSpecKey,
   engineCharacterEnvelope, engineCombinations,
 } from '../src/katlas-engines.js';
 import {
@@ -70,6 +71,46 @@ ok(!validateEngineSpec('gpk-blox', { ...gpkSpec, face: 'nope' }),
 ok(!validateEngineSpec('nope-engine', dirtySpec), 'unknown engine rejected');
 ok(engineSpecKey('dirty-blocks', dirtySpec)
   !== engineSpecKey('clowns', clownSpec), 'identity includes the engine');
+
+/* ---------- verbose validator (2026-12-26 loud failures) ----
+ * The portal names the failing field for every rejected
+ * studio spec; the canonical verbose validator and the plain
+ * one must agree on every input, and the named field must be
+ * the one that is actually wrong. */
+{
+  const vOk = validateEngineSpecVerbose('dirty-blocks', dirtySpec);
+  ok(vOk.ok && vOk.spec.seed === dirtySpec.seed,
+    'verbose: valid dirty spec passes with canonical spec');
+  const cases = [
+    ['dirty-blocks', { ...dirtySpec, seed: 4294967296 }, 'seed'],
+    ['dirty-blocks', { ...dirtySpec, skin: 10 }, 'skin'],
+    ['dirty-blocks', { ...dirtySpec, extra: 1 }, 'extra'],
+    ['dirty-blocks', { seed: 5 }, 'skin'],
+    ['clowns', { ...clownSpec, flies: true }, 'flies'],
+    ['clowns', { ...clownSpec, seed: 10000000 }, 'seed'],
+    ['gpk-blox', { ...gpkSpec, skin: '#000000' }, 'skin'],
+    ['gpk-blox', { ...gpkSpec, face: 'nope' }, 'face'],
+    ['gpk-blox', { ...gpkSpec, flies: 'yes' }, 'flies'],
+    ['nope-engine', dirtySpec, 'engine'],
+    ['clowns', null, 'spec'],
+    ['clowns', [1, 2], 'spec'],
+  ];
+  for (const [eng, spec, field] of cases) {
+    const v = validateEngineSpecVerbose(eng, spec);
+    ok(!v.ok && v.field === field && typeof v.reason === 'string'
+      && v.reason.length > 0,
+      'verbose names field "' + field + '" for ' + eng);
+    ok(validateEngineSpec(eng, spec) === null,
+      'plain validator agrees (null) for ' + eng + '/' + field);
+  }
+  for (const [eng, spec] of [['dirty-blocks', dirtySpec],
+      ['clowns', clownSpec], ['gpk-blox', gpkSpec]]) {
+    const v = validateEngineSpecVerbose(eng, spec);
+    ok(v.ok && JSON.stringify(v.spec)
+      === JSON.stringify(validateEngineSpec(eng, spec)),
+      'verbose/plain canonical specs identical for ' + eng);
+  }
+}
 
 /* ---------- envelope + parser ---------- */
 const env = engineCharacterEnvelope('clowns', clownSpec, 'Blaze Runner');
@@ -243,6 +284,19 @@ for (const [id, spec] of [['dirty-blocks', dirtySpec],
 ok(M.characters.validateEngineSpec('clowns',
   { ...clownSpec, flies: true }) === null,
   'built-page mirror rejects clowns+flies too');
+/* verbose mirror agreement: same field + same reason text */
+for (const [eng, spec] of [
+    ['dirty-blocks', { ...dirtySpec, skin: 10 }],
+    ['dirty-blocks', { ...dirtySpec, seed: 4294967296 }],
+    ['clowns', { ...clownSpec, flies: true }],
+    ['gpk-blox', { ...gpkSpec, skin: '#000000' }],
+    ['gpk-blox', { ...gpkSpec, face: 'nope' }],
+    ['dirty-blocks', dirtySpec]]) {
+  const mv = M.characters.validateEngineSpecVerbose(eng, spec);
+  const cv = validateEngineSpecVerbose(eng, spec);
+  ok(JSON.stringify(mv) === JSON.stringify(cv),
+    'verbose mirror agrees for ' + eng + ' (' + (cv.field || 'ok') + ')');
+}
 
 /* ---------- #619 voxel regression ---------- */
 const spec619 = validateCharacterTraits({

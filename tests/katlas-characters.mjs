@@ -422,6 +422,30 @@ assert.equal(K.deepLink(), true, 'character deep link parses');
 assert.equal(K.view.current(), 'citizens', 'character deep link lands on Citizens');
 console.log('ok citizens tab: sub-nav switches views; deep link lands on Citizens');
 
+/* ---------- Citizens lists: generator claims ONLY
+ * (DeWayn's ruling 2026-12-26 19:52) ----------
+ * The 12 game-wave characters are NOT generator claims and
+ * must not appear in All Citizens / My Citizens or in
+ * Browse → Characters. The data export stays (games use it);
+ * only the Citizens display scope changed. */
+K.view.show('citizens');
+{
+  const grid = documentStub.getElementById('ka-citizens');
+  const texts = grid.children.map((c) => c.textContent || '');
+  assert.equal(grid.children.length, 2,
+    'All Citizens shows exactly the claimed + pending generator citizens');
+  for (const g of CH.GAME_WAVE) {
+    assert.ok(!texts.some((t) => t.includes(g.name)),
+      'game-wave character absent from All Citizens: ' + g.name);
+  }
+  const count = documentStub.getElementById('ka-citizens-count').textContent;
+  assert.ok(!count.includes('game-wave'), 'count line drops the game-wave set');
+  const src = readFileSync(new URL('../src/katlas-ui.js', import.meta.url), 'utf8');
+  assert.ok(!src.includes('gwCharCard'), 'initials-tile card renderer removed');
+  assert.ok(!src.includes('12 game-wave set'), 'game-wave count string removed');
+}
+console.log('ok citizens lists: generator claims only, game-wave set absent');
+
 /* ---------- LOUD claim flow (2026-12-26 18:02 regression) ----------
  * Every blocked / cancelled claim path must write a named reason
  * into #ka-char-out — the feedback element INSIDE the Citizens

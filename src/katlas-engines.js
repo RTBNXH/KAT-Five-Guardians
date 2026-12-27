@@ -119,38 +119,82 @@ export function engineCombinations(engineId) {
   return e.fields.reduce((p, [, f]) => p * (f.kind === 'bool' ? 1 : f.size), 1);
 }
 
-/* Validate + canonicalise a native engine spec. Returns the
- * canonical spec (keys in field order, hexes upper-cased) or
- * null. Every field is required; no extra keys. */
-export function validateEngineSpec(engineId, spec) {
+/* Validate + canonicalise a native engine spec, naming the
+ * FIRST failing field (2026-12-26, DeWayn's loud-failure rule:
+ * a rejected studio spec must say WHICH field failed and why —
+ * never a silent null). Returns { ok:true, spec } with the
+ * canonical spec (keys in field order, hexes upper-cased), or
+ * { ok:false, field, reason }. Every field is required; no
+ * extra keys. validateEngineSpec below keeps the original
+ * null-on-failure contract for existing callers. */
+export function validateEngineSpecVerbose(engineId, spec) {
   const e = katlasEngine(engineId);
-  if (!e || !spec || typeof spec !== 'object' || Array.isArray(spec)) {
-    return null;
+  if (!e) return { ok: false, field: 'engine',
+    reason: 'unknown engine "' + String(engineId) + '"' };
+  if (!spec || typeof spec !== 'object' || Array.isArray(spec)) {
+    return { ok: false, field: 'spec',
+      reason: 'spec is not an object' };
   }
   const allowed = new Set(['seed', ...e.fields.map(([k]) => k)]);
-  for (const k of Object.keys(spec)) if (!allowed.has(k)) return null;
+  for (const k of Object.keys(spec)) {
+    if (!allowed.has(k)) return { ok: false, field: k,
+      reason: 'unknown field "' + k + '" for ' + e.title };
+  }
   if (!Number.isInteger(spec.seed)
-      || spec.seed < e.seedMin || spec.seed > e.seedMax) return null;
+      || spec.seed < e.seedMin || spec.seed > e.seedMax) {
+    return { ok: false, field: 'seed',
+      reason: 'seed must be an integer in '
+        + e.seedMin + '..' + e.seedMax + ', got '
+        + JSON.stringify(spec.seed) };
+  }
   const out = { seed: spec.seed };
   for (const [key, f] of e.fields) {
     const v = spec[key];
+    if (v === undefined) return { ok: false, field: key,
+      reason: 'field "' + key + '" is missing' };
     if (f.kind === 'index') {
-      if (!Number.isInteger(v) || v < 0 || v >= f.size) return null;
+      if (!Number.isInteger(v) || v < 0 || v >= f.size) {
+        return { ok: false, field: key,
+          reason: 'field "' + key + '" must be an integer in 0..'
+            + (f.size - 1) + ', got ' + JSON.stringify(v) };
+      }
       out[key] = v;
     } else if (f.kind === 'id') {
-      if (typeof v !== 'string' || !f.ids.includes(v)) return null;
+      if (typeof v !== 'string' || !f.ids.includes(v)) {
+        return { ok: false, field: key,
+          reason: 'field "' + key + '" must be one of '
+            + f.ids.join('/') + ', got ' + JSON.stringify(v) };
+      }
       out[key] = v;
     } else if (f.kind === 'hex') {
-      if (typeof v !== 'string') return null;
+      if (typeof v !== 'string') {
+        return { ok: false, field: key,
+          reason: 'field "' + key + '" must be a palette colour string, got '
+            + JSON.stringify(v) };
+      }
       const up = v.toUpperCase();
-      if (!f.hexes.includes(up)) return null;
+      if (!f.hexes.includes(up)) {
+        return { ok: false, field: key,
+          reason: 'field "' + key + '" colour ' + v
+            + ' is not in the ' + e.title + ' palette' };
+      }
       out[key] = up;
     } else if (f.kind === 'bool') {
-      if (typeof v !== 'boolean') return null;
+      if (typeof v !== 'boolean') {
+        return { ok: false, field: key,
+          reason: 'field "' + key + '" must be true or false, got '
+            + JSON.stringify(v) };
+      }
       out[key] = v;
-    } else return null;
+    } else return { ok: false, field: key,
+      reason: 'field "' + key + '" has an unknown kind' };
   }
-  return out;
+  return { ok: true, spec: out };
+}
+
+export function validateEngineSpec(engineId, spec) {
+  const r = validateEngineSpecVerbose(engineId, spec);
+  return r.ok ? r.spec : null;
 }
 
 /* Canonical identity key: engine + canonical spec serialised in
