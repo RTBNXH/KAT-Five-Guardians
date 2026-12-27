@@ -42,6 +42,16 @@
  * avatar stops at the boundary of a plot they may not enter),
  * session TTL, hard session cap. NO text chat, NO voice.
  *
+ * GUEST GHOST (DeWayn 2026-12-26 18:53): visitors WITHOUT a
+ * claimed citizen walk as a Ghost — a friendly voxel spirit,
+ * name exactly 'Guest', neutral by construction (no human
+ * body for guests). A ghost join is signed by the WALLET
+ * itself; a wallet that owns a citizen can never downgrade
+ * to a ghost (HAS_CITIZEN). Ghosts get the visitor floor:
+ * public ground + OPEN plots only, Genesis plaza spawn
+ * always, no invite grants — and owners kick ghosts by
+ * wallet address (VISITING GUEST-KICK).
+ *
  * This module is the canonical implementation. The portal
  * (src/katlas-ui.js) and the web wallet (src/web-wallet.js)
  * carry mirrors of the message formats — tests cross-check
@@ -130,12 +140,32 @@ export function visitingKickMessage({ plot, character, ts }) {
     'plot:' + plot, 'character:' + character,
     'ts:' + ts].join('\n');
 }
+/* GUEST GHOST (DeWayn 2026-12-26 18:53): a wallet with NO
+ * citizen may join as a Ghost — a friendly voxel spirit, name
+ * exactly 'Guest', neutral by construction (no human body for
+ * guests). The join is signed by the WALLET key itself (there
+ * is no character to own) and binds a session key exactly
+ * like a citizen join; a wallet that owns a citizen can never
+ * downgrade to a ghost (HAS_CITIZEN). */
+export function presenceGhostJoinMessage({ address, session,
+    ts }) {
+  return ['KATLAS PRESENCE GHOST JOIN v1', 'chain:kat-testnet',
+    'address:' + address, 'session:' + session,
+    'ts:' + ts].join('\n');
+}
+export function visitingGuestKickMessage({ plot, guest, ts }) {
+  return ['KATLAS VISITING GUEST-KICK v1', 'chain:kat-testnet',
+    'plot:' + plot, 'guest:' + guest, 'ts:' + ts].join('\n');
+}
 
 /* ---------- the relay engine ----------
  * Providers (all read live chain-derived state, fail closed):
  *   characters(id)  -> {owner, name, spec} | null
  *     (canonical character claim by inscription id; owner is
  *     the CURRENT holder of the claim inscription)
+ *   citizenOf(address) -> {id, owner, name, spec} | null
+ *     (the citizen a wallet owns, if any — gates ghost joins:
+ *     a citizen owner never downgrades to a ghost)
  *   plotOwner(plot) -> address | null (null = unclaimed)
  *   firstPlotOf(address) -> plot | null
  * State is memory-only: sessions, access statements, invite
@@ -145,6 +175,7 @@ export function visitingKickMessage({ plot, character, ts }) {
 export function createKatlasPresence(providers = {}) {
   const now = providers.now || Date.now;
   const characters = providers.characters || (() => null);
+  const citizenOf = providers.citizenOf || (() => null);
   const plotOwner = providers.plotOwner || (() => null);
   const firstPlotOf = providers.firstPlotOf || (() => null);
   const sessions = new Map();   /* token -> session */
@@ -179,16 +210,36 @@ export function createKatlasPresence(providers = {}) {
     return { plot, access: st ? st.access : KATLAS_DEFAULT_ACCESS,
       source: st ? 'owner' : 'default', owner };
   }
-  /* May this session's citizen be INSIDE this plot right now? */
+  /* Kick records are keyed per identity: citizens by their
+   * character inscription, ghosts by their wallet address. */
+  function kickKey(session, plot) {
+    return session.kind === 'ghost'
+      ? plot + ':guest:' + session.address
+      : plot + ':' + session.characterId;
+  }
+  /* May this session be INSIDE this plot right now? Ghosts get
+   * the visitor floor: public ground yes, claimed plots OPEN
+   * ONLY (no 'own' allowance, no invite grants — invites name
+   * citizens), and a guest kick is checked first. */
   function decision(session, plot) {
     const owner = plotOwner(plot);
     if (owner === null) return { allowed: true, access: 'public' };
+    const setting = accessSetting(plot);
+    const access = setting ? setting.access : KATLAS_DEFAULT_ACCESS;
+    const kickExp = kicks.get(kickKey(session, plot));
+    if (session.kind === 'ghost') {
+      if (kickExp && kickExp > now()) {
+        return { allowed: false, access, reason: 'kicked' };
+      }
+      if (access === 'open') return { allowed: true, access };
+      if (access === 'closed') {
+        return { allowed: false, access, reason: 'closed' };
+      }
+      return { allowed: false, access, reason: 'invite' };
+    }
     if (owner === session.address) {
       return { allowed: true, access: 'own' };
     }
-    const setting = accessSetting(plot);
-    const access = setting ? setting.access : KATLAS_DEFAULT_ACCESS;
-    const kickExp = kicks.get(plot + ':' + session.characterId);
     if (kickExp && kickExp > now()) {
       return { allowed: false, access, reason: 'kicked' };
     }
@@ -201,9 +252,29 @@ export function createKatlasPresence(providers = {}) {
     return { allowed: false, access, reason: 'invite' };
   }
   function citizenView(s) {
-    return { characterId: s.characterId, name: s.name,
+    const base = { name: s.name,
       x: Math.round(s.x * 1000) / 1000,
       z: Math.round(s.z * 1000) / 1000, plot: s.plot };
+    if (s.kind === 'ghost') {
+      return { guest: s.address, kind: 'ghost', ...base };
+    }
+    return { characterId: s.characterId, kind: 'citizen', ...base };
+  }
+  function countCitizens() {
+    sweep();
+    let n = 0;
+    for (const s of sessions.values()) {
+      if (s.kind !== 'ghost') n++;
+    }
+    return n;
+  }
+  function countGuests() {
+    sweep();
+    let n = 0;
+    for (const s of sessions.values()) {
+      if (s.kind === 'ghost') n++;
+    }
+    return n;
   }
   function citizensNear(session, radius = 2.6, cap = 60) {
     const out = [];
@@ -250,7 +321,7 @@ export function createKatlasPresence(providers = {}) {
     const spawn = first !== null && first !== undefined
       ? plotCenter(first) : { ...KATLAS_PLAZA };
     const token = randomBytes(24).toString('hex');
-    const session = { token, characterId, address,
+    const session = { token, kind: 'citizen', characterId, address,
       sessionAddress, name: ch.name || 'KATLAS Citizen',
       seq: 0, x: spawn.x, z: spawn.z,
       plot: plotOfPos(spawn.x, spawn.z),
@@ -263,7 +334,56 @@ export function createKatlasPresence(providers = {}) {
       spawn: { x: session.x, z: session.z, plot: session.plot,
         atPlaza: first === null || first === undefined },
       citizens: citizensNear(session),
-      citizensHere: sessions.size,
+      citizensHere: countCitizens(), guestsHere: countGuests(),
+      note: 'gateway relay presence — in-memory only, not on-chain' };
+  }
+
+  /* ----- GHOST JOIN (wallet-signed; no citizen owned) ----- */
+  function joinGhost(body) {
+    sweep();
+    if (!body || typeof body !== 'object') {
+      return fail('BAD_PRESENCE');
+    }
+    const { address, sessionAddress, ts,
+      message, signatureHex } = body;
+    if (!isTkatAddress(address) || !isTkatAddress(sessionAddress)
+        || sessionAddress === address || !validTs(ts, now())) {
+      return fail('BAD_PRESENCE');
+    }
+    /* no downgrading: a wallet that owns a citizen joins AS
+     * the citizen, never as a ghost */
+    if (citizenOf(address)) return fail('HAS_CITIZEN');
+    const rebuilt = presenceGhostJoinMessage({ address,
+      session: sessionAddress, ts });
+    if (message !== rebuilt) return fail('BAD_MESSAGE');
+    if (!validSig(address, rebuilt, signatureHex)) {
+      return fail('BAD_SIGNATURE');
+    }
+    /* one live ghost per wallet */
+    for (const [token, s] of sessions) {
+      if (s.kind === 'ghost' && s.address === address) {
+        sessions.delete(token);
+      }
+    }
+    if (sessions.size >= KATLAS_PRESENCE_MAX_SESSIONS) {
+      return fail('PRESENCE_FULL');
+    }
+    const spawn = { ...KATLAS_PLAZA };
+    const token = randomBytes(24).toString('hex');
+    const session = { token, kind: 'ghost', characterId: null,
+      address, sessionAddress, name: 'Guest',
+      seq: 0, x: spawn.x, z: spawn.z,
+      plot: plotOfPos(spawn.x, spawn.z),
+      lastTs: now(), lastMoveTs: 0, grants: new Map(),
+      kickedNotice: null };
+    sessions.set(token, session);
+    return { ok: true, token,
+      you: { guest: address, kind: 'ghost', name: 'Guest',
+        x: session.x, z: session.z, plot: session.plot },
+      spawn: { x: session.x, z: session.z, plot: session.plot,
+        atPlaza: true },
+      citizens: citizensNear(session),
+      citizensHere: countCitizens(), guestsHere: countGuests(),
       note: 'gateway relay presence — in-memory only, not on-chain' };
   }
 
@@ -375,7 +495,7 @@ export function createKatlasPresence(providers = {}) {
         blocked: clamped.blocked,
         kickedFrom: notice },
       citizens: citizensNear(session),
-      citizensHere: sessions.size };
+      citizensHere: countCitizens(), guestsHere: countGuests() };
   }
 
   function leave(body) {
@@ -395,7 +515,8 @@ export function createKatlasPresence(providers = {}) {
       return fail('BAD_SIGNATURE');
     }
     sessions.delete(body.token);
-    return { ok: true, citizensHere: sessions.size };
+    return { ok: true, citizensHere: countCitizens(),
+      guestsHere: countGuests() };
   }
 
   /* ----- INVITES ----- */
@@ -433,6 +554,11 @@ export function createKatlasPresence(providers = {}) {
     }
     const session = getSession(body.token);
     if (!session) return fail('SESSION_NOT_FOUND');
+    /* invites name citizens — a ghost session can never
+     * present one, not even a citizen's pass */
+    if (session.kind === 'ghost') {
+      return fail('INVITE_NOT_FOR_YOU');
+    }
     const inv = verifyInviteStatement(body);
     if (!inv) return fail('BAD_INVITE');
     if (revoked.has(inv.nonce)) return fail('INVITE_REVOKED');
@@ -525,6 +651,35 @@ export function createKatlasPresence(providers = {}) {
     return { ok: true, plot, characterId,
       expiresAt: now() + KATLAS_KICK_TTL_MS };
   }
+  /* Guest kick: same owner-signed discipline, keyed by the
+   * guest's wallet address (a ghost has no character). */
+  function kickGuest(body) {
+    if (!body || typeof body !== 'object') {
+      return fail('BAD_PRESENCE');
+    }
+    const { plot, guest, ts, message, signatureHex } = body;
+    if (!Number.isInteger(plot) || plot < 0
+        || plot >= KATLAS_GRID * KATLAS_GRID
+        || !isTkatAddress(guest) || !validTs(ts, now())) {
+      return fail('BAD_PRESENCE');
+    }
+    const owner = plotOwner(plot);
+    if (!owner) return fail('PLOT_NOT_CLAIMED');
+    const rebuilt = visitingGuestKickMessage({ plot, guest, ts });
+    if (message !== rebuilt) return fail('BAD_MESSAGE');
+    if (!validSig(owner, rebuilt, signatureHex)) {
+      return fail('BAD_SIGNATURE');
+    }
+    const expiresAt = now() + KATLAS_KICK_TTL_MS;
+    kicks.set(plot + ':guest:' + guest, expiresAt);
+    for (const s of sessions.values()) {
+      if (s.kind === 'ghost' && s.address === guest
+          && s.plot === plot) {
+        s.kickedNotice = plot;
+      }
+    }
+    return { ok: true, plot, guest, expiresAt };
+  }
 
   /* ----- reads ----- */
   function citizensInPlot(plot) {
@@ -534,16 +689,24 @@ export function createKatlasPresence(providers = {}) {
     const out = [];
     for (const s of sessions.values()) {
       if (s.plot !== plot) continue;
-      out.push({ characterId: s.characterId, name: s.name,
-        /* plot-local 0..32 coords for the 2D plot viewer */
+      /* plot-local 0..32 coords for the 2D plot viewer */
+      const local = {
         x: Math.round((s.x - px) * 32 * 100) / 100,
-        z: Math.round((s.z - pz) * 32 * 100) / 100 });
+        z: Math.round((s.z - pz) * 32 * 100) / 100 };
+      if (s.kind === 'ghost') {
+        out.push({ guest: s.address, kind: 'ghost',
+          name: s.name, ...local });
+      } else {
+        out.push({ characterId: s.characterId, name: s.name,
+          ...local });
+      }
     }
     return out.slice(0, 100);
   }
   function count() { sweep(); return sessions.size; }
 
-  return { join, move, leave, enter, registerInvite, revoke,
-    setAccess, kick, accessFor, citizensInPlot, count,
+  return { join, joinGhost, move, leave, enter, registerInvite,
+    revoke, setAccess, kick, kickGuest, accessFor,
+    citizensInPlot, count, countCitizens, countGuests,
     decision };
 }

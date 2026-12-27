@@ -1041,6 +1041,11 @@ export async function signWebMarket(params, signer) {
               a tkat address, or a character inscription id).
    - revoke:  plot owner revokes an invite by nonce.
    - kick:    plot owner removes a citizen from their plot.
+   - ghost-join: a wallet with NO citizen signs for itself to
+              walk as a Guest Ghost (the gateway refuses if the
+              wallet owns a citizen — no downgrading).
+   - kick-guest: plot owner removes a Guest Ghost (keyed by
+              the guest's wallet address) from their plot.
    Nothing here moves funds or touches the chain; every proof
    is an off-chain statement the gateway verifies + relays.
    Caller must confirm with the user first. */
@@ -1096,6 +1101,25 @@ export function presenceMessageFor(p) {
       'plot:' + p.plot, 'character:' + p.character,
       'ts:' + p.ts].join('\n');
   }
+  if (p.action === 'ghost-join') {
+    /* a wallet with NO citizen signs for ITSELF — the signer
+     * must equal p.address (checked in signWebPresence) */
+    if (!decodeTkatTaproot(p.address || '')
+        || !decodeTkatTaproot(p.session || '')
+        || !Number.isSafeInteger(p.ts)) return null;
+    return ['KATLAS PRESENCE GHOST JOIN v1', 'chain:kat-testnet',
+      'address:' + p.address, 'session:' + p.session,
+      'ts:' + p.ts].join('\n');
+  }
+  if (p.action === 'kick-guest') {
+    if (!Number.isInteger(p.plot) || p.plot < 0
+        || p.plot >= 100000000
+        || !decodeTkatTaproot(p.guest || '')
+        || !Number.isSafeInteger(p.ts)) return null;
+    return ['KATLAS VISITING GUEST-KICK v1', 'chain:kat-testnet',
+      'plot:' + p.plot, 'guest:' + p.guest,
+      'ts:' + p.ts].join('\n');
+  }
   return null;
 }
 export async function signWebPresence(params, signer) {
@@ -1103,11 +1127,14 @@ export async function signWebPresence(params, signer) {
   if (!signer || !decodeTkatTaproot(signer.address || '')) {
     throw new Error('PRESENCE_NO_SIGNER');
   }
-  /* join is signed by the character owner's own key; the
-   * visiting statements by the plot owner's key — in both
-   * cases the connected account must be that owner. */
-  if ((p.action === 'join' && p.address !== signer.address)
-      || (['access', 'invite', 'revoke', 'kick'].includes(p.action)
+  /* join is signed by the character owner's own key; ghost-join
+   * by the guest wallet's own key; the visiting statements by
+   * the plot owner's key — in every case the connected account
+   * must be that signer. */
+  if (((p.action === 'join' || p.action === 'ghost-join')
+        && p.address !== signer.address)
+      || (['access', 'invite', 'revoke', 'kick',
+        'kick-guest'].includes(p.action)
         && p.owner !== undefined && p.owner !== signer.address)) {
     throw new Error('PRESENCE_NOT_OWNER');
   }

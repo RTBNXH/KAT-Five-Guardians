@@ -842,3 +842,74 @@ export function characterModelHash(spec) {
   }
   return ('0000000' + (h >>> 0).toString(16)).slice(-8);
 }
+
+/* ---- GUEST GHOST model (DeWayn 2026-12-26 18:53) ----
+ * Visitors WITHOUT a claimed citizen walk as a Ghost — a
+ * friendly voxel spirit, name exactly 'Guest'. Neutral by
+ * construction: no human body, no traits, no spec. The model
+ * is a built-in constant in the same citizen coordinate
+ * space (x 0..7, z 0..3, y up): a sheet ghost — domed head,
+ * wavy hem, soft white #f4f6ff with shaded sides/back, gold
+ * #f4c542 eyes + trim on the front face (front = z 3).
+ * Translucency is palette-level only: the instanced city
+ * shader is opaque RGB, so the ghost reads as a pale spirit
+ * by colour, not by alpha — stated honestly, never faked.
+ * The city draw gives ghosts a hover bob (lifted sine, no
+ * walk cycle) via the session kind flag. */
+export const KATLAS_GHOST_DISPLAY_NAME = 'Guest';
+export const KATLAS_GHOST_COLOR = '#f4f6ff';
+export const KATLAS_GHOST_GOLD = '#f4c542';
+export function buildGhostModel() {
+  const main = KATLAS_GHOST_COLOR;
+  const side = shadeHex(main, 0.86);
+  const back = shadeHex(main, 0.76);
+  const gold = KATLAS_GHOST_GOLD;
+  const B = new Map();
+  const put = (x, y, z, c) => {
+    if (x < 0 || x > 7 || z < 0 || z > 3 || y < 0 || y > 26) return;
+    B.set(x + ',' + y + ',' + z, [x, y, z, c]);
+  };
+  const tone = (x, z) => (z === 0 ? back
+    : (x === 1 || x === 6) ? side : main);
+  let x, y, z;
+  /* wavy hem: two dangling scallops at y=0, full sheet at y=1 */
+  for (const hx of [1, 2, 4, 5]) {
+    for (z = 0; z <= 3; z++) put(hx, 0, z, tone(hx, z));
+  }
+  for (y = 1; y <= 7; y++) {
+    for (x = 1; x <= 6; x++) {
+      for (z = 0; z <= 3; z++) put(x, y, z, tone(x, z));
+    }
+  }
+  /* little side arms */
+  for (y = 4; y <= 5; y++) {
+    for (const ax of [0, 7]) {
+      for (z = 1; z <= 2; z++) put(ax, y, z, side);
+    }
+  }
+  /* domed head */
+  for (y = 8; y <= 9; y++) {
+    for (x = 2; x <= 5; x++) {
+      for (z = 0; z <= 3; z++) put(x, y, z, tone(x, z));
+    }
+  }
+  for (x = 3; x <= 4; x++) {
+    for (z = 1; z <= 2; z++) put(x, 10, z, main);
+  }
+  /* face on the front (z = 3): gold eyes, gold cheek trim,
+   * gold dome trim */
+  put(2, 6, 3, gold); put(5, 6, 3, gold);
+  put(2, 5, 3, gold); put(5, 5, 3, gold);
+  put(3, 9, 3, gold); put(4, 9, 3, gold);
+  return [...B.values()].sort((a, b) =>
+    (a[1] - b[1]) || (a[2] - b[2]) || (a[0] - b[0]));
+}
+export function ghostModelHash() {
+  const text = JSON.stringify(buildGhostModel());
+  let h = 2166136261;
+  for (let i = 0; i < text.length; i++) {
+    h ^= text.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return ('0000000' + (h >>> 0).toString(16)).slice(-8);
+}

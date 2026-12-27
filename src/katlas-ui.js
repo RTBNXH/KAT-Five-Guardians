@@ -1908,6 +1908,74 @@
     }
     return ("0000000" + (h >>> 0).toString(16)).slice(-8);
   }
+  /* GUEST GHOST model — mirror of buildGhostModel in
+   * src/katlas-characters.js (tests cross-check the hash).
+   * A built-in constant: sheet ghost, soft white with shaded
+   * sides/back, gold eyes + trim on the front face (z = 3).
+   * Translucency is palette-level only (the city shader is
+   * opaque RGB) — the ghost reads pale, never fake-alpha. */
+  function ghostShade(hex, f) {
+    var n = parseInt(String(hex).slice(1), 16);
+    var c = function (v) {
+      return Math.max(0, Math.min(255, Math.round(v * f)));
+    };
+    var r = c((n >> 16) & 255), g = c((n >> 8) & 255),
+      b = c(n & 255);
+    return "#" + ((r << 16) | (g << 8) | b).toString(16)
+      .padStart(6, "0");
+  }
+  function ghostModel() {
+    var main = "#f4f6ff";
+    var side = ghostShade(main, 0.86);
+    var back = ghostShade(main, 0.76);
+    var gold = "#f4c542";
+    var B = {};
+    var put = function (x, y, z, c) {
+      if (x < 0 || x > 7 || z < 0 || z > 3 || y < 0 || y > 26) return;
+      B[x + "," + y + "," + z] = [x, y, z, c];
+    };
+    var tone = function (x, z) {
+      return z === 0 ? back : (x === 1 || x === 6) ? side : main;
+    };
+    var x, y, z;
+    [1, 2, 4, 5].forEach(function (hx) {
+      for (z = 0; z <= 3; z++) put(hx, 0, z, tone(hx, z));
+    });
+    for (y = 1; y <= 7; y++) {
+      for (x = 1; x <= 6; x++) {
+        for (z = 0; z <= 3; z++) put(x, y, z, tone(x, z));
+      }
+    }
+    for (y = 4; y <= 5; y++) {
+      [0, 7].forEach(function (ax) {
+        for (z = 1; z <= 2; z++) put(ax, y, z, side);
+      });
+    }
+    for (y = 8; y <= 9; y++) {
+      for (x = 2; x <= 5; x++) {
+        for (z = 0; z <= 3; z++) put(x, y, z, tone(x, z));
+      }
+    }
+    for (x = 3; x <= 4; x++) {
+      for (z = 1; z <= 2; z++) put(x, 10, z, main);
+    }
+    put(2, 6, 3, gold); put(5, 6, 3, gold);
+    put(2, 5, 3, gold); put(5, 5, 3, gold);
+    put(3, 9, 3, gold); put(4, 9, 3, gold);
+    return Object.keys(B).map(function (k) { return B[k]; })
+      .sort(function (a, b) {
+        return (a[1] - b[1]) || (a[2] - b[2]) || (a[0] - b[0]);
+      });
+  }
+  function ghostModelHash() {
+    var text = JSON.stringify(ghostModel());
+    var h = 2166136261;
+    for (var i = 0; i < text.length; i++) {
+      h ^= text.charCodeAt(i);
+      h = Math.imul(h, 16777619);
+    }
+    return ("0000000" + (h >>> 0).toString(16)).slice(-8);
+  }
   /* 2D isometric portrait of a character model — the
    * no-WebGL fallback render (never a blank card). Draws into
    * any 2D canvas; local projection state, does not touch the
@@ -5884,6 +5952,12 @@
     if (enter) enter.addEventListener("click", openCity);
     var joinBtn = $("ka-city-join");
     if (joinBtn) joinBtn.addEventListener("click", presJoin);
+    var ghostBtn = $("ka-city-join-ghost");
+    if (ghostBtn) ghostBtn.addEventListener("click", presGhostJoin);
+    var genBtn = $("ka-city-gen-citizen");
+    if (genBtn) genBtn.addEventListener("click", function () {
+      showKaView("citizens");
+    });
     var leaveBtn = $("ka-city-leave");
     if (leaveBtn) leaveBtn.addEventListener("click", function () {
       presLeave();
@@ -6046,12 +6120,34 @@
       "plot:" + plot, "character:" + character,
       "ts:" + ts].join("\n");
   }
+  function presGhostJoinText(address, session, ts) {
+    return ["KATLAS PRESENCE GHOST JOIN v1", "chain:kat-testnet",
+      "address:" + address, "session:" + session,
+      "ts:" + ts].join("\n");
+  }
+  function presGuestKickText(plot, guest, ts) {
+    return ["KATLAS VISITING GUEST-KICK v1", "chain:kat-testnet",
+      "plot:" + plot, "guest:" + guest, "ts:" + ts].join("\n");
+  }
   var pres = { active: false, joining: false, token: null, seq: 0,
-    sessionAddress: null, characterId: null, name: null,
-    spec: null, x: 0, z: 0, plot: null, timer: 0,
+    kind: null, sessionAddress: null, characterId: null,
+    name: null, spec: null, x: 0, z: 0, plot: null, timer: 0,
     lastTxAt: 0, lastBeatOkAt: 0, downUntil: 0, down: false,
-    others: {}, citizensHere: 0, blocked: null, roomSig: "",
-    passes: [], labelPool: [], signEl: null };
+    others: {}, citizensHere: 0, guestsHere: 0, blocked: null,
+    roomSig: "", passes: [], labelPool: [], signEl: null };
+  /* the one presence status line: citizens and guests counted
+   * separately, always naming the signed off-chain relay */
+  function presStatusLine() {
+    presStatus(pres.citizensHere + " citizen"
+      + (pres.citizensHere === 1 ? "" : "s") + " · "
+      + pres.guestsHere + " guest"
+      + (pres.guestsHere === 1 ? "" : "s") + " here now · you are "
+      + pres.name + " · signed gateway relay — off-chain only.");
+  }
+  function presShowGenCitizen() {
+    var g = $("ka-city-gen-citizen");
+    if (g) g.hidden = false;
+  }
   function presStatus(t) {
     var e = $("ka-city-presence");
     if (e) e.textContent = t;
@@ -6062,6 +6158,7 @@
       CHARACTER_NOT_FOUND: "your citizen is not in the index yet — let the KATLAS index finish, then try again",
       BAD_SIGNATURE: "the wallet signature did not verify — nothing was relayed",
       SESSION_NOT_FOUND: "the visiting session ended (the relay forgets fast) — enter again",
+      HAS_CITIZEN: "this wallet owns a citizen — citizens enter as themselves, never as a Guest Ghost",
       PRESENCE_SIGNING_UNAVAILABLE: "this wallet cannot sign visiting statements yet — the built-in web wallet can"
     };
     return M[code] || null;
@@ -6071,6 +6168,7 @@
     pres.downUntil = Date.now() + 15000;
     pres.others = {};
     pres.citizensHere = 0;
+    pres.guestsHere = 0;
     presStatus("Visiting is unavailable right now — the city still works. "
       + "The relay did not answer" + (code ? " (" + code + ")" : "")
       + "; your plots, citizens and builds are on-chain and untouched.");
@@ -6129,7 +6227,8 @@
     }
     var av = charAvatarFor(me);
     if (!av || !av.entry) {
-      presStatus("Visiting: you don't own a citizen yet — generate and claim one in the Citizens tab, then enter. Landless citizens are welcome: you spawn at the Genesis plaza.");
+      presStatus("Visiting: you don't have a citizen yet — you'll walk as a Guest Ghost if you enter as a guest. Or generate your own citizen: landless citizens are welcome too, you spawn at the Genesis plaza.");
+      presShowGenCitizen();
       return;
     }
     var W = presWallet();
@@ -6166,13 +6265,15 @@
       }
       var d = res.data;
       pres.active = true; pres.down = false;
-      pres.token = d.token; pres.seq = 0;
+      pres.token = d.token; pres.seq = 0; pres.kind = "citizen";
       pres.characterId = characterId; pres.name = d.you.name;
       pres.spec = av.spec;
       pres.x = d.you.x; pres.z = d.you.z; pres.plot = d.you.plot;
       pres.citizensHere = d.citizensHere || 1;
+      pres.guestsHere = d.guestsHere || 0;
       pres.lastTxAt = 0; pres.lastBeatOkAt = Date.now();
       var jb = $("ka-city-join"); if (jb) jb.hidden = true;
+      var gb = $("ka-city-join-ghost"); if (gb) gb.hidden = true;
       var lb = $("ka-city-leave"); if (lb) lb.hidden = false;
       city.cam.x = pres.x * CITY_WORLD;
       city.cam.z = pres.z * CITY_WORLD + 46;
@@ -6181,9 +6282,7 @@
         + (d.spawn.atPlaza ? "at the Genesis plaza (you own no plot yet)"
           : "on your plot") + " and walks where your camera goes at ground level. "
         + "Other citizens appear live with their names. Visiting is free.");
-      presStatus(pres.citizensHere + " citizen"
-        + (pres.citizensHere === 1 ? "" : "s") + " here now · you are "
-        + pres.name + " · signed gateway relay — off-chain only.");
+      presStatusLine();
       presRebuildCitizens();
       /* present any saved invite passes */
       pres.passes.slice().forEach(function (p) {
@@ -6207,6 +6306,87 @@
     }).catch(function (e) {
       pres.joining = false;
       presStatus("Visiting: sign-in stopped — "
+        + ((e && e.message) || "UNKNOWN") + " Nothing was charged; visiting is free and off-chain.");
+    });
+  }
+  /* GUEST GHOST join (DeWayn 2026-12-26 18:53): a wallet with
+   * NO citizen walks as a Ghost — a friendly voxel spirit,
+   * name 'Guest'. The join is signed by the wallet itself and
+   * binds the same ephemeral session key; the gateway refuses
+   * (HAS_CITIZEN) when the wallet owns a citizen, and this UI
+   * refuses first — citizens never downgrade to ghosts.
+   * Ghosts spawn at the Genesis plaza, walk public ground and
+   * OPEN plots only, and present no invite passes. */
+  function presGhostJoin() {
+    if (pres.active || pres.joining) return;
+    var me = account();
+    if (!me) {
+      presStatus("Visiting: connect your wallet first — even a Guest Ghost is signed in by its wallet, so nobody can fake one.");
+      return;
+    }
+    presStatus("You don't have a citizen yet — you'll walk as a Guest Ghost.");
+    presShowGenCitizen();
+    var av = charAvatarFor(me);
+    if (av && av.entry) {
+      presStatus("Visiting: this wallet owns a citizen — enter as your citizen instead. Citizens never walk as ghosts.");
+      return;
+    }
+    var W = presWallet();
+    if (!W) {
+      presStatus("Visiting is unavailable right now — this wallet cannot sign visiting statements yet. The built-in web wallet can; the city still works.");
+      return;
+    }
+    pres.joining = true;
+    presStatus("You don't have a citizen yet — you'll walk as a Guest Ghost. Signing you in (one wallet approval — off-chain, no fee)…");
+    W.presenceSessionStart().then(function (sess) {
+      pres.sessionAddress = sess.address;
+      var ts = Date.now();
+      return W.signPresence({ action: "ghost-join",
+        address: me, session: sess.address, ts: ts })
+        .then(function (sig) {
+          if (sig.message !== presGhostJoinText(me,
+              sess.address, ts)) {
+            throw new Error("PRESENCE_MESSAGE_MISMATCH — the wallet signed different words than the portal built; nothing was sent.");
+          }
+          return post("/katlas/presence/ghostjoin", {
+            address: me, sessionAddress: sess.address, ts: ts,
+            message: sig.message, signatureHex: sig.signatureHex });
+        });
+    }).then(function (res) {
+      pres.joining = false;
+      if (!res.data || res.data.ok !== true) {
+        var code = (res.data && res.data.error) || ("HTTP " + res.status);
+        var plain = presErrText(code);
+        if (plain) presStatus("Visiting: " + plain + ".");
+        else presDown(code);
+        return;
+      }
+      var d = res.data;
+      pres.active = true; pres.down = false;
+      pres.token = d.token; pres.seq = 0; pres.kind = "ghost";
+      pres.characterId = null; pres.name = "Guest";
+      pres.spec = null;
+      pres.x = d.you.x; pres.z = d.you.z; pres.plot = d.you.plot;
+      pres.citizensHere = d.citizensHere || 0;
+      pres.guestsHere = d.guestsHere || 1;
+      pres.lastTxAt = 0; pres.lastBeatOkAt = Date.now();
+      var jb = $("ka-city-join"); if (jb) jb.hidden = true;
+      var gb = $("ka-city-join-ghost"); if (gb) gb.hidden = true;
+      var lb = $("ka-city-leave"); if (lb) lb.hidden = false;
+      city.cam.x = pres.x * CITY_WORLD;
+      city.cam.z = pres.z * CITY_WORLD + 46;
+      city.cam.y = 30; city.chunkKey = "";
+      cityOut("You are a Guest Ghost at the Genesis plaza — a friendly spirit, no citizen yet. Streets and open plots welcome you; invite-only and closed plots stay closed to guests. Generate your Citizen any time to walk as yourself.");
+      presStatusLine();
+      presRebuildCitizens();
+      presUpdateOthers(d.citizens || []);
+      presReassertAccess();
+      if (pres.timer) clearInterval(pres.timer);
+      pres.timer = setInterval(presBeat, 1200);
+      presBeat();
+    }).catch(function (e) {
+      pres.joining = false;
+      presStatus("Visiting: guest sign-in stopped — "
         + ((e && e.message) || "UNKNOWN") + " Nothing was charged; visiting is free and off-chain.");
     });
   }
@@ -6281,11 +6461,11 @@
       } else if (pres.blockedSaid && !plotChanged) {
         pres.blockedSaid = null;
       }
-      if (res.data.citizensHere !== pres.citizensHere) {
+      if (res.data.citizensHere !== pres.citizensHere
+          || (res.data.guestsHere || 0) !== pres.guestsHere) {
         pres.citizensHere = res.data.citizensHere;
-        presStatus(pres.citizensHere + " citizen"
-          + (pres.citizensHere === 1 ? "" : "s") + " here now · you are "
-          + pres.name + " · signed gateway relay — off-chain only.");
+        pres.guestsHere = res.data.guestsHere || 0;
+        presStatusLine();
       }
       presUpdateOthers(res.data.citizens || []);
       presRoomRender(res.data.citizens || []);
@@ -6294,13 +6474,18 @@
   function presUpdateOthers(list) {
     var seen = {};
     list.forEach(function (c) {
-      seen[c.characterId] = true;
-      var o = pres.others[c.characterId];
+      var key = c.characterId || ("guest:" + c.guest);
+      seen[key] = true;
+      var o = pres.others[key];
       if (!o) {
-        o = pres.others[c.characterId] = {
-          characterId: c.characterId, name: c.name,
-          x: c.x, z: c.z, tx: c.x, tz: c.z, plot: c.plot,
-          spec: presSpecFor(c.characterId), model: null };
+        o = pres.others[key] = c.guest
+          ? { guest: c.guest, kind: "ghost", name: "Guest",
+              x: c.x, z: c.z, tx: c.x, tz: c.z, plot: c.plot,
+              spec: null, model: null }
+          : { characterId: c.characterId, kind: "citizen",
+              name: c.name,
+              x: c.x, z: c.z, tx: c.x, tz: c.z, plot: c.plot,
+              spec: presSpecFor(c.characterId), model: null };
       } else {
         o.tx = c.x; o.tz = c.z; o.plot = c.plot; o.name = c.name;
       }
@@ -6314,6 +6499,7 @@
     if (pres.timer) clearInterval(pres.timer);
     pres.timer = 0;
     pres.active = false; pres.token = null; pres.seq = 0;
+    pres.kind = null; pres.characterId = null; pres.spec = null;
     pres.others = {}; pres.blocked = null; pres.roomSig = "";
     var room = $("ka-city-room"); if (room) room.textContent = "";
     var W = presWallet();
@@ -6321,18 +6507,22 @@
       try { W.presenceSessionEnd(); } catch (e) { /* noop */ }
     }
     var jb = $("ka-city-join"); if (jb) jb.hidden = false;
+    var gb = $("ka-city-join-ghost"); if (gb) gb.hidden = false;
     var lb = $("ka-city-leave"); if (lb) lb.hidden = true;
     presClearLabels();
     presRebuildCitizens();
-    presStatus(reason || "Visiting: not entered. Enter as your citizen to see and be seen — visiting is free, off-chain, and signed by your wallet.");
+    presStatus(reason || "Visiting: not entered. Enter as your citizen to see and be seen — or as a Guest Ghost if you have no citizen yet. Visiting is free, off-chain, and signed by your wallet.");
   }
   function presLeave() {
     if (!pres.active) { presStop(); return; }
     var W = presWallet();
     var token = pres.token, seq = pres.seq + 1, ts = Date.now();
+    var wasGhost = pres.kind === "ghost";
     var text = presLeaveText(pres.sessionAddress, seq, ts);
     var done = function () {
-      presStop("Visiting: you left. Your citizen is no longer in the city — plots and citizens on-chain are untouched.");
+      presStop(wasGhost
+        ? "Visiting: you left. Your Guest Ghost is gone — plots and citizens on-chain are untouched."
+        : "Visiting: you left. Your citizen is no longer in the city — plots and citizens on-chain are untouched.");
       cityOut("You left visiting. The city still works; re-enter any time.");
     };
     if (!W) { done(); return; }
@@ -6358,7 +6548,7 @@
     var here = citizens.filter(function (c) {
       return c.plot === pres.plot; });
     var sig = pres.plot + ":" + here.map(function (c) {
-      return c.characterId; }).join(",");
+      return c.characterId || ("guest:" + c.guest); }).join(",");
     if (sig === pres.roomSig) return;
     pres.roomSig = sig;
     room.textContent = "";
@@ -6372,11 +6562,43 @@
       btn.type = "button"; btn.className = "btn";
       btn.textContent = "Remove from my plot";
       btn.addEventListener("click", function () {
-        presKick(c.characterId, pres.plot, c.name);
+        if (c.guest) presKickGuest(c.guest, pres.plot, c.name);
+        else presKick(c.characterId, pres.plot, c.name);
       });
       row.appendChild(btn);
       room.appendChild(row);
     });
+  }
+  /* owner removes a Guest Ghost from their plot (owner-signed
+   * GUEST-KICK, keyed by the guest's wallet address) */
+  function presKickGuest(guest, plot, name) {
+    var W = presWallet(), me = account();
+    if (!W || !me) {
+      cityOut("Remove failed — connect the owner wallet first. Nothing signed.");
+      return;
+    }
+    var ts = Date.now();
+    W.signPresence({ action: "kick-guest", plot: plot,
+      guest: guest, owner: me, ts: ts })
+      .then(function (sig) {
+        if (sig.message !== presGuestKickText(plot, guest, ts)) {
+          throw new Error("PRESENCE_MESSAGE_MISMATCH");
+        }
+        return post("/katlas/presence/kickguest", { plot: plot,
+          guest: guest, ts: ts, message: sig.message,
+          signatureHex: sig.signatureHex });
+      }).then(function (res) {
+        if (res.data && res.data.ok) {
+          cityOut("The Guest Ghost was removed from your plot (for up to an hour, or until the relay restarts).");
+          pres.roomSig = "";
+        } else {
+          cityOut("Remove failed — the relay answered "
+            + ((res.data && res.data.error) || ("HTTP " + res.status))
+            + ". Nothing else changed.");
+        }
+      }).catch(function (e) {
+        cityOut("Remove stopped — " + ((e && e.message) || "UNKNOWN"));
+      });
   }
   function presKick(characterId, plot, name) {
     var W = presWallet(), me = account();
@@ -6421,8 +6643,13 @@
   var PRES_MAX_CITIZENS = 16, PRES_SLOT_BLOCKS = 448;
   function presCitizenEntries() {
     var list = [];
-    if (pres.active && pres.spec) {
-      list.push({ characterId: pres.characterId, name: pres.name,
+    if (pres.active && pres.kind === "ghost") {
+      list.push({ guest: account(), kind: "ghost", name: "Guest",
+        spec: null, x: pres.x, z: pres.z, tx: pres.x,
+        tz: pres.z, me: true });
+    } else if (pres.active && pres.spec) {
+      list.push({ characterId: pres.characterId, kind: "citizen",
+        name: pres.name,
         spec: pres.spec, x: pres.x, z: pres.z, tx: pres.x,
         tz: pres.z, me: true });
     }
@@ -6438,9 +6665,13 @@
     });
     return list.slice(0, PRES_MAX_CITIZENS);
   }
+  var presGhostModelCache = null;
   function presRebuildCitizens() {
     city.presList = presCitizenEntries().map(function (e, i) {
-      var model = e.model || charModel(e.spec) || [];
+      var model = e.model || (e.kind === "ghost"
+        ? (presGhostModelCache
+          || (presGhostModelCache = ghostModel()))
+        : charModel(e.spec)) || [];
       e.model = model;
       var base = new Float32Array(model.length * 9);
       model.forEach(function (b, bi) {
@@ -6473,8 +6704,13 @@
       var k = Math.min(1, dt * 3.5);
       e.x += (e.tx - e.x) * k; e.z += (e.tz - e.z) * k;
       var speed = Math.hypot(e.tx - e.x, e.tz - e.z);
-      var bob = Math.sin(ts * 0.0016 + s.start) * 0.1
-        + (speed > 0.05 ? Math.sin(ts * 0.011 + s.start) * 0.07 : 0);
+      /* ghosts HOVER: a lifted gentle sine, no walk cycle —
+       * citizens idle-bob and bob harder while moving */
+      var bob = e.kind === "ghost"
+        ? 0.9 + Math.sin(ts * 0.0018 + s.start) * 0.22
+        : Math.sin(ts * 0.0016 + s.start) * 0.1
+          + (speed > 0.05
+            ? Math.sin(ts * 0.011 + s.start) * 0.07 : 0);
       var wx = e.x * CITY_WORLD, wz = e.z * CITY_WORLD;
       var upd = Float32Array.from(s.base);
       for (var bi = 0; bi < s.count; bi++) {
@@ -8998,7 +9234,8 @@
           chunkKey: city.chunkKey };
       },
       avatarInfo: function () { return city.avatar || null; } },
-    presence: { join: presJoin, leave: presLeave,
+    presence: { join: presJoin, ghostJoin: presGhostJoin,
+      leave: presLeave,
       intake: presIntakeInvite,
       setAccess: function (plot, level) {
         var line = el("div");
@@ -9006,12 +9243,16 @@
       },
       state: function () {
         return { active: pres.active, down: pres.down,
+          kind: pres.kind,
           characterId: pres.characterId, name: pres.name,
           x: pres.x, z: pres.z, plot: pres.plot,
           citizensHere: pres.citizensHere,
+          guestsHere: pres.guestsHere,
           others: Object.keys(pres.others).map(function (id) {
             var o = pres.others[id];
-            return { characterId: id, name: o.name,
+            return { characterId: o.characterId || null,
+              guest: o.guest || null, kind: o.kind || "citizen",
+              name: o.name,
               x: o.x, z: o.z, plot: o.plot };
           }),
           blocked: pres.blocked };

@@ -1824,6 +1824,20 @@ export class BlockIndexer {
     }
     return null;
   }
+  /* The citizen a wallet currently owns, if any — same
+   * fail-closed registry read as katlasCharacterById. Gates
+   * ghost joins (a citizen owner never walks as a ghost). */
+  katlasCharacterByOwner(address) {
+    if (!address) return null;
+    for (const entry of this.katlasCharacters().values()) {
+      const insc = entry.canonical.inscription;
+      if (insc.unbound || insc.burned || insc.lostToFee) continue;
+      if (!insc.owner || insc.owner !== address) continue;
+      return { id: insc.id, owner: insc.owner,
+        name: characterDisplayName(entry.name), spec: entry.spec };
+    }
+    return null;
+  }
   katlasPlotOwner(n) {
     const entry = this.katlasRegistry().get(n);
     if (!entry) return null;
@@ -2199,6 +2213,7 @@ export function createGateway(cfg, deps = {}) {
   const presence = createKatlasPresence(
     deps.presenceProviders || {
       characters: (id) => indexer.katlasCharacterById(id),
+      citizenOf: (address) => indexer.katlasCharacterByOwner(address),
       plotOwner: (plot) => indexer.katlasPlotOwner(plot),
       firstPlotOf: (address) => indexer.katlasFirstPlotOf(address),
     });
@@ -2209,6 +2224,7 @@ export function createGateway(cfg, deps = {}) {
     CHARACTER_NOT_FOUND: 404, PLOT_NOT_CLAIMED: 404,
     SESSION_NOT_FOUND: 404,
     INVITE_REVOKED: 409, STALE_STATEMENT: 409, BAD_SEQ: 409,
+    HAS_CITIZEN: 409,
     PRESENCE_TOO_FAST: 429, PRESENCE_FULL: 429,
   };
   async function presenceReadBody(req, res) {
@@ -2242,7 +2258,8 @@ export function createGateway(cfg, deps = {}) {
       const params = new URL(req.url, 'http://127.0.0.1').searchParams;
       if (sub === 'city') {
         return send(req, res, 200, { ok: true, ...label(),
-          available: true, citizensHere: presence.count(),
+          available: true, citizensHere: presence.countCitizens(),
+          guestsHere: presence.countGuests(),
           relay: true,
           note: 'gateway relay presence — in-memory only, not on-chain' });
       }
@@ -2257,7 +2274,8 @@ export function createGateway(cfg, deps = {}) {
         return send(req, res, 200, { ok: true, ...label(), plot,
           citizens,
           /* legacy P5 shape for the 2D plot viewer */
-          visitors: citizens.map((c) => ({ id: c.characterId,
+          visitors: citizens.map((c) => ({
+            id: c.characterId || ('guest:' + c.guest),
             name: c.name, x: c.x, y: 0, z: c.z })),
           relay: true,
           note: 'gateway relay presence — in-memory only, not on-chain' });
@@ -2299,6 +2317,7 @@ export function createGateway(cfg, deps = {}) {
     }
     switch (sub) {
       case 'join': return presenceResult(req, res, presence.join(body));
+      case 'ghostjoin': return presenceResult(req, res, presence.joinGhost(body));
       case 'move': return presenceResult(req, res, presence.move(body));
       case 'leave': return presenceResult(req, res, presence.leave(body));
       case 'enter': return presenceResult(req, res, presence.enter(body));
@@ -2306,6 +2325,7 @@ export function createGateway(cfg, deps = {}) {
       case 'invite': return presenceResult(req, res, presence.registerInvite(body));
       case 'revoke': return presenceResult(req, res, presence.revoke(body));
       case 'kick': return presenceResult(req, res, presence.kick(body));
+      case 'kickguest': return presenceResult(req, res, presence.kickGuest(body));
       default: return fail(req, res, 404, 'NOT_FOUND');
     }
   }

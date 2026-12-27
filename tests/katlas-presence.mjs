@@ -20,8 +20,13 @@ import {
   createKatlasPresence, presenceJoinMessage, presenceMoveMessage,
   presenceLeaveMessage, visitingAccessMessage,
   visitingInviteMessage, visitingRevokeMessage,
-  visitingKickMessage, KATLAS_DEFAULT_ACCESS,
+  visitingKickMessage, presenceGhostJoinMessage,
+  visitingGuestKickMessage, KATLAS_DEFAULT_ACCESS,
 } from '../src/katlas-presence.js';
+import {
+  buildGhostModel, ghostModelHash, characterModelHash,
+  KATLAS_CHAR_LAYERS,
+} from '../src/katlas-characters.js';
 import {
   createWebWalletFromPrivateKey, createEphemeralWebWallet,
   signWebPresence, presenceMessageFor,
@@ -44,6 +49,11 @@ const presence = createKatlasPresence({
     [CHAR_HOST]: { owner: host.address, name: 'Host Hero', spec: {} },
     [CHAR_VISITOR]: { owner: visitor.address, name: 'Blaze Runner', spec: {} },
   }[id] || null),
+  citizenOf: (address) => (address === host.address
+    ? { id: CHAR_HOST, owner: host.address }
+    : address === visitor.address
+      ? { id: CHAR_VISITOR, owner: visitor.address }
+      : null),
   plotOwner: (plot) => (plot === HOST_PLOT ? host.address : null),
   firstPlotOf: (address) => (address === host.address ? HOST_PLOT : null),
 });
@@ -97,12 +107,24 @@ async function move(session, token, seq, x, z) {
   assert.equal(presenceMessageFor(kickP), visitingKickMessage({
     plot: HOST_PLOT, character: CHAR_VISITOR, ts: 5 }),
     'kick text agrees');
+  const ghP = { action: 'ghost-join', address: host.address,
+    session: visitor.address, ts: 123 };
+  assert.equal(presenceMessageFor(ghP), presenceGhostJoinMessage({
+    address: host.address, session: visitor.address, ts: 123 }),
+    'ghost-join text: wallet == canonical');
+  const gkP = { action: 'kick-guest', plot: HOST_PLOT,
+    guest: visitor.address, ts: 5 };
+  assert.equal(presenceMessageFor(gkP), visitingGuestKickMessage({
+    plot: HOST_PLOT, guest: visitor.address, ts: 5 }),
+    'kick-guest text agrees');
   const ui = readFileSync(new URL('../src/katlas-ui.js',
     import.meta.url), 'utf8');
   for (const lit of ['KATLAS PRESENCE JOIN v1',
       'KATLAS PRESENCE MOVE v1', 'KATLAS PRESENCE LEAVE v1',
       'KATLAS VISITING ACCESS v1', 'KATLAS VISITING INVITE v1',
-      'KATLAS VISITING REVOKE v1', 'KATLAS VISITING KICK v1']) {
+      'KATLAS VISITING REVOKE v1', 'KATLAS VISITING KICK v1',
+      'KATLAS PRESENCE GHOST JOIN v1',
+      'KATLAS VISITING GUEST-KICK v1']) {
     assert.ok(ui.includes(lit), 'portal mirror carries ' + lit);
   }
   console.log('ok canonical texts: gateway == web wallet == portal mirror');
@@ -308,6 +330,157 @@ let inviteNonce;
   assert.equal(left.ok, true, 'signed leave works');
   assert.equal(presence.count(), 1, 'only the visitor remains');
   console.log('ok leave: session dropped');
+}
+
+/* ---------- GUEST GHOST (DeWayn 2026-12-26 18:53) ----------
+ * A wallet with no citizen walks as a Ghost ('Guest'), plaza
+ * spawn, open plots only; citizens can never downgrade. The
+ * host plot is Invite-only at this point and the citizen
+ * visitor is kicked from it — the ghost arc runs against
+ * exactly that state. */
+const ghost = await createWebWalletFromPrivateKey(key(13));
+async function ghostJoin(wallet) {
+  const session = await createEphemeralWebWallet();
+  const ts = clock;
+  const signed = await walletSign(wallet, { action: 'ghost-join',
+    address: wallet.address, session: session.address, ts });
+  const res = presence.joinGhost({ address: wallet.address,
+    sessionAddress: session.address, ts, ...signed });
+  return { res, session };
+}
+{
+  const session = await createEphemeralWebWallet();
+  const ts = clock;
+  const msg = presenceGhostJoinMessage({ address: ghost.address,
+    session: session.address, ts });
+  assert.equal(presence.joinGhost({ address: ghost.address,
+    sessionAddress: session.address, ts, message: msg,
+    signatureHex: '0'.repeat(128) }).error, 'BAD_SIGNATURE',
+    'forged ghost join rejects');
+  const downgrade = await ghostJoin(host);
+  assert.equal(downgrade.res.error, 'HAS_CITIZEN',
+    'citizen owner ghost join refuses (no downgrading)');
+  console.log('ok ghost gates: forged rejects, citizen cannot downgrade');
+}
+const G = await ghostJoin(ghost);
+assert.equal(G.res.ok, true, 'ghost joins');
+assert.equal(G.res.you.kind, 'ghost');
+assert.equal(G.res.you.name, 'Guest', 'ghost name is exactly Guest');
+assert.deepEqual([G.res.spawn.x, G.res.spawn.z], [5000.5, 5000.5],
+  'ghost always spawns at the Genesis plaza');
+assert.equal(G.res.guestsHere, 1, 'one guest counted');
+assert.equal(G.res.citizensHere, 1, 'citizens counted separately');
+
+/* invite-only plot refuses the ghost; a pass is no use to it */
+let gmv = await move(G.session, G.res.token, 1, 5000.5, 5001.5);
+assert.ok(gmv.you.blocked && gmv.you.blocked.reason === 'invite',
+  'ghost kept out of the invite-only plot');
+assert.notEqual(gmv.you.plot, HOST_PLOT);
+{
+  const entered = presence.enter({ token: G.res.token,
+    invite: { plot: HOST_PLOT, guest: 'any',
+      expiresAt: clock + 3600000, nonce: 'a'.repeat(32),
+      ts: clock, message: 'x', signatureHex: '0'.repeat(128) } });
+  assert.equal(entered.error, 'INVITE_NOT_FOR_YOU',
+    'ghost cannot present an invite pass');
+  console.log('ok ghost at invite-only plot: refused, pass useless');
+}
+
+/* owner opens the plot -> ghost walks in beside the citizen */
+{
+  tick();
+  const signed = await walletSign(host, { action: 'access',
+    plot: HOST_PLOT, access: 'open', owner: host.address, ts: clock });
+  assert.equal(presence.setAccess({ plot: HOST_PLOT,
+    access: 'open', ts: clock, ...signed }).ok, true, 'owner reopens');
+}
+gmv = await move(G.session, G.res.token, 2, 5000.5, 5001.5);
+assert.equal(gmv.you.plot, HOST_PLOT, 'ghost entered the open plot');
+assert.ok(gmv.citizens.some((c) => c.characterId === CHAR_VISITOR
+  && c.name === 'Blaze Runner'), 'ghost sees the citizen, named');
+{
+  const inPlot = presence.citizensInPlot(HOST_PLOT);
+  const ge = inPlot.find((c) => c.kind === 'ghost');
+  assert.ok(ge && ge.name === 'Guest' && ge.guest === ghost.address,
+    'plot read lists the ghost as a Guest');
+}
+mv = await move(V.session, V.res.token, 11, 5000.5, 5001.4);
+assert.ok(mv.citizens.some((c) => c.kind === 'ghost'
+  && c.name === 'Guest' && c.guest === ghost.address),
+  'citizen sees the ghost beside them, named Guest');
+console.log('ok ghost visit: mutual visibility on the open plot');
+
+/* owner kicks the ghost -> out, notice delivered, kick holds */
+{
+  tick();
+  const signed = await walletSign(host, { action: 'kick-guest',
+    plot: HOST_PLOT, guest: ghost.address,
+    owner: host.address, ts: clock });
+  assert.equal(presence.kickGuest({ plot: HOST_PLOT,
+    guest: ghost.address, ts: clock, ...signed }).ok, true,
+    'owner kicks the guest');
+}
+gmv = await move(G.session, G.res.token, 3, 5000.6, 5001.5);
+assert.ok(gmv.you.blocked && gmv.you.blocked.reason === 'kicked',
+  'kicked ghost is put out with the reason');
+assert.equal(gmv.you.kickedFrom, HOST_PLOT,
+  'guest-kick notice delivered');
+gmv = await move(G.session, G.res.token, 4, 5000.5, 5001.5);
+assert.ok(gmv.you.blocked && gmv.you.blocked.reason === 'kicked',
+  'guest kick holds');
+console.log('ok guest kick: ghost out, notice delivered, kick holds');
+
+/* ghost leave drops the guest count */
+{
+  tick();
+  const ts = clock;
+  const seq = 5; /* ghost has moved four times */
+  const message = presenceLeaveMessage({ session: G.session.address,
+    seq, ts });
+  const signatureHex = await G.session.signSchnorr(sha256(message));
+  const left = presence.leave({ token: G.res.token, seq, ts,
+    message, signatureHex });
+  assert.equal(left.ok, true, 'signed ghost leave works');
+  assert.equal(left.guestsHere, 0, 'no guests remain');
+  assert.equal(left.citizensHere, 1, 'the citizen remains');
+  console.log('ok ghost leave: guest count drops');
+}
+
+/* ghost model: hash distinct from every citizen in a sweep */
+{
+  const model = buildGhostModel();
+  assert.ok(model.length > 40, 'ghost model has substance ('
+    + model.length + ' blocks)');
+  const gh = ghostModelHash();
+  assert.match(gh, /^[0-9a-f]{8}$/);
+  const base = {};
+  for (const layer of KATLAS_CHAR_LAYERS) {
+    base[layer.key] = layer.options[0].id;
+  }
+  const seen = new Set();
+  const check = (spec) => {
+    const h = characterModelHash(spec);
+    assert.ok(h && h !== gh,
+      'citizen model hash never equals the ghost hash');
+    seen.add(h);
+  };
+  for (const layer of KATLAS_CHAR_LAYERS) {
+    for (const opt of layer.options) {
+      check({ ...base, [layer.key]: opt.id });
+    }
+  }
+  let seed = 42;
+  const rnd = () => (seed = (seed * 1103515245 + 12345) % 2147483648);
+  for (let i = 0; i < 300; i++) {
+    const spec = {};
+    for (const layer of KATLAS_CHAR_LAYERS) {
+      spec[layer.key] = layer.options[rnd() % layer.options.length].id;
+    }
+    check(spec);
+  }
+  assert.ok(seen.size > 200, 'sweep covered ' + seen.size
+    + ' distinct citizen models');
+  console.log('ok ghost model: hash distinct across the citizen sweep');
 }
 
 console.log('PASS katlas-presence');
