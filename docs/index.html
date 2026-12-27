@@ -3243,7 +3243,9 @@ return listingKind(l,kinds)===filter;});}
 function classifyListing(l){
 if(!l||l.assetType!=="inscription")return Promise.resolve(null);
 var id=l.assetId,cur=mkKinds[id];
-if(cur)return cur.promise||Promise.resolve(cur);
+if(cur){
+if(cur.state==="failed"&&Date.now()>=cur.retryAt)delete mkKinds[id];
+else return cur.promise||Promise.resolve(cur);}
 var g=gateway();
 var entry={state:"loading",kind:null,plot:null,traits:null,name:null};
 mkKinds[id]=entry;
@@ -3267,7 +3269,7 @@ if(k.kind==="citizen"){entry.traits=k.traits;entry.name=k.name;}}}
 entry.state="done";
 if(mkListings.length)render(mkListings);
 return entry;})
-.catch(function(){entry.state="done";entry.kind=null;return entry;});
+.catch(function(){entry.state="failed";entry.retryAt=Date.now()+45000;entry.kind=null;return entry;});
 return entry.promise;}
 function classifyAll(listings){
 (listings||[]).forEach(function(l){
