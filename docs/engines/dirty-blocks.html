@@ -3286,6 +3286,37 @@
         });
       }
 
+      /* KATLAS bridge hook (2026-12-26 fix): this whole studio
+       * runs inside an IIFE, so `state` and
+       * syncAllStateToSceneAndUI exist ONLY in this closure.
+       * The bridge script below is a separate top-level script
+       * and its bare `state` reads threw ReferenceError on
+       * every call — swallowed by its try/catch, so no spec
+       * ever reached the portal and the claim button waited
+       * forever ("Waiting for studio…"). Expose the two
+       * operations the bridge needs, from inside the closure —
+       * BEFORE the init calls below, so the hook exists (and
+       * read() works) even if scene init ever throws. */
+      window.__katStudio = {
+        read: function () {
+          return { seed: state.seed | 0, skin: state.skinIdx,
+            accent: state.slimeIdx, shirtColor: state.shirtIdx,
+            pantsColor: state.pantsIdx, face: state.faceIdx,
+            shirt: state.shirtDesignIdx, head: state.headMutationIdx,
+            body: state.bodyHorrorIdx, flies: !!state.fliesEnabled,
+            fumes: !!state.fumesEnabled };
+        },
+        apply: function (s) {
+          if (!s) return;
+          if (Number.isInteger(s.seed)) state.seed = s.seed;
+          state.skinIdx = s.skin; state.slimeIdx = s.accent;
+          state.shirtIdx = s.shirtColor; state.pantsIdx = s.pantsColor;
+          state.faceIdx = s.face; state.shirtDesignIdx = s.shirt;
+          state.headMutationIdx = s.head; state.bodyHorrorIdx = s.body;
+          state.fliesEnabled = !!s.flies; state.fumesEnabled = !!s.fumes;
+          syncAllStateToSceneAndUI();
+        }
+      };
       /* ============================================================================
          17. INITIALIZE APPLICATION
          ============================================================================ */
@@ -3307,6 +3338,12 @@
   (function () {
     var ENGINE = 'dirty-blocks';
     function readSpec() {
+      /* the studio state lives inside the studio's own IIFE —
+       * read it through the hook it exposes (bare `state`
+       * here threw ReferenceError, the 2026-12-26 stall). */
+      if (window.__katStudio && window.__katStudio.read) {
+        return window.__katStudio.read();
+      }
       return { seed: state.seed | 0, skin: state.skinIdx,
         accent: state.slimeIdx, shirtColor: state.shirtIdx,
         pantsColor: state.pantsIdx, face: state.faceIdx,
@@ -3315,6 +3352,10 @@
         fumes: !!state.fumesEnabled };
     }
     function applySpec(s) {
+      if (window.__katStudio && window.__katStudio.apply) {
+        window.__katStudio.apply(s);
+        return;
+      }
       if (!s) return;
       if (Number.isInteger(s.seed)) state.seed = s.seed;
       state.skinIdx = s.skin; state.slimeIdx = s.accent;
@@ -3324,16 +3365,40 @@
       state.fliesEnabled = !!s.flies; state.fumesEnabled = !!s.fumes;
       syncAllStateToSceneAndUI();
     }
-    function post() {
+    /* Robust handshake (2026-12-26): the first successful
+     * read also posts {type:'ready'}; a read/apply failure
+     * posts {type:'error'} with the real message (throttled)
+     * so the portal can NAME the failure instead of waiting
+     * forever. Nothing in this bridge fails silently. */
+    var readySent = false, lastErr = '', lastErrAt = 0;
+    function postError(e) {
+      var msg = String((e && e.message) || e || 'unknown bridge error');
+      var now = Date.now();
+      if (msg === lastErr && now - lastErrAt < 5000) return;
+      lastErr = msg; lastErrAt = now;
       try { parent.postMessage({ katlasEngineBridge: 1,
-        engine: ENGINE, spec: readSpec() }, '*'); } catch (e) {}
+        engine: ENGINE, type: 'error', error: msg }, '*'); } catch (e2) {}
+    }
+    function post() {
+      var spec;
+      try { spec = readSpec(); }
+      catch (e) { postError(e); return false; }
+      try { parent.postMessage({ katlasEngineBridge: 1,
+        engine: ENGINE, spec: spec }, '*'); } catch (e) { return false; }
+      if (!readySent) {
+        readySent = true;
+        try { parent.postMessage({ katlasEngineBridge: 1,
+          engine: ENGINE, type: 'ready' }, '*'); } catch (e) {}
+      }
+      return true;
     }
     window.addEventListener('message', function (ev) {
       var d = ev.data;
       if (!d || d.katlasEngineBridge !== 1) return;
+      if (d.engine && d.engine !== ENGINE) return;
       if (d.type === 'get') post();
       if (d.type === 'apply' && d.spec) {
-        try { applySpec(d.spec); } catch (e) {}
+        try { applySpec(d.spec); } catch (e) { postError(e); }
         post();
       }
     });
@@ -3348,7 +3413,7 @@
       try {
         var s = JSON.stringify(readSpec());
         if (s !== last) { last = s; post(); }
-      } catch (e) {}
+      } catch (e) { postError(e); }
     }, 700);
     window.addEventListener('load', function () {
       [600, 1800, 3500].forEach(function (ms) {

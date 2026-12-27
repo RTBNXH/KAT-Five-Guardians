@@ -2876,16 +2876,40 @@
       computeRarity();
       refreshAllVisualsAndUI();
     }
-    function post() {
+    /* Robust handshake (2026-12-26): the first successful
+     * read also posts {type:'ready'}; a read/apply failure
+     * posts {type:'error'} with the real message (throttled)
+     * so the portal can NAME the failure instead of waiting
+     * forever. Nothing in this bridge fails silently. */
+    var readySent = false, lastErr = '', lastErrAt = 0;
+    function postError(e) {
+      var msg = String((e && e.message) || e || 'unknown bridge error');
+      var now = Date.now();
+      if (msg === lastErr && now - lastErrAt < 5000) return;
+      lastErr = msg; lastErrAt = now;
       try { parent.postMessage({ katlasEngineBridge: 1,
-        engine: ENGINE, spec: readSpec() }, '*'); } catch (e) {}
+        engine: ENGINE, type: 'error', error: msg }, '*'); } catch (e2) {}
+    }
+    function post() {
+      var spec;
+      try { spec = readSpec(); }
+      catch (e) { postError(e); return false; }
+      try { parent.postMessage({ katlasEngineBridge: 1,
+        engine: ENGINE, spec: spec }, '*'); } catch (e) { return false; }
+      if (!readySent) {
+        readySent = true;
+        try { parent.postMessage({ katlasEngineBridge: 1,
+          engine: ENGINE, type: 'ready' }, '*'); } catch (e) {}
+      }
+      return true;
     }
     window.addEventListener('message', function (ev) {
       var d = ev.data;
       if (!d || d.katlasEngineBridge !== 1) return;
+      if (d.engine && d.engine !== ENGINE) return;
       if (d.type === 'get') post();
       if (d.type === 'apply' && d.spec) {
-        try { applySpec(d.spec); } catch (e) {}
+        try { applySpec(d.spec); } catch (e) { postError(e); }
         post();
       }
     });
@@ -2900,7 +2924,7 @@
       try {
         var s = JSON.stringify(readSpec());
         if (s !== last) { last = s; post(); }
-      } catch (e) {}
+      } catch (e) { postError(e); }
     }, 700);
     window.addEventListener('load', function () {
       [600, 1800, 3500].forEach(function (ms) {
