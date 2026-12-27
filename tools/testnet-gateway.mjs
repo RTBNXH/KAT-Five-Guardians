@@ -1036,6 +1036,11 @@ export class BlockIndexer {
             candidateLocation: insc.candidateLocation ?? null,
             burned: insc.burned, lostToFee: insc.lostToFee,
             creator: insc.creator,
+            // Copy, not reference: place() only appends, so a
+            // shallow copy is the exact pre-block lineage and
+            // Object.assign on rollback restores it wholesale.
+            ownerHistory: Array.isArray(insc.ownerHistory)
+              ? insc.ownerHistory.slice() : [],
           });
         }
       };
@@ -1048,6 +1053,19 @@ export class BlockIndexer {
         }
         insc.owner = placed.owner; insc.location = placed.location;
         insc.burned = placed.burned; insc.lostToFee = placed.lostToFee;
+        // Owner lineage (2026-12-26, buildings-travel rule): one
+        // point per ownership CHANGE at the block it happened, so
+        // registries can resolve who owned an inscription at any
+        // past height (e.g. whether a KATLAS build's author owned
+        // the plot when the build was inscribed). Append-only;
+        // same-owner moves add nothing. A burn/lost placement
+        // records owner:null from that height.
+        if (!Array.isArray(insc.ownerHistory)) insc.ownerHistory = [];
+        { const hist = insc.ownerHistory;
+          const last = hist.length ? hist[hist.length - 1] : null;
+          if (!last || last.owner !== placed.owner) {
+            hist.push({ height: h, owner: placed.owner });
+          } }
         if (placed.location) {
           const k = placed.location.txid + ':' + placed.location.vout;
           if (!this.inscriptionLocations.has(k)) {
@@ -1193,7 +1211,8 @@ export class BlockIndexer {
             sha256: createHash('sha256').update(env.content).digest('hex'),
             content: oversized ? null : env.content,
             contentOversized: oversized,
-            owner: null, location: null, candidateLocation: null,
+            owner: null, ownerHistory: [], location: null,
+            candidateLocation: null,
             burned: false, lostToFee: false,
             creator: null,
             pointer: env.pointer === null || env.pointer === undefined
@@ -1682,6 +1701,8 @@ export class BlockIndexer {
       blockHash: insc.blockHash,
       confirmations: this.height - insc.height + 1,
       owner: insc.owner, creator: insc.creator ?? null,
+      ownerHistory: Array.isArray(insc.ownerHistory)
+        ? insc.ownerHistory : [],
       location: insc.location,
       burned: insc.burned, lostToFee: insc.lostToFee,
       pointer: insc.pointer ?? null,

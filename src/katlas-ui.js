@@ -1413,34 +1413,78 @@
       && Object.prototype.hasOwnProperty.call(ENGINES, id))
       ? ENGINES[id] : null;
   }
-  function validateEngineSpec(engineId, spec) {
+  /* Verbose twin of the canonical validator (mirror of
+   * validateEngineSpecVerbose in src/katlas-engines.js — the
+   * two must agree field-for-field and reason-for-reason;
+   * tests/katlas-engines.mjs asserts it). Names the FIRST
+   * failing field so a rejected studio spec is never silent. */
+  function validateEngineSpecVerbose(engineId, spec) {
     var e = engineDef(engineId);
-    if (!e || !spec || typeof spec !== "object" || Array.isArray(spec)) return null;
+    if (!e) return { ok: false, field: "engine",
+      reason: 'unknown engine "' + String(engineId) + '"' };
+    if (!spec || typeof spec !== "object" || Array.isArray(spec)) {
+      return { ok: false, field: "spec",
+        reason: "spec is not an object" };
+    }
     var allowed = { seed: 1 };
     e.fields.forEach(function (f) { allowed[f[0]] = 1; });
-    for (var k of Object.keys(spec)) if (!allowed[k]) return null;
+    for (var k of Object.keys(spec)) {
+      if (!allowed[k]) return { ok: false, field: k,
+        reason: 'unknown field "' + k + '" for ' + e.title };
+    }
     if (!Number.isInteger(spec.seed) || spec.seed < e.seedMin
-        || spec.seed > e.seedMax) return null;
+        || spec.seed > e.seedMax) {
+      return { ok: false, field: "seed",
+        reason: "seed must be an integer in " + e.seedMin + ".."
+          + e.seedMax + ", got " + JSON.stringify(spec.seed) };
+    }
     var out = { seed: spec.seed };
     for (var i = 0; i < e.fields.length; i++) {
       var key = e.fields[i][0], f = e.fields[i][1], v = spec[key];
+      if (v === undefined) return { ok: false, field: key,
+        reason: 'field "' + key + '" is missing' };
       if (f.kind === "index") {
-        if (!Number.isInteger(v) || v < 0 || v >= f.size) return null;
+        if (!Number.isInteger(v) || v < 0 || v >= f.size) {
+          return { ok: false, field: key,
+            reason: 'field "' + key + '" must be an integer in 0..'
+              + (f.size - 1) + ", got " + JSON.stringify(v) };
+        }
         out[key] = v;
       } else if (f.kind === "id") {
-        if (typeof v !== "string" || f.ids.indexOf(v) < 0) return null;
+        if (typeof v !== "string" || f.ids.indexOf(v) < 0) {
+          return { ok: false, field: key,
+            reason: 'field "' + key + '" must be one of '
+              + f.ids.join("/") + ", got " + JSON.stringify(v) };
+        }
         out[key] = v;
       } else if (f.kind === "hex") {
-        if (typeof v !== "string") return null;
+        if (typeof v !== "string") {
+          return { ok: false, field: key,
+            reason: 'field "' + key + '" must be a palette colour string, got '
+              + JSON.stringify(v) };
+        }
         var up = v.toUpperCase();
-        if (f.hexes.indexOf(up) < 0) return null;
+        if (f.hexes.indexOf(up) < 0) {
+          return { ok: false, field: key,
+            reason: 'field "' + key + '" colour ' + v
+              + " is not in the " + e.title + " palette" };
+        }
         out[key] = up;
       } else if (f.kind === "bool") {
-        if (typeof v !== "boolean") return null;
+        if (typeof v !== "boolean") {
+          return { ok: false, field: key,
+            reason: 'field "' + key + '" must be true or false, got '
+              + JSON.stringify(v) };
+        }
         out[key] = v;
-      } else return null;
+      } else return { ok: false, field: key,
+        reason: 'field "' + key + '" has an unknown kind' };
     }
-    return out;
+    return { ok: true, spec: out };
+  }
+  function validateEngineSpec(engineId, spec) {
+    var r = validateEngineSpecVerbose(engineId, spec);
+    return r.ok ? r.spec : null;
   }
   function engineSpecKey(engineId, spec) {
     var s = validateEngineSpec(engineId, spec);
@@ -2353,6 +2397,25 @@
     return { op: "build", plot: c.p, v: c.v, data: null,
       count: c.c || 0, id: inscId };
   }
+  /* Mirror of katlasOwnerAtHeight (src/katlas.js): owner of an
+   * inscription at a past height from its ownerHistory lineage.
+   * undefined = no lineage recorded; null = lineage exists but
+   * nobody owned it at that height; otherwise the address. */
+  function ownerAtHeight(insc, height) {
+    if (!insc || !Number.isInteger(height)) return undefined;
+    var hist = insc.ownerHistory;
+    if (!Array.isArray(hist) || !hist.length) return undefined;
+    var owner = null, best = -1;
+    for (var i = 0; i < hist.length; i++) {
+      var pt = hist[i];
+      if (!pt || !Number.isInteger(pt.height)) continue;
+      if (pt.height <= height && pt.height >= best) {
+        best = pt.height;
+        owner = pt.owner != null ? pt.owner : null;
+      }
+    }
+    return owner;
+  }
   function liveOwner(entry) {
     var insc = entry.canonical.inscription;
     if (insc.unbound || insc.burned || insc.lostToFee) return null;
@@ -2366,7 +2429,11 @@
    * locked-at-height claims are rejected (never claim, never
    * block), unconfirmed claims are PENDING (never claimed).
    * Builds count only when confirmed, parked then kept only
-   * when creator == final live owner, sorted by (v, number).
+   * when the build's creator owned the plot AT THE BUILD'S
+   * HEIGHT (claim ownerHistory lineage; builds travel with the
+   * plot across sales — 2026-12-26 19:18 rule), sorted by
+   * (v, number). Records with no lineage fall back to
+   * creator == final live owner.
    * The returned Map carries .pendingClaims (plot -> list),
    * .pendingBuilds and .rejectedClaims like the canonical. */
   function buildRegistry(records, opsById) {
@@ -2411,8 +2478,19 @@
     parked.forEach(function (pb) {
       var entry = registry.get(pb.build.plot);
       if (!entry) return;
-      var owner = liveOwner(entry);
-      if (!owner || pb.inscription.creator !== owner) return;
+      var atHeight = ownerAtHeight(entry.canonical.inscription,
+        pb.inscription.height);
+      if (atHeight !== undefined) {
+        // Lineage recorded: author must have owned the plot
+        // when this build was inscribed; the build then stays
+        // with the plot across later sales/transfers.
+        if (!atHeight || pb.inscription.creator !== atHeight) return;
+      } else {
+        // No lineage on the record (index predates
+        // ownerHistory): pre-2026-12-26 fallback rule.
+        var owner = liveOwner(entry);
+        if (!owner || pb.inscription.creator !== owner) return;
+      }
       entry.builds.push(pb);
     });
     registry.forEach(function (entry) {
@@ -2795,7 +2873,7 @@
    * there. The sale warnings below mirror the canonical texts
    * in src/markets-ui.js (asserted in tests/katlas-trading.mjs
    * via the built page). */
-  var PLOT_SALE_WARNING = "Buildings do NOT travel with the plot. You are selling the plot's claim inscription — the buyer gets the plot itself, and that is all. Your build inscriptions stay in your wallet: a build only shows on a plot while its creator owns the plot, so the buyer starts with bare land and can publish their own builds. If you own the plot again later, your builds show on it again.";
+  var PLOT_SALE_WARNING = "Everything built on this plot goes with it — the buyer gets the land and the buildings, and can keep building on top of them. You are selling the plot's claim inscription; the builds stay on the plot for whoever owns it, and the buyer publishes the next versions. Your build inscriptions remain in your wallet as history, but once the plot is sold or transferred you can no longer publish new builds to it.";
   var CITIZEN_SALE_WARNING = "Citizens are avatars. If this citizen is the one standing on your plots as your city avatar, selling it makes it the buyer's avatar when the sale settles — and your next citizen (if you have one) becomes your avatar instead. The avatar follows whoever holds the character inscription.";
   function gotoMarketList(inscId, statusText) {
     var tab = document.getElementById("tab-marketplace");
@@ -3372,7 +3450,7 @@
     if (me && s.owner === me && s.status === "claimed" && s.build) {
       panel.appendChild(el("div", null,
         "Buildings on this plot: v" + s.build.version + " · " + s.build.blocks
-        + " blocks. Buildings do NOT travel with a sale — the buyer gets the plot itself; your build inscriptions stay in your wallet and show again if you own the plot again."));
+        + " blocks. Everything built here goes with the plot if you sell or transfer it — the buyer gets the land and the buildings, and can keep building on top."));
     }
   }
   function refreshAfterForge() {
@@ -4547,7 +4625,31 @@
    * the SAME forgeRun flow as voxel citizens — inscription
    * size fee + network only, no protocol fee, first confirmed
    * claim wins the engine + spec combination. */
-  var eng = { id: null, spec: null, claiming: false, loadedFor: null };
+  /* Studio handshake state machine (2026-12-26 fix for
+   * DeWayn's phone report: the claim button waited forever —
+   * "Waiting for studio…" — because The Dirty Blocks' bridge
+   * read its state out of an IIFE closure and every spec post
+   * threw silently, and because this side never pinged, never
+   * timed out and never said what was wrong). Phases:
+   *   idle    — no engine selected
+   *   loading — iframe src set, document not loaded yet
+   *   waiting — document loaded, no valid spec received yet
+   *   ready   — a valid spec is in hand; claim can run
+   *   failed  — ENG_TIMEOUT_MS passed with no valid spec:
+   *             the panel says exactly that and offers a
+   *             working Reload. NEVER an eternal wait.
+   * The spec itself persists in eng.saved per engine, so
+   * switching engines or leaving Citizens never loses the
+   * character the user rolled; the studio is fully unloaded
+   * (src=about:blank — Babylon and its render loop die) so at
+   * most ONE live WebGL context exists in the generator area:
+   * the voxel preview OR a studio, never both (the preview's
+   * RAF loop also hard-stops while an engine is selected —
+   * see charGlFrame). */
+  var ENG_TIMEOUT_MS = 20000, ENG_PING_MS = 2500;
+  var eng = { id: null, spec: null, claiming: false, loadedFor: null,
+    phase: "idle", since: 0, lastPing: 0, lastError: null,
+    badSpec: null, saved: {}, restore: null, watch: 0 };
   /* The studio iframe is created dynamically, never static
    * markup (house rule: the page stays iframe-free in HTML;
    * dynamic previews build their frames in JS). */
@@ -4562,8 +4664,78 @@
     f.setAttribute("sandbox", "allow-scripts");
     f.style.cssText = "width:100%;height:620px;border:1px solid #333;"
       + "border-radius:12px;background:#0b0e14";
+    f.addEventListener("load", function () {
+      if (eng.id && eng.loadedFor === eng.id
+          && eng.phase === "loading") {
+        eng.phase = "waiting";
+        engPing();
+        renderEnginePanel();
+      }
+    });
     slot.appendChild(f);
     return f;
+  }
+  function engPing() {
+    var f = $("ka-eng-frame");
+    if (!f || !f.contentWindow || !eng.id || eng.loadedFor !== eng.id) return;
+    eng.lastPing = Date.now();
+    try {
+      f.contentWindow.postMessage(
+        { katlasEngineBridge: 1, engine: eng.id, type: "get" }, "*");
+    } catch (e) { /* a dead frame is the watchdog's job */ }
+  }
+  function engWatchStop() {
+    if (eng.watch) { clearInterval(eng.watch); eng.watch = 0; }
+  }
+  function engWatchStart() {
+    engWatchStop();
+    eng.watch = setInterval(function () {
+      if (!eng.id || eng.spec) { engWatchStop(); return; }
+      if (eng.phase !== "loading" && eng.phase !== "waiting") {
+        engWatchStop(); return;
+      }
+      if (Date.now() - eng.lastPing >= ENG_PING_MS) engPing();
+      if (Date.now() - eng.since > ENG_TIMEOUT_MS) {
+        eng.phase = "failed";
+        engWatchStop();
+        renderEnginePanel();
+        engOut("The studio didn't answer — no character arrived from "
+          + engineDef(eng.id).title + " after "
+          + Math.round(ENG_TIMEOUT_MS / 1000) + " seconds"
+          + (eng.lastError ? ". The studio reported: " + eng.lastError : "")
+          + ". Tap Reload the studio (under the claim button) to load it again. Nothing was claimed.");
+      }
+    }, 500);
+  }
+  function engUnload() {
+    engWatchStop();
+    var f = $("ka-eng-frame");
+    if (f && eng.loadedFor) {
+      try { f.src = "about:blank"; } catch (e) { /* noop */ }
+    }
+    eng.loadedFor = null;
+  }
+  function engLoad(id) {
+    var frame = engFrame();
+    if (!frame) return;
+    engUnload();
+    eng.loadedFor = id;
+    eng.phase = "loading";
+    eng.since = Date.now();
+    eng.lastPing = 0;
+    eng.lastError = null;
+    eng.badSpec = null;
+    frame.src = "engines/" + id + ".html";
+    engWatchStart();
+  }
+  function engReload() {
+    if (!eng.id) return;
+    var d = engineDef(eng.id);
+    eng.restore = eng.spec || eng.saved[eng.id] || null;
+    eng.spec = eng.restore;
+    engLoad(eng.id);
+    renderEnginePanel();
+    engOut("Reloading the " + d.title + " studio — fresh copy, same saved character if you had one. Watch the line above the claim button; it names the character as soon as the studio answers.");
   }
   function engOut(lines) {
     var e1 = $("ka-eng-out");
@@ -4571,8 +4743,16 @@
     charOut(lines);
   }
   function setEngineMode(id) {
-    eng.id = id || null;
-    eng.spec = null;
+    /* the outgoing engine keeps its rolled character */
+    if (eng.id && eng.spec) eng.saved[eng.id] = eng.spec;
+    var next = id || null;
+    if (eng.loadedFor && eng.loadedFor !== next) engUnload();
+    eng.id = next;
+    eng.spec = next ? (eng.saved[next] || null) : null;
+    eng.restore = eng.spec;
+    eng.lastError = null;
+    eng.badSpec = null;
+    eng.phase = !next ? "idle" : (eng.spec ? "ready" : "loading");
     var voxelIds = ["ka-char-wrap", "ka-char-portrait",
       "ka-char-pickers", "ka-char-summary", "ka-char-status"];
     voxelIds.forEach(function (x) {
@@ -4599,26 +4779,39 @@
         engineCombinations(eng.id).toLocaleString()
         + " possible characters in " + d.title
         + " · Generate in the studio is free · claiming costs inscription + network only";
-      var frame = engFrame();
-      if (frame && eng.loadedFor !== eng.id) {
-        eng.loadedFor = eng.id;
-        frame.src = "engines/" + eng.id + ".html";
+      if (eng.loadedFor !== eng.id) {
+        engLoad(eng.id);
         engOut(d.title + " studio loading — it runs fully offline (Babylon.js vendored with the portal). If the studio stays blank, you are probably viewing a downloaded copy of this page: open the live portal at 8ie8ieengine.xyz and tap Citizens again.");
       }
       renderEnginePanel();
     } else {
+      eng.phase = "idle";
       if (combos) combos.textContent = "";
       renderCharPanel();
     }
   }
   function renderEnginePanel() {
     var sum = $("ka-eng-summary"), st = $("ka-eng-status"),
-      btn = $("ka-eng-claim");
+      btn = $("ka-eng-claim"), rl = $("ka-eng-reload");
     if (!eng.id) return;
     var d = engineDef(eng.id);
+    if (rl) rl.hidden = eng.phase !== "failed";
     if (!eng.spec) {
       if (sum) sum.textContent = d.title + " — no character read from the studio yet.";
-      if (st) st.textContent = "Roll or pick traits in the studio above; the exact character appears here, checked against the claim index before you sign anything.";
+      if (st) {
+        if (eng.phase === "failed") {
+          st.textContent = "The studio didn't answer"
+            + (eng.lastError ? " — it reported: " + eng.lastError : "")
+            + ". Tap Reload the studio below to load it again. Nothing was claimed.";
+        } else if (eng.badSpec) {
+          st.textContent = "The studio sent a spec this portal cannot claim — "
+            + eng.badSpec.reason + ". Roll again in the studio; if it repeats, reload the studio.";
+        } else if (eng.phase === "loading") {
+          st.textContent = "Studio loading — Babylon and the studio code are on their way. The first load on a phone can take a few seconds; this line names the character the moment the studio answers.";
+        } else {
+          st.textContent = "Studio is running — waiting for it to hand over its character. Roll or pick traits in the studio; the exact character appears here, checked against the claim index before you sign anything.";
+        }
+      }
       if (btn) { btn.disabled = false; btn.textContent = "Claim this citizen (waiting for the studio)"; }
       return;
     }
@@ -4771,7 +4964,13 @@
   }
   /* Studio bridge (parent side): only the generator iframe's
    * own messages count, and every spec is re-validated here —
-   * the iframe is never trusted. */
+   * the iframe is never trusted. A spec that fails validation
+   * is NOT dropped silently (the pre-fix behaviour): the
+   * failing field is named in the Citizens feedback line and
+   * on the panel. A bridge 'error' post (the studio could not
+   * read its own state) is likewise named, and a 'ready' post
+   * answers the portal's 'get' pings so the watchdog can tell
+   * "still loading" from "never coming". */
   if (typeof window !== "undefined" && window.addEventListener) {
     window.addEventListener("message", function (ev) {
     var d = ev.data;
@@ -4779,9 +4978,57 @@
     var frame = $("ka-eng-frame");
     if (!frame || ev.source !== frame.contentWindow) return;
     if (!eng.id || d.engine !== eng.id) return;
-    var s = validateEngineSpec(d.engine, d.spec);
-    if (!s) return;
-    eng.spec = s;
+    if (d.type === "error") {
+      eng.lastError = typeof d.error === "string"
+        ? d.error.slice(0, 200) : "studio bridge error";
+      if (!eng.spec) renderEnginePanel();
+      return;
+    }
+    if (d.type === "ready") {
+      if (eng.phase === "loading") eng.phase = "waiting";
+      engPing();
+      return;
+    }
+    if (!d.spec) return;
+    var v = validateEngineSpecVerbose(d.engine, d.spec);
+    if (!v.ok) {
+      var sig = v.field + "|" + v.reason;
+      if (!eng.badSpec || eng.badSpec.sig !== sig) {
+        eng.badSpec = { sig: sig, field: v.field, reason: v.reason };
+        engOut("STUDIO SPEC REJECTED — " + engineDef(d.engine).title
+          + " sent a character this portal cannot claim: " + v.reason
+          + ". Nothing claimed. Roll again in the studio; if it repeats, reload the studio.");
+      }
+      if (!eng.spec) renderEnginePanel();
+      return;
+    }
+    eng.badSpec = null;
+    eng.lastError = null;
+    if (eng.restore
+        && engineSpecKey(eng.id, eng.restore)
+           !== engineSpecKey(eng.id, v.spec)) {
+      /* the studio booted to its own default while the user
+       * had a saved character here — hand the saved one back
+       * and keep showing it; the studio's echo of the apply
+       * clears eng.restore. */
+      var keep = eng.restore;
+      eng.spec = keep;
+      eng.saved[eng.id] = keep;
+      eng.phase = "ready";
+      engWatchStop();
+      try {
+        frame.contentWindow.postMessage(
+          { katlasEngineBridge: 1, engine: eng.id, type: "apply",
+            spec: keep }, "*");
+      } catch (e) { /* noop */ }
+      renderEnginePanel();
+      return;
+    }
+    eng.restore = null;
+    eng.spec = v.spec;
+    eng.saved[eng.id] = v.spec;
+    eng.phase = "ready";
+    engWatchStop();
     renderEnginePanel();
     });
   }
@@ -4859,11 +5106,17 @@
   }
   function engineCharCard(spec, engine, insc, owner, pending, citizenName) {
     var card = el("div", "ka-card");
+    /* the palette swatches are this card's media — they sit
+     * in the same fixed-ratio media box as voxel portraits so
+     * every citizen card has one uniform shape (2026-12-26
+     * card-overflow fix). */
+    var media = el("div", "ka-card-media");
+    media.appendChild(engineSwatches(engine, spec));
+    card.appendChild(media);
     card.appendChild(el("div", "ka-card-name", charDisplayName(citizenName)));
     card.appendChild(el("div", "ka-card-sub",
       engineDef(engine).title + " · Character #"
       + (insc.number !== null && insc.number !== undefined ? insc.number : "—")));
-    card.appendChild(engineSwatches(engine, spec));
     card.appendChild(el("div", "ka-card-dist", engineSummary(engine, spec)));
     card.appendChild(el("div", pending ? "ka-card-sub pending" : "ka-card-sub gold",
       pending ? "PENDING — claim unconfirmed (mempool)"
@@ -4947,10 +5200,16 @@
     if (found && found.engine) {
       setEngineMode(found.engine);
       eng.spec = validateEngineSpec(found.engine, found.spec);
+      if (eng.spec) {
+        eng.saved[eng.id] = eng.spec;
+        eng.restore = eng.spec;
+        eng.phase = "ready";
+      }
       renderEnginePanel();
       var fr = engFrame();
       if (fr && fr.contentWindow) {
         try { fr.contentWindow.postMessage({ katlasEngineBridge: 1,
+          engine: found.engine,
           type: "apply", spec: found.spec }, "*"); } catch (e) { /* noop */ }
       }
       engOut("Citizen " + id + " — a " + engineDef(found.engine).title
@@ -5140,6 +5399,23 @@
     charGl.count = list.length / 9;
   }
   function charGlFrame(ts) {
+    var panel0 = $("panel-katlas");
+    var charSec = $("ka-char-sec");
+    if (eng.id || (charSec && charSec.hidden)
+        || (panel0 && panel0.hidden)) {
+      /* 2026-12-26 lag fix: this loop used to reschedule
+       * itself BEFORE its hidden check, so it ran forever —
+       * including while a Babylon studio was active in the
+       * same view, two WebGL loops fighting over the phone's
+       * GPU. Now it STOPS (no reschedule) whenever an engine
+       * studio is selected, Citizens is left, or the panel
+       * hides; charGlSetModel restarts it when the voxel
+       * generator is on screen again. One live WebGL context
+       * in the generator area at a time. */
+      charGl.started = false;
+      charGl.raf = 0;
+      return;
+    }
     charGl.raf = requestAnimationFrame(charGlFrame);
     var gl = charGl.gl, cv = $("ka-char-view");
     if (!gl || !cv) return;
@@ -5208,6 +5484,8 @@
     });
     var ec = $("ka-eng-claim");
     if (ec) ec.addEventListener("click", claimEngineCharacter);
+    var er = $("ka-eng-reload");
+    if (er) er.addEventListener("click", engReload);
     var wk = $("ka-char-walk");
     if (wk) wk.addEventListener("click", function () {
       charGl.walk = !charGl.walk;
@@ -8606,50 +8884,42 @@
     card.appendChild(btn);
     return card;
   }
-  function gwCharCard(g) {
-    var card = el("div", "ka-card");
-    var cv = document.createElement("canvas");
-    cv.width = 144; cv.height = 108;
-    cv.className = "ka-thumb";
-    cv.setAttribute("aria-label", "Game-wave character " + g.name);
-    card.appendChild(cv);
-    var ctx = cv.getContext && cv.getContext("2d");
-    if (ctx) {
-      ctx.fillStyle = "#141821"; ctx.fillRect(0, 0, 144, 108);
-      ctx.fillStyle = "#f4c542";
-      ctx.font = "bold 42px sans-serif"; ctx.textAlign = "center";
-      var initials = g.name.split(" ").map(function (w) { return w[0]; })
-        .slice(0, 2).join("");
-      ctx.fillText(initials, 72, 68);
-    }
-    card.appendChild(el("div", "ka-card-name", g.name));
-    card.appendChild(el("div", "ka-card-dist", g.role));
-    card.appendChild(el("div", "ka-card-sub gold",
-      "Game-wave set · Inscription #" + g.number + " · not a generator claim"));
-    var rec = idx.byNumber.get(g.number);
-    var btn = document.createElement("button");
-    btn.type = "button"; btn.className = "btn";
-    btn.textContent = rec ? "View inscription" : "Not in index yet";
-    btn.disabled = !rec;
-    btn.addEventListener("click", function () {
-      if (!rec) return;
-      if (typeof window.openInscDetail === "function") {
-        window.openInscDetail(rec.id);
-      } else {
-        out("Game-wave inscription " + rec.id + " (#" + g.number + ").");
+  /* Portrait into a card canvas, with the standing rule
+   * enforced: a card shows the citizen's ACTUAL render or a
+   * named "Portrait unavailable" state — never initials or
+   * letter tiles (DeWayn, 2026-12-26). drawCharPortrait can
+   * throw on a malformed stored spec; the card must say so
+   * instead of leaving a blank canvas. */
+  function drawCardPortrait(cv, spec) {
+    var ok = false;
+    try { ok = drawCharPortrait(cv, spec) !== false; }
+    catch (e) { ok = false; }
+    if (ok) return true;
+    try {
+      var ctx = cv.getContext && cv.getContext("2d");
+      if (ctx) {
+        ctx.fillStyle = "#141821";
+        ctx.fillRect(0, 0, cv.width, cv.height);
+        ctx.fillStyle = "#f4c542";
+        ctx.font = "bold 13px sans-serif"; ctx.textAlign = "center";
+        ctx.fillText("Portrait unavailable", cv.width / 2, cv.height / 2 - 4);
+        ctx.fillStyle = "#9aa3b2";
+        ctx.font = "11px sans-serif";
+        ctx.fillText("render failed for this spec", cv.width / 2, cv.height / 2 + 14);
       }
-    });
-    card.appendChild(btn);
-    return card;
+    } catch (e) { /* canvas itself unavailable */ }
+    return false;
   }
   function charBrowseCard(spec, insc, owner, pending, citizenName) {
     var card = el("div", "ka-card");
+    var media = el("div", "ka-card-media");
     var cv = document.createElement("canvas");
     cv.width = 144; cv.height = 180;
     cv.className = "ka-thumb";
     cv.setAttribute("aria-label", "Voxel character portrait");
-    card.appendChild(cv);
-    drawCharPortrait(cv, spec);
+    media.appendChild(cv);
+    card.appendChild(media);
+    drawCardPortrait(cv, spec);
     card.appendChild(el("div", "ka-card-name", charDisplayName(citizenName)));
     card.appendChild(el("div", "ka-card-sub",
       "Character #" + (insc.number !== null && insc.number !== undefined
@@ -8708,13 +8978,10 @@
   function renderCharactersBrowse(grid, count, more) {
     grid.textContent = "";
     if (more) more.style.display = "none";
-    var head = el("div", "ka-card-sub",
-      "First collectible set — the 12 game-wave characters (Dec 26 game wave). "
-      + "Game inscriptions, NOT generator claims; below them, characters "
-      + "claimed through the generator above.");
-    head.style.gridColumn = "1 / -1";
-    grid.appendChild(head);
-    GW_CHARS.forEach(function (g) { grid.appendChild(gwCharCard(g)); });
+    /* DeWayn's ruling (2026-12-26 19:52): Browse → Characters
+     * lists ONLY generator-claimed citizens, same as the
+     * Citizens lists — the 12 game-wave characters are not
+     * generator claims and no longer appear here. */
     var claimed = [];
     idx.characters.forEach(function (entry) { claimed.push(entry); });
     claimed.sort(function (a, b) {
@@ -8734,7 +9001,7 @@
     if (count) {
       count.textContent = claimed.length.toLocaleString()
         + " generator-claimed characters · " + pendingCharTotal()
-        + " pending · 12 game-wave set";
+        + " pending";
     }
   }
   /* ---- KATLAS sub-views (2026-12-26): Map & Plots /
@@ -8754,6 +9021,16 @@
       if (btn) btn.setAttribute("aria-selected",
         kaView === p[1] ? "true" : "false");
     });
+    if (v !== "citizens") {
+      /* leaving Citizens unloads the studio entirely (Babylon
+       * + its render loop die) — the rolled spec survives in
+       * eng.saved and is restored on return. */
+      if (eng.loadedFor) engUnload();
+      engWatchStop();
+    } else if (eng.id && eng.loadedFor !== eng.id) {
+      engLoad(eng.id);
+      renderEnginePanel();
+    }
     if (v === "citizens") { renderCharPanel(); renderCitizens(); }
     if (v === "browse") { renderBrowse(); renderDistricts(); }
     if (v === "map") drawMap();
@@ -8774,9 +9051,14 @@
     }
     var me = account();
     var shown = 0;
-    if (citMode === "all") {
-      GW_CHARS.forEach(function (g) { grid.appendChild(gwCharCard(g)); shown++; });
-    }
+    /* DeWayn's ruling (2026-12-26 19:52): the Citizens lists
+     * show ONLY citizens that were actually generated and
+     * claimed through a generator (voxel + the three engine
+     * studios, confirmed + pending). The 12 game-wave
+     * characters are NOT generator claims, so they no longer
+     * appear here — they remain game-wave assets wherever the
+     * games surface them. Display scope only; no chain data
+     * touched, GW_CHARS itself is kept for the games. */
     var claimed = [];
     idx.characters.forEach(function (entry) { claimed.push(entry); });
     claimed.sort(function (a, b) {
@@ -8803,7 +9085,7 @@
         ? (me ? shown.toLocaleString() + " citizen(s) held by your wallet"
           : "Connect a wallet to see your citizens.")
         : claimed.length.toLocaleString() + " generator-claimed citizens · "
-          + pendingCharTotal() + " pending · 12 game-wave set";
+          + pendingCharTotal() + " pending";
     }
     if (!shown && citMode === "mine") {
       grid.appendChild(el("div", "fg-help", me
@@ -9263,6 +9545,7 @@
       buildModel: charModel, modelHash: charModelHash,
       summary: charSummary, statusFor: charSpecStatus,
       engines: ENGINES, validateEngineSpec: validateEngineSpec,
+      validateEngineSpecVerbose: validateEngineSpecVerbose,
       engineSpecKey: engineSpecKey, engineSummary: engineSummary,
       engineStatusFor: engineCharSpecStatus,
       avatarFor: charAvatarFor, drawPortrait: drawCharPortrait,
