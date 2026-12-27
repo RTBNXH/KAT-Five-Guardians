@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>KAT NFT Market — KATORDINALS Storefront (KAT Testnet)</title>
+<meta name="description" content="The KATORDINALS storefront: live KAT testnet listings — inscriptions, KATLAS plots and citizens, runes and rare sats. Signed offers, on-chain settlement, 1.5% buyer-side marketplace fee. Testnet only — testnet coins have no value.">
+<style>
+:root{--bg:#07090d;--panel:#0b0f16;--panel2:#101623;--line:#2b3347;--ink:#e8ecf4;--mut:#a3a3a3;--gold:#f4c542;--gold2:#ffb020;--red:#e10618;--green:#10b981}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{background:var(--bg);color:var(--ink);font:15px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-text-size-adjust:100%}
+a{color:var(--gold2)}
+.wrap{max-width:1180px;margin:0 auto;padding:0 14px 48px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px;padding:8px 14px;border-radius:10px;border:1px solid var(--line);background:#131a26;color:var(--ink);font:600 14px system-ui,sans-serif;cursor:pointer;text-decoration:none}
+.btn:hover{border-color:#3d4a68}
+.btn.hot{background:linear-gradient(180deg,#f4c542,#e0a81e);color:#171106;border-color:#8a6a14}
+.btn[aria-pressed="true"]{outline:2px solid var(--green)}
+.btn.goldline[aria-pressed="true"]{outline-color:var(--gold)}
+/* ---- hero ---- */
+.hero{margin:0 -14px;padding:30px 14px 20px;background:
+ radial-gradient(900px 300px at 15% -60px,rgba(244,197,66,.16),transparent 60%),
+ radial-gradient(700px 260px at 90% -40px,rgba(225,6,24,.12),transparent 60%),
+ linear-gradient(180deg,#0d1220,#07090d);border-bottom:1px solid var(--line)}
+.hero-in{max-width:1180px;margin:0 auto}
+.brand{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.mark{width:46px;height:46px;flex:0 0 auto}
+.brand .word{font:900 21px/1.1 system-ui,sans-serif;letter-spacing:.06em}
+.brand .word small{display:block;font:700 10.5px system-ui,sans-serif;letter-spacing:.32em;color:var(--gold)}
+.pill{display:inline-block;padding:3px 10px;border-radius:999px;font:800 11px system-ui,sans-serif;letter-spacing:.08em}
+.pill.test{background:var(--red);color:#fff}
+.pill.net{background:#131a26;border:1px solid var(--line);color:var(--mut)}
+.hero h1{font:900 clamp(30px,6vw,52px)/1.05 system-ui,sans-serif;margin:16px 0 8px;letter-spacing:.01em}
+.hero h1 .g{color:var(--gold)}
+.hero p.lede{max-width:720px;color:#c9d2e0;font-size:16.5px;margin:0 0 14px}
+.hero p.atomic{max-width:720px;color:#e8ecf4;font-size:14.5px;margin:0 0 8px;border-left:3px solid var(--gold);padding-left:10px}
+.hero p.atomic.dim{color:var(--mut);border-left-color:var(--line);font-size:13.5px}
+.hero .stats{display:flex;gap:8px 22px;flex-wrap:wrap;color:var(--mut);font-size:13.5px;margin-top:10px}
+.hero .stats b{color:var(--ink);font-size:15px}
+.hero nav.doors{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}
+/* ---- sections ---- */
+section.blk{margin-top:26px}
+.blk-head{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin:0 0 4px}
+.blk-head h2{font:900 22px system-ui,sans-serif;margin:0}
+.blk-head .tag{color:var(--gold);font:800 11px system-ui,sans-serif;letter-spacing:.22em}
+.sub{color:var(--mut);font-size:13.5px;margin:4px 0 10px}
+.out{white-space:pre-wrap;overflow-wrap:anywhere;background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:10px 12px;min-height:20px;font-size:13.5px}
+.out:empty{display:none}
+/* ---- search ---- */
+.searchbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:12px 0 4px}
+.searchbar input[type="search"]{flex:1 1 240px;min-height:46px;font-size:16px;padding:8px 12px;border-radius:10px;border:1px solid var(--line);background:var(--panel2);color:var(--ink)}
+.searchbar .note{flex:1 1 100%;color:var(--mut);font-size:12.5px;min-height:16px}
+/* ---- markets module (mirrors the portal's KAT Markets styles) ---- */
+.kmkt{border:1px solid var(--line);border-radius:14px;padding:14px;margin:14px 0;background:var(--panel)}
+.kmkt h3{margin:0 0 6px}
+.kmkt-card{border:1px solid #262626;border-radius:12px;padding:12px;margin:10px 0;overflow-wrap:anywhere;background:#0d1119}
+.kmkt-lines{margin:6px 0;line-height:1.5}
+.kmkt-row{display:flex;gap:8px;flex-wrap:wrap}
+.kmkt-row .btn,.kmkt .btn{min-height:44px}
+.kmkt label{display:block;margin:10px 0 4px}
+.kmkt input,.kmkt select{width:100%;box-sizing:border-box;min-height:44px;font-size:16px;padding:8px;border-radius:8px;border:1px solid var(--line);background:var(--panel2);color:var(--ink)}
+.kmkt-art{position:relative;aspect-ratio:1;max-height:340px;background:#000;border-radius:10px;overflow:hidden;display:grid;place-items:center;color:var(--mut);margin-bottom:10px;text-align:center;padding:6px}
+.kmkt-art>*{max-width:100%;max-height:100%}
+.kmkt-art img{width:100%;height:100%;object-fit:contain}
+.kmkt-art canvas{width:auto;height:100%;max-width:100%}
+.kmkt-art iframe{width:100%;height:100%;border:0}
+.kmkt-chips{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0;position:sticky;top:0;z-index:6;background:var(--panel);padding:8px 0}
+.kmkt-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px;margin:8px 0}
+.kmkt-cards .kmkt-card{margin:0;display:flex;flex-direction:column}
+.kmkt-cards .kmkt-row{margin-top:auto}
+.kmkt-meta{color:var(--mut);font-size:12px}
+.kmkt-badge{position:absolute;top:8px;left:8px;background:var(--gold);color:#141005;font:800 11px system-ui,sans-serif;padding:3px 8px;border-radius:999px;z-index:2}
+.kmkt-count{color:var(--mut);font-size:13px;margin:6px 0}
+.kmkt-more{width:100%;margin:10px 0}
+.kmkt-group{margin:16px 0 4px;font-size:15px}
+.kmkt-explain{font-size:12px;color:var(--mut);line-height:1.5}
+.kmkt-grid{display:grid;grid-template-columns:1fr;gap:4px}
+@media(min-width:640px){.kmkt-grid{grid-template-columns:1fr 1fr}}
+.kmkt-num{font-size:21px;line-height:1.25}
+.kmkt-plotbar{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;margin:2px 0 10px}
+.kmkt-pchips{display:flex;gap:8px;flex-wrap:wrap}
+.kmkt-pchips .btn[aria-pressed="true"]{outline:2px solid var(--gold)}
+.kmkt-sortwrap{display:flex;gap:6px;align-items:center;color:var(--mut);font-size:13px;margin:0}
+.kmkt-sort{min-height:44px;font-size:16px;padding:8px;border-radius:8px}
+.kmkt-empty{color:var(--mut)}
+.pv{display:grid;place-items:center;width:100%;height:100%}
+.pv img{max-width:100%;max-height:100%;object-fit:contain}
+.pv-text{margin:0;width:100%;height:100%;overflow:auto;text-align:left;font:11.5px/1.45 ui-monospace,Menlo,Consolas,monospace;color:#c9d2e0;padding:8px;white-space:pre-wrap;overflow-wrap:anywhere}
+.pv audio,.pv video{width:100%}
+/* ---- rare sats shelf ---- */
+.shelf{border:1px solid #4a3a10;border-radius:14px;padding:14px;background:linear-gradient(180deg,rgba(244,197,66,.06),rgba(244,197,66,.015));margin:14px 0}
+.rarity{display:inline-block;padding:2px 8px;border-radius:999px;font:800 10.5px system-ui,sans-serif;letter-spacing:.06em;margin:0 4px 4px 0;border:1px solid var(--line);color:var(--ink);background:#131a26}
+.rarity.MYTHIC{background:linear-gradient(180deg,#f4c542,#b97f10);color:#171106;border-color:#8a6a14}
+.rarity.LEGENDARY{background:#3b1d5e;color:#e6d4ff;border-color:#6d3bc4}
+.rarity.EPIC{background:#5e1d2b;color:#ffd4dc;border-color:#c43b52}
+.rarity.RARE{background:#123a5e;color:#d4ecff;border-color:#3b82c4}
+.rarity.UNCOMMON{background:#14402a;color:#d2ffe6;border-color:#2f9e63}
+.exotic{display:inline-block;padding:2px 8px;border-radius:999px;font:700 10.5px system-ui,sans-serif;margin:0 4px 4px 0;border:1px dashed #55617a;color:#c9d2e0}
+/* ---- detail overlay ---- */
+.overlay{position:fixed;inset:0;background:rgba(3,5,8,.78);z-index:60;display:none;align-items:flex-start;justify-content:center;overflow:auto;padding:14px}
+.overlay.open{display:flex}
+.sheet{background:var(--panel);border:1px solid var(--line);border-radius:16px;max-width:680px;width:100%;padding:18px;margin:auto 0}
+.sheet h3{margin:0 40px 6px 0;font-size:20px}
+.sheet .art{background:#000;border-radius:12px;display:grid;place-items:center;min-height:220px;max-height:420px;overflow:hidden;margin:10px 0;padding:6px}
+.sheet .art>*{max-width:100%;max-height:400px}
+.sheet .art img{max-width:100%;max-height:400px;object-fit:contain}
+.sheet .art canvas{height:320px;width:auto;max-width:100%}
+.sheet table{width:100%;border-collapse:collapse;font-size:14px;margin:8px 0}
+.sheet td{padding:5px 6px;border-bottom:1px solid #1b2334;vertical-align:top}
+.sheet td.k{color:var(--mut);width:34%;white-space:nowrap}
+.sheet .mono{font:12px ui-monospace,Menlo,Consolas,monospace;overflow-wrap:anywhere}
+.sheet .warn{border:1px solid #6d3b12;background:rgba(255,176,32,.08);border-radius:10px;padding:10px 12px;font-size:13.5px}
+.sheet .row{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.x{position:sticky;top:0;float:right}
+/* ---- collections + rail + banner ---- */
+.coll-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px;margin:10px 0}
+.coll-card{border:1px solid var(--line);border-radius:14px;padding:14px;background:var(--panel)}
+.coll-card h3{margin:0 0 4px;font-size:17px}
+.coll-stats{display:flex;gap:6px 18px;flex-wrap:wrap;margin:8px 0;color:var(--mut);font-size:12.5px}
+.coll-stats b{display:block;color:var(--ink);font-size:16px}
+.backed{display:inline-block;padding:2px 9px;border-radius:999px;font:800 10.5px system-ui,sans-serif;letter-spacing:.06em;background:linear-gradient(180deg,#f4c542,#b97f10);color:#171106;margin-left:6px;vertical-align:2px}
+.board-layout{display:grid;grid-template-columns:1fr;gap:14px;align-items:start}
+@media(min-width:900px){.board-layout{grid-template-columns:232px 1fr}.rail{position:sticky;top:10px}}
+.rail{border:1px solid var(--line);border-radius:14px;padding:14px;background:var(--panel)}
+.rail h3{margin:0 0 10px;font-size:16px}
+.rail-group{margin:0 0 14px}
+.rail-label{display:block;color:var(--mut);font:800 11px system-ui,sans-serif;letter-spacing:.14em;margin-bottom:6px}
+.rail-cats{display:flex;flex-wrap:wrap;gap:6px}
+.rail-cats .btn{min-height:38px;padding:4px 10px;font-size:13px}
+.rail-price{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:6px}
+.rail-price input{min-height:42px;font-size:15px;padding:6px 8px;border-radius:8px;border:1px solid var(--line);background:var(--panel2);color:var(--ink);width:100%}
+.rail select{width:100%;min-height:42px;font-size:15px;padding:6px 8px;border-radius:8px;border:1px solid var(--line);background:var(--panel2);color:var(--ink)}
+.rail-check{display:flex;gap:8px;align-items:flex-start;font-size:13.5px}
+.rail-check input{width:20px;height:20px;margin:0}
+.rail-note{display:block;color:var(--mut);font-size:12px;margin-top:4px}
+#collection-banner{border:1px solid #4a3a10;border-radius:14px;padding:14px;background:linear-gradient(180deg,rgba(244,197,66,.07),rgba(244,197,66,.02));margin:12px 0}
+#collection-banner h3{margin:0 0 2px;font-size:20px}
+#collection-banner .stats{display:flex;gap:8px 22px;flex-wrap:wrap;color:var(--mut);font-size:12.5px;margin:8px 0}
+#collection-banner .stats b{display:block;color:var(--ink);font-size:17px}
+.hist{margin:10px 0 0;border-top:1px solid var(--line);padding-top:8px}
+.hist h4{margin:0 0 6px;font-size:13.5px;color:var(--mut);letter-spacing:.06em}
+.hist-row{display:flex;gap:8px 14px;flex-wrap:wrap;font-size:13px;padding:4px 0;border-bottom:1px solid #161d2c}
+.hist-row .p{font-weight:700}
+footer{margin-top:36px;border-top:1px solid var(--line);padding-top:14px;color:var(--mut);font-size:13px}
+footer b{color:var(--ink)}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header class="hero"><div class="hero-in">
+ <div class="brand">
+  <svg class="mark" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="21" fill="none" stroke="#f4c542" stroke-width="3"/><path d="M10 24h6l3-9 4 18 4-13 3 4h8" fill="none" stroke="#f4c542" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+  <div class="word"><small>KILLAH AUDIO TOOLS</small>KATORDINALS</div>
+  <span class="pill test">TESTNET</span>
+  <span class="pill net">KAT testnet — coins have no value</span>
+ </div>
+ <h1>KAT <span class="g">NFT Market</span></h1>
+ <p class="lede">The full storefront for the KATORDINALS marketplace. Every card is a real, live listing from the testnet gateway — a signed offer from its seller. Buying settles on-chain in one transaction; the marketplace fee is 1.5% on the buyer side. Prices shown are the sellers' asking prices.</p>
+ <p class="atomic"><b>Atomic settlement</b> — payment and asset move together in the same on-chain transaction, or neither moves. There is no custody step where a seller or a platform can take the money and keep the asset.</p>
+ <p class="atomic dim">This market only surfaces assets the gateway indexer knows — inscriptions, runes, KATLAS plots and citizens. An asset dropped into a wallet unsolicited shows no price and no listing here; a price exists only where a seller signed a real offer, or where a sale really settled.</p>
+ <div class="stats" id="hero-stats"><span>Listings: <b id="hs-count">loading…</b></span><span>Chain height: <b id="hs-height">…</b></span><span>Marketplace fee: <b>1.5% buyer side</b></span><span>Listing / delisting: <b>free</b></span></div>
+ <nav class="doors">
+  <a class="btn" href="https://8ie8ieengine.xyz/">← 8IE8IE Engine (main door)</a>
+  <a class="btn" href="https://8ie8ieengine.xyz/#panel-marketplace">Portal Marketplace panel</a>
+  <a class="btn" href="rare-sats.html">Rare Sats explorer</a>
+ </nav>
+</div></header>
+
+<section class="blk" aria-labelledby="shelf-h">
+ <div class="blk-head"><h2 id="shelf-h">Rare Sats Shelf</h2><span class="tag">RARE SATS</span></div>
+ <p class="sub">Listings whose asset UTXO carries sats the KAT Rare Sats index classifies as uncommon or better — rarity classes and mathematical exotics read from the index, never assigned by hand. A rarity label alone never protects a sat; protection is the wallet's protected-UTXO rule and the index's isolation plan.</p>
+ <div class="shelf">
+  <p id="shelf-status" aria-live="polite">Checking the Rare Sats index…</p>
+  <div id="shelf-grid" class="kmkt-cards"></div>
+ </div>
+</section>
+
+<section class="blk" aria-labelledby="coll-h">
+ <div class="blk-head"><h2 id="coll-h">Collections</h2><span class="tag">STATS FROM THE GATEWAY</span></div>
+ <p class="sub">Stats read live from the gateway: <b>items</b> and <b>floor</b> (the lowest asking price) come from active listings; <b>volume</b> and <b>sales</b> count real settlements only — the 100 most recent the gateway returns. Nothing else is counted, and no number is projected. Collections whose launcher stakes KAT first earn a <b>KAT-Backed</b> badge; no backing data is published yet, so no badge shows — badges appear here the moment a launcher's stake is recorded.</p>
+ <div id="collections" class="coll-grid"><p class="sub" id="collections-status" aria-live="polite">Loading collection stats from the gateway…</p></div>
+</section>
+
+<section class="blk" aria-labelledby="board-h">
+ <div class="blk-head"><h2 id="board-h">The Board — live listings</h2><span class="tag">KAT TESTNET</span></div>
+ <p class="sub">Live from the gateway <b>/markets/listings</b>. Filter by collection with the chips; KATLAS plot listings carry the plot-class ranking chips and sorts. Collection “floor” on a group header means the lowest asking price in that group. Select a card's <b>Details</b> for the full listing view.</p>
+ <div id="collection-banner" hidden></div>
+ <div class="searchbar">
+  <input type="search" id="mk-search" placeholder="Search loaded cards — plot number, citizen name, inscription id, rune id, seller…" aria-label="Search loaded listing cards">
+  <button type="button" class="btn" id="mk-loadall">Load all listings</button>
+  <span class="note" id="mk-search-note" aria-live="polite"></span>
+ </div>
+ <div class="board-layout">
+ <aside class="rail" aria-label="Listing filters">
+  <h3>Filters</h3>
+  <div class="rail-group"><span class="rail-label">Category</span>
+   <div id="rail-cats" class="rail-cats">
+    <button type="button" class="btn rail-cat" data-cat="all">All</button>
+    <button type="button" class="btn rail-cat" data-cat="inscription">Inscriptions</button>
+    <button type="button" class="btn rail-cat" data-cat="plot">Plots</button>
+    <button type="button" class="btn rail-cat" data-cat="citizen">Citizens</button>
+    <button type="button" class="btn rail-cat" data-cat="rune">Runes</button>
+   </div>
+  </div>
+  <div class="rail-group"><span class="rail-label">Asking price (KAT)</span>
+   <div class="rail-price">
+    <input id="f-min" type="number" min="0" step="any" inputmode="decimal" placeholder="Min" aria-label="Minimum asking price in KAT">
+    <input id="f-max" type="number" min="0" step="any" inputmode="decimal" placeholder="Max" aria-label="Maximum asking price in KAT">
+   </div>
+   <button type="button" class="btn" id="f-apply">Apply price filter</button>
+  </div>
+  <div class="rail-group"><span class="rail-label">Sort</span>
+   <select id="f-sort" aria-label="Sort loaded cards">
+    <option value="recent">Most recent</option>
+    <option value="priceAsc">Price: low to high</option>
+    <option value="priceDesc">Price: high to low</option>
+   </select>
+  </div>
+  <div class="rail-group"><span class="rail-label">Rarity</span>
+   <label class="rail-check"><input type="checkbox" id="f-rare" disabled> Carries classified sats only</label>
+   <span class="rail-note" id="f-rare-note">Rare Sats index not reachable yet — this filter lights up with the shelf.</span>
+  </div>
+  <button type="button" class="btn" id="f-clear">Clear view filters</button>
+  <p class="rail-note" id="view-note" aria-live="polite"></p>
+ </aside>
+ <div class="kmkt" id="kmkt">
+  <p id="kmkt-status" aria-live="polite">Loading live listings …</p>
+  <button type="button" class="btn" id="kmkt-refresh">Refresh listings</button>
+  <div id="kmkt-list"></div>
+  <h3 style="margin-top:18px">List my asset (testnet)</h3>
+  <div class="kmkt-grid"><div><label for="kmkt-type">Asset type</label><select id="kmkt-type"><option value="inscription">Inscription</option><option value="rune">Rune</option></select></div>
+  <div><label for="kmkt-days">Expires in (days, 1–30)</label><input id="kmkt-days" type="number" min="1" max="30" value="7" inputmode="numeric"></div></div>
+  <label for="kmkt-asset">Inscription id / rune id (must be owned by your connected tkat1 wallet)</label>
+  <input id="kmkt-asset" type="text" autocomplete="off" placeholder="txid i0 / rune id">
+  <label for="kmkt-price">Asking price (KAT testnet)</label>
+  <input id="kmkt-price" type="number" min="0" step="any" inputmode="decimal" placeholder="e.g. 10">
+  <p id="kmkt-preview" aria-live="polite">Price + 1.5% buyer fee breakdown appears here.</p>
+  <button type="button" class="btn hot" id="kmkt-list-btn">List asset (wallet approval)</button>
+  <p class="sub" id="kmkt-gap" aria-live="polite"></p>
+  <div class="out" id="kmkt-out" aria-live="polite"></div>
+ </div>
+ </div>
+</section>
+
+<footer>
+ <p><b>How a sale works:</b> a listing is a signed offer held in the orderbook (off-chain). A buy completes the sale and settles on-chain in one transaction. Delisting removes the offer; to fully revoke a signed offer, move the asset UTXO. The seller signature is revealed to a buyer only at buy time, only while the listing is active.</p>
+ <p><b>Honest labels:</b> KAT testnet only — testnet coins have no value, KAT mainnet is not live, and nothing here is listed on any exchange. Prices are sellers' asking prices, not valuations. Asset previews render the asset's actual content from the gateway; where content cannot be rendered, the card says so instead of inventing a picture.</p>
+ <p><b>killahaudiotools.hub:</b> this page is also packaged as a static bundle for the .hub Web3 mirror (IPFS-hosted — hosted content, not on-chain). The main door stays <a href="https://8ie8ieengine.xyz/">8ie8ieengine.xyz</a>.</p>
+</footer>
+</div>
+
+<div class="overlay" id="detail" role="dialog" aria-modal="true" aria-labelledby="detail-title">
+ <div class="sheet">
+  <button type="button" class="btn x" id="detail-close">Close ✕</button>
+  <h3 id="detail-title">Listing</h3>
+  <div class="art" id="detail-art"></div>
+  <div id="detail-body"></div>
+  <div class="row" id="detail-row"></div>
+ </div>
+</div>
+
+<script>
+var KAT_GATEWAY = "https://gateway.8ie8ieengine.xyz";
+</script>
+<!--INLINE:preview-->
+<!--INLINE:characters-->
+<!--INLINE:bridge-->
+<!--INLINE:glue-->
+<!--INLINE:markets-ui-->
+</body>
+</html>
