@@ -181,6 +181,12 @@ The claim/prompt agent's push landed first (commit `071c3c17e913`,
 including src/katlas-ui.js, tools/build-website.mjs and
 website/check-site.mjs with this work's edits to those files), and the
 built pages carrying the trading UI were pushed after it
-(`f3e0ecf7390a` website, `65db049ae259` docs). Verified live: the apex
-page at 8ie8ieengine.xyz contains the trading classifier and surfaces.
-_PUSH_TAIL_PENDING_
+(`f3e0ecf7390a` website, `65db049ae259` docs). This work's remaining
+files (src/markets-ui.js, tests/markets-ui.mjs,
+tests/katlas-trading.mjs, this doc) were pushed after that, head
+`d9e672b5e4dcd6521a6fe83424dbb1f2f4a5b34f` at push time, and read back
+from the remote to confirm (blob SHAs 453a8e2a… markets-ui,
+249b0b10… katlas-trading). Final live check: the apex page at
+8ie8ieengine.xyz is byte-identical to the in-tree built page
+(md5 `00037f258a0b713d8406249fb7049939`) and contains the trading
+classifier and surfaces — KATLAS trading is live.
