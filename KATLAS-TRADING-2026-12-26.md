@@ -308,6 +308,18 @@ all green, with check-site **214 ok / 0 FAIL** and the katlas /
 markets-ui / katlas-ui / wallet-plots / presence / gateway suites
 passing. DeWayn's gate held: nothing shipped on a failure.
 
+### Push state (addendum)
+
+Pushed to RTBNXH/KAT-Five-Guardians `main` in four commits:
+`9d10981e` (code/tests/doc), `84511a38` (portal mirror + gateway),
+`257cd613` (website), `01b3d4efa` (docs). Live verification: the apex
+page at 8ie8ieengine.xyz is byte-identical to the in-tree built page
+(md5 `80226d8bdb0ce58d6284f598ed0366fe`) and contains the new warning
+text (3×) with zero occurrences of the old "do NOT travel" text.
+Note the built page also carries concurrent same-evening work from
+the shared tree; the gate above was re-run on the exact tree state
+that was pushed (check-site 215 ok / 0 FAIL at push time).
+
 ## Push state
 
 The claim/prompt agent's push landed first (commit `071c3c17e913`,
