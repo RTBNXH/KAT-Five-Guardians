@@ -8,6 +8,9 @@ import {
   validateKatDomainRecords, parseKatDomainClaim,
   buildKatDomainRegistry, resolveKatDomain, listKatDomains,
   addressKatDomains,
+  KAT_DOMAIN_SITE_CATEGORIES, KAT_DOMAIN_SITE_CATEGORY_IDS,
+  KAT_DOMAIN_SITE_CATEGORY_LABELS,
+  katDomainSiteCategoryId, katDomainSiteCategoryLabel,
 } from '../src/kat-domains.js';
 import * as gw from '../tools/testnet-gateway.mjs';
 
@@ -209,6 +212,104 @@ console.log('ok single-file website record (html/svg, cap, summary)');
   assert.equal(listed.siteHistory.length, 2);
 }
 console.log('ok site versions (owner-authorized latest + history)');
+/* ---- site categories (2026-12-26, DeWayn) ---- */
+{
+  // The approved set, exactly: ids + display labels.
+  assert.deepEqual(KAT_DOMAIN_SITE_CATEGORIES, [
+    { id: 'interactive', label: 'Interactive' },
+    { id: 'music', label: 'Music' },
+    { id: 'business', label: 'Business' },
+    { id: 'creator', label: 'Creator / Portfolio' },
+    { id: 'tools', label: 'Tools' },
+    { id: 'community', label: 'Community' },
+    { id: 'personal', label: 'Personal' },
+    { id: 'other', label: 'Other' },
+  ]);
+  assert.equal(KAT_DOMAIN_SITE_CATEGORY_LABELS.creator,
+    'Creator / Portfolio');
+  const html = '<!doctype html><h1>cat</h1>';
+  // Every valid id survives parse on both claim and site ops.
+  for (const id of KAT_DOMAIN_SITE_CATEGORY_IDS) {
+    for (const op of ['claim', 'site']) {
+      const c = parseKatDomainClaim('application/json', jsonClaim({
+        p: 'kat-domain', op, name: 'cat.kat',
+        records: { site: { contentType: 'text/html', data: html,
+          version: 1, cat: id } } }));
+      assert.equal(c.records.site.cat, id, op + ' keeps cat ' + id);
+    }
+  }
+  // Invalid cat values reject ONLY the cat field: the site
+  // stands, cat is absent, and the display is Uncategorized —
+  // never silently 'other'.
+  for (const bad of ['games', 'Music', 'MUSIC', '', 'uncategorized',
+      42, null, true, ['music'], { id: 'music' }]) {
+    const c = parseKatDomainClaim('application/json', jsonClaim({
+      p: 'kat-domain', op: 'claim', name: 'cat.kat',
+      records: { site: { contentType: 'text/html', data: html,
+        version: 1, cat: bad } } }));
+    assert.ok(c && c.records.site, 'site stands for cat=' +
+      JSON.stringify(bad));
+    assert.equal('cat' in c.records.site, false,
+      'invalid cat dropped: ' + JSON.stringify(bad));
+    assert.equal(katDomainSiteCategoryId(c.records.site), null);
+    assert.equal(katDomainSiteCategoryLabel(c.records.site),
+      'Uncategorized');
+  }
+  // An unknown extra key beside a valid cat still drops the
+  // whole site (existing fail-closed shape rule, unchanged).
+  const extra = parseKatDomainClaim('application/json', jsonClaim({
+    p: 'kat-domain', op: 'claim', name: 'cat.kat',
+    records: { site: { contentType: 'text/html', data: html,
+      cat: 'music', nope: 1 } } }));
+  assert.equal(extra.records.site, undefined,
+    'unknown site key still drops the site');
+  // Views: full resolve carries cat; list summary carries
+  // cat + display category; legacy (no cat) is Uncategorized.
+  const mk = (number, obj, creator) => ({
+    id: String(number).padStart(64, 'e') + 'i0', number,
+    inscriptionNumber: number, height: 100 + number,
+    contentType: 'application/json',
+    content: Buffer.from(jsonClaim(obj)),
+    owner: OWNER, creator, burned: false, lostToFee: false,
+    unbound: false });
+  const reg = buildKatDomainRegistry([
+    mk(30, { p: 'kat-domain', op: 'claim', name: 'tunes.kat',
+      records: { site: { contentType: 'text/html',
+        data: '<h1>v1</h1>', version: 1, cat: 'music' } } }, OWNER),
+    mk(31, { p: 'kat-domain', op: 'site', name: 'tunes.kat',
+      records: { site: { contentType: 'text/html',
+        data: '<h1>v2</h1>', version: 2, cat: 'interactive' } } },
+      OWNER),
+    mk(32, { p: 'kat-domain', op: 'claim', name: 'legacy.kat',
+      records: { site: { contentType: 'text/html',
+        data: '<h1>old</h1>', version: 1 } } }, OWNER),
+  ]);
+  const full = resolveKatDomain(reg, 'tunes.kat',
+    { withSiteData: true });
+  assert.equal(full.records.site.cat, 'interactive',
+    're-picked category on v2 wins with the latest version');
+  assert.deepEqual(full.siteHistory.map((h) => h.cat),
+    ['music', 'interactive'], 'history keeps each version cat');
+  assert.deepEqual(full.siteHistory.map((h) => h.category),
+    ['Music', 'Interactive']);
+  const listed = listKatDomains(reg).domains
+    .find((d) => d.name === 'tunes.kat');
+  assert.equal(listed.records.site.cat, 'interactive');
+  assert.equal(listed.records.site.category, 'Interactive');
+  const legacy = listKatDomains(reg).domains
+    .find((d) => d.name === 'legacy.kat');
+  assert.equal(legacy.records.site.cat, null);
+  assert.equal(legacy.records.site.category, 'Uncategorized',
+    'legacy site without cat displays Uncategorized');
+  const legacyFull = resolveKatDomain(reg, 'legacy.kat',
+    { withSiteData: true });
+  assert.equal('cat' in legacyFull.records.site, false,
+    'legacy full site has no cat key at all');
+  assert.equal(katDomainSiteCategoryLabel(null), 'Uncategorized');
+  assert.equal(katDomainSiteCategoryLabel({}), 'Uncategorized');
+}
+console.log('ok site categories (closed set, field-level reject, '
+  + 'Uncategorized display, re-pick)');
 
 
 

@@ -209,6 +209,136 @@ function katlasCoords(n){return{x:n%KATLAS_GRID,y:Math.floor(n/KATLAS_GRID)};}
 function katlasDistrictName(x,y){
 var dx=Math.floor((x-KATLAS_GLO)/100),dy=Math.floor((y-KATLAS_GLO)/100);
 return(dx===0&&dy===0)?"Genesis District":"District "+dx+", "+dy;}
+/* ---- Plot number classes + built lane (2026-12-26 ranking) ----
+ * DeWayn: one Plots market, ranked in lanes. NUMBER lanes are
+ * pure arithmetic on the plot number itself — the genesis
+ * centre 100x100, the 1-100 class, low hundreds, round numbers
+ * and digit patterns are facts about the digits, stated as
+ * facts only (no rarity or price claims anywhere). The BUILT
+ * lane ranks by on-chain build facts from the gateway's own
+ * KATLAS plot view (latest version, block count, version
+ * count, latest build height) — the same view the card badge
+ * reads. Lanes are sort/filter modes over the one Plots list,
+ * never separate markets. */
+function katlasNumberFacts(n){
+if(!Number.isInteger(n)||n<0||n>=KATLAS_CAP)return null;
+var c=katlasCoords(n),s=String(n);
+var genesis=c.x>=KATLAS_GLO&&c.x<KATLAS_GLO+100
+&&c.y>=KATLAS_GLO&&c.y<KATLAS_GLO+100;
+var lowClass=null;
+if(n>=1&&n<=100)lowClass="1–100";
+else if(n>=101&&n<=999)lowClass="Low hundreds";
+var round=null;
+if(n>0&&n%1000===0)round="Round number — ends in 000";
+else if(n>0&&n%100===0)round="Round number — ends in 00";
+var patterns=[];
+if(s.length>=2){
+var allSame=true;
+for(var i=1;i<s.length;i++)if(s[i]!==s[0]){allSame=false;break;}
+if(allSame)patterns.push("Repeating digits");
+else if(s===s.split("").reverse().join(""))patterns.push("Palindrome");}
+return{genesis:genesis,lowClass:lowClass,round:round,patterns:patterns};}
+function katlasNumberLabels(n){
+var f=katlasNumberFacts(n);if(!f)return[];
+var out=[];
+if(f.genesis)out.push("Genesis Centre");
+if(f.lowClass)out.push(f.lowClass==="1–100"?"Number 1–100 class":"Low hundreds");
+if(f.round)out.push(f.round);
+f.patterns.forEach(function(p){out.push(p);});
+return out;}
+/* Built facts per plot number, from the gateway KATLAS plot
+ * view (buildings-travel model: the validated build chain on
+ * the plot, whoever owns it now). Cached like mkKinds; a plot
+ * whose view cannot be read stays state:"done" built:false
+ * ONLY after a failed read — filters treat unknown (loading)
+ * as not-yet-matching and the completion re-render settles it.
+ * No build is ever invented: no badge, no built rank, until
+ * the gateway's own view says so. */
+var mkPlotFacts={};
+function plotFacts(n){
+if(!Number.isInteger(n))return Promise.resolve(null);
+var cur=mkPlotFacts[n];
+if(cur)return cur.promise||Promise.resolve(cur);
+var entry={state:"loading",built:false,version:0,blocks:0,
+versions:0,height:null};
+mkPlotFacts[n]=entry;
+var g=gateway();
+if(!g){entry.state="done";return Promise.resolve(entry);}
+entry.promise=getJson("/katlas/plot/"+n).then(function(d){
+/* Gateway answers the plot view at top level (plot:<number>,
+ * build:{...}); tolerate a {plot:{...}} wrap too. */
+var v=d||{};
+if(v.plot&&typeof v.plot==="object")v=v.plot;
+var b=v.build;
+if(b){entry.built=true;
+entry.version=Number.isInteger(b.version)?b.version:0;
+entry.blocks=Number.isInteger(b.blocks)?b.blocks:0;
+entry.height=Number.isInteger(b.height)?b.height:null;
+entry.versions=Array.isArray(v.buildHistory)&&v.buildHistory.length
+?v.buildHistory.length:1;}
+entry.state="done";
+if(mkListings.length)render(mkListings);
+return entry;}).catch(function(){entry.state="done";return entry;});
+return entry.promise;}
+function listingPlotNumber(l){
+var k=l?mkKinds[l.assetId]:null;
+return k&&k.state==="done"&&k.kind==="plot"
+&&Number.isInteger(k.plot)?k.plot:null;}
+function listingPlotFacts(l){
+var n=listingPlotNumber(l);
+if(n===null)return null;
+var f=mkPlotFacts[n];
+return f&&f.state==="done"?f:null;}
+/* Plots-tab view state: class filter chip + sort mode. */
+var mkPlotSort="new",mkPlotClass="all";
+var PLOT_CLASS_CHIPS=[["all","All plots"],["bare","Bare land"],
+["built","Built"],["genesis","Genesis Centre"],["low100","1–100"],
+["round","Round"],["pattern","Pattern"]];
+var PLOT_SORTS=[["new","Newest"],["priceAsc","Price low → high"],
+["priceDesc","Price high → low"],["numberAsc","Lowest number"],
+["builtDesc","Most built"]];
+function plotMatchesClass(l){
+if(mkPlotClass==="all")return true;
+var n=listingPlotNumber(l);if(n===null)return false;
+if(mkPlotClass==="bare"||mkPlotClass==="built"){
+var f=listingPlotFacts(l);if(!f)return false;
+return mkPlotClass==="built"?f.built:!f.built;}
+var nf=katlasNumberFacts(n);if(!nf)return false;
+if(mkPlotClass==="genesis")return nf.genesis;
+if(mkPlotClass==="low100")return nf.lowClass==="1–100";
+if(mkPlotClass==="round")return !!nf.round;
+if(mkPlotClass==="pattern")return nf.patterns.length>0;
+return true;}
+function applyPlotView(listings){
+var out=(listings||[]).filter(plotMatchesClass);
+function price(l){return Number.isSafeInteger(l.priceSat)?l.priceSat:null;}
+if(mkPlotSort==="priceAsc"||mkPlotSort==="priceDesc"){
+var dir=mkPlotSort==="priceAsc"?1:-1;
+out.sort(function(a,b){var x=price(a),y=price(b);
+if(x===null&&y===null)return 0;
+if(x===null)return 1;if(y===null)return -1;
+return(x-y)*dir;});}
+else if(mkPlotSort==="numberAsc"){
+out.sort(function(a,b){var x=listingPlotNumber(a),y=listingPlotNumber(b);
+if(x===null&&y===null)return 0;
+if(x===null)return 1;if(y===null)return -1;
+return x-y;});}
+else if(mkPlotSort==="builtDesc"){
+out.sort(function(a,b){
+var fa=listingPlotFacts(a),fb=listingPlotFacts(b);
+var ba=fa&&fa.built?fa.blocks:-1,bb=fb&&fb.built?fb.blocks:-1;
+if(bb!==ba)return bb-ba;
+var va=fa&&fa.built?fa.versions:0,vb=fb&&fb.built?fb.versions:0;
+if(vb!==va)return vb-va;
+var ha=fa&&fa.height!==null?fa.height:-1,
+hb=fb&&fb.height!==null?fb.height:-1;
+return hb-ha;});}
+return out;}
+function setPlotView(sort,cls){
+if(sort)mkPlotSort=sort;
+if(cls)mkPlotClass=cls;
+mkShown=PAGE_SIZE;
+if(mkListings.length)render(mkListings);}
 /* Classification state per inscription id:
  * {state:"loading"|"done",kind:null|"plot"|"citizen",...}. */
 var mkKinds={};
@@ -262,7 +392,7 @@ function classifyAssetId(type,id){
 if(type!=="inscription")return Promise.resolve(null);
 return classifyListing({assetType:"inscription",assetId:id})
 .then(function(e){return e?e.kind:null;});}
-var PLOT_SALE_WARNING="Buildings do NOT travel with the plot. You are selling the plot's claim inscription — the buyer gets the plot itself, and that is all. Your build inscriptions stay in your wallet: a build only shows on a plot while its creator owns the plot, so the buyer starts with bare land and can publish their own builds. If you own the plot again later, your builds show on it again.";
+var PLOT_SALE_WARNING="Everything built on this plot goes with it — the buyer gets the land and the buildings, and can keep building on top of them. You are selling the plot's claim inscription; the builds stay on the plot for whoever owns it, and the buyer publishes the next versions. Your build inscriptions remain in your wallet as history, but once the plot is sold or transferred you can no longer publish new builds to it.";
 var CITIZEN_SALE_WARNING="Citizens are avatars. If this citizen is the one standing on your plots as your city avatar, selling it makes it the buyer's avatar when the sale settles — and your next citizen (if you have one) becomes your avatar instead. The avatar follows whoever holds the character inscription.";
 function buildListParams(asset,seller,priceSat,listingExpiresAt){
 var f=feeSat(priceSat);
@@ -428,15 +558,39 @@ function fillKatlasArt(art,title,l,kind,info,sub){
   if(!info||typeof info.plot!=="number"){
    art.textContent="Plot UNKNOWN — claim envelope unreadable. Nothing invented.";return;}
   var c=katlasCoords(info.plot);
-  title.textContent="Plot "+c.x.toLocaleString()+", "+c.y.toLocaleString();
-  if(sub)sub.textContent="KATLAS Plot #"+info.plot.toLocaleString()
+  /* Collectors shop the number: the plot NUMBER is the card's
+   * headline, big; coords + district + claim # ride the sub
+   * line, with the number-class labels (arithmetic facts about
+   * the digits) appended when they apply. */
+  title.setAttribute("class","kmkt-num");
+  title.textContent="Plot #"+info.plot.toLocaleString();
+  if(sub){sub.textContent="Plot "+c.x.toLocaleString()+", "
+   +c.y.toLocaleString()
    +" · "+katlasDistrictName(c.x,c.y)
    +" · Claim inscription "+(l.inscriptionNumber!=null
      ?"#"+l.inscriptionNumber:String(l.assetId).slice(0,12)+"…");
+   var labels=katlasNumberLabels(info.plot);
+   if(labels.length)sub.textContent+=" · "+labels.join(" · ");}
   var cv=document.createElement("canvas");cv.width=144;cv.height=108;
   cv.setAttribute("aria-label","Plot pattern for "+c.x+", "+c.y);
   art.textContent="";art.appendChild(cv);
-  drawPlotThumb(cv,l,info);return;}
+  drawPlotThumb(cv,l,info);
+  /* Built badge + summary (2026-12-26 buildings-travel rule):
+   * a built plot's build shows on its card. Data comes from
+   * the gateway's own KATLAS plot view via the shared facts
+   * cache; if it cannot be read, NO badge is shown — a build
+   * is never invented. */
+  plotFacts(info.plot).then(function(f){
+   if(!f||!f.built)return;
+   var badge=document.createElement("div");badge.className="kmkt-badge";
+   badge.textContent="BUILT — v"+f.version;
+   art.appendChild(badge);
+   if(sub)sub.textContent+=" · Built — v"+f.version+" · "+f.blocks
+     +" blocks · "+f.versions+" version"+(f.versions===1?"":"s")
+     +(f.height!==null?" · latest build at block "+f.height:"")
+     +" — buildings go with the plot";
+  }).catch(function(){});
+  return;}
  if(kind==="citizen"){
   if(!info||!info.traits){
    art.textContent="Citizen UNKNOWN — character envelope unreadable. Nothing invented.";return;}
@@ -567,10 +721,51 @@ function render(listings){var box=el("kmkt-list");if(!box)return;
   cb.addEventListener("click",function(){mkRuneId=null;mkShown=PAGE_SIZE;render(mkListings);});
   chips.appendChild(cb);}
  box.appendChild(chips);
+ /* Plots-tab ranking bar (2026-12-26): one market, two lanes.
+  * Class chips filter by number class (arithmetic on the plot
+  * number) or by built/bare (gateway build facts); the sort
+  * select orders by price, by lowest number, or by most built.
+  * Shown only in the Plots view; facts fetches kick off here so
+  * the built lane settles, then the completion re-render lands
+  * it. */
+ if(mkFilter==="plot"){
+  mkListings.forEach(function(l){var n=listingPlotNumber(l);
+   if(n!==null)plotFacts(n);});
+  var pbar=document.createElement("div");pbar.className="kmkt-plotbar";
+  var pchips=document.createElement("div");pchips.className="kmkt-pchips";
+  pchips.setAttribute("role","group");
+  pchips.setAttribute("aria-label","Plot class filters");
+  PLOT_CLASS_CHIPS.forEach(function(pair){
+   var pb=document.createElement("button");pb.type="button";
+   pb.className="btn kmkt-pchip";pb.textContent=pair[1];
+   pb.setAttribute("aria-pressed",mkPlotClass===pair[0]?"true":"false");
+   pb.addEventListener("click",function(){mkPlotClass=pair[0];
+    mkShown=PAGE_SIZE;render(mkListings);});
+   pchips.appendChild(pb);});
+  pbar.appendChild(pchips);
+  var swrap=document.createElement("label");swrap.className="kmkt-sortwrap";
+  swrap.textContent="Sort: ";
+  var sel=document.createElement("select");sel.className="kmkt-sort";
+  sel.setAttribute("aria-label","Sort plot listings");
+  PLOT_SORTS.forEach(function(pair){
+   var op=document.createElement("option");op.value=pair[0];
+   op.textContent=pair[1];sel.appendChild(op);});
+  sel.value=mkPlotSort;
+  sel.addEventListener("change",function(){mkPlotSort=sel.value;
+   mkShown=PAGE_SIZE;render(mkListings);});
+  swrap.appendChild(sel);pbar.appendChild(swrap);
+  box.appendChild(pbar);}
  var filtered=applyMarketFilter(mkListings,mkFilter,mkRuneId,mkKinds);
+ if(mkFilter==="plot")filtered=applyPlotView(filtered);
  if(!filtered.length){var e2=document.createElement("p");e2.className="kmkt-empty";
   var FILTER_NOUN={inscription:"inscription",plot:"KATLAS plot",citizen:"KATLAS citizen",rune:"rune"};
-  e2.textContent=mkRuneId?
+  var factsLoading=mkFilter==="plot"
+   &&(mkPlotClass==="bare"||mkPlotClass==="built")
+   &&mkListings.some(function(l){var n=listingPlotNumber(l);
+    return n!==null&&(!mkPlotFacts[n]||mkPlotFacts[n].state!=="done");});
+  e2.textContent=factsLoading?
+   "Loading plot build facts from the gateway — the built / bare split settles when the plot views answer. Nothing invented.":
+   mkRuneId?
    "No active listings for rune "+mkRuneId+" right now. Clear the rune filter above to see every listing — nothing invented.":
    "No active "+(FILTER_NOUN[mkFilter]||"inscription")+" listings right now. Switch filter or refresh — nothing invented.";
   box.appendChild(e2);return;}
@@ -731,6 +926,11 @@ classifyKatlasContent:classifyKatlasContent,classifyListing:classifyListing,
 classifyAssetId:classifyAssetId,listingKind:listingKind,
 marketCounts:marketCounts,applyMarketFilter:applyMarketFilter,
 katlasCoords:katlasCoords,katlasDistrictName:katlasDistrictName,
+katlasNumberFacts:katlasNumberFacts,katlasNumberLabels:katlasNumberLabels,
+plotFacts:plotFacts,plotFactsCache:function(){return mkPlotFacts;},
+applyPlotView:applyPlotView,setPlotView:setPlotView,
+plotViewState:function(){return{sort:mkPlotSort,class:mkPlotClass};},
+PLOT_CLASS_CHIPS:PLOT_CLASS_CHIPS,PLOT_SORTS:PLOT_SORTS,
 TRAIT_OPTIONS:KMKT_TRAIT_OPTIONS,kinds:function(){return mkKinds;},
 PLOT_SALE_WARNING:PLOT_SALE_WARNING,CITIZEN_SALE_WARNING:CITIZEN_SALE_WARNING};
 if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",init);else init();

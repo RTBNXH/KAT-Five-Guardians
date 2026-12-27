@@ -49,9 +49,12 @@
  * canonical claim and do not change on transfer.
  *
  * Records (optional, JSON form only): {kat, url, text, site}.
- * site is a single-file website {contentType, data} where
+ * site is a single-file website {contentType, data, version,
+ * cat} where
  * contentType is text/html or image/svg+xml and data is the
- * file text (whole claim payload capped 65,000 bytes). Each
+ * file text (whole claim payload capped 65,000 bytes). cat is
+ * the publisher-picked site category (see
+ * KAT_DOMAIN_SITE_CATEGORIES). Each
  * field is validated independently and an invalid field is
  * dropped, never served: `kat` must be a checksum-valid tkat1p
  * (bech32m, witness v1, 32-byte program) testnet address, `url`
@@ -86,6 +89,42 @@ export const KAT_DOMAIN_MAX_LABEL = 63;
 export const KAT_DOMAIN_MAX_CLAIM_BYTES = 65000;
 export const KAT_DOMAIN_SITE_MAX_BYTES = 65000;
 export const KAT_DOMAIN_SITE_TYPES = ['text/html', 'image/svg+xml'];
+/* Site categories (2026-12-26, DeWayn): when a user publishes
+ * a domain website they pick what kind of site it is, and the
+ * Names Indexer files it under that category. The category
+ * rides the site record as `cat`, one of these ids — the set
+ * is closed and parsers accept exactly these values. A site
+ * with no cat (every legacy version) or with an out-of-set
+ * cat inscribed displays as Uncategorized: an invalid cat
+ * rejects ONLY the cat field at parse time (the site itself
+ * stands) and is never silently mapped to 'other'.
+ * Uncategorized is a display state, not a ninth category. */
+export const KAT_DOMAIN_SITE_CATEGORIES = [
+  { id: 'interactive', label: 'Interactive' },
+  { id: 'music', label: 'Music' },
+  { id: 'business', label: 'Business' },
+  { id: 'creator', label: 'Creator / Portfolio' },
+  { id: 'tools', label: 'Tools' },
+  { id: 'community', label: 'Community' },
+  { id: 'personal', label: 'Personal' },
+  { id: 'other', label: 'Other' },
+];
+export const KAT_DOMAIN_SITE_CATEGORY_IDS =
+  KAT_DOMAIN_SITE_CATEGORIES.map((c) => c.id);
+export const KAT_DOMAIN_SITE_CATEGORY_LABELS = Object.fromEntries(
+  KAT_DOMAIN_SITE_CATEGORIES.map((c) => [c.id, c.label]));
+/* The valid category id a site record carries, or null when it
+ * carries none (legacy site, or an invalid cat was dropped at
+ * parse time). null is what the index displays as
+ * 'Uncategorized'. */
+export function katDomainSiteCategoryId(site) {
+  return site && KAT_DOMAIN_SITE_CATEGORY_IDS.includes(site.cat)
+    ? site.cat : null;
+}
+export function katDomainSiteCategoryLabel(site) {
+  const id = katDomainSiteCategoryId(site);
+  return id ? KAT_DOMAIN_SITE_CATEGORY_LABELS[id] : 'Uncategorized';
+}
 export const KAT_DOMAIN_LIST_CAP = 100;
 export const KAT_DOMAIN_DUPLICATES_CAP = 100;
 
@@ -202,7 +241,7 @@ export function validateKatDomainRecords(records) {
   if (records.site && typeof records.site === 'object'
       && !Array.isArray(records.site)
       && Object.keys(records.site).every(
-        (k) => ['contentType', 'data', 'version'].includes(k))
+        (k) => ['contentType', 'data', 'version', 'cat'].includes(k))
       && (records.site.version === undefined
         || (Number.isInteger(records.site.version)
           && records.site.version >= 1
@@ -215,6 +254,15 @@ export function validateKatDomainRecords(records) {
     out.site = { contentType: records.site.contentType,
       data: records.site.data,
       version: records.site.version ?? 1 };
+    /* cat is validated at field level: a valid id is kept; an
+     * out-of-set or wrong-type value rejects ONLY the cat
+     * field — the site itself stands and the index displays
+     * it as Uncategorized. It is never silently mapped to
+     * 'other' (that would file the site under a category the
+     * publisher never picked). */
+    if (KAT_DOMAIN_SITE_CATEGORY_IDS.includes(records.site.cat)) {
+      out.site.cat = records.site.cat;
+    }
   }
   if (typeof records.text === 'string'
       && records.text.length >= 1
@@ -402,6 +450,8 @@ function siteHistoryOf(entry) {
   return siteVersionsOf(entry).map(({ site, inscription }) => ({
     version: site.version ?? 1,
     contentType: site.contentType,
+    cat: katDomainSiteCategoryId(site),
+    category: katDomainSiteCategoryLabel(site),
     bytes: new TextEncoder().encode(site.data).length,
     inscriptionId: inscription.id,
     number: inscriptionNumberOf(inscription),
@@ -413,6 +463,8 @@ function viewRecords(records, withSiteData) {
   if (out.site && !withSiteData) {
     out.site = { contentType: out.site.contentType, hasSite: true,
       version: out.site.version ?? 1,
+      cat: katDomainSiteCategoryId(out.site),
+      category: katDomainSiteCategoryLabel(out.site),
       bytes: new TextEncoder().encode(out.site.data).length };
   }
   return out;
