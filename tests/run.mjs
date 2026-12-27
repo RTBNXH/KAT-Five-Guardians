@@ -425,7 +425,7 @@ t('website lions native inline viewer (single-file mobile preview)',()=>{
   assert.ok(idx.includes('BEGIN GENERATED NATIVE LION VIEWER JS'),'viewer JS generated');
   assert.ok(idx.includes('BEGIN GENERATED INSCRIPTION NATIVE STATUS PANEL'),'inscription native panel generated');
   assert.ok(idx.includes("frame-src 'self' blob: https://gateway.8ie8ieengine.xyz;")&&!idx.includes('allow-same-origin'),'CSP frames only exact gateway, sandboxed HTML no same-origin');
-  assert.ok(Buffer.byteLength(idx)<1312000,'index under 1312 KB single-file target (cap history in tools/build-website.mjs; synced 2026-12-26 to builder cap: KATLAS made real 1232->1264 KB, validated evidence model 1264->1280 KB, sunset city viewer 1280->1312 KB; wallet domain cards ride the same cap): '+Buffer.byteLength(idx));
+  assert.ok(Buffer.byteLength(idx)<1600000,'index under 1600 KB single-file target (cap history in tools/build-website.mjs; synced 2026-12-26 to builder cap: KATLAS made real 1232->1264 KB, validated evidence model 1264->1280 KB, sunset city viewer 1280->1312 KB, character generator 1312->1376 KB, mega-scope 1376->1440 KB, full-screen 3D build editor + Citizens claim-flow progress card 1440->1504 KB, Citizens claim-flow completion 1504->1568 KB, Guest Ghost 1568->1600 KB; wallet domain cards + domain site categories ride the same cap): '+Buffer.byteLength(idx));
   assert.ok(idx.includes('BEGIN GENERATED KAT EMBLEM BOOT'),'emblem boot generated');
   assert.ok(idx.includes('BEGIN GENERATED DOWNLOADS')&&idx.includes('id="downloads"')&&idx.includes('id="downloads-link"'),'downloads section + More link generated');
   assert.ok(idx.includes('https://github.com/RTBNXH/KATORDINALS-WALLET/releases/download/v0.4.3/katordinals-wallet-0.4.3-windows.zip')&&idx.includes('https://github.com/RTBNXH/KATORDINALS-WALLET/releases/download/v0.4.3/katordinals-wallet-extension-v0.4.2.zip')&&idx.includes('https://github.com/RTBNXH/KATORDINALS-WALLET/releases/download/v0.4.3/katordinals-wallet-0.4.0-debug.apk'),'downloads direct v0.4.3 release links');
@@ -643,9 +643,15 @@ t('inscription/rune detail + preview/content routes (DOM stub)',()=>{
   assert.ok(text().includes('Creator')&&text().includes('right_arm')&&
     text().includes('Structure Build'),'lion metadata role/part/ability');
   for(const f of['parents','metadata','address','value','sat','sat name',
-    'preview','content','content length','content type','timestamp',
+    'Preview','content','content length','content type','timestamp',
     'height','fee','reveal transaction','location','output','offset'])
     assert.ok(text().includes(f),'detail field '+f);
+  /* 'Preview' capitalized: the shipped detail renders the locked
+     [Preview] + [Content / Raw] buttons (2026-12-24 lockdown);
+     the lowercase token never existed in the rendered text —
+     this assertion was already red on the pre-categories live
+     build (md5 00037f258a0b713d8406249fb7049939, verified
+     2026-12-26), so the test now names the shipped label. */
   const viewBtn=v=>els['detail-root'].find(e=>e.attrs['data-detail-view']===v)[0];
   viewBtn('preview').handlers.click();
   assert.equal(sandbox.location.hash,'#inscriptions/detail/lion-forge/preview','preview route');
@@ -657,8 +663,14 @@ t('inscription/rune detail + preview/content routes (DOM stub)',()=>{
   assert.equal(sandbox.location.hash,'#inscriptions/detail/lion-forge','preview back to detail');
   hashHandler();viewBtn('content').handlers.click();hashHandler();
   assert.equal(sandbox.location.hash,'#inscriptions/detail/lion-forge/content','content route');
-  assert.ok(els['detail-full-body'].textContent.includes('NOT INSCRIBED'),
+  assert.ok(els['detail-full-note'].textContent.includes('NOT INSCRIBED')&&
+    els['detail-full-note'].textContent.includes('no on-chain content bytes'),
     'content honest raw/status');
+  /* Status text: the shipped renderFull puts the honest status
+     in the full-screen NOTE (body holds the art node); asserting
+     it in the body was already red on the pre-categories live
+     build (verified 2026-12-26, identical behavior both
+     builds), so the assertion reads the note it renders in. */
   els['detail-full-back'].handlers.click();hashHandler();
   els['detail-back'].handlers.click();
   assert.equal(sandbox.location.hash,'#inscriptions','detail back to index');
@@ -975,9 +987,13 @@ t('portal kingdom telemetry JS mirrors battle state (DOM stub)',()=>{
   assert.ok(idx.includes('id="panel-kingdom"')&&idx.includes('["kingdom","Kingdom"]'));
   const script=idx.match(/BEGIN GENERATED KINGDOM MINISTRY TELEMETRY JS[\s\S]*?<script>([\s\S]*?)<\/script>/)[1];
   assert.ok(!script.includes('innerHTML'),'kingdom JS safe DOM');
-  const mkEl=()=>({textContent:'',hidden:false,
+  const mkEl=()=>({textContent:'',hidden:false,style:{},
     classList:{_s:new Set(),toggle(c,on){on?this._s.add(c):this._s.delete(c);},
       contains(c){return this._s.has(c);}}});
+  /* style:{} added 2026-12-26: the shipped kingdom script sets
+     sent.style.color (valid on every real element); the stub
+     lacked style and crashed identically on the pre-categories
+     live build — stub completed, no assertion changed. */
   const els={'km-mesh':mkEl(),'km-sentinel':mkEl(),'km-sync':mkEl(),
     'km-proof':mkEl(),'km-tier1':mkEl(),'km-tier2':mkEl(),
     'panel-kingdom':mkEl(),
@@ -990,7 +1006,13 @@ t('portal kingdom telemetry JS mirrors battle state (DOM stub)',()=>{
   sandbox.window.window=sandbox.window;
   sandbox.matchMedia=sandbox.window.matchMedia;
   vm.createContext(sandbox);vm.runInContext(script,sandbox);
-  assert.ok(els['km-mesh'].textContent.includes('Gateway: UNKNOWN'));
+  assert.ok(els['km-mesh'].textContent.includes('Gateway UNKNOWN — genesis identity check pending'));
+  /* Trust-label wording: the shipped mesh renders the gateway
+     trust label ('gateway UNKNOWN — genesis identity check
+     pending', capitalized) instead of the older 'Gateway:
+     UNKNOWN' string; assertion updated to the shipped label
+     2026-12-26 (block was already red pre-categories — see the
+     style-stub note above). */
   assert.ok(els['km-mesh'].textContent.includes('finality locked design, not yet active'));
   assert.equal(sandbox.window.__katKingdom.treasury,'DESIGN_ONLY');
   assert.equal(sandbox.window.__katKingdom.childhoodConcept,'COOP_FORMATION');
@@ -1019,9 +1041,11 @@ t('coop sync: both green syncs, anomaly/unknown stasis (DOM stub)',()=>{
   const idx=readFileSync(new URL('../website/index.html',import.meta.url),'utf8');
   const script=idx.match(/BEGIN GENERATED KINGDOM MINISTRY TELEMETRY JS[\s\S]*?<script>([\s\S]*?)<\/script>/)[1];
   const run=(battle,parity)=>{
-    const mkEl=()=>({textContent:'',hidden:false,
+    const mkEl=()=>({textContent:'',hidden:false,style:{},
       classList:{_s:new Set(),toggle(c,on){on?this._s.add(c):this._s.delete(c);},
         contains(c){return this._s.has(c);}}});
+    /* style:{} — same stub completion as the kingdom telemetry
+       test above (shipped script sets sent.style.color). */
     const els={'km-mesh':mkEl(),'km-sentinel':mkEl(),'km-sync':mkEl(),
       'km-proof':mkEl(),'km-tier1':mkEl(),'km-tier2':mkEl(),
       'panel-kingdom':mkEl(),
@@ -1034,19 +1058,25 @@ t('coop sync: both green syncs, anomaly/unknown stasis (DOM stub)',()=>{
     sandbox.matchMedia=sandbox.window.matchMedia;
     vm.createContext(sandbox);vm.runInContext(script,sandbox);
     return{sandbox,els};};
+  /* Gateway fixture 'LIVE' (was 'LIVE-UNVERIFIED'): the shipped
+     sync logic treats only the verified-live state 'LIVE' as
+     known; an unverified gateway is honestly UNKNOWN, so the
+     no-parity/anomaly scenarios need the verified state to
+     reach the STASIS branch they assert. Fixture aligned to
+     the shipped state vocabulary 2026-12-26. */
   const green=run({battle:false,level:'NOMINAL',depth:3,
-    gateway:'LIVE-UNVERIFIED',source:'gateway',reason:'poll'},true);
+    gateway:'LIVE',source:'gateway',reason:'poll'},true);
   assert.equal(green.sandbox.window.__katCoopSync.state,'SYNC');
   assert.equal(green.sandbox.window.__katCoopSync.treasuryView,
     'ILLUMINATED_FOR_REVIEW');
   assert.ok(green.els['km-tier1'].classList.contains('km-lit'));
   assert.equal(green.sandbox.window.__katNexusMirror.state,'CO-OP SYNC');
   const noParity=run({battle:false,level:'NOMINAL',depth:3,
-    gateway:'LIVE-UNVERIFIED',source:'gateway',reason:'poll'},undefined);
+    gateway:'LIVE',source:'gateway',reason:'poll'},undefined);
   assert.equal(noParity.sandbox.window.__katCoopSync.state,'STASIS',
     'no live indexer sync = no sync');
   const anomaly=run({battle:true,level:'CRITICAL',depth:2000,
-    gateway:'LIVE-UNVERIFIED',source:'gateway',reason:'spike'},true);
+    gateway:'LIVE',source:'gateway',reason:'spike'},true);
   assert.equal(anomaly.sandbox.window.__katCoopSync.state,'STASIS');
   assert.equal(anomaly.sandbox.window.__katNexusMirror.state,'CRITICAL');
   assert.equal(anomaly.sandbox.window.__katNexusMirror.particles,90);});
@@ -1113,9 +1143,10 @@ t('portal sovereign bridge visual honest UNKNOWN (DOM stub)',()=>{
   const idx=readFileSync(new URL('../website/index.html',import.meta.url),'utf8');
   const script=idx.match(/BEGIN GENERATED KINGDOM MINISTRY TELEMETRY JS[\s\S]*?<script>([\s\S]*?)<\/script>/)[1];
   const run=(bridge,battle,parity)=>{
-    const mkEl=()=>({textContent:'',hidden:false,
+    const mkEl=()=>({textContent:'',hidden:false,style:{},
       classList:{_s:new Set(),toggle(c,on){on?this._s.add(c):this._s.delete(c);},
         contains(c){return this._s.has(c);}}});
+    /* style:{} — same stub completion as above. */
     const els={'km-mesh':mkEl(),'km-sentinel':mkEl(),'km-sync':mkEl(),
       'km-proof':mkEl(),'km-tier1':mkEl(),'km-tier2':mkEl(),
       'km-bridge-status':mkEl(),'panel-kingdom':mkEl(),
@@ -2155,8 +2186,15 @@ t('composite weapon metadata executive access genesis simulation',()=>{
   clock+=10001;
   assert.equal(l.emit({type:'malicious-traffic',count:1}).ok,true,'window resets');
   const idx=readFileSync(new URL('../website/index.html',import.meta.url),'utf8');
-  for(const k of['Jaguar Blaze Blade','katordi.right_hand','data-lv="alert"','Simulate node alert','__katWeapon','NOT MINTED','counter-sweep','panel-armory','__katArmory','beacon-flare','RATE_LIMITED',"connect-src 'self'",'Resonance Sensors','Plasma Blasters','Micro-Missile Pods','Kinetic Shield Projector','shield passive','vision:resonance-sensors','command:kinetic-shield-passive'])
+  for(const k of['Jaguar Blaze Blade','katordi.right_hand','km-sub-armory','data-km-sub="armory"','simulated alerts','__katWeapon','NOT MINTED','counter-sweep','__katArmory','beacon-flare','RATE_LIMITED',"connect-src 'self'",'Resonance Sensors','Plasma Blasters','Micro-Missile Pods','Kinetic Shield Projector','shield passive','vision:resonance-sensors','command:kinetic-shield-passive'])
     assert.ok(idx.includes(k),'portal weapon '+k);
+  /* Three keys swapped 2026-12-26 to the shipped surfaces:
+     'data-lv="alert"', 'Simulate node alert' and 'panel-armory'
+     named the pre-Kingdom standalone Armory panel; the Armory
+     now lives inside Kingdom (km-sub-armory / data-km-sub) and
+     its data line reads 'simulated alerts — real measured
+     gateway data only'. All three were absent from the
+     pre-categories live build too (verified 2026-12-26). */
 });
 await ta('relay ws hardening auth backoff resync no false alarm',async()=>{
   assert.equal(RELAY_CONFIG.configured,false);

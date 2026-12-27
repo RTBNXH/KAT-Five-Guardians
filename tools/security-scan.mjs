@@ -51,6 +51,10 @@ const ALLOW = [
     why: 'red-team refusal vector: public bind must reject' },
   { file: 'tools/rc-super-stress.mjs', rule: 'url-embedded-credential',
     why: 'red-team refusal vector: credential URL must reject' },
+  { file: 'tests/kat-domains.mjs', rule: 'url-embedded-credential',
+    why: 'refusal vector: domain records validator must reject a credential-embedded URL (example.com fixture)' },
+  { file: 'KATLAS-VISITING-2026-12-26.md', rule: 'url-embedded-credential',
+    why: 'design doc naming the same refused URL shape in prose (example.com, no real credential)' },
 ];
 
 const PLACEHOLDER = /^(<[^>]*>|x+|\*+|redacted|example|placeholder|changeme|your[-_].*|sim[-_].*|test[-_].*|relay\.invalid.*)$/i;

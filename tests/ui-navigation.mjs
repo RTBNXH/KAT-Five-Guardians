@@ -1126,8 +1126,12 @@ export async function runUiNavigationChecks(html) {
       height: 2339, number: 483, inscriptionId: 'c84e7c96i0', records: {} };
     const sitey = { name: 'sitey.kat', owner: killah.owner, height: 2400,
       number: 500, inscriptionId: 'aaaa1111i0',
-      records: { site: { contentType: 'text/html', version: 2,
+      records: { site: { contentType: 'text/html', version: 2, cat: 'music',
         data: '<!doctype html><html><body><h1>Sitey</h1><script>1</script></body></html>' } } };
+    const legy = { name: 'legy.kat', owner: killah.owner, height: 2350,
+      number: 490, inscriptionId: 'bbbb2222i0',
+      records: { site: { contentType: 'text/html', version: 1,
+        hasSite: true, bytes: 1200 } } };
     let mode = 'nosite', parserSupported = false;
     const origFetchD = sandbox.fetch;
     sandbox.fetch = async url => { const u = String(url);
@@ -1136,7 +1140,7 @@ export async function runUiNavigationChecks(html) {
         if (mode === 'fail') return { status: 502, json: async () => ({}) };
         return json({ indexerHeight: 2349, domainCount: mode === 'site' ? 3 : 16,
           domainsTruncated: mode !== 'site',
-          domains: mode === 'site' ? [sitey, killah] : [nexth, killah] }); }
+          domains: mode === 'site' ? [sitey, legy, killah] : [nexth, killah] }); }
       if (u.includes('/domain/killah.kat')) return json(parserSupported ? { ...killah, siteHistory: [] } : killah);
       if (u.includes('/domain/sitey.kat')) return json({ ...sitey, siteHistory: [{ version: 2, height: 2400, bytes: 80, inscriptionId: 'aaaa1111i0' }] });
       return { status: 404, json: async () => ({ available: true }) }; };
@@ -1215,6 +1219,64 @@ export async function runUiNavigationChecks(html) {
       'indexer local hide/report-block list');
     $('kd-idx-unhide').click(); await tickD();
     ok($('kd-idx-grid').textContent.includes('sitey.kat'), 'indexer unhide all');
+    /* Site categories (2026-12-26): chips with counts, card
+       labels, filter + search-within-category, legacy site
+       files under Uncategorized. */
+    ok(sandbox.__katDomains.siteCatLabel({ cat: 'creator' }) === 'Creator / Portfolio' &&
+      sandbox.__katDomains.siteCatLabel({ cat: 'music' }) === 'Music' &&
+      sandbox.__katDomains.siteCatLabel({}) === 'Uncategorized' &&
+      sandbox.__katDomains.siteCatLabel({ cat: 'bogus' }) === 'Uncategorized' &&
+      sandbox.__katDomains.siteCatLabel(null) === 'Uncategorized',
+      'category labels: closed set, anything else Uncategorized');
+    ok(sandbox.__katDomains.categoryOf(sitey) === 'music' &&
+      sandbox.__katDomains.categoryOf(legy) === 'uncategorized' &&
+      sandbox.__katDomains.categoryOf(killah) === null,
+      'categoryOf: picked id / legacy uncategorized / no-site null');
+    ok(sandbox.__katDomains.indexerFilter([sitey, legy, killah], '', 'all', 'name', [], 'all', 'music')
+        .map(d => d.name).join() === 'sitey.kat' &&
+      sandbox.__katDomains.indexerFilter([sitey, legy, killah], '', 'all', 'name', [], 'all', 'uncategorized')
+        .map(d => d.name).join() === 'legy.kat' &&
+      sandbox.__katDomains.indexerFilter([sitey, legy, killah], '', 'all', 'name', []).length === 3,
+      'indexerFilter category param (7th) filters, omitted = all');
+    const chip = v => walkD($('kd-idx-cats'))
+      .find(e => e.getAttribute && e.getAttribute('data-kd-cat') === v);
+    ok(chip('all') && chip('all').textContent.includes('All categories (2)') &&
+      chip('music') && chip('music').textContent.includes('Music (1)') &&
+      chip('uncategorized') && chip('uncategorized').textContent.includes('Uncategorized (1)') &&
+      chip('tools') && chip('tools').textContent.includes('Tools (0)') &&
+      chip('creator') && chip('interactive') && chip('business') &&
+      chip('community') && chip('personal') && chip('other'),
+      'category chips All + 8 + Uncategorized with site counts');
+    ok($('kd-idx-grid').textContent.includes('Music') &&
+      $('kd-idx-grid').textContent.includes('Uncategorized'),
+      'indexer cards show category labels (Music / Uncategorized)');
+    chip('music').click(); await tickD();
+    ok($('kd-idx-grid').textContent.includes('sitey.kat') &&
+      !$('kd-idx-grid').textContent.includes('legy.kat') &&
+      !$('kd-idx-grid').textContent.includes('killah.kat') &&
+      chip('music').getAttribute('aria-pressed') === 'true',
+      'music chip filters grid to music sites only');
+    const search2 = $('kd-idx-search'); search2.value = 'legy';
+    (search2.handlers.input || []).forEach(fn => fn.call(search2, { type: 'input' }));
+    await tickD();
+    ok($('kd-idx-grid').textContent.includes('No domains in this category yet'),
+      'search applies WITHIN the active category filter');
+    search2.value = 'sitey';
+    (search2.handlers.input || []).forEach(fn => fn.call(search2, { type: 'input' }));
+    await tickD();
+    ok($('kd-idx-grid').textContent.includes('sitey.kat'),
+      'search finds the in-category match');
+    search2.value = '';
+    (search2.handlers.input || []).forEach(fn => fn.call(search2, { type: 'input' }));
+    chip('uncategorized').click(); await tickD();
+    ok($('kd-idx-grid').textContent.includes('legy.kat') &&
+      !$('kd-idx-grid').textContent.includes('sitey.kat'),
+      'uncategorized chip shows the legacy no-cat site');
+    chip('all').click(); await tickD();
+    ok($('kd-idx-grid').textContent.includes('sitey.kat') &&
+      $('kd-idx-grid').textContent.includes('legy.kat') &&
+      $('kd-idx-grid').textContent.includes('killah.kat'),
+      'all-categories chip restores the full grid');
     mode = 'fail'; await sandbox.__katDomains.loadIndexer(); await tickD();
     ok($('kd-idx-status').textContent.includes('UNKNOWN'),
       'indexer gateway failure UNKNOWN named');
@@ -1264,6 +1326,18 @@ export async function runUiNavigationChecks(html) {
       'publish click no-file named, nothing signed');
     const exactSite = '<!doctype html><html><head><meta name="viewport" content="width=1280,initial-scale=1"><style>body{margin:0}</style></head><body><h1>Exact Killah</h1></body></html>';
     sandbox.__katDomains.setSite(exactSite, 'killah.html', 'text/html');
+    /* Category picker (2026-12-26): pick Music in the detail
+       publish wizard; the pick must ride the site record. */
+    const catSel = $('kd-dpub-cat');
+    ok(!!catSel && catSel.value === 'other',
+      'publish category picker present, Other preselected');
+    catSel.value = 'music';
+    (catSel.handlers.change || []).forEach(fn => fn.call(catSel, { type: 'change' }));
+    ok($('kd-site-cat') && $('kd-site-cat').value === 'music',
+      'category pickers mirror each other (detail + claim wizard)');
+    ok($('kd-dpub-fee').textContent.includes('Site category') &&
+      $('kd-dpub-fee').textContent.includes('Music'),
+      'fee table names the picked category before publish');
     let pframes = walkD($('kd-dpub-preview')).filter(e => e.tagName === 'IFRAME');
     ok(pframes.length === 1 && pframes[0].srcdoc === exactSite &&
       pframes[0].style.width === '1280px' && pframes[0].style.height === '800px' &&
@@ -1292,6 +1366,8 @@ export async function runUiNavigationChecks(html) {
       sandbox.__katDomains.readDraft().name === 'killah.kat' &&
       sandbox.__katDomains.readDraft().data === exactSite,
       'publish click no-wallet opens connect, saves local draft, no charge');
+    ok(sandbox.__katDomains.readDraft().cat === 'music',
+      'saved draft carries the picked category');
     sandbox.__katWallet = { account: () => ' ' + nexth.owner.toUpperCase() + ' ',
       openModal: () => { modalCalls++; } };
     $('kd-dpub-publish').click(); await tickD();
@@ -1374,6 +1450,9 @@ export async function runUiNavigationChecks(html) {
       $('kd-dpub-status').textContent.includes('INSCRIBED_CONFIRMED') &&
       sandbox.__katDomains.readDraft() === null,
       'owner+parser publish opens FORGE packet/sign, 8 KAT fee, confirmed status');
+    ok(JSON.parse(new TextDecoder().decode(forgePrepare.payloadBytes))
+        .records.site.cat === 'music',
+      'published site payload carries the picked category as cat');
     location.hash = '#domain/sitey.kat/open'; await tickD();
     const oframes = walkD($('kd-v-body')).filter(e => e.tagName === 'IFRAME');
     ok($('kd-viewer').hidden === false && $('kd-v-name').textContent === 'sitey.kat' &&
@@ -1426,7 +1505,8 @@ export async function runWalletDomainCardChecks(html) {
         .forEach(fn => fn({ type: 'hashchange' })); } });
   const DOMS = [
     { name: 'killah.kat', label: 'killah', namespace: 'kat', height: 2325,
-      records: { site: { hasSite: true, version: 1, contentType: 'text/html', bytes: 38908 } },
+      records: { site: { hasSite: true, version: 1, contentType: 'text/html', bytes: 38908,
+        cat: 'music', category: 'Music' } },
       siteHistory: [{ version: 1 }] },
     { name: 'aim.company', label: 'aim', namespace: 'company', height: 2636,
       records: {}, siteHistory: [] },
@@ -1545,6 +1625,13 @@ export async function runWalletDomainCardChecks(html) {
     'site card shows Website v1 badge + claimed height meta');
   ok(byName['btm.nexthustle'] && byName['btm.nexthustle'].textContent.includes('.NextHustle'),
     'namespace chip uses brand display .NextHustle');
+  ok(byName['killah.kat'] && byName['killah.kat'].textContent.includes('Music'),
+    'site card shows its picked category (Music)');
+  ok(byName['btm.nexthustle'] && byName['btm.nexthustle'].textContent.includes('Uncategorized') &&
+     !byName['btm.nexthustle'].textContent.includes('Music'),
+    'legacy site card (no cat) shows Uncategorized');
+  ok(byName['aim.company'] && !byName['aim.company'].textContent.includes('Uncategorized'),
+    'no-website card shows no category chip');
   try { byName['killah.kat'].click(); } catch (e) { /* hashchange route side effects are stub-limited; the hash itself is the assertion */ }
   flushTimers();
   ok(location.hash === '#domain/killah.kat/open',
