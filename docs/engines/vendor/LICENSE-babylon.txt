@@ -1,0 +1,11 @@
+Babylon.js 7.34.0 — Apache License 2.0.
+Copyright (c) Microsoft Corporation and Babylon.js contributors.
+Vendored 2026-12-26 from the official npm package babylonjs@7.34.0
+(file babylon.js, the minified UMD build), split into string parts
+(babylon-part-*.js) that reconstruct the original bytes exactly;
+babylon-loader.js performs the join. License:
+https://www.apache.org/licenses/LICENSE-2.0
+
+Tailwind CSS Play CDN (tailwind-play.js) — MIT License.
+Copyright (c) Tailwind Labs, Inc. Vendored 2026-12-26 from
+https://cdn.tailwindcss.com so DeWayn's studios run offline.
