@@ -1,0 +1,2 @@
+/* Babylon.js loader (vendored 2026-12-26): the official babylonjs@7.34.0 UMD build, split into string parts so each file stays push-sized; joins and evaluates the exact original bytes. Babylon.js is Apache-2.0 (Microsoft) — see LICENSE-babylon.txt. */
+(function(){var parts=window.__katBabParts||[];var code=parts.join("");window.__katBabParts=null;var s=document.createElement("script");s.textContent=code;document.head.appendChild(s);})();
