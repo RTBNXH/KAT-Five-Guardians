@@ -9,6 +9,7 @@ import {
   validateKatlasBuildData, parseKatlasInscription,
   buildKatlasRegistry, katlasPlotView, katlasBuildData,
   katlasStatusView, katlasMapView, katlasOwnerPlots,
+  katlasOwnerAtHeight,
 } from '../src/katlas.js';
 import * as gw from '../tools/testnet-gateway.mjs';
 
@@ -192,26 +193,72 @@ const reg = buildKatlasRegistry(
   assert.equal(unbuilt.status, 'locked', 'plot 7 is far-ring, locked');
   assert.equal(unbuilt.build, null);
 }
-// Transfer: owner follows the claim inscription; builds by the
-// NEW owner count, old owner's later builds no longer valid.
+/* ---- owner lineage resolution ---- */
+{
+  const noHist = { ownerHistory: undefined };
+  assert.equal(katlasOwnerAtHeight(noHist, 100), undefined,
+    'no lineage recorded -> undefined (caller falls back)');
+  assert.equal(katlasOwnerAtHeight({}, 100), undefined);
+  assert.equal(katlasOwnerAtHeight({ ownerHistory: [] }, 100), undefined);
+  const hist = { ownerHistory: [
+    { height: 10, owner: OWNER }, { height: 20, owner: OWNER2 },
+    { height: 30, owner: null }] };
+  assert.equal(katlasOwnerAtHeight(hist, 9), null,
+    'before the first point: nobody owned it yet');
+  assert.equal(katlasOwnerAtHeight(hist, 10), OWNER);
+  assert.equal(katlasOwnerAtHeight(hist, 19), OWNER);
+  assert.equal(katlasOwnerAtHeight(hist, 20), OWNER2);
+  assert.equal(katlasOwnerAtHeight(hist, 29), OWNER2);
+  assert.equal(katlasOwnerAtHeight(hist, 30), null,
+    'burn/lost point: owner null from that height');
+  assert.equal(katlasOwnerAtHeight(hist, 99), null);
+  console.log('ok owner-at-height resolution');
+}
+// Transfer (2026-12-26 19:18 rule — builds travel with the
+// plot): the claim's lineage says OWNER held it from its claim
+// height (L+1) until the transfer at L+6, OWNER2 from L+6.
+// OWNER's v1/v2 (inscribed while OWNER held it) STAY on the
+// plot under OWNER2; OWNER2's v3 continues the chain; a build
+// by OWNER2 inscribed BEFORE the transfer (L+5, still OWNER's
+// window) never attaches; OWNER's v4 after the transfer is
+// rejected — the ex-owner can no longer build there.
 claimA.owner = OWNER2;
+claimA.ownerHistory = [
+  { height: claimA.height, owner: OWNER },
+  { height: L + 6, owner: OWNER2 }];
 const buildNewOwner = insc({ p: 'katlas', op: 'build', plot: P, v: 3, data: [[2, 2, 2, 15]] }, OWNER2);
 const buildOldOwner = insc({ p: 'katlas', op: 'build', plot: P, v: 4, data: [[3, 3, 3, 15]] }, OWNER);
+const buildTooEarly = { ...insc({ p: 'katlas', op: 'build', plot: P, v: 3, data: [[4, 4, 4, 15]] }, OWNER2),
+  id: 'txTooEarlyi0', height: L + 5 };
 const reg2 = buildKatlasRegistry(
-  [claimA, claimDup, buildV1, buildV2, buildNewOwner, buildOldOwner]);
+  [claimA, claimDup, buildV1, buildV2, buildNewOwner, buildOldOwner,
+    buildTooEarly]);
 {
   const v = katlasPlotView(reg2, P, { indexerHeight: L + 10 });
   assert.equal(v.owner, OWNER2);
   assert.equal(v.build.version, 3,
-    'after transfer only the current owner\'s builds are valid');
-  assert.equal(v.buildHistory.length, 1);
-  assert.equal(v.buildHistory[0].version, 3);
+    'new owner continues the chain: v3 is current');
+  assert.deepEqual(v.buildHistory.map((b) => b.version), [1, 2, 3],
+    'seller versions stay in history under the buyer');
+  assert.deepEqual(katlasBuildData(reg2, P).data, [[2, 2, 2, 15]],
+    'current build data is the buyer\'s v3');
 }
-/* NOTE on the transfer semantics above: authorization is
- * creator == CURRENT canonical owner (mirrors domain site
- * updates exactly). A transfer therefore retires the previous
- * owner's builds from the canonical view. This is the domains
- * pattern, kept deliberately; flagged in BUILD-LOG. */
+/* Fallback: the SAME transfer with NO lineage on the record
+ * (an index predating ownerHistory) keeps the pre-change rule —
+ * creator == live owner — so builds never silently vanish on a
+ * stale index: only the new owner's v3 attaches. */
+{
+  const claimNoHist = { ...claimA };
+  delete claimNoHist.ownerHistory;
+  const regFb = buildKatlasRegistry(
+    [claimNoHist, claimDup, buildV1, buildV2, buildNewOwner,
+      buildOldOwner]);
+  const v = katlasPlotView(regFb, P, { indexerHeight: L + 10 });
+  assert.equal(v.owner, OWNER2);
+  assert.equal(v.build.version, 3);
+  assert.equal(v.buildHistory.length, 1,
+    'no lineage -> pre-change fallback rule');
+}
 // Map + owner views.
 {
   const m = katlasMapView(reg, { x0: 4990, y0: 4990, x1: 5010, y1: 5010 },
@@ -309,7 +356,7 @@ console.log('ok validated model (locked-at-height rejected, mempool pending, cov
     idx.inscriptions.set(rec.id, rec);
     return rec;
   };
-  add({ p: 'katlas', op: 'claim', plot: P }, OWNER);
+  const gwClaim = add({ p: 'katlas', op: 'claim', plot: P }, OWNER);
   add({ p: 'katlas', op: 'build', plot: P, v: 1, data: [[0, 0, 0, 13], [1, 0, 0, 15]] }, OWNER);
   idx.height = L + 5;
   idx.state = 'synced'; idx.chain = 'test';
@@ -350,6 +397,7 @@ console.log('ok validated model (locked-at-height rejected, mempool pending, cov
     j = await (await fetch(base + '/katlas/build/' + P)).json();
     assert.equal(j.version, 1);
     assert.deepEqual(j.data, [[0, 0, 0, 13], [1, 0, 0, 15]]);
+
     j = await (await fetch(base + '/katlas/plot/7')).json();
     assert.equal(j.status, 'locked');
     /* Plot 630007 (Ivan's example): x=7, y=63 — real computed
@@ -390,6 +438,25 @@ console.log('ok validated model (locked-at-height rejected, mempool pending, cov
     r = await fetch(base + '/katlas/owner/nope!');
     assert.equal(r.status, 400);
     console.log('ok HTTP /katlas routes');
+
+    /* Buildings travel (2026-12-26 19:18): OWNER adds v2, then
+     * the claim moves to OWNER2 (lineage recorded). The plot
+     * view must show OWNER2 with BOTH versions attached. */
+    add({ p: 'katlas', op: 'build', plot: P, v: 2, data: [[2, 0, 0, 15]] }, OWNER);
+    gwClaim.ownerHistory = [
+      { height: gwClaim.height, owner: OWNER },
+      { height: L + 4, owner: OWNER2 }];
+    gwClaim.owner = OWNER2;
+    j = await (await fetch(base + '/katlas/plot/' + P)).json();
+    assert.equal(j.owner, OWNER2);
+    assert.equal(j.build.version, 2,
+      'previous owner\'s builds travel with the plot');
+    assert.deepEqual(j.buildHistory.map((b) => b.version), [1, 2]);
+    j = await (await fetch(base + '/katlas/owner/' + OWNER2)).json();
+    assert.equal(j.plotCount, 1);
+    assert.equal(j.plots[0].build.version, 2,
+      'owner view renders the travelled build under the buyer');
+    console.log('ok HTTP buildings travel with the plot');
 
     /* ---- presence (Visiting v1): signed-only relay. The old
      * anonymous P5 stub is gone: nobody appears without a

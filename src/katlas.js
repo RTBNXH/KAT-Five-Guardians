@@ -23,10 +23,20 @@
  *     1 KAT to the FORGE fee recipient (portal-side; the indexer
  *     does not verify payments, same as domains).
  *   - Build: inscription {"p":"katlas","op":"build","plot":n,
- *     "v":<version>,"data":[[x,y,z,blockId],...]} — valid only
- *     from the current plot owner (creator == current canonical
- *     claim owner, judged after the full pass, like domain site
- *     updates). Latest valid version is the current world.
+ *     "v":<version>,"data":[[x,y,z,blockId],...]} — builds bind
+ *     to the PLOT, not the creator (DeWayn 2026-12-26 19:18,
+ *     reversing the same-day creator-bound rule): a build version
+ *     counts only if its author owned the plot AT THE HEIGHT the
+ *     version was inscribed, resolved against the claim
+ *     inscription's owner lineage (ownerHistory from the
+ *     indexer). Selling or transferring the plot moves the claim
+ *     UTXO only — the validated build chain stays on the plot,
+ *     renders for the new owner, and the new owner publishes the
+ *     next versions. A stranger's build never attaches, before
+ *     or after a sale. Latest valid version is the current
+ *     world. Records that carry no lineage (an index predating
+ *     ownerHistory) fall back to the pre-change rule (creator ==
+ *     live owner) rather than hiding builds.
  *   - Character: inscription {"p":"katlas","op":"character",
  *     "traits":{...}} — a voxel character trait spec (see
  *     src/katlas-characters.js). First confirmed claim wins the
@@ -309,12 +319,22 @@ const inscriptionNumberOf = (insc) => {
  *    PENDING (registry.pendingClaims): visible, never claimed.
  *  - Builds count only when confirmed; unconfirmed builds are
  *    registry.pendingBuilds and change nothing yet.
+ *  - Build authorship (2026-12-26 19:18 rule): a build attaches
+ *    to its plot only if the build's creator owned the plot at
+ *    the build's block height, per the claim inscription's
+ *    owner lineage (katlasOwnerAtHeight). Builds therefore stay
+ *    with the plot across sales/transfers; versions inscribed
+ *    by a non-owner at their height never attach. Claims whose
+ *    record carries no lineage fall back to creator == live
+ *    owner (the pre-change rule).
  * Returns a Map plot -> entry:
  * {plot, canonical:{inscription, claim}, duplicates:[...],
  *  builds:[{inscription, build}]} with builds pre-filtered to
- * owner-authorized ones (creator == live canonical owner) and
- * sorted by (v, number). Builds for unclaimed plots, and builds
- * while the canonical claim is burned/lost/unbound, are dropped.
+ * author-validated ones (see above) and
+ * sorted by (v, number). Builds for unclaimed plots are dropped;
+ * builds on a plot whose claim is currently burned/lost/unbound
+ * stay in the entry's history but every view gates them on a
+ * live owner, so nothing renders for a dead plot.
  * opts.cache: optional parse memo Map (id+sha keyed).
  * opts.launchHeight overrides the unlock schedule origin. */
 export function buildKatlasRegistry(inscriptions, opts = {}) {
@@ -381,8 +401,23 @@ export function buildKatlasRegistry(inscriptions, opts = {}) {
   for (const pb of parkedBuilds) {
     const entry = registry.get(pb.build.plot);
     if (!entry) continue;
-    const owner = liveOwner(entry);
-    if (!owner || pb.inscription.creator !== owner) continue;
+    const claimInsc = entry.canonical.inscription;
+    const atHeight = katlasOwnerAtHeight(claimInsc,
+      pb.inscription.height);
+    if (atHeight !== undefined) {
+      /* Lineage recorded: the build counts only if its author
+       * owned the plot when the build was inscribed. The build
+       * then belongs to the plot — it survives later sales and
+       * renders for whoever owns the plot now. */
+      if (!atHeight || pb.inscription.creator !== atHeight) continue;
+    } else {
+      /* No lineage on this claim's record (the index predates
+       * ownerHistory): fall back to the pre-2026-12-26 rule —
+       * creator == live owner — instead of hiding builds the
+       * index cannot judge. */
+      const owner = liveOwner(entry);
+      if (!owner || pb.inscription.creator !== owner) continue;
+    }
     entry.builds.push(pb);
   }
   for (const entry of registry.values()) {
@@ -395,6 +430,31 @@ export function buildKatlasRegistry(inscriptions, opts = {}) {
   registry.pendingBuilds = pendingBuilds;
   registry.rejectedClaims = rejectedClaims;
   return registry;
+}
+
+/* Owner of an inscription at a past block height, from the
+ * record's owner lineage (ownerHistory: [{height, owner}, ...]
+ * change points recorded by the indexer; owner null from the
+ * height an inscription was burned/lost). Returns:
+ *   undefined — the record carries NO lineage (index predates
+ *     ownerHistory); the caller decides the fallback.
+ *   null — lineage exists but nobody owned it at that height
+ *     (before the first point, or burned/lost by then).
+ *   the owner address otherwise. Ties at one height resolve to
+ *   the latest point at that height (indexer append order). */
+export function katlasOwnerAtHeight(insc, height) {
+  if (!insc || !Number.isInteger(height)) return undefined;
+  const hist = insc.ownerHistory;
+  if (!Array.isArray(hist) || !hist.length) return undefined;
+  let owner = null, best = -1;
+  for (const pt of hist) {
+    if (!pt || !Number.isInteger(pt.height)) continue;
+    if (pt.height <= height && pt.height >= best) {
+      best = pt.height;
+      owner = pt.owner ?? null;
+    }
+  }
+  return owner;
 }
 
 /* Live owner of an arbitrary inscription record (same

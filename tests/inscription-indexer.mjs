@@ -315,4 +315,95 @@ await suite('portal-tools', portal);
   } finally { await server.stop(); }
   console.log('ok portal-tools inscription numbers + reset + HTTP shape');
 }
+/* ---- owner lineage (ownerHistory) + KATLAS buildings travel
+ * — PORTAL gateway only. The v32 desktop copy predates lineage;
+ * the shared suites above pin its unchanged behaviour. This
+ * section proves: every inscription record carries its ownership
+ * change points from creation; inscriptionView serves them; a
+ * plot's builds TRAVEL with the claim (2026-12-26 19:18 rule) —
+ * the buyer's registry view keeps the seller's versions, the
+ * buyer continues the chain, the ex-owner's later build is
+ * rejected by authorship-at-height; rollback truncates the
+ * lineage with the chain. ---- */
+{
+  const { BlockIndexer } = portal;
+  const idx = new BlockIndexer(async () => { throw new Error('no rpc'); });
+  const A = OWNER, B = OWNER2;
+  const P = 50005000; // genesis district — unlocked at launch
+  const HH = (h) => 'f'.repeat(60) + String(h).padStart(4, '0');
+  const LAUNCH = 2671; // KATLAS_LAUNCH_HEIGHT
+  idx.height = LAUNCH - 1;
+  idx.hashByHeight.set(LAUNCH - 1, HH(LAUNCH - 1));
+  idx.bestHash = HH(LAUNCH - 1);
+  idx.runeIndexer.height = LAUNCH - 1; // rune sub-indexer chains too
+  const env = (obj) => envelope('application/json',
+    Buffer.from(JSON.stringify(obj)));
+  const wit = (obj) => ['aa'.repeat(64), env(obj), 'c0' + '11'.repeat(32)];
+  const block = (h, tx) => idx.applyBlock({ height: h, hash: HH(h),
+    previousblockhash: HH(h - 1), time: h, tx });
+  // Funding block: five commit-style UTXOs.
+  block(LAUNCH, [{ txid: txid('1'), vin: [{ coinbase: '00' }],
+    vout: [0, 1, 2, 3, 4].map(() => out(20000000, COMMIT)) }]);
+  // A claims the plot.
+  block(LAUNCH + 1, [{ txid: txid('2'),
+    vin: [{ txid: txid('1'), vout: 0, txinwitness: wit(
+      { p: 'katlas', op: 'claim', plot: P }) }],
+    vout: [out(330, A), out(19999000, A)] }]);
+  const claimId = txid('2') + 'i0';
+  const claim = idx.inscriptions.get(claimId);
+  assert.ok(claim, 'claim indexed');
+  assert.deepEqual(claim.ownerHistory, [{ height: LAUNCH + 1, owner: A }],
+    'lineage starts at creation');
+  assert.deepEqual(idx.inscriptionView(claim).ownerHistory,
+    [{ height: LAUNCH + 1, owner: A }], 'view serves the lineage');
+  // A builds v1.
+  block(LAUNCH + 2, [{ txid: txid('3'),
+    vin: [{ txid: txid('1'), vout: 1, txinwitness: wit(
+      { p: 'katlas', op: 'build', plot: P, v: 1,
+        data: [[0, 0, 0, 3], [1, 0, 0, 13]] }) }],
+    vout: [out(330, A), out(19999000, A)] }]);
+  let view = idx.katlasPlot(P);
+  assert.equal(view.owner, A);
+  assert.equal(view.build.version, 1);
+  // A transfers the claim to B (the sale settlement shape).
+  block(LAUNCH + 3, [{ txid: txid('4'),
+    vin: [{ txid: txid('2'), vout: 0 }], vout: [out(330, B)] }]);
+  assert.equal(claim.owner, B);
+  assert.deepEqual(claim.ownerHistory,
+    [{ height: LAUNCH + 1, owner: A }, { height: LAUNCH + 3, owner: B }],
+    'transfer appends a lineage point');
+  view = idx.katlasPlot(P);
+  assert.equal(view.owner, B);
+  assert.equal(view.build.version, 1,
+    'the build TRAVELS with the plot to the buyer');
+  assert.equal(view.buildHistory.length, 1);
+  // B continues the chain with v2.
+  block(LAUNCH + 4, [{ txid: txid('5'),
+    vin: [{ txid: txid('1'), vout: 2, txinwitness: wit(
+      { p: 'katlas', op: 'build', plot: P, v: 2,
+        data: [[2, 0, 0, 15]] }) }],
+    vout: [out(330, B), out(19999000, B)] }]);
+  view = idx.katlasPlot(P);
+  assert.equal(view.build.version, 2, 'buyer publishes the next version');
+  assert.deepEqual(view.buildHistory.map((b) => b.version), [1, 2]);
+  // A (ex-owner) inscribes a v3 — authorship-at-height rejects it.
+  block(LAUNCH + 5, [{ txid: txid('6'),
+    vin: [{ txid: txid('1'), vout: 3, txinwitness: wit(
+      { p: 'katlas', op: 'build', plot: P, v: 3,
+        data: [[3, 0, 0, 15]] }) }],
+    vout: [out(330, A), out(19999000, A)] }]);
+  view = idx.katlasPlot(P);
+  assert.equal(view.build.version, 2,
+    'ex-owner build never attaches after the sale');
+  assert.equal(view.buildHistory.length, 2);
+  // Rollback past the transfer truncates the lineage too.
+  idx.rollbackTo(LAUNCH + 2);
+  assert.equal(claim.owner, A, 'rollback restores the owner');
+  assert.deepEqual(claim.ownerHistory, [{ height: LAUNCH + 1, owner: A }],
+    'rollback truncates the lineage');
+  view = idx.katlasPlot(P);
+  assert.equal(view.owner, A);
+  assert.equal(view.build.version, 1);
+  console.log('ok portal-tools owner lineage + buildings travel + rollback');
+}
 console.log('PASS inscription indexer (both gateway copies)');

@@ -160,10 +160,10 @@ test('counts + filter: kinds classify listings exactly', () => {
 });
 
 test('sale warnings are plain and say the true facts', () => {
-  assert.match(M.PLOT_SALE_WARNING, /Buildings do NOT travel with the plot/);
-  assert.match(M.PLOT_SALE_WARNING, /buyer gets the plot itself/);
-  assert.match(M.PLOT_SALE_WARNING, /build inscriptions stay in your wallet/);
-  assert.match(M.PLOT_SALE_WARNING, /buyer starts with bare land/);
+  assert.match(M.PLOT_SALE_WARNING, /Everything built on this plot goes with it/);
+  assert.match(M.PLOT_SALE_WARNING, /buyer gets the land and the buildings/);
+  assert.match(M.PLOT_SALE_WARNING, /can keep building on top of them/);
+  assert.match(M.PLOT_SALE_WARNING, /can no longer publish new builds to it/);
   assert.match(M.CITIZEN_SALE_WARNING, /Citizens are avatars/);
   assert.match(M.CITIZEN_SALE_WARNING, /buyer's avatar/);
   assert.ok(!/\$|USD/.test(M.PLOT_SALE_WARNING + M.CITIZEN_SALE_WARNING),
@@ -212,6 +212,11 @@ await atest('rendered cards: Plots/Citizens categories, cards, no USD', async ()
       if (cont) return Promise.resolve({ ok: true, status: 200,
         headers: { get: () => 'application/json' },
         text: () => Promise.resolve(CONTENT[cont[1]] || '') });
+      if (u.endsWith('/katlas/plot/50005000')) return Promise.resolve({
+        status: 200, json: () => Promise.resolve({ ok: true,
+          plot: 50005000, build: { version: 2, blocks: 35, number: 620,
+            height: 2900, inscriptionId: 'x' },
+          buildHistory: [{ version: 1 }, { version: 2 }] }) });
       return Promise.reject(new Error('unexpected fetch ' + u));
     },
     document: { readyState: 'loading',
@@ -250,6 +255,11 @@ await atest('rendered cards: Plots/Citizens categories, cards, no USD', async ()
   assert.match(box.textContent, /Character #626/);
   assert.ok(!box.textContent.includes('$'),
     'no USD ($) anywhere in the rendered Marketplace');
+  await new Promise((r) => setTimeout(r, 25));
+  assert.match(box.textContent, /BUILT — v2/,
+    'built plot card carries the BUILT badge');
+  assert.match(box.textContent, /Built — v2 · 35 blocks · 2 versions/,
+    'built plot card carries the build summary');
   tabs[2].listeners.click(); // Plots
   assert.equal(all(box, 'kmkt-card').length, 1);
   assert.match(box.textContent, /Showing 1 of 1 listing\(s\) in Plots/);
@@ -266,7 +276,7 @@ test('built page: categories, warnings, List-for-sale surfaces', () => {
   for (const s of [
     '["plot","Plots"]', '["citizen","Citizens"]',
     'KATLAS Plots collection', 'KATLAS Citizens collection',
-    'Buildings do NOT travel with the plot',
+    'Everything built on this plot goes with it',
     'Citizens are avatars',
     'classifyKatlasContent',
   ]) assert.ok(built.includes(s), 'built page carries: ' + s);

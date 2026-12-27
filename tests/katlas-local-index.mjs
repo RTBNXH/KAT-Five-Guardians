@@ -35,6 +35,7 @@ function rec(id, number, contentType, text, extra = {}) {
     contentType,
     size: bytes, sha256: 'sha-' + id,
     owner: extra.owner ?? OTHER, creator: extra.creator ?? OTHER,
+    ownerHistory: extra.ownerHistory,
     delegate: null, unbound: false, burned: false,
     lostToFee: false, contentOversized: false,
     _text: text,
@@ -42,6 +43,7 @@ function rec(id, number, contentType, text, extra = {}) {
 }
 const plotA = katlasPlotNumber(5000, 5000); // claimed by OTHER
 const plotB = katlasPlotNumber(5001, 5000); // claimed by ME
+const plotE = katlasPlotNumber(5002, 5000); // ME -> OTHER (buildings travel)
 const plotC = katlasPlotNumber(4940, 4940); // early claim rejected, valid wins
 const plotD = katlasPlotNumber(4955, 4955); // unconfirmed claim — pending
 const claim = (plot) => JSON.stringify({ p: 'katlas', op: 'claim', plot });
@@ -72,6 +74,23 @@ const records = [
   rec('c1i0', 21, 'application/json', claim(plotC), { owner: OTHER2, creator: OTHER2, height: 2720 }),
   // plot D (4955,4955): unconfirmed (mempool) claim — PENDING.
   rec('d1i0', 22, 'application/json', claim(plotD), { owner: ME, creator: ME, height: null }),
+  // plot E: claimed by ME at h2730, transferred to OTHER at
+  // h2740 (lineage on the claim record). ME's v1 (h2731, inside
+  // ME's window) TRAVELS; OTHER's v2 (h2741) continues the
+  // chain; ME's v3 (h2742, after the transfer) is rejected.
+  rec('e1i0', 30, 'application/json', claim(plotE),
+    { owner: OTHER, creator: ME, height: 2730,
+      ownerHistory: [{ height: 2730, owner: ME },
+        { height: 2740, owner: OTHER }] }),
+  rec('eb1i0', 31, 'application/json',
+    JSON.stringify({ p: 'katlas', op: 'build', plot: plotE, v: 1, data: [[0, 0, 0, 3]] }),
+    { owner: ME, creator: ME, height: 2731 }),
+  rec('eb2i0', 32, 'application/json',
+    JSON.stringify({ p: 'katlas', op: 'build', plot: plotE, v: 2, data: [[1, 0, 0, 15], [2, 0, 0, 15]] }),
+    { owner: OTHER, creator: OTHER, height: 2741 }),
+  rec('eb3i0', 33, 'application/json',
+    JSON.stringify({ p: 'katlas', op: 'build', plot: plotE, v: 3, data: [[3, 0, 0, 15]] }),
+    { owner: ME, creator: ME, height: 2742 }),
 ];
 const byId = new Map(records.map((r) => [r.id, r]));
 const contentFetches = [];
@@ -225,8 +244,8 @@ for (let i = 0; i < 100 && !K.indexInfo().ready; i++) {
 const info = K.indexInfo();
 assert.equal(info.ready, true, 'index ready: ' + JSON.stringify(info));
 assert.equal(info.height, HEIGHT);
-assert.equal(info.claimedCount, 3, 'three claimed plots (A, B, C)');
-assert.equal(info.buildCount, 1, 'one valid owner build');
+assert.equal(info.claimedCount, 4, 'four claimed plots (A, B, C, E)');
+assert.equal(info.buildCount, 3, 'valid builds: A v1 + travelled E v1/v2');
 assert.equal(info.pendingCount, 1, 'one pending (unconfirmed) claim');
 assert.equal(info.rejectedCount, 1, 'one locked-at-height claim rejected');
 assert.equal(info.scanned, info.total, 'coverage complete: scanned == total');
@@ -249,6 +268,16 @@ const vFree = K.plotView(katlasPlotNumber(4960, 4960));
 assert.equal(vFree.status, 'available', 'parked build creates no claim');
 assert.equal(vFree.build, null);
 console.log('ok registry: first-wins, owner-only builds, parked build ignored');
+
+/* ---- buildings travel with the plot (2026-12-26 19:18) ---- */
+const vE = K.plotView(plotE);
+assert.equal(vE.status, 'claimed');
+assert.equal(vE.owner, OTHER, 'plot E now belongs to the buyer');
+assert.equal(vE.build.version, 2, 'buyer continues the chain at v2');
+assert.equal(vE.build.blocks, 2);
+assert.deepEqual(vE.buildHistory.map((b) => b.version), [1, 2],
+  'seller v1 stays in history; ex-owner v3 rejected');
+console.log('ok registry: buildings travel, authorship-at-height enforced');
 
 /* ---- validated model: locked-at-height + pending ---- */
 const vC = K.plotView(plotC);

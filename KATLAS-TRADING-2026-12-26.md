@@ -182,6 +182,132 @@ still owed.
   strings. One-line fix each, owned by that work; left untouched here
   to avoid colliding with its push.
 
+## ADDENDUM — RULE CHANGE 2026-12-26 19:18 ET: buildings travel with the plot
+
+DeWayn's decision (recorded in `rtbnxh-chain/katlas/DESIGN-TALK-2026-12-26.md`):
+*"Whatever they build on their plots, transfer it. If they sell it and
+somebody buys it, everything goes right along with it."*
+
+**This SUPERSEDES the buildings rule shipped earlier the same day**
+(the "Safety facts" section above and the original `PLOT_SALE_WARNING`):
+builds no longer stay with their creator. The old text is preserved
+above as history; it is not the rule anymore.
+
+### New model
+
+- Builds bind to the **plot**, not the creator. A plot's current build
+  is the latest version in its build-version chain, rendered for
+  whoever currently owns the plot claim. Sales and plain transfers
+  behave identically; nothing extra moves on-chain — the claim UTXO
+  moves and the build lineage follows by index rule.
+- **Authorship-at-height (the safety core):** a build version counts
+  only if its author owned the plot at the height that version was
+  inscribed. A build inscribed by a non-owner NEVER attaches — before
+  or after this change. Versions by strangers are ignored, not errors.
+- **Lineage source:** the gateway indexer now records `ownerHistory`
+  (ownership change points `[{height, owner}]`, `owner: null` from a
+  burn/loss) on every inscription record from creation, journalled for
+  rollback, and serves it on `/inscription(s)`. Both registries
+  (canonical `src/katlas.js` and the portal mirror in
+  `src/katlas-ui.js`) validate builds against it via
+  `katlasOwnerAtHeight`. Records with NO lineage (an index predating
+  this change) fall back to the pre-change rule (creator == live
+  owner) so builds never silently vanish on a stale index.
+- **The buyer keeps building:** the editor loads the plot's existing
+  build as the starting state; the new owner publishes the next
+  version continuing the chain. The seller's older versions stay in
+  history. The editor is owner-gated, so an ex-owner is refused by
+  name at open ("EDITOR BLOCKED — the connected wallet does not own
+  plot …"), and publish is blocked the same way.
+- **Surfaces:** `PLOT_SALE_WARNING` (both copies) now leads with
+  "Everything built on this plot goes with it — the buyer gets the
+  land and the buildings, and can keep building." The plot panel line,
+  the wallet Plots List prefill, and the wallet Plots cards (new
+  "Built — vN · X blocks · M versions — travels with the plot" line)
+  match. Marketplace plot cards gain a **BUILT — vN badge + build
+  summary** ("Built — vN · X blocks · M versions — buildings go with
+  the plot") read from the gateway's own KATLAS plot view; if that
+  view cannot be read, no badge is shown — a build is never invented.
+- Citizens (voxel and engine) are untouched by this change.
+
+### Proof — real testnet, branch wallets, reconciled (2026-12-26 evening)
+
+Proof dir: `goals/own-bitcoin-fork/hidden_files/katlas-buildings-travel-proof-2026-12-26/`
+(`travel-proof.mjs`, result `TRAVEL_PROOF_PASS`).
+
+- **Plot 50004999** (4999, 5000, Genesis District), claimed by
+  inscribe2 (A) via the guided flow: claim inscription **#642**
+  (`0687eed7…i0`), confirmed h3083; FORGE received exactly
+  100,215,000 sat (1 KAT claim + 215,000 size/network), delta 0.
+- **A builds:** v1 **#643** (`e282ac50…i0`, 4 blocks, FORGE size fee
+  exactly 490,000 sat), v2 **#644** (`ee7d5166…i0`, 6 blocks, 590,000
+  sat), v3 **#647** (`660d0478…i0`, 7 blocks, 640,000 sat) — every
+  on-chain envelope byte-identical to the editor scene that made it.
+- **Sale:** A listed at 2,000,000 sat (listing
+  `8ffaf06065e9aced94b02f377c49d500`); market2 (B) bought. Settlement
+  tx `8985be0c16c0ea6a2ee61ede4c7efb25b706223ad367fca1b610719c0ddd7b9b`,
+  confirmed h3099. Fee exactly **30,000 sat (1.5%)** to the fee
+  recipient; seller output exactly 2,000,000. UTXO set-diffs exact:
+  seller **+1,999,670** (price − 330 postage), buyer **−2,030,026**
+  (−(price + fee + 356 network) + 330 postage). Delta 0 everywhere.
+- **Buildings under B:** the canonical registry over the live records
+  + the observed lineage (claim h3083 by A; settlement h3099 to B)
+  shows owner B, current build **v3**, history **[1, 2, 3]** — the
+  seller's builds render for the buyer. B's own portal view (local
+  index fed the same lineage) shows the same.
+- **B keeps building:** B's editor loaded the travelled 7-block v3
+  scene as its starting state (asserted cell-for-cell) and published
+  v4 **#648** (`18744365…i0`, 8 blocks, FORGE size fee exactly
+  690,000 sat), confirmed h3101.
+- **A can no longer publish:** A's editor is refused by name —
+  "EDITOR BLOCKED — the connected wallet does not own plot 50,004,999
+  (index owner: <B>). Nothing editable." — and publish answers "Open
+  the editor on one of your plots first. Nothing published." FORGE
+  never left IDLE; nothing was signed.
+- **Final canonical state:** owner B, current build v4, history
+  **[1, 2, 3, 4]**.
+- **Regression guards held:** builds #620 (plot 50005000) and #639
+  (plot 50004949) — owner == creator — render identically under the
+  new rule (canonical view verified over live records); the unit
+  suites pin a stranger-authored build attaching to nothing, in both
+  the lineage and no-lineage paths.
+
+### Honest limits of this proof
+
+- The **live host gateway does not serve `ownerHistory` yet** (the
+  gateway code carries it; the host deploy still waits on DeWayn's
+  AWS login — same queue as the /katlas routes and presence). The
+  proof harnesses therefore injected the lineage — built only from
+  observed on-chain facts (claim record height + creator; settlement
+  tx height) — into the gateway responses the portal code consumed,
+  exactly as the upgraded indexer will serve it. The registry math
+  verified is the shipped code either way. Until the host deploy,
+  the live portal's local index falls back to the pre-change rule
+  for transferred plots.
+- **Defect found during this proof (separate from the rule change):**
+  a SECOND FORGE publish in the same page session never broadcasts —
+  observed twice (run 1: v2 after v1 in one session produced no
+  commit tx at all; run 3: v3 after v2 in one session likewise;
+  in both cases the same publish in a fresh session broadcast and
+  confirmed normally). First publish in a session is unaffected.
+  Flagged for its own fix; not patched inside this change.
+- The editor loads the current build into the scene asynchronously
+  (`buildDataFor`); the proof driver waits for the "loaded" state
+  before placing, as a human's taps naturally do.
+
+### Tests
+
+`tests/katlas.mjs` (owner-at-height units, new-rule transfer block,
+no-lineage fallback block, gateway lineage routes),
+`tests/inscription-indexer.mjs` (portal-only lineage section:
+creation point, transfer point, buildings travel through real
+blocks, ex-owner build rejected, rollback truncates lineage),
+`tests/katlas-local-index.mjs` (transferred-plot mirror case),
+`tests/katlas-trading.mjs` (new warning text, BUILT badge render) —
+all green, with check-site **214 ok / 0 FAIL** and the katlas /
+markets-ui / katlas-ui / wallet-plots / presence / gateway suites
+passing. DeWayn's gate held: nothing shipped on a failure.
+
 ## Push state
 
 The claim/prompt agent's push landed first (commit `071c3c17e913`,
