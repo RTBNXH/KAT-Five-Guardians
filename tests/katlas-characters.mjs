@@ -513,4 +513,47 @@ assert.equal(lc.available, lc.unlocked - 1, 'legend available = unlocked - claim
 assert.equal(lc.locked, 100000000 - lc.unlocked, 'legend locked = cap - unlocked');
 console.log('ok map legibility: styles per state incl patterns, frontier ring math, legend counts');
 
+/* ---------- studio exports: bridge-mediated + SVG fee ----
+ * DeWayn 2026-12-26: the sandboxed studios can't save files;
+ * every export routes over the bridge and the PORTAL
+ * downloads. SVG = 8 KAT flat through FORGE before release,
+ * with a paid-delivery recovery record (never double-charge);
+ * JSON is free. Source-level asserts (the live payment proof
+ * is the harness run, recorded separately). */
+{
+  const ui = readFileSync(new URL('../src/katlas-ui.js', import.meta.url), 'utf8');
+  assert.ok(ui.includes('d.type === "export"'),
+    'portal bridge listener handles studio export posts');
+  assert.ok(ui.includes('var SVG_EXPORT_FEE_SAT = 800000000;'),
+    'SVG export fee locked at 8 KAT flat (800,000,000 sat)');
+  assert.ok(ui.includes('op: "svg-export"') || ui.includes('"svg-export"'),
+    'svg-export receipt envelope exists');
+  assert.ok(ui.includes('j.op === "svg-export"'),
+    'index parser accepts svg-export receipts');
+  assert.ok(ui.includes('{ o: "x", g: op.engine, f: op.file, h: op.sha256 }'),
+    'parse cache round-trips svg-export receipts');
+  assert.ok(ui.includes('RETRY DELIVERY ONLY'),
+    'paid-export recovery is delivery-only, never a re-charge');
+  assert.ok(ui.includes('kat_svg_export_v1'),
+    'export recovery record persists across navigation');
+  assert.ok(ui.includes('id="ka-eng-export"') === false,
+    'export card container comes from the builder HTML, not JS strings');
+  const eng = (n) => readFileSync(new URL('../website/engines/' + n, import.meta.url), 'utf8');
+  const clowns = eng('clowns.html'), dirty = eng('dirty-blocks.html'), gpk = eng('gpk-blox.html');
+  assert.ok(clowns.includes("type: 'export'") && clowns.includes('origDownloadTextFile'),
+    'clowns bridge wraps the downloadTextFile choke point');
+  assert.ok(!clowns.includes('SAVED VECTOR .SVG CARD!'),
+    'clowns no longer claims SAVED before the portal delivers');
+  assert.ok(dirty.includes('exportSvg: function') && dirty.includes('exportJson: function'),
+    'dirty __katStudio hook builds the exact export payloads');
+  assert.ok(dirty.includes("closest('#exportSvgBtn,#exportJsonBtn,"),
+    'dirty bridge intercepts the export buttons in capture phase');
+  assert.ok(gpk.includes("window.exportJSON = function"),
+    'gpk bridge wraps the JSON export (its only file export)');
+  for (const [name, src] of [['clowns', clowns], ['dirty', dirty], ['gpk', gpk]]) {
+    assert.ok(src.includes("type: 'export'"), name + ' bridge posts exports to the portal');
+  }
+  console.log('ok studio exports: bridge-mediated, SVG 8 KAT + recovery, JSON free');
+}
+
 console.log('PASS katlas-characters');
