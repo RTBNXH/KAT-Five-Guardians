@@ -2870,6 +2870,13 @@
       if (selected) renderPlotPanel();
       renderCharStatus();
       renderBrowse(); renderDistricts(); renderActivity();
+      /* Citizens list + engine panel also depend on the
+       * index: without these, a visitor who opened Citizens
+       * during the first scan sat on "Indexing inscriptions…"
+       * forever after the scan finished (found by the card
+       * geometry harness, 2026-12-26). */
+      renderCitizens();
+      if (eng.id) renderEnginePanel();
       return idx;
     })();
     idx.scanPromise = p;
