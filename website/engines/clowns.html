@@ -1,0 +1,2914 @@
+<!-- KATLAS Citizens studio: "clowns" — DeWayn's own character generator, copied 2026-12-26 from his file "clowns_on_the_block_voxel_clown_studio.html" for the 8IE8IE Engine portal. His code is unmodified except: Babylon.js + Tailwind now load from vendored local copies (vendor/, Apache-2.0 / MIT), the Google Fonts links were removed (offline; system font fallbacks apply), and a KATLAS bridge script at the end of <body> connects the studio to the Citizens tab (spec postMessage + #spec= viewer mode). His original file is preserved untouched in dewayn-generators-2026-12-26/. -->
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>CLOWNS ON THE BLOCK — Voxel Clown Studio & Collector Card Lab</title>
+
+  <!-- Tailwind CSS -->
+  <script src="vendor/tailwind-play.js"></script>
+
+  <!-- Google Fonts: Press Start 2P, Bangers, Inter -->
+
+  <!-- Babylon.js v7+ -->
+    <script src="vendor/babylon-part-1.js"></script>
+  <script src="vendor/babylon-part-2.js"></script>
+  <script src="vendor/babylon-part-3.js"></script>
+  <script src="vendor/babylon-part-4.js"></script>
+  <script src="vendor/babylon-part-5.js"></script>
+  <script src="vendor/babylon-part-6.js"></script>
+  <script src="vendor/babylon-part-7.js"></script>
+  <script src="vendor/babylon-part-8.js"></script>
+  <script src="vendor/babylon-loader.js"></script>
+
+  <style>
+    :root {
+      --bg-void: #07090e;
+      --bg-vignette: #131c28;
+      --neon-green: #6dff4f;
+      --circus-gold: #facc15;
+      --cyber-purple: #a855f7;
+      --card-red: #ef4444;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    input, textarea {
+      user-select: text;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: radial-gradient(circle at 50% 42%, var(--bg-vignette) 0%, var(--bg-void) 78%);
+      font-family: 'Inter', sans-serif;
+      color: #f8fafc;
+      touch-action: none;
+    }
+
+    .font-pixel {
+      font-family: 'Press Start 2P', monospace;
+    }
+
+    .font-bangers {
+      font-family: 'Bangers', cursive;
+      letter-spacing: 0.05em;
+    }
+
+    #renderCanvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+      outline: none;
+      touch-action: none;
+    }
+
+    /* Glassmorphic HUD Panels */
+    .hud-glass {
+      background: rgba(10, 14, 24, 0.85);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1.5px solid rgba(109, 255, 79, 0.45);
+      box-shadow: 0 8px 32px rgba(0, 0, 0, 0.65), inset 0 0 12px rgba(109, 255, 79, 0.08);
+    }
+
+    .hud-gold-border {
+      border-color: rgba(250, 204, 21, 0.7);
+      box-shadow: 0 8px 32px rgba(0, 0, 0, 0.7), inset 0 0 12px rgba(250, 204, 21, 0.14);
+    }
+
+    /* Screen-Shake Animation */
+    @keyframes blockShake {
+      0% { transform: translate(0, 0) rotate(0deg); }
+      15% { transform: translate(-5px, 4px) rotate(-0.8deg); }
+      30% { transform: translate(6px, -3px) rotate(0.9deg); }
+      45% { transform: translate(-4px, -4px) rotate(-0.6deg); }
+      60% { transform: translate(5px, 3px) rotate(0.6deg); }
+      75% { transform: translate(-3px, 2px) rotate(-0.3deg); }
+      90% { transform: translate(2px, -2px) rotate(0.2deg); }
+      100% { transform: translate(0, 0) rotate(0deg); }
+    }
+
+    .shake-active {
+      animation: blockShake 0.36s cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+    }
+
+    /* Holographic Legendary Aura */
+    @keyframes holoShimmer {
+      0% { background-position: 0% 50%; }
+      50% { background-position: 100% 50%; }
+      100% { background-position: 0% 50%; }
+    }
+
+    .holo-gold {
+      background: linear-gradient(120deg, #facc15, #fde047, #6dff4f, #facc15);
+      background-size: 240% 240%;
+      animation: holoShimmer 2.8s ease infinite;
+      color: #090d16;
+    }
+
+    /* Hide Scrollbars cleanly */
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+
+    /* Custom Slim Scrollbar inside Drawer */
+    .drawer-scroll::-webkit-scrollbar {
+      width: 5px;
+      height: 5px;
+    }
+    .drawer-scroll::-webkit-scrollbar-track {
+      background: rgba(15, 23, 42, 0.6);
+    }
+    .drawer-scroll::-webkit-scrollbar-thumb {
+      background: rgba(109, 255, 79, 0.45);
+      border-radius: 9999px;
+    }
+
+    /* 1985 Collector Card Frame */
+    .card-frame-outer {
+      pointer-events: none;
+      border: 10px solid #facc15;
+      box-shadow:
+        inset 0 0 0 5px #090d16,
+        0 0 0 4px #090d16,
+        0 0 40px rgba(250, 204, 21, 0.45);
+      border-radius: 20px;
+    }
+
+    .card-banner-tilt {
+      transform: rotate(-2.2deg);
+      box-shadow: 4px 5px 0px #090d16;
+    }
+
+    .card-nameplate-tilt {
+      transform: rotate(1.2deg);
+      box-shadow: 4px 5px 0px #090d16;
+    }
+
+    /* Virtual Joystick */
+    #joystickZone {
+      touch-action: none;
+    }
+  </style>
+</head>
+<body>
+  <div id="appRoot" class="relative w-full h-full overflow-hidden">
+    <!-- 3D Babylon Canvas -->
+    <canvas id="renderCanvas"></canvas>
+
+    <!-- 1985 Die-Cut Collector Card Frame Overlay (Toggleable) -->
+    <div id="collectorCardOverlay" class="hidden fixed inset-3 sm:inset-6 md:inset-8 z-20 card-frame-outer flex flex-col justify-between p-3 sm:p-5">
+      <!-- Top Card Header -->
+      <div class="flex items-start justify-between gap-2">
+        <div class="card-banner-tilt bg-red-600 border-4 border-slate-950 px-3 py-1.5 sm:px-5 sm:py-2 rounded-lg">
+          <div class="font-bangers text-2xl sm:text-4xl md:text-5xl text-yellow-300 tracking-wider drop-shadow-[2px_2px_0_#090d16] leading-none">
+            CLOWNS ON THE BLOCK
+          </div>
+          <div class="font-pixel text-[8px] sm:text-[10px] text-white tracking-widest mt-1">
+            BLOCK PARTY SERIES • EST. 1985
+          </div>
+        </div>
+
+        <div class="flex flex-col items-end gap-1.5">
+          <div id="cardNumberPill" class="bg-slate-950 text-yellow-300 border-2 border-yellow-400 font-pixel text-[10px] sm:text-xs px-2.5 py-1 rounded-md shadow-lg">
+            CARD #0420
+          </div>
+          <div id="cardRaritySticker" class="bg-emerald-500 text-slate-950 border-2 border-slate-950 font-pixel text-[8px] sm:text-[10px] px-2.5 py-1 rounded-md font-bold uppercase shadow-md">
+            CURB HUSTLER
+          </div>
+        </div>
+      </div>
+
+      <!-- Bottom Card Nameplate -->
+      <div class="flex flex-col sm:flex-row items-center justify-between gap-2 mb-12 sm:mb-2">
+        <div class="card-nameplate-tilt bg-yellow-400 border-4 border-slate-950 px-4 py-1.5 sm:px-6 sm:py-2 rounded-lg max-w-full">
+          <div class="font-pixel text-[8px] text-slate-900 uppercase tracking-wider">VOXEL ACTION FIGURE</div>
+          <div id="cardCharacterName" class="font-bangers text-2xl sm:text-4xl text-slate-950 tracking-wide leading-none truncate">
+            BOZO CARL
+          </div>
+        </div>
+        <div class="hidden sm:block bg-slate-950/90 border-2 border-yellow-400 px-3 py-1.5 rounded-lg text-right">
+          <div id="cardTraitsSummary" class="font-pixel text-[8px] text-lime-400 leading-relaxed">
+            SEED #851985 • CHAOS 74
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Compact Single-Row Top Header (Mobile-First Uncluttered) -->
+    <header class="fixed top-0 left-0 right-0 z-30 px-2.5 pt-2.5 sm:px-4 sm:pt-3 pointer-events-none">
+      <div class="max-w-6xl mx-auto flex items-center justify-between gap-2">
+        <!-- Brand Badge -->
+        <div class="pointer-events-auto hud-glass rounded-xl px-2.5 py-1.5 sm:px-3.5 sm:py-2 flex items-center gap-2">
+          <!-- Custom Inline SVG Voxel Clown Icon -->
+          <svg class="w-7 h-7 sm:w-8 sm:h-8 shrink-0 drop-shadow-[0_0_8px_rgba(109,255,79,0.65)]" viewBox="0 0 32 32" fill="none">
+            <rect x="4" y="6" width="24" height="22" rx="3" fill="#fde047" stroke="#090d16" stroke-width="2"/>
+            <rect x="2" y="4" width="6" height="8" rx="2" fill="#a855f7" stroke="#090d16" stroke-width="1.5"/>
+            <rect x="24" y="4" width="6" height="8" rx="2" fill="#6dff4f" stroke="#090d16" stroke-width="1.5"/>
+            <rect x="8" y="11" width="5" height="5" fill="#090d16"/>
+            <rect x="9" y="12" width="2" height="2" fill="#6dff4f"/>
+            <rect x="19" y="11" width="5" height="5" fill="#090d16"/>
+            <rect x="20" y="12" width="2" height="2" fill="#6dff4f"/>
+            <rect x="13" y="15" width="6" height="6" rx="1" fill="#ef4444" stroke="#090d16" stroke-width="1.5"/>
+            <rect x="9" y="22" width="14" height="3" fill="#ef4444"/>
+          </svg>
+          <div class="leading-tight">
+            <div class="flex items-center gap-1.5">
+              <span class="font-bangers text-lg sm:text-2xl text-yellow-300 tracking-wider drop-shadow-[0_1px_0_#000]">CLOWNS ON THE BLOCK</span>
+              <span class="hidden md:inline-block bg-lime-400 text-slate-950 font-pixel text-[8px] px-1.5 py-0.5 rounded">COTB 3D</span>
+            </div>
+            <div class="hidden sm:block text-[10px] text-slate-300 font-semibold tracking-wide">
+              Voxel Clown Avatar &amp; Collector Card Lab
+            </div>
+          </div>
+        </div>
+
+        <!-- Right Status & Overflow Menu Button -->
+        <div class="pointer-events-auto flex items-center gap-1.5 sm:gap-2 relative">
+          <!-- Dynamic Rarity Pill -->
+          <div id="headerRarityPill" class="px-2.5 py-1.5 sm:px-3 sm:py-1.5 rounded-xl font-pixel text-[8px] sm:text-[10px] font-bold border border-slate-950 shadow-lg transition-all duration-300 bg-emerald-500 text-slate-950">
+            CURB HUSTLER
+          </div>
+
+          <!-- Gamepad Status Pill -->
+          <div id="gamepadStatusPill" title="No USB/Bluetooth Controller Detected" class="hud-glass rounded-xl px-2 py-1.5 sm:px-2.5 flex items-center gap-1.5 text-[10px] font-bold text-slate-300">
+            <span id="gamepadDot" class="w-2 h-2 rounded-full bg-slate-500"></span>
+            <span id="gamepadLabel" class="hidden sm:inline font-pixel text-[8px]">PAD: READY</span>
+          </div>
+
+          <!-- Single Overflow Menu Button (...) -->
+          <button id="overflowMenuBtn" aria-label="Studio Options" class="hud-glass hover:border-yellow-400 active:scale-95 transition rounded-xl w-9 h-9 sm:w-10 sm:h-10 flex items-center justify-center text-lime-400 font-pixel text-xs">
+            •••
+          </button>
+
+          <!-- Clean Popover Menu -->
+          <div id="overflowPopover" class="hidden absolute right-0 top-12 w-64 hud-glass hud-gold-border rounded-2xl p-3 z-50 space-y-3">
+            <div>
+              <div class="font-pixel text-[8px] text-yellow-300 uppercase mb-1.5">Camera Presets</div>
+              <div class="grid grid-cols-2 gap-1.5">
+                <button data-cam="front" class="cam-preset-btn bg-slate-800/90 hover:bg-lime-400 hover:text-slate-950 text-xs font-bold py-1.5 px-2 rounded-lg border border-slate-700 transition">Front</button>
+                <button data-cam="iso" class="cam-preset-btn bg-slate-800/90 hover:bg-lime-400 hover:text-slate-950 text-xs font-bold py-1.5 px-2 rounded-lg border border-slate-700 transition">3/4 Iso</button>
+                <button data-cam="mugshot" class="cam-preset-btn bg-slate-800/90 hover:bg-lime-400 hover:text-slate-950 text-xs font-bold py-1.5 px-2 rounded-lg border border-slate-700 transition">Mugshot</button>
+                <button data-cam="corner" class="cam-preset-btn bg-slate-800/90 hover:bg-lime-400 hover:text-slate-950 text-xs font-bold py-1.5 px-2 rounded-lg border border-slate-700 transition">Block Corner</button>
+              </div>
+            </div>
+
+            <div class="border-t border-slate-700/80 pt-2.5 space-y-1.5">
+              <button id="popoverCardToggle" class="w-full flex items-center justify-between bg-slate-800/90 hover:bg-slate-700 px-3 py-2 rounded-xl text-xs font-bold">
+                <span>1985 Card Frame</span>
+                <span id="popoverCardState" class="font-pixel text-[9px] text-slate-400">OFF</span>
+              </button>
+              <button id="popoverAudioToggle" class="w-full flex items-center justify-between bg-slate-800/90 hover:bg-slate-700 px-3 py-2 rounded-xl text-xs font-bold">
+                <span>8-Bit Chiptune SFX</span>
+                <span id="popoverAudioState" class="font-pixel text-[9px] text-lime-400">ON</span>
+              </button>
+              <button id="popoverTouchToggle" class="w-full flex items-center justify-between bg-slate-800/90 hover:bg-slate-700 px-3 py-2 rounded-xl text-xs font-bold">
+                <span>Virtual Touch Pad</span>
+                <span id="popoverTouchState" class="font-pixel text-[9px] text-lime-400">AUTO</span>
+              </button>
+              <button id="popoverCenterBtn" class="w-full flex items-center justify-between bg-slate-800/90 hover:bg-slate-700 px-3 py-2 rounded-xl text-xs font-bold text-yellow-300">
+                <span>Re-Center Clown</span>
+                <span class="font-pixel text-[9px]">[C]</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <!-- Smart Touch Controls: Virtual Analog Joystick (Bottom-Left) -->
+    <div id="virtualPadContainer" class="fixed inset-x-0 bottom-20 z-20 pointer-events-none px-4 flex items-end justify-between transition-opacity duration-200">
+      <!-- Analog Joystick -->
+      <div id="joystickZone" class="pointer-events-auto relative w-24 h-24 sm:w-28 sm:h-28 rounded-full hud-glass border-2 border-lime-400/50 flex items-center justify-center opacity-85">
+        <div class="w-10 h-10 rounded-full border border-dashed border-lime-400/30"></div>
+        <div id="joystickKnob" class="absolute w-11 h-11 rounded-full bg-gradient-to-br from-lime-400 to-emerald-600 border-2 border-slate-950 shadow-[0_0_15px_rgba(109,255,79,0.7)] pointer-events-none"></div>
+      </div>
+
+      <!-- Compact 2-Button Touch Action Cluster (Jump + Mutate) -->
+      <div class="pointer-events-auto flex flex-col gap-2.5 items-end">
+        <button id="touchMutateBtn" class="w-14 h-14 rounded-2xl hud-glass hud-gold-border active:scale-90 transition flex flex-col items-center justify-center shadow-xl">
+          <span class="text-base leading-none">🎲</span>
+          <span class="font-pixel text-[7px] text-yellow-300 mt-1">MUTATE</span>
+        </button>
+        <button id="touchJumpBtn" class="w-16 h-16 rounded-2xl bg-gradient-to-br from-lime-400 to-emerald-500 text-slate-950 border-2 border-slate-950 active:scale-90 transition flex flex-col items-center justify-center shadow-[0_0_20px_rgba(109,255,79,0.5)]">
+          <span class="text-lg leading-none">🎪</span>
+          <span class="font-pixel text-[8px] font-bold mt-1">JUMP</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Bottom Action Dock (Starts with Drawer Closed) -->
+    <div id="bottomActionDock" class="fixed bottom-0 left-0 right-0 z-30 px-2.5 pb-[max(0.65rem,env(safe-area-inset-bottom))] pt-2 pointer-events-none">
+      <div class="max-w-xl mx-auto flex items-center justify-center gap-2 pointer-events-auto">
+        <!-- Main Drawer Trigger Pill -->
+        <button id="openDrawerBtn" class="hud-glass hud-gold-border hover:border-lime-400 active:scale-95 transition rounded-full px-4 py-2.5 flex items-center gap-2 shadow-2xl shrink-0">
+          <span class="w-2.5 h-2.5 rounded-full bg-lime-400 animate-pulse"></span>
+          <span class="font-pixel text-[9px] sm:text-[10px] text-yellow-300">Customize &amp; Emotes</span>
+        </button>
+
+        <!-- Compact Horizontal Scroll Strip for Quick Actions -->
+        <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5">
+          <button id="quickMutateBtn" class="hud-glass hover:border-yellow-400 active:scale-95 transition rounded-full px-3 py-2.5 font-pixel text-[9px] text-lime-400 whitespace-nowrap shrink-0">
+            🎲 Mutate
+          </button>
+          <button id="quickJumpBtn" class="hud-glass hover:border-yellow-400 active:scale-95 transition rounded-full px-3 py-2.5 font-pixel text-[9px] text-yellow-300 whitespace-nowrap shrink-0">
+            🎪 Jump
+          </button>
+          <button id="quickEmoteBtn" class="hud-glass hover:border-yellow-400 active:scale-95 transition rounded-full px-3 py-2.5 font-pixel text-[9px] text-purple-300 whitespace-nowrap shrink-0">
+            🕺 <span id="quickEmoteLabel">Idle</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Slide-Up 4-Tab Studio Customizer Drawer (Max-Height 46vh, Closed on Launch) -->
+    <section id="studioDrawer" class="hidden fixed bottom-0 left-0 right-0 z-40 max-h-[46vh] flex flex-col hud-glass hud-gold-border rounded-t-3xl border-b-0 pb-[max(0.5rem,env(safe-area-inset-bottom))] transition-transform duration-300">
+      <!-- Drawer Top Handle & Tab Bar -->
+      <div class="px-3 pt-2.5 pb-2 border-b border-slate-700/80 shrink-0">
+        <div class="max-w-3xl mx-auto">
+          <div class="flex items-center justify-between mb-2">
+            <div class="flex items-center gap-2">
+              <span class="font-bangers text-lg text-yellow-300 tracking-wider">VOXEL CLOWN LAB</span>
+              <span id="drawerChaosBadge" class="font-pixel text-[8px] px-2 py-0.5 rounded bg-slate-800 text-lime-400 border border-lime-400/40">
+                CHAOS: 68
+              </span>
+            </div>
+
+            <!-- Emote Quick Switcher + Close Button -->
+            <div class="flex items-center gap-1.5">
+              <button id="drawerEmoteCycleBtn" class="bg-purple-600/80 hover:bg-purple-500 text-white font-pixel text-[8px] px-2.5 py-1.5 rounded-lg border border-purple-300/40">
+                EMOTE: <span id="drawerEmoteName">IDLE</span>
+              </button>
+              <button id="closeDrawerBtn" aria-label="Close Studio Drawer" class="bg-slate-800 hover:bg-red-500/80 text-slate-200 hover:text-white font-pixel text-[10px] w-8 h-8 rounded-lg flex items-center justify-center border border-slate-600">
+                ✕
+              </button>
+            </div>
+          </div>
+
+          <!-- 4 Primary Tabs -->
+          <div class="grid grid-cols-4 gap-1.5">
+            <button data-tab="mutate" class="studio-tab-btn bg-lime-400 text-slate-950 font-pixel text-[8px] sm:text-[9px] py-2 rounded-xl font-bold transition">
+              MUTATE
+            </button>
+            <button data-tab="faceshirt" class="studio-tab-btn bg-slate-800/90 text-slate-300 hover:text-white font-pixel text-[8px] sm:text-[9px] py-2 rounded-xl font-bold transition">
+              FACE/SHIRT
+            </button>
+            <button data-tab="colors" class="studio-tab-btn bg-slate-800/90 text-slate-300 hover:text-white font-pixel text-[8px] sm:text-[9px] py-2 rounded-xl font-bold transition">
+              COLORS
+            </button>
+            <button data-tab="cardio" class="studio-tab-btn bg-slate-800/90 text-slate-300 hover:text-white font-pixel text-[8px] sm:text-[9px] py-2 rounded-xl font-bold transition">
+              CARD/IO
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Scrollable Drawer Body -->
+      <div class="overflow-y-auto drawer-scroll px-3 py-3 flex-1">
+        <div class="max-w-3xl mx-auto">
+
+          <!-- TAB 1: MUTATE -->
+          <div id="tab-mutate" class="studio-tab-panel space-y-3">
+            <!-- Seed Loader & VFX Toggles -->
+            <div class="flex flex-wrap items-center gap-2 bg-slate-900/80 p-2.5 rounded-2xl border border-slate-700/80">
+              <div class="flex items-center gap-1.5 flex-1 min-w-[190px]">
+                <span class="font-pixel text-[8px] text-yellow-300">SEED</span>
+                <input id="seedInput" type="number" value="851985" class="w-full bg-slate-950 border border-slate-700 focus:border-lime-400 rounded-lg px-2.5 py-1.5 font-pixel text-[10px] text-lime-400 outline-none" />
+                <button id="loadSeedBtn" class="bg-lime-400 hover:bg-lime-300 text-slate-950 font-pixel text-[8px] px-2.5 py-2 rounded-lg font-bold shrink-0">
+                  LOAD
+                </button>
+              </div>
+              <div class="flex items-center gap-1.5">
+                <button id="randomizeSeedBtn" class="bg-yellow-400 hover:bg-yellow-300 text-slate-950 font-pixel text-[8px] px-2.5 py-2 rounded-lg font-bold">
+                  🎲 ROLL 1.49M+
+                </button>
+                <button id="toggleOrbitBtn" class="bg-slate-800 border border-lime-400/50 text-lime-400 font-pixel text-[8px] px-2.5 py-2 rounded-lg">
+                  ORBIT: ON
+                </button>
+                <button id="toggleParticlesBtn" class="bg-slate-800 border border-lime-400/50 text-lime-400 font-pixel text-[8px] px-2.5 py-2 rounded-lg">
+                  FX: ON
+                </button>
+              </div>
+            </div>
+
+            <!-- 9 Voxel Head Mutations -->
+            <div>
+              <div class="font-pixel text-[8px] text-slate-300 uppercase mb-1.5">9 Voxel Head Mutations</div>
+              <div id="headMutationGrid" class="grid grid-cols-3 sm:grid-cols-5 gap-1.5"></div>
+            </div>
+
+            <!-- 6 Body Props / Horrors -->
+            <div>
+              <div class="font-pixel text-[8px] text-slate-300 uppercase mb-1.5">6 Voxel Body Props &amp; Horrors</div>
+              <div id="bodyPropGrid" class="grid grid-cols-2 sm:grid-cols-3 gap-1.5"></div>
+            </div>
+          </div>
+
+          <!-- TAB 2: FACE / SHIRT -->
+          <div id="tab-faceshirt" class="studio-tab-panel hidden space-y-3">
+            <div class="flex items-center gap-2">
+              <button id="subTabFacesBtn" class="flex-1 bg-yellow-400 text-slate-950 font-pixel text-[8px] py-2 rounded-xl font-bold">
+                12 VOXEL FACES
+              </button>
+              <button id="subTabShirtsBtn" class="flex-1 bg-slate-800 text-slate-300 font-pixel text-[8px] py-2 rounded-xl font-bold">
+                12 BLOCK-PARTY SHIRTS
+              </button>
+            </div>
+
+            <div id="faceSelectorGrid" class="grid grid-cols-2 sm:grid-cols-4 gap-1.5"></div>
+            <div id="shirtSelectorGrid" class="hidden grid grid-cols-2 sm:grid-cols-4 gap-1.5"></div>
+          </div>
+
+          <!-- TAB 3: COLORS -->
+          <div id="tab-colors" class="studio-tab-panel hidden space-y-3">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div class="bg-slate-900/75 p-2.5 rounded-2xl border border-slate-700/70">
+                <div class="font-pixel text-[8px] text-yellow-300 mb-2">FACE / SKIN TONE (10)</div>
+                <div id="skinPaletteGrid" class="flex flex-wrap gap-1.5"></div>
+              </div>
+              <div class="bg-slate-900/75 p-2.5 rounded-2xl border border-slate-700/70">
+                <div class="font-pixel text-[8px] text-lime-400 mb-2">CLOWN / ACCENT COLOR (8)</div>
+                <div id="accentPaletteGrid" class="flex flex-wrap gap-1.5"></div>
+              </div>
+              <div class="bg-slate-900/75 p-2.5 rounded-2xl border border-slate-700/70">
+                <div class="font-pixel text-[8px] text-purple-300 mb-2">SHIRT COLOR (10)</div>
+                <div id="shirtPaletteGrid" class="flex flex-wrap gap-1.5"></div>
+              </div>
+              <div class="bg-slate-900/75 p-2.5 rounded-2xl border border-slate-700/70">
+                <div class="font-pixel text-[8px] text-sky-300 mb-2">PANTS / KICKS COLOR (8)</div>
+                <div id="pantsPaletteGrid" class="flex flex-wrap gap-1.5"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- TAB 4: CARD / IO -->
+          <div id="tab-cardio" class="studio-tab-panel hidden space-y-3">
+            <!-- Character Name & Card Toggle -->
+            <div class="bg-slate-900/80 p-2.5 rounded-2xl border border-slate-700/80 space-y-2">
+              <div class="flex flex-wrap items-center gap-1.5">
+                <input id="charNameInput" type="text" maxlength="24" value="BOZO CARL" placeholder="CLOWN NAME..." class="flex-1 min-w-[140px] bg-slate-950 border border-slate-700 focus:border-yellow-400 rounded-lg px-2.5 py-1.5 font-bangers text-lg tracking-wider text-yellow-300 uppercase outline-none" />
+                <button id="rerollNameBtn" class="bg-yellow-400 hover:bg-yellow-300 text-slate-950 font-pixel text-[8px] px-2.5 py-2 rounded-lg font-bold">
+                  🎲 REROLL
+                </button>
+                <button id="keepDefaultNameBtn" class="bg-slate-800 hover:bg-slate-700 text-slate-200 font-pixel text-[8px] px-2.5 py-2 rounded-lg border border-slate-600">
+                  DEFAULT
+                </button>
+              </div>
+
+              <div class="flex items-center justify-between pt-1">
+                <span class="text-xs font-bold text-slate-300">1985 Die-Cut Collector Card Frame</span>
+                <button id="drawerCardToggleBtn" class="bg-slate-800 border border-yellow-400/60 text-yellow-300 font-pixel text-[8px] px-3 py-1.5 rounded-lg">
+                  CARD FRAME: OFF
+                </button>
+              </div>
+            </div>
+
+            <!-- Vector SVG & JSON Export / Import Actions -->
+            <div class="grid grid-cols-2 sm:grid-cols-3 gap-2">
+              <button id="exportSvgBtn" class="bg-lime-400 hover:bg-lime-300 text-slate-950 font-pixel text-[8px] py-2.5 px-2 rounded-xl font-bold shadow-lg">
+                💾 SAVE .SVG
+              </button>
+              <button id="importFileBtn" class="bg-purple-500 hover:bg-purple-400 text-white font-pixel text-[8px] py-2.5 px-2 rounded-xl font-bold shadow-lg">
+                📂 IMPORT .SVG/.JSON
+              </button>
+              <button id="exportJsonBtn" class="bg-slate-800 hover:bg-slate-700 text-yellow-300 border border-yellow-400/50 font-pixel text-[8px] py-2.5 px-2 rounded-xl font-bold">
+                📦 EXPORT .JSON
+              </button>
+              <button id="copyJsonBtn" class="col-span-2 sm:col-span-3 bg-slate-900 hover:bg-slate-800 text-slate-200 border border-slate-700 font-pixel text-[8px] py-2 px-3 rounded-xl">
+                📋 COPY METADATA JSON TO CLIPBOARD
+              </button>
+            </div>
+
+            <!-- External SVG Thumbnail Preview Container (Shown when custom SVG imported) -->
+            <div id="externalSvgPreviewBox" class="hidden bg-slate-950/90 border border-purple-400/60 rounded-2xl p-2.5 flex items-center gap-3">
+              <div id="externalSvgThumb" class="w-14 h-14 bg-slate-900 rounded-xl border border-slate-700 flex items-center justify-center overflow-hidden shrink-0"></div>
+              <div class="min-w-0 flex-1">
+                <div class="font-pixel text-[8px] text-purple-300">EXTERNAL VECTOR MAPPED</div>
+                <div id="externalSvgInfo" class="text-xs font-bold text-white truncate mt-0.5">custom.svg</div>
+                <div id="externalSvgSwatches" class="flex gap-1 mt-1"></div>
+              </div>
+            </div>
+
+            <input id="hiddenFileInput" type="file" accept=".svg,.json,image/svg+xml,application/json" class="hidden" />
+          </div>
+
+        </div>
+      </div>
+    </section>
+
+    <!-- Full-Screen Drag & Drop Overlay -->
+    <div id="dropOverlay" class="hidden fixed inset-0 z-50 bg-slate-950/90 backdrop-blur-md border-4 border-dashed border-lime-400 m-3 rounded-3xl flex flex-col items-center justify-center text-center p-6 pointer-events-none">
+      <div class="text-5xl mb-3">🤡📦</div>
+      <div class="font-bangers text-4xl sm:text-5xl text-yellow-300 tracking-wider">DROP .SVG OR .JSON CLOWN CARD</div>
+      <p class="font-pixel text-[10px] text-lime-400 mt-2">RESTORES COTB DNA METADATA OR EXTRACTS VECTOR PALETTE</p>
+    </div>
+
+    <!-- Non-Blocking Toast Message Box -->
+    <div id="toastBanner" class="fixed top-16 left-1/2 -translate-x-1/2 z-50 pointer-events-none opacity-0 transition-all duration-300">
+      <div id="toastContent" class="hud-glass hud-gold-border px-4 py-2 rounded-full font-pixel text-[9px] text-yellow-300 shadow-2xl whitespace-nowrap">
+        CLOWN MUTATED!
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /*************************************************************************
+     * 1. DATA DEFINITIONS, PALETTES, TRAITS & DETERMINISTIC PRNG
+     *************************************************************************/
+    const SKIN_PALETTE = [
+      { name: "Chalk White", hex: "#f8fafc" },
+      { name: "Grease Cream", hex: "#fef3c7" },
+      { name: "Peach Block", hex: "#fed7aa" },
+      { name: "Warm Tan", hex: "#d97706" },
+      { name: "Cocoa Brick", hex: "#78350f" },
+      { name: "Zombie Mint", hex: "#a7f3d0" },
+      { name: "Toxic Slime", hex: "#bef264" },
+      { name: "Bubblegum", hex: "#fbcfe8" },
+      { name: "Ghost Blue", hex: "#bae6fd" },
+      { name: "Asphalt Gray", hex: "#94a3b8" }
+    ];
+
+    const ACCENT_PALETTE = [
+      { name: "Circus Red", hex: "#ef4444" },
+      { name: "Toxic Lime", hex: "#6dff4f" },
+      { name: "Cyber Purple", hex: "#a855f7" },
+      { name: "Electric Cyan", hex: "#06b6d4" },
+      { name: "Hot Magenta", hex: "#ec4899" },
+      { name: "Blaze Orange", hex: "#f97316" },
+      { name: "Circus Gold", hex: "#facc15" },
+      { name: "Cobalt Blue", hex: "#3b82f6" }
+    ];
+
+    const SHIRT_PALETTE = [
+      { name: "Arcade Black", hex: "#1e293b" },
+      { name: "Bulls-Eye Red", hex: "#dc2626" },
+      { name: "Block Yellow", hex: "#eab308" },
+      { name: "Slime Green", hex: "#16a34a" },
+      { name: "Royal Purple", hex: "#7e22ce" },
+      { name: "Street Blue", hex: "#2563eb" },
+      { name: "Traffic Orange", hex: "#ea580c" },
+      { name: "Neon Pink", hex: "#db2777" },
+      { name: "Cloud White", hex: "#f1f5f9" },
+      { name: "Teal Turq", hex: "#0d9488" }
+    ];
+
+    const PANTS_PALETTE = [
+      { name: "Baggy Denim", hex: "#1d4ed8" },
+      { name: "Checker Purple", hex: "#6b21a8" },
+      { name: "Clown Crimson", hex: "#b91c1c" },
+      { name: "Mustard Baggy", hex: "#ca8a04" },
+      { name: "Alley Charcoal", hex: "#0f172a" },
+      { name: "Acid Green", hex: "#4d7c0f" },
+      { name: "Bubble Pink", hex: "#be185d" },
+      { name: "Subway Teal", hex: "#0f766e" }
+    ];
+
+    const CLOWN_FACES = [
+      { id: 0, name: "Manic Grin", chaos: 12 },
+      { id: 1, name: "Sad Trombone", chaos: 8 },
+      { id: 2, name: "Bug-Eyed", chaos: 16 },
+      { id: 3, name: "Paint Smear", chaos: 18 },
+      { id: 4, name: "Stitched Smile", chaos: 22 },
+      { id: 5, name: "Melting Makeup", chaos: 24 },
+      { id: 6, name: "Popped Eyeball", chaos: 26 },
+      { id: 7, name: "X-Eyes KO", chaos: 19 },
+      { id: 8, name: "Gap-Tooth Laugh", chaos: 14 },
+      { id: 9, name: "Neon Shades", chaos: 20 },
+      { id: 10, name: "Honk Snort", chaos: 15 },
+      { id: 11, name: "Dripping Grease", chaos: 25 }
+    ];
+
+    const CLOWN_SHIRTS = [
+      { id: 0, name: "Polka Riot", chaos: 10 },
+      { id: 1, name: "Stripes & Stars", chaos: 12 },
+      { id: 2, name: "Target Bulls-Eye", chaos: 16 },
+      { id: 3, name: "Boombox Crew", chaos: 20 },
+      { id: 4, name: "BLOCK KING Tee", chaos: 25 },
+      { id: 5, name: "Giant Bowtie", chaos: 14 },
+      { id: 6, name: "Confetti Splash", chaos: 18 },
+      { id: 7, name: "Chain & Ruff", chaos: 22 },
+      { id: 8, name: "Hazard Clown", chaos: 19 },
+      { id: 9, name: "Starburst", chaos: 15 },
+      { id: 10, name: "Paint Splatter", chaos: 21 },
+      { id: 11, name: "Street Suit", chaos: 17 }
+    ];
+
+    const HEAD_MUTATIONS = [
+      { id: 0, name: "Bald Block Dome", chaos: 5 },
+      { id: 1, name: "Rainbow Voxel Fro", chaos: 18 },
+      { id: 2, name: "Dunce / Party Cone", chaos: 14 },
+      { id: 3, name: "Top Hat", chaos: 16 },
+      { id: 4, name: "Propeller Beanie", chaos: 20 },
+      { id: 5, name: "Jester Horns", chaos: 24 },
+      { id: 6, name: "Spring Eyeballs", chaos: 28 },
+      { id: 7, name: "Mohawk Spikes", chaos: 22 },
+      { id: 8, name: "Bucket Hat", chaos: 12 }
+    ];
+
+    const BODY_PROPS = [
+      { id: 0, name: "Classic Block Rig", chaos: 5 },
+      { id: 1, name: "Balloon-Animal Arm", chaos: 20 },
+      { id: 2, name: "Giant Ruff Collar", chaos: 15 },
+      { id: 3, name: "Oversized Shoe Rig", chaos: 18 },
+      { id: 4, name: "Spring-Coil Torso", chaos: 26 },
+      { id: 5, name: "Dripping Paint FX", chaos: 24 }
+    ];
+
+    const EMOTES = ["Idle", "Sprint", "Wave", "Clown Jig", "Glitch Twitch"];
+
+    const NAME_PREFIXES = [
+      "BOZO", "HONK", "CHUCKLES", "GIGGLE", "SPLAT", "KRUSTY", "BINKY", "JESTER",
+      "NOODLE", "PICKLES", "FIZZY", "STITCHES", "DOINK", "WIGGLES", "ZAPPO", "BLIP"
+    ];
+    const NAME_SUFFIXES = [
+      "CARL", "STEVE", "RICK", "PUKER", "McGEE", "CHOPS", "TONY", "BLITZ",
+      "VON HONK", "DA BLOCK", "JR.", "SPIKE", "SMASH", "DOGG", "SLIME", "KING"
+    ];
+
+    // Mulberry32 Deterministic PRNG
+    function mulberry32(seed) {
+      let a = seed >>> 0;
+      return function () {
+        a |= 0;
+        a = (a + 0x6D2B79F5) | 0;
+        let t = Math.imul(a ^ (a >>> 15), 1 | a);
+        t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+      };
+    }
+
+    // Master Studio State
+    const studioState = {
+      seed: 851985,
+      characterName: "BOZO CARL",
+      isDefaultName: true,
+      faceId: 0,
+      shirtId: 0,
+      headMutationId: 1,
+      bodyPropId: 2,
+      skinIdx: 0,
+      accentIdx: 0,
+      shirtColorIdx: 1,
+      pantsColorIdx: 0,
+      orbitEnabled: true,
+      particlesEnabled: true,
+      cardFrameVisible: false,
+      audioMuted: false,
+      touchPadMode: "auto", // "auto" | "on" | "off"
+      drawerOpen: false,
+      activeTab: "mutate",
+      faceShirtSubTab: "faces",
+      emoteIdx: 0,
+      rarity: {
+        tier: "NEON BOZO",
+        color: "#6dff4f",
+        textColor: "#090d16",
+        score: 68,
+        isLegendary: false
+      }
+    };
+
+    /*************************************************************************
+     * 2. WEB AUDIO API 8-BIT CHIPTUNE SYNTHESIZER
+     *************************************************************************/
+    let audioCtx = null;
+    function ensureAudio() {
+      if (studioState.audioMuted) return null;
+      if (!audioCtx) {
+        const AudioContext = window.AudioContext || window.webkitAudioContext;
+        if (AudioContext) audioCtx = new AudioContext();
+      }
+      if (audioCtx && audioCtx.state === "suspended") {
+        audioCtx.resume().catch(() => {});
+      }
+      return audioCtx;
+    }
+
+    function playClownSfx(type = "honk") {
+      const ctx = ensureAudio();
+      if (!ctx) return;
+      const now = ctx.currentTime;
+
+      if (type === "honk") {
+        // Double squeaky clown horn
+        [0, 0.11].forEach((offset, i) => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = "sawtooth";
+          const baseFreq = i === 0 ? 340 : 430;
+          osc.frequency.setValueAtTime(baseFreq, now + offset);
+          osc.frequency.exponentialRampToValueAtTime(baseFreq * 1.28, now + offset + 0.04);
+          osc.frequency.exponentialRampToValueAtTime(baseFreq * 0.85, now + offset + 0.09);
+          gain.gain.setValueAtTime(0.09, now + offset);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + offset + 0.095);
+          osc.connect(gain).connect(ctx.destination);
+          osc.start(now + offset);
+          osc.stop(now + offset + 0.1);
+        });
+      } else if (type === "boing") {
+        // Spring jump boing
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = "triangle";
+        osc.frequency.setValueAtTime(140, now);
+        osc.frequency.exponentialRampToValueAtTime(680, now + 0.24);
+        gain.gain.setValueAtTime(0.14, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.28);
+        osc.connect(gain).connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.29);
+      } else if (type === "mutate") {
+        // 8-bit arpeggio roll
+        const notes = [261.63, 329.63, 392.0, 523.25, 659.25];
+        notes.forEach((freq, idx) => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = "square";
+          const t = now + idx * 0.045;
+          osc.frequency.setValueAtTime(freq, t);
+          gain.gain.setValueAtTime(0.065, t);
+          gain.gain.exponentialRampToValueAtTime(0.001, t + 0.07);
+          osc.connect(gain).connect(ctx.destination);
+          osc.start(t);
+          osc.stop(t + 0.075);
+        });
+      } else if (type === "click") {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = "square";
+        osc.frequency.setValueAtTime(580, now);
+        gain.gain.setValueAtTime(0.04, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.035);
+        osc.connect(gain).connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.04);
+      }
+    }
+
+    /*************************************************************************
+     * 3. RARITY CALCULATION & SEED GENERATOR
+     *************************************************************************/
+    function computeRarity() {
+      const f = CLOWN_FACES[studioState.faceId] || CLOWN_FACES[0];
+      const s = CLOWN_SHIRTS[studioState.shirtId] || CLOWN_SHIRTS[0];
+      const h = HEAD_MUTATIONS[studioState.headMutationId] || HEAD_MUTATIONS[0];
+      const b = BODY_PROPS[studioState.bodyPropId] || BODY_PROPS[0];
+      const rng = mulberry32(studioState.seed);
+      const seedBonus = Math.floor(rng() * 24);
+      const score = Math.min(100, f.chaos + s.chaos + h.chaos + b.chaos + seedBonus);
+
+      let tier = "SIDEWALK CHALK";
+      let color = "#94a3b8";
+      let textColor = "#090d16";
+      let isLegendary = false;
+
+      if (score >= 88) {
+        tier = "BLOCK KING CLOWN";
+        color = "#facc15";
+        textColor = "#090d16";
+        isLegendary = true;
+      } else if (score >= 74) {
+        tier = "MIDNIGHT RINGMASTER";
+        color = "#a855f7";
+        textColor = "#ffffff";
+      } else if (score >= 58) {
+        tier = "NEON BOZO";
+        color = "#6dff4f";
+        textColor = "#090d16";
+      } else if (score >= 42) {
+        tier = "CURB HUSTLER";
+        color = "#10b981";
+        textColor = "#090d16";
+      }
+
+      studioState.rarity = { tier, color, textColor, score, isLegendary };
+    }
+
+    function generatePunnyName(rng = Math.random) {
+      const p = NAME_PREFIXES[Math.floor(rng() * NAME_PREFIXES.length)];
+      const s = NAME_SUFFIXES[Math.floor(rng() * NAME_SUFFIXES.length)];
+      return `${p} ${s}`;
+    }
+
+    function applySeed(seedVal, updateNameIfDefault = true) {
+      const cleanSeed = Math.abs(parseInt(seedVal, 10) || 1985) % 9999999;
+      studioState.seed = cleanSeed;
+      const rng = mulberry32(cleanSeed);
+
+      studioState.faceId = Math.floor(rng() * CLOWN_FACES.length);
+      studioState.shirtId = Math.floor(rng() * CLOWN_SHIRTS.length);
+      studioState.headMutationId = Math.floor(rng() * HEAD_MUTATIONS.length);
+      studioState.bodyPropId = Math.floor(rng() * BODY_PROPS.length);
+      studioState.skinIdx = Math.floor(rng() * SKIN_PALETTE.length);
+      studioState.accentIdx = Math.floor(rng() * ACCENT_PALETTE.length);
+      studioState.shirtColorIdx = Math.floor(rng() * SHIRT_PALETTE.length);
+      studioState.pantsColorIdx = Math.floor(rng() * PANTS_PALETTE.length);
+
+      if (updateNameIfDefault && studioState.isDefaultName) {
+        studioState.characterName = generatePunnyName(rng);
+      }
+      computeRarity();
+    }
+
+    /*************************************************************************
+     * 4. PROCEDURAL PIXEL-ART DYNAMIC TEXTURES (64x64 & 128x128)
+     *************************************************************************/
+    let headFaceTex, headOverlayTex, torsoFrontTex, torsoBackTex, limbArmTex, limbLegTex;
+
+    function createPixelDynamicTexture(name, size, scene) {
+      const tex = new BABYLON.DynamicTexture(name, { width: size, height: size }, scene, false, BABYLON.Texture.NEAREST_SAMPLINGMODE);
+      tex.wrapU = BABYLON.Texture.CLAMP_ADDRESSMODE;
+      tex.wrapV = BABYLON.Texture.CLAMP_ADDRESSMODE;
+      return tex;
+    }
+
+    function drawPixelRect(ctx, gx, gy, gw, gh, color, cell) {
+      ctx.fillStyle = color;
+      ctx.fillRect(gx * cell, gy * cell, gw * cell, gh * cell);
+    }
+
+    function redrawAllCharacterTextures() {
+      if (!headFaceTex) return;
+
+      const skin = SKIN_PALETTE[studioState.skinIdx].hex;
+      const accent = ACCENT_PALETTE[studioState.accentIdx].hex;
+      const shirt = SHIRT_PALETTE[studioState.shirtColorIdx].hex;
+      const pants = PANTS_PALETTE[studioState.pantsColorIdx].hex;
+
+      // 1. HEAD FRONT FACE (64x64 -> 16x16 pixel grid, cell = 4px)
+      {
+        const ctx = headFaceTex.getContext();
+        const c = 4;
+        ctx.fillStyle = skin;
+        ctx.fillRect(0, 0, 64, 64);
+
+        // Subtle pixel shading border
+        ctx.fillStyle = "rgba(0,0,0,0.12)";
+        ctx.fillRect(0, 0, 64, 4);
+        ctx.fillRect(0, 60, 64, 4);
+
+        const fid = studioState.faceId;
+        // Clown Eye Makeup Diamonds / Triangles
+        if (fid === 1) {
+          // Sad Trombone blue tears
+          drawPixelRect(ctx, 3, 4, 3, 5, "#3b82f6", c);
+          drawPixelRect(ctx, 10, 4, 3, 5, "#3b82f6", c);
+          drawPixelRect(ctx, 4, 9, 1, 3, "#38bdf8", c);
+          drawPixelRect(ctx, 11, 9, 1, 3, "#38bdf8", c);
+        } else if (fid === 3 || fid === 5 || fid === 11) {
+          // Paint Smear / Melting / Dripping Grease
+          drawPixelRect(ctx, 2, 3, 4, 6, accent, c);
+          drawPixelRect(ctx, 10, 2, 4, 7, accent, c);
+          drawPixelRect(ctx, 3, 9, 1, 4, accent, c);
+          drawPixelRect(ctx, 12, 9, 1, 5, accent, c);
+        } else if (fid === 9) {
+          // Neon Shades
+          drawPixelRect(ctx, 1, 5, 6, 3, "#090d16", c);
+          drawPixelRect(ctx, 9, 5, 6, 3, "#090d16", c);
+          drawPixelRect(ctx, 7, 5, 2, 1, "#090d16", c);
+          drawPixelRect(ctx, 2, 6, 4, 1, "#6dff4f", c);
+          drawPixelRect(ctx, 10, 6, 4, 1, "#6dff4f", c);
+        } else {
+          // Classic Voxel Clown Eye Diamonds
+          drawPixelRect(ctx, 3, 3, 3, 5, accent, c);
+          drawPixelRect(ctx, 10, 3, 3, 5, accent, c);
+        }
+
+        // Eyes (unless Neon Shades)
+        if (fid !== 9) {
+          if (fid === 7) {
+            // X-Eyes KO
+            drawPixelRect(ctx, 3, 5, 1, 1, "#090d16", c);
+            drawPixelRect(ctx, 5, 5, 1, 1, "#090d16", c);
+            drawPixelRect(ctx, 4, 6, 1, 1, "#090d16", c);
+            drawPixelRect(ctx, 3, 7, 1, 1, "#090d16", c);
+            drawPixelRect(ctx, 5, 7, 1, 1, "#090d16", c);
+
+            drawPixelRect(ctx, 10, 5, 1, 1, "#090d16", c);
+            drawPixelRect(ctx, 12, 5, 1, 1, "#090d16", c);
+            drawPixelRect(ctx, 11, 6, 1, 1, "#090d16", c);
+            drawPixelRect(ctx, 10, 7, 1, 1, "#090d16", c);
+            drawPixelRect(ctx, 12, 7, 1, 1, "#090d16", c);
+          } else if (fid === 2 || fid === 6) {
+            // Bug-Eyed / Popped Eyeball
+            drawPixelRect(ctx, 2, 4, 4, 4, "#ffffff", c);
+            drawPixelRect(ctx, 10, 4, 4, 4, "#ffffff", c);
+            drawPixelRect(ctx, 3, 5, 2, 2, "#090d16", c);
+            drawPixelRect(ctx, 11, 5, 2, 2, fid === 6 ? "#ef4444" : "#090d16", c);
+          } else {
+            // Crisp Voxel Eyes
+            drawPixelRect(ctx, 3, 5, 3, 2, "#ffffff", c);
+            drawPixelRect(ctx, 10, 5, 3, 2, "#ffffff", c);
+            drawPixelRect(ctx, 4, 5, 2, 2, "#090d16", c);
+            drawPixelRect(ctx, 10, 5, 2, 2, "#090d16", c);
+          }
+        }
+
+        // Cheeks
+        drawPixelRect(ctx, 1, 8, 2, 2, accent, c);
+        drawPixelRect(ctx, 13, 8, 2, 2, accent, c);
+
+        // Mouth Variants
+        if (fid === 1) {
+          // Sad frown
+          drawPixelRect(ctx, 4, 12, 8, 2, "#ef4444", c);
+          drawPixelRect(ctx, 3, 13, 2, 2, "#ef4444", c);
+          drawPixelRect(ctx, 11, 13, 2, 2, "#ef4444", c);
+        } else if (fid === 4) {
+          // Stitched Smile
+          drawPixelRect(ctx, 3, 11, 10, 2, "#090d16", c);
+          [4, 6, 8, 10, 11].forEach(sx => drawPixelRect(ctx, sx, 10, 1, 4, "#f8fafc", c));
+        } else if (fid === 8) {
+          // Gap-Tooth Laugh
+          drawPixelRect(ctx, 3, 10, 10, 4, "#ef4444", c);
+          drawPixelRect(ctx, 4, 11, 8, 2, "#090d16", c);
+          drawPixelRect(ctx, 5, 11, 2, 1, "#ffffff", c);
+          drawPixelRect(ctx, 9, 11, 2, 1, "#ffffff", c);
+        } else if (fid === 10) {
+          // Honk Snort O-Mouth
+          drawPixelRect(ctx, 6, 10, 4, 4, "#ef4444", c);
+          drawPixelRect(ctx, 7, 11, 2, 2, "#090d16", c);
+        } else {
+          // Manic Wide Clown Smile
+          drawPixelRect(ctx, 2, 10, 12, 3, "#ef4444", c);
+          drawPixelRect(ctx, 2, 9, 2, 2, "#ef4444", c);
+          drawPixelRect(ctx, 12, 9, 2, 2, "#ef4444", c);
+          drawPixelRect(ctx, 4, 11, 8, 1, "#ffffff", c);
+        }
+
+        headFaceTex.update();
+      }
+
+      // 2. OUTER 9x9x9 TRANSLUCENT HEAD OVERLAY LAYER (64x64)
+      {
+        const ctx = headOverlayTex.getContext();
+        ctx.clearRect(0, 0, 64, 64);
+        const hm = studioState.headMutationId;
+        if (hm === 1 || hm === 5 || hm === 7) {
+          // Sideburns / Jester rim / Mohawk fringe pixels on 9x9x9 shell
+          ctx.fillStyle = accent;
+          ctx.fillRect(0, 0, 64, 10);
+          ctx.fillRect(0, 10, 8, 22);
+          ctx.fillRect(56, 10, 8, 22);
+          ctx.fillStyle = "#facc15";
+          ctx.fillRect(8, 0, 12, 8);
+          ctx.fillRect(44, 0, 12, 8);
+        } else if (hm === 8) {
+          // Bucket hat brim shadow
+          ctx.fillStyle = accent;
+          ctx.fillRect(0, 4, 64, 8);
+        }
+        headOverlayTex.update();
+      }
+
+      // 3. TORSO FRONT TEXTURE (128x128 -> 16x24 grid)
+      {
+        const ctx = torsoFrontTex.getContext();
+        ctx.fillStyle = shirt;
+        ctx.fillRect(0, 0, 128, 128);
+
+        const sid = studioState.shirtId;
+        if (sid === 0) {
+          // Polka Riot
+          const dots = [[24, 28], [96, 28], [64, 62], [28, 96], [96, 96]];
+          dots.forEach(([dx, dy], idx) => {
+            ctx.fillStyle = idx % 2 === 0 ? accent : "#facc15";
+            ctx.fillRect(dx - 10, dy - 10, 20, 20);
+          });
+        } else if (sid === 1) {
+          // Stripes & Stars
+          ctx.fillStyle = accent;
+          for (let y = 0; y < 128; y += 24) ctx.fillRect(0, y, 128, 10);
+          ctx.fillStyle = "#facc15";
+          ctx.fillRect(52, 48, 24, 24);
+        } else if (sid === 2) {
+          // Target Bulls-Eye
+          ctx.fillStyle = "#ffffff";
+          ctx.fillRect(24, 24, 80, 80);
+          ctx.fillStyle = "#ef4444";
+          ctx.fillRect(38, 38, 52, 52);
+          ctx.fillStyle = "#facc15";
+          ctx.fillRect(52, 52, 24, 24);
+        } else if (sid === 3) {
+          // Boombox Crew
+          ctx.fillStyle = "#090d16";
+          ctx.fillRect(18, 36, 92, 54);
+          ctx.fillStyle = "#6dff4f";
+          ctx.fillRect(26, 46, 26, 26);
+          ctx.fillRect(76, 46, 26, 26);
+          ctx.fillStyle = "#facc15";
+          ctx.fillRect(56, 48, 16, 10);
+        } else if (sid === 4) {
+          // BLOCK KING Tee
+          ctx.fillStyle = "#090d16";
+          ctx.fillRect(14, 26, 100, 74);
+          ctx.fillStyle = "#facc15";
+          ctx.fillRect(22, 34, 84, 14);
+          ctx.fillStyle = "#6dff4f";
+          ctx.fillRect(22, 56, 84, 14);
+          ctx.fillStyle = "#ef4444";
+          ctx.fillRect(36, 78, 56, 12);
+        } else if (sid === 5) {
+          // Giant Bowtie
+          ctx.fillStyle = accent;
+          ctx.fillRect(24, 14, 30, 26);
+          ctx.fillRect(74, 14, 30, 26);
+          ctx.fillStyle = "#facc15";
+          ctx.fillRect(54, 18, 20, 18);
+          ctx.fillRect(58, 54, 12, 12);
+          ctx.fillRect(58, 84, 12, 12);
+        } else if (sid === 6 || sid === 10) {
+          // Confetti / Paint Splatter
+          const colors = [accent, "#6dff4f", "#facc15", "#06b6d4", "#ec4899"];
+          for (let i = 0; i < 18; i++) {
+            ctx.fillStyle = colors[i % colors.length];
+            const px = ((i * 37) % 104) + 8;
+            const py = ((i * 53) % 104) + 8;
+            ctx.fillRect(px, py, 14, 14);
+          }
+        } else if (sid === 7) {
+          // Chain & Ruff
+          ctx.fillStyle = "#facc15";
+          ctx.fillRect(28, 12, 12, 46);
+          ctx.fillRect(88, 12, 12, 46);
+          ctx.fillRect(28, 52, 72, 12);
+          ctx.fillStyle = "#6dff4f";
+          ctx.fillRect(48, 64, 32, 26);
+        } else if (sid === 8) {
+          // Hazard Clown
+          ctx.fillStyle = "#facc15";
+          ctx.fillRect(0, 36, 128, 52);
+          ctx.fillStyle = "#090d16";
+          for (let x = 0; x < 128; x += 32) ctx.fillRect(x, 36, 16, 52);
+        } else if (sid === 9) {
+          // Starburst
+          ctx.fillStyle = accent;
+          ctx.fillRect(54, 16, 20, 96);
+          ctx.fillRect(16, 54, 96, 20);
+          ctx.fillStyle = "#facc15";
+          ctx.fillRect(42, 42, 44, 44);
+        } else {
+          // Street Suit & Suspenders
+          ctx.fillStyle = accent;
+          ctx.fillRect(22, 0, 14, 128);
+          ctx.fillRect(92, 0, 14, 128);
+          ctx.fillStyle = "#facc15";
+          ctx.fillRect(22, 82, 14, 12);
+          ctx.fillRect(92, 82, 14, 12);
+        }
+
+        // Beltline
+        ctx.fillStyle = "#090d16";
+        ctx.fillRect(0, 114, 128, 14);
+        ctx.fillStyle = "#facc15";
+        ctx.fillRect(52, 114, 24, 14);
+
+        torsoFrontTex.update();
+      }
+
+      // 4. TORSO BACK TEXTURE (64x64)
+      {
+        const ctx = torsoBackTex.getContext();
+        ctx.fillStyle = shirt;
+        ctx.fillRect(0, 0, 64, 64);
+        ctx.fillStyle = accent;
+        ctx.fillRect(14, 14, 36, 36);
+        ctx.fillStyle = "#090d16";
+        ctx.fillRect(20, 20, 24, 24);
+        ctx.fillStyle = "#6dff4f";
+        ctx.fillRect(25, 25, 14, 14);
+        torsoBackTex.update();
+      }
+
+      // 5. ARM TEXTURE (64x64 -> Striped/Polka Sleeve + White Clown Glove Cuff)
+      {
+        const ctx = limbArmTex.getContext();
+        ctx.fillStyle = shirt;
+        ctx.fillRect(0, 0, 64, 44);
+        ctx.fillStyle = accent;
+        ctx.fillRect(0, 10, 64, 8);
+        ctx.fillRect(0, 26, 64, 8);
+        // White Clown Glove
+        ctx.fillStyle = "#f8fafc";
+        ctx.fillRect(0, 44, 64, 20);
+        ctx.fillStyle = "#090d16";
+        ctx.fillRect(0, 44, 64, 3);
+        limbArmTex.update();
+      }
+
+      // 6. LEG TEXTURE (64x64 -> Baggy Clown Pants + Oversized Kicks)
+      {
+        const ctx = limbLegTex.getContext();
+        ctx.fillStyle = pants;
+        ctx.fillRect(0, 0, 64, 46);
+        ctx.fillStyle = accent;
+        ctx.fillRect(10, 10, 14, 14);
+        ctx.fillRect(38, 26, 14, 14);
+        // Oversized Clown Kicks
+        ctx.fillStyle = accent;
+        ctx.fillRect(0, 46, 64, 18);
+        ctx.fillStyle = "#ffffff";
+        ctx.fillRect(0, 58, 64, 6);
+        ctx.fillRect(18, 48, 28, 4);
+        limbLegTex.update();
+      }
+    }
+
+    /*************************************************************************
+     * 5. BABYLON.JS 3D SCENE, PODIUM, VOXEL RIG & MUTATIONS
+     *************************************************************************/
+    const canvas = document.getElementById("renderCanvas");
+    const engine = new BABYLON.Engine(canvas, true, { preserveDrawingBuffer: true, stencil: true });
+    let scene, camera;
+    let charRoot, bodyPivot, headPivot, leftArmPivot, rightArmPivot, leftLegPivot, rightLegPivot;
+    let headMesh, headOverlayMesh, noseMesh, torsoFrontMesh, torsoBackMesh;
+    let leftArmMesh, rightArmMesh, leftLegMesh, rightLegMesh;
+    let mutationGroup, bodyPropGroup;
+    let orbitingCubes = [];
+    let activeParticles = [];
+    let holoRingMesh;
+
+    // Materials
+    let skinMat, accentMat, shirtMat, pantsMat, whiteMat, darkMat, neonLimeMat, goldMat;
+    let headFaceMat, headOverlayMat, torsoFrontMat, torsoBackMat, armMat, legMat;
+
+    // Locomotion & Animation State
+    const charPhysics = {
+      pos: new BABYLON.Vector3(0, 0, 0),
+      vel: new BABYLON.Vector3(0, 0, 0),
+      yaw: 0,
+      jumpY: 0,
+      jumpVel: 0,
+      isJumping: false,
+      flipAngle: 0,
+      walkCycle: 0
+    };
+
+    const keysDown = new Set();
+    const joystickInput = { x: 0, y: 0, active: false };
+
+    function createVoxelScene() {
+      scene = new BABYLON.Scene(engine);
+      scene.clearColor = new BABYLON.Color4(0, 0, 0, 0); // Transparent over abyssal vignette
+
+      // Front-Facing Coordinate Alignment: ArcRotateCamera at (0, 2.2, -7.2) targeting (0, 2.0, 0)
+      camera = new BABYLON.ArcRotateCamera("mainCam", -Math.PI / 2, Math.PI / 2.05, 7.2, new BABYLON.Vector3(0, 2.0, 0), scene);
+      camera.setPosition(new BABYLON.Vector3(0, 2.2, -7.2));
+      camera.lowerRadiusLimit = 3.2;
+      camera.upperRadiusLimit = 13.5;
+      camera.lowerBetaLimit = 0.25;
+      camera.upperBetaLimit = Math.PI / 2.02;
+      camera.wheelDeltaPercentage = 0.03;
+      camera.attachControl(canvas, true);
+
+      // Lighting
+      const hemi = new BABYLON.HemisphericLight("hemi", new BABYLON.Vector3(0, 1, -0.4), scene);
+      hemi.intensity = 1.05;
+      hemi.groundColor = new BABYLON.Color3(0.12, 0.14, 0.22);
+
+      const dirLight = new BABYLON.DirectionalLight("dir", new BABYLON.Vector3(0.5, -1.2, 0.8), scene);
+      dirLight.position = new BABYLON.Vector3(-4, 8, -6);
+      dirLight.intensity = 0.9;
+
+      const rimLight = new BABYLON.PointLight("rim", new BABYLON.Vector3(0, 3.5, 3.5), scene);
+      rimLight.diffuse = new BABYLON.Color3(0.43, 1.0, 0.31);
+      rimLight.intensity = 0.75;
+
+      // Glow Layer for Neon Trim & Paint Puddles
+      const glow = new BABYLON.GlowLayer("neonGlow", scene, { mainTextureFixedSize: 256, blurKernelSize: 32 });
+      glow.intensity = 0.55;
+
+      // Build Block-Party Voxel Baseplate Podium
+      buildBlockPartyPodium();
+
+      // Initialize Textures & Materials
+      initVoxelMaterials();
+
+      // Build Articulated Minecraft-Style Voxel Clown Rig
+      buildVoxelClownRig();
+
+      // Build 6 Orbiting Voxel Confetti/Spark Cubes
+      buildOrbitingCubes();
+
+      return scene;
+    }
+
+    function buildBlockPartyPodium() {
+      const podiumRoot = new BABYLON.TransformNode("podiumRoot", scene);
+
+      const asphaltMat = new BABYLON.StandardMaterial("asphaltMat", scene);
+      asphaltMat.diffuseColor = new BABYLON.Color3(0.09, 0.11, 0.16);
+      asphaltMat.specularColor = new BABYLON.Color3(0.15, 0.18, 0.25);
+
+      const bedrockMat = new BABYLON.StandardMaterial("bedrockMat", scene);
+      bedrockMat.diffuseColor = new BABYLON.Color3(0.04, 0.05, 0.08);
+
+      const neonBorderMat = new BABYLON.StandardMaterial("neonBorderMat", scene);
+      neonBorderMat.diffuseColor = new BABYLON.Color3(0.43, 1.0, 0.31);
+      neonBorderMat.emissiveColor = new BABYLON.Color3(0.32, 0.88, 0.22);
+
+      const studMat = new BABYLON.StandardMaterial("studMat", scene);
+      studMat.diffuseColor = new BABYLON.Color3(0.98, 0.8, 0.08);
+      studMat.emissiveColor = new BABYLON.Color3(0.35, 0.28, 0.02);
+
+      // Stepped Baseplate (diameter 5.5)
+      const upperDeck = BABYLON.MeshBuilder.CreateCylinder("upperDeck", { diameter: 5.5, height: 0.28, tessellation: 32 }, scene);
+      upperDeck.position.y = -0.14;
+      upperDeck.material = asphaltMat;
+      upperDeck.parent = podiumRoot;
+
+      const lowerStep = BABYLON.MeshBuilder.CreateCylinder("lowerStep", { diameter: 6.0, height: 0.24, tessellation: 32 }, scene);
+      lowerStep.position.y = -0.38;
+      lowerStep.material = bedrockMat;
+      lowerStep.parent = podiumRoot;
+
+      // Glowing Neon Ring (#6dff4f)
+      const neonRing = BABYLON.MeshBuilder.CreateTorus("neonRing", { diameter: 5.55, thickness: 0.08, tessellation: 48 }, scene);
+      neonRing.position.y = -0.01;
+      neonRing.material = neonBorderMat;
+      neonRing.parent = podiumRoot;
+
+      // Legendary Holographic Aura Ring
+      holoRingMesh = BABYLON.MeshBuilder.CreateTorus("holoRing", { diameter: 5.85, thickness: 0.06, tessellation: 48 }, scene);
+      holoRingMesh.position.y = 0.04;
+      const holoMat = new BABYLON.StandardMaterial("holoMat", scene);
+      holoMat.emissiveColor = new BABYLON.Color3(0.98, 0.8, 0.08);
+      holoRingMesh.material = holoMat;
+      holoRingMesh.parent = podiumRoot;
+      holoRingMesh.setEnabled(false);
+
+      // 16 Corner Pixel Studs around Perimeter
+      for (let i = 0; i < 16; i++) {
+        const angle = (i / 16) * Math.PI * 2;
+        const stud = BABYLON.MeshBuilder.CreateBox("stud_" + i, { width: 0.22, height: 0.12, depth: 0.22 }, scene);
+        stud.position.set(Math.cos(angle) * 2.52, 0.04, Math.sin(angle) * 2.52);
+        stud.rotation.y = -angle;
+        stud.material = studMat;
+        stud.parent = podiumRoot;
+      }
+
+      // 3 Glossy, Emissive Paint/Slime Puddles on Deck
+      const puddleConfigs = [
+        { x: -1.35, z: -1.1, d: 0.85, color: new BABYLON.Color3(0.43, 1.0, 0.31) },
+        { x: 1.45, z: -0.75, d: 0.72, color: new BABYLON.Color3(0.94, 0.27, 0.27) },
+        { x: 0.35, z: 1.55, d: 0.95, color: new BABYLON.Color3(0.66, 0.33, 0.97) }
+      ];
+      puddleConfigs.forEach((p, idx) => {
+        const puddle = BABYLON.MeshBuilder.CreateCylinder("puddle_" + idx, { diameter: p.d, height: 0.02, tessellation: 16 }, scene);
+        puddle.position.set(p.x, 0.01, p.z);
+        const pMat = new BABYLON.StandardMaterial("puddleMat_" + idx, scene);
+        pMat.diffuseColor = p.color;
+        pMat.emissiveColor = p.color.scale(0.55);
+        pMat.specularColor = new BABYLON.Color3(1, 1, 1);
+        puddle.material = pMat;
+        puddle.parent = podiumRoot;
+      });
+    }
+
+    function initVoxelMaterials() {
+      headFaceTex = createPixelDynamicTexture("headFaceTex", 64, scene);
+      headOverlayTex = createPixelDynamicTexture("headOverlayTex", 64, scene);
+      torsoFrontTex = createPixelDynamicTexture("torsoFrontTex", 128, scene);
+      torsoBackTex = createPixelDynamicTexture("torsoBackTex", 64, scene);
+      limbArmTex = createPixelDynamicTexture("limbArmTex", 64, scene);
+      limbLegTex = createPixelDynamicTexture("limbLegTex", 64, scene);
+
+      skinMat = new BABYLON.StandardMaterial("skinMat", scene);
+      accentMat = new BABYLON.StandardMaterial("accentMat", scene);
+      shirtMat = new BABYLON.StandardMaterial("shirtMat", scene);
+      pantsMat = new BABYLON.StandardMaterial("pantsMat", scene);
+
+      whiteMat = new BABYLON.StandardMaterial("whiteMat", scene);
+      whiteMat.diffuseColor = new BABYLON.Color3(0.97, 0.98, 1.0);
+
+      darkMat = new BABYLON.StandardMaterial("darkMat", scene);
+      darkMat.diffuseColor = new BABYLON.Color3(0.06, 0.08, 0.12);
+
+      neonLimeMat = new BABYLON.StandardMaterial("neonLimeMat", scene);
+      neonLimeMat.diffuseColor = new BABYLON.Color3(0.43, 1.0, 0.31);
+      neonLimeMat.emissiveColor = new BABYLON.Color3(0.2, 0.6, 0.12);
+
+      goldMat = new BABYLON.StandardMaterial("goldMat", scene);
+      goldMat.diffuseColor = new BABYLON.Color3(0.98, 0.8, 0.08);
+      goldMat.emissiveColor = new BABYLON.Color3(0.25, 0.18, 0.0);
+
+      headFaceMat = new BABYLON.StandardMaterial("headFaceMat", scene);
+      headFaceMat.diffuseTexture = headFaceTex;
+
+      headOverlayMat = new BABYLON.StandardMaterial("headOverlayMat", scene);
+      headOverlayMat.diffuseTexture = headOverlayTex;
+      headOverlayMat.diffuseTexture.hasAlpha = true;
+      headOverlayMat.useAlphaFromDiffuseTexture = true;
+      headOverlayMat.backFaceCulling = false;
+
+      torsoFrontMat = new BABYLON.StandardMaterial("torsoFrontMat", scene);
+      torsoFrontMat.diffuseTexture = torsoFrontTex;
+
+      torsoBackMat = new BABYLON.StandardMaterial("torsoBackMat", scene);
+      torsoBackMat.diffuseTexture = torsoBackTex;
+
+      armMat = new BABYLON.StandardMaterial("armMat", scene);
+      armMat.diffuseTexture = limbArmTex;
+
+      legMat = new BABYLON.StandardMaterial("legMat", scene);
+      legMat.diffuseTexture = limbLegTex;
+    }
+
+    function syncMaterialColors() {
+      skinMat.diffuseColor = BABYLON.Color3.FromHexString(SKIN_PALETTE[studioState.skinIdx].hex);
+      accentMat.diffuseColor = BABYLON.Color3.FromHexString(ACCENT_PALETTE[studioState.accentIdx].hex);
+      shirtMat.diffuseColor = BABYLON.Color3.FromHexString(SHIRT_PALETTE[studioState.shirtColorIdx].hex);
+      pantsMat.diffuseColor = BABYLON.Color3.FromHexString(PANTS_PALETTE[studioState.pantsColorIdx].hex);
+    }
+
+    function buildVoxelClownRig() {
+      // Hierarchical TransformNode Rig
+      charRoot = new BABYLON.TransformNode("CharRoot", scene);
+      bodyPivot = new BABYLON.TransformNode("BodyPivot", scene);
+      bodyPivot.parent = charRoot;
+      bodyPivot.position.y = 1.5; // Hip height
+
+      // TORSO: 8x12x4 voxel box (1.0 x 1.5 x 0.5 units)
+      const torsoCore = BABYLON.MeshBuilder.CreateBox("torsoCore", { width: 1.0, height: 1.5, depth: 0.48 }, scene);
+      torsoCore.position.y = 0.75;
+      torsoCore.material = shirtMat;
+      torsoCore.parent = bodyPivot;
+
+      // Front Pixel-Art Outfit Plane (-Z facing viewer)
+      torsoFrontMesh = BABYLON.MeshBuilder.CreatePlane("torsoFront", { width: 1.0, height: 1.5 }, scene);
+      torsoFrontMesh.position.set(0, 0.75, -0.245);
+      torsoFrontMesh.material = torsoFrontMat;
+      torsoFrontMesh.parent = bodyPivot;
+
+      // Rear Pixel-Art Back Plane (+Z)
+      torsoBackMesh = BABYLON.MeshBuilder.CreatePlane("torsoBack", { width: 1.0, height: 1.5 }, scene);
+      torsoBackMesh.position.set(0, 0.75, 0.245);
+      torsoBackMesh.rotation.y = Math.PI;
+      torsoBackMesh.material = torsoBackMat;
+      torsoBackMesh.parent = bodyPivot;
+
+      // HEAD PIVOT (at neck y = 1.5 relative to BodyPivot)
+      headPivot = new BABYLON.TransformNode("HeadPivot", scene);
+      headPivot.position.set(0, 1.5, 0);
+      headPivot.parent = bodyPivot;
+
+      // 8x8x8 Voxel Head Cube (1.0 x 1.0 x 1.0 units)
+      headMesh = BABYLON.MeshBuilder.CreateBox("headBox", { width: 1.0, height: 1.0, depth: 1.0 }, scene);
+      headMesh.position.y = 0.5;
+      headMesh.material = skinMat;
+      headMesh.parent = headPivot;
+
+      // Front Face Plane (-Z)
+      const headFacePlane = BABYLON.MeshBuilder.CreatePlane("headFacePlane", { width: 1.0, height: 1.0 }, scene);
+      headFacePlane.position.set(0, 0.5, -0.505);
+      headFacePlane.material = headFaceMat;
+      headFacePlane.parent = headPivot;
+
+      // 3D Voxel Clown Nose Block (-Z protruding)
+      noseMesh = BABYLON.MeshBuilder.CreateBox("clownNose", { width: 0.26, height: 0.26, depth: 0.24 }, scene);
+      noseMesh.position.set(0, 0.44, -0.60);
+      noseMesh.material = accentMat;
+      noseMesh.parent = headPivot;
+
+      // Outer 9x9x9 Translucent Voxel Hat/Hair Overlay Layer (1.08 scale)
+      headOverlayMesh = BABYLON.MeshBuilder.CreateBox("headOverlay", { width: 1.08, height: 1.08, depth: 1.08 }, scene);
+      headOverlayMesh.position.y = 0.5;
+      headOverlayMesh.material = headOverlayMat;
+      headOverlayMesh.parent = headPivot;
+
+      // LEFT ARM PIVOT (Viewer's right, character's left +X)
+      leftArmPivot = new BABYLON.TransformNode("LeftArmPivot", scene);
+      leftArmPivot.position.set(0.75, 1.42, 0);
+      leftArmPivot.parent = bodyPivot;
+
+      leftArmMesh = BABYLON.MeshBuilder.CreateBox("leftArm", { width: 0.5, height: 1.5, depth: 0.5 }, scene);
+      leftArmMesh.position.y = -0.68;
+      leftArmMesh.material = armMat;
+      leftArmMesh.parent = leftArmPivot;
+
+      // RIGHT ARM PIVOT (Viewer's left, character's right -X)
+      rightArmPivot = new BABYLON.TransformNode("RightArmPivot", scene);
+      rightArmPivot.position.set(-0.75, 1.42, 0);
+      rightArmPivot.parent = bodyPivot;
+
+      rightArmMesh = BABYLON.MeshBuilder.CreateBox("rightArm", { width: 0.5, height: 1.5, depth: 0.5 }, scene);
+      rightArmMesh.position.y = -0.68;
+      rightArmMesh.material = armMat;
+      rightArmMesh.parent = rightArmPivot;
+
+      // LEFT LEG PIVOT (+X)
+      leftLegPivot = new BABYLON.TransformNode("LeftLegPivot", scene);
+      leftLegPivot.position.set(0.25, 1.5, 0);
+      leftLegPivot.parent = charRoot;
+
+      leftLegMesh = BABYLON.MeshBuilder.CreateBox("leftLeg", { width: 0.5, height: 1.5, depth: 0.5 }, scene);
+      leftLegMesh.position.y = -0.75;
+      leftLegMesh.material = legMat;
+      leftLegMesh.parent = leftLegPivot;
+
+      // RIGHT LEG PIVOT (-X)
+      rightLegPivot = new BABYLON.TransformNode("RightLegPivot", scene);
+      rightLegPivot.position.set(-0.25, 1.5, 0);
+      rightLegPivot.parent = charRoot;
+
+      rightLegMesh = BABYLON.MeshBuilder.CreateBox("rightLeg", { width: 0.5, height: 1.5, depth: 0.5 }, scene);
+      rightLegMesh.position.y = -0.75;
+      rightLegMesh.material = legMat;
+      rightLegMesh.parent = rightLegPivot;
+
+      // Dynamic Mutation Groups
+      mutationGroup = new BABYLON.TransformNode("headMutationGroup", scene);
+      mutationGroup.parent = headPivot;
+
+      bodyPropGroup = new BABYLON.TransformNode("bodyPropGroup", scene);
+      bodyPropGroup.parent = bodyPivot;
+    }
+
+    function rebuildHeadMutation() {
+      if (!mutationGroup) return;
+      mutationGroup.getChildren().forEach(c => c.dispose());
+
+      const hm = studioState.headMutationId;
+      const addCube = (w, h, d, x, y, z, mat) => {
+        const b = BABYLON.MeshBuilder.CreateBox("mut_" + Math.random(), { width: w, height: h, depth: d }, scene);
+        b.position.set(x, y, z);
+        b.material = mat;
+        b.parent = mutationGroup;
+        return b;
+      };
+
+      if (hm === 0) {
+        // Bald Block Dome (shiny crown stud)
+        addCube(0.45, 0.14, 0.45, 0, 1.06, 0, skinMat);
+      } else if (hm === 1) {
+        // Rainbow Voxel Fro (stacked colorful puff blocks)
+        addCube(1.24, 0.44, 1.15, 0, 1.12, 0.04, accentMat);
+        addCube(0.45, 0.42, 0.45, -0.56, 0.86, 0, neonLimeMat);
+        addCube(0.45, 0.42, 0.45, 0.56, 0.86, 0, goldMat);
+        addCube(0.75, 0.32, 0.75, 0, 1.38, 0.05, neonLimeMat);
+      } else if (hm === 2) {
+        // Dunce / Party Cone (stepped voxel pyramid + pom-pom)
+        addCube(0.78, 0.25, 0.78, 0, 1.12, 0, accentMat);
+        addCube(0.54, 0.25, 0.54, 0, 1.36, 0, goldMat);
+        addCube(0.30, 0.25, 0.30, 0, 1.60, 0, accentMat);
+        addCube(0.24, 0.24, 0.24, 0, 1.82, 0, neonLimeMat);
+      } else if (hm === 3) {
+        // Top Hat
+        addCube(1.32, 0.12, 1.32, 0, 1.05, 0, darkMat);
+        addCube(0.86, 0.16, 0.86, 0, 1.18, 0, accentMat);
+        addCube(0.84, 0.56, 0.84, 0, 1.52, 0, darkMat);
+      } else if (hm === 4) {
+        // Propeller Beanie
+        addCube(1.06, 0.22, 1.06, 0, 1.08, 0, goldMat);
+        addCube(0.14, 0.20, 0.14, 0, 1.26, 0, darkMat);
+        const blade = addCube(0.95, 0.06, 0.16, 0, 1.36, 0, neonLimeMat);
+        blade.name = "propellerBlade";
+      } else if (hm === 5) {
+        // Jester Horns
+        addCube(0.42, 0.36, 0.42, -0.45, 1.14, 0, accentMat);
+        addCube(0.32, 0.34, 0.32, -0.68, 1.40, 0, goldMat);
+        addCube(0.22, 0.22, 0.22, -0.84, 1.56, 0, neonLimeMat);
+
+        addCube(0.42, 0.36, 0.42, 0.45, 1.14, 0, neonLimeMat);
+        addCube(0.32, 0.34, 0.32, 0.68, 1.40, 0, goldMat);
+        addCube(0.22, 0.22, 0.22, 0.84, 1.56, 0, accentMat);
+      } else if (hm === 6) {
+        // Spring Eyeballs
+        addCube(0.10, 0.42, 0.10, -0.25, 1.18, -0.25, goldMat);
+        addCube(0.10, 0.42, 0.10, 0.25, 1.18, -0.25, goldMat);
+        addCube(0.28, 0.28, 0.28, -0.25, 1.46, -0.28, whiteMat);
+        addCube(0.28, 0.28, 0.28, 0.25, 1.46, -0.28, whiteMat);
+        addCube(0.14, 0.14, 0.06, -0.25, 1.46, -0.42, darkMat);
+        addCube(0.14, 0.14, 0.06, 0.25, 1.46, -0.42, accentMat);
+      } else if (hm === 7) {
+        // Mohawk Spikes
+        for (let z = -0.34; z <= 0.35; z += 0.22) {
+          addCube(0.20, 0.48, 0.16, 0, 1.22, z, neonLimeMat);
+          addCube(0.12, 0.22, 0.12, 0, 1.52, z, accentMat);
+        }
+      } else if (hm === 8) {
+        // Bucket Hat
+        addCube(1.36, 0.12, 1.36, 0, 1.02, 0, accentMat);
+        addCube(1.04, 0.38, 1.04, 0, 1.24, 0, shirtMat);
+        addCube(1.06, 0.10, 1.06, 0, 1.12, 0, goldMat);
+      }
+    }
+
+    function rebuildBodyProp() {
+      if (!bodyPropGroup) return;
+      bodyPropGroup.getChildren().forEach(c => c.dispose());
+
+      // Reset default limb scales
+      leftArmMesh.scaling.set(1, 1, 1);
+      rightArmMesh.scaling.set(1, 1, 1);
+      leftLegMesh.scaling.set(1, 1, 1);
+      rightLegMesh.scaling.set(1, 1, 1);
+      torsoFrontMesh.parent.position.y = 1.5;
+
+      const bp = studioState.bodyPropId;
+      const addPart = (w, h, d, x, y, z, mat, parent = bodyPropGroup) => {
+        const m = BABYLON.MeshBuilder.CreateBox("bp_" + Math.random(), { width: w, height: h, depth: d }, scene);
+        m.position.set(x, y, z);
+        m.material = mat;
+        m.parent = parent;
+        return m;
+      };
+
+      if (bp === 1) {
+        // Balloon-Animal Arm (segmented neon balloon dog on Left Arm)
+        addPart(0.32, 0.32, 0.75, 0, -1.45, -0.25, neonLimeMat, leftArmPivot);
+        addPart(0.26, 0.42, 0.26, 0, -1.25, -0.52, neonLimeMat, leftArmPivot);
+        addPart(0.22, 0.22, 0.35, 0, -1.08, -0.62, accentMat, leftArmPivot);
+      } else if (bp === 2) {
+        // Giant Ruff Collar
+        addPart(1.48, 0.22, 0.96, 0, 1.46, 0, whiteMat);
+        addPart(1.56, 0.12, 1.04, 0, 1.46, 0, accentMat);
+      } else if (bp === 3) {
+        // Oversized Clown Shoe Rig
+        addPart(0.68, 0.34, 1.15, 0, -1.34, -0.26, accentMat, leftLegPivot);
+        addPart(0.68, 0.34, 1.15, 0, -1.34, -0.26, goldMat, rightLegPivot);
+      } else if (bp === 4) {
+        // Spring-Coil Torso Rings
+        addPart(1.16, 0.14, 0.66, 0, 0.35, 0, goldMat);
+        addPart(1.16, 0.14, 0.66, 0, 0.75, 0, neonLimeMat);
+        addPart(1.16, 0.14, 0.66, 0, 1.15, 0, goldMat);
+      } else if (bp === 5) {
+        // Dripping Paint Pixels on shoulders & torso
+        addPart(0.22, 0.45, 0.22, -0.88, -0.15, -0.22, neonLimeMat, rightArmPivot);
+        addPart(0.22, 0.55, 0.22, 0.88, -0.20, -0.22, accentMat, leftArmPivot);
+        addPart(0.18, 0.38, 0.12, -0.32, 0.25, -0.28, neonLimeMat);
+        addPart(0.18, 0.48, 0.12, 0.36, 0.18, -0.28, accentMat);
+      }
+    }
+
+    function buildOrbitingCubes() {
+      orbitingCubes.forEach(c => c.dispose());
+      orbitingCubes = [];
+      const mats = [neonLimeMat, goldMat, accentMat];
+
+      for (let i = 0; i < 6; i++) {
+        const cube = BABYLON.MeshBuilder.CreateBox("orb_" + i, { size: 0.16 }, scene);
+        cube.material = mats[i % mats.length];
+        cube.parent = headPivot;
+        orbitingCubes.push(cube);
+      }
+    }
+
+    function spawnVoxelSplatBurst(count = 36) {
+      const origin = new BABYLON.Vector3(charPhysics.pos.x, 1.9 + charPhysics.jumpY, charPhysics.pos.z);
+      const mats = [neonLimeMat, goldMat, accentMat, whiteMat];
+
+      for (let i = 0; i < count; i++) {
+        const p = BABYLON.MeshBuilder.CreateBox("splat_" + i, { size: 0.14 + Math.random() * 0.1 }, scene);
+        p.position.copyFrom(origin);
+        p.material = mats[i % mats.length];
+
+        const angle = Math.random() * Math.PI * 2;
+        const speed = 2.4 + Math.random() * 4.2;
+        const vy = 2.5 + Math.random() * 4.5;
+
+        activeParticles.push({
+          mesh: p,
+          vx: Math.cos(angle) * speed,
+          vy,
+          vz: Math.sin(angle) * speed,
+          life: 0.95 + Math.random() * 0.35
+        });
+      }
+    }
+
+    function spawnRisingAmbientPixel() {
+      if (!studioState.particlesEnabled || activeParticles.length > 75) return;
+      const p = BABYLON.MeshBuilder.CreateBox("amb_" + Math.random(), { size: 0.1 }, scene);
+      const angle = Math.random() * Math.PI * 2;
+      const r = 0.6 + Math.random() * 1.8;
+      p.position.set(charPhysics.pos.x + Math.cos(angle) * r, 0.15, charPhysics.pos.z + Math.sin(angle) * r);
+      p.material = Math.random() > 0.5 ? neonLimeMat : goldMat;
+
+      activeParticles.push({
+        mesh: p,
+        vx: (Math.random() - 0.5) * 0.35,
+        vy: 1.1 + Math.random() * 1.1,
+        vz: (Math.random() - 0.5) * 0.35,
+        life: 1.25
+      });
+    }
+
+    function triggerScreenShake() {
+      const root = document.getElementById("appRoot");
+      root.classList.remove("shake-active");
+      void root.offsetWidth; // Force reflow
+      root.classList.add("shake-active");
+    }
+
+    function triggerSpringJump() {
+      if (!charPhysics.isJumping) {
+        charPhysics.isJumping = true;
+        charPhysics.jumpVel = 6.8;
+        charPhysics.flipAngle = 0;
+        playClownSfx("boing");
+        spawnVoxelSplatBurst(36);
+        triggerScreenShake();
+      }
+    }
+
+    function recenterClown() {
+      charPhysics.pos.set(0, 0, 0);
+      charPhysics.vel.set(0, 0, 0);
+      charPhysics.yaw = 0;
+      charRoot.position.set(0, 0, 0);
+      charRoot.rotation.y = 0;
+      playClownSfx("click");
+      showToast("RE-CENTERED ON BLOCK!");
+    }
+
+    /*************************************************************************
+     * 6. GAMEPAD (USB/BLUETOOTH), KEYBOARD & TOUCH LOCOMOTION LOOP
+     *************************************************************************/
+    let activeGamepadIndex = null;
+    let prevPadButtons = [];
+
+    window.addEventListener("gamepadconnected", (e) => {
+      activeGamepadIndex = e.gamepad.index;
+      updateGamepadStatusUI(true, e.gamepad.id);
+      showToast("CONTROLLER CONNECTED!");
+    });
+
+    window.addEventListener("gamepaddisconnected", (e) => {
+      if (activeGamepadIndex === e.gamepad.index) {
+        activeGamepadIndex = null;
+        updateGamepadStatusUI(false, "");
+        showToast("CONTROLLER DISCONNECTED");
+      }
+    });
+
+    function updateGamepadStatusUI(connected, padName) {
+      const pill = document.getElementById("gamepadStatusPill");
+      const dot = document.getElementById("gamepadDot");
+      const label = document.getElementById("gamepadLabel");
+
+      if (connected) {
+        pill.title = "Connected: " + padName;
+        dot.className = "w-2 h-2 rounded-full bg-lime-400 shadow-[0_0_8px_#6dff4f]";
+        label.textContent = "PAD: USB/BT CONNECTED";
+        label.classList.remove("text-slate-300");
+        label.classList.add("text-lime-400");
+      } else {
+        pill.title = "No USB/Bluetooth Controller Detected";
+        dot.className = "w-2 h-2 rounded-full bg-slate-500";
+        label.textContent = "PAD: READY";
+        label.classList.remove("text-lime-400");
+        label.classList.add("text-slate-300");
+      }
+      updateTouchPadVisibility();
+    }
+
+    function pollGamepads(dt) {
+      const pads = navigator.getGamepads ? navigator.getGamepads() : [];
+      let pad = null;
+      if (activeGamepadIndex !== null && pads[activeGamepadIndex]) {
+        pad = pads[activeGamepadIndex];
+      } else {
+        for (let i = 0; i < pads.length; i++) {
+          if (pads[i] && pads[i].connected) {
+            pad = pads[i];
+            activeGamepadIndex = i;
+            updateGamepadStatusUI(true, pad.id);
+            break;
+          }
+        }
+      }
+
+      if (!pad) return { moveX: 0, moveY: 0, sprint: false };
+
+      const deadzone = 0.15;
+      const applyDz = (v) => (Math.abs(v) < deadzone ? 0 : v);
+
+      // Left Stick + D-Pad (Buttons 12-15)
+      let lx = applyDz(pad.axes[0] || 0);
+      let ly = applyDz(pad.axes[1] || 0);
+      if (pad.buttons[14]?.pressed) lx -= 1;
+      if (pad.buttons[15]?.pressed) lx += 1;
+      if (pad.buttons[12]?.pressed) ly -= 1;
+      if (pad.buttons[13]?.pressed) ly += 1;
+
+      // Right Stick Camera Orbit & Pitch
+      const rx = applyDz(pad.axes[2] || 0);
+      const ry = applyDz(pad.axes[3] || 0);
+      if (rx !== 0 || ry !== 0) {
+        camera.alpha -= rx * 2.2 * dt;
+        camera.beta = Math.max(0.25, Math.min(Math.PI / 2.02, camera.beta + ry * 1.6 * dt));
+      }
+
+      // Edge-triggered Face & Start Buttons
+      const justPressed = (idx) => pad.buttons[idx]?.pressed && !prevPadButtons[idx];
+
+      if (justPressed(0)) triggerSpringJump(); // A / Cross
+      if (justPressed(1)) recenterClown(); // B / Circle
+      if (justPressed(2)) triggerRandomMutation(); // X / Square
+      if (justPressed(3)) cycleEmote(); // Y / Triangle
+      if (justPressed(9)) toggleCollectorCardFrame(); // Start / Options
+
+      prevPadButtons = pad.buttons.map(b => !!b.pressed);
+
+      // Sprint Boost via LB/RB/Triggers (Buttons 4-7)
+      const sprint = !!(
+        pad.buttons[4]?.pressed ||
+        pad.buttons[5]?.pressed ||
+        pad.buttons[6]?.pressed ||
+        pad.buttons[7]?.pressed
+      );
+
+      return { moveX: Math.max(-1, Math.min(1, lx)), moveY: Math.max(-1, Math.min(1, ly)), sprint };
+    }
+
+    function updateSimulation(dt) {
+      const padInput = pollGamepads(dt);
+
+      // Combine Keyboard, Joystick & Gamepad Movement
+      let inputX = padInput.moveX + (joystickInput.active ? joystickInput.x : 0);
+      let inputY = padInput.moveY + (joystickInput.active ? joystickInput.y : 0);
+
+      if (keysDown.has("KeyA") || keysDown.has("ArrowLeft")) inputX -= 1;
+      if (keysDown.has("KeyD") || keysDown.has("ArrowRight")) inputX += 1;
+      if (keysDown.has("KeyW") || keysDown.has("ArrowUp")) inputY -= 1;
+      if (keysDown.has("KeyS") || keysDown.has("ArrowDown")) inputY += 1;
+
+      const isSprinting = padInput.sprint || keysDown.has("ShiftLeft") || keysDown.has("ShiftRight") || EMOTES[studioState.emoteIdx] === "Sprint";
+      const mag = Math.hypot(inputX, inputY);
+
+      if (mag > 0.05) {
+        const nx = inputX / Math.max(1, mag);
+        const ny = inputY / Math.max(1, mag);
+
+        // Camera-relative horizontal forward & right vectors
+        const forward = camera.getTarget().subtract(camera.position);
+        forward.y = 0;
+        if (forward.lengthSquared() < 0.0001) forward.z = 1;
+        forward.normalize();
+        const right = BABYLON.Vector3.Cross(BABYLON.Vector3.Up(), forward).normalize();
+
+        const moveDir = right.scale(nx).add(forward.scale(-ny)).normalize();
+        const maxSpeed = isSprinting ? 4.4 : 2.6;
+        const targetVel = moveDir.scale(maxSpeed);
+
+        charPhysics.vel = BABYLON.Vector3.Lerp(charPhysics.vel, targetVel, Math.min(1, dt * 10));
+
+        // Smooth Yaw Rotation toward Movement Direction (model front is -Z)
+        const targetYaw = Math.atan2(-moveDir.x, -moveDir.z);
+        let diff = targetYaw - charPhysics.yaw;
+        while (diff > Math.PI) diff -= Math.PI * 2;
+        while (diff < -Math.PI) diff += Math.PI * 2;
+        charPhysics.yaw += diff * Math.min(1, dt * 12);
+      } else {
+        charPhysics.vel = BABYLON.Vector3.Lerp(charPhysics.vel, BABYLON.Vector3.Zero(), Math.min(1, dt * 10));
+      }
+
+      // Apply Velocity & Clamp to Block Baseplate (maxRadius = 2.18)
+      charPhysics.pos.addInPlace(charPhysics.vel.scale(dt));
+      const maxRadius = 2.18;
+      const dist = Math.hypot(charPhysics.pos.x, charPhysics.pos.z);
+      if (dist > maxRadius) {
+        const scale = maxRadius / dist;
+        charPhysics.pos.x *= scale;
+        charPhysics.pos.z *= scale;
+      }
+
+      // Spring Jump & 360° Flip Physics
+      if (charPhysics.isJumping) {
+        charPhysics.jumpY += charPhysics.jumpVel * dt;
+        charPhysics.jumpVel -= 18.5 * dt;
+        charPhysics.flipAngle += dt * 11.5;
+
+        if (charPhysics.jumpY <= 0) {
+          charPhysics.jumpY = 0;
+          charPhysics.jumpVel = 0;
+          charPhysics.isJumping = false;
+          charPhysics.flipAngle = 0;
+        }
+      }
+
+      // Update Root Transform
+      charRoot.position.set(charPhysics.pos.x, charPhysics.jumpY, charPhysics.pos.z);
+      charRoot.rotation.y = charPhysics.yaw;
+      bodyPivot.rotation.x = charPhysics.isJumping ? charPhysics.flipAngle : 0;
+
+      // Articulated Minecraft-Style Arm/Leg Swing & Emotes
+      const speed = charPhysics.vel.length();
+      const emote = EMOTES[studioState.emoteIdx];
+      const t = performance.now() * 0.001;
+
+      if (speed > 0.15) {
+        charPhysics.walkCycle += dt * (isSprinting ? 14 : 9);
+        const swing = Math.sin(charPhysics.walkCycle) * (isSprinting ? 0.95 : 0.65);
+        leftArmPivot.rotation.x = swing;
+        rightArmPivot.rotation.x = -swing;
+        leftLegPivot.rotation.x = -swing;
+        rightLegPivot.rotation.x = swing;
+        leftArmPivot.rotation.z = 0.08;
+        rightArmPivot.rotation.z = -0.08;
+        headPivot.rotation.z = Math.sin(charPhysics.walkCycle * 0.5) * 0.06;
+      } else {
+        // Apply Emote Animations when standing
+        leftLegPivot.rotation.x = 0;
+        rightLegPivot.rotation.x = 0;
+        headPivot.rotation.z = 0;
+        headPivot.rotation.y = 0;
+
+        if (emote === "Wave") {
+          leftArmPivot.rotation.x = 0;
+          leftArmPivot.rotation.z = 0.12;
+          rightArmPivot.rotation.z = -2.65 + Math.sin(t * 9) * 0.35;
+          rightArmPivot.rotation.x = 0;
+          headPivot.rotation.z = Math.sin(t * 4.5) * 0.12;
+        } else if (emote === "Clown Jig") {
+          const jig = Math.sin(t * 10);
+          bodyPivot.position.y = 1.5 + Math.abs(jig) * 0.14;
+          leftArmPivot.rotation.z = 0.7 + jig * 0.45;
+          rightArmPivot.rotation.z = -0.7 + jig * 0.45;
+          leftLegPivot.rotation.x = jig * 0.45;
+          rightLegPivot.rotation.x = -jig * 0.45;
+          headPivot.rotation.y = jig * 0.25;
+        } else if (emote === "Glitch Twitch") {
+          const twitch = Math.sin(t * 37) > 0.72 ? (Math.random() - 0.5) * 0.5 : 0;
+          headPivot.rotation.z = twitch;
+          headPivot.rotation.y = -twitch * 1.2;
+          leftArmPivot.rotation.x = twitch * 1.5;
+          rightArmPivot.rotation.z = -0.2 - Math.abs(twitch);
+        } else {
+          // Idle breathing bounce
+          bodyPivot.position.y = 1.5 + Math.sin(t * 3.2) * 0.03;
+          leftArmPivot.rotation.x = Math.sin(t * 2.5) * 0.06;
+          rightArmPivot.rotation.x = -Math.sin(t * 2.5) * 0.06;
+          leftArmPivot.rotation.z = 0.10 + Math.sin(t * 2.2) * 0.03;
+          rightArmPivot.rotation.z = -0.10 - Math.sin(t * 2.2) * 0.03;
+        }
+      }
+
+      // Spin Propeller Hat if active
+      const prop = scene.getMeshByName("propellerBlade");
+      if (prop) prop.rotation.y += dt * 14;
+
+      // Orbiting 6 Voxel Confetti Cubes around Head
+      orbitingCubes.forEach((cube, idx) => {
+        cube.setEnabled(studioState.orbitEnabled);
+        if (studioState.orbitEnabled) {
+          const a = t * 2.2 + (idx / 6) * Math.PI * 2;
+          cube.position.set(Math.cos(a) * 1.05, 0.72 + Math.sin(t * 4 + idx) * 0.16, Math.sin(a) * 1.05);
+          cube.rotation.x += dt * 2.5;
+          cube.rotation.y += dt * 3.1;
+        }
+      });
+
+      // Update Active Splat & Ambient Particles
+      if (Math.random() < 0.16) spawnRisingAmbientPixel();
+
+      for (let i = activeParticles.length - 1; i >= 0; i--) {
+        const pt = activeParticles[i];
+        pt.life -= dt;
+        if (pt.life <= 0) {
+          pt.mesh.dispose();
+          activeParticles.splice(i, 1);
+        } else {
+          pt.mesh.position.x += pt.vx * dt;
+          pt.mesh.position.y += pt.vy * dt;
+          pt.mesh.position.z += pt.vz * dt;
+          pt.vy -= 9.5 * dt; // Gravity
+          if (pt.mesh.position.y < 0.06) {
+            pt.mesh.position.y = 0.06;
+            pt.vy *= -0.4;
+          }
+          pt.mesh.rotation.x += dt * 5;
+          pt.mesh.rotation.y += dt * 5;
+          const s = Math.max(0.05, pt.life);
+          pt.mesh.scaling.set(s, s, s);
+        }
+      }
+    }
+
+    /*************************************************************************
+     * 7. STANDALONE VECTOR .SVG GENERATOR & BIDIRECTIONAL .SVG / .JSON IO
+     *************************************************************************/
+    function buildStandaloneCharacterSVG() {
+      const skin = SKIN_PALETTE[studioState.skinIdx].hex;
+      const accent = ACCENT_PALETTE[studioState.accentIdx].hex;
+      const shirt = SHIRT_PALETTE[studioState.shirtColorIdx].hex;
+      const pants = PANTS_PALETTE[studioState.pantsColorIdx].hex;
+      const faceObj = CLOWN_FACES[studioState.faceId];
+      const shirtObj = CLOWN_SHIRTS[studioState.shirtId];
+      const headMutObj = HEAD_MUTATIONS[studioState.headMutationId];
+      const bodyPropObj = BODY_PROPS[studioState.bodyPropId];
+      const cardNum = String(studioState.seed % 10000).padStart(4, "0");
+
+      const metadataPayload = {
+        format: "CLOWNS_ON_THE_BLOCK_VECTOR_V1",
+        series: "BLOCK PARTY SERIES • EST. 1985",
+        characterName: studioState.characterName,
+        isDefaultName: studioState.isDefaultName,
+        seed: studioState.seed,
+        cardNumber: cardNum,
+        rarity: studioState.rarity,
+        traits: {
+          face: faceObj,
+          shirt: shirtObj,
+          headMutation: headMutObj,
+          bodyProp: bodyPropObj,
+          colors: {
+            skin: SKIN_PALETTE[studioState.skinIdx],
+            accent: ACCENT_PALETTE[studioState.accentIdx],
+            shirt: SHIRT_PALETTE[studioState.shirtColorIdx],
+            pants: PANTS_PALETTE[studioState.pantsColorIdx]
+          }
+        },
+        studioState: { ...studioState }
+      };
+
+      const escapedJson = JSON.stringify(metadataPayload);
+      const safeName = studioState.characterName.replace(/[<>&"']/g, "");
+
+      // Head Mutation Vector Primitives
+      let headMutSvg = "";
+      const hm = studioState.headMutationId;
+      if (hm === 1) {
+        headMutSvg = `
+          <rect x="210" y="135" width="180" height="50" fill="${accent}" stroke="#090d16" stroke-width="5"/>
+          <rect x="185" y="165" width="45" height="55" fill="#6dff4f" stroke="#090d16" stroke-width="5"/>
+          <rect x="370" y="165" width="45" height="55" fill="#facc15" stroke="#090d16" stroke-width="5"/>
+        `;
+      } else if (hm === 2) {
+        headMutSvg = `
+          <polygon points="300,95 235,185 365,185" fill="${accent}" stroke="#090d16" stroke-width="5"/>
+          <rect x="284" y="76" width="32" height="32" fill="#6dff4f" stroke="#090d16" stroke-width="4"/>
+        `;
+      } else if (hm === 3) {
+        headMutSvg = `
+          <rect x="200" y="170" width="200" height="18" fill="#0f172a" stroke="#090d16" stroke-width="5"/>
+          <rect x="235" y="102" width="130" height="70" fill="#0f172a" stroke="#090d16" stroke-width="5"/>
+          <rect x="235" y="152" width="130" height="18" fill="${accent}"/>
+        `;
+      } else if (hm === 4) {
+        headMutSvg = `
+          <rect x="220" y="162" width="160" height="24" fill="#facc15" stroke="#090d16" stroke-width="5"/>
+          <rect x="292" y="135" width="16" height="28" fill="#090d16"/>
+          <rect x="235" y="128" width="130" height="12" fill="#6dff4f" stroke="#090d16" stroke-width="4"/>
+        `;
+      } else if (hm === 5) {
+        headMutSvg = `
+          <polygon points="225,185 180,115 265,175" fill="${accent}" stroke="#090d16" stroke-width="5"/>
+          <polygon points="375,185 420,115 335,175" fill="#6dff4f" stroke="#090d16" stroke-width="5"/>
+        `;
+      } else if (hm === 6) {
+        headMutSvg = `
+          <rect x="255" y="125" width="12" height="60" fill="#facc15" stroke="#090d16" stroke-width="3"/>
+          <rect x="333" y="125" width="12" height="60" fill="#facc15" stroke="#090d16" stroke-width="3"/>
+          <rect x="240" y="102" width="42" height="42" fill="#ffffff" stroke="#090d16" stroke-width="4"/>
+          <rect x="318" y="102" width="42" height="42" fill="#ffffff" stroke="#090d16" stroke-width="4"/>
+          <rect x="254" y="116" width="16" height="16" fill="#090d16"/>
+          <rect x="332" y="116" width="16" height="16" fill="${accent}"/>
+        `;
+      } else if (hm === 7) {
+        headMutSvg = `
+          <rect x="284" y="112" width="32" height="72" fill="#6dff4f" stroke="#090d16" stroke-width="5"/>
+          <rect x="290" y="92" width="20" height="24" fill="${accent}" stroke="#090d16" stroke-width="4"/>
+        `;
+      } else if (hm === 8) {
+        headMutSvg = `
+          <rect x="195" y="172" width="210" height="18" fill="${accent}" stroke="#090d16" stroke-width="5"/>
+          <rect x="220" y="132" width="160" height="42" fill="${shirt}" stroke="#090d16" stroke-width="5"/>
+        `;
+      }
+
+      // Body Prop Vector Primitives
+      let bodyPropSvg = "";
+      if (studioState.bodyPropId === 2) {
+        bodyPropSvg = `<rect x="205" y="315" width="190" height="26" fill="#ffffff" stroke="#090d16" stroke-width="5"/>`;
+      } else if (studioState.bodyPropId === 3) {
+        bodyPropSvg = `
+          <rect x="200" y="610" width="90" height="36" fill="${accent}" stroke="#090d16" stroke-width="5"/>
+          <rect x="310" y="610" width="90" height="36" fill="#facc15" stroke="#090d16" stroke-width="5"/>
+        `;
+      } else if (studioState.bodyPropId === 4) {
+        bodyPropSvg = `
+          <rect x="215" y="365" width="170" height="16" fill="#facc15" stroke="#090d16" stroke-width="4"/>
+          <rect x="215" y="425" width="170" height="16" fill="#6dff4f" stroke="#090d16" stroke-width="4"/>
+        `;
+      }
+
+      // Orbiting Cubes
+      const orbitSvg = studioState.orbitEnabled
+        ? `
+          <rect x="145" y="185" width="22" height="22" fill="#6dff4f" stroke="#090d16" stroke-width="4"/>
+          <rect x="435" y="175" width="22" height="22" fill="#facc15" stroke="#090d16" stroke-width="4"/>
+          <rect x="155" y="275" width="18" height="18" fill="${accent}" stroke="#090d16" stroke-width="4"/>
+          <rect x="428" y="268" width="18" height="18" fill="#6dff4f" stroke="#090d16" stroke-width="4"/>
+        `
+        : "";
+
+      // Optional 1985 Die-Cut Collector Card Border
+      const cardOverlaySvg = studioState.cardFrameVisible
+        ? `
+          <rect x="12" y="12" width="576" height="776" rx="22" fill="none" stroke="#facc15" stroke-width="18"/>
+          <rect x="22" y="22" width="556" height="756" rx="14" fill="none" stroke="#090d16" stroke-width="6"/>
+          <g transform="translate(34, 30) rotate(-2)">
+            <rect x="0" y="0" width="350" height="68" rx="8" fill="#dc2626" stroke="#090d16" stroke-width="5"/>
+            <text x="16" y="38" font-family="Bangers, Impact, sans-serif" font-size="34" fill="#fde047" letter-spacing="2">CLOWNS ON THE BLOCK</text>
+            <text x="18" y="56" font-family="monospace" font-size="11" font-weight="bold" fill="#ffffff">BLOCK PARTY SERIES • EST. 1985</text>
+          </g>
+          <rect x="435" y="34" width="128" height="32" rx="6" fill="#090d16" stroke="#facc15" stroke-width="3"/>
+          <text x="499" y="55" text-anchor="middle" font-family="monospace" font-size="13" font-weight="bold" fill="#fde047">CARD #${cardNum}</text>
+          <rect x="415" y="74" width="148" height="28" rx="6" fill="${studioState.rarity.color}" stroke="#090d16" stroke-width="3"/>
+          <text x="489" y="92" text-anchor="middle" font-family="monospace" font-size="11" font-weight="bold" fill="${studioState.rarity.textColor}">${studioState.rarity.tier}</text>
+          <g transform="translate(40, 695) rotate(1)">
+            <rect x="0" y="0" width="360" height="64" rx="8" fill="#facc15" stroke="#090d16" stroke-width="5"/>
+            <text x="16" y="20" font-family="monospace" font-size="10" font-weight="bold" fill="#090d16">VOXEL ACTION FIGURE</text>
+            <text x="16" y="52" font-family="Bangers, Impact, sans-serif" font-size="36" fill="#090d16" letter-spacing="2">${safeName}</text>
+          </g>
+        `
+        : "";
+
+      return `<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 800" width="600" height="800"
+  data-cotb-version="1.0"
+  data-character-name="${safeName}"
+  data-default-name="${studioState.isDefaultName}"
+  data-seed="${studioState.seed}"
+  data-card-number="${cardNum}"
+  data-rarity-tier="${studioState.rarity.tier}"
+  data-rarity-score="${studioState.rarity.score}"
+  data-face-id="${studioState.faceId}"
+  data-shirt-id="${studioState.shirtId}"
+  data-head-mutation-id="${studioState.headMutationId}"
+  data-body-prop-id="${studioState.bodyPropId}"
+  data-skin-idx="${studioState.skinIdx}"
+  data-accent-idx="${studioState.accentIdx}"
+  data-shirt-color-idx="${studioState.shirtColorIdx}"
+  data-pants-color-idx="${studioState.pantsColorIdx}">
+  <title>${safeName} — CLOWNS ON THE BLOCK (#${cardNum})</title>
+  <desc>Voxel Clown Character Studio Vector Card | Tier: ${studioState.rarity.tier} | Face: ${faceObj.name} | Shirt: ${shirtObj.name}</desc>
+  <metadata>
+    <cotb:character-data xmlns:cotb="https://clownsontheblock.voxel/ns/1.0"><![CDATA[${escapedJson}]]></cotb:character-data>
+  </metadata>
+
+  <defs>
+    <radialGradient id="abyssBg" cx="50%" cy="45%" r="65%">
+      <stop offset="0%" stop-color="#131c28"/>
+      <stop offset="100%" stop-color="#07090e"/>
+    </radialGradient>
+  </defs>
+
+  <!-- Deep Abyssal Background -->
+  <rect width="600" height="800" fill="url(#abyssBg)"/>
+
+  <!-- Block-Party Voxel Baseplate Podium -->
+  <ellipse cx="300" cy="655" rx="195" ry="42" fill="#090d16" stroke="#6dff4f" stroke-width="5"/>
+  <ellipse cx="300" cy="645" rx="180" ry="34" fill="#182030" stroke="#090d16" stroke-width="4"/>
+  <ellipse cx="215" cy="646" rx="28" ry="8" fill="#6dff4f"/>
+  <ellipse cx="385" cy="648" rx="24" ry="7" fill="#ef4444"/>
+
+  <!-- Voxel Legs & Oversized Kicks -->
+  <rect x="230" y="485" width="66" height="125" fill="${pants}" stroke="#090d16" stroke-width="5"/>
+  <rect x="304" y="485" width="66" height="125" fill="${pants}" stroke="#090d16" stroke-width="5"/>
+  <rect x="222" y="595" width="76" height="36" fill="${accent}" stroke="#090d16" stroke-width="5"/>
+  <rect x="302" y="595" width="76" height="36" fill="${accent}" stroke="#090d16" stroke-width="5"/>
+
+  <!-- Voxel Arms & White Gloves -->
+  <rect x="162" y="325" width="64" height="120" fill="${shirt}" stroke="#090d16" stroke-width="5"/>
+  <rect x="162" y="445" width="64" height="44" fill="#f8fafc" stroke="#090d16" stroke-width="5"/>
+  <rect x="374" y="325" width="64" height="120" fill="${shirt}" stroke="#090d16" stroke-width="5"/>
+  <rect x="374" y="445" width="64" height="44" fill="#f8fafc" stroke="#090d16" stroke-width="5"/>
+
+  <!-- Voxel Torso -->
+  <rect x="226" y="325" width="148" height="165" fill="${shirt}" stroke="#090d16" stroke-width="5"/>
+  <rect x="248" y="352" width="104" height="92" fill="${accent}" stroke="#090d16" stroke-width="4"/>
+  <rect x="275" y="378" width="50" height="42" fill="#facc15" stroke="#090d16" stroke-width="4"/>
+  <rect x="226" y="472" width="148" height="18" fill="#090d16"/>
+  <rect x="284" y="472" width="32" height="18" fill="#facc15"/>
+
+  ${bodyPropSvg}
+
+  <!-- Voxel Head (8x8x8) -->
+  <rect x="225" y="185" width="150" height="140" fill="${skin}" stroke="#090d16" stroke-width="5"/>
+  <!-- Clown Makeup & Eyes -->
+  <rect x="248" y="212" width="30" height="46" fill="${accent}"/>
+  <rect x="322" y="212" width="30" height="46" fill="${accent}"/>
+  <rect x="252" y="226" width="22" height="18" fill="#ffffff" stroke="#090d16" stroke-width="3"/>
+  <rect x="326" y="226" width="22" height="18" fill="#ffffff" stroke="#090d16" stroke-width="3"/>
+  <rect x="260" y="230" width="10" height="10" fill="#090d16"/>
+  <rect x="330" y="230" width="10" height="10" fill="#090d16"/>
+  <!-- Voxel Clown Nose -->
+  <rect x="282" y="246" width="36" height="32" fill="${accent}" stroke="#090d16" stroke-width="4"/>
+  <!-- Manic Pixel Smile -->
+  <rect x="246" y="286" width="108" height="24" fill="#ef4444" stroke="#090d16" stroke-width="4"/>
+  <rect x="264" y="294" width="72" height="8" fill="#ffffff"/>
+
+  ${headMutSvg}
+  ${orbitSvg}
+  ${cardOverlaySvg}
+</svg>`;
+    }
+
+    function downloadTextFile(filename, content, mimeType) {
+      const blob = new Blob([content], { type: mimeType });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    }
+
+    function exportCharacterSVG() {
+      const svgText = buildStandaloneCharacterSVG();
+      const slug = studioState.characterName.toLowerCase().replace(/[^a-z0-9]+/g, "-") || "voxel-clown";
+      downloadTextFile(`cotb-${slug}-${studioState.seed}.svg`, svgText, "image/svg+xml;charset=utf-8");
+      playClownSfx("honk");
+      showToast("SAVED VECTOR .SVG CARD!");
+    }
+
+    function exportCharacterJSON() {
+      const cardNum = String(studioState.seed % 10000).padStart(4, "0");
+      const payload = {
+        format: "CLOWNS_ON_THE_BLOCK_JSON_V1",
+        characterName: studioState.characterName,
+        isDefaultName: studioState.isDefaultName,
+        seed: studioState.seed,
+        cardNumber: cardNum,
+        rarity: studioState.rarity,
+        studioState: { ...studioState }
+      };
+      const slug = studioState.characterName.toLowerCase().replace(/[^a-z0-9]+/g, "-") || "voxel-clown";
+      downloadTextFile(`cotb-${slug}-${studioState.seed}.json`, JSON.stringify(payload, null, 2), "application/json");
+      playClownSfx("click");
+      showToast("EXPORTED .JSON DNA!");
+    }
+
+    function copyMetadataJSON() {
+      const payload = JSON.stringify({
+        characterName: studioState.characterName,
+        seed: studioState.seed,
+        rarity: studioState.rarity,
+        face: CLOWN_FACES[studioState.faceId].name,
+        shirt: CLOWN_SHIRTS[studioState.shirtId].name,
+        headMutation: HEAD_MUTATIONS[studioState.headMutationId].name,
+        bodyProp: BODY_PROPS[studioState.bodyPropId].name,
+        studioState
+      }, null, 2);
+
+      // Required document.execCommand('copy') fallback for iframe safety
+      const ta = document.createElement("textarea");
+      ta.value = payload;
+      ta.style.position = "fixed";
+      ta.style.opacity = "0";
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand("copy");
+        playClownSfx("click");
+        showToast("METADATA COPIED TO CLIPBOARD!");
+      } catch (e) {
+        showToast("COPY FAILED");
+      }
+      document.body.removeChild(ta);
+    }
+
+    function findClosestPaletteIndex(hex, palette) {
+      const clean = hex.replace("#", "");
+      if (clean.length < 6) return 0;
+      const r1 = parseInt(clean.substring(0, 2), 16);
+      const g1 = parseInt(clean.substring(2, 4), 16);
+      const b1 = parseInt(clean.substring(4, 6), 16);
+      let bestIdx = 0;
+      let bestDist = Infinity;
+
+      palette.forEach((item, idx) => {
+        const c = item.hex.replace("#", "");
+        const r2 = parseInt(c.substring(0, 2), 16);
+        const g2 = parseInt(c.substring(2, 4), 16);
+        const b2 = parseInt(c.substring(4, 6), 16);
+        const d = (r1 - r2) ** 2 + (g1 - g2) ** 2 + (b1 - b2) ** 2;
+        if (d < bestDist) {
+          bestDist = d;
+          bestIdx = idx;
+        }
+      });
+      return bestIdx;
+    }
+
+    function handleImportedFile(file) {
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        const text = String(ev.target.result || "");
+        try {
+          if (file.name.toLowerCase().endsWith(".json") || text.trim().startsWith("{")) {
+            const parsed = JSON.parse(text);
+            const st = parsed.studioState || parsed;
+            if (typeof st.seed === "number") {
+              Object.assign(studioState, st);
+              computeRarity();
+              refreshAllVisualsAndUI();
+              playClownSfx("mutate");
+              showToast(`RESTORED ${studioState.characterName}!`);
+              return;
+            }
+          }
+
+          // Parse SVG
+          const parser = new DOMParser();
+          const doc = parser.parseFromString(text, "image/svg+xml");
+          const svgEl = doc.querySelector("svg");
+          if (!svgEl) throw new Error("Invalid SVG");
+
+          // 1. Check for embedded COTB metadata
+          const cdataMatch = text.match(/<cotb:character-data[^>]*><!\[CDATA\[([\s\S]*?)\]\]><\/cotb:character-data>/);
+          if (cdataMatch && cdataMatch[1]) {
+            const meta = JSON.parse(cdataMatch[1]);
+            if (meta.studioState) {
+              Object.assign(studioState, meta.studioState);
+              computeRarity();
+              document.getElementById("externalSvgPreviewBox").classList.add("hidden");
+              refreshAllVisualsAndUI();
+              playClownSfx("mutate");
+              showToast(`RESTORED COTB CARD: ${studioState.characterName}`);
+              return;
+            }
+          }
+
+          // 2. Check data-* attributes on root <svg>
+          if (svgEl.hasAttribute("data-cotb-version")) {
+            studioState.characterName = svgEl.getAttribute("data-character-name") || "IMPORTED CLOWN";
+            studioState.isDefaultName = svgEl.getAttribute("data-default-name") === "true";
+            studioState.seed = parseInt(svgEl.getAttribute("data-seed") || "1985", 10);
+            studioState.faceId = parseInt(svgEl.getAttribute("data-face-id") || "0", 10) % CLOWN_FACES.length;
+            studioState.shirtId = parseInt(svgEl.getAttribute("data-shirt-id") || "0", 10) % CLOWN_SHIRTS.length;
+            studioState.headMutationId = parseInt(svgEl.getAttribute("data-head-mutation-id") || "0", 10) % HEAD_MUTATIONS.length;
+            studioState.bodyPropId = parseInt(svgEl.getAttribute("data-body-prop-id") || "0", 10) % BODY_PROPS.length;
+            studioState.skinIdx = parseInt(svgEl.getAttribute("data-skin-idx") || "0", 10) % SKIN_PALETTE.length;
+            studioState.accentIdx = parseInt(svgEl.getAttribute("data-accent-idx") || "0", 10) % ACCENT_PALETTE.length;
+            studioState.shirtColorIdx = parseInt(svgEl.getAttribute("data-shirt-color-idx") || "0", 10) % SHIRT_PALETTE.length;
+            studioState.pantsColorIdx = parseInt(svgEl.getAttribute("data-pants-color-idx") || "0", 10) % PANTS_PALETTE.length;
+            computeRarity();
+            document.getElementById("externalSvgPreviewBox").classList.add("hidden");
+            refreshAllVisualsAndUI();
+            playClownSfx("mutate");
+            showToast(`LOADED ${studioState.characterName}!`);
+            return;
+          }
+
+          // 3. External / Custom SVG Color Extraction & Deterministic Seed Mapping
+          const titleEl = doc.querySelector("title");
+          const extractedTitle = (titleEl?.textContent || file.name.replace(/\.svg$/i, "")).trim().toUpperCase().slice(0, 22);
+          const hexMatches = text.match(/#[0-9a-fA-F]{6}\b/g) || ["#f8fafc", "#ef4444", "#2563eb", "#facc15"];
+          const uniqueHexes = [...new Set(hexMatches.map(h => h.toLowerCase()))];
+
+          // Hash file text into deterministic seed
+          let hash = 1985;
+          for (let i = 0; i < text.length; i++) {
+            hash = ((hash << 5) - hash + text.charCodeAt(i)) | 0;
+          }
+          applySeed(Math.abs(hash), false);
+          studioState.characterName = extractedTitle || "CUSTOM VECTOR";
+          studioState.isDefaultName = false;
+
+          if (uniqueHexes[0]) studioState.skinIdx = findClosestPaletteIndex(uniqueHexes[0], SKIN_PALETTE);
+          if (uniqueHexes[1]) studioState.accentIdx = findClosestPaletteIndex(uniqueHexes[1], ACCENT_PALETTE);
+          if (uniqueHexes[2]) studioState.shirtColorIdx = findClosestPaletteIndex(uniqueHexes[2], SHIRT_PALETTE);
+          if (uniqueHexes[3]) studioState.pantsColorIdx = findClosestPaletteIndex(uniqueHexes[3], PANTS_PALETTE);
+
+          computeRarity();
+          refreshAllVisualsAndUI();
+
+          // Render Thumbnail Preview in Card/IO Tab
+          const previewBox = document.getElementById("externalSvgPreviewBox");
+          const thumb = document.getElementById("externalSvgThumb");
+          const info = document.getElementById("externalSvgInfo");
+          const swatches = document.getElementById("externalSvgSwatches");
+
+          previewBox.classList.remove("hidden");
+          thumb.innerHTML = "";
+          const clonedSvg = svgEl.cloneNode(true);
+          clonedSvg.setAttribute("class", "w-12 h-12 object-contain");
+          thumb.appendChild(clonedSvg);
+          info.textContent = `${file.name} → ${studioState.characterName}`;
+          swatches.innerHTML = uniqueHexes.slice(0, 5).map(hx =>
+            `<span class="w-3.5 h-3.5 rounded border border-white/40 inline-block" style="background:${hx}"></span>`
+          ).join("");
+
+          playClownSfx("mutate");
+          showToast("MAPPED CUSTOM .SVG PALETTE!");
+        } catch (err) {
+          showToast("UNABLE TO PARSE FILE");
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    /*************************************************************************
+     * 8. UI BINDINGS, POPOVER, DRAWER TABS, TOAST & VIRTUAL JOYSTICK
+     *************************************************************************/
+    let toastTimer = null;
+    function showToast(msg) {
+      const banner = document.getElementById("toastBanner");
+      const content = document.getElementById("toastContent");
+      content.textContent = msg;
+      banner.classList.remove("opacity-0", "-translate-y-2");
+      banner.classList.add("opacity-100", "translate-y-0");
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        banner.classList.remove("opacity-100", "translate-y-0");
+        banner.classList.add("opacity-0", "-translate-y-2");
+      }, 2100);
+    }
+
+    function updateTouchPadVisibility() {
+      const padEl = document.getElementById("virtualPadContainer");
+      const padConnected = activeGamepadIndex !== null;
+      let visible = true;
+
+      if (studioState.touchPadMode === "off") visible = false;
+      else if (studioState.touchPadMode === "on") visible = true;
+      else {
+        // AUTO: Hide when physical gamepad is active or when Customizer Drawer is expanded
+        visible = !padConnected && !studioState.drawerOpen;
+      }
+
+      if (visible) {
+        padEl.classList.remove("opacity-0", "pointer-events-none");
+      } else {
+        padEl.classList.add("opacity-0", "pointer-events-none");
+      }
+    }
+
+    function toggleStudioDrawer(forceState) {
+      studioState.drawerOpen = typeof forceState === "boolean" ? forceState : !studioState.drawerOpen;
+      const drawer = document.getElementById("studioDrawer");
+      const dock = document.getElementById("bottomActionDock");
+
+      if (studioState.drawerOpen) {
+        drawer.classList.remove("hidden");
+        dock.classList.add("hidden");
+      } else {
+        drawer.classList.add("hidden");
+        dock.classList.remove("hidden");
+      }
+      updateTouchPadVisibility();
+    }
+
+    function toggleCollectorCardFrame() {
+      studioState.cardFrameVisible = !studioState.cardFrameVisible;
+      const overlay = document.getElementById("collectorCardOverlay");
+      const popState = document.getElementById("popoverCardState");
+      const drawerBtn = document.getElementById("drawerCardToggleBtn");
+
+      if (studioState.cardFrameVisible) {
+        overlay.classList.remove("hidden");
+        popState.textContent = "ON";
+        popState.className = "font-pixel text-[9px] text-lime-400";
+        drawerBtn.textContent = "CARD FRAME: ON";
+      } else {
+        overlay.classList.add("hidden");
+        popState.textContent = "OFF";
+        popState.className = "font-pixel text-[9px] text-slate-400";
+        drawerBtn.textContent = "CARD FRAME: OFF";
+      }
+      playClownSfx("click");
+    }
+
+    function cycleEmote() {
+      studioState.emoteIdx = (studioState.emoteIdx + 1) % EMOTES.length;
+      const name = EMOTES[studioState.emoteIdx];
+      document.getElementById("quickEmoteLabel").textContent = name;
+      document.getElementById("drawerEmoteName").textContent = name.toUpperCase();
+      playClownSfx("click");
+      showToast(`EMOTE: ${name.toUpperCase()}`);
+    }
+
+    function triggerRandomMutation() {
+      const nextSeed = Math.floor(100000 + Math.random() * 8999999);
+      applySeed(nextSeed, true);
+      refreshAllVisualsAndUI();
+      spawnVoxelSplatBurst(24);
+      triggerScreenShake();
+      playClownSfx("mutate");
+      showToast(`${studioState.rarity.tier} • #${nextSeed}`);
+    }
+
+    function setCameraPreset(preset) {
+      if (preset === "front") {
+        camera.setPosition(new BABYLON.Vector3(0, 2.2, -7.2));
+        camera.setTarget(new BABYLON.Vector3(0, 2.0, 0));
+      } else if (preset === "iso") {
+        camera.setPosition(new BABYLON.Vector3(4.8, 3.6, -5.4));
+        camera.setTarget(new BABYLON.Vector3(0, 1.9, 0));
+      } else if (preset === "mugshot") {
+        camera.setPosition(new BABYLON.Vector3(0, 3.4, -3.5));
+        camera.setTarget(new BABYLON.Vector3(0, 3.3, 0));
+      } else if (preset === "corner") {
+        camera.setPosition(new BABYLON.Vector3(-5.2, 2.5, -5.0));
+        camera.setTarget(new BABYLON.Vector3(0, 1.7, 0));
+      }
+      playClownSfx("click");
+    }
+
+    function buildDrawerGrids() {
+      // 9 Head Mutations
+      const hmGrid = document.getElementById("headMutationGrid");
+      hmGrid.innerHTML = HEAD_MUTATIONS.map(m => `
+        <button data-hm="${m.id}" class="hm-btn p-2 rounded-xl border text-left transition ${studioState.headMutationId === m.id ? "bg-lime-400 text-slate-950 border-lime-300 font-bold" : "bg-slate-900/80 text-slate-200 border-slate-700 hover:border-lime-400/50"}">
+          <div class="font-pixel text-[7px] opacity-75">HEAD #${m.id + 1}</div>
+          <div class="text-[11px] font-bold leading-tight mt-0.5 truncate">${m.name}</div>
+        </button>
+      `).join("");
+
+      hmGrid.querySelectorAll(".hm-btn").forEach(btn => {
+        btn.addEventListener("click", () => {
+          studioState.headMutationId = parseInt(btn.dataset.hm, 10);
+          computeRarity();
+          refreshAllVisualsAndUI();
+          playClownSfx("click");
+        });
+      });
+
+      // 6 Body Props
+      const bpGrid = document.getElementById("bodyPropGrid");
+      bpGrid.innerHTML = BODY_PROPS.map(b => `
+        <button data-bp="${b.id}" class="bp-btn p-2 rounded-xl border text-left transition ${studioState.bodyPropId === b.id ? "bg-yellow-400 text-slate-950 border-yellow-300 font-bold" : "bg-slate-900/80 text-slate-200 border-slate-700 hover:border-yellow-400/50"}">
+          <div class="font-pixel text-[7px] opacity-75">PROP #${b.id + 1}</div>
+          <div class="text-[11px] font-bold leading-tight mt-0.5 truncate">${b.name}</div>
+        </button>
+      `).join("");
+
+      bpGrid.querySelectorAll(".bp-btn").forEach(btn => {
+        btn.addEventListener("click", () => {
+          studioState.bodyPropId = parseInt(btn.dataset.bp, 10);
+          computeRarity();
+          refreshAllVisualsAndUI();
+          playClownSfx("click");
+        });
+      });
+
+      // 12 Clown Faces
+      const fGrid = document.getElementById("faceSelectorGrid");
+      fGrid.innerHTML = CLOWN_FACES.map(f => `
+        <button data-face="${f.id}" class="face-btn p-2 rounded-xl border text-left transition ${studioState.faceId === f.id ? "bg-yellow-400 text-slate-950 border-yellow-200 font-bold" : "bg-slate-900/80 text-slate-200 border-slate-700 hover:border-yellow-400/50"}">
+          <div class="font-pixel text-[7px] opacity-75">FACE #${f.id + 1}</div>
+          <div class="text-[11px] font-bold leading-tight mt-0.5 truncate">${f.name}</div>
+        </button>
+      `).join("");
+
+      fGrid.querySelectorAll(".face-btn").forEach(btn => {
+        btn.addEventListener("click", () => {
+          studioState.faceId = parseInt(btn.dataset.face, 10);
+          computeRarity();
+          refreshAllVisualsAndUI();
+          playClownSfx("honk");
+        });
+      });
+
+      // 12 Clown Shirts
+      const sGrid = document.getElementById("shirtSelectorGrid");
+      sGrid.innerHTML = CLOWN_SHIRTS.map(s => `
+        <button data-shirt="${s.id}" class="shirt-btn p-2 rounded-xl border text-left transition ${studioState.shirtId === s.id ? "bg-lime-400 text-slate-950 border-lime-200 font-bold" : "bg-slate-900/80 text-slate-200 border-slate-700 hover:border-lime-400/50"}">
+          <div class="font-pixel text-[7px] opacity-75">FIT #${s.id + 1}</div>
+          <div class="text-[11px] font-bold leading-tight mt-0.5 truncate">${s.name}</div>
+        </button>
+      `).join("");
+
+      sGrid.querySelectorAll(".shirt-btn").forEach(btn => {
+        btn.addEventListener("click", () => {
+          studioState.shirtId = parseInt(btn.dataset.shirt, 10);
+          computeRarity();
+          refreshAllVisualsAndUI();
+          playClownSfx("click");
+        });
+      });
+
+      // Color Swatch Grids
+      const renderSwatches = (containerId, palette, activeIdx, onSelect) => {
+        const el = document.getElementById(containerId);
+        el.innerHTML = palette.map((sw, idx) => `
+          <button title="${sw.name}" data-idx="${idx}" class="w-8 h-8 rounded-lg border-2 transition transform active:scale-90 ${activeIdx === idx ? "border-white scale-110 shadow-[0_0_10px_#fff]" : "border-slate-950"}" style="background:${sw.hex}"></button>
+        `).join("");
+        el.querySelectorAll("button").forEach(b => {
+          b.addEventListener("click", () => {
+            onSelect(parseInt(b.dataset.idx, 10));
+            refreshAllVisualsAndUI();
+            playClownSfx("click");
+          });
+        });
+      };
+
+      renderSwatches("skinPaletteGrid", SKIN_PALETTE, studioState.skinIdx, (i) => (studioState.skinIdx = i));
+      renderSwatches("accentPaletteGrid", ACCENT_PALETTE, studioState.accentIdx, (i) => (studioState.accentIdx = i));
+      renderSwatches("shirtPaletteGrid", SHIRT_PALETTE, studioState.shirtColorIdx, (i) => (studioState.shirtColorIdx = i));
+      renderSwatches("pantsPaletteGrid", PANTS_PALETTE, studioState.pantsColorIdx, (i) => (studioState.pantsColorIdx = i));
+    }
+
+    function refreshAllVisualsAndUI() {
+      syncMaterialColors();
+      redrawAllCharacterTextures();
+      rebuildHeadMutation();
+      rebuildBodyProp();
+      buildDrawerGrids();
+
+      // Update Rarity Pill & Legendary Aura
+      const r = studioState.rarity;
+      const pill = document.getElementById("headerRarityPill");
+      pill.textContent = r.tier;
+      if (r.isLegendary) {
+        pill.className = "px-2.5 py-1.5 sm:px-3 sm:py-1.5 rounded-xl font-pixel text-[8px] sm:text-[10px] font-bold border border-slate-950 shadow-lg holo-gold";
+        if (holoRingMesh) holoRingMesh.setEnabled(true);
+      } else {
+        pill.className = "px-2.5 py-1.5 sm:px-3 sm:py-1.5 rounded-xl font-pixel text-[8px] sm:text-[10px] font-bold border border-slate-950 shadow-lg transition-all duration-300";
+        pill.style.backgroundColor = r.color;
+        pill.style.color = r.textColor;
+        if (holoRingMesh) holoRingMesh.setEnabled(false);
+      }
+
+      // Update Card Overlay & Inputs
+      const cardNum = String(studioState.seed % 10000).padStart(4, "0");
+      document.getElementById("cardNumberPill").textContent = `CARD #${cardNum}`;
+      const sticker = document.getElementById("cardRaritySticker");
+      sticker.textContent = r.tier;
+      sticker.style.backgroundColor = r.color;
+      sticker.style.color = r.textColor;
+
+      document.getElementById("cardCharacterName").textContent = studioState.characterName;
+      document.getElementById("cardTraitsSummary").textContent = `SEED #${studioState.seed} • CHAOS ${r.score}`;
+      document.getElementById("drawerChaosBadge").textContent = `CHAOS: ${r.score}`;
+      document.getElementById("seedInput").value = studioState.seed;
+
+      const nameInput = document.getElementById("charNameInput");
+      if (document.activeElement !== nameInput) {
+        nameInput.value = studioState.characterName;
+      }
+
+      document.getElementById("toggleOrbitBtn").textContent = `ORBIT: ${studioState.orbitEnabled ? "ON" : "OFF"}`;
+      document.getElementById("toggleParticlesBtn").textContent = `FX: ${studioState.particlesEnabled ? "ON" : "OFF"}`;
+    }
+
+    function wireDOMEvents() {
+      // Overflow Popover Menu (...)
+      const overflowBtn = document.getElementById("overflowMenuBtn");
+      const overflowPopover = document.getElementById("overflowPopover");
+      overflowBtn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        overflowPopover.classList.toggle("hidden");
+        playClownSfx("click");
+      });
+      document.addEventListener("click", (e) => {
+        if (!overflowPopover.contains(e.target) && e.target !== overflowBtn) {
+          overflowPopover.classList.add("hidden");
+        }
+      });
+
+      // Camera Presets
+      document.querySelectorAll(".cam-preset-btn").forEach(btn => {
+        btn.addEventListener("click", () => {
+          setCameraPreset(btn.dataset.cam);
+          overflowPopover.classList.add("hidden");
+        });
+      });
+
+      // Popover Toggles
+      document.getElementById("popoverCardToggle").addEventListener("click", toggleCollectorCardFrame);
+      document.getElementById("popoverAudioToggle").addEventListener("click", () => {
+        studioState.audioMuted = !studioState.audioMuted;
+        const st = document.getElementById("popoverAudioState");
+        st.textContent = studioState.audioMuted ? "MUTED" : "ON";
+        st.className = studioState.audioMuted ? "font-pixel text-[9px] text-red-400" : "font-pixel text-[9px] text-lime-400";
+        if (!studioState.audioMuted) playClownSfx("honk");
+      });
+      document.getElementById("popoverTouchToggle").addEventListener("click", () => {
+        const order = ["auto", "on", "off"];
+        studioState.touchPadMode = order[(order.indexOf(studioState.touchPadMode) + 1) % order.length];
+        document.getElementById("popoverTouchState").textContent = studioState.touchPadMode.toUpperCase();
+        updateTouchPadVisibility();
+        playClownSfx("click");
+      });
+      document.getElementById("popoverCenterBtn").addEventListener("click", () => {
+        recenterClown();
+        overflowPopover.classList.add("hidden");
+      });
+
+      // Bottom Dock & Drawer Controls
+      document.getElementById("openDrawerBtn").addEventListener("click", () => {
+        toggleStudioDrawer(true);
+        playClownSfx("click");
+      });
+      document.getElementById("closeDrawerBtn").addEventListener("click", () => {
+        toggleStudioDrawer(false);
+        playClownSfx("click");
+      });
+
+      document.getElementById("quickMutateBtn").addEventListener("click", triggerRandomMutation);
+      document.getElementById("quickJumpBtn").addEventListener("click", triggerSpringJump);
+      document.getElementById("quickEmoteBtn").addEventListener("click", cycleEmote);
+      document.getElementById("drawerEmoteCycleBtn").addEventListener("click", cycleEmote);
+
+      document.getElementById("touchMutateBtn").addEventListener("click", triggerRandomMutation);
+      document.getElementById("touchJumpBtn").addEventListener("click", triggerSpringJump);
+
+      // Drawer 4-Tab Switcher
+      document.querySelectorAll(".studio-tab-btn").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const tab = btn.dataset.tab;
+          studioState.activeTab = tab;
+          document.querySelectorAll(".studio-tab-btn").forEach(b => {
+            b.className = b.dataset.tab === tab
+              ? "studio-tab-btn bg-lime-400 text-slate-950 font-pixel text-[8px] sm:text-[9px] py-2 rounded-xl font-bold transition"
+              : "studio-tab-btn bg-slate-800/90 text-slate-300 hover:text-white font-pixel text-[8px] sm:text-[9px] py-2 rounded-xl font-bold transition";
+          });
+          document.querySelectorAll(".studio-tab-panel").forEach(p => p.classList.add("hidden"));
+          document.getElementById(`tab-${tab}`).classList.remove("hidden");
+          playClownSfx("click");
+        });
+      });
+
+      // Mutate Tab Controls
+      document.getElementById("loadSeedBtn").addEventListener("click", () => {
+        const val = document.getElementById("seedInput").value;
+        applySeed(val, true);
+        refreshAllVisualsAndUI();
+        playClownSfx("mutate");
+        showToast(`LOADED SEED #${studioState.seed}`);
+      });
+      document.getElementById("randomizeSeedBtn").addEventListener("click", triggerRandomMutation);
+      document.getElementById("toggleOrbitBtn").addEventListener("click", () => {
+        studioState.orbitEnabled = !studioState.orbitEnabled;
+        refreshAllVisualsAndUI();
+        playClownSfx("click");
+      });
+      document.getElementById("toggleParticlesBtn").addEventListener("click", () => {
+        studioState.particlesEnabled = !studioState.particlesEnabled;
+        refreshAllVisualsAndUI();
+        playClownSfx("click");
+      });
+
+      // Face / Shirt Sub-Tabs
+      const subFacesBtn = document.getElementById("subTabFacesBtn");
+      const subShirtsBtn = document.getElementById("subTabShirtsBtn");
+      subFacesBtn.addEventListener("click", () => {
+        subFacesBtn.className = "flex-1 bg-yellow-400 text-slate-950 font-pixel text-[8px] py-2 rounded-xl font-bold";
+        subShirtsBtn.className = "flex-1 bg-slate-800 text-slate-300 font-pixel text-[8px] py-2 rounded-xl font-bold";
+        document.getElementById("faceSelectorGrid").classList.remove("hidden");
+        document.getElementById("shirtSelectorGrid").classList.add("hidden");
+        playClownSfx("click");
+      });
+      subShirtsBtn.addEventListener("click", () => {
+        subShirtsBtn.className = "flex-1 bg-lime-400 text-slate-950 font-pixel text-[8px] py-2 rounded-xl font-bold";
+        subFacesBtn.className = "flex-1 bg-slate-800 text-slate-300 font-pixel text-[8px] py-2 rounded-xl font-bold";
+        document.getElementById("shirtSelectorGrid").classList.remove("hidden");
+        document.getElementById("faceSelectorGrid").classList.add("hidden");
+        playClownSfx("click");
+      });
+
+      // Card / IO Controls
+      const charNameInput = document.getElementById("charNameInput");
+      charNameInput.addEventListener("input", () => {
+        studioState.characterName = charNameInput.value.toUpperCase() || "UNNAMED CLOWN";
+        studioState.isDefaultName = false;
+        document.getElementById("cardCharacterName").textContent = studioState.characterName;
+      });
+      document.getElementById("rerollNameBtn").addEventListener("click", () => {
+        studioState.characterName = generatePunnyName();
+        studioState.isDefaultName = true;
+        refreshAllVisualsAndUI();
+        playClownSfx("honk");
+      });
+      document.getElementById("keepDefaultNameBtn").addEventListener("click", () => {
+        studioState.isDefaultName = true;
+        const rng = mulberry32(studioState.seed);
+        studioState.characterName = generatePunnyName(rng);
+        refreshAllVisualsAndUI();
+        playClownSfx("click");
+      });
+      document.getElementById("drawerCardToggleBtn").addEventListener("click", toggleCollectorCardFrame);
+
+      document.getElementById("exportSvgBtn").addEventListener("click", exportCharacterSVG);
+      document.getElementById("exportJsonBtn").addEventListener("click", exportCharacterJSON);
+      document.getElementById("copyJsonBtn").addEventListener("click", copyMetadataJSON);
+
+      const fileInput = document.getElementById("hiddenFileInput");
+      document.getElementById("importFileBtn").addEventListener("click", () => fileInput.click());
+      fileInput.addEventListener("change", (e) => {
+        if (e.target.files?.[0]) handleImportedFile(e.target.files[0]);
+        fileInput.value = "";
+      });
+
+      // Full-Screen Drag & Drop
+      const dropOverlay = document.getElementById("dropOverlay");
+      let dragDepth = 0;
+      window.addEventListener("dragenter", (e) => {
+        e.preventDefault();
+        dragDepth++;
+        dropOverlay.classList.remove("hidden");
+      });
+      window.addEventListener("dragover", (e) => e.preventDefault());
+      window.addEventListener("dragleave", (e) => {
+        e.preventDefault();
+        dragDepth = Math.max(0, dragDepth - 1);
+        if (dragDepth === 0) dropOverlay.classList.add("hidden");
+      });
+      window.addEventListener("drop", (e) => {
+        e.preventDefault();
+        dragDepth = 0;
+        dropOverlay.classList.add("hidden");
+        const file = e.dataTransfer?.files?.[0];
+        if (file) handleImportedFile(file);
+      });
+
+      // Desktop Keyboard Shortcuts (Ignored when typing in text inputs)
+      window.addEventListener("keydown", (e) => {
+        const tag = document.activeElement?.tagName;
+        if (tag === "INPUT" || tag === "TEXTAREA") return;
+
+        keysDown.add(e.code);
+        if (e.code === "Space") {
+          e.preventDefault();
+          triggerSpringJump();
+        } else if (e.code === "KeyM") {
+          triggerRandomMutation();
+        } else if (e.code === "KeyC") {
+          recenterClown();
+        } else if (e.code === "KeyE") {
+          cycleEmote();
+        } else if (["Digit1", "Digit2", "Digit3", "Digit4", "Digit5"].includes(e.code)) {
+          const idx = parseInt(e.code.replace("Digit", ""), 10) - 1;
+          studioState.emoteIdx = idx;
+          const name = EMOTES[idx];
+          document.getElementById("quickEmoteLabel").textContent = name;
+          document.getElementById("drawerEmoteName").textContent = name.toUpperCase();
+          playClownSfx("click");
+          showToast(`EMOTE: ${name.toUpperCase()}`);
+        }
+      });
+
+      window.addEventListener("keyup", (e) => {
+        keysDown.delete(e.code);
+      });
+
+      // Mobile Virtual Analog Joystick with setPointerCapture
+      const joyZone = document.getElementById("joystickZone");
+      const joyKnob = document.getElementById("joystickKnob");
+      let joyPointerId = null;
+
+      const updateJoystickKnob = (clientX, clientY) => {
+        const rect = joyZone.getBoundingClientRect();
+        const cx = rect.left + rect.width / 2;
+        const cy = rect.top + rect.height / 2;
+        const maxR = rect.width * 0.36;
+        let dx = clientX - cx;
+        let dy = clientY - cy;
+        const dist = Math.hypot(dx, dy);
+        if (dist > maxR) {
+          dx = (dx / dist) * maxR;
+          dy = (dy / dist) * maxR;
+        }
+        joyKnob.style.transform = `translate(${dx}px, ${dy}px)`;
+        joystickInput.x = dx / maxR;
+        joystickInput.y = dy / maxR;
+        joystickInput.active = true;
+      };
+
+      joyZone.addEventListener("pointerdown", (e) => {
+        e.stopPropagation();
+        joyPointerId = e.pointerId;
+        joyZone.setPointerCapture(e.pointerId);
+        updateJoystickKnob(e.clientX, e.clientY);
+      });
+
+      joyZone.addEventListener("pointermove", (e) => {
+        if (e.pointerId !== joyPointerId) return;
+        updateJoystickKnob(e.clientX, e.clientY);
+      });
+
+      const resetJoystick = (e) => {
+        if (e.pointerId !== joyPointerId) return;
+        joyPointerId = null;
+        joystickInput.x = 0;
+        joystickInput.y = 0;
+        joystickInput.active = false;
+        joyKnob.style.transform = "translate(0px, 0px)";
+      };
+      joyZone.addEventListener("pointerup", resetJoystick);
+      joyZone.addEventListener("pointercancel", resetJoystick);
+
+      // Click/Tap directly on Clown Mesh to Trigger Spring Jump
+      scene.onPointerObservable.add((pointerInfo) => {
+        if (pointerInfo.type === BABYLON.PointerEventTypes.POINTERTAP) {
+          const hit = pointerInfo.pickInfo;
+          if (hit?.hit && hit.pickedMesh && hit.pickedMesh.name !== "upperDeck" && hit.pickedMesh.name !== "lowerStep") {
+            triggerSpringJump();
+          }
+        }
+      });
+    }
+
+    /*************************************************************************
+     * 9. BOOTSTRAP & RENDER LOOP
+     *************************************************************************/
+    window.addEventListener("load", () => {
+      createVoxelScene();
+      applySeed(studioState.seed, true);
+      refreshAllVisualsAndUI();
+      wireDOMEvents();
+      updateTouchPadVisibility();
+
+      let lastTime = performance.now();
+      engine.runRenderLoop(() => {
+        const now = performance.now();
+        const dt = Math.min(0.05, (now - lastTime) / 1000);
+        lastTime = now;
+        updateSimulation(dt);
+        scene.render();
+      });
+
+      window.addEventListener("resize", () => {
+        engine.resize();
+      });
+    });
+  </script>
+
+  <script>
+  /* KATLAS BRIDGE (added 2026-12-26 for the Citizens tab; the
+   * studio code above is DeWayn's, unmodified apart from the
+   * vendored dependency URLs and the removed webfont links).
+   * Posts the current character as a KATLAS engine spec to the
+   * parent portal whenever it changes, applies a spec handed
+   * in via #spec= (viewer mode) or a postMessage, and answers
+   * {katlasEngineBridge:1,type:'get'}. */
+  (function () {
+    var ENGINE = 'clowns';
+    function readSpec() {
+      return { seed: studioState.seed | 0, skin: studioState.skinIdx,
+        accent: studioState.accentIdx,
+        shirtColor: studioState.shirtColorIdx,
+        pantsColor: studioState.pantsColorIdx,
+        face: studioState.faceId, shirt: studioState.shirtId,
+        head: studioState.headMutationId,
+        body: studioState.bodyPropId };
+    }
+    function applySpec(s) {
+      if (!s) return;
+      if (Number.isInteger(s.seed)) studioState.seed = s.seed;
+      studioState.skinIdx = s.skin; studioState.accentIdx = s.accent;
+      studioState.shirtColorIdx = s.shirtColor;
+      studioState.pantsColorIdx = s.pantsColor;
+      studioState.faceId = s.face; studioState.shirtId = s.shirt;
+      studioState.headMutationId = s.head;
+      studioState.bodyPropId = s.body;
+      computeRarity();
+      refreshAllVisualsAndUI();
+    }
+    function post() {
+      try { parent.postMessage({ katlasEngineBridge: 1,
+        engine: ENGINE, spec: readSpec() }, '*'); } catch (e) {}
+    }
+    window.addEventListener('message', function (ev) {
+      var d = ev.data;
+      if (!d || d.katlasEngineBridge !== 1) return;
+      if (d.type === 'get') post();
+      if (d.type === 'apply' && d.spec) {
+        try { applySpec(d.spec); } catch (e) {}
+        post();
+      }
+    });
+    function fromHash() {
+      var m = /#spec=([^&]+)/.exec(location.hash || '');
+      if (!m) return false;
+      try { applySpec(JSON.parse(decodeURIComponent(m[1]))); return true; }
+      catch (e) { return false; }
+    }
+    var last = '';
+    setInterval(function () {
+      try {
+        var s = JSON.stringify(readSpec());
+        if (s !== last) { last = s; post(); }
+      } catch (e) {}
+    }, 700);
+    window.addEventListener('load', function () {
+      [600, 1800, 3500].forEach(function (ms) {
+        setTimeout(function () { if (fromHash()) post(); }, ms);
+      });
+      setTimeout(post, 1500);
+    });
+  })();
+  </script>
+</body>
+</html>
