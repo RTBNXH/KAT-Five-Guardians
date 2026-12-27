@@ -3414,6 +3414,8 @@
         ocBtn.textContent = "Load in generator";
         (function (specCopy) {
           ocBtn.addEventListener("click", function () {
+            noteCharReturn();
+            showKaView("citizens");
             charLoadSpec(specCopy);
             var sec = $("ka-char-sec");
             if (sec && sec.scrollIntoView) sec.scrollIntoView();
@@ -5481,9 +5483,24 @@
     renderEnginePanel();
     });
   }
+  function closeEngViewer() {
+    var ov = $("ka-eng-viewer");
+    if (ov) {
+      ov.hidden = true;
+      /* the overlay carries inline display:flex, which
+       * defeats the hidden attribute — without this the
+       * "closed" viewer stayed on screen intercepting every
+       * tap (the trap DeWayn hit, 2026-12-26 22:55). */
+      ov.style.display = "none";
+    }
+    var f = $("ka-eng-viewer-frame");
+    if (f) f.src = "about:blank";
+  }
   /* Full-screen studio viewer for a claimed engine citizen:
    * the character rendered by DeWayn's own engine, loaded with
-   * the exact claimed spec (#spec= viewer mode). */
+   * the exact claimed spec (#spec= viewer mode). Close lives
+   * at the TOP and the BOTTOM (DeWayn 2026-12-26 22:55 —
+   * a full view he cannot close is a trap), plus Escape. */
   function openEngineViewer(engine, spec) {
     var ov = $("ka-eng-viewer");
     if (!ov) {
@@ -5498,11 +5515,7 @@
       var close = document.createElement("button");
       close.type = "button"; close.className = "btn hot";
       close.textContent = "Close";
-      close.addEventListener("click", function () {
-        ov.hidden = true;
-        var f = $("ka-eng-viewer-frame");
-        if (f) f.src = "about:blank";
-      });
+      close.addEventListener("click", closeEngViewer);
       bar.appendChild(title); bar.appendChild(close);
       var fr = document.createElement("iframe");
       fr.id = "ka-eng-viewer-frame";
@@ -5510,6 +5523,23 @@
       fr.setAttribute("title", "Citizen studio viewer");
       fr.style.cssText = "flex:1;width:100%;border:1px solid #333;border-radius:12px;background:#0b0e14";
       ov.appendChild(bar); ov.appendChild(fr);
+      var bar2 = document.createElement("div");
+      bar2.className = "ka-row";
+      bar2.style.cssText = "margin-top:8px";
+      var close2 = document.createElement("button");
+      close2.type = "button"; close2.className = "btn hot";
+      close2.id = "ka-eng-viewer-close-bottom";
+      close2.style.cssText = "flex:1 1 100%;min-height:48px";
+      close2.textContent = "Close";
+      close2.addEventListener("click", closeEngViewer);
+      bar2.appendChild(close2);
+      ov.appendChild(bar2);
+      document.addEventListener("keydown", function (ev) {
+        if (ev.key !== "Escape" || ov.hidden) return;
+        var d = $("detail-overlay");
+        if (d && !d.hidden) return;
+        closeEngViewer();
+      });
       document.body.appendChild(ov);
     }
     var t = $("ka-eng-viewer-title");
@@ -5518,6 +5548,7 @@
     var f2 = $("ka-eng-viewer-frame");
     if (f2) f2.src = "engines/" + engine + ".html#spec="
       + encodeURIComponent(JSON.stringify(spec));
+    ov.style.display = "flex";
     ov.hidden = false;
   }
   /* Card for an engine citizen (Citizens list + Browse):
@@ -5588,7 +5619,9 @@
     viewBtn.type = "button"; viewBtn.className = "btn";
     viewBtn.textContent = "View claim";
     viewBtn.addEventListener("click", function () {
-      if (typeof window.openInscDetail === "function") {
+      if (typeof window.__katOpenInsc === "function") {
+        window.__katOpenInsc(insc);
+      } else if (typeof window.openInscDetail === "function") {
         window.openInscDetail(insc.id);
       } else {
         out("Citizen claim inscription " + insc.id + ".");
@@ -5631,7 +5664,37 @@
       plot: mine.length ? mine[0].plot : null,
       atSpawn: !mine.length };
   }
+  /* Generator-jump return point (DeWayn 2026-12-26 22:55):
+   * "Load in generator" (citizen cards, the plot panel's
+   * owner-character row, wallet/city deep links) moves the
+   * page to the generator at the top of the Citizens section
+   * and left him there — no way back to the list he came
+   * from. The first jump records view + scroll; the Back row
+   * under the Citizens heading restores both exactly. A
+   * manual sub-nav tap clears the return point. */
+  var charReturn = null;
+  function noteCharReturn() {
+    if (!charReturn) {
+      charReturn = { y: scrollPos(), view: kaView };
+    }
+    var row = $("ka-char-back-row");
+    if (row) row.hidden = false;
+  }
+  function charGoBack() {
+    var r = charReturn; charReturn = null;
+    var row = $("ka-char-back-row");
+    if (row) row.hidden = true;
+    if (!r) return;
+    if (r.view && r.view !== kaView) showKaView(r.view);
+    scrollToPos(r.y || 0);
+  }
+  function clearCharReturn() {
+    charReturn = null;
+    var row = $("ka-char-back-row");
+    if (row) row.hidden = true;
+  }
   function openCharacterById(id) {
+    noteCharReturn();
     var found = null;
     idx.characters.forEach(function (e) {
       if (e.canonical.inscription.id === id) found = e;
@@ -6031,8 +6094,43 @@
       + (Object.keys(viewer.neighbors).length ? " · neighbors shown dimmed" : "")
       + " · drag to orbit · visitors are gateway-relay presence, NOT on-chain";
   }
+  /* The portal scrolls inside <main id="main">, not the
+   * window (body overflow is hidden) — scroll positions
+   * live on that box. */
+  function scrollBox() {
+    var m = document.getElementById("main");
+    if (m && m.scrollHeight > m.clientHeight + 4) return m;
+    return null;
+  }
+  function scrollPos() {
+    var b = scrollBox();
+    return b ? b.scrollTop : (window.scrollY || 0);
+  }
+  function scrollToPos(y) {
+    var b = scrollBox();
+    if (b) b.scrollTop = y;
+    window.scrollTo(0, y);
+  }
+  /* Plot viewer return point (DeWayn 2026-12-26 22:55):
+   * opening the viewer scrolls the page to it; closing must
+   * put him back at the exact scroll position he came from,
+   * not leave him stranded at the bottom of the panel. The
+   * first open records the position; re-opens while the
+   * viewer is already up keep the original return point. */
+  var viewerReturnY = null;
+  function closeViewer() {
+    stopPresence();
+    var sec = $("ka-viewer-sec");
+    if (sec) sec.hidden = true;
+    out("Viewer closed — back where you were.");
+    if (viewerReturnY !== null) {
+      var y = viewerReturnY; viewerReturnY = null;
+      scrollToPos(y);
+    }
+  }
   function openViewer(n) {
     var sec = $("ka-viewer-sec");
+    if (sec && sec.hidden) viewerReturnY = scrollPos();
     if (sec) sec.hidden = false;
     viewer.plot = n; viewer.build = []; viewer.neighbors = {};
     drawViewer();
@@ -6082,11 +6180,10 @@
       drawViewer();
     });
     cv.addEventListener("pointerup", function () { drag = null; });
-    $("ka-view-close").addEventListener("click", function () {
-      stopPresence();
-      $("ka-viewer-sec").hidden = true;
-      out("Viewer closed.");
-    });
+    var vc = $("ka-view-close");
+    if (vc) vc.addEventListener("click", closeViewer);
+    var vct = $("ka-view-close-top");
+    if (vct) vct.addEventListener("click", closeViewer);
   }
 
   /* ---- KATLAS City: sunset voxel city over the land grid ----
@@ -6691,6 +6788,7 @@
     });
     var close = $("ka-city-close");
     if (close) close.addEventListener("click", closeCity);
+    wireWalk();
     var cv = $("ka-city");
     if (!cv) return;
     cv.addEventListener("pointerdown", function (ev) {
@@ -7002,6 +7100,7 @@
       var jb = $("ka-city-join"); if (jb) jb.hidden = true;
       var gb = $("ka-city-join-ghost"); if (gb) gb.hidden = true;
       var lb = $("ka-city-leave"); if (lb) lb.hidden = false;
+      var wb2 = $("ka-city-walk"); if (wb2) wb2.hidden = false;
       city.cam.x = pres.x * CITY_WORLD;
       city.cam.z = pres.z * CITY_WORLD + 46;
       city.cam.y = 30; city.chunkKey = "";
@@ -7100,6 +7199,7 @@
       var jb = $("ka-city-join"); if (jb) jb.hidden = true;
       var gb = $("ka-city-join-ghost"); if (gb) gb.hidden = true;
       var lb = $("ka-city-leave"); if (lb) lb.hidden = false;
+      var wb2 = $("ka-city-walk"); if (wb2) wb2.hidden = false;
       city.cam.x = pres.x * CITY_WORLD;
       city.cam.z = pres.z * CITY_WORLD + 46;
       city.cam.y = 30; city.chunkKey = "";
@@ -7134,12 +7234,13 @@
     });
   }
   function presBeat() {
-    if (!pres.active || !city.open) return;
+    if (!pres.active || (!city.open && !walk.open)) return;
     var now = Date.now();
     if (pres.down && now < pres.downUntil) return;
     var W = presWallet();
     if (!W) return;
-    var tx = city.cam.x / CITY_WORLD, tz = city.cam.z / CITY_WORLD;
+    var tx = walk.open ? walk.x : city.cam.x / CITY_WORLD,
+      tz = walk.open ? walk.z : city.cam.z / CITY_WORLD;
     var moved = Math.hypot(tx - pres.x, tz - pres.z) > 0.04;
     if (!moved && now - pres.lastTxAt < 5000) return;
     var seq = pres.seq + 1, ts = now;
@@ -7165,10 +7266,14 @@
       pres.x = you.x; pres.z = you.z;
       var plotChanged = you.plot !== pres.plot;
       pres.plot = you.plot;
+      if (walk.open) walkServerPos(you.x, you.z, you.blocked);
       if (you.kickedFrom !== null && you.kickedFrom !== undefined) {
         var kc = coordsOf(you.kickedFrom);
         cityOut("The owner of Plot " + kc.x + ", " + kc.y
           + " removed you from their plot. You are back on public ground.");
+        if (walk.open) walkOut("The owner of Plot " + kc.x + ", "
+          + kc.y + " removed you from their plot. You are back "
+          + "on public ground.");
       }
       if (you.blocked) {
         var bc = coordsOf(you.blocked.plot);
@@ -7223,6 +7328,7 @@
     presRebuildCitizens();
   }
   function presStop(reason) {
+    if (walk.open) walkClose();
     if (pres.timer) clearInterval(pres.timer);
     pres.timer = 0;
     pres.active = false; pres.token = null; pres.seq = 0;
@@ -7236,6 +7342,7 @@
     var jb = $("ka-city-join"); if (jb) jb.hidden = false;
     var gb = $("ka-city-join-ghost"); if (gb) gb.hidden = false;
     var lb = $("ka-city-leave"); if (lb) lb.hidden = true;
+    var wb = $("ka-city-walk"); if (wb) wb.hidden = true;
     presClearLabels();
     presRebuildCitizens();
     presStatus(reason || "Visiting: not entered. Enter as your citizen to see and be seen — or as a Guest Ghost if you have no citizen yet. Visiting is free, off-chain, and signed by your wallet.");
@@ -7534,6 +7641,746 @@
         }
       } else if (pres.signEl) pres.signEl.style.display = "none";
     } else if (pres.signEl) pres.signEl.style.display = "none";
+  }
+
+  /* ---- KATLAS WALK VIEW (DeWayn 2026-12-26 23:03) ----
+   * Ground-level visiting. When you enter as your citizen or
+   * a Guest Ghost you can WALK the city at street level:
+   * fullscreen with a named exit (button + Esc), THIRD PERSON
+   * by default (you see your own character walking), FIRST
+   * PERSON on the camera toggle, and person-scale avatars —
+   * SCALE LOCKED: an avatar is exactly 2 blocks tall, a
+   * one-storey house runs ~5–8 blocks, trees vary; nobody is
+   * ever bigger than a building. Rendering reuses the build
+   * editor's instanced WebGL2 voxel renderer (ED_VS / ED_FS
+   * + the materials atlas): real build data from the local
+   * index, the city default tower for a claimed plot whose
+   * build is not loaded, grass ground elsewhere. Movement
+   * rides the existing signed presence channel — presBeat
+   * posts the walk position instead of the fly-camera
+   * position while the walk is open (350 ms relay floor and
+   * the 3.0 plots/sec clamp unchanged; walk speed is
+   * 6 blocks/s, run 10 — far under the clamp). One live WebGL
+   * context: opening the walk stops the city fly view's
+   * render loop, and the walk canvas element is created
+   * fresh on open and REMOVED on close, so its context is
+   * destroyed with it; exiting returns to the city overview
+   * with visiting still on. */
+  var WALK_AVATAR_BLOCKS = 2;       /* person height: blocks */
+  var WALK_SPEED = 6, WALK_RUN = 10;    /* blocks per second */
+  var walk = { open: false, gl: null, prog: null, skyProg: null,
+    tex: null, vao: null, skyVao: null, avVao: null, aLoc: null,
+    sceneBuf: null, avBuf: null, opCount: 0, trCount: 0,
+    x: 0, z: 0, yaw: 0, pitch: -0.1, mode: "third",
+    keys: {}, stick: null, look: null, raf: 0, lastTs: 0,
+    sceneKey: "", building: false, dirty: true, moving: false,
+    lastBeatTry: 0, fs: false, frames: 0, fpsTs: 0, fps: 0,
+    pr: 1, hudTs: 0, labelPool: [] };
+  var walkViewM = new Float32Array(16);
+  var walkProjM = new Float32Array(16);
+  var walkAvScratch = new Float32Array(30000 * 13);
+  function walkOut(t) {
+    var e = $("ka-walk-out"); if (e) e.textContent = t;
+  }
+  function walkFreshCanvas() {
+    var wrap = $("ka-walk-wrap");
+    if (!wrap) return null;
+    var old = $("ka-walk");
+    if (old) old.remove();
+    var cv = document.createElement("canvas");
+    cv.id = "ka-walk"; cv.width = 960; cv.height = 540;
+    cv.setAttribute("aria-label", "Ground-level walk view");
+    wrap.insertBefore(cv, wrap.firstChild);
+    return cv;
+  }
+  function walkGlInit() {
+    var cv = walkFreshCanvas();
+    if (!cv || !cv.getContext) return false;
+    var gl = null;
+    try { gl = cv.getContext("webgl2", { antialias: true }); }
+    catch (e) { gl = null; }
+    if (!gl || !gl.createShader || !gl.createBuffer
+        || !gl.createProgram) return false;
+    var prog = cityProgram(gl, ED_VS, ED_FS);
+    var skyProg = cityProgram(gl, CITY_SKY_VS, CITY_SKY_FS);
+    var tex = edTexture(gl);
+    if (!prog || !skyProg || !tex) return false;
+    function attr(p, name, size, stride, off, divisor) {
+      var loc = gl.getAttribLocation(p, name);
+      if (loc < 0) return;
+      gl.enableVertexAttribArray(loc);
+      gl.vertexAttribPointer(loc, size, gl.FLOAT, false, stride, off);
+      if (divisor) gl.vertexAttribDivisor(loc, 1);
+    }
+    var geo = edBoxGeometry();
+    var gb = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, gb);
+    gl.bufferData(gl.ARRAY_BUFFER, geo.verts, gl.STATIC_DRAW);
+    var ib = gl.createBuffer();
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib);
+    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, geo.idxs, gl.STATIC_DRAW);
+    function instAttrs(buf) {
+      gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+      attr(prog, "ipos", 3, 52, 0, 1);
+      attr(prog, "iscale", 3, 52, 12, 1);
+      attr(prog, "itint", 3, 52, 24, 1);
+      attr(prog, "iuv", 4, 52, 36, 1);
+    }
+    var vao = gl.createVertexArray();
+    gl.bindVertexArray(vao);
+    gl.bindBuffer(gl.ARRAY_BUFFER, gb);
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib);
+    attr(prog, "pos", 3, 32, 0, 0);
+    attr(prog, "nor", 3, 32, 12, 0);
+    attr(prog, "uv", 2, 32, 24, 0);
+    var sceneBuf = gl.createBuffer();
+    instAttrs(sceneBuf);
+    var avVao = gl.createVertexArray();
+    gl.bindVertexArray(avVao);
+    gl.bindBuffer(gl.ARRAY_BUFFER, gb);
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib);
+    attr(prog, "pos", 3, 32, 0, 0);
+    attr(prog, "nor", 3, 32, 12, 0);
+    attr(prog, "uv", 2, 32, 24, 0);
+    var avBuf = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, avBuf);
+    gl.bufferData(gl.ARRAY_BUFFER,
+      new Float32Array(30000 * 13), gl.DYNAMIC_DRAW);
+    instAttrs(avBuf);
+    var skyVao = gl.createVertexArray();
+    gl.bindVertexArray(skyVao);
+    var sb = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, sb);
+    gl.bufferData(gl.ARRAY_BUFFER,
+      new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+    attr(skyProg, "spos", 2, 0, 0, 0);
+    gl.bindVertexArray(null);
+    walk.aLoc = {
+      ipos: gl.getAttribLocation(prog, "ipos"),
+      iscale: gl.getAttribLocation(prog, "iscale"),
+      itint: gl.getAttribLocation(prog, "itint"),
+      iuv: gl.getAttribLocation(prog, "iuv") };
+    gl.useProgram(prog);
+    gl.uniform3f(gl.getUniformLocation(prog, "sunDir"),
+      -0.55, 0.62, -0.45);
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, tex);
+    gl.uniform1i(gl.getUniformLocation(prog, "tex"), 0);
+    gl.enable(gl.DEPTH_TEST);
+    walk.gl = gl; walk.prog = prog; walk.skyProg = skyProg;
+    walk.tex = tex; walk.vao = vao; walk.skyVao = skyVao;
+    walk.avVao = avVao; walk.sceneBuf = sceneBuf;
+    walk.avBuf = avBuf;
+    return true;
+  }
+  function walkDestroyGl() {
+    /* the canvas element itself is removed, so its WebGL
+     * context is destroyed with it — nothing is parked */
+    var cv = $("ka-walk");
+    if (cv) cv.remove();
+    walk.gl = null; walk.prog = null; walk.skyProg = null;
+    walk.tex = null; walk.vao = null; walk.skyVao = null;
+    walk.avVao = null; walk.sceneBuf = null; walk.avBuf = null;
+    walk.opCount = 0; walk.trCount = 0;
+  }
+  function walkInstOffset(n) {
+    var gl = walk.gl, L = walk.aLoc;
+    if (!gl || !L) return;
+    gl.bindBuffer(gl.ARRAY_BUFFER, walk.sceneBuf);
+    var base = n * 52;
+    if (L.ipos >= 0) gl.vertexAttribPointer(L.ipos, 3,
+      gl.FLOAT, false, 52, base);
+    if (L.iscale >= 0) gl.vertexAttribPointer(L.iscale, 3,
+      gl.FLOAT, false, 52, base + 12);
+    if (L.itint >= 0) gl.vertexAttribPointer(L.itint, 3,
+      gl.FLOAT, false, 52, base + 24);
+    if (L.iuv >= 0) gl.vertexAttribPointer(L.iuv, 4,
+      gl.FLOAT, false, 52, base + 36);
+  }
+  /* scene: ground + full builds for the 5x5 plots around the
+   * walker, rebuilt when the walker crosses a plot edge or a
+   * build finishes loading */
+  function walkBuildScene() {
+    if (walk.building || !walk.open || !walk.gl) return;
+    walk.building = true; walk.dirty = false;
+    var cx = Math.floor(walk.x), cz = Math.floor(walk.z);
+    var op = [], tr = [], jobs = [], trimmed = 0;
+    for (var dz = -2; dz <= 2; dz++) {
+      for (var dx = -2; dx <= 2; dx++) {
+        var gx = cx + dx, gy = cz + dz;
+        if (gx < 0 || gy < 0 || gx >= GRID || gy >= GRID) continue;
+        var n = plotNumber(gx, gy), c = coordsOf(n);
+        var wx = c.x * 32, wz = c.y * 32, v = plotView(n);
+        if (v.status === "claimed") {
+          edPushInst(op, wx, -1, wz, 32, 1, 32, ED_TILE_PLAIN,
+            1, 0, [0.32, 0.28, 0.26]);
+        } else if (v.status === "pending") {
+          edPushInst(op, wx, -1, wz, 32, 1, 32, ED_TILE_PLAIN,
+            1, 0, [0.36, 0.22, 0.10]);
+        } else {
+          edPushInst(op, wx, -1, wz, 32, 1, 32,
+            edBlockMeta(1).tile, 1, 0, [1, 1, 1]);
+        }
+        var built = null, entry = idx.registry.get(n);
+        if (city.draftPlot === n && city.draftData) {
+          built = city.draftData;
+        } else if (entry && entry.builds.length) {
+          var lt = entry.builds[entry.builds.length - 1];
+          if (lt.build.data) built = lt.build.data;
+          else if (idx.buildData.has(lt.inscription.id)) {
+            built = idx.buildData.get(lt.inscription.id);
+          } else {
+            jobs.push(buildDataFor(n).then(function () {
+              walk.dirty = true;
+            }));
+          }
+        }
+        if (built && built.length) {
+          var cap = Math.min(built.length, 12000);
+          if (built.length > cap) trimmed++;
+          for (var bi = 0; bi < cap; bi++) {
+            var b = built[bi], m = edBlockMeta(b[3]);
+            edPushInst(m.alpha < 1 ? tr : op, wx + b[0], b[1],
+              wz + b[2], 1, 1, 1, m.tile, m.alpha, m.water,
+              [1, 1, 1]);
+          }
+        } else if (v.status === "claimed") {
+          var h = 6 + Math.floor(cityHash(n) * 15);
+          edPushInst(op, wx + 7, 0, wz + 7, 18, h, 18,
+            edBlockMeta(3).tile, 1, 0, [0.92, 0.80, 0.70]);
+        } else if (v.status === "pending") {
+          edPushInst(op, wx + 10, 0, wz + 10, 12, 3, 12,
+            edBlockMeta(3).tile, 1, 0, [1.1, 0.55, 0.12]);
+        }
+      }
+    }
+    var gl = walk.gl;
+    gl.bindBuffer(gl.ARRAY_BUFFER, walk.sceneBuf);
+    gl.bufferData(gl.ARRAY_BUFFER,
+      new Float32Array(op.concat(tr)), gl.DYNAMIC_DRAW);
+    walk.opCount = op.length / 13;
+    walk.trCount = tr.length / 13;
+    walk.sceneKey = cx + "," + cz;
+    walk.building = false;
+    if (trimmed) {
+      walkOut("A very large build nearby is shown trimmed to "
+        + "its first 12,000 blocks so walking stays smooth — "
+        + "nothing on-chain changes.");
+    }
+    if (jobs.length) {
+      Promise.all(jobs).then(function () {
+        if (walk.open) walk.dirty = true;
+      });
+    }
+  }
+  /* avatar model -> instance base scaled to person height:
+   * the model's own height maps to exactly WALK_AVATAR_BLOCKS */
+  function walkAvatarBase(model) {
+    var maxY = 0, i;
+    for (i = 0; i < model.length; i++) {
+      if (model[i][1] > maxY) maxY = model[i][1];
+    }
+    var s = WALK_AVATAR_BLOCKS / (maxY + 1);
+    var base = new Float32Array(model.length * 13);
+    for (i = 0; i < model.length; i++) {
+      var b = model[i], rgb = hexRgb(b[3]), o = i * 13;
+      base[o] = (b[0] - 3.5) * s; base[o + 1] = b[1] * s;
+      base[o + 2] = (b[2] - 1.5) * s;
+      base[o + 3] = s; base[o + 4] = s; base[o + 5] = s;
+      base[o + 6] = rgb[0]; base[o + 7] = rgb[1];
+      base[o + 8] = rgb[2];
+      base[o + 9] = (ED_TILE_PLAIN % 8) * 0.125;
+      base[o + 10] = Math.floor(ED_TILE_PLAIN / 8) * 0.25;
+      base[o + 11] = 1; base[o + 12] = 0;
+    }
+    return { base: base, count: model.length };
+  }
+  function walkMyBase() {
+    if (walk._myBaseFor === pres.characterId + "|" + pres.kind) {
+      return walk._myBase;
+    }
+    var model = pres.kind === "ghost" ? ghostModel()
+      : charModel(pres.spec);
+    walk._myBase = model ? walkAvatarBase(model) : null;
+    walk._myBaseFor = pres.characterId + "|" + pres.kind;
+    return walk._myBase;
+  }
+  /* compose every avatar (mine + the nearest visitors) into
+   * the scratch buffer; returns the instance count and fills
+   * walk._labelList with {name, x, y, z} head positions */
+  function walkComposeAvatars(ts, dt) {
+    var out = walkAvScratch, n = 0, labels = [];
+    var cap = out.length / 13;
+    function push(base, ax, az, heading, bob) {
+      if (!base || n + base.count > cap) return;
+      var cH = Math.cos(heading), sH = Math.sin(heading);
+      for (var i = 0; i < base.count; i++) {
+        var b = base.base, o = (n + i) * 13, bo = i * 13;
+        out[o] = ax + b[bo] * cH + b[bo + 2] * sH;
+        out[o + 1] = b[bo + 1] + bob;
+        out[o + 2] = az + b[bo] * sH - b[bo + 2] * cH;
+        for (var k = 3; k < 13; k++) out[o + k] = b[bo + k];
+      }
+      n += base.count;
+    }
+    /* the other visitors first (mine drawn last, on top) */
+    var others = [];
+    Object.keys(pres.others).forEach(function (id) {
+      var o = pres.others[id];
+      var d = Math.max(Math.abs(o.tx - walk.x),
+        Math.abs(o.tz - walk.z));
+      if (d <= 2.6) others.push({ o: o, d: d });
+    });
+    others.sort(function (a, b) { return a.d - b.d; });
+    others.slice(0, 12).forEach(function (it) {
+      var o = it.o;
+      var k = Math.min(1, dt * 3.5);
+      var pdx = o.tx - o.x, pdz = o.tz - o.z;
+      o.x += pdx * k; o.z += pdz * k;
+      if (pdx * pdx + pdz * pdz > 1e-6) {
+        o.heading = Math.atan2(pdx, -pdz);
+      }
+      if (o.heading === undefined) o.heading = 0;
+      if (!o._wbase) {
+        var model = o.kind === "ghost" ? ghostModel()
+          : charModel(o.spec);
+        o._wbase = model ? walkAvatarBase(model) : null;
+      }
+      var moving = Math.hypot(pdx, pdz) > 0.02;
+      var bob = o.kind === "ghost"
+        ? 0.3 + Math.sin(ts * 0.0018 + o.x) * 0.08
+        : moving ? Math.abs(Math.sin(ts * 0.010 + o.z)) * 0.07
+          : Math.sin(ts * 0.0016 + o.x) * 0.02;
+      var ax = o.x * 32, az = o.z * 32;
+      push(o._wbase, ax, az, o.heading, bob);
+      labels.push({ name: o.name || "Guest",
+        x: ax, y: WALK_AVATAR_BLOCKS + 0.45 + bob, z: az });
+    });
+    /* me */
+    var my = walkMyBase();
+    if (my && walk.mode !== "first") {
+      var mbob = pres.kind === "ghost"
+        ? 0.3 + Math.sin(ts * 0.0018) * 0.08
+        : walk.moving
+          ? Math.abs(Math.sin(ts * 0.010)) * 0.07
+          : Math.sin(ts * 0.0016) * 0.02;
+      push(my, walk.x * 32, walk.z * 32, walk.yaw, mbob);
+      labels.push({ name: pres.name || "You",
+        x: walk.x * 32, y: WALK_AVATAR_BLOCKS + 0.45 + mbob,
+        z: walk.z * 32 });
+    }
+    walk._labelList = labels;
+    return n;
+  }
+  function walkProject(wx, wy, wz, rect) {
+    var vx = walkViewM[0] * wx + walkViewM[4] * wy
+      + walkViewM[8] * wz + walkViewM[12];
+    var vy = walkViewM[1] * wx + walkViewM[5] * wy
+      + walkViewM[9] * wz + walkViewM[13];
+    var vz = walkViewM[2] * wx + walkViewM[6] * wy
+      + walkViewM[10] * wz + walkViewM[14];
+    var vw = walkViewM[3] * wx + walkViewM[7] * wy
+      + walkViewM[11] * wz + walkViewM[15];
+    var cx = walkProjM[0] * vx + walkProjM[4] * vy
+      + walkProjM[8] * vz + walkProjM[12] * vw;
+    var cy = walkProjM[1] * vx + walkProjM[5] * vy
+      + walkProjM[9] * vz + walkProjM[13] * vw;
+    var cw = walkProjM[3] * vx + walkProjM[7] * vy
+      + walkProjM[11] * vz + walkProjM[15] * vw;
+    if (cw <= 0.1) return null;
+    return { x: (cx / cw * 0.5 + 0.5) * rect.width,
+      y: (1 - (cy / cw * 0.5 + 0.5)) * rect.height,
+      dist: -vz };
+  }
+  function walkDrawLabels() {
+    var layer = $("ka-walk-labels"), cv = $("ka-walk");
+    if (!layer || !cv) return;
+    var rect = cv.getBoundingClientRect();
+    var list = walk._labelList || [], need = 0;
+    for (var i = 0; i < list.length; i++) {
+      var p = walkProject(list[i].x, list[i].y, list[i].z, rect);
+      if (!p || p.dist > 70) continue;
+      var lab = walk.labelPool[need];
+      if (!lab) {
+        lab = walk.labelPool[need] = presLabelEl("ka-city-label");
+        layer.appendChild(lab);
+      }
+      lab.style.display = "";
+      lab.style.left = p.x + "px"; lab.style.top = p.y + "px";
+      if (lab.textContent !== list[i].name) {
+        lab.textContent = list[i].name;
+      }
+      need++;
+    }
+    for (var j = need; j < walk.labelPool.length; j++) {
+      walk.labelPool[j].style.display = "none";
+    }
+  }
+  function walkClearLabels() {
+    var layer = $("ka-walk-labels");
+    if (layer) layer.textContent = "";
+    walk.labelPool = [];
+  }
+  /* the relay answered a move: if it clamped me (blocked /
+   * evicted), my feet go where the relay says */
+  function walkServerPos(x, z, blocked) {
+    if (!walk.open) return;
+    if (blocked) {
+      var bc = coordsOf(blocked.plot);
+      var words = blocked.reason === "closed"
+        ? "Closed — only the owner goes in."
+        : blocked.reason === "kicked"
+          ? "The owner removed you from this plot."
+          : "Private — invite only.";
+      walkOut("Plot " + bc.x + ", " + bc.y + " · " + words
+        + " You wait at the edge.");
+    }
+    if (Math.hypot(walk.x - x, walk.z - z) > 0.06) {
+      walk.x = x; walk.z = z;
+    }
+  }
+  function walkFrame(ts) {
+    if (!walk.open) return;
+    walk.raf = requestAnimationFrame(walkFrame);
+    var gl = walk.gl, cv = $("ka-walk");
+    if (!gl || !cv) return;
+    var dt = walk.lastTs
+      ? Math.min(0.25, (ts - walk.lastTs) / 1000) : 0.016;
+    walk.lastTs = ts;
+    walk.frames++;
+    if (ts - walk.fpsTs >= 500) {
+      walk.fps = Math.round(walk.frames * 1000
+        / Math.max(1, ts - walk.fpsTs));
+      walk.frames = 0; walk.fpsTs = ts;
+      if (walk.fps > 0 && walk.fps < 45 && walk.pr > 1) {
+        walk.pr = Math.max(1, walk.pr - 0.25);
+      }
+    }
+    /* movement: keys + thumbstick, relative to look yaw */
+    var fx = Math.sin(walk.yaw), fz = -Math.cos(walk.yaw);
+    var rx = -fz, rz = fx;
+    var mx = 0, mz = 0;
+    if (walk.keys.KeyW || walk.keys.ArrowUp) { mx += fx; mz += fz; }
+    if (walk.keys.KeyS || walk.keys.ArrowDown) { mx -= fx; mz -= fz; }
+    if (walk.keys.KeyD || walk.keys.ArrowRight) { mx += rx; mz += rz; }
+    if (walk.keys.KeyA || walk.keys.ArrowLeft) { mx -= rx; mz -= rz; }
+    if (walk.stick) {
+      mx += fx * -walk.stick.dy + rx * walk.stick.dx;
+      mz += fz * -walk.stick.dy + rz * walk.stick.dx;
+    }
+    var ml = Math.sqrt(mx * mx + mz * mz);
+    walk.moving = ml > 0.001;
+    if (walk.moving) {
+      var run = walk.keys.ShiftLeft || walk.keys.ShiftRight;
+      var sp = (run ? WALK_RUN : WALK_SPEED) * dt;
+      walk.x += mx / ml * sp / 32;
+      walk.z += mz / ml * sp / 32;
+      walk.x = Math.max(0.02, Math.min(9999.98, walk.x));
+      walk.z = Math.max(0.02, Math.min(9999.98, walk.z));
+    }
+    if (!walk.building
+        && (walk.dirty || walk.sceneKey
+          !== Math.floor(walk.x) + "," + Math.floor(walk.z))) {
+      walkBuildScene();
+    }
+    /* heartbeat through the existing presence channel */
+    if (pres.active && Date.now() - walk.lastBeatTry >= 500
+        && Math.hypot(walk.x - pres.x, walk.z - pres.z) > 0.03) {
+      walk.lastBeatTry = Date.now();
+      presBeat();
+    }
+    /* resize */
+    var w = cv.clientWidth || 720, h = cv.clientHeight || 405;
+    var pr = Math.min(window.devicePixelRatio || 1, walk.pr);
+    var bw = Math.max(2, Math.round(w * pr));
+    var bh = Math.max(2, Math.round(h * pr));
+    if (cv.width !== bw || cv.height !== bh) {
+      cv.width = bw; cv.height = bh;
+    }
+    gl.viewport(0, 0, cv.width, cv.height);
+    /* camera */
+    var ax = walk.x * 32, az = walk.z * 32;
+    var cp = Math.cos(walk.pitch), spp = Math.sin(walk.pitch);
+    var lx = fx * cp, ly = spp, lz = fz * cp;
+    var cam;
+    if (walk.mode === "first") {
+      cam = { x: ax + lx * 0.3, y: 1.62 + ly * 0.3,
+        z: az + lz * 0.3, yaw: walk.yaw, pitch: walk.pitch };
+    } else {
+      var cyp = 1.75 - ly * 7.5;
+      cam = { x: ax - lx * 7.5, y: cyp < 0.5 ? 0.5 : cyp,
+        z: az - lz * 7.5, yaw: walk.yaw, pitch: walk.pitch };
+    }
+    cityMatView(walkViewM, cam);
+    cityMatPerspective(walkProjM, 1.15,
+      cv.width / Math.max(1, cv.height), 0.1, 800);
+    /* draw: sky, scene (opaque then transparent), avatars */
+    gl.disable(gl.DEPTH_TEST); gl.depthMask(false);
+    gl.useProgram(walk.skyProg);
+    gl.bindVertexArray(walk.skyVao);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    gl.enable(gl.DEPTH_TEST); gl.depthMask(true);
+    gl.useProgram(walk.prog);
+    gl.uniformMatrix4fv(
+      gl.getUniformLocation(walk.prog, "view"), false, walkViewM);
+    gl.uniformMatrix4fv(
+      gl.getUniformLocation(walk.prog, "proj"), false, walkProjM);
+    gl.uniform1f(gl.getUniformLocation(walk.prog, "uTime"),
+      ts * 0.001);
+    gl.bindVertexArray(walk.vao);
+    gl.disable(gl.BLEND);
+    if (walk.opCount) {
+      gl.drawElementsInstanced(gl.TRIANGLES, 36,
+        gl.UNSIGNED_SHORT, 0, walk.opCount);
+    }
+    if (walk.trCount) {
+      gl.enable(gl.BLEND);
+      gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+      gl.depthMask(false);
+      walkInstOffset(walk.opCount);
+      gl.drawElementsInstanced(gl.TRIANGLES, 36,
+        gl.UNSIGNED_SHORT, 0, walk.trCount);
+      walkInstOffset(0);
+      gl.depthMask(true);
+      gl.disable(gl.BLEND);
+    }
+    var avN = walkComposeAvatars(ts, dt);
+    if (avN) {
+      gl.bindBuffer(gl.ARRAY_BUFFER, walk.avBuf);
+      gl.bufferSubData(gl.ARRAY_BUFFER, 0,
+        walkAvScratch.subarray(0, avN * 13));
+      gl.bindVertexArray(walk.avVao);
+      gl.drawElementsInstanced(gl.TRIANGLES, 36,
+        gl.UNSIGNED_SHORT, 0, avN);
+      gl.bindVertexArray(walk.vao);
+    }
+    walkDrawLabels();
+    if (ts - walk.hudTs > 250) {
+      walk.hudTs = ts;
+      var pos = $("ka-walk-pos");
+      if (pos) {
+        pos.textContent = (pres.name || "You") + " · Plot "
+          + Math.floor(walk.x) + ", " + Math.floor(walk.z)
+          + " · " + (walk.mode === "first" ? "First" : "Third")
+          + " person · FPS " + walk.fps;
+      }
+    }
+  }
+  function walkSyncCamBtn() {
+    var b = $("ka-walk-cam");
+    if (!b) return;
+    b.textContent = walk.mode === "first"
+      ? "Camera: First person" : "Camera: Third person";
+    b.setAttribute("aria-pressed",
+      walk.mode === "first" ? "true" : "false");
+  }
+  function walkToggleCam() {
+    if (!walk.open) return;
+    walk.mode = walk.mode === "first" ? "third" : "first";
+    walkSyncCamBtn();
+    walkOut(walk.mode === "first"
+      ? "First person — you see through "
+        + (pres.kind === "ghost" ? "your Ghost's" : "your citizen's")
+        + " eyes now."
+      : "Third person — you see "
+        + (pres.kind === "ghost" ? "your Ghost" : "your citizen")
+        + " walking again.");
+  }
+  function walkToggleFs() {
+    if (!walk.open) return;
+    var sec = $("ka-walk-sec");
+    if (document.fullscreenElement) {
+      document.exitFullscreen();
+      walkOut("Fullscreen off — still walking in full-window "
+        + "mode. Exit walk leaves the walk entirely.");
+      return;
+    }
+    if (sec && sec.requestFullscreen) {
+      var p = null;
+      try { p = sec.requestFullscreen(); } catch (e) { p = null; }
+      if (p && p.catch) {
+        p.catch(function () {
+          walkOut("Fullscreen was refused by this browser — "
+            + "you are in full-window mode instead; Exit walk "
+            + "still works.");
+        });
+      }
+      walkOut("Fullscreen on — Esc or the fullscreen button "
+        + "exits fullscreen (you stay in the walk).");
+    } else {
+      walkOut("Fullscreen is not available in this browser — "
+        + "you are in full-window mode; Exit walk still works.");
+    }
+  }
+  function walkOpen() {
+    if (walk.open) return;
+    if (!pres.active) {
+      cityOut("Walk the city: enter as your citizen or as a "
+        + "Guest Ghost first — the walk is part of visiting, "
+        + "and your citizen (or Ghost) is who walks.");
+      return;
+    }
+    if (editor.open) {
+      cityOut("Walk the city: close the build editor first — "
+        + "one 3D view at a time.");
+      return;
+    }
+    /* the city fly view sleeps while you walk (its render
+     * loop stops; the walk is the one live 3D view) */
+    city.open = false;
+    cancelAnimationFrame(city.raf);
+    var cs = $("ka-city-sec");
+    if (cs) cs.hidden = true;
+    walk.x = pres.x; walk.z = pres.z;
+    walk.yaw = 0; walk.pitch = -0.1; walk.mode = "third";
+    walk.keys = {}; walk.stick = null; walk.look = null;
+    walk._myBase = null; walk._myBaseFor = null;
+    walk.pr = 1.5; walk.lastTs = 0; walk.fpsTs = 0;
+    walk.frames = 0; walk.fps = 0;
+    var sec = $("ka-walk-sec");
+    if (sec) sec.hidden = false;
+    if (!walkGlInit()) {
+      if (sec) sec.hidden = true;
+      if (cs) cs.hidden = false;
+      cityOut("WALK VIEW UNAVAILABLE — WebGL2 is not supported "
+        + "on this device/browser, so ground-level walking "
+        + "cannot render here. The city overview and the 2D "
+        + "map still work, and visiting stays on.");
+      return;
+    }
+    walk.open = true;
+    walk.dirty = true; walk.sceneKey = "";
+    walkSyncCamBtn();
+    var fb = $("ka-walk-fs");
+    if (fb) fb.textContent = "Go fullscreen";
+    walkBuildScene();
+    walkOut("You are walking as " + pres.name + " at ground "
+      + "level — third person, so you can see "
+      + (pres.kind === "ghost" ? "your Ghost" : "your citizen")
+      + ". You stand 2 blocks tall; a one-storey house runs "
+      + "about 5–8 blocks. WASD / arrows or the thumbstick "
+      + "walk; drag to look; Shift runs.");
+    cancelAnimationFrame(walk.raf);
+    walk.raf = requestAnimationFrame(walkFrame);
+  }
+  function walkClose() {
+    if (!walk.open) return;
+    walk.open = false;
+    cancelAnimationFrame(walk.raf);
+    if (document.fullscreenElement) {
+      try { document.exitFullscreen(); } catch (e) { /* noop */ }
+    }
+    walkDestroyGl();
+    walkClearLabels();
+    var sec = $("ka-walk-sec");
+    if (sec) sec.hidden = true;
+    /* back to the city overview, visiting still on, camera
+     * over where you stopped walking */
+    openCity();
+    city.cam.x = pres.x * 32;
+    city.cam.z = pres.z * 32 + 46;
+    city.cam.y = 30; city.chunkKey = "";
+    cityOut("Back to the city overview — still visiting as "
+      + (pres.name || "you") + ". Your "
+      + (pres.kind === "ghost" ? "Ghost" : "citizen")
+      + " stays where you left it.");
+  }
+  function wireWalk() {
+    var wb = $("ka-city-walk");
+    if (wb) wb.addEventListener("click", walkOpen);
+    var exit = $("ka-walk-exit");
+    if (exit) exit.addEventListener("click", walkClose);
+    var cam = $("ka-walk-cam");
+    if (cam) cam.addEventListener("click", walkToggleCam);
+    var fs = $("ka-walk-fs");
+    if (fs) fs.addEventListener("click", walkToggleFs);
+    document.addEventListener("fullscreenchange", function () {
+      walk.fs = !!document.fullscreenElement;
+      var b = $("ka-walk-fs");
+      if (b) {
+        b.textContent = walk.fs
+          ? "Exit fullscreen" : "Go fullscreen";
+      }
+    });
+    var wrap = $("ka-walk-wrap");
+    if (!wrap) return;
+    wrap.addEventListener("pointerdown", function (ev) {
+      var cv = $("ka-walk");
+      if (!walk.open || !cv || ev.target !== cv) return;
+      if (cv.setPointerCapture) {
+        try { cv.setPointerCapture(ev.pointerId); }
+        catch (e) { /* noop */ }
+      }
+      if (ev.pointerType === "touch"
+          && ev.clientX < wrap.getBoundingClientRect().left
+            + wrap.clientWidth * 0.45 && !walk.stick) {
+        var stick = $("ka-walk-stick");
+        var rect = wrap.getBoundingClientRect();
+        walk.stick = { id: ev.pointerId, ox: ev.clientX,
+          oy: ev.clientY, dx: 0, dy: 0 };
+        if (stick) {
+          stick.style.display = "block";
+          stick.style.left = (ev.clientX - rect.left - 56) + "px";
+          stick.style.top = (ev.clientY - rect.top - 56) + "px";
+        }
+      } else if (!walk.look) {
+        walk.look = { id: ev.pointerId, x: ev.clientX,
+          y: ev.clientY };
+      }
+    });
+    wrap.addEventListener("pointermove", function (ev) {
+      if (walk.stick && ev.pointerId === walk.stick.id) {
+        walk.stick.dx = Math.max(-1, Math.min(1,
+          (ev.clientX - walk.stick.ox) / 48));
+        walk.stick.dy = Math.max(-1, Math.min(1,
+          (ev.clientY - walk.stick.oy) / 48));
+        var nub = $("ka-walk-nub");
+        if (nub) {
+          nub.style.transform = "translate("
+            + (walk.stick.dx * 30) + "px,"
+            + (walk.stick.dy * 30) + "px)";
+        }
+      } else if (walk.look && ev.pointerId === walk.look.id) {
+        walk.yaw -= (ev.clientX - walk.look.x) * 0.0052;
+        walk.pitch = Math.max(-0.55, Math.min(0.5,
+          walk.pitch - (ev.clientY - walk.look.y) * 0.0052));
+        walk.look.x = ev.clientX; walk.look.y = ev.clientY;
+      }
+    });
+    function walkPointerEnd(ev) {
+      if (walk.stick && ev.pointerId === walk.stick.id) {
+        walk.stick = null;
+        var stick = $("ka-walk-stick");
+        if (stick) stick.style.display = "none";
+        var nub = $("ka-walk-nub");
+        if (nub) nub.style.transform = "";
+      }
+      if (walk.look && ev.pointerId === walk.look.id) {
+        walk.look = null;
+      }
+    }
+    wrap.addEventListener("pointerup", walkPointerEnd);
+    wrap.addEventListener("pointercancel", walkPointerEnd);
+    document.addEventListener("keydown", function (ev) {
+      if (!walk.open) return;
+      var t = ev.target;
+      if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA"
+          || t.tagName === "SELECT")) return;
+      if (ev.code === "Escape") {
+        if (!document.fullscreenElement
+            && !document.getElementById("kw-approve-modal")
+            && !document.getElementById("kw-modal")) {
+          walkClose();
+        }
+        return;
+      }
+      walk.keys[ev.code] = true;
+      if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight",
+          "Space"].indexOf(ev.code) >= 0) ev.preventDefault();
+    });
+    document.addEventListener("keyup", function (ev) {
+      walk.keys[ev.code] = false;
+    });
   }
 
   /* ---- plot panel: Visiting setting + invites ---- */
@@ -10320,6 +11167,7 @@
     load.type = "button"; load.className = "btn";
     load.textContent = "Load in generator";
     load.addEventListener("click", function () {
+      noteCharReturn();
       showKaView("citizens");
       charLoadSpec(spec);
       var sec = $("ka-char-sec");
@@ -10330,7 +11178,9 @@
     viewBtn.type = "button"; viewBtn.className = "btn";
     viewBtn.textContent = "View claim";
     viewBtn.addEventListener("click", function () {
-      if (typeof window.openInscDetail === "function") {
+      if (typeof window.__katOpenInsc === "function") {
+        window.__katOpenInsc(insc);
+      } else if (typeof window.openInscDetail === "function") {
         window.openInscDetail(insc.id);
       } else {
         out("Character claim inscription " + insc.id + ".");
@@ -10816,11 +11666,13 @@
     var guideBtn = $("ka-guide-open");
     if (guideBtn) guideBtn.addEventListener("click", openGuide);
     var navMap = $("ka-nav-map");
-    if (navMap) navMap.addEventListener("click", function () { showKaView("map"); });
+    if (navMap) navMap.addEventListener("click", function () { clearCharReturn(); showKaView("map"); });
     var navCit = $("ka-nav-citizens");
-    if (navCit) navCit.addEventListener("click", function () { showKaView("citizens"); });
+    if (navCit) navCit.addEventListener("click", function () { clearCharReturn(); showKaView("citizens"); });
     var navBr = $("ka-nav-browse");
-    if (navBr) navBr.addEventListener("click", function () { showKaView("browse"); });
+    if (navBr) navBr.addEventListener("click", function () { clearCharReturn(); showKaView("browse"); });
+    var charBack = $("ka-char-back");
+    if (charBack) charBack.addEventListener("click", charGoBack);
     var citMine = $("ka-cit-tab-mine");
     if (citMine) citMine.addEventListener("click", function () {
       citMode = "mine"; renderCitizens();
@@ -10857,6 +11709,9 @@
     scanIndex: scanIndex, plotView: plotView, selectPlot: selectPlot,
     drawThumb: drawThumb, deepLink: deepLink,
     claimSelected: claimSelected, openViewer: openViewer,
+    closeViewer: closeViewer, closeEngViewer: closeEngViewer,
+    charGoBack: charGoBack,
+    charReturnPending: function () { return !!charReturn; },
     guide: { open: openGuide, close: closeGuide,
       choose: guideChoose, startClaim: guideStartClaim,
       finishRecovery: guideFinishRecovery,
@@ -10905,6 +11760,19 @@
           chunkKey: city.chunkKey };
       },
       avatarInfo: function () { return city.avatar || null; } },
+    walk: { open: walkOpen, close: walkClose,
+      toggleCam: walkToggleCam, toggleFs: walkToggleFs,
+      look: function (y, p) {
+        walk.yaw = y;
+        if (p !== undefined) walk.pitch = p;
+      },
+      state: function () {
+        return { open: walk.open, mode: walk.mode, fs: walk.fs,
+          x: walk.x, z: walk.z, yaw: walk.yaw,
+          avatarBlocks: WALK_AVATAR_BLOCKS,
+          scene: walk.opCount + walk.trCount,
+          hasGl: !!walk.gl };
+      } },
     presence: { join: presJoin, ghostJoin: presGhostJoin,
       leave: presLeave,
       intake: presIntakeInvite,
