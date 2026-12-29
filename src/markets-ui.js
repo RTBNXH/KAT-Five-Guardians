@@ -858,6 +858,7 @@ function cardSay(id,node){return function(m){mkSay[id]=m;
 if(node)node.textContent=m;out(m);};}
 function buyListing(l,say,btn){
 say=say||out;
+try{if(!window.KatGatewayFailover)throw new Error("Buy/broadcast blocked: gateway cross-check layer not loaded.");KatGatewayFailover.assertCanBuyBroadcast(window.__katGatewayFailover);}catch(e){say(e.message+" Nothing signed.");return;}
 var p=marketSigner();if(!p){say(NO_WALLET);return;}
 if(!Number.isSafeInteger(l.priceSat)){say("Buy refused: listing price UNKNOWN. Nothing signed.");return;}
 var b=breakdown(l.priceSat);

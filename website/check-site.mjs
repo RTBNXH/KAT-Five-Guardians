@@ -399,18 +399,16 @@ const checks=[
    &&/#inventory\{[^}]*position:fixed[^}]*inset:0[^}]*z-index:8700/.test(idx)
    &&/#inventory\[hidden\]\{display:none\}/.test(idx)
    &&idx.includes('__katInventory')&&idx.includes('READ_ONLY_NO_SIGNING')],
- ['gateway trust single-oracle label + cross-check status',(idx.match(/id="gw-trust"/g)||[]).length===1
+ ['gateway trust multi-gateway cross-check label + status',(idx.match(/id="gw-trust"/g)||[]).length===1
    &&idx.indexOf('</header>')<idx.indexOf('id="gw-trust"')
    &&idx.indexOf('id="gw-trust"')<idx.indexOf('<nav class="tabs"')
-   &&idx.includes('SINGLE GATEWAY')&&idx.includes('TRUSTED ORACLE')
-   &&idx.includes('NOT CROSS-CHECKED')&&idx.includes('no second independent source')
+   &&idx.includes('MULTI-GATEWAY CROSS-CHECK')&&idx.includes('DEGRADED PARITY')
+   &&idx.includes('gateway-failover.js')&&idx.includes('assertCanBuyBroadcast')
    &&idx.includes('id="gw-trust-cross"')&&idx.includes('__katGatewayTrust')
-   &&idx.includes('id="gw-trust-btn"')&&idx.includes('ⓘ Data Trust · Single Gateway')
+   &&idx.includes('id="gw-trust-btn"')&&idx.includes('ⓘ Data Trust · Multi-Gateway Cross-Check')
    &&idx.includes('id="gw-trust-modal"')&&idx.includes('id="gw-trust-close"')
    &&idx.includes('id="gw-trust-status"')&&idx.includes('__katTrustBubble')
-   &&idx.includes('independentCrossCheck:false')
-   &&idx.includes('Internal consistency (same')
-   &&idx.includes('single-gateway data, not cross-checked')
+   &&idx.includes('independentCrossCheck:!!(fo&&fo.crossChecked)')
    &&!idx.includes('cross-checked and verified')],
  ['browser wallet interaction onboarding sheets send stages',idx.includes('Welcome to KATORDINALS')&&idx.includes('Get Started')&&idx.includes('Create new HD Wallet')&&idx.includes('data-kwo-panel="1"')&&idx.includes('Press and hold to reveal')&&idx.includes('Tap the words in the exact order')&&idx.includes('kw-verify-tray')&&idx.includes('Recommended')&&idx.includes('Not supported in browser wallet yet')&&idx.includes('data-kw-sheet="network"')&&idx.includes('data-kw-sheet="account"')&&idx.includes('data-kw-sheet="address"')&&idx.includes('KAT Mainnet')&&idx.includes('NOT LIVE — Phase 2 gate')&&idx.includes('Bitcoin Testnet')&&idx.includes('NOT CONFIGURED')&&idx.includes('kwd-sheet')&&idx.includes('Address copied')&&idx.includes('data-send-stage="success"')&&idx.includes('kw-send-success')&&idx.includes('prefers-reduced-motion')&&!idx.includes('Copy to clipboard')],
  ['browser wallet HD gold-card redesign + protected info + asset tabs',idx.includes('HD Wallet #1')&&idx.includes('KAT Testnet ▾')&&idx.includes('Account 1')&&idx.includes('TOTAL BALANCE · TESTNET · NO VALUE')&&idx.includes('id="kw-avail"')&&idx.includes('id="kw-unavail"')&&idx.includes('id="kw-protected-open"')&&idx.includes('never silently spend or sweep')&&idx.includes('data-kw-drawer-tab="inscriptions">KATORDINALS')&&idx.includes('data-kw-filter="assets"')&&idx.includes('id="kw-utxo-badge"')&&idx.includes('kw-view-settings')&&idx.includes('kw-nav-explore')&&idx.includes('showView')&&!idx.includes('Wallet Portfolio</h3>')],
