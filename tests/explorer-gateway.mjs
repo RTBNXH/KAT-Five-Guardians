@@ -20,8 +20,9 @@ const code = idx.slice(b + begin.length, e).replace(/^\s*<script>/, '').replace(
 assert.ok(!code.includes('innerHTML'), 'gateway block never uses innerHTML');
 const shippedGw = idx.match(/var KAT_GATEWAY="(https:\/\/[a-z0-9.-]+)";/);
 assert.ok(shippedGw, 'shipped file sets KAT_GATEWAY to an exact https origin (live testnet tunnel, 2026-12-16)');
-assert.ok(idx.includes("connect-src 'self' " + shippedGw[1] + ';'),
-  'CSP connect-src matches shipped KAT_GATEWAY origin exactly');
+assert.ok(idx.includes("connect-src 'self' " + shippedGw[1] +
+  ' https://gateway2.8ie8ieengine.xyz https://gateway3.8ie8ieengine.xyz;'),
+  'CSP connect-src matches shipped KAT_GATEWAY + exact witness origins');
 
 let passed = 0;
 const ok = (name) => { passed++; console.log('ok ' + name); };

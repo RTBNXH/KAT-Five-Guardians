@@ -37,7 +37,7 @@ Harness: `tools/adversarial-simulation.mjs` (`node tools/adversarial-simulation.
   - peakDepth: 1621
   - finalDepth: 11
   - battleEnteredAtStep: 11
-  - peakFusionState: DEFENSIVE
+  - peakFusionState: UNKNOWN
 - **Timeline:**
   - [attack @0] micro-UTXO flood begins (500/step at 1 sat/B)
   - [local @1] fee floor rose to 5 sat/B at depth>=250; below-floor micro-UTXOs deferred to quarantine display
@@ -132,7 +132,7 @@ Harness: `tools/adversarial-simulation.mjs` (`node tools/adversarial-simulation.
 - **Local defense:** zero-trust verification against trusted anchors; unverified/conflicting proofs never acknowledged; execution payloads stripped to telemetry allowlist
 - **Local defense holds:** true
 - **Escalation trigger:** execution/write attempt in bridge message, on top of a fabrication streak
-- **Escalation:** automated bridge-pipeline halt (latched, operator reset) + Katordi fusion DEFENSIVE visual — explicitly never guardian-signature override of ledger state
+- **Escalation:** automated bridge-pipeline halt (latched, operator reset) + Katordi fusion DEFENSIVE visual — explicitly never guardian-signature override of ledger state; UNKNOWN headline, preview not earned
 - **Escalation fired:** true (after local defense: true)
 - **Cascade contained:** true
 - **Metrics:**
@@ -142,14 +142,14 @@ Harness: `tools/adversarial-simulation.mjs` (`node tools/adversarial-simulation.
   - fabricatedAcknowledged: 0
   - strippedFieldCount: 5
   - haltLatched: true
-  - fusionState: DEFENSIVE
+  - fusionState: UNKNOWN
   - fusionHealthyClaimed: false
   - stateAfterOperatorReset: PARITY
 - **Timeline:**
   - [attack @0] fabricated external state proofs + malformed bridge payout
   - [local @1] fabricated proof isolated: UNVERIFIED (CONFLICTING); telemetry not acknowledged
   - [escalation @2] execution payload in bridge message -> pipeline HALTED, alert latched; chain consensus/finality untouched
-  - [escalation @3] systemic threat -> Katordi fusion visual: DEFENSIVE display (no signatures, no ledger override)
+  - [escalation @3] systemic threat -> Katordi fusion visual: UNKNOWN display (no signatures, no ledger override)
   - [recovery @4] operator reset; valid proof acknowledged again: PARITY
 - **Honest limits:** proof verification is the real pipeline code against a fixture anchor registry; no live bridge or external chain exists
 

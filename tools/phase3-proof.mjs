@@ -32,5 +32,6 @@ const agg=aggregateForKing(reports,engine.all());
 console.log('KING VIEW',JSON.stringify({alerts:agg.alerts.length,pending:agg.pendingDecisions.length,fusion:agg.fusionReadiness}));
 const fusion=new FusionEngine(ownershipPolicies.representedByAnyone);
 console.log('KATORDI (no ownership records)',JSON.stringify(fusion.evaluate(engine.all(),{})));
-fusion.advance(99);
-console.log('KATORDI visual-full but ownership missing',JSON.stringify(fusion.evaluate(engine.all(),{}).state));
+console.log('KATORDI earned advance rejected without verified ownership',JSON.stringify(fusion.advance(99)));
+console.log('KATORDI visual preview only',JSON.stringify(fusion.setPreview(1)));
+console.log('KATORDI state after preview (still not earned)',JSON.stringify(fusion.evaluate(engine.all(),{})));

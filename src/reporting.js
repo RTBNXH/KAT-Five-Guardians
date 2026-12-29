@@ -48,5 +48,7 @@ export function aggregateForKing(reports,states=[]){
   const health={};for(const s of states)health[s.guardianId]=s.healthStatus;
   return{coordinatedBy:'sovereign',reportsTo:'king',princess:{status:'RESERVED',active:false},
     guardianHealth:health,reportsByGuardian:byGuardian,alerts,pendingDecisions,
-    fusionReadiness:states.length===5&&states.every(s=>s.healthStatus==='HEALTHY')?'HEALTH_READY_OWNERSHIP_UNVERIFIED':'NOT_READY',
+    fusionReadiness:states.length===5&&states.every(s=>s.verified===true&&!s.simulated)&&
+      new Set(states.map(s=>s.probeId)).size===5
+      ?'VERIFIED_READY_OWNERSHIP_UNVERIFIED':'NOT_READY',
     generatedAt:Date.now(),executedActions:0};}

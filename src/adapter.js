@@ -3,9 +3,10 @@
 // No keys, no signing, no broadcast, no admin RPC. Responses are untrusted: validated.
 // A supplied bridge URL is user-controlled input, NOT a production trust boundary:
 // production requires trusted config (HTTPS + host/chain allowlists). Local dev is labeled.
-export const CHAIN_ADAPTER_METHODS=['getNetworkInfo','getChainTip','getBlock','getTransaction',
+export const CHAIN_ADAPTER_METHODS=['getNetworkInfo','getChainTip','getPulseStatus','getBlock','getTransaction',
  'getMempoolInfo','getMempoolTransactions','getInscription','getInscriptionHistory','getRune',
- 'getRuneEtching','getOwnership','getIndexerStatus','getNodeStatus'];
+ 'getRuneEtching','getOwnership','getIndexerStatus','getNexusStatus','getForgeReadiness',
+ 'getSovereignStatus','getExplorerStatus','getNodeStatus'];
 const unavailable=(what,extra={})=>({ok:false,reachable:false,observation:what+' unavailable',
   source:null,verificationStatus:'UNAVAILABLE',environment:'UNVERIFIED',networkId:null,
   errors:[what+' not connected'],...extra});
@@ -157,7 +158,12 @@ export class ExplorerBridgeAdapter{
     return{ok:true,verificationStatus:'NETWORK_VERIFIED',genesisHash:hash,environment:this.environment};}
   getNetworkInfo(){return this.get('/api/chains');}
   getNodeStatus(){return this.get('/api/status?chain='+encodeURIComponent(this.chain));}
+  // Phase B independent Guardian probes. This bridge only verifies the
+  // chain-tip and mempool shapes; Forge/Nexus/Sovereign readiness is not
+  // fabricated from network-info/status, so those probes stay UNKNOWN
+  // until a source reports their complete required fields.
   getChainTip(){return this.get('/api/status?chain='+encodeURIComponent(this.chain));}
+  getPulseStatus(){return this.getChainTip();}
   getBlock(id){return this.get('/api/block/'+encodeURIComponent(id)+'?chain='+encodeURIComponent(this.chain));}
   getTransaction(txid){return this.get('/api/tx/'+encodeURIComponent(txid)+'?chain='+encodeURIComponent(this.chain));}
   getMempoolInfo(){return this.get('/api/mempool?chain='+encodeURIComponent(this.chain));}
@@ -185,5 +191,9 @@ export class ExplorerBridgeAdapter{
   getOwnership(){return Promise.resolve({ok:false,reachable:false,status:'UNAVAILABLE',
     verificationStatus:'UNAVAILABLE',environment:'UNVERIFIED',networkId:null,
     observation:'ownership lookup not verified; inscription existence is not ownership',source:null,errors:['no verified ownership source']});}
-  getIndexerStatus(){return this.get('/api/chains');}
+  getIndexerStatus(){return Promise.resolve(unavailable('indexer completeness/gateway-agreement probe not verified on this bridge'));}
+  getNexusStatus(){return this.getIndexerStatus();}
+  getForgeReadiness(){return Promise.resolve(unavailable('forge creation/etch/inscribe/fee/listing/UTXO probe not verified on this bridge'));}
+  getSovereignStatus(){return Promise.resolve(unavailable('sovereign presentation/explorer-route probe not verified on this bridge'));}
+  getExplorerStatus(){return this.getSovereignStatus();}
 }
