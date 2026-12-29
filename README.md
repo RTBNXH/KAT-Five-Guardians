@@ -1,5 +1,8 @@
 # KAT Five Guardians
 
+> **Status — 2026-12-29:** KAT testnet is live; check current height/peers at https://gateway.8ie8ieengine.xyz/api/status and explore at https://8ie8ieengine.xyz. Testnet KAT has no value. KAT mainnet is NOT live and remains NO-GO until independent review. CPU-only RandomX; AuxPoW inert; 12.375 KAT/block; 150-second target. Build functional technology that lasts.
+
+
 ## Latest — newest first
 
 - **2026-12-25 — .kat domain websites LIVE end-to-end (testnet):** gateway domain-site parser deployed on the anchor (`src/kat-domains.js` sha256 `d752f0bf…615f`, resolve passes `withSiteData:true`); domain views carry `siteHistory`, owner-authorized single-file websites ≤65,000 bytes, latest version + full history. First live site: **killah.kat v1** confirmed height **2398**, inscription **#497** (`08cc127a…4467i0`, 38,908 B HTML) — open at https://8ie8ieengine.xyz/#domain/killah.kat/open . Publish flow is one guided flow with 2 wallet prompts (Prompt 1 Commit pays 8 KAT domain-site fee + 0.05 KAT/KB size + network and reserves the inscription; Prompt 2 Reveal is tiny network fee only and publishes the actual bytes — not a duplicate charge), funded-commit **RETRY REVEAL ONLY** recovery (fresh Publish blocked while a funded commit exists), named broadcast errors. Root cause of the first reveal failures: anchor Caddy `request_body max_size 64KB` rejected the ~81 KB reveal broadcast body (HTTP 413, no CORS) — raised to **512KB**, see PHASE3-GATEWAY-RUNBOOK.md. Portal commit `f3dd23f3`, apex md5 `7983c03c…`. Testnet only, coins have no value; mainnet NO-GO, outside audit pending.
