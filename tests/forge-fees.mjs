@@ -91,19 +91,19 @@ assert.ok(forgeEstimateEtch('ABCDEFGHIJKLMNOP', 5).totalSat >
 assert.match(forgeFeeLines(etch).join('\n'), /ESTIMATE \(1 input\)/);
 assert.match(forgeFeeLines(etch).join('\n'), /no USD price/);
 
-// Display lines: KAT + sat, file size, vB breakdown, no flat tax.
+// Display lines: KAT + Katoshi, file size, vB breakdown, no flat tax.
 const lines = forgeFeeLines(as1).join('\n');
 assert.match(lines, /62,248 bytes/);
 assert.match(lines, /commit 197 vB \+ reveal 15,812 vB/);
-assert.match(lines, /311,256,339 sat \(3\.11256339 KAT testnet, no USD price\)/);
-assert.match(lines, /service fee 0\.05 KAT\/KB: 311,240,000 sat \(3\.11240000 KAT\)/);
+assert.match(lines, /311,256,339 Katoshi \(3\.11256339 KAT testnet, no USD price\)/);
+assert.match(lines, /service fee 0\.05 KAT\/KB: 311,240,000 Katoshi \(3\.11240000 KAT\)/);
 assert.match(lines, /etch 0\.001 KAT flat/);
 assert.ok(!/\$|USD price of|mainnet price/i.test(
   lines.replace('no USD price', '')), 'no USD/mainnet price claim');
 assert.deepEqual(forgeTierLines(62248), [
-  'Economy 1 sat/vB (live, ~3 blocks): 311,256,339 sat (3.11256339 KAT)',
-  'Normal 2 sat/vB (live, ~2 blocks): 311,272,348 sat (3.11272348 KAT)',
-  'Fast 5 sat/vB (live, ~1 block): 311,320,375 sat (3.11320375 KAT)']);
+  'Economy 1 Katoshi/vB (live, ~3 blocks): 311,256,339 Katoshi (3.11256339 KAT)',
+  'Normal 2 Katoshi/vB (live, ~2 blocks): 311,272,348 Katoshi (3.11272348 KAT)',
+  'Fast 5 Katoshi/vB (live, ~1 block): 311,320,375 Katoshi (3.11320375 KAT)']);
 console.log('PASS forge-fees module math 0/1KB/62248B x tiers + etch');
 
 // Portal parity + tier flows into the real packet.
@@ -114,7 +114,7 @@ for (const ui of ['id="fg-fee-ui"', 'name="fg-fee-tier"',
   'no USD price', 'Bigger file pays more']) {
   assert.ok(idx.includes(ui), 'portal fee UI: ' + ui);
 }
-assert.ok(!idx.includes('Math.max(500'), 'flat 500 sat floor removed');
+assert.ok(!idx.includes('Math.max(500'), 'flat 500 Katoshi floor removed');
 const begin = idx.indexOf('BEGIN GENERATED FORGE SIGNING JS');
 const script = idx.slice(idx.indexOf('<script>', begin) + 8,
   idx.indexOf('</script>', begin));
@@ -198,8 +198,8 @@ function harness() {
   await forge.prepare({ kind: 'inscribe-file', contentType: 'text/html',
     title: 'Audio Studio One',
     payloadBytes: new Uint8Array(62248).fill(65) });
-  assert.match(out.textContent, /311,256,339 sat \(3\.11256339 KAT/);
-  assert.match(out.textContent, /Fast 5 sat\/vB \(live, ~1 block\): 311,320,375 sat/);
+  assert.match(out.textContent, /311,256,339 Katoshi \(3\.11256339 KAT/);
+  assert.match(out.textContent, /Fast 5 Katoshi\/vB \(live, ~1 block\): 311,320,375 Katoshi/);
   assert.match(est.textContent, /commit 197 vB \+ reveal 15,812 vB/,
     'fee UI estimate panel updated');
   // Fast tier flows into packet: commit fee ceil(197*5)=985; reserve uses the
@@ -239,7 +239,7 @@ function harness() {
     params: { name: 'KILLAH•AUDIO•TOOLS', premine: '1000' } });
   assert.match(out.textContent, /ESTIMATE \(1 input\)/);
   assert.match(out.textContent, /runestone OP_RETURN script ~30 B = 39 vB/);
-  assert.match(out.textContent, /100,523 sat \(0\.00100523 KAT/);
+  assert.match(out.textContent, /100,523 Katoshi \(0\.00100523 KAT/);
   assert.match(out.textContent, /Runestone: 6a5d/);
   assert.match(out.textContent, /name is only yours once the etch confirms/);
   assert.ok(!out.textContent.includes('NOT_IMPLEMENTED'));

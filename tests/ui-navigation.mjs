@@ -982,7 +982,7 @@ export async function runUiNavigationChecks(html) {
     $('kw-send-max').click(); await tick2();
     ok($('kw-send-amount').value === '1.49999663'
       && $('kw-send-amount-msg').textContent.includes('MAX')
-      && $('kw-send-amount-msg').textContent.includes('337 sat'),
+      && $('kw-send-amount-msg').textContent.includes('337 Katoshi'),
       'MAX = listed spendable minus Avg fee, no change: ' + $('kw-send-amount').value);
     documentStub.querySelector('[data-kw-fee="fast"]').click(); await tick2();
     ok($('kw-send-amount').value === '1.49999157'
@@ -1010,7 +1010,7 @@ export async function runUiNavigationChecks(html) {
     $('kw-send-prepare').click(); await tick2();
     ok($('kw-send-review-box').hidden === false
       && $('kw-send-review').textContent.includes('killah.kat → ' + dest)
-      && $('kw-send-review').textContent.includes('Service fee: 0 sat')
+      && $('kw-send-review').textContent.includes('Service fee: 0 Katoshi')
       && $('kw-send-review').textContent.includes('Total debit:')
       && $('kw-send-review').textContent.includes('Remaining available after send:')
       && $('kw-send-review').textContent.includes('protected excluded 1'),

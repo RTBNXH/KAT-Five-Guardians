@@ -703,8 +703,8 @@ export async function signWebForge(packet, signer) {
 /* RUNE SEND signing for the built-in web wallet (testnet only),
    packet v5: user approves in the portal (Review + confirm) before
    this is called. Outputs are fixed: [0] OP_RETURN runestone
-   (pointer=2, body, edict amount -> output 1), [1] 330 sat to the
-   destination carrying the sent runes, [2] 330 sat back to the
+   (pointer=2, body, edict amount -> output 1), [1] 330 Katoshi to the
+   destination carrying the sent runes, [2] 330 Katoshi back to the
    sender carrying ALL leftover runes via the pointer (remainder of
    this rune + any other runes on the inputs — never burned), then
    optional KAT change to the sender. The signer re-derives the

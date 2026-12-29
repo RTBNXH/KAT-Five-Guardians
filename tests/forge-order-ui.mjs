@@ -7,7 +7,7 @@ import vm from 'node:vm';
 import { readFileSync } from 'node:fs';
 import { forgeOrderMath } from '../src/forge-order-ui.js';
 
-/* Fee math: inscribe 0.05 KAT/KB = 5000 sat/B, etch 0.001 flat. */
+/* Fee math: inscribe 0.05 KAT/KB = 5000 Katoshi/B, etch 0.001 flat. */
 const insc = forgeOrderMath.breakdown('inscribe-file', 1000, 2, 0);
 assert.equal(insc.serviceSat, 5000000);
 assert.equal(insc.vsize, 197 + 250 + 250);
@@ -137,8 +137,8 @@ assert.ok(modal && modal.hidden === false, 'order modal opens');
 assert.match(modal.textContent, /Inscribing Order/);
 assert.match(modal.textContent, /Payment Result/);
 assert.match(modal.textContent, /Start Inscribing/);
-assert.match(modal.textContent, /5,000,000 sats/);
-assert.match(modal.textContent, /Sats In Item/);
+assert.match(modal.textContent, /5,000,000 Katoshi/);
+assert.match(modal.textContent, /Katoshi In Item/);
 assert.match(modal.textContent, /Local Orders|Order ID:/);
 let orders = sandbox.__katForgeOrder.orders();
 assert.equal(orders.length, 1);

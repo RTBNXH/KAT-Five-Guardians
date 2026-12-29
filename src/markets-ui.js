@@ -104,7 +104,7 @@ var insc=null;(view.inscriptions||[]).forEach(function(x){if(x.id===id)insc=x;})
 if(!insc||!insc.location)throw new Error("Inscription "+id+" is not in your connected wallet per the gateway indexer (owner/location UNKNOWN or not yours). Nothing signed.");
 var u=utxoAt(insc.location.txid,insc.location.vout);
 if(!u)throw new Error("Inscription UTXO "+insc.location.txid+":"+insc.location.vout+" not in the gateway UTXO list for your address (truncated or spent). Nothing signed.");
-if(u.valueSat<DUST)throw new Error("Inscription postage "+u.valueSat+" sat is below the 330 sat wallet minimum. Nothing signed.");
+if(u.valueSat<DUST)throw new Error("Inscription postage "+u.valueSat+" Katoshi is below the 330 Katoshi wallet minimum. Nothing signed.");
 return{kind:"inscription",id:id,txid:u.txid,vout:u.vout,amountSat:u.valueSat};}
 if(!/^\d{1,10}:\d{1,6}$/.test(id))throw new Error("Bad rune id — expected <block>:<tx>. Nothing signed.");
 var hits=[];
@@ -113,7 +113,7 @@ if(bals.length===1&&bals[0].id===id)hits.push({o:o,amount:String(bals[0].amount)
 if(hits.length!==1)throw new Error("Rune "+id+": gateway shows "+hits.length+" whole-outpoint balance(s) for your address; listing needs exactly one outpoint carrying only this rune. Nothing signed.");
 var ru=utxoAt(hits[0].o.txid,hits[0].o.vout);
 if(!ru)throw new Error("Rune UTXO "+hits[0].o.txid+":"+hits[0].o.vout+" not in the gateway UTXO list for your address. Nothing signed.");
-if(ru.valueSat<DUST)throw new Error("Rune postage "+ru.valueSat+" sat is below the 330 sat wallet minimum. Nothing signed.");
+if(ru.valueSat<DUST)throw new Error("Rune postage "+ru.valueSat+" Katoshi is below the 330 Katoshi wallet minimum. Nothing signed.");
 return{kind:"rune",id:id,runeId:id,runeAmount:hits[0].amount,txid:ru.txid,vout:ru.vout,amountSat:ru.valueSat};}
 function cleanInput(i){Object.keys(i).forEach(function(k){
 if(i[k]===undefined)delete i[k];});return i;}
@@ -441,8 +441,8 @@ outputs.forEach(function(o){var sl=o.role==="opreturn"?o.dataHex.length/2:34;
 nonWit+=8+vl(sl)+sl;});
 var wit=2;inputs.forEach(function(i){wit+=1+1+64+(i.sighashType?1:0);});
 return Math.ceil((nonWit*4+wit)/4);}
-/* Buyer coin selection: smallest spendable UTXO >=330 sat as
- * the dummy (its sats return inside the asset output), then
+/* Buyer coin selection: smallest spendable UTXO >=330 Katoshi as
+ * the dummy (its Katoshi return inside the asset output), then
  * payment inputs (confirmed/lowest-depth first, then largest)
  * until price+fee+network fee is covered with >=330 change,
  * or exactly covered with no change. Protected (inscription/
@@ -462,7 +462,7 @@ var pool=(utxos||[]).filter(spendable)
 .sort(function(a,b){return utxoDepth(a)-utxoDepth(b)||a.valueSat-b.valueSat;});
 var dummy=null,payPool=[];
 pool.forEach(function(u){if(!dummy&&u.valueSat>=DUST)dummy=u;else payPool.push(u);});
-if(!dummy)throw new Error("No spendable dummy UTXO >=330 sat in your wallet (protected/immature excluded). Nothing signed.");
+if(!dummy)throw new Error("No spendable dummy UTXO >=330 Katoshi in your wallet (protected/immature excluded). Nothing signed.");
 payPool.sort(function(a,b){return utxoDepth(a)-utxoDepth(b)||b.valueSat-a.valueSat;});
 var tail=asset.kind==="rune"
 ?[{role:"opreturn",amountSat:0,dataHex:runestoneHex(asset.runeId,asset.runeAmount)}]:[];
@@ -490,8 +490,8 @@ outputs:baseOutputs.concat([{role:"change",address:buyer,amountSat:change}])};
 else{var feeNc=Math.ceil(marketVsize(inputs,baseOutputs)*feeRate-1e-9);
 if(inSum-outSum-feeNc===0)chosen={inputs:inputs,feeSat:feeNc,outputs:baseOutputs};}}
 if(!chosen)throw new Error("Insufficient spendable testnet KAT: need price "+kat(l.priceSat)
-+" + 1.5% fee "+kat(f)+" + network fee at "+feeRate+" sat/vB (dummy "+dummy.valueSat
-+" sat returns in the asset output; protected UTXOs excluded). Nothing signed.");
++" + 1.5% fee "+kat(f)+" + network fee at "+feeRate+" Katoshi/vB (dummy "+dummy.valueSat
++" Katoshi returns in the asset output; protected UTXOs excluded). Nothing signed.");
 return{action:"buy",asset:asset,seller:l.sellerAddress,buyer:buyer,
 priceSat:l.priceSat,marketFeeSat:f,
 listingExpiresAt:l.expiresAt*1000,listingId:l.id,
@@ -873,7 +873,7 @@ var st=rs[1]||{};
 var rate=(typeof st.feeRateSatPerVb==="number"&&st.feeRateSatPerVb>0)?st.feeRateSatPerVb:1;
 var params=buildBuyParams(revealed,addr,rs[0].utxos,rate);
 say("Approve in your wallet: price "+kat(b.priceSat)+" + fee "+kat(b.feeSat)
-+" + network fee "+params.psbt.feeSat+" sat at "+rate+" sat/vB. Nothing broadcast until you approve.");
++" + network fee "+params.psbt.feeSat+" Katoshi at "+rate+" Katoshi/vB. Nothing broadcast until you approve.");
 return p.signMarketPsbt(params);});});})
 .then(function(signed){if(!signed||!signed.txHex)throw new Error("Wallet returned no signed txHex; nothing broadcast.");
 say("Wallet approved — broadcasting the sale on KAT testnet…");

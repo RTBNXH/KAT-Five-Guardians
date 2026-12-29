@@ -642,7 +642,7 @@ t('inscription/rune detail + preview/content routes (DOM stub)',()=>{
     'lion honest not-inscribed');
   assert.ok(text().includes('Creator')&&text().includes('right_arm')&&
     text().includes('Structure Build'),'lion metadata role/part/ability');
-  for(const f of['parents','metadata','address','value','sat','sat name',
+  for(const f of['parents','metadata','address','value','Katoshi','Katoshi name',
     'Preview','content','content length','content type','timestamp',
     'height','fee','reveal transaction','location','output','offset'])
     assert.ok(text().includes(f),'detail field '+f);

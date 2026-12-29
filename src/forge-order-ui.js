@@ -4,8 +4,8 @@
    window.__katForge.signAndBroadcast(), so the in-page Step 1
    Approve -> Step 2 Sign web-wallet flow and the extension popup
    stay exactly as confirmed working. Fees are the locked model
-   (inscribe 0.05 KAT/KB = 5000 sat/byte, etch 0.001 KAT flat,
-   mint network-only, 330 sat postage pinned by the wallet packet).
+   (inscribe 0.05 KAT/KB = 5000 Katoshi/byte, etch 0.001 KAT flat,
+   mint network-only, 330 Katoshi postage pinned by the wallet packet).
    Destination is wallet-bound in the packet, so a receiving
    address that is not the connected tkat1p blocks Pay honestly
    instead of pretending to redirect. Delegate/parent-child and
@@ -311,20 +311,20 @@ export var forgeOrderMath = {
     if (!bd) return bd;
     var rateLabel = bd.rate === null
       ? 'live rate UNKNOWN — Pay fails closed until the gateway estimate loads (or pick Custom)'
-      : bd.rate + ' sat/vB';
+      : bd.rate + ' Katoshi/vB';
     rowsEl.appendChild(row('Network Fee (' + rateLabel + ')',
       bd.networkSat === null ? 'UNKNOWN'
-        : fmt(bd.networkSat) + ' sats · ~' + fmt(bd.vsize) + ' vB'));
-    rowsEl.appendChild(row('Sats In Item (postage, wallet-pinned)',
-      '1 × 330 sats'));
+        : fmt(bd.networkSat) + ' Katoshi · ~' + fmt(bd.vsize) + ' vB'));
+    rowsEl.appendChild(row('Katoshi In Item (postage, wallet-pinned)',
+      '1 × 330 Katoshi'));
     rowsEl.appendChild(row(p.kind === 'rune-etch'
       ? 'Service Fee (etch 0.001 KAT flat)'
       : p.kind === 'rune-mint' ? 'Service Fee (mint: none)'
       : 'Service Fee (inscribe 0.05 KAT/KB)',
-      fmt(bd.serviceSat) + ' sats (' + kat(bd.serviceSat) + ')'));
+      fmt(bd.serviceSat) + ' Katoshi (' + kat(bd.serviceSat) + ')'));
     rowsEl.appendChild(row('Total',
       bd.totalSat === null ? 'UNKNOWN — no live fee rate'
-        : fmt(bd.totalSat) + ' sats · ' + kat(bd.totalSat) +
+        : fmt(bd.totalSat) + ' Katoshi · ' + kat(bd.totalSat) +
           ' testnet, no USD price', true));
     return bd;
   }
@@ -446,7 +446,7 @@ export var forgeOrderMath = {
       card.appendChild(el('div', 'fgx-note',
         (o.title || '') + ' · ' +
         new Date(o.time).toLocaleString() +
-        (o.totalSat ? ' · total ' + fmt(o.totalSat) + ' sats (' +
+        (o.totalSat ? ' · total ' + fmt(o.totalSat) + ' Katoshi (' +
           kat(o.totalSat) + ')' : '')));
       if (o.txid) {
         var line = el('div', 'fgx-note', 'Txid: ' + o.txid + ' ');
@@ -690,7 +690,7 @@ export var forgeOrderMath = {
         card.textContent = '';
         card.appendChild(el('b', null, x[1]));
         card.appendChild(el('span', null,
-          r === null ? 'UNKNOWN live rate' : r + ' sat/vB'));
+          r === null ? 'UNKNOWN live rate' : r + ' Katoshi/vB'));
         var sel = forge() && forge().feeSelection
           ? forge().feeSelection() : null;
         card.setAttribute('aria-pressed',
@@ -710,18 +710,18 @@ export var forgeOrderMath = {
     var bytes = file ? file.size : 0;
     var bd = forgeOrderMath.breakdown('inscribe-file', bytes,
       rateNow(), 0);
-    fileRows.appendChild(row('Sats In Item (postage, wallet-pinned)',
-      '330 sats'));
+    fileRows.appendChild(row('Katoshi In Item (postage, wallet-pinned)',
+      '330 Katoshi'));
     fileRows.appendChild(row('Network Fee',
       bd.networkSat === null
         ? 'UNKNOWN — live rate not loaded; FORGE fails closed'
-        : fmt(bd.networkSat) + ' sats · ~' + fmt(bd.vsize) +
-          ' vB · ' + bd.rate + ' sat/vB'));
+        : fmt(bd.networkSat) + ' Katoshi · ~' + fmt(bd.vsize) +
+          ' vB · ' + bd.rate + ' Katoshi/vB'));
     fileRows.appendChild(row('Service Fee (0.05 KAT/KB)',
-      fmt(bd.serviceSat) + ' sats (' + kat(bd.serviceSat) + ')'));
+      fmt(bd.serviceSat) + ' Katoshi (' + kat(bd.serviceSat) + ')'));
     fileRows.appendChild(row('Total',
       bd.totalSat === null ? 'UNKNOWN'
-        : fmt(bd.totalSat) + ' sats · ' + kat(bd.totalSat) +
+        : fmt(bd.totalSat) + ' Katoshi · ' + kat(bd.totalSat) +
           ' testnet', true));
   }
   if (fileForm) {
@@ -876,14 +876,14 @@ export var forgeOrderMath = {
     feeSlider.step = '0.1';
     feeSlider.value = '1';
     feeSlider.setAttribute('aria-label',
-      'Custom fee rate satoshis per virtual byte');
+      'Custom fee rate Katoshi per virtual byte');
     var sliderLabel = el('div', 'fgx-note',
-      'Custom bid: 1 sat/vB (slider sets Custom tier)');
+      'Custom bid: 1 Katoshi/vB (slider sets Custom tier)');
     on(feeSlider, 'input', function () {
       var f = forge();
       if (f && f.setFeeTier) f.setFeeTier('custom', feeSlider.value);
       sliderLabel.textContent =
-        'Custom bid: ' + feeSlider.value + ' sat/vB';
+        'Custom bid: ' + feeSlider.value + ' Katoshi/vB';
       refreshFeeCards();
       var p = pendingNow();
       if (p && !modal.hidden) renderRows(p);

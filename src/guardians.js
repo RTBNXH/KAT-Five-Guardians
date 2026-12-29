@@ -20,10 +20,10 @@ export function sentinelAnomaly(mempool,thresholds=DEFAULT_BATTLE_CONFIG){
   const feeWarn=thresholds.feeWarn??Infinity,feeCritical=thresholds.feeCritical??Infinity;
   if(size>=thresholds.depthCritical||(feeRate!==null&&feeRate>=feeCritical&&size>=thresholds.depthWarn))
     return{level:'CRITICAL',confidence:.7,depth:size,feeRate,
-      observation:'mempool depth '+size+(feeRate!==null?' fee '+feeRate.toFixed(2)+' sat/B':'')+' >= critical threshold'};
+      observation:'mempool depth '+size+(feeRate!==null?' fee '+feeRate.toFixed(2)+' Katoshi/B':'')+' >= critical threshold'};
   if(size>=thresholds.depthWarn||(feeRate!==null&&feeRate>=feeWarn&&size>=thresholds.depthWarn/2))
     return{level:'WARNING',confidence:.7,depth:size,feeRate,
-      observation:'mempool depth '+size+(feeRate!==null?' fee '+feeRate.toFixed(2)+' sat/B':'')+' >= warn threshold'};
+      observation:'mempool depth '+size+(feeRate!==null?' fee '+feeRate.toFixed(2)+' Katoshi/B':'')+' >= warn threshold'};
   return{level:'NOMINAL',confidence:.9,depth:size,feeRate,observation:'mempool depth '+size+' within thresholds'};}
 export async function refreshGuardians(engine,adapter){
   const[status,mempool,chains]=await Promise.allSettled([
