@@ -5397,7 +5397,7 @@
     }
     if (!window.confirm("Save this studio SVG on KAT TESTNET?\n"
       + rec.filename + " (" + rec.svg.length + " chars)\n"
-      + "SVG export fee: 8 KAT flat (800,000,000 sat) to the FORGE fee "
+      + "SVG export fee: 8 KAT flat (800,000,000 Katoshi) to the FORGE fee "
       + "recipient\nPlus the receipt inscription's size fee + network "
       + "fee. The file downloads the moment the payment confirms; a paid "
       + "export interrupted by leaving still delivers on return — never "
