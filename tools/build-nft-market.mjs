@@ -7,7 +7,7 @@
  *                               exports stripped, wrapped in an IIFE
  *                               exposing window.__katCharModel)
  *   src/nft-market-bridge.js    window.__katKatlas art bridge
- *   src/nft-market-glue.js      search / detail view / Rare Sats shelf
+ *   src/nft-market-glue.js      search / detail view / Rare KATs shelf
  *   website/gateway-failover.js F11 buy/broadcast gate (VERIFIED
  *                               secondary witness cross-check + fetch
  *                               broadcast guard), inlined VERBATIM so

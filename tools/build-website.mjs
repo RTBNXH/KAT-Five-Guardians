@@ -404,7 +404,7 @@ function evaluateThreat(d,mp,reorg){
  if(d.peers===0)raise("DEFENSIVE","zero peers — node isolated");
  if(lag!==null&&lag>2)raise("DEFENSIVE","indexer lag "+lag+" blocks (>2)");
  else if(lag!==null&&lag>=1)raise("WATCH","indexer lag "+lag+" block(s)");
- if(minFee!==null&&minFee>5)raise("DEFENSIVE","mempool min fee "+minFee+" sat/vB (>5, fee pressure)");
+ if(minFee!==null&&minFee>5)raise("DEFENSIVE","mempool min fee "+minFee+" Katoshi/vB (>5, fee pressure)");
  if(bytes!==null&&bytes>=2000000)raise("DEFENSIVE","mempool "+bytes+" bytes (>=2 MB)");
  if(gap!==null&&gap>2)raise("WATCH","headers "+gap+" ahead of blocks (syncing)");
  if(d.initialBlockDownload)raise("WATCH","initial block download in progress");
@@ -1145,7 +1145,7 @@ const detailHtml = `<div id="detail-overlay" hidden role="dialog" aria-modal="tr
    allow-same-origin: opaque origin, cannot touch portal DOM,
    storage, or wallet). URLs must be exact-gateway /content|/preview
    inscription URLs or nothing renders. Image/audio/video/text are
-   native elements / textContent, never innerHTML. Rune logo etch
+   native elements / textContent, never innerHTML. KatRune logo etch
    metadata: indexer fields when present; FORGE-prepared logo meta
    is remembered locally and labelled prepared/NOT inscribed. */
 const previewJs = `
@@ -1262,7 +1262,7 @@ function logoNode(r,name,thumb){var L=runeLogo(r),o=gw();
     image contain, short text big). */
  if(ct==="image/svg+xml"||ct==="text/html"||(/^image\\//.test(ct)&&ct!=="image/svg+xml")||/^audio\\//.test(ct)||/^video\\//.test(ct))
   return node({ct:ct,url:o+"/content/"+id,thumb:!!thumb,
-   preview:o+"/preview/"+id,name:(name||"Rune")+" logo"});
+   preview:o+"/preview/"+id,name:(name||"KatRune")+" logo"});
  var box=document.createElement("div");
  box.style.cssText="display:grid;place-items:center;width:100%;height:100%;min-height:"+(thumb?"72px":"160px")+";background:#000;color:#a3a3a3;overflow:hidden;position:relative;box-sizing:border-box";
  box.textContent="logo\u2026";
@@ -1277,11 +1277,11 @@ function logoNode(r,name,thumb){var L=runeLogo(r),o=gw();
      box.appendChild(logoTextDiv(txt||"logo UNKNOWN",thumb));});}
    if(x.ct==="image/svg+xml"||x.ct==="text/html"){var f=document.createElement("iframe");
     f.setAttribute("sandbox","allow-scripts");f.setAttribute("referrerpolicy","no-referrer");
-    f.title=(name||"Rune")+" logo";f.src=URL.createObjectURL(x.blob);
+    f.title=(name||"KatRune")+" logo";f.src=URL.createObjectURL(x.blob);
     f.style.cssText="width:100%;height:100%;min-height:"+(thumb?"72px":"160px")+";border:0;background:#000;display:block;pointer-events:none";
     box.appendChild(f);return;}
    if(/^image\\//.test(x.ct)){var im=document.createElement("img");
-    im.src=URL.createObjectURL(x.blob);im.alt=(name||"Rune")+" logo";
+    im.src=URL.createObjectURL(x.blob);im.alt=(name||"KatRune")+" logo";
     im.style.cssText="width:100%;height:100%;object-fit:contain;display:block";
     box.appendChild(im);return;}
    box.textContent=(String(name||"R").replace(/[^A-Za-z0-9]/g,"")
@@ -1416,11 +1416,11 @@ function metadataDl(items){
 function headerNode(e){
   var wrap=el("div");
   var head=el("div","ix-head");
-  var logo=el("div","ix-logo",e.kind==="rune"?"KAT Runes":"KATORDINALS");
+  var logo=el("div","ix-logo",e.kind==="rune"?"KATRUNES":"KATORDINALS");
   logo.appendChild(el("sup",null,"beta"));head.appendChild(logo);
   var icons=el("div","ix-icons");
   [["ordinals","KATORDINALS Indexer","▣"],["explorer","Blocks — Explorer","◇"],
-   ["runes","Runes","▦"],
+   ["runes","KATRUNES","▦"],
    ["mempool","Recent — Mempool","◷"],["marketplace","Rare — Marketplace","◆"],
    ["overview","Docs — Overview","▤"]].forEach(function(t){
     var b=el("button","ix-icon",t[2]);b.type="button";
@@ -1432,7 +1432,7 @@ function headerNode(e){
   var form=el("form","ix-search");
   var input=document.createElement("input");input.name="q";
   input.autocomplete="off";
-  input.placeholder="Search inscription ID, sat, rune, or address";
+  input.placeholder="Search inscription ID, Katoshi, rune, or address";
   input.setAttribute("aria-label","Search the KAT indexer");
   var go=el("button",null,"⌕");go.type="submit";
   go.setAttribute("aria-label","Search");
@@ -1461,12 +1461,12 @@ function renderDetail(route){
   }
   root.appendChild(headerNode(e));
   var title=el("h3","ix-title detail-title",
-    (e.kind==="rune"?"Rune ":"Inscription ")+e.name+"...");
+    (e.kind==="rune"?"KatRune ":"Inscription ")+e.name+"...");
   title.id="detail-title";root.appendChild(title);
   root.appendChild(el("span","detail-status",e.status));
   if(e.liveId){
     root.appendChild(el("p","detail-live-id",
-      (e.kind==="rune"?"Rune ID: ":"Inscription ID: ")+e.liveId+
+      (e.kind==="rune"?"KatRune ID: ":"Inscription ID: ")+e.liveId+
       (e.etchingTxid?"\\nEtching txid: "+e.etchingTxid:"")));
   }
   var prev=el("div","detail-preview");
@@ -1521,8 +1521,8 @@ function renderDetail(route){
   dlRow(dl,"metadata",metadataDl(e.metadata));
   dlRow(dl,"address",f.address||"UNKNOWN");
   dlRow(dl,"value",f.value||"UNKNOWN");
-  dlRow(dl,"sat",f.sat||"UNKNOWN");
-  dlRow(dl,"sat name",f.satName||"UNKNOWN");
+  dlRow(dl,"Katoshi",f.sat||"UNKNOWN");
+  dlRow(dl,"Katoshi name",f.satName||"UNKNOWN");
   dlRow(dl,"content length",f.contentLength||"UNKNOWN");
   dlRow(dl,"content type",f.contentType||"UNKNOWN");
   dlRow(dl,"timestamp",f.timestamp||"UNKNOWN");
@@ -2284,7 +2284,7 @@ const walletHtml = `<div id="kw-modal" hidden role="dialog" aria-modal="true" ar
 <div id="kw-web" hidden>
 <p style="color:#fbbf24"><b>TESTNET ONLY.</b> Browser wallet is less safe than extension/desktop. Anyone with your seed, private key, or password + this browser storage can take the testnet coins. Never share them; RTBNXH will never ask. Clearing browser data deletes the vault — your written seed is the backup.</p>
 <div id="kw-web-unlock" hidden><label style="display:block;margin:8px 0">Unlock saved web wallet<input id="kw-web-unlock-pass" type="password" autocomplete="current-password" style="width:100%;margin-top:4px;background:#0a0a0a;color:#fff;border:1px solid #333;border-radius:10px;padding:10px"></label><div class="kw-row"><button type="button" class="btn hot" data-kw-choice="web-unlock">Unlock &amp; connect</button><button type="button" class="btn kw-danger" data-kw-choice="web-delete">Delete saved vault</button></div></div>
-<div id="kw-welcome" class="kwo-welcome" hidden><div class="kwo-hero" aria-hidden="true"></div><h4>Welcome to KATORDINALS</h4><p>Your KAT testnet wallet for KATORDINALS, Runes and .kat domains. Keys stay encrypted in this browser.</p><button type="button" class="kwo-cta" data-kw-choice="web-create-start">Get Started</button><p><button type="button" class="btn" data-kw-choice="web-import-start">Import existing wallet</button></p></div>
+<div id="kw-welcome" class="kwo-welcome" hidden><div class="kwo-hero" aria-hidden="true"></div><h4>Welcome to KATORDINALS</h4><p>Your KAT testnet wallet for KATORDINALS, KATRUNES and .kat domains. Keys stay encrypted in this browser.</p><button type="button" class="kwo-cta" data-kw-choice="web-create-start">Get Started</button><p><button type="button" class="btn" data-kw-choice="web-import-start">Import existing wallet</button></p></div>
 <div class="kw-row" id="kw-web-actions"><button type="button" class="btn" data-kw-choice="web-create-start">Create new wallet</button><button type="button" class="btn" data-kw-choice="web-import-start">Import seed / private key</button></div>
 <div id="kw-web-create" hidden>
 <div class="kwo-head"><button type="button" class="kwo-back" data-kw-onboard="back" aria-label="Back">‹</button><h4>Create new HD Wallet</h4><span style="width:44px"></span></div>
@@ -2580,7 +2580,7 @@ async function scanDualAddresses(primaryAddress,legacyAddress){
  var both=await Promise.all([one(primaryAddress),one(legacyAddress)]);
  return{primary:both[0],legacy:both[1]};}
 function dualLine(primaryAddress,legacyAddress,scan){
- function fmt(x){return x?((x.balanceSat/1e8).toFixed(8)+" KAT, "+x.inscriptions+" inscriptions, "+x.runes+" rune balances, "+x.utxos+" UTXOs"):"UNKNOWN (gateway unreachable)";}
+ function fmt(x){return x?((x.balanceSat/1e8).toFixed(8)+" KAT, "+x.inscriptions+" inscriptions, "+x.runes+" KatKatRune balances, "+x.utxos+" UTXOs"):"UNKNOWN (gateway unreachable)";}
  return "Primary coin 1 m/86'/1'/0'/0/0: "+primaryAddress+" — "+fmt(scan&&scan.primary)
  +"\\nLegacy 3001 m/86'/3001'/0'/0/0: "+legacyAddress+" — "+fmt(scan&&scan.legacy);}
 
@@ -2806,8 +2806,8 @@ async function sign(){if(mode==="web"){out("Web wallet connected — use Send in
   nonce:nonce(),expiresAt:Date.now()+300000};
  showPrompt("SIGNING REQUEST — confirm in extension UI only.\\nChains: "+c+
   "\\nPermissions: kat_signPsbt\\nOrigin: "+o+
-  "\\nPSBT test packet: in 10000, out 9500 sat to "+account+
-  ", fee 500 sat. No real funds.\\nNonce: "+packet.nonce+
+  "\\nPSBT test packet: in 10000, out 9500 Katoshi to "+account+
+  ", fee 500 Katoshi. No real funds.\\nNonce: "+packet.nonce+
   "\\nExpires: "+new Date(packet.expiresAt).toISOString(),false);
  try{var r=await p.request("kat_signPsbt",{packet:packet});
   if(!r||(typeof r.signature!=="string"&&
@@ -2923,12 +2923,12 @@ async function requestSign(packet){
   if(!webSigner)throw new Error("WEB_WALLET_LOCKED");
   if(packet&&packet.version===3){
    var tr=packet.transfer;
-   var tsum="Approve SEND on KAT TESTNET?\\nAmount: "+tr.amountSat+" sat\\nTo: "+tr.destination+"\\nNetwork fee: "+packet.feeSat+" sat · From: "+account+"\\nTestnet coins have no value.";
+   var tsum="Approve SEND on KAT TESTNET?\\nAmount: "+tr.amountSat+" Katoshi\\nTo: "+tr.destination+"\\nNetwork fee: "+packet.feeSat+" Katoshi · From: "+account+"\\nTestnet coins have no value.";
    if(!(await webApprove(tsum)))throw new Error("USER_REJECTED — nothing signed or sent.");
    return signWebTransfer(packet,webSigner);}
   if(packet&&packet.version===5&&packet.runeSend){
    var rs=packet.runeSend;
-   var rsum="Approve RUNE SEND on KAT TESTNET?\\nRune: "+(rs.name||rs.runeId)+" ("+rs.runeId+")\\nAmount (raw units): "+rs.amount+"\\nTo: "+rs.destination+"\\nNetwork fee: "+packet.feeSat+" sat · Leftover runes return to you.\\nTestnet coins have no value.";
+   var rsum="Approve KATRUNE SEND on KAT TESTNET?\\nRune: "+(rs.name||rs.runeId)+" ("+rs.runeId+")\\nAmount (raw units): "+rs.amount+"\\nTo: "+rs.destination+"\\nNetwork fee: "+packet.feeSat+" Katoshi · Leftover KatRunes return to you.\\nTestnet coins have no value.";
    if(!(await webApprove(rsum)))throw new Error("USER_REJECTED — nothing signed or sent.");
    return signWebRuneSend(packet,webSigner);}
   if(packet&&packet.version===2&&packet.forge){
@@ -2944,18 +2944,18 @@ async function requestSign(packet){
    var summary,approveOpts=null;
    if(domSite&&f.phase==="commit"){
     var sizeSat=(f.serviceFeeSat||0)-800000000;
-    summary="You are publishing a website: Domain website: "+domName+" on KAT TESTNET.\\n\\nTHIS IS PROMPT 1 OF 2 — COMMIT (approve, then sign).\\nWhat it does: reserves your website inscription. The website bytes are NOT live yet.\\nYou pay NOW: 8 KAT domain site fee + "+katFmt(sizeSat)+" KAT inscription size (0.05 KAT/KB, payload "+(f.payloadBytes||0).toLocaleString()+" bytes) + "+packet.feeSat+" sat commit network fee.\\nFee recipient: "+(f.serviceFeeRecipient||"FORGE fee address")+"\\nFrom: "+account+"\\n\\nWhat happens next: wait ~1 block for Commit to confirm, then PROMPT 2 OF 2 — REVEAL appears automatically in this same flow. Reveal is a tiny network fee ONLY — it is NOT a second 8 KAT or size charge.\\nKeep this page open. Do NOT press Publish again.\\nTestnet coins have no value.";
+    summary="You are publishing a website: Domain website: "+domName+" on KAT TESTNET.\\n\\nTHIS IS PROMPT 1 OF 2 — COMMIT (approve, then sign).\\nWhat it does: reserves your website inscription. The website bytes are NOT live yet.\\nYou pay NOW: 8 KAT domain site fee + "+katFmt(sizeSat)+" KAT inscription size (0.05 KAT/KB, payload "+(f.payloadBytes||0).toLocaleString()+" bytes) + "+packet.feeSat+" Katoshi commit network fee.\\nFee recipient: "+(f.serviceFeeRecipient||"FORGE fee address")+"\\nFrom: "+account+"\\n\\nWhat happens next: wait ~1 block for Commit to confirm, then PROMPT 2 OF 2 — REVEAL appears automatically in this same flow. Reveal is a tiny network fee ONLY — it is NOT a second 8 KAT or size charge.\\nKeep this page open. Do NOT press Publish again.\\nTestnet coins have no value.";
     approveOpts={title:"Wallet prompt 1 of 2 — Commit: reserve website",
      approveSub:"KAT TESTNET · Commit pays 8 KAT + size + network and reserves the inscription. Approving signs nothing yet.",
      signSub:"Sign the Commit with your built-in web wallet key. Then wait ~1 block — Prompt 2 (Reveal, tiny network fee only) follows automatically. Keep this page open."};
    }else if(domSite&&f.phase==="reveal"){
-    summary="You are publishing a website: Domain website: "+domName+" on KAT TESTNET.\\n\\nTHIS IS PROMPT 2 OF 2 — REVEAL (approve, then sign).\\nWhat it does: publishes the actual website bytes on-chain.\\nYou pay NOW: network fee ONLY — "+packet.feeSat+" sat ("+katFmt(packet.feeSat)+" KAT).\\nNOT a duplicate charge: the 8 KAT domain site fee and inscription size fee were already paid in Prompt 1 (Commit). They are NOT charged again here.\\nPayload: "+(f.payloadBytes||0).toLocaleString()+" bytes · From: "+account+"\\n\\nWhat happens next: after you sign, the Reveal broadcasts; wait ~1 block for it to confirm, then the website is live and the indexer registers it.\\nKeep this page open until it says Website live. Do NOT press Publish again.\\nTestnet coins have no value.";
+    summary="You are publishing a website: Domain website: "+domName+" on KAT TESTNET.\\n\\nTHIS IS PROMPT 2 OF 2 — REVEAL (approve, then sign).\\nWhat it does: publishes the actual website bytes on-chain.\\nYou pay NOW: network fee ONLY — "+packet.feeSat+" Katoshi ("+katFmt(packet.feeSat)+" KAT).\\nNOT a duplicate charge: the 8 KAT domain site fee and inscription size fee were already paid in Prompt 1 (Commit). They are NOT charged again here.\\nPayload: "+(f.payloadBytes||0).toLocaleString()+" bytes · From: "+account+"\\n\\nWhat happens next: after you sign, the Reveal broadcasts; wait ~1 block for it to confirm, then the website is live and the indexer registers it.\\nKeep this page open until it says Website live. Do NOT press Publish again.\\nTestnet coins have no value.";
     approveOpts={title:"Wallet prompt 2 of 2 — Reveal website",
      approveSub:"KAT TESTNET · Reveal pays tiny network fee only — no second 8 KAT/size charge. Approving signs nothing yet.",
      signSub:"Sign the Reveal with your built-in web wallet key. This publishes the actual website bytes; wait ~1 block, then Website live. Keep this page open."};
    }else{
-    var itemLabel=f.action==="etch"?"Rune":(f.logoRune?"Rune-logo inscription":"Item");
-    summary="Approve FORGE "+f.action+(f.phase?" "+f.phase:"")+" on KAT TESTNET?\\nFee: "+packet.feeSat+" sat · From: "+account+(f.name?"\\n"+itemLabel+": "+f.name:"")+(f.payloadBytes?"\\nPayload: "+f.payloadBytes+" bytes":"")+(f.metadataBytes?"\\nTag-5 rune-logo declaration for "+(f.logoRune||"rune"):"")+(f.logoRune&&!f.metadataBytes?"\\nRune-logo inscription for "+f.logoRune:"")+"\\nTestnet coins have no value.";
+    var itemLabel=f.action==="etch"?"KatRune":(f.logoRune?"KatRune-logo inscription":"Item");
+    summary="Approve FORGE "+f.action+(f.phase?" "+f.phase:"")+" on KAT TESTNET?\\nFee: "+packet.feeSat+" Katoshi · From: "+account+(f.name?"\\n"+itemLabel+": "+f.name:"")+(f.payloadBytes?"\\nPayload: "+f.payloadBytes+" bytes":"")+(f.metadataBytes?"\\nTag-5 rune-logo declaration for "+(f.logoRune||"rune"):"")+(f.logoRune&&!f.metadataBytes?"\\nKatRune-logo inscription for "+f.logoRune:"")+"\\nTestnet coins have no value.";
     if(f.action==="inscribe"&&(f.phase==="commit"||f.phase==="reveal"))
      approveOpts={title:f.phase==="commit"?"Wallet prompt 1 of 2 — Commit: reserve inscription":"Wallet prompt 2 of 2 — Reveal inscription",
       approveSub:f.phase==="commit"?"KAT TESTNET · Commit pays inscription size + network and reserves it. Reveal (tiny network fee only) follows after ~1 block. Approving signs nothing yet.":"KAT TESTNET · Reveal pays tiny network fee only — size fee was already paid in Commit, not charged again. Approving signs nothing yet."};
@@ -3012,7 +3012,7 @@ async function signMarketDesktop(params){
 async function signMarket(params){
  if(mode==="web"){
   if(!webSigner)throw new Error("WEB_WALLET_LOCKED — unlock the built-in web wallet first. Nothing signed.");
-  var summary="Approve MARKET "+String(params&&params.action||"?").toUpperCase()+" on KAT TESTNET?\\nAsset: "+(params.asset?params.asset.kind+" "+params.asset.id:"UNKNOWN")+"\\nPrice (seller set): "+params.priceSat+" sat · Marketplace fee 1.5% buyer side: "+params.marketFeeSat+" sat\\nSeller: "+params.seller+(params.buyer?"\\nBuyer: "+params.buyer+" (you)":"")+"\\nTestnet coins have no value.";
+  var summary="Approve MARKET "+String(params&&params.action||"?").toUpperCase()+" on KAT TESTNET?\\nAsset: "+(params.asset?params.asset.kind+" "+params.asset.id:"UNKNOWN")+"\\nPrice (seller set): "+params.priceSat+" Katoshi · Marketplace fee 1.5% buyer side: "+params.marketFeeSat+" Katoshi\\nSeller: "+params.seller+(params.buyer?"\\nBuyer: "+params.buyer+" (you)":"")+"\\nTestnet coins have no value.";
   if(!(await webApprove(summary)))throw new Error("USER_REJECTED — nothing signed, listed, bought, or cancelled.");
   return signWebMarket(params,webSigner);}
  if(mode==="desktop")return signMarketDesktop(params);
@@ -3336,10 +3336,10 @@ const drawerHtml = `<section id="kw-drawer" hidden aria-label="KAT wallet portfo
 <div class="kwd-acct"><span class="kwd-ava"></span><span style="flex:1;min-width:0"><b>Account 1</b><br><span id="kw-drawer-pill" class="kwd-addr" style="display:block">Not connected · tkat1…</span></span><button type="button" class="btn" id="kw-drawer-copy" aria-label="Copy address">⧉</button><button type="button" class="btn" data-kw-sheet="account" aria-label="Select account">›</button></div>
 <div class="kwd-gold"><div class="lab"><span>TOTAL BALANCE · TESTNET · NO VALUE</span><button type="button" class="kwd-eye" id="kw-drawer-eye" aria-label="Hide or show balances">👁</button></div>
 <p id="kw-drawer-balance" style="font-size:30px;font-weight:900;margin:6px 0 2px">UNKNOWN</p>
-<p id="kw-drawer-summary" style="font-size:13px;font-weight:800;margin:0">KAT UNKNOWN · Inscriptions UNKNOWN · Runes UNKNOWN</p>
+<p id="kw-drawer-summary" style="font-size:13px;font-weight:800;margin:0">KAT UNKNOWN · Inscriptions UNKNOWN · KATRUNES UNKNOWN</p>
 <p id="kw-drawer-sub" style="font-size:12px;margin:5px 0 0;color:#4a3205">Connect a wallet to see live testnet portfolio.</p><button type="button" class="kwd-addrtype" id="kw-addrtype-btn" data-kw-sheet="address">Taproot · tkat1p… ▾</button>
 <div class="kwd-avail"><span>Available<br><b id="kw-avail">UNKNOWN</b></span><span>Unavailable <button type="button" class="kwd-info" data-kw-info="kw-protected" aria-label="What is unavailable balance">ⓘ</button><br><b id="kw-unavail">UNKNOWN</b></span><button type="button" class="kwd-unlock" id="kw-protected-open">Unlock</button></div></div>
-<div id="kw-protected" class="kwd-card" hidden style="margin-top:12px"><b>Protected UTXOs — explain / manage</b><p class="kwd-note">Unavailable = value locked inside inscription / rune / domain UTXOs (plus immature coinbase). Send and FORGE never silently spend or sweep these — cardinal UTXOs pay fees. Unlocking here only explains and manages: to move an asset, use its own transfer flow and approve the exact asset. Spending a protected UTXO as plain KAT can burn the inscription/rune/domain on it.</p><p id="kw-drawer-proof" style="color:#10b981;font-size:13px">Cardinal UTXOs pay fees. Inscribed/rune UTXOs are protected and never selected.</p><div style="display:flex;gap:6px;flex-wrap:wrap"><button type="button" class="btn" data-kw-goto-tab="inscriptions">KATORDINALS</button><button type="button" class="btn" data-kw-goto-tab="runes">Runes</button><button type="button" class="btn" data-kw-goto-tab="domains">Domains</button><button type="button" class="btn hot" data-kw-info="kw-protected">Keep protected ✓</button></div></div>
+<div id="kw-protected" class="kwd-card" hidden style="margin-top:12px"><b>Protected UTXOs — explain / manage</b><p class="kwd-note">Unavailable = value locked inside inscription / rune / domain UTXOs (plus immature coinbase). Send and FORGE never silently spend or sweep these — cardinal UTXOs pay fees. Unlocking here only explains and manages: to move an asset, use its own transfer flow and approve the exact asset. Spending a protected UTXO as plain KAT can burn the inscription/KatRune/domain on it.</p><p id="kw-drawer-proof" style="color:#10b981;font-size:13px">Cardinal UTXOs pay fees. Inscribed/KatRune UTXOs are protected and never selected.</p><div style="display:flex;gap:6px;flex-wrap:wrap"><button type="button" class="btn" data-kw-goto-tab="inscriptions">KATORDINALS</button><button type="button" class="btn" data-kw-goto-tab="runes">KATRUNES</button><button type="button" class="btn" data-kw-goto-tab="domains">Domains</button><button type="button" class="btn hot" data-kw-info="kw-protected">Keep protected ✓</button></div></div>
 <div class="kwd-actions"><button type="button" class="kwd-act" id="kw-drawer-receive-btn"><span>⬇</span>Receive</button><button type="button" class="kwd-act" id="kw-drawer-send-btn"><span>⬆</span>Send</button><button type="button" class="kwd-act" id="kw-act-utxo"><span>▤</span>UTXO<span class="kwd-badge" id="kw-utxo-badge" title="UTXOs">?</span></button><button type="button" class="kwd-act" id="kw-act-more"><span>•••</span>More</button></div>
 <div id="kw-view-main">
 <div class="kwd-home-sec"><span>Assets</span><button type="button" id="kw-home-all-assets">All Assets ›</button></div>
@@ -3349,8 +3349,9 @@ const drawerHtml = `<section id="kw-drawer" hidden aria-label="KAT wallet portfo
 </div>
 <div id="kw-view-assets" hidden>
 <div style="display:flex;align-items:center;justify-content:space-between"><h3 style="margin:4px 0">Assets</h3><button type="button" class="kwd-pill kwd-net" data-kw-sheet="network" aria-label="Select network, KAT Testnet selected"><span class="kwd-emb"></span>KAT Testnet ▾</button></div>
-<div class="kwd-tabs" role="tablist" aria-label="Wallet assets"><button type="button" class="hot" data-kw-drawer-tab="inscriptions">KATORDINALS</button><button type="button" data-kw-drawer-tab="runes">Runes</button><button type="button" data-kw-drawer-tab="domains">Domains</button><button type="button" data-kw-drawer-tab="plots">Plots</button><button type="button" data-kw-drawer-tab="characters">Characters</button></div>
-<div class="kwd-filters" aria-label="Asset filters"><button type="button" data-kw-filter="assets">All</button><button type="button" data-kw-filter="inscriptions">Inscriptions</button><button type="button" data-kw-filter="runes">Runes</button><button type="button" data-kw-filter="domains">Domains</button><button type="button" data-kw-filter="plots">Plots</button><button type="button" data-kw-filter="characters">Characters</button><button type="button" data-kw-filter="activity">Activity</button></div>
+<div id="kw-asset-selector" role="group" aria-label="Asset selector" style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:8px 0"><button type="button" class="btn" data-kw-asset-sel="assets">KAT<br><small>UNKNOWN</small></button><button type="button" class="btn" data-kw-asset-sel="runes">KATRUNES<br><small>UNKNOWN</small></button><button type="button" class="btn" data-kw-asset-sel="inscriptions">KATORDINALS<br><small>UNKNOWN</small></button><button type="button" class="btn" data-kw-asset-sel="plots">KATLAS<br><small>UNKNOWN</small></button><button type="button" class="btn" data-kw-asset-sel="characters">Characters<br><small>UNKNOWN</small></button><button type="button" class="btn" data-kw-asset-sel="domains">Domains .kat/.kom/.rom/.8ie<br><small>UNKNOWN</small></button></div><p class="kwd-note">Protected KatRune/Katordinal/domain/KATLAS UTXOs never fund plain KAT sends — move an asset only via its own exact-asset flow. UNKNOWN = gateway has not reported it; nothing invented.</p>
+<div class="kwd-tabs" role="tablist" aria-label="Wallet assets"><button type="button" class="hot" data-kw-drawer-tab="inscriptions">KATORDINALS</button><button type="button" data-kw-drawer-tab="runes">KATRUNES</button><button type="button" data-kw-drawer-tab="domains">Domains</button><button type="button" data-kw-drawer-tab="plots">Plots</button><button type="button" data-kw-drawer-tab="characters">Characters</button></div>
+<div class="kwd-filters" aria-label="Asset filters"><button type="button" data-kw-filter="assets">All</button><button type="button" data-kw-filter="inscriptions">Inscriptions</button><button type="button" data-kw-filter="runes">KATRUNES</button><button type="button" data-kw-filter="domains">Domains</button><button type="button" data-kw-filter="plots">Plots</button><button type="button" data-kw-filter="characters">Characters</button><button type="button" data-kw-filter="activity">Activity</button></div>
 <div id="kw-drawer-body" aria-live="polite" style="margin-top:12px;font-size:14px;white-space:pre-wrap;word-break:break-word">UNKNOWN — connect a wallet.</div>
 </div>
 <div id="kw-view-discover" hidden>
@@ -3361,7 +3362,7 @@ const drawerHtml = `<section id="kw-drawer" hidden aria-label="KAT wallet portfo
 <div class="kwd-stats" style="margin-top:8px"><div><b id="kw-stat-height">UNKNOWN</b><span>Height</span></div><div><b id="kw-stat-peers">UNKNOWN</b><span>Peers</span></div><div><b id="kw-stat-mempool">UNKNOWN</b><span>Mempool txs</span></div><div><b id="kw-stat-insc">UNKNOWN</b><span>Total inscriptions</span></div><div><b id="kw-stat-runes">UNKNOWN</b><span>Total runes</span></div><div><b id="kw-stat-domains">UNKNOWN</b><span>Total .kat domains</span></div></div>
 <p class="kwd-note">Totals are live gateway counts only — no invented 24h tx or address counts.</p>
 <b>8IE8IE Engine features</b>
-<div class="kwd-feat"><button type="button" data-kw-feat="forge"><span>⚒</span>FORGE Inscribe<small>Etch runes · inscribe files</small></button><button type="button" data-kw-feat="market"><span>🛒</span>Marketplace<small>Signed listings, on-chain settle</small></button><button type="button" data-kw-feat="katordinals"><span>▦</span>KATORDINALS<small>Your inscriptions</small></button><button type="button" data-kw-feat="domains"><span>🌐</span>Domains Indexer<small>.kat names + websites</small></button><button type="button" data-kw-feat="paper"><span>🧾</span>Paper Wallet<small>Offline generator</small></button><button type="button" data-kw-feat="faucet"><span>💧</span>Faucet<small>10 test KAT / 24h</small></button></div>
+<div class="kwd-feat"><button type="button" data-kw-feat="forge"><span>⚒</span>FORGE Inscribe<small>Forge KatKATRUNES (etch) · inscribe files</small></button><button type="button" data-kw-feat="market"><span>🛒</span>Marketplace<small>Signed listings, on-chain settle</small></button><button type="button" data-kw-feat="katordinals"><span>▦</span>KATORDINALS<small>Your inscriptions</small></button><button type="button" data-kw-feat="domains"><span>🌐</span>Domains Indexer<small>.kat names + websites</small></button><button type="button" data-kw-feat="paper"><span>🧾</span>Paper Wallet<small>Offline generator</small></button><button type="button" data-kw-feat="faucet"><span>💧</span>Faucet<small>10 test KAT / 24h</small></button></div>
 </div>
 <div id="kw-view-utxo" hidden><button type="button" class="kwd-back" data-kw-view="main">‹ Wallet</button>
 <div class="kwd-card"><b>UTXO Manager</b><p class="kwd-note">Every UTXO on Account 1 from the gateway portfolio. Protected = inscription / rune / domain UTXOs — Send and FORGE never spend them as plain KAT. Immature coinbase cannot be spent yet.</p><div id="kw-utxo-list"><p class="kwd-note">UNKNOWN — connect a wallet.</p></div></div></div>
@@ -3383,9 +3384,9 @@ const drawerHtml = `<section id="kw-drawer" hidden aria-label="KAT wallet portfo
 <div id="kw-view-send" hidden><button type="button" class="kwd-back" data-kw-view="main">‹ Wallet</button>
 <div id="kw-drawer-send" class="kwd-card" data-send-flow="kat">
 <div class="kwd-send-head"><span class="kwd-send-ico" aria-hidden="true">K</span><span style="flex:1"><b style="font-size:20px" id="kw-send-title">Send KAT</b><br><span class="kwd-note" id="kw-send-sub">KAT Testnet · Account 1 · testnet, NO value</span></span><button type="button" class="kwd-info" data-kw-info="kw-send-note" aria-label="Send safety info">ⓘ</button></div>
-<div class="kwd-seg" role="group" aria-label="Send asset" id="kw-send-seg"><button type="button" class="sel" id="kw-send-asset-kat" aria-pressed="true">● KAT</button><button type="button" id="kw-drawer-rune-send-btn" aria-pressed="false">Runes</button></div>
+<div class="kwd-seg" role="group" aria-label="Send asset" id="kw-send-seg"><button type="button" class="sel" id="kw-send-asset-kat" aria-pressed="true">● KAT</button><button type="button" id="kw-drawer-rune-send-btn" aria-pressed="false">KATRUNES</button></div>
 <div class="kwd-send-stages" aria-label="Send steps"><span><b>1</b> Asset</span><span><b>2</b> Recipient + amount</span><span><b>3</b> Fee</span><span><b>4</b> Review</span><span><b>5</b> Sign</span><span><b>6</b> Pending</span></div>
-<p id="kw-send-note" class="kwd-note" hidden>tkat1p or name.kat only — mainnet kat1 rejected. Inscription/rune/domain UTXOs are protected, never spent as plain KAT. Sends are irreversible once broadcast.</p>
+<p id="kw-send-note" class="kwd-note" hidden>tkat1p or name.kat only — mainnet kat1 rejected. Inscription/KatRune/domain UTXOs are protected, never spent as plain KAT. Sends are irreversible once broadcast.</p>
 <div style="display:flex;justify-content:space-between;align-items:flex-end"><label class="kwd-field" for="kw-send-dest">Recipient</label><button type="button" id="kw-send-abook" style="border:0;background:none;color:#f5a623;font:inherit;font-weight:900;cursor:pointer;min-height:44px">Address Book ›</button></div>
 <div class="kwd-fieldrow"><input id="kw-send-dest" class="mono" autocomplete="off" spellcheck="false" placeholder="Address or name (.kat)" aria-describedby="kw-send-dest-msg"><button type="button" id="kw-send-paste">Paste</button><button type="button" id="kw-send-scan">Scan QR</button></div>
 <p id="kw-send-dest-msg" class="kwd-msg" aria-live="polite"></p>
@@ -3395,7 +3396,7 @@ const drawerHtml = `<section id="kw-drawer" hidden aria-label="KAT wallet portfo
 <label class="kwd-field" for="kw-send-amount" id="kw-send-amount-label">Amount (KAT)</label>
 <div class="kwd-fieldrow"><input id="kw-send-amount" inputmode="decimal" autocomplete="off" placeholder="0.00000000" aria-describedby="kw-send-amount-msg kw-send-available"><button type="button" id="kw-send-max">MAX</button></div>
 <p id="kw-send-available" class="kwd-msg">Available UNKNOWN — connect wallet / refresh portfolio. Protected balance is not available.</p>
-<p id="kw-send-unavail" class="kwd-msg">Unavailable UNKNOWN — protected inscription/rune/domain UTXOs are never spent as plain KAT. Tap Unlock on the balance card to explain / manage them.</p>
+<p id="kw-send-unavail" class="kwd-msg">Unavailable UNKNOWN — protected inscription/KatRune/domain UTXOs are never spent as plain KAT. Tap Unlock on the balance card to explain / manage them.</p>
 <p id="kw-send-amount-msg" class="kwd-msg" aria-live="polite"></p>
 <div class="kwd-field" id="kw-send-fee-label">Network fee <span class="kwd-note">(estimate, not a guarantee)</span></div>
 <div class="kwd-fees" role="group" aria-labelledby="kw-send-fee-label">
@@ -3420,7 +3421,7 @@ const drawerHtml = `<section id="kw-drawer" hidden aria-label="KAT wallet portfo
 <div id="kw-send-success" class="kwd-success" data-send-stage="pending" hidden><div class="kwd-halo" id="kw-send-halo" aria-hidden="true">✓</div><b id="kw-send-success-title" style="display:block;text-align:center;font-size:19px">Transaction Sent</b><p style="text-align:center;margin:4px 0">broadcast successfully, waiting for confirmation</p><div id="kw-send-success-text"></div>
 <div class="kwd-rowbtns"><button type="button" class="btn" id="kw-send-copy-txid">Copy txid</button><button type="button" class="btn" id="kw-send-view-explorer">View explorer</button><button type="button" class="btn" id="kw-send-view-history">History</button><button type="button" class="btn hot" id="kw-send-done">Done</button></div></div>
 </div>
-<div id="kw-drawer-rune-send" hidden class="kwd-card" data-send-flow="runes"><b>Send Runes (KAT testnet)</b><div class="kwd-send-stages" aria-label="Rune send steps"><span><b>1</b> Asset rune</span><span><b>2</b> Address + amount</span><span><b>3</b> Fee</span><span><b>4</b> Review</span><span><b>5</b> Sign</span><span><b>6</b> Success</span></div> <button type="button" class="kwd-info" data-kw-info="kw-rune-note" aria-label="Rune send info">ⓘ</button><p id="kw-rune-note" class="kwd-note" hidden>Built-in web wallet signs here after your approval (extension/desktop rune send not wired yet — use the web wallet or send in the app). Leftover runes, including any other runes on the spent UTXOs, return to you via the runestone pointer — never burned. tkat1p only.</p><label style="display:block;margin:8px 0">Rune<select id="kw-rune-send-rune" style="width:100%;margin-top:4px;background:#0a0a0a;color:#fff;border:1px solid #333;border-radius:10px;padding:10px"></select></label><label style="display:block;margin:8px 0">Destination<input id="kw-rune-send-dest" autocomplete="off" spellcheck="false" placeholder="tkat1p…" style="width:100%;margin-top:4px;background:#0a0a0a;color:#fff;border:1px solid #333;border-radius:10px;padding:10px;font-family:monospace;font-size:12px"></label><label style="display:block;margin:8px 0">Amount<input id="kw-rune-send-amount" inputmode="decimal" autocomplete="off" placeholder="1" style="width:100%;margin-top:4px;background:#0a0a0a;color:#fff;border:1px solid #333;border-radius:10px;padding:10px"></label><label style="display:block;margin:8px 0">Fee rate<select id="kw-rune-send-rate" style="width:100%;margin-top:4px;background:#0a0a0a;color:#fff;border:1px solid #333;border-radius:10px;padding:10px"><option value="1" selected>Economy · 1 sat/vB</option><option value="2">Normal · 2 sat/vB</option><option value="5">Fast · 5 sat/vB</option></select></label><p id="kw-rune-send-review" data-send-stage="review" aria-live="polite" style="font-size:13px;white-space:pre-wrap"></p><div id="kw-rune-send-success" class="kwd-success" data-send-stage="success" hidden></div><div style="display:flex;gap:6px;flex-wrap:wrap"><button type="button" class="btn hot" id="kw-rune-send-prepare">Review rune send</button><button type="button" class="btn hot" id="kw-rune-send-confirm" hidden>Approve, sign &amp; broadcast</button></div></div></div>
+<div id="kw-drawer-rune-send" hidden class="kwd-card" data-send-flow="runes"><b>Send KATRUNES (KAT testnet)</b><div class="kwd-send-stages" aria-label="KatRune send steps"><span><b>1</b> Asset KatRune</span><span><b>2</b> Address + amount</span><span><b>3</b> Fee</span><span><b>4</b> Review</span><span><b>5</b> Sign</span><span><b>6</b> Success</span></div> <button type="button" class="kwd-info" data-kw-info="kw-rune-note" aria-label="KatRune send info">ⓘ</button><p id="kw-rune-note" class="kwd-note" hidden>Built-in web wallet signs here after your approval (extension/desktop rune send not wired yet — use the web wallet or send in the app). Leftover runes, including any other KatRunes on the spent UTXOs, return to you via the runestone pointer — never burned. tkat1p only.</p><label style="display:block;margin:8px 0">KatRune<select id="kw-rune-send-rune" style="width:100%;margin-top:4px;background:#0a0a0a;color:#fff;border:1px solid #333;border-radius:10px;padding:10px"></select></label><label style="display:block;margin:8px 0">Destination<input id="kw-rune-send-dest" autocomplete="off" spellcheck="false" placeholder="tkat1p…" style="width:100%;margin-top:4px;background:#0a0a0a;color:#fff;border:1px solid #333;border-radius:10px;padding:10px;font-family:monospace;font-size:12px"></label><label style="display:block;margin:8px 0">Amount<input id="kw-rune-send-amount" inputmode="decimal" autocomplete="off" placeholder="1" style="width:100%;margin-top:4px;background:#0a0a0a;color:#fff;border:1px solid #333;border-radius:10px;padding:10px"></label><label style="display:block;margin:8px 0">Fee rate<select id="kw-rune-send-rate" style="width:100%;margin-top:4px;background:#0a0a0a;color:#fff;border:1px solid #333;border-radius:10px;padding:10px"><option value="1" selected>Economy · 1 Katoshi/vB</option><option value="2">Normal · 2 Katoshi/vB</option><option value="5">Fast · 5 Katoshi/vB</option></select></label><p id="kw-rune-send-review" data-send-stage="review" aria-live="polite" style="font-size:13px;white-space:pre-wrap"></p><div id="kw-rune-send-success" class="kwd-success" data-send-stage="success" hidden></div><div style="display:flex;gap:6px;flex-wrap:wrap"><button type="button" class="btn hot" id="kw-rune-send-prepare">Review rune send</button><button type="button" class="btn hot" id="kw-rune-send-confirm" hidden>Approve, sign &amp; broadcast</button></div></div></div>
 <div id="kw-view-settings" hidden><button type="button" class="kwd-back" data-kw-view="main">‹ Home</button>
 <div style="display:flex;align-items:center;justify-content:space-between"><h3 style="margin:4px 0">Settings</h3><button type="button" class="kwd-pill kwd-net" data-kw-sheet="network" aria-label="Select network, KAT Testnet selected"><span class="kwd-emb"></span>KAT Testnet ▾</button></div>
 <div class="kwd-setgroup">
@@ -3655,7 +3656,7 @@ function render(){if(d)d.classList.toggle("kat-hide-bal",hideBalD());
  var fcR=$("kw-drawer-faucet");if(fcR&&fcR.textContent!=="Claim 10 KAT faucet")fcR.textContent="Claim 10 KAT faucet";
  /* Preserve connected state/tab content across auto-refresh:
     transient acct() null (extension lock/reconnect) or a failed
-    fetch must not overwrite etched runes with UNKNOWN-connect.
+    fetch must not overwrite etched KatRunes with UNKNOWN-connect.
     Only explicit Disconnect or an account switch clears pf. */
  var a=acct()||(pf&&pf.address)||null,m=wmode();
  if(pill)pill.textContent=a?(a+" · "+(m==="web"?"WEB WALLET":m==="desktop"?"DESKTOP":"EXTENSION")+" · KAT testnet"):"Not connected · KAT testnet · tkat1…";
@@ -3665,10 +3666,10 @@ function render(){if(d)d.classList.toggle("kat-hide-bal",hideBalD());
  var sum=$("kw-drawer-summary");
  if(pf&&pf.address===a){
   if(bal)bal.textContent=pf.balanceKat.toFixed(8)+" KAT";
-  if(sum)sum.textContent="KAT "+pf.balanceKat.toFixed(8)+" · Inscriptions "+pf.inscriptionCount+" · Runes "+(arr(pf.runeBalances).length+arr(pf.etchedRunes).length)+" ("+arr(pf.runeBalances).length+" balance, "+arr(pf.etchedRunes).length+" etched)";
+  if(sum)sum.textContent="KAT "+pf.balanceKat.toFixed(8)+" · Inscriptions "+pf.inscriptionCount+" · KATRUNES "+(arr(pf.runeBalances).length+arr(pf.etchedRunes).length)+" ("+arr(pf.runeBalances).length+" balance, "+arr(pf.etchedRunes).length+" etched)";
   if(sub)sub.textContent="Spendable "+kat(pf.spendableSat||0);
- }else{if(bal)bal.textContent="UNKNOWN";if(sum)sum.textContent="KAT UNKNOWN · Inscriptions UNKNOWN · Runes UNKNOWN — tap Refresh";if(sub)sub.textContent=pfState==="offline"?"UNKNOWN — gateway offline/unreachable. Nothing invented; auto-retry every 15s while open.":"Loading live portfolio from gateway indexer…";}
- var LAB={inscriptions:"KATORDINALS",runes:"Runes",domains:"Domains",plots:"Plots",characters:"Characters"};
+ }else{if(bal)bal.textContent="UNKNOWN";if(sum)sum.textContent="KAT UNKNOWN · Inscriptions UNKNOWN · KATRUNES UNKNOWN — tap Refresh";if(sub)sub.textContent=pfState==="offline"?"UNKNOWN — gateway offline/unreachable. Nothing invented; auto-retry every 15s while open.":"Loading live portfolio from gateway indexer…";}
+ var LAB={inscriptions:"KATORDINALS",runes:"KATRUNES",domains:"Domains",plots:"Plots",characters:"Characters"};
  document.querySelectorAll("[data-kw-drawer-tab]").forEach(function(b){var t=b.getAttribute("data-kw-drawer-tab");
   b.textContent=LAB[t]||t;b.classList.toggle("hot",t===tab);});
  var cnt={assets:null,inscriptions:null,runes:null,domains:null,plots:null,characters:null,activity:null};
@@ -3680,6 +3681,8 @@ function render(){if(d)d.classList.toggle("kat-hide-bal",hideBalD());
  document.querySelectorAll("[data-kw-filter]").forEach(function(b){var t=b.getAttribute("data-kw-filter");
   b.textContent=(t==="assets"?"All":t.charAt(0).toUpperCase()+t.slice(1))+(cnt[t]===null?"":" ("+cnt[t]+")");
   b.classList.toggle("hot",t===tab);});
+ var SEL={assets:["KAT",pf&&pf.address===a?pf.balanceKat.toFixed(8)+" KAT":"UNKNOWN"],runes:["KATRUNES",cnt.runes],inscriptions:["KATORDINALS",cnt.inscriptions],plots:["KATLAS",cnt.plots],characters:["Characters",cnt.characters],domains:["Domains .kat/.kom/.rom/.8ie",cnt.domains]};
+ document.querySelectorAll("[data-kw-asset-sel]").forEach(function(b){var t=b.getAttribute("data-kw-asset-sel"),v=SEL[t];if(v)b.textContent=v[0]+" · "+(v[1]===null||v[1]===undefined?"UNKNOWN":v[1]);b.classList.toggle("hot",t===tab);});
  var av=$("kw-avail"),un=$("kw-unavail"),ub=$("kw-utxo-badge");
  if(av)av.textContent=pf&&pf.address===a?kat(pf.spendableSat||0):"UNKNOWN";
  if(un)un.textContent=pf&&pf.address===a?kat(Math.max(0,(pf.balanceSat||0)-(pf.spendableSat||0))):"UNKNOWN";
@@ -3687,7 +3690,7 @@ function render(){if(d)d.classList.toggle("kat-hide-bal",hideBalD());
  var pl=$("kw-drawer-pill");if(pl&&a)pl.title=a;
  var at=$("kw-addrtype-btn");if(at)at.textContent="Taproot · "+(a?a.slice(0,10)+"…"+a.slice(-4):"tkat1p…")+" ▾";
  var proof=$("kw-drawer-proof");
- if(proof&&pf)proof.textContent="Protected UTXOs: "+(pf.protectedUtxoCount||0)+" (inscription/rune) — never spent by Send/FORGE. Spendable UTXOs fund fees.";
+ if(proof&&pf)proof.textContent="Protected UTXOs: "+(pf.protectedUtxoCount||0)+" (inscription/KatRune) — never spent by Send/FORGE. Spendable UTXOs fund fees.";
  var ff=$("kw-drawer-forge-fee");
  if(ff){var gwRec=pfStatus&&pfStatus.forgeFeeRecipient;
   ff.textContent="Inscribe 0.05 KAT/KB + etch 0.001 KAT go to pinned "+FORGE_FEE_ADDR
@@ -3698,7 +3701,7 @@ function render(){if(d)d.classList.toggle("kat-hide-bal",hideBalD());
  var rb=arr(pf.runeBalances),et=Array.isArray(pf.etchedRunes)?pf.etchedRunes:null,ins=arr(pf.inscriptions),act=arr(pf.activity);
  if(tab==="assets"){body.__pfSig=null;body.style.whiteSpace="pre-wrap";
   var spendU=arr(pf.utxos).filter(function(u){return u&&u.spendable&&!u.protected;}).length;
-  body.textContent="KAT testnet balance: "+pf.balanceKat.toFixed(8)+" KAT\\nSpendable now: "+kat(pf.spendableSat||0)+"\\nNot spendable now (protected/immature): "+kat(Math.max(0,(pf.balanceSat||0)-(pf.spendableSat||0)))+"\\nUTXOs: "+pf.utxoCount+" total · "+(pf.protectedUtxoCount||0)+" protected"+(pf.utxos?" · "+spendU+" spendable listed":"")+(pf.utxosTruncated?" (list truncated)":"")+"\\nInscriptions: "+pf.inscriptionCount+(pf.inscriptionsTruncated?" (list truncated)":"")+"\\nRune balances: "+rb.length+(rb.length?" — "+rb.map(function(r){return rname(r)+" "+(r.displayAmount!==undefined?r.displayAmount:r.amount);}).join(", "):"")+"\\nRunes etched by you: "+(et===null?"UNKNOWN (gateway does not report etchedRunes yet)":et.length+(et.length?" — "+et.map(rname).join(", "):""))+"\\nDomains owned: "+(pfDomains&&pfDomains.address===a?pfDomains.domains.length+(pfDomains.domains.length?" — "+pfDomains.domains.map(function(x){return x.name;}).join(", "):""):"UNKNOWN (open the Domains tab)")+"\\nActivity entries: "+act.length+"\\nChain height: "+(pfStatus&&pfStatus.height!==undefined?pfStatus.height:"UNKNOWN")+" · testnet coins have no value";
+  body.textContent="KAT testnet balance: "+pf.balanceKat.toFixed(8)+" KAT\\nSpendable now: "+kat(pf.spendableSat||0)+"\\nNot spendable now (protected/immature): "+kat(Math.max(0,(pf.balanceSat||0)-(pf.spendableSat||0)))+"\\nUTXOs: "+pf.utxoCount+" total · "+(pf.protectedUtxoCount||0)+" protected"+(pf.utxos?" · "+spendU+" spendable listed":"")+(pf.utxosTruncated?" (list truncated)":"")+"\\nInscriptions: "+pf.inscriptionCount+(pf.inscriptionsTruncated?" (list truncated)":"")+"\\nKatRune balances: "+rb.length+(rb.length?" — "+rb.map(function(r){return rname(r)+" "+(r.displayAmount!==undefined?r.displayAmount:r.amount);}).join(", "):"")+"\\nKATRUNES etched by you: "+(et===null?"UNKNOWN (gateway does not report etchedKATRUNES yet)":et.length+(et.length?" — "+et.map(rname).join(", "):""))+"\\nDomains owned: "+(pfDomains&&pfDomains.address===a?pfDomains.domains.length+(pfDomains.domains.length?" — "+pfDomains.domains.map(function(x){return x.name;}).join(", "):""):"UNKNOWN (open the Domains tab)")+"\\nActivity entries: "+act.length+"\\nChain height: "+(pfStatus&&pfStatus.height!==undefined?pfStatus.height:"UNKNOWN")+" · testnet coins have no value";
  }else if(tab==="inscriptions"){body.style.whiteSpace="pre-wrap";
   var isig="ins:"+ins.map(function(i){return i.id+"|"+(i.contentType||"")+"|"+(i.confirmations||0);}).join(",");
   if(body.__pfSig===isig)return;body.__pfSig=isig;
@@ -3718,7 +3721,7 @@ function render(){if(d)d.classList.toggle("kat-hide-bal",hideBalD());
    if(pv)wrap.appendChild(pv);
    var post=inscPostage(i);
    var badge=document.createElement("span");badge.className="kwd-sats";
-   badge.textContent=post!==null?post+" sats":"postage UNKNOWN";
+   badge.textContent=post!==null?post+" Katoshi":"postage UNKNOWN";
    wrap.appendChild(badge);card.appendChild(wrap);
    var ft=document.createElement("div");ft.className="ft";
    var nb=document.createElement("b");nb.textContent=i.number!==undefined?"#"+i.number:"#UNKNOWN";
@@ -3741,7 +3744,7 @@ function render(){if(d)d.classList.toggle("kat-hide-bal",hideBalD());
   head.textContent="RUNE TOKENS · "+rb.length+" balance(s) · "+(et===null?"etched UNKNOWN":et.length+" etched by you")+" · testnet, no value";
   head.style.cssText="font-weight:900;margin-bottom:10px";body.appendChild(head);
   if(!merged.length){var none=document.createElement("div");
-   none.textContent="No rune balances or etched runes at this address.";body.appendChild(none);}
+   none.textContent="No KatKatRune balances or etched KatRunes at this address.";body.appendChild(none);}
   var grid=document.createElement("div");
   merged.forEach(function(r){
    var b=balById[r.id],mb=mintable(r);
@@ -3956,7 +3959,7 @@ function render(){if(d)d.classList.toggle("kat-hide-bal",hideBalD());
    b.textContent="↑ Sent · "+kat(x.amountSat||0);
    var badge=document.createElement("span");badge.className="st"+(st==="Failed"?" fail":"");badge.textContent=st;b.appendChild(badge);
    var sm=document.createElement("small");
-   sm.textContent="To "+(x.name?x.name+" → ":"")+(x.to||"UNKNOWN")+" · "+(x.time?new Date(x.time).toLocaleString():"time UNKNOWN")+" · fee "+(x.feeSat!==undefined?x.feeSat+" sat":"UNKNOWN")+" · not confirmed yet";
+   sm.textContent="To "+(x.name?x.name+" → ":"")+(x.to||"UNKNOWN")+" · "+(x.time?new Date(x.time).toLocaleString():"time UNKNOWN")+" · fee "+(x.feeSat!==undefined?x.feeSat+" "+feeUnit(x.net||netId):"UNKNOWN")+" · not confirmed yet";
    b.appendChild(sm);
    var det=document.createElement("small");det.hidden=true;det.textContent="txid "+x.txid+" · status "+st+" — verify in explorer before any resend.";
    b.appendChild(det);
@@ -3975,7 +3978,7 @@ function render(){if(d)d.classList.toggle("kat-hide-bal",hideBalD());
    var sm=document.createElement("small");
    sm.textContent=String(x.type||x.kind||"transfer").toUpperCase()+" · counterparty "+(cp?truncA(String(cp)):"UNKNOWN (gateway does not report it)")
     +" · "+(when?new Date(typeof when==="number"&&when<1e12?when*1000:when).toLocaleString():"height "+(x.height!==undefined?x.height:"UNKNOWN"))
-    +" · fee "+(typeof x.feeSat==="number"?x.feeSat+" sat":"UNKNOWN")
+    +" · fee "+(typeof x.feeSat==="number"?x.feeSat+" "+feeUnit(x.net||netId):"UNKNOWN")
     +(conf!==null?" · "+conf+" conf":"")
     +((x.receivedSat||x.sentSat)?" · received "+kat(x.receivedSat||0)+" · sent "+kat(x.sentSat||0):"");
    b.appendChild(sm);
@@ -4076,6 +4079,7 @@ document.querySelectorAll("[data-kw-sheet]").forEach(function(b){b.addEventListe
 document.querySelectorAll("[data-kw-sheet-close]").forEach(function(b){b.addEventListener("click",closeSheet);});
 document.querySelectorAll("[data-kw-drawer-tab]").forEach(function(b){b.addEventListener("click",function(){setTab(b.getAttribute("data-kw-drawer-tab"));});});
 document.querySelectorAll("[data-kw-filter]").forEach(function(b){b.addEventListener("click",function(){setTab(b.getAttribute("data-kw-filter"));});});
+document.querySelectorAll("[data-kw-asset-sel]").forEach(function(b){b.addEventListener("click",function(){setTab(b.getAttribute("data-kw-asset-sel"));});});
 document.querySelectorAll("[data-kw-view]").forEach(function(b){b.addEventListener("click",function(){showView(b.getAttribute("data-kw-view"));});});
 document.querySelectorAll("[data-kw-info]").forEach(function(b){b.addEventListener("click",function(){var x=$(b.getAttribute("data-kw-info"));if(x)x.hidden=!x.hidden;});});
 document.querySelectorAll("[data-kw-goto-tab]").forEach(function(b){b.addEventListener("click",function(){var x=$("kw-protected");if(x)x.hidden=true;setTab(b.getAttribute("data-kw-goto-tab"));});});
@@ -4121,14 +4125,14 @@ async function liveRate(userRate){try{
   if(!r||r.status!==200||!r.data||r.data.ok===false)throw new Error("UNKNOWN");
   var c=katCongestionRate(r.data,userRate);
   return{rate:c.rate,note:c.raised?c.reason:""};
- }catch(e){return{rate:userRate,note:"Mempool congestion UNKNOWN — gateway /api/mempool unreachable; kept your "+userRate+" sat/vB, not blocked."};}}
+ }catch(e){return{rate:userRate,note:"Mempool congestion UNKNOWN — gateway /api/mempool unreachable; kept your "+userRate+" Katoshi/vB, not blocked."};}}
 function buildPacket(dest,amountSat,rate){
  var a=acct();
  var sel=katSelectCoins(pf&&pf.utxos||[],{targetSat:amountSat,
   feeSatFor:function(n,withChange){return Math.ceil((10.5+57.5*n+43*(withChange?2:1))*rate-1e-9);}});
  lastSendProof=sel;
  if(!sel.ok)throw new Error(sel.code==="DESCENDANT_LIMIT"?sel.detail:
-  "INSUFFICIENT_TESTNET_FUNDS spendable "+sel.spendableSat+" sat — protected/inscription/rune UTXOs never spent ("+sel.excludedProtected.count+" protected, "+sel.excludedDescendant.count+" too-deep excluded), nothing sent");
+  "INSUFFICIENT_TESTNET_FUNDS spendable "+sel.spendableSat+" Katoshi — protected/inscription/KatRune UTXOs never spent ("+sel.excludedProtected.count+" protected, "+sel.excludedDescendant.count+" too-deep excluded), nothing sent");
  return packet(a,dest,amountSat,rate,sel.inputs,sel.withChange?sel.change:0,sel.feeSat);}
 function packet(a,dest,amountSat,rate,inputs,change,feeSat){
  var outputs=[{role:"payment",address:dest,amountSat:amountSat}];
@@ -4206,6 +4210,7 @@ function feeBaseRate(){
  if(sendFee.id==="slow")return t.economy||1;
  if(sendFee.id==="fast")return t.fast||5;
  return t.normal||2;}
+function feeUnit(net){return (net||netId)==="btct"?"sat":"Katoshi";} /* display unit: 1 KAT = 100,000,000 Katoshi; BTC keeps sat. */
 function feeEta(id){if(netId==="btct")return id==="slow"?"~3 blocks · ~30 min est.":id==="fast"?"~1 block · ~10 min est.":id==="custom"?"ETA depends on rate":"~2 blocks · ~20 min est.";return id==="slow"?"~3 blocks · ~7.5 min est.":id==="fast"?"~1 block · ~2.5 min est.":id==="custom"?"ETA depends on rate":"~2 blocks · ~5 min est.";}
 function effectiveRate(){
  var base=feeBaseRate();
@@ -4232,10 +4237,10 @@ function amountCheck(){
  if(!raw)return{state:"empty",sat:null,msg:""};
  if(!/^\\d+(\\.\\d+)?$/.test(raw))return{state:"invalid",sat:null,msg:"Amount must be a plain number in KAT, like 1.5 — no commas, signs or exponent."};
  var frac=(raw.split(".")[1]||"");
- if(frac.length>8)return{state:"invalid",sat:null,msg:"Too many decimals — KAT has 8 decimal places (1 sat = 0.00000001 KAT)."};
+ if(frac.length>8)return{state:"invalid",sat:null,msg:"Too many decimals — KAT has 8 decimal places (1 Katoshi = 0.00000001 KAT)."};
  var sat=parseAmount(raw);
  if(sat===null||sat<=0)return{state:"invalid",sat:null,msg:"Amount must be greater than 0 KAT."};
- if(sat<330)return{state:"invalid",sat:sat,msg:"Below dust minimum — send at least 0.00000330 KAT (330 sat)."};
+ if(sat<330)return{state:"invalid",sat:sat,msg:"Below dust minimum — send at least 0.00000330 KAT (330 Katoshi)."};
  return{state:"valid",sat:sat,msg:""};}
 function renderFeeTiles(previewFee){
  document.querySelectorAll("[data-kw-fee]").forEach(function(b){
@@ -4251,12 +4256,12 @@ function renderFeeTiles(previewFee){
   if(id==="custom"&&!rate){det.textContent="Set rate\\n"+feeEta(id);return;}
   var eff=sel?effectiveRate().rate:rate;
   var total=sel&&previewFee!==null&&previewFee!==undefined?previewFee:Math.ceil(141*eff);
-  det.textContent=eff+" sat/vB · fee ~"+total+" sat\\n"+feeEta(id);});
+  det.textContent=eff+" "+feeUnit()+"/vB · fee ~"+total+" "+feeUnit()+"\\n"+feeEta(id);});
  var rateEl=$("kw-send-rate");if(rateEl)rateEl.value=String(effectiveRate().rate);
  var note=$("kw-send-fee-note");if(!note)return;
  var eff=effectiveRate();
- note.textContent=(sendFee.tiersLive?"Live mempool tiers (gateway estimate, not a guarantee). ":"Live tiers UNKNOWN — defaults Slow 1 / Avg 2 / Fast 5 sat/vB shown as estimates. ")
-  +"Selected "+eff.base+" sat/vB"+(eff.raised?" → congestion floor raises actual to "+eff.rate+" sat/vB before Review. "+eff.note:"")
+ note.textContent=(sendFee.tiersLive?"Live mempool tiers (gateway estimate, not a guarantee). ":"Live tiers UNKNOWN — defaults Slow 1 / Avg 2 / Fast 5 Katoshi/vB shown as estimates. ")
+  +"Selected "+eff.base+" Katoshi/vB"+(eff.raised?" → congestion floor raises actual to "+eff.rate+" Katoshi/vB before Review. "+eff.note:"")
   +" · "+feeEta(sendFee.id)+". Block target ~150s; confirmation time is never guaranteed.";
  if(netId==="btct")note.textContent=(sendFee.tiersLive?"Live fee estimates from mempool.space testnet4 Esplora (not a guarantee). ":"Live tiers UNKNOWN — defaults Slow 1 / Avg 2 / Fast 5 sat/vB shown as estimates. ")+"Selected "+eff.base+" sat/vB · "+feeEta(sendFee.id)+". Block target ~10 min; confirmation time is never guaranteed.";}
 function updateSendUi(){
@@ -4278,10 +4283,10 @@ function updateSendUi(){
  var pool=eligibleUtxos(),poolSat=pool.reduce(function(s,u){return s+u.valueSat;},0);
  if(avail)avail.textContent=spendable===null
   ?"Available UNKNOWN — connect wallet / refresh portfolio. Protected balance is not available."
-  :"Available "+kat(spendable)+" (spendable only; protected inscription/rune/domain UTXOs excluded)"
+  :"Available "+kat(spendable)+" (spendable only; protected inscription/KatRune/domain UTXOs excluded)"
    +(pf&&pf.utxosTruncated?" · UTXO list truncated — MAX uses listed UTXOs only ("+kat(poolSat)+")":"")
    +" · Total balance "+kat(pf.balanceSat||0)+" is NOT all spendable.";
- var un2=$("kw-send-unavail");if(un2)un2.textContent="Unavailable "+(pf&&pf.address===acct()?kat(Math.max(0,(pf.balanceSat||0)-(pf.spendableSat||0))):"UNKNOWN")+" — protected inscription/rune/domain UTXOs are never spent as plain KAT. Tap Unlock on the balance card to explain / manage them.";
+ var un2=$("kw-send-unavail");if(un2)un2.textContent="Unavailable "+(pf&&pf.address===acct()?kat(Math.max(0,(pf.balanceSat||0)-(pf.spendableSat||0))):"UNKNOWN")+" — protected inscription/KatRune/domain UTXOs are never spent as plain KAT. Tap Unlock on the balance card to explain / manage them.";
  var amt=amountCheck(),amsg=$("kw-send-amount-msg"),amtEl=$("kw-send-amount");
  var eff=effectiveRate(),preview=null,previewFee=null,amtErr=amt.state==="invalid"?amt.msg:"";
  if(amt.state==="valid"){
@@ -4290,7 +4295,7 @@ function updateSendUi(){
   else if(pf&&arr(pf.utxos).length){
    var estFee=feeForTx(Math.max(1,pool.length),false,eff.rate);
    if(preview&&preview.code==="DESCENDANT_LIMIT")amtErr=preview.detail;
-   else amtErr="Insufficient available — amount "+kat(amt.sat)+" + network fee (about "+estFee+" sat at "+eff.rate+" sat/vB) exceeds available "+kat(poolSat)+" from listed spendable UTXOs. Protected balance cannot pay. Lower amount or use MAX.";
+   else amtErr="Insufficient available — amount "+kat(amt.sat)+" + network fee (about "+estFee+" Katoshi at "+eff.rate+" Katoshi/vB) exceeds available "+kat(poolSat)+" from listed spendable UTXOs. Protected balance cannot pay. Lower amount or use MAX.";
   }else if(spendable!==null&&amt.sat>spendable)
    amtErr="Insufficient available — amount "+kat(amt.sat)+" exceeds available "+kat(spendable)+" before network fee. Protected balance cannot pay.";
  }
@@ -4298,7 +4303,7 @@ function updateSendUi(){
   amtEl.classList.toggle("kwd-valid",amt.state==="valid"&&!amtErr);
   if(amtErr)amtEl.setAttribute("aria-invalid","true");else amtEl.removeAttribute("aria-invalid");}
  if(amsg){amsg.textContent=amtErr||(amt.state==="valid"&&previewFee!==null
-   ?"✓ Amount + network fee "+previewFee+" sat = total debit "+kat(amt.sat+previewFee)+(sendMaxMode?" · MAX recalculates if fee changes":""):"");
+   ?"✓ Amount + network fee "+previewFee+" Katoshi = total debit "+kat(amt.sat+previewFee)+(sendMaxMode?" · MAX recalculates if fee changes":""):"");
   amsg.className="kwd-msg"+(amtErr?" err":amt.state==="valid"?" ok":"");}
  renderFeeTiles(previewFee);
  var reason="";
@@ -4332,13 +4337,13 @@ function applyMax(announce){
  if(netId==="btct"){btcApplyMax();return;}
  var eff=effectiveRate(),mx=computeMax(eff.rate),amsg=$("kw-send-amount-msg");
  if(!mx){sendMaxMode=false;
-  if(amsg){amsg.textContent="MAX unavailable — no listed spendable UTXO can cover amount + fee at "+eff.rate+" sat/vB after excluding protected/too-deep UTXOs. Refresh portfolio or lower the fee.";
+  if(amsg){amsg.textContent="MAX unavailable — no listed spendable UTXO can cover amount + fee at "+eff.rate+" Katoshi/vB after excluding protected/too-deep UTXOs. Refresh portfolio or lower the fee.";
    amsg.className="kwd-msg err";}
   updateSendUi();return null;}
  sendMaxMode=true;
  var el=$("kw-send-amount");if(el)el.value=fmtKatInput(mx.amountSat);
  updateSendUi();
- if(amsg){amsg.textContent="MAX "+kat(mx.amountSat)+" = listed spendable "+kat(mx.totalSat)+" − network fee "+mx.feeSat+" sat at "+eff.rate+" sat/vB ("+mx.inputs+" input(s), no change output, dust avoided). Protected UTXOs excluded. Changing fee recalculates MAX.";
+ if(amsg){amsg.textContent="MAX "+kat(mx.amountSat)+" = listed spendable "+kat(mx.totalSat)+" − network fee "+mx.feeSat+" Katoshi at "+eff.rate+" Katoshi/vB ("+mx.inputs+" input(s), no change output, dust avoided). Protected UTXOs excluded. Changing fee recalculates MAX.";
   amsg.className="kwd-msg ok";}
  if(announce)kwdToast("MAX amount set after fee");
  return mx;}
@@ -4349,10 +4354,10 @@ function selectFee(id){
 function openCustomFee(box){
  var eff=effectiveRate(),cur=sendFee.customRate||eff.base||2;
  var wrap=document.createElement("div");
- var lab=document.createElement("label");lab.className="kwd-field";lab.textContent="Custom fee rate (sat/vB)";
+ var lab=document.createElement("label");lab.className="kwd-field";lab.textContent="Custom fee rate ("+feeUnit()+"/vB)";
  var row=document.createElement("div");row.className="kwd-fieldrow";
  var inp=document.createElement("input");inp.id="kw-fee-custom-rate";inp.inputMode="decimal";
- inp.value=String(cur);inp.setAttribute("aria-label","Custom fee rate satoshis per virtual byte");
+ inp.value=String(cur);inp.setAttribute("aria-label","Custom fee rate "+(netId==="btct"?"satoshis":"Katoshi")+" per virtual byte");
  row.appendChild(inp);wrap.appendChild(lab);wrap.appendChild(row);
  var info=document.createElement("p");info.className="kwd-msg";info.setAttribute("aria-live","polite");wrap.appendChild(info);
  var btns=document.createElement("div");btns.className="kwd-rowbtns";
@@ -4364,9 +4369,9 @@ function openCustomFee(box){
   var amt=amountCheck(),preview=valid&&amt.state==="valid"?previewSelect(amt.sat,rate):null;
   var total=preview&&preview.ok?preview.feeSat:Math.ceil(141*rate);
   var fast=(sendFee.tiers&&sendFee.tiers.fast)||5;
-  info.textContent=!valid?"Enter a rate from 1 to 1000 sat/vB."
-   :"Estimated network fee ~"+total+" sat at "+rate+" sat/vB · "+feeEta("custom")
-    +(rate>100||rate>fast*10?" · ⚠ EXTREME fee — far above Fast ("+fast+" sat/vB). This burns testnet KAT for little/no speed gain.":"")
+  info.textContent=!valid?"Enter a rate from 1 to 1000 "+feeUnit()+"/vB."
+   :"Estimated network fee ~"+total+" "+feeUnit()+" at "+rate+" "+feeUnit()+"/vB · "+feeEta("custom")
+    +(rate>100||rate>fast*10?" · ⚠ EXTREME fee — far above Fast ("+fast+" "+feeUnit()+"/vB). This burns testnet "+(netId==="btct"?"tBTC":"KAT")+" for little/no speed gain.":"")
     +(rate<((sendFee.tiers&&sendFee.tiers.economy)||1)?" · Below live Slow tier — may wait many blocks.":"");
   info.className="kwd-msg"+(valid&&(rate>100||rate>fast*10)?" warn":valid?"":" err");
   apply.disabled=!valid;
@@ -4377,7 +4382,7 @@ function openCustomFee(box){
  apply.addEventListener("click",function(){var rate=sync();if(rate===null)return;
   sendFee.id="custom";sendFee.customRate=rate;closeSheet();
   if(sendMaxMode)applyMax(false);else updateSendUi();
-  kwdToast("Custom fee "+rate+" sat/vB");});
+  kwdToast("Custom fee "+rate+" "+feeUnit()+"/vB");});
  setTimeout(function(){if(inp.focus)inp.focus();},30);}
 function pendingSends(){
  try{var x=JSON.parse(localStorage.getItem("kat_pending_sends")||"[]");
@@ -4552,12 +4557,12 @@ if(prep)prep.addEventListener("click",async function(){
    "From: "+sendMeta.from+" (Account 1)\\n"+
    "To: "+(sendMeta.name?sendMeta.name+" → ":"")+dest+"\\n"+
    "Network: KAT Testnet · Taproot tkat1p\\n"+
-   "Network fee: "+pendingPacket.feeSat+" sat at "+rate+" sat/vB"+(v.eff.raised?" (raised from selected "+v.eff.base+" by live congestion floor)":"")+" · ETA "+sendMeta.eta+" (estimate)\\n"+
-   "Service fee: 0 sat (plain KAT send)\\n"+
+   "Network fee: "+pendingPacket.feeSat+" Katoshi at "+rate+" Katoshi/vB"+(v.eff.raised?" (raised from selected "+v.eff.base+" by live congestion floor)":"")+" · ETA "+sendMeta.eta+" (estimate)\\n"+
+   "Service fee: 0 Katoshi (plain KAT send)\\n"+
    "Total debit: "+kat(totalDebit)+"\\n"+
    "Remaining available after send: "+kat(Math.max(0,remaining))+"\\n"+
    "Change back to you: "+kat(change)+"\\n"+
-   "Inputs: "+pendingPacket.inputs.length+" spendable UTXO(s) · protected excluded "+sendMeta.protectedCount+" ("+sendMeta.protectedSat+" sat, never spent) · depth "+sendMeta.depth+"/20"+
+   "Inputs: "+pendingPacket.inputs.length+" spendable UTXO(s) · protected excluded "+sendMeta.protectedCount+" ("+sendMeta.protectedSat+" Katoshi, never spent) · depth "+sendMeta.depth+"/20"+
    (sendMeta.selfSend?"\\n⚠ SELF-SEND: recipient is your own address; network fee still applies.":"")+
    "\\n"+(wmode()==="web"?"Confirm signs in this page with your unlocked web wallet.":"Confirm asks the extension to approve/sign.");
   fillReview(sendMeta,pendingPacket);
@@ -4637,7 +4642,7 @@ if(conf)conf.addEventListener("click",async function(){
   $("kw-send-review-box").hidden=true;
   var suc=$("kw-send-success");suc.hidden=false;
   var sTt=$("kw-send-success-title");if(sTt)sTt.textContent="Transaction Sent";var sHh=$("kw-send-halo");if(sHh)sHh.textContent="✓";
-  $("kw-send-success-text").textContent="◷ Pending — broadcast to mempool, NOT confirmed yet. Amount "+kat(meta.amountSat)+" to "+(meta.name?meta.name+" → ":"")+meta.to+" · network fee "+meta.feeSat+" sat · txid "+lastSendTx.txid+". It confirms when mined; History shows Pending until the indexer reads it back.";
+  $("kw-send-success-text").textContent="◷ Pending — broadcast to mempool, NOT confirmed yet. Amount "+kat(meta.amountSat)+" to "+(meta.name?meta.name+" → ":"")+meta.to+" · network fee "+meta.feeSat+" Katoshi · txid "+lastSendTx.txid+". It confirms when mined; History shows Pending until the indexer reads it back.";
   if(status){status.textContent="Pending confirmation — do not resend.";status.className="kwd-msg ok";}
   kwdToast("Send pending — mempool");
   refresh();pollRefresh();
@@ -4657,7 +4662,7 @@ if(conf)conf.addEventListener("click",async function(){
  var nx2=$("kw-send-prepare");
  if(nx2&&sendStage==="review"){nx2.disabled=true;nx2.classList.remove("ready");}
 });
-/* ---- Send Runes (built-in web wallet approve->sign) ---- */
+/* ---- Send KATRUNES (built-in web wallet approve->sign) ---- */
 function fillRuneSelect(){var sel=$("kw-rune-send-rune");if(!sel)return;
  var cur=sel.value;sel.textContent="";
  arr(pf&&pf.runeBalances).forEach(function(r){
@@ -4666,7 +4671,7 @@ function fillRuneSelect(){var sel=$("kw-rune-send-rune");if(!sel)return;
   sel.appendChild(o);});
  if(cur)sel.value=cur;
  if(!sel.options.length){var o2=document.createElement("option");
-  o2.value="";o2.textContent="No rune balances — UNKNOWN until portfolio loads";
+  o2.value="";o2.textContent="No KatKatRune balances — UNKNOWN until portfolio loads";
   sel.appendChild(o2);}}
 function runeLeb(n){var o=[];n=BigInt(n);do{var b=Number(n&127n);n>>=7n;
  if(n>0n)b|=128;o.push(b);}while(n>0n);return o;}
@@ -4692,7 +4697,7 @@ if(rsb)rsb.addEventListener("click",function(){var x=$("kw-drawer-rune-send");
  rsb.classList.toggle("sel",!x.hidden);rsb.setAttribute("aria-pressed",!x.hidden?"true":"false");
  var kb=$("kw-send-asset-kat");if(kb){kb.classList.toggle("sel",x.hidden);kb.setAttribute("aria-pressed",x.hidden?"true":"false");}
  if(wmode()!=="web")$("kw-rune-send-review").textContent=
-  "Rune send signing is built-in web wallet only for now — connect/create the web wallet here, or send runes in the extension/desktop app. Nothing signed.";});
+  "KatRune send signing is built-in web wallet only for now — connect/create the web wallet here, or send KatRunes in the extension/desktop app. Nothing signed.";});
 var rsp=$("kw-rune-send-prepare"),rsc=$("kw-rune-send-confirm");
 if(rsp)rsp.addEventListener("click",async function(){
  var rev=$("kw-rune-send-review");pendingRunePacket=null;if(rsc)rsc.hidden=true;var rsuc0=$("kw-rune-send-success");if(rsuc0)rsuc0.hidden=true;
@@ -4756,9 +4761,9 @@ if(rsp)rsp.addEventListener("click",async function(){
    expiresAt:Date.now()+300000};
   rev.textContent="Send "+fmtRune(raw,div)+" "+rname(bal)+" ("+runeId+", raw "+raw.toString()+") to "+dest
    +"\\nLeftover runes back to you: "+fmtRune(runeSum-raw,div)
-   +(runeIns.some(function(o){return o.other;})?" + other runes on spent UTXOs return via pointer":"")
-   +"\\nPostage 330 sat to destination + 330 sat rune-change to you"
-   +"\\nNetwork fee "+chosen.feeSat+" sat at "+rate+" sat/vB · KAT change "+kat(chosen.change)
+   +(runeIns.some(function(o){return o.other;})?" + other KatRunes on spent UTXOs return via pointer":"")
+   +"\\nPostage 330 Katoshi to destination + 330 Katoshi rune-change to you"
+   +"\\nNetwork fee "+chosen.feeSat+" Katoshi at "+rate+" Katoshi/vB · KAT change "+kat(chosen.change)
    +(live.note?"\\n"+live.note+"; protected UTXOs excluded, depth "+txDepth+"/20":"")
    +"\\nInputs: "+inputs.length+" ("+runeIns.length+" rune, "+(inputs.length-runeIns.length)+" cardinal)"
    +"\\nKAT TESTNET ONLY — no value. Approve next to sign in the built-in web wallet.";
@@ -4785,7 +4790,7 @@ if(rsc)rsc.addEventListener("click",async function(){
    throw new Error("BROADCAST_FAILED "+((j&&j.error)||r.status)+" — signed tx "+signed.txid+" not in mempool.");
   rev.textContent="RUNE SEND BROADCAST — txid "+j.txid+" (mempool; runes move when it confirms and the indexer reads it back).";
   var rsuc=$("kw-rune-send-success");if(rsuc){rsuc.hidden=false;rsuc.textContent="✓ Success — rune send broadcast to mempool. txid "+j.txid+" · runes move when it confirms and the indexer reads it back.";}
-  kwdToast("Rune send broadcast — mempool");
+  kwdToast("KatRune send broadcast — mempool");
   pendingRunePacket=null;rsc.hidden=true;refresh();pollRefresh();
  }catch(e){rev.textContent=String(e&&e.message||e);}
  rsc.disabled=false;});
@@ -4861,7 +4866,7 @@ function renderBtc(){if(d)d.classList.toggle("kat-hide-bal",hideBalD());
  body.style.whiteSpace="normal";body.textContent="";
  if(tab==="assets"){body.style.whiteSpace="pre-wrap";body.textContent="Bitcoin Testnet balance: "+bpf.balanceKat.toFixed(8)+" tBTC\\nSpendable now (confirmed UTXOs): "+unitKat(bpf.spendableSat)+"\\nUnconfirmed: "+unitKat(Math.max(0,bpf.balanceSat-bpf.spendableSat))+"\\nUTXOs: "+bpf.utxoCount+" (see UTXO view)\\nInscriptions: UNKNOWN — Ordinals NOT INDEXED for Bitcoin Testnet in this wallet\\nRunes: UNKNOWN — NOT INDEXED for Bitcoin Testnet in this wallet\\nProvider: mempool.space testnet4 Esplora (keyless) · tip height "+(bpf.tip!==null&&bpf.tip!==undefined?bpf.tip:"UNKNOWN")+" · testnet coins have no value";}
  else if(tab==="inscriptions"){body.textContent="UNKNOWN — Ordinals / inscriptions are NOT INDEXED for Bitcoin Testnet in this wallet. Nothing invented. Switch to KAT Testnet for KATORDINALS.";}
- else if(tab==="runes"){body.textContent="UNKNOWN — Runes are NOT INDEXED for Bitcoin Testnet in this wallet. Nothing invented. Switch to KAT Testnet for KAT runes.";}
+ else if(tab==="runes"){body.textContent="UNKNOWN — Runes are NOT INDEXED for Bitcoin Testnet in this wallet. Nothing invented. Switch to KAT Testnet for KATRUNES.";}
  else if(tab==="domains"){body.textContent=".kat domains live on KAT Testnet only — switch network to KAT Testnet to see domains.";}
  else if(tab==="plots"){body.textContent="KATLAS plots live on KAT Testnet only — switch network to KAT Testnet to see plots.";}
  else if(tab==="characters"){body.textContent="KATLAS characters live on KAT Testnet only — switch network to KAT Testnet to see characters.";}
@@ -4886,7 +4891,7 @@ function openInscDetail(i){var box=$("kw-insc-detail");if(!box)return;box.textCo
  var big=document.createElement("div");big.className="kwd-bigprev";
  var pv=window.__katPreview&&url?window.__katPreview.node({ct:ct,url:url,preview:url.replace("/content/","/preview/"),name:"Inscription "+(i.number!==undefined?"#"+i.number:i.id)}):null;
  var pvw=document.createElement("div");pvw.className="pv";if(pv)pvw.appendChild(pv);
- var post=inscPostage(i);var badge=document.createElement("span");badge.className="kwd-sats";badge.textContent=post!==null?post+" sats":"postage UNKNOWN";
+ var post=inscPostage(i);var badge=document.createElement("span");badge.className="kwd-sats";badge.textContent=post!==null?post+" Katoshi":"postage UNKNOWN";
  pvw.appendChild(badge);big.appendChild(pvw);box.appendChild(big);
  var hd=document.createElement("p");hd.style.cssText="font-size:17px;margin:10px 0 2px";
  var hdb=document.createElement("b");hdb.style.color="#f5c542";hdb.textContent=i.number!==undefined?"#"+i.number:"#UNKNOWN";
@@ -5009,7 +5014,7 @@ function renderHome(){var chips=$("kw-home-chips"),hist=$("kw-home-history");if(
    var sm=document.createElement("small");
    sm.textContent=(en.pending?"To "+(x.name?x.name+" → ":"")+(x.to||"UNKNOWN"):"counterparty "+(cp?truncA(String(cp)):"UNKNOWN"))+" · "+(x.txid?truncA(x.txid):"txid UNKNOWN");
    b.appendChild(sm);
-   var det=document.createElement("small");det.hidden=true;det.textContent="txid "+(x.txid||"UNKNOWN")+" · status "+badge.textContent+" · fee "+(typeof x.feeSat==="number"?x.feeSat+" sat":"UNKNOWN");
+   var det=document.createElement("small");det.hidden=true;det.textContent="txid "+(x.txid||"UNKNOWN")+" · status "+badge.textContent+" · fee "+(typeof x.feeSat==="number"?x.feeSat+" "+feeUnit(x.net||netId):"UNKNOWN");
    b.appendChild(det);
    b.addEventListener("click",function(){if(netId==="btct"&&x.txid){window.open(NETS.btct.explorer+"/tx/"+x.txid,"_blank");return;}det.hidden=!det.hidden;});
    hist.appendChild(b);});});}
@@ -5098,8 +5103,8 @@ function fillReview(meta,pk){var rows=$("kw-review-rows");if(rows){rows.textCont
   rows.appendChild(drow("To",(meta.name?meta.name+" → ":"")+meta.to));
   rows.appendChild(drow("Amount",unitKat(meta.amountSat)));
   rows.appendChild(drow("Spending Amount",unitKat(meta.totalDebit)));}
- var fEl=$("kw-review-fee");if(fEl)fEl.textContent=meta.feeSat+" sat";
- var rEl=$("kw-review-rate");if(rEl)rEl.textContent=meta.rate+" sat/vB";
+ var fEl=$("kw-review-fee");if(fEl)fEl.textContent=meta.feeSat+" "+feeUnit(meta.net);
+ var rEl=$("kw-review-rate");if(rEl)rEl.textContent=meta.rate+" "+feeUnit(meta.net)+"/vB";
  var io=$("kw-review-io");if(!io||!pk)return;io.textContent="";
  var ih=document.createElement("b");ih.style.display="block";ih.style.marginTop="12px";ih.textContent="Transaction Details — Inputs ("+pk.inputs.length+")";io.appendChild(ih);
  pk.inputs.forEach(function(inp){io.appendChild(drow(unitKat(inp.amountSat),truncA(inp.address)+" · My Address · to-sign"));});
@@ -5383,7 +5388,7 @@ window.__katMoreMenu={open:function(){return !!menu&&!menu.hidden;},
    reveal confirmation. Etch/mint are single-tx runestone packets
    (forge.phase etch/mint, OP_RETURN dataHex + postage + etch
    0.001 KAT pinned fee output + change; mint network fee only),
-   coin selection excludes inscribed/rune UTXOs, exact
+   coin selection excludes inscribed/KatRune UTXOs, exact
    vsize x rate fee, broadcast + poll + indexer read-back
    (/rune, /address/<addr>/runes). Etch is the labelled KAT
    testnet single-tx adaptation (no ord name-commitment tx).
@@ -5393,7 +5398,7 @@ window.__katMoreMenu={open:function(){return !!menu&&!menu.hidden;},
    never drift. See FORGE-FEE-MODEL-2026-12-17.md. */
 const forgeFeesJs = readFileSync(join(root, 'src', 'forge-fees.js'), 'utf8')
   .replace(/^export /gm, '');
-const forgeFeeUiHtml = `<div class="fg-card" id="fg-fee-ui"><h3 style="margin-top:0">FORGE fee — pay for size, like Bitcoin</h3><p class="fg-help">Locked: inscribe 0.05 KAT/KB service fee + network sat/vB; etch 0.001 KAT flat + network; mint network fee only. Plus 330 sat postage. Bigger file pays more. Testnet KAT has no USD price. Priority tiers are live estimates from the actual mempool (projected-block cutoff fee rates, floored at the node relay minimum) — never invented. Custom is your own bid.</p><div class="fg-radios" role="radiogroup" aria-label="Fee rate tier"><label><input type="radio" name="fg-fee-tier" value="economy" checked> <span id="fg-tier-economy">Economy — loading live estimate…</span></label><label><input type="radio" name="fg-fee-tier" value="normal"> <span id="fg-tier-normal">Normal — loading live estimate…</span></label><label><input type="radio" name="fg-fee-tier" value="fast"> <span id="fg-tier-fast">Fast — loading live estimate…</span></label><div class="fg-help" id="fg-fee-live-note">Live fee estimate: loading from gateway mempool…</div><label><input type="radio" name="fg-fee-tier" value="custom"> Custom <input type="number" id="fg-fee-custom" min="0.1" max="1000" step="0.1" value="1" aria-label="Custom fee rate in satoshis per virtual byte"> sat/vB</label></div><div class="out" id="fg-fee-est" aria-live="polite">Prepare an inscription or etch above to see the exact vB breakdown for its size.</div></div>`;
+const forgeFeeUiHtml = `<div class="fg-card" id="fg-fee-ui"><h3 style="margin-top:0">FORGE fee — pay for size, like Bitcoin</h3><p class="fg-help">Locked: inscribe 0.05 KAT/KB service fee + network Katoshi/vB; etch 0.001 KAT flat + network; mint network fee only. Plus 330 Katoshi postage. Display unit: 1 KAT = 100,000,000 Katoshi. Bigger file pays more. Testnet KAT has no USD price. Priority tiers are live estimates from the actual mempool (projected-block cutoff fee rates, floored at the node relay minimum) — never invented. Custom is your own bid.</p><div class="fg-radios" role="radiogroup" aria-label="Fee rate tier"><label><input type="radio" name="fg-fee-tier" value="economy" checked> <span id="fg-tier-economy">Economy — loading live estimate…</span></label><label><input type="radio" name="fg-fee-tier" value="normal"> <span id="fg-tier-normal">Normal — loading live estimate…</span></label><label><input type="radio" name="fg-fee-tier" value="fast"> <span id="fg-tier-fast">Fast — loading live estimate…</span></label><div class="fg-help" id="fg-fee-live-note">Live fee estimate: loading from gateway mempool…</div><label><input type="radio" name="fg-fee-tier" value="custom"> Custom <input type="number" id="fg-fee-custom" min="0.1" max="1000" step="0.1" value="1" aria-label="Custom fee rate in Katoshi per virtual byte"> Katoshi/vB</label></div><div class="out" id="fg-fee-est" aria-live="polite">Prepare an inscription or etch above to see the exact vB breakdown for its size.</div></div>`;
 const forgeSigningJs = `(function(){"use strict";
 ${coinSelectJs}
 ${forgeFeesJs}
@@ -5632,7 +5637,7 @@ setStage("RECOVERY_COMMIT_FUNDED",
 [r.signedReveal
 ?"STILL WORKING — the first part is paid for and the second part is already approved; it finishes automatically once the first part confirms."
 :"RETRY REVEAL ONLY — a funded commit already exists for "+pending.title,
-"Commit: "+r.commit.txid+":"+r.commit.vout+" · "+r.commit.amountSat+" sat reserve",
+"Commit: "+r.commit.txid+":"+r.commit.vout+" · "+r.commit.amountSat+" Katoshi reserve",
 "Protocol/size fees were already paid in that commit. Reveal pays tiny network fee only.",
 "Do NOT publish/prepare again (double charge). Use RETRY REVEAL, or explicitly abandon the funded commit."]);
 if(r.signedReveal)startBundledWatcher();
@@ -5651,7 +5656,7 @@ function abandonRecovery(){var info=recoveryInfo();clearRecovery();
 if(pending&&pending.commit)pending=null;
 setStage("RECOVERY_ABANDONED",
 ["Funded-commit recovery abandoned by you"+(info?" for "+info.title:"")+".",
-info?"Commit "+info.commit.txid+" reserve ("+info.commit.amountSat+" sat) stays at the commit address; fees already paid are NOT refunded and the website/inscription will not publish from this record.":"Nothing was abandoned.",
+info?"Commit "+info.commit.txid+" reserve ("+info.commit.amountSat+" Katoshi) stays at the commit address; fees already paid are NOT refunded and the website/inscription will not publish from this record.":"Nothing was abandoned.",
 "A fresh publish will pay the full fee again."]);
 showSignButton();return info;}
 function adoptCommit(commit){if(!pending||pending.commit||!commit
@@ -5839,9 +5844,9 @@ feeSatFor:function(n,withChange){return Math.ceil(runeVsize(n,
 withChange?base.concat([{role:"change"}]):base)*feeRate-1e-9);}});
 if(!sel.ok)throw fail(sel.code==="DESCENDANT_LIMIT"?"DESCENDANT_LIMIT":
 "INSUFFICIENT_TESTNET_FUNDS",sel.code==="DESCENDANT_LIMIT"?sel.detail:
-"spendable (inscribed/rune UTXOs excluded) "+sel.spendableSat+" sat, need "
-+(isEtch?"0.001 KAT etch service fee + ":"")+POSTAGE+" sat postage + network fee at "
-+feeRate+" sat/vB — nothing signed");
+"spendable (inscribed/KatRune UTXOs excluded) "+sel.spendableSat+" Katoshi, need "
++(isEtch?"0.001 KAT etch service fee + ":"")+POSTAGE+" Katoshi postage + network fee at "
++feeRate+" Katoshi/vB — nothing signed");
 var inputs=sel.inputs,chosen={outputs:sel.withChange?base.concat(
 [{role:"change",address:account,amountSat:sel.change}]):base,
 feeSat:sel.feeSat};
@@ -5892,7 +5897,7 @@ payloadSha256:null,params:params,runestoneHex:hex,logo:isEtch?(spec.logo||null):
 title:spec.title||spec.kind,commit:null};
 var rlines=["PREPARED (testnet only — not signed, not broadcast)",
 "Kind: "+pending.kind+" · "+pending.title];
-if(isEtch){rlines.push("Rune: "+params.name
+if(isEtch){rlines.push("KatRune: "+params.name
 +(params.symbol?" · symbol "+params.symbol:"")
 +" · divisibility "+(params.divisibility||0)
 +" · premine "+(params.premine||"0")
@@ -5908,9 +5913,9 @@ if(pending.logo)rlines.push("With Logo ("+pending.logo.mode+"): payload "+
 try{rlines.push.apply(rlines,forgeFeeLines(
 forgeEstimateEtch(params.name,selectedFeeRate())));}
 catch(e){rlines.push("FORGE fee: UNKNOWN — live mempool estimate not loaded yet; signing refreshes it and fails closed if unavailable.");}}
-else rlines.push("Rune: "+params.rune+(params.runeId?"":" (name resolved via gateway /rune lookup at signing; mint window + terms checked before any wallet request)"),
+else rlines.push("KatRune: "+params.rune+(params.runeId?"":" (name resolved via gateway /rune lookup at signing; mint window + terms checked before any wallet request)"),
 hex?"Runestone: "+hex:"Runestone built after lookup resolves the rune id.",
-"Mint fee: network fee only (exact vsize x rate) + "+POSTAGE+" sat postage to yourself. No service fee.");
+"Mint fee: network fee only (exact vsize x rate) + "+POSTAGE+" Katoshi postage to yourself. No service fee.");
 rlines.push("Next: connect KATORDINALS extension (tkat1p), request signature. Keys stay in wallet; approve in popup only.");
 setStage("PREPARED",rlines);showSignButton();showFeeEstimate();
 return Promise.resolve(pending);
@@ -5936,13 +5941,13 @@ logoRole:spec.logoRole||null,commit:null};
 var lines=["PREPARED (testnet only — not signed, not broadcast)",
 "Kind: "+pending.kind+(pending.title!==pending.kind?" · "+pending.title:""),
 "Payload: "+bytes.length.toLocaleString()+" bytes (cap 65,536) · "+pending.contentType,
-"SHA-256: "+hash].concat(pending.extraServiceFeeSat===800000000?["Domain site fee: 8 KAT (800,000,000 sat) to FORGE fee recipient "+ETCH_FEE_ADDR+" \u2014 separate from inscription size fee below. Testnet, no value."]:pending.extraServiceFeeSat===100000000?["KATLAS claim fee: 1 KAT (100,000,000 sat) to FORGE fee recipient "+ETCH_FEE_ADDR+" \u2014 separate from inscription size fee below. Testnet, no value."]:[]);
+"SHA-256: "+hash].concat(pending.extraServiceFeeSat===800000000?["Domain site fee: 8 KAT (800,000,000 Katoshi) to FORGE fee recipient "+ETCH_FEE_ADDR+" \u2014 separate from inscription size fee below. Testnet, no value."]:pending.extraServiceFeeSat===100000000?["KATLAS claim fee: 1 KAT (100,000,000 Katoshi) to FORGE fee recipient "+ETCH_FEE_ADDR+" \u2014 separate from inscription size fee below. Testnet, no value."]:[]);
 try{lines.push.apply(lines,forgeFeeLines(
 forgeEstimateInscribe(bytes.length,selectedFeeRate()))
 .concat(forgeTierLines(bytes.length),
 ["Exact commit reserve at selected rate: "+reserveSat(selectedFeeRate())
-+" sat (wallet-verified reveal vsize "+revealVsize(bytes.length,pending.contentType,false,metaBytes?metaBytes.length:0)
-+" vB; estimate above may differ by a few sat)."]));}
++" Katoshi (wallet-verified reveal vsize "+revealVsize(bytes.length,pending.contentType,false,metaBytes?metaBytes.length:0)
++" vB; estimate above may differ by a few Katoshi)."]));}
 catch(e){lines.push.apply(lines,forgeTierLines(bytes.length)
 .concat(["FORGE fee: UNKNOWN — live mempool estimate not loaded yet; signing refreshes it and fails closed if unavailable."]));}
 refreshFeeTiers();
@@ -5960,7 +5965,7 @@ btn.textContent=pending&&pending.commit&&!pending.resolved
 var feeSel={tier:"economy",custom:1};
 function renderLiveTiers(note){try{FORGE_FEE_TIERS.forEach(function(t){
 var el=document.getElementById("fg-tier-"+t.id);if(el)el.textContent=
-t.label+" "+(t.satPerVb===null?"UNKNOWN":t.satPerVb+" sat/vB")+
+t.label+" "+(t.satPerVb===null?"UNKNOWN":t.satPerVb+" Katoshi/vB")+
 " (~"+t.targetBlocks+" block"+(t.targetBlocks>1?"s":"")+")";});
 var n=document.getElementById("fg-fee-live-note");
 if(n&&note)n.textContent=note;}catch(e){}}
@@ -6015,7 +6020,7 @@ if(pending.kind==="rune-etch"&&pending.params)
 el.textContent=forgeFeeLines(forgeEstimateEtch(pending.params.name,selectedFeeRate())).join("\\n");
 else if(pending.kind==="rune-mint")
 el.textContent="Mint fee: network fee only — exact vsize x "
-+selectedFeeRate()+" sat/vB + "+POSTAGE+" sat postage to yourself. No service fee.";
++selectedFeeRate()+" Katoshi/vB + "+POSTAGE+" Katoshi postage to yourself. No service fee.";
 else el.textContent=forgeFeeLines(forgeEstimateInscribe(pending.payloadBytes.length,selectedFeeRate())).join("\\n")
 +"\\nExact packet reserve uses the wallet-verified reveal vsize for this content type.";
 }catch(e){var el2=document.getElementById("fg-fee-est");
@@ -6035,14 +6040,14 @@ if(!sel.ok){var feeSat=sel.eligibleCount?Math.ceil(Math.ceil(
 10.5+57.5*sel.eligibleCount+43*3)*feeRate):0;
 throw fail(sel.code==="DESCENDANT_LIMIT"?"DESCENDANT_LIMIT":
 "INSUFFICIENT_TESTNET_FUNDS",sel.code==="DESCENDANT_LIMIT"?sel.detail:
-"spendable "+sel.spendableSat+" sat, need "+(reserve+serviceFee+feeSat)+" ("+reserve+" commit reserve + "+serviceFee+" FORGE fees (0.05 KAT/KB"+(pending.extraServiceFeeSat===800000000?" + 8 KAT domain site fee":pending.extraServiceFeeSat===100000000?" + 1 KAT KATLAS claim fee":"")+") + "+feeSat+" network fee) — nothing signed");}
+"spendable "+sel.spendableSat+" Katoshi, need "+(reserve+serviceFee+feeSat)+" ("+reserve+" commit reserve + "+serviceFee+" FORGE fees (0.05 KAT/KB"+(pending.extraServiceFeeSat===800000000?" + 8 KAT domain site fee":pending.extraServiceFeeSat===100000000?" + 1 KAT KATLAS claim fee":"")+") + "+feeSat+" network fee) — nothing signed");}
 var inputs=sel.inputs,inSum=sel.inSum,feeSat=sel.feeSat;
 var outputs=[{role:"commit",amountSat:reserve},
 {role:"forge-fee",address:feeRecipient,amountSat:serviceFee}];
 var change=inSum-reserve-serviceFee-feeSat;
 if(change>=330)outputs.push({role:"change",address:account,amountSat:change});
 else feeSat=inSum-reserve-serviceFee;
-if(feeSat>1000000)throw fail("FEE_TOO_HIGH","fee "+feeSat+" sat exceeds the wallet FORGE cap — nothing signed");
+if(feeSat>1000000)throw fail("FEE_TOO_HIGH","fee "+feeSat+" Katoshi exceeds the wallet FORGE cap — nothing signed");
 return{version:2,chainId:"kat-testnet",forge:forgeMeta("commit",account,feeRate,feeRecipient),
 sighashType:0,
 inputs:inputs.map(function(u){return{txid:u.txid,vout:u.vout,amountSat:u.valueSat,address:account};}),
@@ -6059,7 +6064,7 @@ change=c.amountSat-POSTAGE-feeSat;
 if(change<330)throw fail("REVEAL_RESERVE_SHORT","commit reserve cannot cover postage + reveal fee + change — nothing signed");
 outputs.push({role:"change",address:account,amountSat:change});}
 else feeSat=c.amountSat-POSTAGE;/* dust slack folds into fee (wallet-checked) */
-if(feeSat<=0||feeSat>1000000)throw fail("FEE_TOO_HIGH","reveal fee "+feeSat+" sat outside wallet FORGE bounds — nothing signed");
+if(feeSat<=0||feeSat>1000000)throw fail("FEE_TOO_HIGH","reveal fee "+feeSat+" Katoshi outside wallet FORGE bounds — nothing signed");
 return{version:2,chainId:"kat-testnet",forge:forgeMeta("reveal",account,c.feeRate,c.feeRecipient),
 sighashType:0,
 inputs:[{txid:c.txid,vout:c.vout,amountSat:c.amountSat,address:c.address}],
@@ -6186,14 +6191,14 @@ var decl=new TextEncoder().encode(JSON.stringify(
 {kind:"rune-logo",rune:name}));
 if(logo.mode==="text")return[{role:"logo-text",kind:"inscribe-text",
 contentType:"application/json",payloadBytes:logo.payloadBytes,
-title:"Rune logo "+name}];
+title:"KatRune logo "+name}];
 if(mode==="web")return[{role:"logo-file-tag5",kind:"inscribe-file",
 contentType:logo.contentType,payloadBytes:logo.payloadBytes,
-metadataBytes:decl,title:logo.title||("Rune logo "+name)}];
+metadataBytes:decl,title:logo.title||("KatRune logo "+name)}];
 return[{role:"logo-file",kind:"inscribe-file",
 contentType:logo.contentType,payloadBytes:logo.payloadBytes,
-title:logo.title||("Rune logo "+name)},
-{role:"logo-decl",declFor:name,title:"Rune logo declaration "+name}];}
+title:logo.title||("KatRune logo "+name)},
+{role:"logo-decl",declFor:name,title:"KatRune logo declaration "+name}];}
 function prepareLogoJob(job,logoOf,queue){
 var spec={kind:job.kind||"inscribe-text",
 contentType:job.contentType||"application/json",
@@ -6208,7 +6213,7 @@ contentType:logo.contentType,title:logo.title||"",
 bytes:logo.payloadBytes.length,
 text:logo.mode==="text"?logo.logoText||"":""};
 setStage("LOGO_INSCRIBE_PENDING",["ETCH CONFIRMED — now inscribing the logo declaration by you (etcher)",
-"Rune: "+name+" · etch txid: "+etchTxid,
+"KatRune: "+name+" · etch txid: "+etchTxid,
 "Logo steps: "+jobs.map(function(j){return j.role;}).join(" -> ")
 +" · each step: approve in wallet, commit confirms, approve reveal",
 "Logo is NOT linked until the gateway /rune read-back shows it."]);
@@ -6230,19 +6235,19 @@ bytes:logoOf.bytes,title:logoOf.title,text:logoOf.text,
 inscriptionId:inscriptionId});
 var lines=[linked?"LOGO LINKED — gateway indexer shows the logo on the rune"
 :"LOGO INSCRIBED — gateway link read-back PENDING (UNKNOWN, not failed)",
-"Rune: "+(rune?(rune.spacedName||rune.name)+" ("+rune.id+")":logoOf.rune),
+"KatRune: "+(rune?(rune.spacedName||rune.name)+" ("+rune.id+")":logoOf.rune),
 "Logo inscription ID: "+inscriptionId,
 "Etch txid: "+(logoOf.etchTxid||"UNKNOWN"),
 linked?"logoInscriptionId read back from /rune/"+lookup
 +" — lists, detail, portfolio and balances now render this logo."
-:"/rune/"+lookup+" did not show logoInscriptionId yet (indexer lag or gateway without logo linking). The declaration inscription is confirmed on-chain; check the Runes tab shortly. Nothing invented."];
+:"/rune/"+lookup+" did not show logoInscriptionId yet (indexer lag or gateway without logo linking). The declaration inscription is confirmed on-chain; check the KATRUNES tab shortly. Nothing invented."];
 setStage(linked?"LOGO_LINKED_CONFIRMED":"LOGO_INSCRIBED_LINK_PENDING",lines);
 return state;})
 .catch(function(){
 setStage("LOGO_INSCRIBED_LINK_PENDING",
 ["LOGO INSCRIBED — gateway link read-back unavailable (UNKNOWN)",
-"Rune: "+logoOf.rune,"Logo inscription ID: "+inscriptionId,
-"Check the Runes tab once the gateway answers."]);
+"KatRune: "+logoOf.rune,"Logo inscription ID: "+inscriptionId,
+"Check the KATRUNES tab once the gateway answers."]);
 return state;});}
 function signAndBroadcast(opts){opts=opts||{};var broadcastTxid=null,forgePhase=null;
 if(opts.feeTier!==undefined||opts.customSatPerVb!==undefined)
@@ -6334,10 +6339,10 @@ var packet=buildRevealPacket(account,Date.now());
 setStage("WALLET_APPROVAL_PENDING",
 ["REVEAL SIGNING REQUEST — approve in the wallet only",
 "Kind: "+pending.kind+" · "+pending.payloadBytes.length.toLocaleString()+" bytes · SHA-256 "+pending.payloadSha256,
-"Commit: "+pending.commit.txid+":"+pending.commit.vout+" · "+pending.commit.amountSat+" sat at "+pending.commit.address,
+"Commit: "+pending.commit.txid+":"+pending.commit.vout+" · "+pending.commit.amountSat+" Katoshi at "+pending.commit.address,
 "Reveal puts the payload on-chain (tapscript envelope); inscription id is reveal txid + i0, only once confirmed.",
 "Chain: kat:testnet · Origin: "+origin,
-"Postage: "+POSTAGE+" sat to "+account+" · Reveal fee: "+packet.feeSat+" sat",
+"Postage: "+POSTAGE+" Katoshi to "+account+" · Reveal fee: "+packet.feeSat+" Katoshi",
 "Expires: "+new Date(packet.expiresAt).toISOString()]);
 return provider.request("kat_signPsbt",{packet:packet}).then(function(r){
 checkWalletTx(r,"reveal");
@@ -6379,23 +6384,23 @@ protectedSet[i.location.txid+":"+i.location.vout]=1;});
 var rr=rs[1].data;
 if(rr&&Array.isArray(rr.runeOutpoints))rr.runeOutpoints.forEach(function(o){
 protectedSet[o.txid+":"+o.vout]=1;});
-else notes.push("Rune-outpoint check unavailable on this gateway — inscribed UTXOs are still excluded from coin selection.");
+else notes.push("KatRune-outpoint check unavailable on this gateway — inscribed UTXOs are still excluded from coin selection.");
 var packet=buildRunePacket(account,res.data.utxos,feeRate,Date.now(),protectedSet);
 var vsize=runeVsize(packet.inputs.length,packet.outputs);
 setStage("WALLET_APPROVAL_PENDING",
 [(isEtch?"ETCH":"MINT")+" SIGNING REQUEST — approve in the wallet only",
-isEtch?"Rune: "+pending.params.name+" · premine "+(pending.params.premine||"0")
+isEtch?"KatRune: "+pending.params.name+" · premine "+(pending.params.premine||"0")
 +(pending.params.terms?" · cap "+pending.params.terms.cap+" x amount "+pending.params.terms.amount:" · not mintable")
-:"Rune: "+(pending.mintName||pending.params.rune)+" ("+pending.params.runeId+")",
+:"KatRune: "+(pending.mintName||pending.params.rune)+" ("+pending.params.runeId+")",
 isEtch?"Single-tx etch: name is only yours once confirmed + indexer read-back."
 :pending.mintTerms,
 "Runestone: "+packet.outputs[0].dataHex,
 "Chain: kat:testnet · Origin: "+origin,
-"Inputs: "+packet.inputs.length+" (inscribed/rune UTXOs excluded) · Postage: "+POSTAGE+" sat to "+account,
-isEtch?"FORGE service fee: 0.001 KAT ("+FORGE_ETCH_SERVICE_SAT+" sat) to "+ETCH_FEE_ADDR
+"Inputs: "+packet.inputs.length+" (inscribed/KatRune UTXOs excluded) · Postage: "+POSTAGE+" Katoshi to "+account,
+isEtch?"FORGE service fee: 0.001 KAT ("+FORGE_ETCH_SERVICE_SAT+" Katoshi) to "+ETCH_FEE_ADDR
 :"Service fee: none (mint is network fee only)",
 isEtch&&pending.logo?"With Logo ("+pending.logo.mode+"): after etch confirms, logo declaration inscription(s) follow in this flow, each approved by you, inscribe fee 0.05 KAT/KB + network each.":"",
-"Network fee: "+packet.feeSat+" sat ("+vsize+" vB x "+feeRate+" sat/vB, exact)"]
+"Network fee: "+packet.feeSat+" Katoshi ("+vsize+" vB x "+feeRate+" Katoshi/vB, exact)"]
 .concat(notes,["Expires: "+new Date(packet.expiresAt).toISOString()]));
 return provider.request("kat_signPsbt",{packet:packet}).then(function(r){
 checkWalletRuneTx(r,phase,packet);
@@ -6446,7 +6451,7 @@ if(done&&done.spent){
 if(commitResolutionDone(done))return state;
 setStage("COMMIT_ALREADY_SPENT",
 ["COMMIT ALREADY SPENT — the funded commit is gone, so no reveal can ever be signed against it",
-"Commit: "+pending.commit.txid+":"+pending.commit.vout+" · "+pending.commit.amountSat+" sat reserve",
+"Commit: "+pending.commit.txid+":"+pending.commit.vout+" · "+pending.commit.amountSat+" Katoshi reserve",
 done.spendTxid?("Spent by tx: "+done.spendTxid):"Spending tx: UNKNOWN (gateway could not read it back)",
 done.inscription?("That spend inscribed a DIFFERENT payload (inscription "+done.inscription.id+") — it is not this order's reveal.")
 :"That spend did not inscribe this order's payload.",
@@ -6469,9 +6474,9 @@ setStage("WALLET_APPROVAL_PENDING",
 "Kind: "+pending.kind+" · "+pending.payloadBytes.length.toLocaleString()+" bytes · SHA-256 "+pending.payloadSha256,
 "Wallet derives the commit address from your key + exact payload; popup shows it. Payload is not on-chain until the reveal confirms.",
 "Chain: kat:testnet · Origin: "+origin,
-"Inputs: "+packet.inputs.length+" · Commit reserve: "+packet.outputs[0].amountSat+" sat (postage "+POSTAGE+" + reveal fee)",
-"FORGE fees: "+packet.forge.serviceFeeSat+" sat total (inscription 0.05 KAT/KB"+(packet.forge.extraServiceFeeSat?" + domain site fee 8 KAT":"")+") to "+packet.forge.serviceFeeRecipient+" \u2014 testnet, no value",
-"Commit network fee: "+packet.feeSat+" sat ("+feeRate+" sat/vB)",
+"Inputs: "+packet.inputs.length+" · Commit reserve: "+packet.outputs[0].amountSat+" Katoshi (postage "+POSTAGE+" + reveal fee)",
+"FORGE fees: "+packet.forge.serviceFeeSat+" Katoshi total (inscription 0.05 KAT/KB"+(packet.forge.extraServiceFeeSat?" + domain site fee 8 KAT":"")+") to "+packet.forge.serviceFeeRecipient+" \u2014 testnet, no value",
+"Commit network fee: "+packet.feeSat+" Katoshi ("+feeRate+" Katoshi/vB)",
 "Expires: "+new Date(packet.expiresAt).toISOString()]);
 return provider.request("kat_signPsbt",{packet:packet}).then(function(r){
 checkWalletTx(r,"commit");
@@ -6497,10 +6502,10 @@ setStage("WALLET_APPROVAL_PENDING",
 ["SECOND APPROVAL — right now, back-to-back (approval 2 of 2)",
 "Kind: "+pending.kind+" · "+pending.payloadBytes.length.toLocaleString()+" bytes · SHA-256 "+pending.payloadSha256,
 "Approve the second part in the wallet now. After this, everything else is automatic: the first part is sent, waits for one confirmation, and the second part goes out by itself — you will NOT be asked again after the wait.",
-"Commit: "+pending.commit.txid+":"+pending.commit.vout+" · "+pending.commit.amountSat+" sat at "+pending.commit.address,
+"Commit: "+pending.commit.txid+":"+pending.commit.vout+" · "+pending.commit.amountSat+" Katoshi at "+pending.commit.address,
 "Reveal puts the payload on-chain (tapscript envelope); inscription id is reveal txid + i0, only once confirmed.",
 "Chain: kat:testnet · Origin: "+origin,
-"Postage: "+POSTAGE+" sat to "+account+" · Reveal fee: "+revealPacket.feeSat+" sat",
+"Postage: "+POSTAGE+" Katoshi to "+account+" · Reveal fee: "+revealPacket.feeSat+" Katoshi",
 "Expires: "+new Date(revealPacket.expiresAt).toISOString()]);
 return provider.request("kat_signPsbt",{packet:revealPacket}).then(function(r2){
 checkWalletTx(r2,"reveal");
@@ -6659,7 +6664,7 @@ origins:ORIGINS.slice(),cap:CAP,isTkat:isTkat,coinSelect:{select:katSelectCoins,
    every chain honestly reports UNKNOWN — balances are never invented
    and external-chain latency can never touch the main KAT ledger. */
 const inventoryChains = [
-  ['kat','KAT','KAT','KATORDINALS · KAT Runes'],
+  ['kat','KAT','KAT','KATORDINALS · KATRUNES'],
   ['bitcoin','Bitcoin','BTC','Ordinals · Runes'],
   ['litecoin','Litecoin','LTC','LiteScribe'],
   ['fractal','Fractal Bitcoin','FB','Ordinals'],
@@ -6718,7 +6723,7 @@ function queryChain(chain){
   if(pf&&pf.address){
    setCard("kat",(pf.balanceKat!=null?pf.balanceKat+" KAT testnet":"UNKNOWN"),
     (pf.inscriptionCount!=null?pf.inscriptionCount+" inscriptions":"UNKNOWN")+" · "+
-    (Array.isArray(pf.runeBalances)?pf.runeBalances.length+" rune balances":"UNKNOWN"));}
+    (Array.isArray(pf.runeBalances)?pf.runeBalances.length+" KatKatRune balances":"UNKNOWN"));}
   else setCard("kat","UNKNOWN — connect a wallet","UNKNOWN — connect a wallet");
   return{chain:"kat",status:"LIVE",height:d.height,readOnly:true,signing:false};})
  .catch(function(){setStatus("kat","Status: UNKNOWN — gateway offline, nothing invented");
@@ -6829,7 +6834,7 @@ function unreachable(label,q){
   "gateway did not answer (node or tunnel may be down).\\nQuery: "+
   q+"\\nNo result is invented.";}
 function katS(sat){return typeof sat==="number"&&isFinite(sat)?
- (sat/1e8).toFixed(8)+" KAT ("+sat+" sat)":"UNKNOWN";}
+ (sat/1e8).toFixed(8)+" KAT ("+sat+" Katoshi)":"UNKNOWN";}
 function when(t){return typeof t==="number"&&isFinite(t)?
  new Date(t*1000).toLocaleString():"UNKNOWN";}
 function ago(t){if(typeof t!=="number"||!isFinite(t))return "";
@@ -6891,7 +6896,7 @@ function renderBlock(out,label,b){
   r.appendChild(el("span",null,(t.coinbase?" coinbase":"")+
    " \u00b7 out "+katS(t.totalOutSat)+
    (t.coinbase?"":" \u00b7 fee "+katS(t.feeSat)+
-    " \u00b7 "+num(t.feeRateSatPerVb)+" sat/vB")+
+    " \u00b7 "+num(t.feeRateSatPerVb)+" Katoshi/vB")+
    " \u00b7 "+num(t.vsize)+" vB"));
   out.appendChild(r);});
  if(!txs.length&&Array.isArray(b.txids))
@@ -6913,7 +6918,7 @@ function renderTx(out,label,t){
  row(out,"Total in",katS(t.totalInSat));
  row(out,"Total out",katS(t.totalOutSat));
  if(!t.coinbase){row(out,"Fee",katS(t.feeSat));
-  row(out,"Fee rate",num(t.feeRateSatPerVb)+" sat/vB");}
+  row(out,"Fee rate",num(t.feeRateSatPerVb)+" Katoshi/vB");}
  ioList(out,"Inputs",Array.isArray(t.vin)?t.vin:[],function(v){
   var r=el("div");r.style.cssText=
    "padding:5px 0;border-bottom:1px solid rgba(255,255,255,.07);overflow-wrap:anywhere";
@@ -6940,7 +6945,7 @@ function renderAddress(out,label,d){
  row(out,"Spendable",katS(d.spendableSat));
  row(out,"UTXOs",num(d.utxoCount));
  row(out,"Inscriptions",num(d.inscriptionCount));
- row(out,"Runes held",Array.isArray(d.runeBalances)?
+ row(out,"KATRUNES held",Array.isArray(d.runeBalances)?
   d.runeBalances.length:"UNKNOWN");
  row(out,"Indexer height",num(d.indexerHeight));
  if(d.found===false)out.appendChild(el("div",null,
@@ -7071,7 +7076,7 @@ function runeEntry(r){
    supply:val(r.supply),premine:val(r.premine),
    address:val(r.etcher),owner:val(r.etcher),
    contentLength:"UNKNOWN",
-   contentType:"Rune etching record (live KAT testnet)",
+   contentType:"KatRune etching record (live KAT testnet)",
    height:num(r.height),reveal:val(r.etchingTxid)},
   contentText:name+" "+numLabel(n)+"\\nrune_id: "+val(r.id)+
    "\\nrune_number: "+numLabel(n)+
@@ -7131,7 +7136,7 @@ window.__katOpenInsc=function(i){
  if(!i||!i.id)return;
  registerLive(inscEntry(i,inscUrl(i)));
  openLive("ordinals",String(i.id).toLowerCase());};
-/* Satflow-style Runes view (DeWayn 2026-12-24): feature banner of
+/* Satflow-style KATRUNES view (DeWayn 2026-12-24): feature banner of
    latest etchings/mint activity, real-data stats, table columns,
    right activity feed. Presentation only — same gateway endpoints,
    indexer untouched. No invented floor/volume/%/sparkline. */
@@ -7193,9 +7198,9 @@ function sfRender(list,total,ok,ixHeight){
  banner.textContent="";stats.textContent="";feed.textContent="";
  if(!ok||!list.length){
   banner.appendChild(sfEl("div","mk-empty",ok?
-   "0 runes etched yet \u2014 honest empty. Etch the first in Forge.":
+   "0 KatKATRUNES etched yet \u2014 honest empty. Forge the first KatRune (etch) in Forge.":
    "Latest etchings UNKNOWN \u2014 gateway did not answer. Nothing invented."));
-  stats.appendChild(sfEl("div","sf-stat","Runes indexed: UNKNOWN"));
+  stats.appendChild(sfEl("div","sf-stat","KATRUNES indexed: UNKNOWN"));
   feed.appendChild(sfEl("h4",null,"Activity Feed"));
   feed.appendChild(sfEl("div","sf-fi","UNKNOWN \u2014 gateway offline."));
   return;}
@@ -7226,9 +7231,9 @@ function sfRender(list,total,ok,ixHeight){
    return a+(Number(r.mints)||0);},0),
   mintable=list.filter(function(r){
    return r.terms&&r.terms.mintable;}).length;
- [["Runes indexed",String(total)],["Total mints",String(mints)],
+ [["KATRUNES indexed",String(total)],["Total mints",String(mints)],
   ["Mintable",String(mintable)],
-  ["Rune listings","checking\u2026"],["Rune floor","checking\u2026"]]
+  ["KatKatRune listings","checking\u2026"],["KatRune floor","checking\u2026"]]
  .forEach(function(pair,i){
   var d=sfEl("div","sf-stat");
   d.appendChild(sfEl("b",i===3?"sf-listings":
@@ -7277,7 +7282,7 @@ function sfMarket(ls){
   var items=[];
   (trades||[]).slice(0,8).forEach(function(t){
    items.push({t:t.detectedAt||"",text:(t.assetType==="rune"?
-     "Rune sale ":"Inscription sale ")+sfKat(t.priceSat),
+     "KatRune sale ":"Inscription sale ")+sfKat(t.priceSat),
     sub:"h"+num(t.height)+
      (t.detectedAt?" \u00b7 "+
       sfRel(Math.floor(Date.parse(t.detectedAt)/1000)):"")});});
@@ -7315,7 +7320,7 @@ function runeTiles(list,total,state,fullTotal){
  var grid=document.getElementById("live-rune-tiles");
  if(note)note.textContent=state==="unknown"?
   "gateway unreachable \u2014 live runes UNKNOWN":
-  state==="empty"?"0 runes etched on KAT testnet yet \u2014 honest empty":
+  state==="empty"?"0 KatKATRUNES etched on KAT testnet yet \u2014 honest empty":
   (typeof fullTotal==="number"&&fullTotal!==total?
    fullTotal+" runes indexed on KAT testnet \u00b7 "+total+
    " match the current search/filters":
@@ -7327,19 +7332,19 @@ function runeTiles(list,total,state,fullTotal){
   var d=document.createElement("div");d.className="mk-empty";
   d.style.gridColumn="1/-1";
   d.textContent=state==="empty"?
-   "0 runes etched on KAT testnet yet \u2014 honest empty. Etch the first in Forge.":
+   "0 KatKATRUNES etched on KAT testnet yet \u2014 honest empty. Forge the first KatRune (etch) in Forge.":
    "Live rune tiles UNKNOWN \u2014 gateway did not serve the rune list. Nothing is invented.";
   grid.appendChild(d);return;}
  if(!list.length){
   var d0=document.createElement("div");d0.className="mk-empty";
   d0.style.gridColumn="1/-1";
-  d0.textContent="No runes match the current search/filters \u2014 clear them to see every rune.";
+  d0.textContent="No KatRunes match the current search/filters \u2014 clear them to see every rune.";
   grid.appendChild(d0);return;}
  list.slice(0,24).forEach(function(r){
   var n=intOrNull(r.number),name=str(r.spacedName||r.name);
   var tile=document.createElement("button");tile.type="button";
   tile.className="ix-tile ix-rune-tile";
-  tile.title="Rune "+numLabel(n)+" \u00b7 ID "+val(r.id)+
+  tile.title="KatRune "+numLabel(n)+" \u00b7 ID "+val(r.id)+
    " \u00b7 etching txid "+val(r.etchingTxid);
   tile.setAttribute("aria-label","Open rune "+name+" "+numLabel(n)+
    " detail, ID "+val(r.id));
@@ -7371,13 +7376,13 @@ function runeTiles(list,total,state,fullTotal){
   m.textContent="Showing latest "+Math.min(24,list.length)+
    " of "+total+" runes.";
   grid.appendChild(m);}}
-/* UniSat-style Runes table + FORGE mint picker (DeWayn 2026-12-26):
+/* UniSat-style KATRUNES table + FORGE mint picker (DeWayn 2026-12-26):
    the FORGE "Search runes" text wall is gone. FORGE Mint keeps one
    Rune / Rune Id input; typing opens a short dropdown (logo + name
    + runeid only, max 6 rows visible, scrolls inside itself) and a
    selection fills the input with the exact rune id, so the existing
    mint order path (specFromForm -> prepare rune-mint) reads the
-   same field it always did. The Runes tab carries the full search
+   same field it always did. The KATRUNES tab carries the full search
    + All/Mintable/Finished + 1h/6h/24h filters over a clean table:
    Name (logo + name + runeid) | Progress | 6h Mints | Holders |
    Transactions | Action [Trade] [Mint]. Progress is derived only
@@ -7444,12 +7449,12 @@ function paintRuneRows(){
   if(cnt)cnt.textContent="";if(more)more.hidden=true;return;}
  var all=runeCache.list;
  if(!all.length){liveBox("live-runes",
-  ["0 runes etched on KAT testnet yet \u2014 honest empty. Etch the first in Forge."]);
+  ["0 KatKATRUNES etched on KAT testnet yet \u2014 honest empty. Forge the first KatRune (etch) in Forge."]);
   if(cnt)cnt.textContent="";if(more)more.hidden=true;return;}
  var list=all.filter(runeMatches);
  e.textContent="";
  if(!list.length){liveBox("live-runes",
-  ["No runes match the current search/filters \u2014 clear them to see all "+all.length+" runes."]);
+  ["No KatRunes match the current search/filters \u2014 clear them to see all "+all.length+" runes."]);
   if(cnt)cnt.textContent="0 of "+all.length+" runes";
   if(more)more.hidden=true;return;}
  list.slice(0,runeShown).forEach(function(r){
@@ -7458,7 +7463,7 @@ function paintRuneRows(){
   var row=document.createElement("div");
   row.className="mk-row detail-row sf-row";
   row.setAttribute("role","button");row.setAttribute("tabindex","0");
-  row.title="Rune "+numLabel(n)+" \u00b7 ID "+val(r.id);
+  row.title="KatRune "+numLabel(n)+" \u00b7 ID "+val(r.id);
   row.setAttribute("aria-label","Open rune "+name+" "+numLabel(n)+
    " detail, ID "+val(r.id));
   var open=function(){registerLive(runeEntry(r));
@@ -7620,7 +7625,7 @@ function fgRenderDd(){
  var ms=fgMatches();
  if(!ms.length){
   var h2=document.createElement("div");h2.className="fg-dd-hint";
-  h2.textContent="No rune matches \u2014 browse the Runes tab.";
+  h2.textContent="No KatRune matches \u2014 browse the KATRUNES tab.";
   E.dd.appendChild(h2);E.dd.hidden=false;return;}
  ms.forEach(function(r){
   var b=document.createElement("button");b.type="button";
@@ -7878,7 +7883,7 @@ function pollStatus(){
    Array.isArray(d.inscriptions)?d.inscriptions.length:null;
   setHome("ex-insc",insc===null?"UNKNOWN":String(insc));
   setHome("hm-eco-i",insc===null?"UNKNOWN":String(insc));
-  setHome("hm-eco-fee",typeof d.feeRateSatPerVb==="number"&&d.feeRateSatPerVb>0?"~"+d.feeRateSatPerVb+" sat/vB":"UNKNOWN");
+  setHome("hm-eco-fee",typeof d.feeRateSatPerVb==="number"&&d.feeRateSatPerVb>0?"~"+d.feeRateSatPerVb+" Katoshi/vB":"UNKNOWN");
   setHome("hm-s","Live testnet \u00b7 indexer "+str(d.indexerState)+" @ "+num(d.indexerHeight)+" \u00b7 Mainnet not live \u00b7 multi-gateway cross-check (RAK reads degraded parity)");
   renderInsc(insc);
   if(pollTick%2===1)get("/inscriptions").then(function(ir){
@@ -7956,7 +7961,7 @@ function drawCubes(cv,buckets,next){
  var x=cv.getContext("2d");x.scale(dpr,dpr);x.clearRect(0,0,w,h);
  x.fillStyle="#000";x.fillRect(0,0,w,h);
  var items=buckets.map(function(b){return{label:(b.maxFeeRate===null?
-   b.minFeeRate+"+":b.minFeeRate+"-"+b.maxFeeRate)+" sat/vB",
+   b.minFeeRate+"+":b.minFeeRate+"-"+b.maxFeeRate)+" Katoshi/vB",
   sub:b.txCount+" tx \\u00b7 "+b.totalVsize+" vB",v:b.totalVsize,
   rate:b.minFeeRate};});
  if(next)items.push({label:"NEXT BLOCK",sub:next.txCount+" tx \\u00b7 "+
@@ -8013,8 +8018,8 @@ function renderMempool(d){
   wrap.appendChild(mpEl("div","mp-h","UNCONFIRMED TRANSACTIONS \\u00b7 HIGHEST FEE FIRST"));
   var list=mpEl("div","mp-card");
   d.txs.slice(0,20).forEach(function(t){
-   var row=mpEl("div",null,fmtRate(t.ancestorFeeRate)+" sat/vB \\u00b7 "+
-    num(t.vsize)+" vB \\u00b7 "+num(t.feeSat)+" sat fee \\u00b7 "+short(str(t.txid))+
+   var row=mpEl("div",null,fmtRate(t.ancestorFeeRate)+" Katoshi/vB \\u00b7 "+
+    num(t.vsize)+" vB \\u00b7 "+num(t.feeSat)+" Katoshi fee \\u00b7 "+short(str(t.txid))+
     (t.depends?" \\u00b7 depends on "+t.depends:""));
    row.style.cssText="padding:6px 2px;border-bottom:1px solid rgba(255,255,255,.08);font-size:13px;overflow-wrap:anywhere";
    list.appendChild(row);});
@@ -8055,14 +8060,14 @@ function renderLatest(blocks,txs,mp){
   num(mp.total)+" unconfirmed tx \u00b7 "+num(mp.totalVsize)+
   " vB \u00b7 fees "+katS(mp.totalFeeSat)+
   (mp.feeRate?" \u00b7 "+num(mp.feeRate.min)+"\u2013"+
-   num(mp.feeRate.max)+" sat/vB":"")+
+   num(mp.feeRate.max)+" Katoshi/vB":"")+
   " \u00b7 see Mempool tab for cubes"));}
  else mr.appendChild(el("span",null,"Mempool UNKNOWN \u2014 gateway offline."));
  exLive.appendChild(mr);
  if(mp&&Array.isArray(mp.txs))mp.txs.slice(0,5).forEach(function(t){
   var r=exRow();r.appendChild(navBtn(short(str(t.txid)),t.txid,t.txid));
   r.appendChild(el("span",null," unconfirmed \u00b7 "+
-   num(t.ancestorFeeRate)+" sat/vB \u00b7 "+num(t.vsize)+" vB"));
+   num(t.ancestorFeeRate)+" Katoshi/vB \u00b7 "+num(t.vsize)+" vB"));
   exLive.appendChild(r);});
  exLive.appendChild(exSection("LATEST BLOCKS"));
  if(!blocks)exLive.appendChild(el("div",null,
@@ -8086,7 +8091,7 @@ function renderLatest(blocks,txs,mp){
   var r=exRow();r.appendChild(navBtn(short(str(t.txid)),t.txid,t.txid));
   r.appendChild(el("span",null," \u00b7 h"+num(t.height)+
    (t.coinbase?" coinbase":"")+" \u00b7 out "+katS(t.totalOutSat)+
-   (t.coinbase?"":" \u00b7 fee "+num(t.feeRateSatPerVb)+" sat/vB")+
+   (t.coinbase?"":" \u00b7 fee "+num(t.feeRateSatPerVb)+" Katoshi/vB")+
    " \u00b7 "+num(t.confirmations)+" conf"));
   exLive.appendChild(r);});}
 function pollExplorer(){
@@ -8257,8 +8262,8 @@ var RESERVED={"kat":1,"rtbnxh":1,"forge":1,"sentinel":1,"pulse":1,"nexus":1,"sov
 var DOMAIN_SITE_FEE_KAT=8; /* LOCKED DeWayn 2026-12-24: domain site build fee, separate from inscription KB fee. Recipient: existing FORGE fee address. */
 var DOMAIN_SITE_FEE_SAT=800000000;
 var FORGE_FEE_RECIPIENT="tkat1p7tcc4f0hgaxnta4c2lhmp44azwjerzcu9cnmzyxu0cmedwgcv7qqsmnajj";
-function feeBreakdown(payloadBytes,withSite){var insc=payloadBytes*0.00005;var siteFee=withSite?DOMAIN_SITE_FEE_KAT:0;return{domainSiteFeeKat:siteFee,inscriptionFeeKat:insc,networkFee:"exact sat/vB at wallet approval",subtotalKat:siteFee+insc,recipient:FORGE_FEE_RECIPIENT,testnet:true};}
-function feeLines(payloadBytes,withSite){var f=feeBreakdown(payloadBytes,withSite);var fmt=function(x){return x.toFixed(5).replace(/0+$/,"").replace(/\.$/,"");};return (withSite?"Domain site fee: 8 KAT\n":"")+"Inscription size fee: "+fmt(f.inscriptionFeeKat)+" KAT (0.05 KAT/KB exact)\nNetwork fee: exact sat/vB shown at wallet approval\nSubtotal before network: "+fmt(f.subtotalKat)+" KAT\nFee recipient: "+f.recipient+" (existing FORGE fee address) \u2014 testnet, no value";}
+function feeBreakdown(payloadBytes,withSite){var insc=payloadBytes*0.00005;var siteFee=withSite?DOMAIN_SITE_FEE_KAT:0;return{domainSiteFeeKat:siteFee,inscriptionFeeKat:insc,networkFee:"exact Katoshi/vB at wallet approval",subtotalKat:siteFee+insc,recipient:FORGE_FEE_RECIPIENT,testnet:true};}
+function feeLines(payloadBytes,withSite){var f=feeBreakdown(payloadBytes,withSite);var fmt=function(x){return x.toFixed(5).replace(/0+$/,"").replace(/\.$/,"");};return (withSite?"Domain site fee: 8 KAT\n":"")+"Inscription size fee: "+fmt(f.inscriptionFeeKat)+" KAT (0.05 KAT/KB exact)\nNetwork fee: exact Katoshi/vB shown at wallet approval\nSubtotal before network: "+fmt(f.subtotalKat)+" KAT\nFee recipient: "+f.recipient+" (existing FORGE fee address) \u2014 testnet, no value";}
 var SITE_CAP=65000,site=null,siteBlobUrl=null,resolveBlobUrl=null,previewMode="desktop",previewZoom="fit",detailTab="website";
 /* Site categories (2026-12-26, DeWayn): publisher picks one at
    publish; it rides the site record as cat and the Names
@@ -8368,7 +8373,7 @@ function publishChecklist(bytes){var f=feeBreakdown(bytes,true),fmt=function(x){
 return "HOW PUBLISHING WORKS — 2 wallet prompts, one guided flow:\\n"
 +"1) COMMIT (approve + sign): pays 8 KAT domain site + "+fmt(f.inscriptionFeeKat)+" KAT inscription size (0.05 KAT/KB) + commit network fee. Reserves your website inscription — not live yet. Wait ~1 block.\\n"
 +"2) REVEAL (approve + sign): tiny network fee ONLY. Publishes the actual website bytes. NOT a duplicate domain/size charge.\\n"
-+"Total estimate: "+fmt(f.subtotalKat)+" KAT + 2 small network fees (exact sat shown in each prompt). Keep this page open until Website live. Do NOT press Publish again.";}
++"Total estimate: "+fmt(f.subtotalKat)+" KAT + 2 small network fees (exact Katoshi shown in each prompt). Keep this page open until Website live. Do NOT press Publish again.";}
 function publishSay(lines){var t=(Array.isArray(lines)?lines:[lines]).join("\\n");
 /* ONE status render (publish bar pill + ⓘ modal). Never mirror into kd-out/share: that was the duplicated paragraph wall. */
 ["kd-publish-status","kd-dpub-status"].forEach(function(id){statusPill($(id),shortStatus(t),t);});return t;}
@@ -8568,7 +8573,7 @@ if(busy){publishSay("REVEAL ALREADY WORKING — wait for the wallet prompt. Noth
 busy=true;syncUpdateBtn();
 publishSay([publishTimeline("RECOVERY_COMMIT_FUNDED",[]),
 "RETRY REVEAL ONLY for "+rec.title+" — Wallet prompt 2 of 2 (approve, then sign). Tiny network fee only; NO new 8 KAT domain site or inscription size charge — already paid in the funded commit.",
-"Commit: "+rec.commit.txid+":"+rec.commit.vout+" · reserve "+rec.commit.amountSat+" sat",
+"Commit: "+rec.commit.txid+":"+rec.commit.vout+" · reserve "+rec.commit.amountSat+" Katoshi",
 "Keep this page open until Website live. Do NOT press Publish again."]);
 var mirror=setInterval(function(){try{var fst=window.__katForge.state();
 if(fst&&fst.lines)publishSay([publishTimeline(fst.stage,fst.lines)+" · "+fst.stage,
@@ -8585,7 +8590,7 @@ return fst;},function(e){clearInterval(mirror);busy=false;syncUpdateBtn();
 publishSay([publishTimeline("RECOVERY_COMMIT_FUNDED",[]),
 "REVEAL RETRY FAILED: "+((e&&e.code)||(e&&e.message)||"UNKNOWN")+" — commit stays funded; press RETRY REVEAL ONLY again. No new domain/size charge."]);});}
 function abandonFundedCommit(){var rec=pendingRecovery();if(!rec){syncUpdateBtn();return;}
-if(!window.confirm("Abandon the funded commit for "+rec.title+"?\nCommit: "+rec.commit.txid+"\nWARNING: the 8 KAT domain site fee + inscription size fee already paid are NOT refunded, the "+rec.commit.amountSat+" sat reserve stays at the commit address, and the website will NOT publish from this recovery record. A fresh publish pays the full fee again.\nOnly abandon if you accept losing that commit. Continue?")){
+if(!window.confirm("Abandon the funded commit for "+rec.title+"?\nCommit: "+rec.commit.txid+"\nWARNING: the 8 KAT domain site fee + inscription size fee already paid are NOT refunded, the "+rec.commit.amountSat+" Katoshi reserve stays at the commit address, and the website will NOT publish from this recovery record. A fresh publish pays the full fee again.\nOnly abandon if you accept losing that commit. Continue?")){
 publishSay("Abandon cancelled — funded commit kept. Press RETRY REVEAL ONLY to finish publishing; no new domain/size charge.");return;}
 window.__katForge.abandonRecovery();syncUpdateBtn();
 publishSay("Funded commit abandoned by you for "+rec.title+". Fees already paid are not refunded; reserve stays at the commit address. Fresh publish is unblocked and will pay the full 8 KAT + size + network again.");}
@@ -8641,7 +8646,7 @@ var warn=siteWarnings(site.data);
 return scanFundedCommit(d,bytes).then(function(found){
 if(found){publishSay([publishTimeline("RECOVERY_COMMIT_FUNDED",[]),
 "FUNDED COMMIT FOUND on-chain for this exact website payload — you already paid 8 KAT + size. Fresh publish stopped to prevent a double charge.",
-"Using latest funded commit "+found.commit.txid+" (height "+found.height+", reserve "+found.commit.amountSat+" sat)"+(found.matches>1?"; "+found.matches+" funded commits match this payload — reveal only once, older reserves stay at the commit address":"")+".",
+"Using latest funded commit "+found.commit.txid+" (height "+found.height+", reserve "+found.commit.amountSat+" Katoshi)"+(found.matches>1?"; "+found.matches+" funded commits match this payload — reveal only once, older reserves stay at the commit address":"")+".",
 "Now RETRY REVEAL ONLY: Wallet prompt 2 of 2, tiny network fee only."]);
 return window.__katForge.prepare({kind:"inscribe-text",contentType:"application/json",payloadBytes:new TextEncoder().encode(payload),extraServiceFeeSat:DOMAIN_SITE_FEE_SAT,title:"Publish "+d.name+" v"+ver})
 .then(function(){window.__katForge.adoptCommit(found.commit);syncUpdateBtn();return retryReveal();});}
@@ -9354,7 +9359,7 @@ html = html.replace(/<div class="hm-stats">[\s\S]*?<\/div><p class="hm-src">[^<]
   '<div class="hm-stats">' +
   '<div><div class="n" id="hm-h">UNKNOWN</div><div class="l">Block Height</div></div>' +
   '<div><div class="n" id="hm-m">UNKNOWN</div><div class="l">Mempool TXs</div></div>' +
-  '<div><div class="n" id="hm-r">UNKNOWN</div><div class="l">Runes Indexed</div></div>' +
+  '<div><div class="n" id="hm-r">UNKNOWN</div><div class="l">KATRUNES Indexed</div></div>' +
   '<div><div class="n">5</div><div class="l">Guardians</div></div></div>' +
   '<p class="hm-src" id="hm-s">Live testnet connecting\u2026 \u00b7 Mainnet not live</p>');
 if (!html.includes('id="hm-h"')) throw new Error('home live stats transform failed');
@@ -9398,7 +9403,7 @@ html = html
   .split('<div class="ex-lab">INSCRIPTIONS INDEXED</div><div class="v">0</div><div class="d">Rebuilt regtest chain · re-inscribe still owed</div>')
   .join('<div class="ex-lab">INSCRIPTIONS INDEXED</div><div class="v" id="ex-insc">UNKNOWN</div><div class="d">Live testnet indexer · UNKNOWN if gateway does not report it</div>')
   .split('<div class="ex-lab">RUNES INDEXED</div><div class="v">1</div><div class="d">RTBNXH•GENESIS · regtest proof 2026-12-12</div>')
-  .join('<div class="ex-lab">RUNES INDEXED</div><div class="v" id="ex-runes">UNKNOWN</div><div class="d">Live testnet rune indexer · UNKNOWN offline</div>')
+  .join('<div class="ex-lab">RUNES INDEXED</div><div class="v" id="ex-runes">UNKNOWN</div><div class="d">Live testnet KatRune indexer · UNKNOWN offline</div>')
   .split('<div class="ex-lab">MAX SUPPLY</div><div class="v">21,000,000 KAT</div><div class="d">Design value · not a market claim</div>')
   .join('<div class="ex-lab">MAX SUPPLY</div><div class="v">20,999,987.541 KAT</div><div class="d">True spendable max · not a market claim</div>')
   .split('<div class="ex-lab">ENVIRONMENT</div><div class="v">REGTEST</div><div class="d">Genesis verified 2026-12-12 · Mainnet not live · outside audit gates mainnet</div>')
@@ -9412,12 +9417,12 @@ if (!html.includes('id="ex-height"') || !html.includes('20,999,987.541 KAT')
    proof rows out; gateway /runes list + /status inscriptionCount
    rendered by the status poller; UNKNOWN offline, honest empty. */
 html = html.replace(/<div class="mk-row detail-row"[^>]*data-detail-id="rtbnxh-genesis"[\s\S]*?<div class="mk-empty">Only verified proof runes[\s\S]*?<\/div><\/div>/,
-  '<div id="live-runes" aria-live="polite"><div class="mk-empty">Live testnet runes connecting\u2026 UNKNOWN until the gateway answers.</div></div></div>');
+  '<div id="live-runes" aria-live="polite"><div class="mk-empty">Live testnet KatRunes connecting\u2026 UNKNOWN until the gateway answers.</div></div></div>');
 html = html
   .split('Pagination: only one page — 1 proof rune.')
-  .join('Pagination: live rune list above — one page.')
+  .join('Pagination: live KatRune list above — one page.')
   .split('Rune etchings, balances, and provenance are indexed by NEXUS. Etching happens in the Forge tab — preparation only until a signing workflow is authorized. The row above is the dated proof record, not a live feed. 8IE8IE Engine · Mainnet not live.')
-  .join('Live testnet runes from the gateway indexer, refreshed every 15s. Etching/minting happens in the Forge tab with wallet approval. No prices or volumes are invented — NOT LISTED. 8IE8IE Engine · Mainnet not live.')
+  .join('Live testnet KatRunes from the gateway indexer, refreshed every 15s. Etching/minting happens in the Forge tab with wallet approval. No prices or volumes are invented — NOT LISTED. 8IE8IE Engine · Mainnet not live.')
   .split('<div class="mk-empty"><b>0 inscriptions</b> in the regtest proof 2026-12-12 (ord synced at height 121).<br>No collections exist to rank yet — floor and volume are <b>UNKNOWN</b>, never invented.<br>Testnet gateway connected (read-only); collection index not served yet — UNKNOWN here.</div>')
   .join('<div class="mk-empty" id="live-insc-ord" aria-live="polite">Live testnet inscriptions connecting\u2026 UNKNOWN until the gateway answers.</div>')
   .split('Pagination: only one page — 0 proof collections.')
@@ -9427,7 +9432,7 @@ html = html
   .split('<b>Honest indexer state:</b> 0 inscriptions on the regtest proof chain 2026-12-12 (height 121). Tiles below are local builds and procedural PLACEHOLDER art — not on-chain latest inscriptions, and no ownership or listing is claimed. Testnet gateway connected (read-only); inscription index not served yet. 8IE8IE Engine.')
   .join('<b>Live indexer state:</b> <span id="live-insc-note" aria-live="polite">connecting\u2026 UNKNOWN until the gateway answers</span>. Tiles below are local builds and placeholder art — not on-chain inscriptions, and no ownership or listing is claimed. 8IE8IE Engine.');
 html = html.replace(/<div class="fg-rune-row"><div class="fg-rune-ic"[^>]*>R<\/div><div><strong>RTBNXH[\s\S]*?Only verified proof runes are listed — no invented market\.<\/p>/,
-  '<div id="live-runes-forge" aria-live="polite"><p class="fg-help">Live testnet runes connecting\u2026 UNKNOWN until the gateway answers.</p></div>');
+  '<div id="live-runes-forge" aria-live="polite"><p class="fg-help">Live testnet KatRunes connecting\u2026 UNKNOWN until the gateway answers.</p></div>');
 /* Latest Inscriptions live tiles (2026-12-18): live container above
    the local-build/placeholder grid, relabeled so placeholders are
    never presented as the latest on-chain inscriptions. Idempotent
@@ -9441,7 +9446,7 @@ html = html.split('<span id="live-insc-note" aria-live="polite">connecting\u2026
    inscriptions grid, mk-out, and NEXUS strip stay. Idempotent. */
 html = html.replace(/<p class="ix-note" style="margin-top:14px"><b>Local builds &amp; placeholder art<\/b>[\s\S]*?<div class="out mk-out"/g,
   '<div class="out mk-out"');
-/* Latest Runes indexer tiles live (2026-12-18): the static regtest
+/* Latest KATRUNES indexer tiles live (2026-12-18): the static regtest
    proof tile + empty placeholders are replaced by a live container
    the gateway poller fills latest-first (id, number, etching
    height/txid, mints/supply per rune). The dated proof record
@@ -9450,12 +9455,12 @@ html = html.replace(/<p class="ix-note" style="margin-top:14px"><b>Local builds 
 if (!html.includes('id="live-rune-tiles"')) {
   const before = html;
   const seg = html.match(
-    /<h3 class="ix-title">Latest Runes<\/h3><p class="ix-note">[\s\S]*?<div class="ix-grid">[\s\S]*?<\/div><div class="out mk-out"/);
+    /<h3 class="ix-title">Latest KATRUNES<\/h3><p class="ix-note">[\s\S]*?<div class="ix-grid">[\s\S]*?<\/div><div class="out mk-out"/);
   if (!seg || seg[0].length > 4000
       || !seg[0].includes('Empty tiles are placeholders'))
     throw new Error('latest runes live transform anchor missing/oversized');
   html = html.replace(seg[0],
-    '<h3 class="ix-title">Latest Runes</h3>' +
+    '<h3 class="ix-title">Latest KATRUNES</h3>' +
     '<p class="ix-note"><b>Live indexer state:</b> ' +
     '<span id="live-runes-note" aria-live="polite">connecting\u2026 UNKNOWN until the gateway answers</span>. ' +
     'Live tiles below come from the gateway indexer, latest first \u2014 tap a rune for its full ID, number, and etching txid. ' +
@@ -9474,7 +9479,7 @@ if (!html.includes('id="live-runes"') || !html.includes('id="live-insc-ord"')
     || html.includes('Empty tiles are placeholders'))
   throw new Error('runes/inscriptions live transform failed');
 
-/* Satflow-style Runes layout (DeWayn 2026-12-24): feature banner,
+/* Satflow-style KATRUNES layout (DeWayn 2026-12-24): feature banner,
    real-data stats, column table, activity feed rail. Presentation
    only; fake Volume range toggle removed (no real volume series).
    Idempotent: sf-banner anchor vanishes after first build. */
@@ -9483,47 +9488,47 @@ if (!html.includes('id="sf-banner"')) {
   html = html.replace(
     '<div class="mk-table"><div class="mk-head"><span>#</span><span>Name</span><span class="vol">Volume <select data-mk-range aria-label="Volume range"><option>30d</option><option>7d</option><option>24h</option></select></span></div><div id="live-runes"',
     '<style>.sf-hero{margin:18px 0 10px}.sf-hero h3{margin:0;font-size:26px}.sf-hero p{margin:4px 0 0;color:#9aa5bb}.sf-banner{display:flex;gap:10px;overflow-x:auto;padding:6px 2px 12px;scrollbar-width:thin}.sf-tile{flex:0 0 150px;text-align:left;background:#101010;border:1px solid #262626;border-radius:12px;padding:8px;color:#eef1f8;cursor:pointer}.sf-art{display:grid;place-items:center;height:96px;background:radial-gradient(circle at 50% 35%,#2a1a05,#000);border-radius:9px;overflow:hidden}.sf-glyph{font-size:52px;font-weight:900;color:#f5a623}.sf-tag{display:inline-block;margin-top:8px;font-size:11px;font-weight:800;color:#0a0a0a;background:#f5a623;border-radius:5px;padding:2px 6px}.sf-tname{display:block;margin-top:6px;font-weight:800;font-size:13px;overflow-wrap:anywhere}.sf-tsub{color:#9aa5bb;font-size:11px}.sf-stats{display:flex;gap:10px;flex-wrap:wrap;margin:4px 0 14px}.sf-stat{flex:1 1 130px;border:1px solid #262626;border-radius:12px;padding:10px 12px;background:#0d0d0d}.sf-stat b{display:block;font-size:20px}.sf-stat span{color:#9aa5bb;font-size:12px}.sf-layout{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:14px;align-items:start}.sf-table{margin-top:0}.sf-head,.sf-row{grid-template-columns:38px minmax(170px,1fr) 62px 54px 74px 74px 70px 118px 82px}.sf-cell{font-variant-numeric:tabular-nums;color:#c9cfdd}.sf-feed{border:1px solid #262626;border-radius:14px;background:#0d0d0d;padding:12px 14px}.sf-feed h4{margin:0 0 8px;font-size:17px}.sf-fh{color:#f5a623;font-weight:800;font-size:12px;text-transform:uppercase;margin:12px 0 6px}.sf-fi{display:block;width:100%;text-align:left;padding:7px 0;border-bottom:1px solid #1e1e1e;color:#eef1f8;background:none;border-top:0;border-left:0;border-right:0;font-size:14px}.sf-fi small{display:block;color:#9aa5bb}.sf-fbtn{cursor:pointer}.sf-top{color:#f5c04a;font-weight:700}@media(max-width:980px){.sf-layout{grid-template-columns:minmax(0,1fr)}}@media(max-width:860px){.sf-head,.sf-row{grid-template-columns:34px minmax(140px,1fr) 50px 104px}.sf-c{display:none}}</style>' +
-    '<div class="sf-hero"><h3>Runes on KAT Testnet</h3>' +
+    '<div class="sf-hero"><h3>KATRUNES on KAT Testnet</h3>' +
     '<p>Latest etchings &amp; mint activity \u00b7 live NEXUS indexer \u00b7 TESTNET \u2014 mainnet not live</p></div>' +
     '<div id="sf-banner" class="sf-banner" aria-live="polite"></div>' +
     '<div id="sf-stats" class="sf-stats" aria-live="polite"></div>' +
     '<div class="sf-layout"><div class="mk-table sf-table">' +
-    '<div class="mk-head sf-head"><span>#</span><span>Rune</span>' +
+    '<div class="mk-head sf-head"><span>#</span><span>KatRune</span>' +
     '<span class="sf-c">Etched</span><span>Mints</span>' +
     '<span class="sf-c">Supply</span><span class="sf-c">Premine</span>' +
     '<span class="sf-c">Mintable</span><span>Listed / Floor</span>' +
     '<span class="sf-c">Last activity</span></div><div id="live-runes"');
   html = html.replace(
-    'UNKNOWN until the gateway answers.</div></div></div><div class="mk-page"><button type="button" data-mk-note="Pagination: live rune list above',
+    'UNKNOWN until the gateway answers.</div></div></div><div class="mk-page"><button type="button" data-mk-note="Pagination: live KatRune list above',
     'UNKNOWN until the gateway answers.</div></div></div>' +
     '<aside id="sf-feed" class="sf-feed" aria-live="polite"></aside></div>' +
-    '<div class="mk-page"><button type="button" data-mk-note="Pagination: live rune list above');
+    '<div class="mk-page"><button type="button" data-mk-note="Pagination: live KatRune list above');
   if (html === sfBefore || !html.includes('id="sf-feed"')
       || !html.includes('id="sf-stats"'))
     throw new Error('satflow runes layout transform failed');
 }
 
-/* Runes sub-tabs (DeWayn 2026-12-24 20:14): Markets | Indexer
-   inside the Runes section — one tap to the runes indexer view
+/* KATRUNES sub-tabs (DeWayn 2026-12-24 20:14): Markets | Indexer
+   inside the KATRUNES section — one tap to the runes indexer view
    (all indexed runes latest-first, indexer height/state/count,
    search). Presentation only, indexer untouched. Idempotent. */
 if (!html.includes('id="sf-subtabs"')) {
   const sfTabBefore = html;
-  html = html.replace('<div class="mk"><h2 class="mk-title">Runes Markets</h2>',
+  html = html.replace('<div class="mk"><h2 class="mk-title">KatRune Markets</h2>',
     '<style>.sf-subtabs{display:flex;gap:8px;margin:14px 0 4px}' +
     '.sf-subtab{flex:1;min-height:48px;border-radius:12px;border:1px solid #333;background:#111;color:#c9cfdd;font-size:16px;font-weight:800;cursor:pointer}' +
     '.sf-subtab.on{background:linear-gradient(90deg,#f5c04a,#e07b24);color:#1a1200;border-color:#e07b24}' +
     '#sf-ix-state{border:1px solid #262626;border-radius:12px;background:#0d0d0d;padding:10px 12px;margin:10px 0;color:#c9cfdd}</style>' +
-    '<div class="sf-subtabs" id="sf-subtabs" role="tablist" aria-label="Runes views">' +
+    '<div class="sf-subtabs" id="sf-subtabs" role="tablist" aria-label="KATRUNES views">' +
     '<button type="button" class="sf-subtab on" role="tab" aria-selected="true" data-sfview="markets">Markets</button>' +
     '<button type="button" class="sf-subtab" role="tab" aria-selected="false" data-sfview="indexer">Indexer</button></div>' +
-    '<div class="mk" id="sf-view-markets"><h2 class="mk-title">Runes Markets</h2>');
+    '<div class="mk" id="sf-view-markets"><h2 class="mk-title">KatRune Markets</h2>');
   html = html.replace(
-    '<div class="ix"><div class="ix-head"><div class="ix-logo">KAT Runes<sup>beta</sup></div>',
-    '<div class="ix" id="sf-view-indexer" hidden><div class="ix-head"><div class="ix-logo">KAT Runes<sup>beta</sup> Indexer</div>');
-  html = html.replace('<form class="ix-search" data-lookup="Runes indexer">',
+    '<div class="ix"><div class="ix-head"><div class="ix-logo">KATRUNES<sup>beta</sup></div>',
+    '<div class="ix" id="sf-view-indexer" hidden><div class="ix-head"><div class="ix-logo">KATRUNES<sup>beta</sup> Indexer</div>');
+  html = html.replace('<form class="ix-search" data-lookup="KATRUNES indexer">',
     '<div id="sf-ix-state" aria-live="polite">Indexer: connecting\u2026 UNKNOWN until the gateway answers.</div>' +
-    '<form class="ix-search" data-lookup="Runes indexer">');
+    '<form class="ix-search" data-lookup="KATRUNES indexer">');
   if (html === sfTabBefore || !html.includes('id="sf-view-indexer"')
       || !html.includes('id="sf-ix-state"')
       || !html.includes('data-sfview="indexer"'))
@@ -9596,7 +9601,7 @@ if (!html.includes('id="ko-subtabs"')) {
   const koIndexer = '<div id="ko-view-indexer" hidden>' + ixBlock + tierBlock + '</div>';
   const koCreate = '<div id="ko-view-create" hidden>' + forgeBtnM[0] +
     '<h2 style="margin-top:18px">Create in <span>FORGE</span></h2>' +
-    '<p class="sub">Inscribe art, SVG, HTML, audio, text or files on KAT testnet — commit/reveal with wallet approval, service fee 0.05 KAT/KB + network. Etch names and runes in the same FORGE tab.</p>' +
+    '<p class="sub">Inscribe art, SVG, HTML, audio, text or files on KAT testnet — commit/reveal with wallet approval, service fee 0.05 KAT/KB + network. Forge KatKatRune names (etch) in the same FORGE tab.</p>' +
     '<div class="mk-actions"><button class="mk-btn gold" type="button" data-goto="forge">Open FORGE — inscribe</button>' +
     '<button class="mk-btn" type="button" data-ko-goto="indexer">Browse KATORDINALS Indexer</button></div></div>';
   const koLookup = '<div id="ko-view-lookup" hidden>' + lookupBlock + '</div>';
@@ -9650,7 +9655,7 @@ var subs=["market","indexer","create","lookup"];
 /* Bug fix (DeWayn 2026-12-24 21:25, KATORDINALS Indexer missing):
    #ko-view-indexer is NESTED inside #ko-view-market in shipped
    markup (unclosed mk divs), so hiding Market hid Indexer too —
-   same class as Runes sfUnnest. Move every ko view to a direct
+   same class as KATRUNES sfUnnest. Move every ko view to a direct
    child of #panel-ordinals before any toggle, every tap. */
 function koUnnest(){var p=document.getElementById("panel-ordinals");
  if(!p)return;subs.forEach(function(n){
@@ -10072,7 +10077,7 @@ if (html.includes('var KAT_GATEWAY="https://')) {
 html = html
   .replace('gateway broadcasts the commit/reveal funding tx',
     'gateway broadcasts')
-  .replace('Inscription reveal and rune etch/mint are NOT IMPLEMENTED yet — no inscription/rune is created by this tx.',
+  .replace('Inscription reveal and rune etch/mint are NOT IMPLEMENTED yet — no inscription/KatRune is created by this tx.',
     'Inscription commit/reveal and rune etch/mint are live on testnet. Etch is single-tx (no name-commitment tx): the name is only yours once the etch confirms and the indexer reads it back. Mint checks the open mint window + terms via the gateway before any wallet request.')
   .replace('inscribe commit/reveal funding → wallet approval',
     'inscribe commit/reveal + rune etch/mint → wallet approval')
@@ -10080,10 +10085,10 @@ html = html
     'Etch is single-tx on testnet (name yours only once confirmed + indexer read-back); mint verifies the mint window first. Keys never enter this page.')
   .replace('Phase: <strong style="color:#f5a623">UNKNOWN on KAT</strong> — name-length phases are a Bitcoin Runes rule; KAT phase rules are not verified here, so no countdown is invented.',
     'Mint lookup: enter a rune id (block:tx) or name — the gateway indexer returns its terms and whether the mint window is open before any wallet request. Closed/unknown runes refuse; nothing is signed.')
-  .replace('Progress will be shown here once a Rune (Ticker) name is entered below and a gateway is connected.',
-    'Fee: network fee only (exact vsize x rate) + 330 sat postage to yourself. No service fee.')
+  .replace('Progress will be shown here once a KatRune (Ticker) name is entered below and a gateway is connected.',
+    'Fee: network fee only (exact vsize x rate) + 330 Katoshi postage to yourself. No service fee.')
   .replace('Phase: <strong style="color:#f5a623">UNKNOWN on KAT</strong> — no invented charset countdown.',
-    'Single-tx etch on KAT testnet (no name-commitment tx): first confirmed etch of a name wins; the name is only yours once confirmed and read back by the indexer. Fee: 0.001 KAT flat + network + 330 sat postage.')
+    'Single-tx etch on KAT testnet (no name-commitment tx): first confirmed etch of a name wins; the name is only yours once confirmed and read back by the indexer. Fee: 0.001 KAT flat + network + 330 Katoshi postage.')
   .replace('<input type="number" name="premine" min="0" value="0" placeholder="the premine amount" data-supply>',
     '<input type="text" inputmode="numeric" name="premine" value="0" placeholder="the premine amount (decimal)" data-supply>')
   .replace('<input type="number" name="amount" min="0" value="0" data-supply>',
@@ -10097,7 +10102,7 @@ if (!html.includes('id="fg-logo-text"')) {
   const logoRow = '<div class="fg-row"><span>With Logo</span>';
   if (!html.includes(logoRow)) throw new Error('etch With Logo row anchor missing');
   const logoPanels =
-    '<label class="fg-field"><span>Logo text / SVG markup</span><textarea id="fg-logo-text" name="logoText" maxlength="60000" placeholder="logo text / SVG markup (used when With Logo = Text)" aria-label="Rune logo text"></textarea></label>' +
+    '<label class="fg-field"><span>Logo text / SVG markup</span><textarea id="fg-logo-text" name="logoText" maxlength="60000" placeholder="logo text / SVG markup (used when With Logo = Text)" aria-label="KatRune logo text"></textarea></label>' +
     '<label class="fg-field"><span>Logo file (image/SVG, max 65,536 bytes)</span><input id="fg-logo-file" type="file" name="logoFile" accept="image/*,.svg"></label>' +
      '<p class="fg-help">Logo payload cap 65,536 bytes (KAT 65 KB moat). After the etch confirms, FORGE inscribes your logo declaration in the same flow (text: JSON inscription; file: tag-5 metadata inscription with the built-in web wallet, or file + JSON declaration with the extension), each step approved by you and paying the normal inscribe fee 0.05 KAT/KB + network. The gateway then links the logo to the rune in lists, detail, portfolio and balances. Nothing extra is signed silently.</p>';
   const rowEnd = html.indexOf('</div>', html.indexOf(logoRow));
@@ -10150,12 +10155,12 @@ if (!html.includes('id="kmkt"')) {
   '<div class="kmkt" id="kmkt"><h3>Markets — live listings (KAT testnet)</h3>' +
   '<p class="sub">Real listings from the testnet gateway <b>/markets/listings</b>. KAT testnet only — testnet coins have no value, mainnet not live. Marketplace fee 1.5% buyer side; listing/delisting free.</p>' +
   '<p class="sub">Listing = signed offer in orderbook (off-chain). Sale settles on-chain in one tx. Delist removes offer; to fully revoke signed offer move the UTXO.</p>' +
-  '<p class="sub"><a class="btn hot" href="nft-market.html">NFT Market — full storefront</a> Every listing with big previews, search, plot rankings and the Rare Sats shelf, on its own page.</p>' +
+  '<p class="sub"><a class="btn hot" href="nft-market.html">NFT Market — full storefront</a> Every listing with big previews, search, plot rankings and the Rare KATs shelf, on its own page.</p>' +
   '<p id="kmkt-status" aria-live="polite">Loading live listings …</p>' +
   '<button type="button" class="btn" id="kmkt-refresh">Refresh listings</button>' +
   '<div id="kmkt-list"></div>' +
   '<h3 style="margin-top:18px">List my asset (testnet)</h3>' +
-  '<div class="kmkt-grid"><div><label for="kmkt-type">Asset type</label><select id="kmkt-type"><option value="inscription">Inscription</option><option value="rune">Rune</option></select></div>' +
+  '<div class="kmkt-grid"><div><label for="kmkt-type">Asset type</label><select id="kmkt-type"><option value="inscription">Inscription</option><option value="rune">KatRune</option></select></div>' +
   '<div><label for="kmkt-days">Expires in (days, 1–30)</label><input id="kmkt-days" type="number" min="1" max="30" value="7" inputmode="numeric"></div></div>' +
   '<label for="kmkt-asset">Inscription id / rune id (must be owned by your connected tkat1 wallet)</label>' +
   '<input id="kmkt-asset" type="text" autocomplete="off" placeholder="txid i0 / rune id">' +
@@ -10174,15 +10179,15 @@ if (!html.includes('id="kmkt"')) {
     marketsUiJs + '</script><!-- END GENERATED KAT MARKETS JS --></body>');
 }
 
-/* Rare Sats entry inside the Marketplace panel (2026-12-27): a tab
+/* Rare KATs entry inside the Marketplace panel (2026-12-27): a tab
    strip under the Marketplace title linking to the dedicated
    rare-sats.html page (paper-wallet pattern — index.html is at its
-   size cap, so the Rare Sats explorer lives on its own page).
+   size cap, so the Rare KATs explorer lives on its own page).
    Idempotent: keyed on the strip's own id. */
 if (!html.includes('id="krs-tab"')) {
   const rareStrip = '<nav aria-label="Marketplace sections" style="display:flex;gap:8px;flex-wrap:wrap;margin:12px 0 2px">'
     + '<a class="btn" href="#kmkt" style="min-height:44px;display:inline-flex;align-items:center">Listings</a>'
-    + '<a class="btn hot" id="krs-tab" href="rare-sats.html" style="min-height:44px;display:inline-flex;align-items:center">◆ Rare Sats — every satoshi, numbered</a></nav>';
+    + '<a class="btn hot" id="krs-tab" href="rare-sats.html" style="min-height:44px;display:inline-flex;align-items:center">◆ Rare KATs — every Katoshi, numbered</a></nav>';
   const mkA2 = '<h2 class="mk-title">KAT Marketplace</h2>';
   if (!html.includes(mkA2)) throw new Error('marketplace title anchor missing (rare sats strip)');
   html = html.replace(mkA2, mkA2 + rareStrip);
@@ -10225,15 +10230,15 @@ html = html
   .replace('Data source: cubes are the dated regtest proof 2026-12-12; live mempool depth + lookup come from the connected read-only testnet gateway.',
     'Data source: live KAT testnet gateway mempool — connecting… UNKNOWN offline.')
   .replace('<div class="fee" id="mp-cube-fee">~1.3 sat/vB avg</div><div class="range">fee range UNKNOWN</div><div class="total">0.00130321 KAT</div><div class="txs">11 transactions</div>',
-    '<div class="fee" id="mp-cube-fee">UNKNOWN sat/vB</div><div class="range">fee range UNKNOWN</div><div class="total">— KAT</div><div class="txs">transactions UNKNOWN</div>')
+    '<div class="fee" id="mp-cube-fee">UNKNOWN Katoshi/vB</div><div class="range">fee range UNKNOWN</div><div class="total">— KAT</div><div class="txs">transactions UNKNOWN</div>')
   .replace('Cube 1 aggregates the full proof mempool (11 txs · 130,321 sats · 100,957 bytes, 2026-12-12). Per-block projection needs a live gateway.',
     'Projected blocks fill from the live gateway mempool in ancestor-feerate order. UNKNOWN offline.')
   .replace('Average derived from proof totals (130,321 sats / 100,957 bytes). Priority tiers need live fee estimation — not invented.',
     'Priority tiers are live projected-block cutoff estimates from the actual mempool — UNKNOWN offline, never invented.')
   .replace('Visualization of the 11 proof transactions as equal-area squares. Per-transaction size, fee, and category were not in the proof record — categories are unclassified, colors are illustrative only.',
-    'Live mempool transactions as squares, colored by fee rate (green under 2, amber 2–5, red 5+ sat/vB). Filter by fee band below.')
+    'Live mempool transactions as squares, colored by fee rate (green under 2, amber 2–5, red 5+ Katoshi/vB). Filter by fee band below.')
   .replace('<b>UNKNOWN</b> <small>sat/vB</small></div><div><div class="lab">Unconfirmed</div><b id="mp-unconfirmed">11</b> <small>TXs (proof)</small>',
-    '<b id="mp-min-fee">UNKNOWN</b> <small>sat/vB</small></div><div><div class="lab">Unconfirmed</div><b id="mp-unconfirmed">UNKNOWN</b> <small>TXs (live)</small>')
+    '<b id="mp-min-fee">UNKNOWN</b> <small>Katoshi/vB</small></div><div><div class="lab">Unconfirmed</div><b id="mp-unconfirmed">UNKNOWN</b> <small>TXs (live)</small>')
   .replace('<div class="mp-bar"><i style="width:33%"></i></div><p class="mp-note">100,957 bytes in proof mempool · node limit UNKNOWN — bar is illustrative, not a measured ratio.</p>',
     '<div class="mp-bar"><i id="mp-mem-bar" style="width:0%"></i></div><p class="mp-note" id="mp-mem-note">Memory usage UNKNOWN — connecting to gateway…</p>')
   .replace('Single proof snapshot (11 txs, 2026-12-12). No time series is invented; the line appears when a gateway feeds real observations.',
@@ -10250,7 +10255,7 @@ html = html
   .split('8IE8IE Engine · regtest proof 2026-12-12 · Mainnet not live.')
     .join('8IE8IE Engine · live KAT testnet · Mainnet not live.')
   .replace(/<p class="ix-note" style="margin-top:14px">Regtest proof record \(not a live testnet rune\): RTBNXH•GENESIS · 1:0 · regtest proof 2026-12-12\. <button type="button" class="detail-link" data-detail-kind="rune" data-detail-id="rtbnxh-genesis">View proof detail<\/button><\/p>/,
-    '<p class="ix-note" style="margin-top:14px">Every rune above is etched live on KAT testnet and read back from the gateway indexer. Etch yours in Forge — 0.001 KAT flat + network.</p>')
+    '<p class="ix-note" style="margin-top:14px">Every rune above is etched live on KAT testnet and read back from the gateway indexer. Forge your KatRune (etch) in Forge — 0.001 KAT flat + network.</p>')
   .replace('Regtest proof record (not a live testnet rune): RTBNXH•GENESIS · 1:0 · regtest proof 2026-12-12.',
     'Every rune above is etched live on KAT testnet and read back from the gateway indexer.')
   /* inscriptions */
@@ -10266,15 +10271,15 @@ html = html
   .replace('<p class="fg-help">Name availability: UNKNOWN — no public gateway. Cards are preparation shortcuts, not ownership claims.</p>',
     '<p class="fg-help" id="fg-names-note">Name availability checked live against the gateway rune index. Cards are shortcuts, not ownership claims.</p>')
   .replace('Fee: 25 KAT flat + network + 330 sat postage.',
-    'Fee: 0.001 KAT flat + network + 330 sat postage.')
-  .replace('<p>Rune ID: <strong style="float:right">1:0</strong></p><p>Mint Progress: <strong style="float:right">UNKNOWN</strong></p>',
+    'Fee: 0.001 KAT flat + network + 330 Katoshi postage.')
+  .replace('<p>KatRune ID: <strong style="float:right">1:0</strong></p><p>Mint Progress: <strong style="float:right">UNKNOWN</strong></p>',
     '<p id="fg-mm-rune">Latest live rune connecting… UNKNOWN offline</p>')
   .replace('<p>Inscription ID: <strong style="float:right">UNAVAILABLE</strong></p><p>Mint Progress: <strong style="float:right">UNKNOWN</strong></p>',
     '<p id="fg-mm-insc">Live inscriptions connecting… UNKNOWN offline</p>')
   /* marketplace fees + collectibles */
   .replace('Fees <span>regtest approved</span>', 'Fees <span>live on testnet</span>')
   .replace('Etch 0.001 KAT · inscribe 5 KAT · launchpad collection 50 KAT (regtest schedule; etch re-locked 2026-12-18).',
-    'Etch 0.001 KAT flat · inscribe 0.05 KAT/KB · mint network fee only · plus 330 sat postage. Live on KAT testnet.')
+    'Etch 0.001 KAT flat · inscribe 0.05 KAT/KB · mint network fee only · plus 330 Katoshi postage. Live on KAT testnet.')
   .replace('<div class="card"><h3>AMM swap</h3><p>0.3% — 0.25% to LPs, 0.05% treasury (regtest schedule, mechanism not live).</p></div>',
     '<div class="card"><h3>Faucet</h3><p>10 KAT testnet drip · tkat1 only · 24h cooldown · caps apply. Testnet coins have no value.</p></div>')
   /* command live */
@@ -10314,26 +10319,49 @@ html = html
   .split('Previous: UNKNOWN').join('Previous: connecting…')
   .split('proof average').join('connecting…')
   .split('<span class="u">UNKNOWN</span>').join('<span class="u">connecting…</span>');
+/* Katoshi display unit (Ivan 2026-12-29): 1 KAT = 100,000,000
+   Katoshi, display only — internal/API field names unchanged.
+   Static hand-HTML labels rename here so regeneration from an
+   older index.html keeps Katoshi; anchors vanish after first
+   build (idempotent). BTC views keep sat via feeUnit() above. */
+html = html
+  .split('UNKNOWN Katoshi/vB').join('connecting…')
+  .split('<small>sat/vB</small>').join('<small>Katoshi/vB</small>')
+  .split('<small>sat/tx</small>').join('<small>Katoshi/tx</small>')
+  .split('(sat/vByte)').join('(Katoshi/vByte)')
+  .split('inscription ID, or sat"').join('inscription ID, or Katoshi"')
+  .split('Search inscription ID, sat, rune, or address')
+    .join('Search inscription ID, Katoshi, rune, or address')
+  .split('330 sat postage').join('330 Katoshi postage')
+  .split('Economy · 1 sat/vB').join('Economy · 1 Katoshi/vB')
+  .split('Normal · 2 sat/vB').join('Normal · 2 Katoshi/vB')
+  .split('Fast · 5 sat/vB').join('Fast · 5 Katoshi/vB')
+  .split('red 5+ sat/vB').join('red 5+ Katoshi/vB')
+  .split('Only RBF-signalled and 5+ sat/vB transactions')
+    .join('Only RBF-signalled and 5+ Katoshi/vB transactions')
+  .split('>Under 2 sat/vB</button>').join('>Under 2 Katoshi/vB</button>')
+  .split('>2-5 sat/vB</button>').join('>2-5 Katoshi/vB</button>')
+  .split('>5+ sat/vB</button>').join('>5+ Katoshi/vB</button>');
 /* mempool goggles -> fee bands */
 html = html
   .replace('<button type="button" data-g="all" aria-pressed="true">All</button>',
     '<button type="button" data-mp-band="all" aria-pressed="true">All</button>')
   .replace('<button type="button" data-g="consolidation" aria-pressed="false">Consolidation</button>',
-    '<button type="button" data-mp-band="low" aria-pressed="false">Under 2 sat/vB</button>')
+    '<button type="button" data-mp-band="low" aria-pressed="false">Under 2 Katoshi/vB</button>')
   .replace('<button type="button" data-g="coinjoin" aria-pressed="false">Coinjoin</button>',
-    '<button type="button" data-mp-band="med" aria-pressed="false">2-5 sat/vB</button>')
+    '<button type="button" data-mp-band="med" aria-pressed="false">2-5 Katoshi/vB</button>')
   .replace('<button type="button" data-g="data" aria-pressed="false">Data</button>',
-    '<button type="button" data-mp-band="high" aria-pressed="false">5+ sat/vB</button>');
+    '<button type="button" data-mp-band="high" aria-pressed="false">5+ Katoshi/vB</button>');
 /* dead hand handlers -> live gateway search */
 html = html
   .split('out.textContent=f.getAttribute("data-lookup")+" lookup: UNAVAILABLE\\nQuery: "+q+"\\nReason: public read-only gateway not deployed yet. No result is invented. Local regtest proof 2026-12-12 is in the repo.";')
     .join('if(window.__katLiveSearch)window.__katLiveSearch(q,out,f.getAttribute("data-lookup")+" lookup");else out.textContent="Lookup: UNKNOWN — gateway offline. No result is invented.";')
   .split('note("Filter: "+b.textContent+" — list shows verified proof runes only; live filtering UNAVAILABLE without a gateway.");')
-    .join('note("Filter: "+b.textContent+" — live rune list above refreshes from the gateway indexer every 15s.");')
-  .split('note("Rune search: UNAVAILABLE\\nQuery: "+search.value.trim()+"\\nNo result is invented. Verified proof: RTBNXH\\u2022GENESIS 1:0 (regtest 2026-12-12).");')
-    .join('if(window.__katLiveSearch&&search.value.trim())window.__katLiveSearch(search.value.trim(),out,"Rune search");else note("Enter a rune name or id to search the live index.");')
+    .join('note("Filter: "+b.textContent+" — live KatRune list above refreshes from the gateway indexer every 15s.");')
+  .split('note("KatRune search: UNAVAILABLE\\nQuery: "+search.value.trim()+"\\nNo result is invented. Verified proof: RTBNXH\\u2022GENESIS 1:0 (regtest 2026-12-12).");')
+    .join('if(window.__katLiveSearch&&search.value.trim())window.__katLiveSearch(search.value.trim(),out,"KatRune search");else note("Enter a rune name or id to search the live index.");')
   .split('note("Name: "+n+"\\nAvailability: UNKNOWN — no public gateway.\\nName claiming is not built yet. No claim was made.");')
-    .join('if(window.__katLiveSearch)window.__katLiveSearch(n,out,"Rune name "+n);else note("Name: "+n+" — UNKNOWN, gateway offline. No claim was made.");')
+    .join('if(window.__katLiveSearch)window.__katLiveSearch(n,out,"KatRune name "+n);else note("Name: "+n+" — UNKNOWN, gateway offline. No claim was made.");')
   .split('var b=document.createElement("button");b.type="button";b.className="fg-name"+(i===0?" sel":"");')
     .join('var b=document.createElement("button");b.type="button";b.className="fg-name"+(i===0?" sel":"");b.setAttribute("data-rune-name",n);')
   .split('d.textContent="\\u{1F310} View details";')
@@ -10343,8 +10371,8 @@ html = html
   .split('<select name="multiInscription"><option>Five Guardians viewer (4,529 B)</option></select>')
     .join('<select name="multiInscription"><option>Latest live inscriptions (below)</option></select>');
 /* home runes + mempool lookup hand handlers */
-html = html.replace(/document\.getElementById\("hm-runes-out"\)\.textContent=q\?\s*"Runes search: UNAVAILABLE[^;]*;/,
-  'var _o=document.getElementById("hm-runes-out");if(q&&window.__katLiveSearch)window.__katLiveSearch(q,_o,"Runes search");else _o.textContent="Enter a rune name to search.";');
+html = html.replace(/document\.getElementById\("hm-runes-out"\)\.textContent=q\?\s*"KATRUNES search: UNAVAILABLE[^;]*;/,
+  'var _o=document.getElementById("hm-runes-out");if(q&&window.__katLiveSearch)window.__katLiveSearch(q,_o,"KATRUNES search");else _o.textContent="Enter a rune name to search.";');
 html = html.replace(/document\.getElementById\("mp-search-out"\)\.textContent=q\?\s*"Mempool lookup: UNAVAILABLE[^;]*;/,
   'var _o2=document.getElementById("mp-search-out");if(q&&window.__katLiveSearch)window.__katLiveSearch(q,_o2,"Mempool lookup");else _o2.textContent="Enter a txid, block, or address to explore.";');
 html = html.replace(/document\.getElementById\("ex-search-out"\)\.textContent=q\?\s*"Explorer lookup: UNAVAILABLE[^;]*;/,
@@ -10392,7 +10420,7 @@ window.__katLiveSearch=function(q,out,label){
     "\\nGateway answered "+res.status+(d&&d.error?" ("+d.error+")":"")+". Nothing invented.";
    return false;}
   if(d.rune){var r=d.rune;
-   out.textContent="Rune "+(r.spacedName||r.name)+" · id "+r.id+" · #"+r.number+
+   out.textContent="KatRune "+(r.spacedName||r.name)+" · id "+r.id+" · #"+r.number+
     "\\nSupply "+r.supply+" / "+r.maxSupply+" · mints "+r.mints+
     " · mintable "+(r.terms&&r.terms.mintable?"yes":"no")+
     "\\nEtched at height "+r.height+" · txid "+r.etchingTxid+
@@ -10412,7 +10440,7 @@ window.__katLiveSearch=function(q,out,label){
     "\\nKAT testnet · mainnet not live.";return true;}
   if(d.kind==="address"){
    out.textContent="Address "+q+"\\nBalance: "+(d.balanceKat!=null?d.balanceKat+" KAT testnet":"UNKNOWN")+
-    "\\nInscriptions: "+esc(d.inscriptionCount)+" · rune balances: "+
+    "\\nInscriptions: "+esc(d.inscriptionCount)+" · KatKatRune balances: "+
     (Array.isArray(d.runeBalances)?d.runeBalances.length:"UNKNOWN")+
     "\\nIndexer height "+esc(d.indexerHeight)+" · KAT testnet, mainnet not live.";
    return true;}
@@ -10446,7 +10474,7 @@ function drawTreemap(txs,band,meta){
  var all=txs||[],counts={all:all.length,low:0,med:0,high:0};
  all.forEach(function(t){var r=mpRate(t);if(r===null)return;
   if(r<2)counts.low++;else if(r<5)counts.med++;else counts.high++;});
- var labels={all:"All",low:"Under 2 sat/vB",med:"2-5 sat/vB",high:"5+ sat/vB"};
+ var labels={all:"All",low:"Under 2 Katoshi/vB",med:"2-5 Katoshi/vB",high:"5+ Katoshi/vB"};
  document.querySelectorAll("[data-mp-band]").forEach(function(b){
   var k=b.getAttribute("data-mp-band");
   b.textContent=labels[k]+" ("+counts[k]+")";
@@ -10475,8 +10503,8 @@ function drawTreemap(txs,band,meta){
   .sort(function(a,b){return a-b;});
  var median=rates.length?rates[Math.floor(rates.length/2)]:null;
  say(total+" tx waiting · Under 2: "+counts.low+" · 2-5: "+counts.med+
-  " · 5+: "+counts.high+" sat/vB"+(median!==null?
-  " · median fee ~"+(Math.round(median*10)/10)+" sat/vB":"")+
+  " · 5+: "+counts.high+" Katoshi/vB"+(median!==null?
+  " · median fee ~"+(Math.round(median*10)/10)+" Katoshi/vB":"")+
   ". Tap a band to filter the cubes."+stale);
  var list=all.filter(function(t){var r=mpRate(t);
   if(band==="low")return r!==null&&r<2;
@@ -10484,7 +10512,7 @@ function drawTreemap(txs,band,meta){
   if(band==="high")return r!==null&&r>=5;return true;}).slice(0,48);
  if(!list.length){center(["0 tx in "+labels[band]+" right now",
   counts.low+" under 2 · "+counts.med+" in 2-5 · "+counts.high+
-  " at 5+ sat/vB — tap All or the band with txs"+stale]);return;}
+  " at 5+ Katoshi/vB — tap All or the band with txs"+stale]);return;}
  x.fillStyle="#eef1f8";x.font="700 14px system-ui";
  x.fillText(counts[band]+" tx · "+labels[band]+
   (counts[band]>list.length?" · showing "+list.length:"")+stale,14,22);
@@ -10496,7 +10524,7 @@ function drawTreemap(txs,band,meta){
 
 /* ---- marketplace live rows ---- */
 function listingLine(l){
- return (l.assetType==="rune"?"Rune ":"Inscription ")+l.assetId+
+ return (l.assetType==="rune"?"KatRune ":"Inscription ")+l.assetId+
   " · "+kat(l.priceSat)+" + 1.5% fee · seller "+String(l.sellerAddress||"UNKNOWN").slice(0,18)+"…";}
 function renderMarket(listings,trades){
  var rank=$("mk-live-rankings"),nw=$("mk-live-new");
@@ -10525,7 +10553,7 @@ function renderNames(runes){
   el.setAttribute("data-rune-state",hit?"etched":"available");});
  var note=$("fg-names-note");
  if(note)note.textContent="Name availability checked live against the gateway rune index ("+
-  (runes?runes.length:0)+" runes etched). Etching is single-tx: first confirmed etch wins. Cards are shortcuts, not ownership claims.";}
+  (runes?runes.length:0)+" KatRunes etched). Etching is single-tx: first confirmed etch wins. Cards are shortcuts, not ownership claims.";}
 
 /* ---- gateway trust / cross-check status ----
    Independent cross-check comes from gateway-failover.js:
@@ -10655,7 +10683,7 @@ function poll(){
    set("hm-rune-name",(top.spacedName||top.name)+" ");
    set("hm-rune-id",top.id);
    set("hm-rune-vol","supply "+top.supply);
-   set("hm-rune-src","Live KAT testnet rune index · "+runes.length+" runes etched · NOT LISTED, no price invented.");}
+   set("hm-rune-src","Live KAT testnet rune index · "+runes.length+" KatRunes etched · NOT LISTED, no price invented.");}
   renderNames(runes);
   var blocks=bl&&Array.isArray(bl.blocks)?bl.blocks.slice().reverse():[];
   drawBars($("hm-chart"),blocks.map(function(b){return b.nTx;}),
@@ -10714,7 +10742,7 @@ document.querySelectorAll("[data-live-action]").forEach(function(b){
    say("List in the live Markets form above — wallet approval, tkat1 only, 1.5% buyer fee.");}
   else if(act==="name"){
    var name=b.getAttribute("data-rune-name")||"";
-   if(out)window.__katLiveSearch(name,out,"Rune name "+name);}
+   if(out)window.__katLiveSearch(name,out,"KatRune name "+name);}
   else if(act==="tracking"){
    say("FORGE tracking (live): height "+(state.ok?state.height:"UNKNOWN")+
     " · indexer "+(state.ok?state.indexerState+" @ "+state.indexerHeight:"UNKNOWN")+
@@ -10861,14 +10889,14 @@ function drill(cv,frac){
   var idx=Math.min(items-1,Math.max(0,Math.floor(frac*items)));
   var txs=(mp.txs||[]).slice(),title;
   if(idx<buckets.length){var b=buckets[idx];
-   title="Fee band "+b.minFeeRate+(b.maxFeeRate==null?"+":"\\u2013"+b.maxFeeRate)+" sat/vB \\u00b7 "+b.txCount+" tx \\u00b7 "+b.totalVsize+" vB";
+   title="Fee band "+b.minFeeRate+(b.maxFeeRate==null?"+":"\\u2013"+b.maxFeeRate)+" Katoshi/vB \\u00b7 "+b.txCount+" tx \\u00b7 "+b.totalVsize+" vB";
    txs=txs.filter(function(t){return t.ancestorFeeRate>=b.minFeeRate&&(b.maxFeeRate==null||t.ancestorFeeRate<=b.maxFeeRate);});}
-  else{var nb=blocks[0];title="NEXT BLOCK projection \\u00b7 "+nb.txCount+" tx \\u00b7 "+nb.fillPct+"% full \\u00b7 median "+nb.medianFeeRate+" sat/vB";
+  else{var nb=blocks[0];title="NEXT BLOCK projection \\u00b7 "+nb.txCount+" tx \\u00b7 "+nb.fillPct+"% full \\u00b7 median "+nb.medianFeeRate+" Katoshi/vB";
    txs=txs.slice(0,Math.max(nb.txCount,0));}
   box.appendChild(el("b",null,title));
   if(!txs.length)box.appendChild(el("div",null,"No tx rows in this band in the gateway list."));
   txs.slice(0,20).forEach(function(t){box.appendChild(el("div",null,
-   t.ancestorFeeRate+" sat/vB \\u00b7 "+t.vsize+" vB \\u00b7 "+t.feeSat+" sat \\u00b7 "+String(t.txid).slice(0,16)+"\\u2026"));});
+   t.ancestorFeeRate+" Katoshi/vB \\u00b7 "+t.vsize+" vB \\u00b7 "+t.feeSat+" Katoshi \\u00b7 "+String(t.txid).slice(0,16)+"\\u2026"));});
   host.appendChild(box);}).catch(function(){});}
 function wireCubes(){
  document.querySelectorAll("#mp-live canvas").forEach(function(cv){
@@ -10956,13 +10984,33 @@ html = html
   .join('UNKNOWN — connecting to live gateway… telemetry; Guardian finality locked design, not yet active.');
 /* Static markup must stay iframe/srcdoc-free (native lion viewer). Dynamic
    domain previews assign f.srcdoc in JS with sandbox allow-scripts only. */
+/* KATRUNES display rename for static base-HTML fragments (2026-12-29):
+   display only — /runes routes, JSON fields, internal ids and Bitcoin
+   Runes/sat are untouched. Idempotent split/join. */
+html = html
+  .split('Runes Markets').join('KatRune Markets')
+  .split('KAT Runes').join('KATRUNES')
+  .split('Latest Runes').join('Latest KATRUNES')
+  .split('>RUNES INDEXED<').join('>KATRUNES INDEXED<')
+  .split('>Runes<').join('>KATRUNES<')
+  .split('Runes &amp; Inscriptions').join('KATRUNES &amp; Inscriptions')
+  .split('Runes + Inscriptions').join('KATRUNES + Inscriptions')
+  .split('data-lookup="Runes indexer"').join('data-lookup="KATRUNES indexer"')
+  .split('aria-label="Runes views"').join('aria-label="KATRUNES views"')
+  .split('<span>Rune</span>').join('<span>KatRune</span>')
+  .split('Open Indexer — Runes').join('Open Indexer — KATRUNES')
+  .split('KATORDINALS, Runes,').join('KATORDINALS, KATRUNES,')
+  .split('Live testnet runes').join('Live testnet KatRunes')
+  .split('Rare Sats').join('Rare KATs')
+  .split('Rare Satoshis').join('Rare KATs')
+  .split('Browse all runes').join('Browse all KatRunes');
 const staticHtml = html.replace(/<script>[\s\S]*?<\/script>/g, '');
 if (/<iframe[\s>]/.test(staticHtml) || staticHtml.includes('srcdoc=')) {
   throw new Error('static iframe/srcdoc still present after native viewer splice; refusing to write');
 }
 const bytes = Buffer.byteLength(html);
 if (bytes >= 1760000) { /* raised 1696->1760 KB 2026-12-29 Phase B: canonical guardian engine embedded verbatim (src/guardian-engine.js) + independent guardian probes; portal was 1,688,143 B */
-  throw new Error(`index.html ${bytes} B exceeds 1192 KB single-file target (wallet modal+connected pill/dropdown+faucet+nav+inventory+fierce lion icons ~45 KB base64+composite weapon scene+armory tab+armory modules/shield+relay client hardening+downloads section+embedded wallet drawer+desktop connect+explorer gateway wiring; raised 378->388 KB 2026-12-16 for explorer/mempool gateway lookup + live status, portal was at 377,992 B; raised 388->404 KB 2026-12-17 for six-chain RTBNXH Gallery (32 on-chain links) + home faucet/gallery strip, portal was at 387,503 B; raised 404->420 KB 2026-12-17 for FORGE testnet signing workflow (prepare/wallet approval/broadcast/confirmation polling), portal was at 402,909 B; raised 420->430 KB 2026-12-17 for FORGE fair size-based fee model (tier UI + vB breakdown, src/forge-fees.js embedded), portal was at 419,686 B; raised 430->435 KB 2026-12-17 for FORGE real commit/reveal portal flow (payload packet, commit poll, reveal sign/broadcast/poll, resume), portal was at 426,928 B before fee-model embed; raised 435->437 KB 2026-12-17 for locked FORGE service fee 0.05 KAT/KB + etch 25 flat, portal 435,743 B; raised 437->455 KB 2026-12-17 for FORGE rune etch/mint live (runestone encoder, etch/mint forms, coin selection, indexer lookup/read-back), portal 452,231 B; raised 455->480 KB 2026-12-17 for wallet portfolio profile + ephemeral web wallet + Send, src/web-wallet.js embedded; raised 480->482 KB 2026-12-18 for Home live gateway stats, portal 480,816 B; raised 482->489 KB 2026-12-18 for rich wallet portfolio drawer (etchedRunes + balances, assets counts, activity types, 15s auto-refresh, UNKNOWN offline), portal 485,107 B; raised 487->489 KB 2026-12-18 for live Runes/Inscriptions pages, portal 487,720 B; raised 489->493 KB 2026-12-18 for live Latest Inscriptions tiles from gateway /inscriptions + img-src gateway origin + faucet internal-retry wording, portal 491,797 B; raised 493->506 KB 2026-12-18 for KAT Markets UI (live /markets/listings, list/buy/cancel fail-closed wallet gap, src/markets-ui.js embedded), portal was 491,797 B; raised 506->516 KB 2026-12-18 for markets reconciliation (real signMarketPsbt list/buy/cancel construction: dummy+payment coin selection, runestone, broadcast, src/markets-ui.js), portal was 504,489 B; raised 516->524 KB 2026-12-18 for live inscription number/ID tiles + detail and latest-first Runes rows/tiles with etching txid/mints/supply, portal was 514,105 B; raised 524->560 KB 2026-12-18 for built-in web wallet create/import/unlock (BIP39 wordlist + encrypted vault + FORGE packet signing in src/web-wallet.js); raised 560->578 KB 2026-12-18 for Bitcoin-style explorer (search/detail/latest blocks+txs/mempool in explorer gateway JS), portal was 559,253 B; raised 592->604 KB 2026-12-22 for portal fixes: isometric black/cyan mempool cubes, inscription viewer by content type (/content /preview /r), rune etch With Logo text/file panels, reconnecting-on-429/502 + reduced polling; raised 604->614 KB 2026-12-22 for sandboxed HTML/media/text reveal previews + rune logo etch metadata in lists/detail/portfolio, portal was 599,240 B; raised 614->640 KB 2026-12-22 for FORGE With Logo inscription chain (tag-5/declaration, gateway read-back) + built-in web wallet rune send approve/sign, portal was 608,160 B; raised 640->648 KB 2026-12-22 for .kat domains portal UI (search/resolve/claim via FORGE/My Domains), portal was 631,413 B; raised 648->656 KB 2026-12-22 for Armory live threat watch (mempool/reorg telemetry -> DEFENSIVE/FUSED banner, portal was 643,268 B); raised 656->668 KB 2026-12-23 for wallet balance auto-refresh (15s connected poll + post-faucet/send watch) and rune token tiles with logo/coin art in portfolio; raised 668->680 KB 2026-12-23 for security lockdown (idle auto-lock web wallet + hide-balances eye + drawer lock controls); raised 680->692 KB 2026-12-23 for coin selection (src/coin-select.js embedded in drawer+FORGE: protected-UTXO exclusion, descendant-depth<=20, congestion-reacting send fees), portal was 669,977 B; raised 692->704 KB 2026-12-24 for marketplace asset-preview cards/filter chips/collection grouping + async rune logo declaration rendering, portal was 689,080 B; raised 704->720 KB 2026-12-24 Ivan fixes: live difficulty/hashrate/ETA cards + draggable mempool cubes/drill + inscriptions Show More; raised 720->732 KB 2026-12-24 Satflow-style Runes banner/stats/table/activity-feed (presentation only, indexer untouched); raised 732->734 KB 2026-12-24 KATORDINALS Indexer un-nest fix + indexer state/latest Preview-Content line (presentation only, indexer untouched), portal was 730,685 B; raised 734->752 KB 2026-12-24 .kat domain single-file websites (drop/paste/preview desktop-mobile/version/update/resolve sandboxed, domain site fee 8 KAT locked), portal 748,705 B; raised 752->758 KB 2026-12-25 paper wallet MORE + coin-type unification dual derivation/scan, portal 755,099 B; raised 758->782 KB 2026-12-25 .kat domain detail/share page (neat #domain/name.kat link, QR qrcode-generator core, copy/share, wallet Domains tab, site-parser preflight before 8 KAT charge), portal 757,064 B; raised 782->800 KB 2026-12-25 Data Trust info bubble + browser wallet HD/gold-card redesign (asset tabs/filter pills/protected-UTXO explain/action grid/bottom nav, handlers preserved), portal 781,016 B; raised 800->816 KB 2026-12-25 browser wallet interaction pass (Welcome/Get Started, 4-step HD onboarding password/recovery press-hold/verify tap-order/address type, network/account/address bottom sheets, modular Send stages/success, copy toast, reduced-motion), portal 792,513 B; raised 816->864 KB 2026-12-25 Send mechanics completion (recipient checksum/.kat resolve/Paste/Scan, available+MAX after fee, Slow/Avg/Fast/Custom tiles+sheet, review/sign/pending/uncertain states, Receive QR/share, History rows/detail), portal 813,593 B; raised 864->884 KB 2026-12-25 .kat Domains Indexer tab (Claim/My Domains/Indexer/All Claimed sub-tabs, search/filter/sort cards, sandboxed scaled previews, fullscreen viewer modal+Fullscreen API, local hide list), portal 853,441 B; raised 884->912 KB 2026-12-25 .kat publish wizard/detail tabs/exact-viewport srcdoc preview/QR open route/local draft (never-silent Publish), portal 870,362 B; raised 912->956 KB 2026-12-25 UniSat-style Forge order UI (protocol pills incl Names .kat, file two-column + Advanced/receiving/fee cards+slider, Inscribing Order modal Payment->Result->Start wired to existing Approve/Sign, Local Orders localStorage, bulk queue, honest NOT LIVE delegate/parent-child/reinscription), portal was 905,255 B; raised 956->972 KB 2026-12-25 domain publish clarity + funded-commit RETRY REVEAL recovery (guided Commit/Reveal prompts, timeline, local recovery record, funded-commit reconstruction scan, named broadcast errors), portal was 945,337 B; raised 972->1040 KB 2026-12-26 UniSat-style browser wallet rebuild (Home/Assets/Discover/Settings views, KATORDINALS grid + rune rows, in-wallet inscription/rune detail, UTXO manager, address book, structured send review/success) + real network selector (Bitcoin Testnet4 via mempool.space Esplora: tb1p derive/balance/UTXO/history/send, Fractal Testnet NOT CONFIGURED evidence, mainnets locked NOT LIVE), portal was 961,886 B; raised 1040->1088 KB 2026-12-26 for FORGE in-browser compression (src/forge-compress.js embedded: image/SVG/audio/video/3D/text compress-to-fit panel in the Forge order UI, oversized uploads compress instead of failing), portal was 1,028,814 B; raised 1088->1104 KB 2026-12-26 for the Mempool panel redesign (src/mempool-ui.js embedded: projected/confirmed cubes, 4-tier fee band, DigiShield difficulty card, vsize treemap Goggles, session incoming graph, replacements, recent-tx table), portal was 1,095,312 B; raised 1104->1168 KB 2026-12-26 for the Mempool expansion (seven sub-tabs: Dashboard/Fee Priority (RBF)/Mining/Network/Graphs/Blocks/About) + six-network switcher with mempool.space-style external API adapters in src/mempool-ui.js, portal was 1,141,941 B; raised 1168->1192 KB 2026-12-26 for KATLAS (src/katlas-ui.js embedded: world map + claim via FORGE + canvas voxel viewer + build editor + presence client, panel + CSS), portal was 1,177,274 B; raised 1192->1216 KB 2026-12-26 for P6 Explorer rebuild (BlockExplorer-style sub-views + production-cost evaluation, src/explorer-ui.js + src/kat-evaluation.js embedded), portal was 1,203,889 B; raised 1216->1232 KB 2026-12-26 for the UniSat-style Runes table (Name/Progress/6h Mints/Holders/Transactions/Action + search + All/Mintable/Finished + 1h/6h/24h filters + Show More) and the FORGE Mint rune picker (short logo+name+runeid dropdown, selected-rune progress note, Search-runes text wall removed), portal was 1,203,889 B; raised 1232->1264 KB 2026-12-26 for KATLAS made real (src/katlas-ui.js rewire: client-side claim/build indexer over /inscriptions + /content with localStorage parse cache, unlock math from block height, default map window X/Y 4930-5070, Bitmap-style browse cards + districts + activity), portal was 1,261,199 B; raised 1264->1280 KB 2026-12-26 for the KATLAS validated evidence model (portal local index + src/katlas.js mirror: confirmed-only claims, unlock-at-claim-height rejection, mempool PENDING state, coverage line, district unlocked counts), portal was 1,265,684 B; raised 1280->1312 KB 2026-12-26 for the KATLAS sunset city viewer (raw WebGL2 instanced voxel city in src/katlas-ui.js: chunk loading, WASD/twin-stick, tap raycast, adaptive pixel ratio, real FPS readout, WebGL fallback), portal was 1,290,108 B; raised 1312->1376 KB 2026-12-26 for the KATLAS voxel character generator (8 trait layers / 145,152,000 combinations, deterministic voxel model + WebGL2 preview + FORGE claim flow in src/katlas-ui.js, character registry in src/katlas.js, wallet Characters tab), portal was 1,304,424 B; raised 1376->1440 KB 2026-12-26 for the KATLAS mega-scope (beginner guided plot claim + character names + clothing expansion with headwear/footwear layers / 217,479,168,000 combinations incl. the REMIXED families + renderer v2 + Citizens sub-tab + map legibility patterns/legend/frontier, wallet character mirror extended), portal was 1,412,489 B; raised 1440->1504 KB 2026-12-26 for the KATLAS full-screen 3D build editor (instanced WYSIWYG renderer + procedural materials atlas + beginner tool bar/tree stamp/fill + local drafts + in-editor price card in src/katlas-ui.js, Water block in src/katlas.js) and the concurrent Citizens claim-flow progress card, portal was 1,433,184 B; raised 1504->1568 KB 2026-12-26 for the Citizens claim-flow completion (persistent FORGE progress card + claim recovery in src/katlas-ui.js) landing alongside the build editor, portal was 1,490,399 B; raised 1568->1600 KB 2026-12-26 for the KATLAS Guest Ghost (ghost join + guest kick + ghost model mirror + citizens/guests presence counts in src/katlas-ui.js) landing on the local build editor + trading + DeWayn-generators tree at 1,567,876 B; raised 1600->1632 KB 2026-12-26 for the KATLAS build generator (8 procedural style families x seeds/params in the build editor, src/katlas-generate.js mirrored into src/katlas-ui.js + generator panel); raised 1664->1696 KB 2026-12-26 for the KATLAS walk view (fullscreen ground-level visiting: third/first person, person-scale 2-block avatars, editor-renderer reuse, presence-driven walking in src/katlas-ui.js + walk panel/CSS in the builder); raised 1632->1664 KB 2026-12-26 for the engine-studio fix wave (bridge handshake state machine + verbose spec validator + game-wave removal from Citizens lists + card containment in src/katlas-ui.js) and the bridge-mediated studio exports (SVG export 8 KAT paid flow + paid-delivery recovery + svg-export receipt parsing in src/katlas-ui.js, export hooks in the three studio bridges), portal was at 1,595,698 B; refusing to write`);
+  throw new Error(`index.html ${bytes} B exceeds 1192 KB single-file target (wallet modal+connected pill/dropdown+faucet+nav+inventory+fierce lion icons ~45 KB base64+composite weapon scene+armory tab+armory modules/shield+relay client hardening+downloads section+embedded wallet drawer+desktop connect+explorer gateway wiring; raised 378->388 KB 2026-12-16 for explorer/mempool gateway lookup + live status, portal was at 377,992 B; raised 388->404 KB 2026-12-17 for six-chain RTBNXH Gallery (32 on-chain links) + home faucet/gallery strip, portal was at 387,503 B; raised 404->420 KB 2026-12-17 for FORGE testnet signing workflow (prepare/wallet approval/broadcast/confirmation polling), portal was at 402,909 B; raised 420->430 KB 2026-12-17 for FORGE fair size-based fee model (tier UI + vB breakdown, src/forge-fees.js embedded), portal was at 419,686 B; raised 430->435 KB 2026-12-17 for FORGE real commit/reveal portal flow (payload packet, commit poll, reveal sign/broadcast/poll, resume), portal was at 426,928 B before fee-model embed; raised 435->437 KB 2026-12-17 for locked FORGE service fee 0.05 KAT/KB + etch 25 flat, portal 435,743 B; raised 437->455 KB 2026-12-17 for FORGE rune etch/mint live (runestone encoder, etch/mint forms, coin selection, indexer lookup/read-back), portal 452,231 B; raised 455->480 KB 2026-12-17 for wallet portfolio profile + ephemeral web wallet + Send, src/web-wallet.js embedded; raised 480->482 KB 2026-12-18 for Home live gateway stats, portal 480,816 B; raised 482->489 KB 2026-12-18 for rich wallet portfolio drawer (etchedKATRUNES + balances, assets counts, activity types, 15s auto-refresh, UNKNOWN offline), portal 485,107 B; raised 487->489 KB 2026-12-18 for live Runes/Inscriptions pages, portal 487,720 B; raised 489->493 KB 2026-12-18 for live Latest Inscriptions tiles from gateway /inscriptions + img-src gateway origin + faucet internal-retry wording, portal 491,797 B; raised 493->506 KB 2026-12-18 for KAT Markets UI (live /markets/listings, list/buy/cancel fail-closed wallet gap, src/markets-ui.js embedded), portal was 491,797 B; raised 506->516 KB 2026-12-18 for markets reconciliation (real signMarketPsbt list/buy/cancel construction: dummy+payment coin selection, runestone, broadcast, src/markets-ui.js), portal was 504,489 B; raised 516->524 KB 2026-12-18 for live inscription number/ID tiles + detail and latest-first KATRUNES rows/tiles with etching txid/mints/supply, portal was 514,105 B; raised 524->560 KB 2026-12-18 for built-in web wallet create/import/unlock (BIP39 wordlist + encrypted vault + FORGE packet signing in src/web-wallet.js); raised 560->578 KB 2026-12-18 for Bitcoin-style explorer (search/detail/latest blocks+txs/mempool in explorer gateway JS), portal was 559,253 B; raised 592->604 KB 2026-12-22 for portal fixes: isometric black/cyan mempool cubes, inscription viewer by content type (/content /preview /r), rune etch With Logo text/file panels, reconnecting-on-429/502 + reduced polling; raised 604->614 KB 2026-12-22 for sandboxed HTML/media/text reveal previews + rune logo etch metadata in lists/detail/portfolio, portal was 599,240 B; raised 614->640 KB 2026-12-22 for FORGE With Logo inscription chain (tag-5/declaration, gateway read-back) + built-in web wallet rune send approve/sign, portal was 608,160 B; raised 640->648 KB 2026-12-22 for .kat domains portal UI (search/resolve/claim via FORGE/My Domains), portal was 631,413 B; raised 648->656 KB 2026-12-22 for Armory live threat watch (mempool/reorg telemetry -> DEFENSIVE/FUSED banner, portal was 643,268 B); raised 656->668 KB 2026-12-23 for wallet balance auto-refresh (15s connected poll + post-faucet/send watch) and rune token tiles with logo/coin art in portfolio; raised 668->680 KB 2026-12-23 for security lockdown (idle auto-lock web wallet + hide-balances eye + drawer lock controls); raised 680->692 KB 2026-12-23 for coin selection (src/coin-select.js embedded in drawer+FORGE: protected-UTXO exclusion, descendant-depth<=20, congestion-reacting send fees), portal was 669,977 B; raised 692->704 KB 2026-12-24 for marketplace asset-preview cards/filter chips/collection grouping + async rune logo declaration rendering, portal was 689,080 B; raised 704->720 KB 2026-12-24 Ivan fixes: live difficulty/hashrate/ETA cards + draggable mempool cubes/drill + inscriptions Show More; raised 720->732 KB 2026-12-24 Satflow-style KATRUNES banner/stats/table/activity-feed (presentation only, indexer untouched); raised 732->734 KB 2026-12-24 KATORDINALS Indexer un-nest fix + indexer state/latest Preview-Content line (presentation only, indexer untouched), portal was 730,685 B; raised 734->752 KB 2026-12-24 .kat domain single-file websites (drop/paste/preview desktop-mobile/version/update/resolve sandboxed, domain site fee 8 KAT locked), portal 748,705 B; raised 752->758 KB 2026-12-25 paper wallet MORE + coin-type unification dual derivation/scan, portal 755,099 B; raised 758->782 KB 2026-12-25 .kat domain detail/share page (neat #domain/name.kat link, QR qrcode-generator core, copy/share, wallet Domains tab, site-parser preflight before 8 KAT charge), portal 757,064 B; raised 782->800 KB 2026-12-25 Data Trust info bubble + browser wallet HD/gold-card redesign (asset tabs/filter pills/protected-UTXO explain/action grid/bottom nav, handlers preserved), portal 781,016 B; raised 800->816 KB 2026-12-25 browser wallet interaction pass (Welcome/Get Started, 4-step HD onboarding password/recovery press-hold/verify tap-order/address type, network/account/address bottom sheets, modular Send stages/success, copy toast, reduced-motion), portal 792,513 B; raised 816->864 KB 2026-12-25 Send mechanics completion (recipient checksum/.kat resolve/Paste/Scan, available+MAX after fee, Slow/Avg/Fast/Custom tiles+sheet, review/sign/pending/uncertain states, Receive QR/share, History rows/detail), portal 813,593 B; raised 864->884 KB 2026-12-25 .kat Domains Indexer tab (Claim/My Domains/Indexer/All Claimed sub-tabs, search/filter/sort cards, sandboxed scaled previews, fullscreen viewer modal+Fullscreen API, local hide list), portal 853,441 B; raised 884->912 KB 2026-12-25 .kat publish wizard/detail tabs/exact-viewport srcdoc preview/QR open route/local draft (never-silent Publish), portal 870,362 B; raised 912->956 KB 2026-12-25 UniSat-style Forge order UI (protocol pills incl Names .kat, file two-column + Advanced/receiving/fee cards+slider, Inscribing Order modal Payment->Result->Start wired to existing Approve/Sign, Local Orders localStorage, bulk queue, honest NOT LIVE delegate/parent-child/reinscription), portal was 905,255 B; raised 956->972 KB 2026-12-25 domain publish clarity + funded-commit RETRY REVEAL recovery (guided Commit/Reveal prompts, timeline, local recovery record, funded-commit reconstruction scan, named broadcast errors), portal was 945,337 B; raised 972->1040 KB 2026-12-26 UniSat-style browser wallet rebuild (Home/Assets/Discover/Settings views, KATORDINALS grid + rune rows, in-wallet inscription/KatRune detail, UTXO manager, address book, structured send review/success) + real network selector (Bitcoin Testnet4 via mempool.space Esplora: tb1p derive/balance/UTXO/history/send, Fractal Testnet NOT CONFIGURED evidence, mainnets locked NOT LIVE), portal was 961,886 B; raised 1040->1088 KB 2026-12-26 for FORGE in-browser compression (src/forge-compress.js embedded: image/SVG/audio/video/3D/text compress-to-fit panel in the Forge order UI, oversized uploads compress instead of failing), portal was 1,028,814 B; raised 1088->1104 KB 2026-12-26 for the Mempool panel redesign (src/mempool-ui.js embedded: projected/confirmed cubes, 4-tier fee band, DigiShield difficulty card, vsize treemap Goggles, session incoming graph, replacements, recent-tx table), portal was 1,095,312 B; raised 1104->1168 KB 2026-12-26 for the Mempool expansion (seven sub-tabs: Dashboard/Fee Priority (RBF)/Mining/Network/Graphs/Blocks/About) + six-network switcher with mempool.space-style external API adapters in src/mempool-ui.js, portal was 1,141,941 B; raised 1168->1192 KB 2026-12-26 for KATLAS (src/katlas-ui.js embedded: world map + claim via FORGE + canvas voxel viewer + build editor + presence client, panel + CSS), portal was 1,177,274 B; raised 1192->1216 KB 2026-12-26 for P6 Explorer rebuild (BlockExplorer-style sub-views + production-cost evaluation, src/explorer-ui.js + src/kat-evaluation.js embedded), portal was 1,203,889 B; raised 1216->1232 KB 2026-12-26 for the UniSat-style KATRUNES table (Name/Progress/6h Mints/Holders/Transactions/Action + search + All/Mintable/Finished + 1h/6h/24h filters + Show More) and the FORGE Mint rune picker (short logo+name+runeid dropdown, selected-rune progress note, Search-runes text wall removed), portal was 1,203,889 B; raised 1232->1264 KB 2026-12-26 for KATLAS made real (src/katlas-ui.js rewire: client-side claim/build indexer over /inscriptions + /content with localStorage parse cache, unlock math from block height, default map window X/Y 4930-5070, Bitmap-style browse cards + districts + activity), portal was 1,261,199 B; raised 1264->1280 KB 2026-12-26 for the KATLAS validated evidence model (portal local index + src/katlas.js mirror: confirmed-only claims, unlock-at-claim-height rejection, mempool PENDING state, coverage line, district unlocked counts), portal was 1,265,684 B; raised 1280->1312 KB 2026-12-26 for the KATLAS sunset city viewer (raw WebGL2 instanced voxel city in src/katlas-ui.js: chunk loading, WASD/twin-stick, tap raycast, adaptive pixel ratio, real FPS readout, WebGL fallback), portal was 1,290,108 B; raised 1312->1376 KB 2026-12-26 for the KATLAS voxel character generator (8 trait layers / 145,152,000 combinations, deterministic voxel model + WebGL2 preview + FORGE claim flow in src/katlas-ui.js, character registry in src/katlas.js, wallet Characters tab), portal was 1,304,424 B; raised 1376->1440 KB 2026-12-26 for the KATLAS mega-scope (beginner guided plot claim + character names + clothing expansion with headwear/footwear layers / 217,479,168,000 combinations incl. the REMIXED families + renderer v2 + Citizens sub-tab + map legibility patterns/legend/frontier, wallet character mirror extended), portal was 1,412,489 B; raised 1440->1504 KB 2026-12-26 for the KATLAS full-screen 3D build editor (instanced WYSIWYG renderer + procedural materials atlas + beginner tool bar/tree stamp/fill + local drafts + in-editor price card in src/katlas-ui.js, Water block in src/katlas.js) and the concurrent Citizens claim-flow progress card, portal was 1,433,184 B; raised 1504->1568 KB 2026-12-26 for the Citizens claim-flow completion (persistent FORGE progress card + claim recovery in src/katlas-ui.js) landing alongside the build editor, portal was 1,490,399 B; raised 1568->1600 KB 2026-12-26 for the KATLAS Guest Ghost (ghost join + guest kick + ghost model mirror + citizens/guests presence counts in src/katlas-ui.js) landing on the local build editor + trading + DeWayn-generators tree at 1,567,876 B; raised 1600->1632 KB 2026-12-26 for the KATLAS build generator (8 procedural style families x seeds/params in the build editor, src/katlas-generate.js mirrored into src/katlas-ui.js + generator panel); raised 1664->1696 KB 2026-12-26 for the KATLAS walk view (fullscreen ground-level visiting: third/first person, person-scale 2-block avatars, editor-renderer reuse, presence-driven walking in src/katlas-ui.js + walk panel/CSS in the builder); raised 1632->1664 KB 2026-12-26 for the engine-studio fix wave (bridge handshake state machine + verbose spec validator + game-wave removal from Citizens lists + card containment in src/katlas-ui.js) and the bridge-mediated studio exports (SVG export 8 KAT paid flow + paid-delivery recovery + svg-export receipt parsing in src/katlas-ui.js, export hooks in the three studio bridges), portal was at 1,595,698 B; refusing to write`);
 }
 writeFileSync(indexPath, html);
 /* Lite copy is byte-identical: the single file IS the portal. */
@@ -10994,4 +11042,4 @@ for (const sibling of ['index.html', 'gateway-failover.js', 'check-site.mjs']) {
 if (!html.includes('GUARDIAN ENGINE guardian-engine/') ||
     (html.match(/BEGIN GENERATED GUARDIAN ENGINE JS/g) || []).length !== 1)
   throw new Error('guardian engine stamp/block missing or duplicated in portal');
-console.log(`built ${indexPath}: ${bytes} B KAT emblem boot + red/black theme + native lion viewer x3 + inscription/rune detail pages, sandboxed-HTML preview iframe (allow-scripts only, exact-byte srcdoc + gateway origin); lite copy identical ${litePath}: ${bytes} B; docs/ (GitHub Pages) synced byte-identical, docs/CNAME untouched`);
+console.log(`built ${indexPath}: ${bytes} B KAT emblem boot + red/black theme + native lion viewer x3 + inscription/KatRune detail pages, sandboxed-HTML preview iframe (allow-scripts only, exact-byte srcdoc + gateway origin); lite copy identical ${litePath}: ${bytes} B; docs/ (GitHub Pages) synced byte-identical, docs/CNAME untouched`);

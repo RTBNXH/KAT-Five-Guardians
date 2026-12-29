@@ -68,7 +68,7 @@ console.log('ok protected predicate (inscription/rune/domain/locked/' +
   assert.equal(sel.feeSat, 20);
   assert.equal(sel.change, 5000 - 4000 - 20);
   assert.equal(sel.depth, 1, 'confirmed inputs -> resulting depth 1/20');
-  console.log('ok dry-run proof: 5 protected (35,000,000 sat) excluded, ' +
+  console.log('ok dry-run proof: 5 protected (35,000,000 Katoshi) excluded, ' +
     'cardinal-only selection'); n++;
 }
 // Only protected funds exist -> insufficient, nothing selected.
@@ -200,7 +200,7 @@ assert.equal(katUtxoDepth(u(53, 1,
   const raised = katCongestionRate(busy, 1);
   assert.equal(raised.rate, 7, '>1 block queued -> fast tier floor');
   assert.equal(raised.raised, true);
-  assert.match(raised.reason, /Network busy — fee raised 1->7 sat\/vB so it confirms/);
+  assert.match(raised.reason, /Network busy — fee raised 1->7 Katoshi\/vB so it confirms/);
   assert.equal(katCongestionRate(busy, 10).rate, 10,
     'user base above floor kept');
   const mild = { ...busy, totalVsize: 400000 };

@@ -244,7 +244,7 @@ await atest('rendered cards: Plots/Citizens categories, cards, no USD', async ()
     (el.children || []).forEach((c) => all(c, cls, out)); return out; };
   const tabs = all(box, 'btn kmkt-tab');
   assert.deepEqual(tabs.map((t) => t.textContent),
-    ['All (5)', 'Inscriptions (1)', 'Plots (1)', 'Citizens (2)', 'Runes (1)']);
+    ['All (5)', 'Inscriptions (1)', 'Plots (1)', 'Citizens (2)', 'KATRUNES (1)']);
   assert.match(box.textContent, /KATLAS Plots collection/);
   assert.match(box.textContent, /KATLAS Citizens collection/);
   assert.match(box.textContent, /Plot 5,000, 5,000/);

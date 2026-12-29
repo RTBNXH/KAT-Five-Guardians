@@ -206,7 +206,7 @@ const ADDR = 'tkat1qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq';
   forms['#panel-explorer form[data-lookup]'].submit(ADDR);
   await settle();
   assert.ok(calls.includes('https://gw.example.test/address/' + ADDR));
-  assert.match(outs['ex-search-out'].textContent, /Balance10\.00000000 KAT \(1000000000 sat\)/);
+  assert.match(outs['ex-search-out'].textContent, /Balance10\.00000000 KAT \(1000000000 Katoshi\)/);
   ok('tkat1 address -> /address/<addr>, balance rendered');
 
   const before = calls.length;
@@ -370,7 +370,7 @@ const ADDR = 'tkat1qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq';
   assert.ok(!rows[1].textContent.includes(etch1),
     'full etching txid not in row text');
   const tiles = p.outs['live-rune-tiles'].children;
-  assert.equal(tiles.length, 2, 'two Latest Runes tiles');
+  assert.equal(tiles.length, 2, 'two Latest KATRUNES tiles');
   assert.match(tiles[0].textContent, /TESTER•RUNE/);
   assert.match(tiles[1].textContent, /KILLAH•TOOLS•TEST/);
   assert.match(tiles[1].textContent, /#0 · ID 240:1/);

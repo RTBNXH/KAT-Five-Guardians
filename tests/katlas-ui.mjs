@@ -65,7 +65,7 @@ for (const marker of ['/inscriptions?limit=', '/content/', '/status',
 assert.ok(idx.includes('plots X 4930'), 'default window spec present in source or label logic');
 // Claim payload shape + 1 KAT fee constant in the embedded UI.
 assert.ok(idx.includes('"katlas"') && idx.includes('"claim"'), 'claim envelope');
-assert.ok(idx.includes('100000000'), '1 KAT fee (sat) present');
+assert.ok(idx.includes('100000000'), '1 KAT fee (Katoshi) present');
 // Honest labels: relay presence is not on-chain; testnet no value.
 assert.ok(idx.includes('NOT on-chain'), 'presence honesty label');
 assert.ok(idx.includes('65,000'), 'size cap shown');

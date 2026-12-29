@@ -45,10 +45,12 @@ import{COMPOSITE_WEAPON,validateCompositeWeapon,simulateGenesisMint,createNodeEv
 import{RELAY_CAPS,RELAY_CONFIG,validateRelayUrl,validateRelayFrame,computeBackoffMs,createRelayClient}from'../src/relay-client.js';
 import{TELEMETRY_SCHEMA,exportTelemetry,validateTelemetryPayload,createDirector,sanitizeVector}from'../src/telemetry.js';
 import{scanText,scanTree}from'../tools/security-scan.mjs';
+import{normalizeAssetInventory,selectAsset,assertPsbtAssetSelection,assetKindLabel,btcAssetLabel}from'../src/asset-selector.js';
 let n=0;const t=(name,fn)=>{fn();n++;console.log('ok',name);};
 const ta=async(name,fn)=>{await fn();n++;console.log('ok',name);};
 const healthyObs={ok:true,source:'test',observedAt:1000,lastSuccessfulUpdate:1000,networkId:'regtest'};
 t('normalize unknown',()=>assert.equal(normalizeState(GUARDIANS[0],null).healthStatus,'UNKNOWN'));
+t('katrunes asset selector UNKNOWN + PSBT fail-closed',()=>{const inv=normalizeAssetInventory(null);assert.ok(inv.cards.every(c=>c.count===null));assert.equal(assetKindLabel('rune'),'KatRune');assert.equal(btcAssetLabel('rune'),'Runes');assert.throws(()=>assertPsbtAssetSelection(null,{transfer:{},inputs:[{protected:true}]}),/PROTECTED/);});
 t('normalize healthy',()=>assert.equal(normalizeState(GUARDIANS[0],healthyObs,1000).healthStatus,'HEALTHY'));
 t('normalize stale',()=>assert.equal(normalizeState(GUARDIANS[0],healthyObs,1000+999999).healthStatus,'STALE'));
 t('normalize down vs degraded',()=>{assert.equal(normalizeState(GUARDIANS[0],{ok:false,source:'x'}).healthStatus,'DOWN');
@@ -647,7 +649,7 @@ t('inscription/rune detail + preview/content routes (DOM stub)',()=>{
     'lion honest not-inscribed');
   assert.ok(text().includes('Creator')&&text().includes('right_arm')&&
     text().includes('Structure Build'),'lion metadata role/part/ability');
-  for(const f of['parents','metadata','address','value','sat','sat name',
+  for(const f of['parents','metadata','address','value','Katoshi','Katoshi name',
     'Preview','content','content length','content type','timestamp',
     'height','fee','reveal transaction','location','output','offset'])
     assert.ok(text().includes(f),'detail field '+f);

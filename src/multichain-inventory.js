@@ -3,7 +3,7 @@
 // module. A worker may only answer an inventory query for its own chain;
 // anything else is discarded and the chain stays UNKNOWN.
 export const INVENTORY_CHAINS = Object.freeze([
-  Object.freeze({ id: 'kat', name: 'KAT', symbol: 'KAT', protocol: 'KATORDINALS · KAT Runes' }),
+  Object.freeze({ id: 'kat', name: 'KAT', symbol: 'KAT', protocol: 'KATORDINALS · KATRUNES' }),
   Object.freeze({ id: 'bitcoin', name: 'Bitcoin', symbol: 'BTC', protocol: 'Ordinals · Runes' }),
   Object.freeze({ id: 'litecoin', name: 'Litecoin', symbol: 'LTC', protocol: 'LiteScribe' }),
   Object.freeze({ id: 'fractal', name: 'Fractal Bitcoin', symbol: 'FB', protocol: 'Ordinals' }),

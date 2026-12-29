@@ -297,7 +297,7 @@ const note = () => p.byId['fg-mint-note'];
   p.runeInput.value = 'zzz';
   p.runeInput.fire('input');
   assert.equal(dd().hidden, false);
-  assert.match(dd().textContent, /No rune matches/);
+  assert.match(dd().textContent, /No KatRune matches/);
   p.runeInput.value = '300:2';
   p.runeInput.fire('input');
   assert.equal(dd().children.length, 1);
