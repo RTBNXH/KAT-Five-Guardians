@@ -105,4 +105,30 @@ await t('pinned pubkeys + primary has no witness', () => {
   assert.equal(F.GATEWAYS[2].witnessPubkey, '2892389f35abb4155dd6484aef5769717d84e735661a14166df53c9520164992');
 });
 
+await t('assert before first probe: blocked, not a crash', () => {
+  assert.throws(() => F.assertCanBuyBroadcast(undefined), /has not completed yet/);
+  assert.throws(() => F.assertCanBuyBroadcast(null), /has not completed yet/);
+});
+
+await t('broadcast guard: blocks POST broadcast, passes GET/other POST', async () => {
+  let sent = 0;
+  const raw = () => { sent++; return Promise.resolve({ ok: true, status: 200 }); };
+  const guarded = F.installBroadcastGuard(raw);
+  assert.equal(F.isBroadcastRequest('https://gateway.8ie8ieengine.xyz/api/tx/broadcast', { method: 'POST' }), true);
+  assert.equal(F.isBroadcastRequest('https://gateway.8ie8ieengine.xyz/status', {}), false);
+  globalThis.__katGatewayFailover = undefined;
+  const blocked = await guarded('https://gateway.8ie8ieengine.xyz/api/tx/broadcast', { method: 'POST' });
+  assert.equal(blocked.status, 403); assert.equal(sent, 0);
+  const body = await blocked.json();
+  assert.equal(body.ok, false); assert.match(body.error, /blocked/);
+  await guarded('https://gateway.8ie8ieengine.xyz/status', {});
+  await guarded('https://gateway.8ie8ieengine.xyz/api/faucet', { method: 'POST' });
+  assert.equal(sent, 2);
+  globalThis.__katGatewayFailover = F.crossCheck(
+    [probe('gateway1', true, 4660), probe('gateway2', false, 4660)]);
+  await guarded('https://gateway.8ie8ieengine.xyz/api/tx/broadcast', { method: 'POST' });
+  assert.equal(sent, 3);
+  delete globalThis.__katGatewayFailover;
+});
+
 console.log(`gateway-failover: ${n} checks passed`);

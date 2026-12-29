@@ -1,6 +1,6 @@
-/* Gateway trust labels (2026-12-22): the portal's live data comes
-   from ONE operator gateway — a trusted oracle, NOT cross-checked
-   against any independent source. These checks pin that honesty:
+/* Gateway trust labels (2026-12-29): primary gateway cross-checked
+   against gateway2/3 RAK witness tips; non-primary reads degraded
+   parity. These checks pin that honesty:
    the persistent strip exists once under the header, the live
    sweep reports internal consistency only (same gateway agreeing
    with itself is not proof), hard mismatches surface as MISMATCH,
@@ -17,18 +17,21 @@ t('trust strip present once, under header, honest wording', () => {
   assert.equal((idx.match(/id="gw-trust"/g) || []).length, 1);
   assert.ok(idx.indexOf('</header>') < idx.indexOf('id="gw-trust"'));
   assert.ok(idx.indexOf('id="gw-trust"') < idx.indexOf('<nav class="tabs"'));
-  for (const s of ['SINGLE GATEWAY', 'TRUSTED ORACLE', 'NOT CROSS-CHECKED',
-    'no second independent source', 'does not prove its height or balances are true',
+  for (const s of ['MULTI-GATEWAY CROSS-CHECK', 'PRIMARY + RAK WITNESS',
+    'DEGRADED PARITY', 'gateway2/3',
     'Verify with your own node', 'Testnet only — mainnet not live',
-    'id="gw-trust-cross"']) assert.ok(idx.includes(s), s);
+    'id="gw-trust-cross"', '<script src="gateway-failover.js"></script>'])
+    assert.ok(idx.includes(s), s);
+  assert.ok(!idx.includes('SINGLE GATEWAY'));
 });
 
-t('source lines carry the single-gateway label', () => {
-  assert.ok(idx.includes('single-gateway data, not cross-checked'));
-  assert.ok(idx.includes('SINGLE operator gateway (trusted oracle, not cross-checked'));
-  assert.ok(idx.includes('single gateway, not cross-checked'));
+t('source lines + buy/broadcast gates wired', () => {
+  assert.ok(idx.includes('multi-gateway cross-check (RAK reads degraded parity)'));
+  assert.ok(idx.includes('primary gateway cross-checked vs gateway2/3 RAK witness'));
   assert.ok(idx.includes('__katGatewayTrust'));
-  assert.ok(idx.includes('independentCrossCheck:false'));
+  assert.ok(idx.includes('independentCrossCheck:!!(fo&&fo.crossChecked)'));
+  assert.ok(idx.includes('KatGatewayFailover.assertCanBuyBroadcast(window.__katGatewayFailover)'));
+  assert.equal((idx.match(/assertCanBuyBroadcast/g) || []).length, 2);
 });
 
 /* Run the generated live-sweep script in a stub DOM with canned
@@ -37,7 +40,7 @@ const sweep = idx.match(
   /BEGIN GENERATED LIVE SWEEP JS[^>]*--><script>([\s\S]*?)<\/script><!-- END GENERATED LIVE SWEEP JS/);
 assert.ok(sweep, 'live sweep script found');
 
-async function runSweep(routes) {
+async function runSweep(routes, failover) {
   const els = new Map();
   const el = (id) => {
     if (!els.has(id)) els.set(id, { id, textContent: '', style: {},
@@ -60,6 +63,7 @@ async function runSweep(routes) {
     },
   };
   sandbox.window = sandbox;
+  if (failover) sandbox.__katGatewayFailover = failover;
   vm.createContext(sandbox);
   vm.runInContext(sweep[1], sandbox);
   await new Promise((r) => setTimeout(r, 30));
@@ -81,15 +85,20 @@ const good = {
 };
 
 const a = await runSweep(good);
-t('consistent gateway: CONSISTENT internal, still NOT CROSS-CHECKED', () => {
+t('consistent gateway, no failover state yet: PENDING, not cross-checked', () => {
   assert.equal(a.trust.mode, 'single-gateway');
-  assert.equal(a.trust.oracle, 'trusted');
   assert.equal(a.trust.independentCrossCheck, false);
   assert.equal(a.trust.internalConsistency, 'CONSISTENT');
   assert.ok(a.trust.checks.every((c) => c.status === 'MATCH'));
-  assert.ok(a.cross.includes('NOT CROSS-CHECKED'));
+  assert.ok(a.cross.includes('PENDING'));
   assert.ok(a.cross.includes('not proof'));
-  assert.ok(!a.cross.includes('VERIFIED'));
+});
+
+const fo = await runSweep(good, { crossChecked: true, label: '3 gateways agree h805 (witness VERIFIED)' });
+t('failover agree: independentCrossCheck true, label surfaced', () => {
+  assert.equal(fo.trust.mode, 'multi-gateway');
+  assert.equal(fo.trust.independentCrossCheck, true);
+  assert.ok(fo.cross.includes('3 gateways agree'));
 });
 
 const badHash = { ...good, '/blocks': { blocks: [
@@ -112,7 +121,7 @@ const off = await runSweep({ '/status': null });
 t('gateway offline: UNKNOWN, never a consistency claim', () => {
   assert.equal(off.trust.internalConsistency, 'UNKNOWN');
   assert.ok(off.cross.includes('UNKNOWN'));
-  assert.ok(off.cross.includes('NOT CROSS-CHECKED'));
+  assert.ok(off.cross.includes('PENDING'));
 });
 
 console.log(`gateway-trust: ${n} checks passed`);

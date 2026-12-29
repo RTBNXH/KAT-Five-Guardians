@@ -182,9 +182,44 @@
   }
 
   function assertCanBuyBroadcast(state) {
+    if (!state)
+      throw new Error('Buy/broadcast blocked: gateway cross-check has not completed yet. ' +
+        'Testnet only — mainnet not live.');
     if (state.blockBuyBroadcast)
       throw new Error('Buy/broadcast blocked: ' + state.blockReason + '. Testnet only — mainnet not live.');
     return true;
+  }
+
+  /* Broadcast guard: every portal POST to /api/tx/broadcast (market
+     buy, forge commit/reveal, wallet send, publish) passes through
+     fetch, so gating here covers handlers that were not individually
+     wired. Blocked broadcasts get a synthetic 403 JSON refusal in
+     the shape handlers already parse ({ok:false,error}) — nothing is
+     sent. GETs and non-broadcast POSTs pass through untouched. */
+  function isBroadcastRequest(url, init) {
+    var method = (init && init.method) || 'GET';
+    return String(method).toUpperCase() === 'POST' &&
+      String(url).indexOf('/api/tx/broadcast') !== -1;
+  }
+
+  function installBroadcastGuard(fetchImpl) {
+    if (!fetchImpl || fetchImpl.__katBroadcastGuard) return fetchImpl;
+    var guarded = function (url, init) {
+      if (isBroadcastRequest(url, init)) {
+        try { assertCanBuyBroadcast(global.__katGatewayFailover); }
+        catch (e) {
+          var body = JSON.stringify({ ok: false, error: e.message, reason: e.message });
+          if (typeof Response === 'function')
+            return Promise.resolve(new Response(body,
+              { status: 403, headers: { 'Content-Type': 'application/json' } }));
+          return Promise.reject(e);
+        }
+      }
+      return fetchImpl(url, init);
+    };
+    guarded.__katBroadcastGuard = true;
+    guarded.__katOriginalFetch = fetchImpl;
+    return guarded;
   }
 
   /* Read failover for idempotent GETs. Non-primary source is always
@@ -227,6 +262,8 @@
 
   function start(fetchImpl) {
     fetchImpl = fetchImpl || global.fetch;
+    if (typeof document !== 'undefined' && global.fetch)
+      global.fetch = installBroadcastGuard(global.fetch);
     var run = function () {
       return probeAll(fetchImpl).then(function (state) {
         global.__katGatewayFailover = state;
@@ -243,6 +280,7 @@
     canonicalJson: canonicalJson, witnessSignedPayload: witnessSignedPayload,
     verifyWitness: verifyWitness, probeGateway: probeGateway, probeAll: probeAll,
     crossCheck: crossCheck, assertCanBuyBroadcast: assertCanBuyBroadcast,
+    isBroadcastRequest: isBroadcastRequest, installBroadcastGuard: installBroadcastGuard,
     readWithFailover: readWithFailover, renderBadge: renderBadge, start: start };
 
   global.KatGatewayFailover = api;

@@ -5987,6 +5987,7 @@ if(phase==="reveal"&&r.inscriptionId!==r.txid+"i0")
 throw fail("WALLET_BAD_SIGNED_TX","wallet reveal inscription id does not bind its txid — nothing broadcast");
 return r;}
 function broadcast(gw,r,phase){
+try{if(!window.KatGatewayFailover)throw new Error("Buy/broadcast blocked: gateway cross-check layer not loaded.");KatGatewayFailover.assertCanBuyBroadcast(window.__katGatewayFailover);}catch(e){return Promise.reject(e);}
 flowPhase=phase==="commit"?"wait-commit":phase==="reveal"?"wait-reveal":"wait-single";
 setStage("BROADCAST_PENDING",["Wallet signed "+phase+" — broadcasting to KAT testnet via gateway…"]);
 return fetch(gw+"/api/tx/broadcast",{method:"POST",
@@ -7764,7 +7765,7 @@ function pollStatus(){
   setHome("ex-insc",insc===null?"UNKNOWN":String(insc));
   setHome("hm-eco-i",insc===null?"UNKNOWN":String(insc));
   setHome("hm-eco-fee",typeof d.feeRateSatPerVb==="number"&&d.feeRateSatPerVb>0?"~"+d.feeRateSatPerVb+" sat/vB":"UNKNOWN");
-  setHome("hm-s","Live testnet \u00b7 indexer "+str(d.indexerState)+" @ "+num(d.indexerHeight)+" \u00b7 Mainnet not live \u00b7 single-gateway data, not cross-checked");
+  setHome("hm-s","Live testnet \u00b7 indexer "+str(d.indexerState)+" @ "+num(d.indexerHeight)+" \u00b7 Mainnet not live \u00b7 multi-gateway cross-check (RAK reads degraded parity)");
   renderInsc(insc);
   if(pollTick%2===1)get("/inscriptions").then(function(ir){
    if(ir.status===200&&ir.data&&Array.isArray(ir.data.inscriptions)&&
@@ -7786,7 +7787,7 @@ function pollStatus(){
    " \\u00b7 peers "+num(d.peers)+
    " \\u00b7 mempool "+num(d.mempoolTx)+" tx"+
    " \\u00b7 indexer "+str(d.indexerState)+" @ "+num(d.indexerHeight)+
-   "\\nSource: SINGLE operator gateway (trusted oracle, not cross-checked against any independent source), "+identity+
+   "\\nSource: primary gateway cross-checked vs gateway2/3 RAK witness (non-primary reads DEGRADED PARITY), "+identity+
    (genesisNote?"; "+genesisNote:"")+
    ". Testnet coins have no value; no price or market data.";
   if(statusEl)statusEl.style.color=identityState==="mismatch"?"#e8323a":"";
@@ -9178,16 +9179,16 @@ spliceGenerated('KAT TESTNET BANNER', walletBannerHtml, '<div class="hm-hero">')
    stays NOT CROSS-CHECKED until one exists. Testnet only. */
 moveGenerated('GATEWAY TRUST LABEL',
   '<div id="gw-trust" role="note" aria-label="Gateway trust label" style="flex:0 0 auto;display:flex;align-items:center;gap:8px;background:#171106;border-bottom:1px solid #6b4e12;color:#f5d9a0;padding:4px 12px;font-size:11px">' +
-  '<button type="button" id="gw-trust-btn" aria-haspopup="dialog" style="border:1px solid #6b4e12;background:#241a05;color:#f5d9a0;border-radius:999px;padding:4px 10px;font:inherit;font-weight:800;cursor:pointer">ⓘ Data Trust · Single Gateway</button>' +
+  '<button type="button" id="gw-trust-btn" aria-haspopup="dialog" style="border:1px solid #6b4e12;background:#241a05;color:#f5d9a0;border-radius:999px;padding:4px 10px;font:inherit;font-weight:800;cursor:pointer">ⓘ Data Trust · Multi-Gateway Cross-Check</button>' +
   '<span aria-hidden="true" style="width:8px;height:8px;border-radius:50%;background:#f59e0b;display:inline-block"></span>' +
-  '<span id="gw-trust-status" aria-live="polite" style="font-weight:800">NOT CROSS-CHECKED</span>' +
+  '<span id="gw-trust-status" aria-live="polite" style="font-weight:800">CROSS-CHECK PENDING</span>' +
   '<div id="gw-trust-modal" hidden role="dialog" aria-modal="true" aria-label="Data trust details" style="position:fixed;inset:0;z-index:9700;background:rgba(0,0,0,.72);align-items:center;justify-content:center;padding:14px">' +
   '<div style="width:min(520px,100%);max-height:86dvh;overflow-y:auto;background:#171106;border:1px solid #6b4e12;border-radius:16px;padding:18px;color:#f5d9a0;font-size:13px;line-height:1.6">' +
-  '<div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><b>DATA TRUST: SINGLE GATEWAY · TRUSTED ORACLE</b>' +
+  '<div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><b>DATA TRUST: MULTI-GATEWAY CROSS-CHECK · PRIMARY + RAK WITNESS</b>' +
   '<button type="button" id="gw-trust-close" aria-label="Close data trust" style="border:1px solid #6b4e12;background:#241a05;color:#f5d9a0;border-radius:999px;min-width:40px;min-height:40px;cursor:pointer">✕</button></div>' +
-  '<p>Every live number here comes from ONE operator-run gateway. The genesis check identifies the chain it claims; it does not prove its height or balances are true.</p>' +
-  '<p id="gw-trust-cross" aria-live="polite">Cross-check: NOT CROSS-CHECKED — no second independent source is configured. Internal consistency: UNKNOWN (connecting…). Verify with your own node. Testnet only — mainnet not live.</p>' +
-  '<p>single-gateway data, not cross-checked — verify with your own node before trusting a balance.</p></div></div>' +
+  '<p>Live numbers come from the primary gateway, cross-checked against two independent RAK read-only gateways (gateway2/3) with signed witness tips. RAK indexer parity is incomplete, so non-primary reads are labeled DEGRADED PARITY, never complete. Buy/broadcast blocks on disagreement, lag, or no cross-check.</p>' +
+  '<p id="gw-trust-cross" aria-live="polite">Cross-check: PENDING — probing primary + gateway2/3 witness. Internal consistency: UNKNOWN (connecting…). Verify with your own node. Testnet only — mainnet not live.</p>' +
+  '<p>multi-gateway cross-checked data — degraded-parity reads are labeled; verify with your own node before trusting a balance.</p></div></div>' +
   '<script>(function(){var m=document.getElementById("gw-trust-modal"),b=document.getElementById("gw-trust-btn"),c=document.getElementById("gw-trust-close");' +
   'function open(){m.hidden=false;m.style.display="flex";if(c)c.focus();}function close(){m.hidden=true;m.style.display="none";if(b)b.focus();}' +
   'if(b)b.addEventListener("click",open);if(c)c.addEventListener("click",close);' +
@@ -9723,6 +9724,9 @@ spliceGenerated('MULTICHAIN INVENTORY', inventoryHtml, '<nav class="bottomnav"')
 spliceGenerated('MULTICHAIN INVENTORY JS', `<script>${stripComments(inventoryJs).replace(/\n\s*/g,'')}</script>`, '</body>');
 spliceGenerated('KAT WALLET DRAWER', drawerHtml, '<nav class="bottomnav"');
 spliceGenerated('KAT WALLET DRAWER JS', `<script>${stripComments(drawerJs).replace(/\n\s*/g,'')}</script>`, '</body>');
+/* Gateway failover/cross-check layer (2026-12-29): external file,
+   self-injects badge, installs broadcast guard. */
+spliceGenerated('GATEWAY FAILOVER JS', '<script src="gateway-failover.js"></script>', '</body>');
 /* Declutter tab registration (Ivan 2026-12-24): Command + Armory
    top tabs removed (sub-tabs inside Kingdom); Kingdom/Gallery/
    Domains ensured exactly once. Idempotent. */
@@ -10398,24 +10402,26 @@ function trustCross(st,mp,bl,li,tr){
  var bad=checks.filter(function(c){return c.status==="MISMATCH";});
  var unk=checks.filter(function(c){return c.status==="UNKNOWN";});
  var verdict=bad.length?"MISMATCH":unk.length?"PARTIAL":"CONSISTENT";
- window.__katGatewayTrust={mode:"single-gateway",oracle:"trusted",
-  independentCrossCheck:false,internalConsistency:verdict,
+ var fo=window.__katGatewayFailover||null;
+ window.__katGatewayTrust={mode:fo&&fo.crossChecked?"multi-gateway":"single-gateway",oracle:"trusted",
+  independentCrossCheck:!!(fo&&fo.crossChecked),internalConsistency:verdict,
   checks:checks,gateway:GW,checkedAt:Date.now()};
- set("gw-trust-status","NOT CROSS-CHECKED · "+verdict);
- set("gw-trust-cross","Cross-check: NOT CROSS-CHECKED — no second "+
-  "independent source is configured. Internal consistency (same "+
+ set("gw-trust-status",(fo?fo.label:"CROSS-CHECK PENDING")+" · "+verdict);
+ set("gw-trust-cross","Cross-check: "+(fo?fo.label:"PENDING — probing gateway2/3")+
+  ". Internal consistency (same "+
   "gateway agreeing with itself — not proof): "+verdict+" — "+
   checks.map(function(c){return c.name+" "+c.status;}).join(" · ")+
   (bad.length?". Treat live numbers as suspect until this clears.":"")+
   " Verify with your own node. Testnet only.");
  return verdict;}
 function trustOffline(){
- window.__katGatewayTrust={mode:"single-gateway",oracle:"trusted",
-  independentCrossCheck:false,internalConsistency:"UNKNOWN",
+ var fo=window.__katGatewayFailover||null;
+ window.__katGatewayTrust={mode:fo&&fo.crossChecked?"multi-gateway":"single-gateway",oracle:"trusted",
+  independentCrossCheck:!!(fo&&fo.crossChecked),internalConsistency:"UNKNOWN",
   checks:[],gateway:GW,checkedAt:Date.now()};
- set("gw-trust-status","NOT CROSS-CHECKED · UNKNOWN");
- set("gw-trust-cross","Cross-check: NOT CROSS-CHECKED — no second "+
-  "independent source is configured. Internal consistency: UNKNOWN "+
+ set("gw-trust-status",(fo?fo.label:"CROSS-CHECK PENDING")+" · UNKNOWN");
+ set("gw-trust-cross","Cross-check: "+(fo?fo.label:"PENDING — probing gateway2/3")+
+  ". Internal consistency: UNKNOWN "+
   "— gateway offline, live numbers UNKNOWN. Verify with your own "+
   "node. Testnet only.");}
 
@@ -10797,7 +10803,7 @@ writeFileSync(litePath, html);
 const docsDir = join(root, 'docs');
 mkdirSync(docsDir, { recursive: true });
 writeFileSync(join(docsDir, 'index.html'), html);
-for (const sibling of ['inscription.html', 'prototype-v2.1.html', 'kat-emblem.webp', 'tv.html', 'paper-wallet.html', 'rare-sats.html', 'rare-sats-snapshot.json', 'rare-sats-history.json', 'nft-market.html', 'p/index.html', 'd/index.html']) {
+for (const sibling of ['inscription.html', 'prototype-v2.1.html', 'kat-emblem.webp', 'tv.html', 'paper-wallet.html', 'rare-sats.html', 'rare-sats-snapshot.json', 'rare-sats-history.json', 'nft-market.html', 'gateway-failover.js', 'p/index.html', 'd/index.html']) {
   const from = join(root, 'website', sibling);
   if (existsSync(from)) {
     mkdirSync(dirname(join(docsDir, sibling)), { recursive: true });

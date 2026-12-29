@@ -29,23 +29,28 @@ Non-primary reads are labeled DEGRADED PARITY, never complete.
 - Self-injects `#gw-failover-badge` after `#gw-trust`, polls 60s,
   exposes `window.__katGatewayFailover`.
 
-## Integration (2 lines, not yet applied to website/index.html)
-`website/index.html` is a 1.68MB generated single file and existing
-`tests/gateway-trust.mjs` pins its SINGLE GATEWAY wording, so this PR
-does not rewrite it. To enable after review:
-
-```html
-<script src="gateway-failover.js"></script>
-```
-before `</body>`, and at the top of existing buy/broadcast handlers:
-```js
-KatGatewayFailover.assertCanBuyBroadcast(window.__katGatewayFailover);
-```
-Then update the gw-trust strip wording + gateway-trust tests in the
-same change, since cross-check will then exist.
+## Integration (wired 2026-12-29)
+- `website/index.html` + `docs/index.html` load
+  `<script src="gateway-failover.js"></script>` before `</body>`
+  (build source: spliceGenerated GATEWAY FAILOVER JS in
+  tools/build-website.mjs; docs/gateway-failover.js added to the
+  docs sibling-copy list).
+- `buyListing` (src/markets-ui.js) and forge `broadcast(gw,r,phase)`
+  (tools/build-website.mjs inline) call
+  `KatGatewayFailover.assertCanBuyBroadcast(window.__katGatewayFailover)`
+  fail-closed at the top.
+- Broadcast guard: gateway-failover.js wraps fetch; every POST to
+  /api/tx/broadcast (all 4 portal sites) is blocked with synthetic
+  403 {ok:false,error} unless cross-check passes.
+- gw-trust strip + live sweep now read multi-gateway cross-check /
+  DEGRADED PARITY; __katGatewayTrust.independentCrossCheck follows
+  the failover state. tests/gateway-trust.mjs updated to match.
+- Generated index copies were mirrored by asserted text transforms,
+  NOT by running tools/build-website.mjs; run the build + full
+  suite before merge and confirm no drift.
 
 ## Tests
-`node tests/gateway-failover.mjs` — 12 offline checks: canonical
+`node tests/gateway-failover.mjs` — 14 offline checks: canonical
 JSON, witness verify/tamper/expiry/genesis/pubkey, agree, disagree
 (hash + gap), lag block, single-source block, read failover degraded
 label, mock probeAll, pinned pubkeys.
@@ -56,7 +61,8 @@ label, mock probeAll, pinned pubkeys.
 - Primary has no witness: cross-check is secondary-signed tip vs
   primary status, not primary-signed.
 - Different-height agreement does not prove header ancestry.
-- Buy/broadcast gate is implemented + tested but not wired into
-  index.html handlers in this PR (see Integration).
+- Until gateway2/3 DNS propagates and a secondary answers, the
+  gate blocks ALL buy/broadcast (single-source) — by design; Ivan
+  review before merge/deploy.
 - Existing repo test suite was not run against this branch by the
   author; run `tests/run.mjs` / check-site before merge.
