@@ -77,8 +77,11 @@ ok(idx.includes('href="nft-market.html"') && idx.includes('NFT Market — full s
 ok(existsSync(docsPage) && readFileSync(docsPage, 'utf8') === page,
   'docs/nft-market.html byte-identical to website/nft-market.html');
 ok(docsIdx === idx, 'docs/index.html byte-identical to website/index.html');
-ok(Buffer.byteLength(idx) < 1696000,
-  'portal index inside its 1,696,000 B cap (' + Buffer.byteLength(idx) + ' B)');
+/* Cap mirrors tools/build-website.mjs (raised 1696->1760 KB
+   2026-12-29 Phase B); this check lagged at the old cap and
+   failed on the pre-069 portal too. */
+ok(Buffer.byteLength(idx) < 1760000,
+  'portal index inside its 1,760,000 B cap (' + Buffer.byteLength(idx) + ' B)');
 
 console.log(fails ? `\n${fails} FAIL` : '\nall checks ok');
 process.exit(fails ? 1 : 0);

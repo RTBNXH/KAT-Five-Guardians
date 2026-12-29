@@ -1280,7 +1280,7 @@
     if (src && state.mp) src.textContent = isKat()
       ? 'Data source: live KAT testnet gateway mempool · ' + state.mp.total + ' txs · '
         + state.mp.totalVsize + ' vB · fees ' + kat(state.mp.totalFeeSat)
-        + ' KAT · updates every 15s · single gateway, not cross-checked. '
+        + ' KAT · updates every 15s · gateway cross-check state (CROSS-CHECKED/PARTIAL/DEGRADED + exact reason) in the badge above. '
         + identityLine() + '.'
         + staleTag()
       : 'Data source: ' + net().provider + ' · ' + state.mp.total + ' txs · '

@@ -18,7 +18,17 @@
    30s is re-probed immediately before broadcast (F22 race).
    UNVERIFIED / witness fetch failure / INVALID / expired / stale /
    malformed status or witness / unproven ancestry all block
-   buy/broadcast (fail-closed). Testnet only — mainnet not live. */
+   buy/broadcast (fail-closed). Testnet only — mainnet not live.
+   KAT-2026-069 badge taxonomy (exact reason always shown):
+   CROSS-CHECKED = primary + EVERY configured secondary witness
+   VERIFIED and agreeing; PARTIAL = primary + some but not all
+   secondaries VERIFIED/agreeing (e.g. gateway2 down, gateway3
+   verified — buy/broadcast still allowed on that one verified
+   cross-check, never labeled full agreement); DEGRADED = no
+   qualifying cross-check / primary down or lagging / disagreement
+   / stale / tampered witness, buy/broadcast blocked. The primary
+   node's P2P peer count is reported separately from the gateway
+   count — peers are node connections, not gateways. */
 (function (global) {
   'use strict';
 
@@ -339,6 +349,38 @@
     return p.ancestryVerified === true;
   }
 
+  /* Exact per-secondary failure reason (KAT-2026-069): the badge
+     must say WHY a secondary did not qualify — down (with the
+     fetch error), invalid status, witness status/reason, expiry,
+     tip mismatch, height gap, hash conflict, or unproven
+     ancestry — never a vague "not cross-checked". */
+  function secondaryWhy(p, primary, nowSec) {
+    if (!p) return 'not probed';
+    if (!p.ok && p.error)
+      return /^(invalid status|witness )/.test(p.error) ? p.error : 'down: ' + p.error;
+    var bad = statusInvalidReason(p);
+    if (bad) return 'invalid status: ' + bad;
+    if (!p.witness) return 'no witness';
+    if (p.witness.status !== 'VERIFIED')
+      return 'witness ' + p.witness.status + ' (' + p.witness.reason + ')';
+    if (typeof p.witnessExpiresAt !== 'number' || p.witnessExpiresAt <= nowSec)
+      return 'witness expired at ' + p.witnessExpiresAt + ' (now ' + nowSec + ')';
+    if (p.witnessHeight !== p.height ||
+        typeof p.witnessHash !== 'string' ||
+        p.witnessHash.toLowerCase() !== String(p.bestHash).toLowerCase())
+      return 'witness tip h' + p.witnessHeight + ' != status tip h' + p.height;
+    if (primary && Math.abs(p.height - primary.height) > RULES.maxHeightGap)
+      return 'height gap ' + Math.abs(p.height - primary.height) + ' > ' +
+        RULES.maxHeightGap + ' vs primary h' + primary.height;
+    if (primary && p.height === primary.height &&
+        String(p.bestHash).toLowerCase() !== String(primary.bestHash).toLowerCase())
+      return 'different best hash at h' + p.height + ' than primary';
+    if (primary && p.height !== primary.height && p.ancestryVerified !== true)
+      return 'ancestry unproven vs primary h' + primary.height +
+        ' (no /block or signed-header proof)';
+    return 'not qualifying';
+  }
+
   function crossCheck(probes, opts) {
     opts = opts || {};
     var nowSec = opts.nowSec || Math.floor(Date.now() / 1000);
@@ -348,14 +390,40 @@
     var good = probes.filter(function (p) { return p && p.ok && !statusInvalidReason(p); });
     var primary = probes.filter(function (p) { return p && p.primary; })[0] || null;
     var primaryGood = !!(primary && primary.ok && !statusInvalidReason(primary));
+    var secondaries = probes.filter(function (p) { return p && !p.primary; });
+    /* P2P peers belong to a node, not to the gateway set: report
+       the primary node's count separately, never merged into the
+       "N gateways agree" count. */
+    var p2pPeers = (primary && typeof primary.peers === 'number' &&
+      Number.isFinite(primary.peers) && primary.peers >= 0) ? primary.peers : null;
+    var peersSuffix = ' · P2P peers (primary node, not gateways): ' +
+      (p2pPeers === null ? 'UNKNOWN' : p2pPeers);
     var state = { probes: probes, primary: primary, state: 'down', blockBuyBroadcast: true,
-      blockReason: 'no gateway reachable', crossChecked: false,
+      blockReason: 'no gateway reachable', crossChecked: false, partial: false,
+      badge: 'DEGRADED', reason: 'no gateway reachable',
+      qualifying: [], expectedSecondaries: secondaries.length,
+      p2pPeers: p2pPeers,
+      gateways: probes.map(function (p) { return p && { id: p.id, ok: !!p.ok,
+        height: (typeof p.height === 'number' ? p.height : null),
+        peers: (typeof p.peers === 'number' ? p.peers : null),
+        witness: p.witness ? p.witness.status : null,
+        error: p.error || null }; }),
       checkedAtSec: nowSec, validUntilSec: null,
-      label: 'ALL GATEWAYS UNREACHABLE' };
+      label: 'DEGRADED — no gateway reachable' + peersSuffix };
+    var finish = function () {
+      state.label = state.badge + ' — ' + state.reason + peersSuffix;
+      return state;
+    };
     /* Readable = valid status even if its witness did not verify:
        enough to label read failover, never enough to unblock. */
     var readable = probes.filter(function (p) { return p && !statusInvalidReason(p); });
-    if (!readable.length) return state;
+    if (!readable.length) {
+      state.reason = 'no gateway reachable' + (probes.length
+        ? ' — ' + probes.map(function (p) {
+            return p.id + ': ' + (p.error || 'invalid status'); }).join('; ') : '');
+      state.blockReason = state.reason;
+      return finish();
+    }
 
     var heights = good.map(function (p) { return p.height; });
     var gap = heights.length ? Math.max.apply(null, heights) - Math.min.apply(null, heights) : 0;
@@ -373,52 +441,90 @@
         : (primaryGood && primary.height === Math.min.apply(null, heights)
             ? 'primary stale: height gap ' + gap + ' > ' + RULES.maxHeightGap
             : 'gateways disagree: height gap ' + gap + ' > ' + RULES.maxHeightGap);
-      state.label = 'GATEWAYS DISAGREE — data unverified, buy/broadcast blocked';
-      return state;
+      state.reason = state.blockReason + ' — data unverified, buy/broadcast blocked';
+      return finish();
     }
 
     if (!primaryGood) {
-      state.state = 'single-source';
+      state.state = 'degraded';
       state.blockReason = 'primary gateway unreachable or invalid status' +
         (primary && primary.error ? ' (' + primary.error + ')' : '') +
         ' — buy/broadcast is primary-only';
-      state.label = 'PRIMARY DOWN — read failover to ' + (good[0] || readable[0]).id + ' (DEGRADED PARITY), buy/broadcast blocked';
-      return state;
+      state.reason = state.blockReason + '; read failover to ' +
+        (good[0] || readable[0]).id + ' (DEGRADED PARITY)';
+      return finish();
     }
     if (primary.indexerLag > RULES.maxIndexerLag) {
-      state.state = 'single-source';
+      state.state = 'degraded';
       state.blockReason = 'primary indexer lag ' + primary.indexerLag + ' > ' + RULES.maxIndexerLag;
-      state.label = 'PRIMARY INDEXER LAGGING — buy/broadcast blocked';
-      return state;
+      state.reason = state.blockReason + ' — buy/broadcast blocked';
+      return finish();
     }
 
     var qualifying = good.filter(function (p) {
       return qualifyingSecondary(p, primary, nowSec);
     });
+    state.qualifying = qualifying.map(function (p) { return p.id; });
     if (!qualifying.length) {
-      state.state = 'single-source';
-      var sec = probes.filter(function (p) { return p && !p.primary; });
-      var why = sec.map(function (p) {
-        return p.id + ': ' + (p.error ||
-          (p.witness ? 'witness ' + p.witness.status + ' (' + p.witness.reason + ')'
-                     : 'no witness'));
+      state.state = 'degraded';
+      var why = secondaries.map(function (p) {
+        return p.id + ': ' + secondaryWhy(p, primary, nowSec);
       }).join('; ');
       state.blockReason = 'no VERIFIED secondary witness cross-check' +
         (why ? ' — ' + why : '');
-      state.label = 'NOT CROSS-CHECKED — buy/broadcast blocked until a secondary ' +
-        'witness VERIFIES against its status and the primary tip';
-      return state;
+      state.reason = state.blockReason + ' — buy/broadcast blocked';
+      return finish();
     }
 
     state.crossChecked = true;
-    state.state = 'agree';
     state.blockBuyBroadcast = false;
     state.blockReason = null;
     state.validUntilSec = Math.min.apply(null,
       qualifying.map(function (p) { return p.witnessExpiresAt; }));
-    state.label = (qualifying.length + 1) + ' gateways agree h' + primary.height +
-      ' (witness VERIFIED, ' + qualifying.map(function (p) { return p.id; }).join('+') + ')';
-    return state;
+    if (qualifying.length >= secondaries.length) {
+      state.state = 'agree';
+      state.partial = false;
+      state.badge = 'CROSS-CHECKED';
+      state.reason = [primary.id].concat(state.qualifying).join('+') +
+        ' agree h' + primary.height + ' (witness VERIFIED: ' +
+        state.qualifying.join('+') + ')';
+    } else {
+      /* PARTIAL is honest, not full: name the verified secondary
+         AND the exact reason each other secondary is missing. */
+      state.state = 'partial';
+      state.partial = true;
+      state.badge = 'PARTIAL';
+      var missing = secondaries.filter(function (p) {
+        return state.qualifying.indexOf(p.id) === -1;
+      }).map(function (p) {
+        return p.id + ' ' + secondaryWhy(p, primary, nowSec);
+      }).join('; ');
+      state.reason = state.qualifying.join('+') +
+        ' witness VERIFIED and agrees h' + primary.height + '; ' + missing +
+        ' (' + qualifying.length + ' of ' + secondaries.length +
+        ' secondaries verified; buy/broadcast allowed on the verified ' +
+        'cross-check, not full agreement)';
+    }
+    return finish();
+  }
+
+  /* Badge text at render time: a passing state that has since
+     expired / gone stale must read DEGRADED with the exact
+     reason, not keep showing its old CROSS-CHECKED/PARTIAL. */
+  function badgeLabel(state, nowSec) {
+    nowSec = nowSec || Math.floor(Date.now() / 1000);
+    if (!state) return 'DEGRADED — gateway cross-check has not completed yet';
+    if (!state.blockBuyBroadcast) {
+      if (typeof state.validUntilSec !== 'number' || state.validUntilSec <= nowSec)
+        return 'DEGRADED — secondary witness expired at ' + state.validUntilSec +
+          ' (now ' + nowSec + ') — buy/broadcast blocked until re-verification';
+      if (typeof state.checkedAtSec !== 'number' ||
+          nowSec - state.checkedAtSec > RULES.maxStateAgeSec)
+        return 'DEGRADED — gateway cross-check stale (checked ' +
+          (nowSec - state.checkedAtSec) + 's ago, limit ' + RULES.maxStateAgeSec +
+          's) — buy/broadcast blocked until re-verification';
+    }
+    return state.label;
   }
 
   function assertCanBuyBroadcast(state) {
@@ -545,12 +651,12 @@
       if (anchor && anchor.parentNode) anchor.parentNode.insertBefore(el, anchor.nextSibling);
       else if (document.body) document.body.insertBefore(el, document.body.firstChild);
     }
-    el.textContent = 'Gateways: ' + state.label + ' · Testnet only — mainnet not live';
+    var text = badgeLabel(state);
+    el.textContent = 'Gateways: ' + text + ' · Testnet only — mainnet not live';
     el.style.cssText = 'padding:6px 10px;font:12px monospace;' +
-      (state.state === 'disagree' || state.state === 'down'
-        ? 'background:#4a0d0d;color:#ffd7d7'
-        : state.blockBuyBroadcast ? 'background:#4a380d;color:#ffe9b0'
-        : 'background:#0d3a1a;color:#c8ffd7');
+      (text.indexOf('CROSS-CHECKED') === 0 ? 'background:#0d3a1a;color:#c8ffd7'
+        : text.indexOf('PARTIAL') === 0 ? 'background:#4a380d;color:#ffe9b0'
+        : 'background:#4a0d0d;color:#ffd7d7');
   }
 
   function start(fetchImpl) {
@@ -577,6 +683,7 @@
     isBroadcastRequest: isBroadcastRequest, installBroadcastGuard: installBroadcastGuard,
     installXhrGuard: installXhrGuard, proveAncestry: proveAncestry,
     headerAncestry: headerAncestry,
+    secondaryWhy: secondaryWhy, badgeLabel: badgeLabel,
     readWithFailover: readWithFailover, renderBadge: renderBadge, start: start };
 
   global.KatGatewayFailover = api;

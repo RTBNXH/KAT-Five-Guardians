@@ -20,9 +20,11 @@ t('trust strip present once, under header, honest wording', () => {
   for (const s of ['MULTI-GATEWAY CROSS-CHECK', 'PRIMARY + RAK WITNESS',
     'DEGRADED PARITY', 'gateway2/3',
     'Verify with your own node', 'Testnet only — mainnet not live',
-    'id="gw-trust-cross"', '<script src="gateway-failover.js"></script>'])
+    'id="gw-trust-cross"', '<script src="gateway-failover.js?v=2026-12-29-069"></script>',
+    "script-src 'self' 'unsafe-inline';"])
     assert.ok(idx.includes(s), s);
-  assert.ok(!idx.includes('SINGLE GATEWAY'));
+  assert.ok(!/single[- ]gateway/i.test(idx));
+  assert.ok(!idx.includes('single-source'));
 });
 
 t('source lines + buy/broadcast gates wired', () => {
@@ -86,7 +88,8 @@ const good = {
 
 const a = await runSweep(good);
 t('consistent gateway, no failover state yet: PENDING, not cross-checked', () => {
-  assert.equal(a.trust.mode, 'single-gateway');
+  assert.equal(a.trust.mode, 'pending');
+  assert.equal(a.trust.badge, null);
   assert.equal(a.trust.independentCrossCheck, false);
   assert.equal(a.trust.internalConsistency, 'CONSISTENT');
   assert.ok(a.trust.checks.every((c) => c.status === 'MATCH'));
@@ -94,11 +97,29 @@ t('consistent gateway, no failover state yet: PENDING, not cross-checked', () =>
   assert.ok(a.cross.includes('not proof'));
 });
 
-const fo = await runSweep(good, { crossChecked: true, label: '3 gateways agree h805 (witness VERIFIED)' });
-t('failover agree: independentCrossCheck true, label surfaced', () => {
-  assert.equal(fo.trust.mode, 'multi-gateway');
+const fo = await runSweep(good, { crossChecked: true, badge: 'CROSS-CHECKED',
+  partial: false, p2pPeers: 5, reason: 'gateway1+gateway2+gateway3 agree h805',
+  label: 'CROSS-CHECKED — gateway1+gateway2+gateway3 agree h805 · P2P peers (primary node, not gateways): 5' });
+t('failover full agree: mode cross-checked, label surfaced', () => {
+  assert.equal(fo.trust.mode, 'cross-checked');
+  assert.equal(fo.trust.badge, 'CROSS-CHECKED');
+  assert.equal(fo.trust.partial, false);
+  assert.equal(fo.trust.p2pPeers, 5);
   assert.equal(fo.trust.independentCrossCheck, true);
-  assert.ok(fo.cross.includes('3 gateways agree'));
+  assert.ok(fo.cross.includes('CROSS-CHECKED'));
+});
+
+const partial = await runSweep(good, { crossChecked: true, badge: 'PARTIAL',
+  partial: true, p2pPeers: 5,
+  reason: 'gateway3 witness VERIFIED and agrees h805; gateway2 down: http 502',
+  label: 'PARTIAL — gateway3 witness VERIFIED and agrees h805; gateway2 down: http 502 (1 of 2 secondaries verified) · P2P peers (primary node, not gateways): 5' });
+t('gateway2 down: mode partial, exact reason, peers separate', () => {
+  assert.equal(partial.trust.mode, 'partial');
+  assert.equal(partial.trust.badge, 'PARTIAL');
+  assert.equal(partial.trust.partial, true);
+  assert.match(partial.trust.reason, /gateway2 down: http 502/);
+  assert.ok(partial.cross.includes('PARTIAL'));
+  assert.ok(!partial.cross.includes('CROSS-CHECKED —'));
 });
 
 const badHash = { ...good, '/blocks': { blocks: [

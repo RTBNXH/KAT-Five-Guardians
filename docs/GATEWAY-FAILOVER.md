@@ -1,8 +1,7 @@
 # Portal gateway failover / cross-check (2026-12-29)
 
 Testnet only — mainnet not live. Merged 221107ca, live multi-gateway
-2026-12-29. F11 hardening below is branch/PR only — no merge/deploy
-without Ivan/AIM review.
+2026-12-29; F11 hardening merged in Phase A (PR #5/#6).
 
 ## Gateways
 - gateway1 (primary, AWS): https://gateway.8ie8ieengine.xyz — no witness endpoint yet
@@ -19,10 +18,18 @@ Non-primary reads are labeled DEGRADED PARITY, never complete.
 - Verifies Ed25519 canonical-JSON signed tip against pinned pubkey,
   chain=test, genesis, gateway name, expiry. Browsers without
   WebCrypto Ed25519 get an honest UNVERIFIED label — never faked.
-- Cross-check: same-height hash conflict or height gap > 5 =
-  DISAGREE (red badge, buy/broadcast blocked). Primary down or
-  primary indexer lag > 5 or no secondary answer = buy/broadcast
-  blocked with reason. Agree + cross-check = allowed.
+- Cross-check badge (KAT-2026-069, exact reason always shown):
+  CROSS-CHECKED = primary + every configured secondary witness
+  VERIFIED and agreeing; PARTIAL = primary + some but not all
+  secondaries verified (e.g. gateway2 down with its exact fetch
+  error, gateway3 verified — buy/broadcast allowed on that one
+  verified cross-check, never labeled full agreement); DEGRADED
+  = no qualifying secondary / primary down or lagging /
+  disagreement / stale / tampered witness, buy/broadcast
+  blocked. The primary node's P2P peer count is shown separately
+  from the gateway count — peers are node connections, not
+  gateways. A passing state past witness expiry or >180s old
+  renders DEGRADED with the exact stale/expired reason.
 
 ## F11 hardening (2026-12-29 audit, this branch)
 Audit finding: the witness was stored but never compared with
@@ -86,7 +93,12 @@ page that posts broadcast without loading the gate.
 
 ## Integration (wired 2026-12-29)
 - `website/index.html` + `docs/index.html` load
-  `<script src="gateway-failover.js"></script>` before `</body>`
+  `<script src="gateway-failover.js?v=2026-12-29-069"></script>`
+  before `</body>`. KAT-2026-069: root CSP `script-src` was
+  `'unsafe-inline'` only (no `'self'`), so browsers blocked this
+  same-origin script and the badge/guard never ran live; it is
+  now `script-src 'self' 'unsafe-inline'` (build fails if that
+  regresses; check-site + tests pin it), cache-bust query above.
   (build source: spliceGenerated GATEWAY FAILOVER JS in
   tools/build-website.mjs; docs/gateway-failover.js added to the
   docs sibling-copy list).
@@ -97,22 +109,25 @@ page that posts broadcast without loading the gate.
 - Broadcast guard: gateway-failover.js wraps fetch; every POST to
   /api/tx/broadcast (all portal sites, audit above) is blocked
   with synthetic 403 {ok:false,error} unless cross-check passes.
-- gw-trust strip + live sweep now read multi-gateway cross-check /
-  DEGRADED PARITY; __katGatewayTrust.independentCrossCheck follows
-  the failover state. tests/gateway-trust.mjs updated to match.
-- Generated index copies were mirrored by asserted text transforms,
-  NOT by running tools/build-website.mjs; run the build + full
-  suite before merge and confirm no drift.
+- gw-trust strip + live sweep read the failover badge/reason;
+  __katGatewayTrust.mode is cross-checked / partial / degraded /
+  pending (no single-gateway mode), with badge, reason, partial
+  and p2pPeers fields; independentCrossCheck follows the
+  failover state. tests/gateway-trust.mjs pins this.
 
 ## Tests
-`node tests/gateway-failover.mjs` — 29 offline checks: the original
+`node tests/gateway-failover.mjs` — 35 offline checks: the original
 14 plus F11 regressions (witness != status height/hash, witness
 fetch failure + guard 403, UNVERIFIED, expired/missing-expiry,
 tampered via probeAll, malformed/null height/hash/genesis/lag,
 stale primary, ancestry proven/mismatch/404, state expiry/staleness
 re-block, Request-object guard, agree pass) plus Phase A checks
 (signed-header ancestry with /block 404 + mismatch, >30s
-broadcast re-probe race, XHR guard).
+broadcast re-probe race, XHR guard) plus KAT-2026-069 checks
+(full CROSS-CHECKED, gateway2-down PARTIAL via crossCheck and
+probeAll, DEGRADED exact reasons for down/tampered/expired,
+stale-badge flip, CSP 'self' + cache-bust + no stale
+single-gateway strings in website+docs index).
 
 ## Limitations
 - Primary has no witness: cross-check is secondary-signed tip vs
