@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>KAT NFT Market — KATORDINALS Storefront (KAT Testnet)</title>
-<meta name="description" content="The KATORDINALS storefront: live KAT testnet listings — inscriptions, KATLAS plots and citizens, runes and rare sats. Signed offers, on-chain settlement, 1.5% buyer-side marketplace fee. Testnet only — testnet coins have no value.">
+<meta name="description" content="The KATORDINALS storefront: live KAT testnet listings — inscriptions, KATLAS plots and citizens, KatRunes and Rare KATs. Signed offers, on-chain settlement, 1.5% buyer-side marketplace fee. Testnet only — testnet coins have no value.">
 <style>
 :root{--bg:#07090d;--panel:#0b0f16;--panel2:#101623;--line:#2b3347;--ink:#e8ecf4;--mut:#a3a3a3;--gold:#f4c542;--gold2:#ffb020;--red:#e10618;--green:#10b981}
 *{box-sizing:border-box}
@@ -89,7 +89,7 @@ section.blk{margin-top:26px}
 .pv img{max-width:100%;max-height:100%;object-fit:contain}
 .pv-text{margin:0;width:100%;height:100%;overflow:auto;text-align:left;font:11.5px/1.45 ui-monospace,Menlo,Consolas,monospace;color:#c9d2e0;padding:8px;white-space:pre-wrap;overflow-wrap:anywhere}
 .pv audio,.pv video{width:100%}
-/* ---- rare sats shelf ---- */
+/* ---- Rare KATs shelf ---- */
 .shelf{border:1px solid #4a3a10;border-radius:14px;padding:14px;background:linear-gradient(180deg,rgba(244,197,66,.06),rgba(244,197,66,.015));margin:14px 0}
 .rarity{display:inline-block;padding:2px 8px;border-radius:999px;font:800 10.5px system-ui,sans-serif;letter-spacing:.06em;margin:0 4px 4px 0;border:1px solid var(--line);color:var(--ink);background:#131a26}
 .rarity.MYTHIC{background:linear-gradient(180deg,#f4c542,#b97f10);color:#171106;border-color:#8a6a14}
@@ -184,15 +184,15 @@ footer b{color:var(--ink)}
  <nav class="doors">
   <a class="btn" href="https://8ie8ieengine.xyz/">← 8IE8IE Engine (main door)</a>
   <a class="btn" href="https://8ie8ieengine.xyz/#panel-marketplace">Portal Marketplace panel</a>
-  <a class="btn" href="rare-sats.html">Rare Sats explorer</a>
+  <a class="btn" href="rare-sats.html">Rare KATs explorer</a>
  </nav>
 </div></header>
 
 <section class="blk" aria-labelledby="shelf-h">
- <div class="blk-head"><h2 id="shelf-h">Rare Sats Shelf</h2><span class="tag">RARE SATS</span></div>
- <p class="sub">Listings whose asset UTXO carries sats the KAT Rare Sats index classifies as uncommon or better — rarity classes and mathematical exotics read from the index, never assigned by hand. A rarity label alone never protects a sat; protection is the wallet's protected-UTXO rule and the index's isolation plan.</p>
+ <div class="blk-head"><h2 id="shelf-h">Rare KATs Shelf</h2><span class="tag">RARE KATS</span></div>
+ <p class="sub">Listings whose asset UTXO carries Katoshis the KAT Rare KATs index classifies as uncommon or better — rarity classes and mathematical exotics read from the index, never assigned by hand. A rarity label alone never protects a sat; protection is the wallet's protected-UTXO rule and the index's isolation plan.</p>
  <div class="shelf">
-  <p id="shelf-status" aria-live="polite">Checking the Rare Sats index…</p>
+  <p id="shelf-status" aria-live="polite">Checking the Rare KATs index…</p>
   <div id="shelf-grid" class="kmkt-cards"></div>
  </div>
 </section>
@@ -221,7 +221,7 @@ footer b{color:var(--ink)}
     <button type="button" class="btn rail-cat" data-cat="inscription">Inscriptions</button>
     <button type="button" class="btn rail-cat" data-cat="plot">Plots</button>
     <button type="button" class="btn rail-cat" data-cat="citizen">Citizens</button>
-    <button type="button" class="btn rail-cat" data-cat="rune">Runes</button>
+    <button type="button" class="btn rail-cat" data-cat="rune">KATRUNES</button>
    </div>
   </div>
   <div class="rail-group"><span class="rail-label">Asking price (KAT)</span>
@@ -240,7 +240,7 @@ footer b{color:var(--ink)}
   </div>
   <div class="rail-group"><span class="rail-label">Rarity</span>
    <label class="rail-check"><input type="checkbox" id="f-rare" disabled> Carries classified sats only</label>
-   <span class="rail-note" id="f-rare-note">Rare Sats index not reachable yet — this filter lights up with the shelf.</span>
+   <span class="rail-note" id="f-rare-note">Rare KATs index not reachable yet — this filter lights up with the shelf.</span>
   </div>
   <button type="button" class="btn" id="f-clear">Clear view filters</button>
   <p class="rail-note" id="view-note" aria-live="polite"></p>
@@ -250,7 +250,7 @@ footer b{color:var(--ink)}
   <button type="button" class="btn" id="kmkt-refresh">Refresh listings</button>
   <div id="kmkt-list"></div>
   <h3 style="margin-top:18px">List my asset (testnet)</h3>
-  <div class="kmkt-grid"><div><label for="kmkt-type">Asset type</label><select id="kmkt-type"><option value="inscription">Inscription</option><option value="rune">Rune</option></select></div>
+  <div class="kmkt-grid"><div><label for="kmkt-type">Asset type</label><select id="kmkt-type"><option value="inscription">Inscription</option><option value="rune">KatRune</option></select></div>
   <div><label for="kmkt-days">Expires in (days, 1–30)</label><input id="kmkt-days" type="number" min="1" max="30" value="7" inputmode="numeric"></div></div>
   <label for="kmkt-asset">Inscription id / rune id (must be owned by your connected tkat1 wallet)</label>
   <input id="kmkt-asset" type="text" autocomplete="off" placeholder="txid i0 / rune id">
@@ -358,7 +358,7 @@ var KAT_GATEWAY = "https://gateway.8ie8ieengine.xyz";
     if (!lid || !/^[0-9a-f]{64}i\d{1,6}$/.test(lid)) return null;
     var img = document.createElement("img");
     img.src = KAT_GATEWAY + "/preview/" + lid;
-    img.alt = (name || "Rune") + " logo";
+    img.alt = (name || "KatRune") + " logo";
     img.loading = "lazy";
     img.style.cssText = "width:96px;height:96px;object-fit:contain";
     return img;
@@ -1385,7 +1385,7 @@ window.__katCharModel={buildCharacterModel:buildCharacterModel,characterTraitSum
  *     sort, classified-sats rarity) composed over the
  *     module's own chips, plus card search,
  *   - the listing DETAIL view (window.__katMarketDetail),
- *   - the Rare Sats shelf fed by the KAT Rare Sats index API.
+ *   - the Rare KATs shelf fed by the KAT Rare KATs index API.
  * Prices are sellers' asking prices everywhere; no USD, no
  * valuation language, no invented numbers. */
 (function () {
@@ -1460,7 +1460,7 @@ window.__katCharModel={buildCharacterModel:buildCharacterModel,characterTraitSum
     if (COLL_DEFS[key]) return COLL_DEFS[key].name;
     if (key.indexOf("rune:") === 0) {
       var id = key.slice(5);
-      return "Rune " + (runeNames[id] || id);
+      return "KatRune " + (runeNames[id] || id);
     }
     return key;
   }
@@ -1655,7 +1655,7 @@ window.__katCharModel={buildCharacterModel:buildCharacterModel,characterTraitSum
         if (k.kind === "citizen") return (k.name || "KATLAS Citizen") + " (character)";
       }
     }
-    if (l.assetType === "rune") return "Rune " + l.assetId;
+    if (l.assetType === "rune") return "KatRune " + l.assetId;
     return "Inscription " + String(l.assetId).slice(0, 12) + "…";
   }
   function renderBanner(key) {
@@ -1851,13 +1851,13 @@ window.__katCharModel={buildCharacterModel:buildCharacterModel,characterTraitSum
     document.querySelectorAll("#kmkt-list .kmkt-chips .btn").forEach(function (ch) {
       if (ch.getAttribute("aria-pressed") === "true") {
         var t = ch.textContent || "";
-        ["All", "Inscriptions", "Plots", "Citizens", "Runes"].forEach(function (w) {
+        ["All", "Inscriptions", "Plots", "Citizens", "KATRUNES"].forEach(function (w) {
           if (t.indexOf(w) === 0) pressed[w] = 1;
         });
       }
     });
     document.querySelectorAll("#rail-cats .rail-cat").forEach(function (b) {
-      var map = { all: "All", inscription: "Inscriptions", plot: "Plots", citizen: "Citizens", rune: "Runes" };
+      var map = { all: "All", inscription: "Inscriptions", plot: "Plots", citizen: "Citizens", rune: "KATRUNES" };
       b.setAttribute("aria-pressed", pressed[map[b.dataset.cat]] ? "true" : "false");
     });
   }
@@ -1875,7 +1875,7 @@ window.__katCharModel={buildCharacterModel:buildCharacterModel,characterTraitSum
     var dt = el("detail-title");
     dt.textContent = (kind === "plot" ? "KATLAS Plot listing"
       : kind === "citizen" ? "KATLAS Citizen listing"
-      : kind === "rune" ? "Rune listing" : "Inscription listing");
+      : kind === "rune" ? "KatRune listing" : "Inscription listing");
     appendBadge(dt, collKey(l));
     var art = el("detail-art");
     art.textContent = "";
@@ -1907,7 +1907,7 @@ window.__katCharModel={buildCharacterModel:buildCharacterModel,characterTraitSum
       if (n) art.appendChild(n);
       else art.textContent = "Preview not renderable for this content type — use Content / Raw for the exact bytes.";
     } else if (l.assetType === "rune") {
-      art.textContent = "Loading rune…";
+      art.textContent = "Loading KatRune…";
       getJson("/rune/" + encodeURIComponent(l.assetId)).then(function (d) {
         var r = (d && d.rune) || d || {};
         art.textContent = "";
@@ -1923,7 +1923,7 @@ window.__katCharModel={buildCharacterModel:buildCharacterModel,characterTraitSum
           cap.className = "kmkt-meta";
           art.appendChild(cap);
         }
-      }).catch(function () { art.textContent = "Rune data UNKNOWN — gateway did not answer."; });
+      }).catch(function () { art.textContent = "KatRune data UNKNOWN — gateway did not answer."; });
     } else {
       art.textContent = "Preview UNKNOWN — asset not recognized.";
     }
@@ -2028,7 +2028,7 @@ window.__katCharModel={buildCharacterModel:buildCharacterModel,characterTraitSum
   function closeDetail() { el("detail").classList.remove("open"); }
   window.__katMarketDetail = openDetail;
 
-  /* ---------- Rare Sats shelf ---------- */
+  /* ---------- Rare KATs shelf ---------- */
   var RS_BASE = (function () {
     try {
       var q = new URLSearchParams(location.search).get("api");
@@ -2078,7 +2078,7 @@ window.__katCharModel={buildCharacterModel:buildCharacterModel,characterTraitSum
     var t = document.createElement("b");
     var kind = kindOf(l);
     t.textContent = (kind === "plot" ? "KATLAS Plot" : kind === "citizen" ? "KATLAS Citizen"
-      : kind === "rune" ? "Rune" : "Inscription") + " · " + String(l.assetId).slice(0, 16) + "…";
+      : kind === "rune" ? "KatRune" : "Inscription") + " · " + String(l.assetId).slice(0, 16) + "…";
     c.appendChild(t);
     var chips = document.createElement("div");
     var seen = {};
@@ -2135,7 +2135,7 @@ window.__katCharModel={buildCharacterModel:buildCharacterModel,characterTraitSum
     rsGet("/sats/overview").then(function (ov) {
       var h = ov && (ov.indexHeight != null ? ov.indexHeight
         : ov.height != null ? ov.height : ov.indexerHeight);
-      st.textContent = "Rare Sats index live" +
+      st.textContent = "Rare KATs index live" +
         (h != null ? " at height " + h : "") +
         " — checking the board's UTXOs for classified sats…";
       var found = [];
@@ -2144,9 +2144,9 @@ window.__katCharModel={buildCharacterModel:buildCharacterModel,characterTraitSum
         if (finished) return;
         finished = true;
         st.textContent = found.length
-          ? "Rare Sats index" + (h != null ? " at height " + h : "") + " — " +
+          ? "Rare KATs index" + (h != null ? " at height " + h : "") + " — " +
             found.length + " listing(s) on the board carry classified sats."
-          : "Rare Sats index" + (h != null ? " at height " + h : "") +
+          : "Rare KATs index" + (h != null ? " at height " + h : "") +
             " — no listing on the board currently carries a classified sat in its asset UTXO.";
         found.forEach(function (f) {
           shelfSet[f.listing.id] = f.sats;
@@ -2154,7 +2154,7 @@ window.__katCharModel={buildCharacterModel:buildCharacterModel,characterTraitSum
         });
         var fr = el("f-rare"), fn = el("f-rare-note");
         if (fr) fr.disabled = false;
-        if (fn) fn.textContent = "Rare Sats index live — " + found.length +
+        if (fn) fn.textContent = "Rare KATs index live — " + found.length +
           " board listing(s) carry classified sats.";
       }
       function step() {
@@ -2187,7 +2187,7 @@ window.__katCharModel={buildCharacterModel:buildCharacterModel,characterTraitSum
       step(); step(); step();
       if (!listings.length) finish();
     }).catch(function () {
-      st.textContent = "Rare Sats index syncing — the shelf lights up when the Rare Sats API answers at " +
+      st.textContent = "Rare KATs index syncing — the shelf lights up when the Rare KATs API answers at " +
         RS_BASE + ". No rare-sat listings are shown until the index classifies real sats; nothing is invented here.";
     });
   }
@@ -2219,7 +2219,7 @@ window.__katCharModel={buildCharacterModel:buildCharacterModel,characterTraitSum
     document.querySelectorAll("#rail-cats .rail-cat").forEach(function (b) {
       b.addEventListener("click", function () {
         selectCollection(null, false);
-        var map = { all: "All", inscription: "Inscriptions", plot: "Plots", citizen: "Citizens", rune: "Runes" };
+        var map = { all: "All", inscription: "Inscriptions", plot: "Plots", citizen: "Citizens", rune: "KATRUNES" };
         chipClick(map[b.dataset.cat]);
         setTimeout(applyView, 120);
       });
@@ -3129,7 +3129,7 @@ function isUtxo(u){return u&&/^[0-9a-f]{64}$/.test(u.txid||"")&&Number.isInteger
 &&Number.isSafeInteger(u.valueSat)&&u.valueSat>0;}
 /* Same protected predicate as src/coin-select.js
    katUtxoProtected (markets-ui is embedded standalone, so it
-   carries the identical check): inscription/rune/.kat-domain/
+   carries the identical check): inscription/KatRune/.kat-domain/
    locked/unclassified/spendable===false/immature coinbase
    never selected; resulting depth (input depth+1) <=20. */
 function nonEmpty(v){return Array.isArray(v)?v.length>0:
@@ -3160,16 +3160,16 @@ var insc=null;(view.inscriptions||[]).forEach(function(x){if(x.id===id)insc=x;})
 if(!insc||!insc.location)throw new Error("Inscription "+id+" is not in your connected wallet per the gateway indexer (owner/location UNKNOWN or not yours). Nothing signed.");
 var u=utxoAt(insc.location.txid,insc.location.vout);
 if(!u)throw new Error("Inscription UTXO "+insc.location.txid+":"+insc.location.vout+" not in the gateway UTXO list for your address (truncated or spent). Nothing signed.");
-if(u.valueSat<DUST)throw new Error("Inscription postage "+u.valueSat+" sat is below the 330 sat wallet minimum. Nothing signed.");
+if(u.valueSat<DUST)throw new Error("Inscription postage "+u.valueSat+" Katoshi is below the 330 Katoshi wallet minimum. Nothing signed.");
 return{kind:"inscription",id:id,txid:u.txid,vout:u.vout,amountSat:u.valueSat};}
 if(!/^\d{1,10}:\d{1,6}$/.test(id))throw new Error("Bad rune id — expected <block>:<tx>. Nothing signed.");
 var hits=[];
 (view.runeOutpoints||[]).forEach(function(o){var bals=o.balances||[];
 if(bals.length===1&&bals[0].id===id)hits.push({o:o,amount:String(bals[0].amount)});});
-if(hits.length!==1)throw new Error("Rune "+id+": gateway shows "+hits.length+" whole-outpoint balance(s) for your address; listing needs exactly one outpoint carrying only this rune. Nothing signed.");
+if(hits.length!==1)throw new Error("KatRune "+id+": gateway shows "+hits.length+" whole-outpoint balance(s) for your address; listing needs exactly one outpoint carrying only this rune. Nothing signed.");
 var ru=utxoAt(hits[0].o.txid,hits[0].o.vout);
-if(!ru)throw new Error("Rune UTXO "+hits[0].o.txid+":"+hits[0].o.vout+" not in the gateway UTXO list for your address. Nothing signed.");
-if(ru.valueSat<DUST)throw new Error("Rune postage "+ru.valueSat+" sat is below the 330 sat wallet minimum. Nothing signed.");
+if(!ru)throw new Error("KatRune UTXO "+hits[0].o.txid+":"+hits[0].o.vout+" not in the gateway UTXO list for your address. Nothing signed.");
+if(ru.valueSat<DUST)throw new Error("KatRune postage "+ru.valueSat+" Katoshi is below the 330 Katoshi wallet minimum. Nothing signed.");
 return{kind:"rune",id:id,runeId:id,runeAmount:hits[0].amount,txid:ru.txid,vout:ru.vout,amountSat:ru.valueSat};}
 function cleanInput(i){Object.keys(i).forEach(function(k){
 if(i[k]===undefined)delete i[k];});return i;}
@@ -3497,8 +3497,8 @@ outputs.forEach(function(o){var sl=o.role==="opreturn"?o.dataHex.length/2:34;
 nonWit+=8+vl(sl)+sl;});
 var wit=2;inputs.forEach(function(i){wit+=1+1+64+(i.sighashType?1:0);});
 return Math.ceil((nonWit*4+wit)/4);}
-/* Buyer coin selection: smallest spendable UTXO >=330 sat as
- * the dummy (its sats return inside the asset output), then
+/* Buyer coin selection: smallest spendable UTXO >=330 Katoshi as
+ * the dummy (its Katoshi return inside the asset output), then
  * payment inputs (confirmed/lowest-depth first, then largest)
  * until price+fee+network fee is covered with >=330 change,
  * or exactly covered with no change. Protected (inscription/
@@ -3518,7 +3518,7 @@ var pool=(utxos||[]).filter(spendable)
 .sort(function(a,b){return utxoDepth(a)-utxoDepth(b)||a.valueSat-b.valueSat;});
 var dummy=null,payPool=[];
 pool.forEach(function(u){if(!dummy&&u.valueSat>=DUST)dummy=u;else payPool.push(u);});
-if(!dummy)throw new Error("No spendable dummy UTXO >=330 sat in your wallet (protected/immature excluded). Nothing signed.");
+if(!dummy)throw new Error("No spendable dummy UTXO >=330 Katoshi in your wallet (protected/immature excluded). Nothing signed.");
 payPool.sort(function(a,b){return utxoDepth(a)-utxoDepth(b)||b.valueSat-a.valueSat;});
 var tail=asset.kind==="rune"
 ?[{role:"opreturn",amountSat:0,dataHex:runestoneHex(asset.runeId,asset.runeAmount)}]:[];
@@ -3546,8 +3546,8 @@ outputs:baseOutputs.concat([{role:"change",address:buyer,amountSat:change}])};
 else{var feeNc=Math.ceil(marketVsize(inputs,baseOutputs)*feeRate-1e-9);
 if(inSum-outSum-feeNc===0)chosen={inputs:inputs,feeSat:feeNc,outputs:baseOutputs};}}
 if(!chosen)throw new Error("Insufficient spendable testnet KAT: need price "+kat(l.priceSat)
-+" + 1.5% fee "+kat(f)+" + network fee at "+feeRate+" sat/vB (dummy "+dummy.valueSat
-+" sat returns in the asset output; protected UTXOs excluded). Nothing signed.");
++" + 1.5% fee "+kat(f)+" + network fee at "+feeRate+" Katoshi/vB (dummy "+dummy.valueSat
++" Katoshi returns in the asset output; protected UTXOs excluded). Nothing signed.");
 return{action:"buy",asset:asset,seller:l.sellerAddress,buyer:buyer,
 priceSat:l.priceSat,marketFeeSat:f,
 listingExpiresAt:l.expiresAt*1000,listingId:l.id,
@@ -3765,7 +3765,7 @@ function card(l){var g=gateway();
  c.appendChild(cout);
  var ex=document.createElement("p");ex.className="kmkt-explain";ex.textContent=EXPLAIN;c.appendChild(ex);
  fillArt(art,t,l,ksub);
- /* Rune logo Preview/Content buttons appear once logo known. */
+ /* KatRune logo Preview/Content buttons appear once logo known. */
  if(g&&l.assetType==="rune"&&/^\d{1,10}:\d{1,6}$/.test(l.assetId||"")){
   getJson("/rune/"+encodeURIComponent(l.assetId)).then(function(d){
    var r=(d&&d.rune)||d||{},lid=r.logoInscriptionId||(r.logo&&r.logo.inscriptionId);
@@ -3784,7 +3784,7 @@ function render(listings){var box=el("kmkt-list");if(!box)return;
  var counts=marketCounts(mkListings,mkKinds);
  var chips=document.createElement("div");chips.className="kmkt-chips";
  chips.setAttribute("role","tablist");chips.setAttribute("aria-label","Marketplace filters");
- [["all","All"],["inscription","Inscriptions"],["plot","Plots"],["citizen","Citizens"],["rune","Runes"]].forEach(function(pair){
+ [["all","All"],["inscription","Inscriptions"],["plot","Plots"],["citizen","Citizens"],["rune","KATRUNES"]].forEach(function(pair){
   var b=document.createElement("button");b.type="button";b.className="btn kmkt-tab";
   b.textContent=pair[1]+" ("+counts[pair[0]]+")";
   b.setAttribute("role","tab");
@@ -3794,8 +3794,8 @@ function render(listings){var box=el("kmkt-list");if(!box)return;
   chips.appendChild(b);});
  if(mkRuneId){
   var cb=document.createElement("button");cb.type="button";cb.className="btn kmkt-tab";
-  cb.textContent="Rune "+mkRuneId+" ✕ show all";
-  cb.setAttribute("aria-label","Clear the single-rune filter and show all listings");
+  cb.textContent="KatRune "+mkRuneId+" ✕ show all";
+  cb.setAttribute("aria-label","Clear the single-KatRune filter and show all listings");
   cb.addEventListener("click",function(){mkRuneId=null;mkShown=PAGE_SIZE;render(mkListings);});
   chips.appendChild(cb);}
  box.appendChild(chips);
@@ -3844,12 +3844,12 @@ function render(listings){var box=el("kmkt-list");if(!box)return;
   e2.textContent=factsLoading?
    "Loading plot build facts from the gateway — the built / bare split settles when the plot views answer. Nothing invented.":
    mkRuneId?
-   "No active listings for rune "+mkRuneId+" right now. Clear the rune filter above to see every listing — nothing invented.":
+   "No active listings for rune "+mkRuneId+" right now. Clear the KatRune filter above to see every listing — nothing invented.":
    "No active "+(FILTER_NOUN[mkFilter]||"inscription")+" listings right now. Switch filter or refresh — nothing invented.";
   box.appendChild(e2);return;}
  var shown=filtered.slice(0,mkShown);
  var count=document.createElement("p");count.className="kmkt-count";count.setAttribute("aria-live","polite");
- var FILTER_LABEL={inscription:"Inscriptions",plot:"Plots",citizen:"Citizens",rune:"Runes"};
+ var FILTER_LABEL={inscription:"Inscriptions",plot:"Plots",citizen:"Citizens",rune:"KATRUNES"};
  count.textContent="Showing "+shown.length+" of "+filtered.length+" listing(s)"
   +(mkRuneId?" for rune "+mkRuneId:mkFilter==="all"?"":" in "+(FILTER_LABEL[mkFilter]||"Inscriptions"))+" · page size "+PAGE_SIZE+".";
  box.appendChild(count);
@@ -3867,7 +3867,7 @@ function render(listings){var box=el("kmkt-list");if(!box)return;
   var h=document.createElement("h4");h.className="kmkt-group";
   var floor=Math.min.apply(null,gr.items.map(function(l){
    return Number.isSafeInteger(l.priceSat)?l.priceSat:Infinity;}));
-  h.textContent=(gr.kind==="rune"?"Rune collection · "+gr.id
+  h.textContent=(gr.kind==="rune"?"KatRune collection · "+gr.id
    :gr.kind==="plot"?"KATLAS Plots collection"
    :gr.kind==="citizen"?"KATLAS Citizens collection"
    :"Inscriptions collection")
@@ -3877,7 +3877,7 @@ function render(listings){var box=el("kmkt-list");if(!box)return;
   if(gr.type==="rune"&&gateway()){
    getJson("/rune/"+encodeURIComponent(gr.id)).then(function(d){
     var r=(d&&d.rune)||d||{};
-    if(r.spacedName||r.name)h.textContent="Rune collection · "+String(r.spacedName||r.name)
+    if(r.spacedName||r.name)h.textContent="KatRune collection · "+String(r.spacedName||r.name)
      +" ("+gr.id+") · "+gr.items.length+" listing(s)"
      +(isFinite(floor)?" · floor "+kat(floor):" · floor UNKNOWN")
      +((r.logoInscriptionId||(r.logo&&r.logo.inscriptionId))?" · logo etched":" · no logo etched");
@@ -3929,7 +3929,7 @@ var st=rs[1]||{};
 var rate=(typeof st.feeRateSatPerVb==="number"&&st.feeRateSatPerVb>0)?st.feeRateSatPerVb:1;
 var params=buildBuyParams(revealed,addr,rs[0].utxos,rate);
 say("Approve in your wallet: price "+kat(b.priceSat)+" + fee "+kat(b.feeSat)
-+" + network fee "+params.psbt.feeSat+" sat at "+rate+" sat/vB. Nothing broadcast until you approve.");
++" + network fee "+params.psbt.feeSat+" Katoshi at "+rate+" Katoshi/vB. Nothing broadcast until you approve.");
 return p.signMarketPsbt(params);});});})
 .then(function(signed){if(!signed||!signed.txHex)throw new Error("Wallet returned no signed txHex; nothing broadcast.");
 say("Wallet approved — broadcasting the sale on KAT testnet…");
