@@ -463,15 +463,15 @@ export async function runUiNavigationChecks(html) {
       ['etching_txid', etchTxid]],
     fields: { id: '240:1', number: '0', etchingTxid: etchTxid,
       mints: '3', supply: '3', premine: '0', height: '240',
-      contentType: 'KatRune etching record (live KAT testnet)' },
+      contentType: 'KatRune forging (etching) record (live KAT testnet)' },
     contentText: 'KILLAH•TOOLS•TEST #0\nrune_id: 240:1' });
   hashTo('#runes/detail/240:1');
   ok($('detail-overlay').hidden === false &&
      $('detail-root').textContent.includes('KILLAH•TOOLS•TEST #0') &&
      $('detail-root').textContent.includes('KatRune ID: 240:1') &&
      $('detail-root').textContent.includes(
-       'Etching txid: ' + etchTxid),
-    'live rune detail shows name #number, rune ID, full etching txid');
+       'Forging (etching) txid: ' + etchTxid),
+    'live KatRune detail shows name #number, KatRune ID, full forging (etching) txid');
   $('detail-back').click();
   ok($('detail-overlay').hidden === true,
     'live detail back closes overlay');
