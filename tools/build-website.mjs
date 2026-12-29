@@ -9321,14 +9321,13 @@ spliceGenerated('KAT TESTNET BANNER', walletBannerHtml, '<div class="hm-hero">')
     '<button class="hm-connect" type="button" id="hm-connect" aria-label="Connect wallet">Connect</button>' +
     '</div></header>');
 }
-/* Gateway trust label (2026-12-22): every live number in this
-   portal comes from ONE operator-run gateway — a trusted oracle.
-   Say so persistently under the header, on every tab, and never
-   let genesis identity or same-gateway consistency read as
-   independent verification. The live sweep JS below fills in the
-   internal-consistency cross-check status each poll; there is no
-   second independent source configured, so the honest verdict
-   stays NOT CROSS-CHECKED until one exists. Testnet only. */
+/* Gateway trust label: live numbers come from the primary
+   gateway, cross-checked against gateway2/3 RAK signed witness
+   tips by gateway-failover.js (badge CROSS-CHECKED / PARTIAL /
+   DEGRADED with the exact reason, KAT-2026-069). Say so
+   persistently under the header, on every tab, and never let
+   genesis identity or same-gateway consistency read as
+   independent verification. Testnet only. */
 moveGenerated('GATEWAY TRUST LABEL',
   '<div id="gw-trust" role="note" aria-label="Gateway trust label" style="flex:0 0 auto;display:flex;align-items:center;gap:8px;background:#171106;border-bottom:1px solid #6b4e12;color:#f5d9a0;padding:4px 12px;font-size:11px">' +
   '<button type="button" id="gw-trust-btn" aria-haspopup="dialog" style="border:1px solid #6b4e12;background:#241a05;color:#f5d9a0;border-radius:999px;padding:4px 10px;font:inherit;font-weight:800;cursor:pointer">ⓘ Data Trust · Multi-Gateway Cross-Check</button>' +
@@ -9877,8 +9876,22 @@ spliceGenerated('MULTICHAIN INVENTORY JS', `<script>${stripComments(inventoryJs)
 spliceGenerated('KAT WALLET DRAWER', drawerHtml, '<nav class="bottomnav"');
 spliceGenerated('KAT WALLET DRAWER JS', `<script>${stripComments(drawerJs).replace(/\n\s*/g,'')}</script>`, '</body>');
 /* Gateway failover/cross-check layer (2026-12-29): external file,
-   self-injects badge, installs broadcast guard. */
-spliceGenerated('GATEWAY FAILOVER JS', '<script src="gateway-failover.js"></script>', '</body>');
+   self-injects badge, installs broadcast guard.
+   KAT-2026-069: root CSP script-src was 'unsafe-inline' only —
+   no 'self' — so the browser blocked this same-origin script and
+   the badge/guard never ran live. Normalize script-src to
+   'self' 'unsafe-inline' (inline portal scripts still need
+   unsafe-inline; no other origin is added) and fail the build
+   if that ever regresses. Cache-bust query forces phones past
+   any cached pre-fix HTML/JS pairing. */
+html = html.replace("script-src 'unsafe-inline';",
+  "script-src 'self' 'unsafe-inline';");
+if (!html.includes("script-src 'self' 'unsafe-inline';")) {
+  throw new Error('root CSP script-src must be \'self\' \'unsafe-inline\' ' +
+    '(KAT-2026-069: without self, gateway-failover.js is blocked)');
+}
+spliceGenerated('GATEWAY FAILOVER JS',
+  '<script src="gateway-failover.js?v=2026-12-29-069"></script>', '</body>');
 /* Declutter tab registration (Ivan 2026-12-24): Command + Armory
    top tabs removed (sub-tabs inside Kingdom); Kingdom/Gallery/
    Domains ensured exactly once. Idempotent. */
@@ -10515,14 +10528,17 @@ function renderNames(runes){
   (runes?runes.length:0)+" runes etched). Etching is single-tx: first confirmed etch wins. Cards are shortcuts, not ownership claims.";}
 
 /* ---- gateway trust / cross-check status ----
-   Single gateway = trusted oracle. There is NO second independent
-   source, so independentCrossCheck stays false and the UI says NOT
-   CROSS-CHECKED. What we CAN do each poll, with no extra requests,
-   is check the gateway against itself across the endpoints already
-   fetched. That is internal consistency only — a lying or broken
-   gateway can be perfectly self-consistent — and the label says
-   exactly that. Hard MISMATCH is reserved for disagreements a
-   mid-poll block/tx cannot explain; races read UNKNOWN. */
+   Independent cross-check comes from gateway-failover.js:
+   primary vs gateway2/3 signed witness tips, badge
+   CROSS-CHECKED (all secondaries verified) / PARTIAL (some
+   verified, exact missing reason) / DEGRADED (none verified,
+   blocked). This sweep additionally checks the primary gateway
+   against itself across the endpoints already fetched — internal
+   consistency only, a lying gateway can be self-consistent —
+   and the label says exactly that. Hard MISMATCH is reserved
+   for disagreements a mid-poll block/tx cannot explain; races
+   read UNKNOWN. P2P peers are the primary node's connections,
+   reported separately from the gateway count. */
 function trustCross(st,mp,bl,li,tr){
  var checks=[];
  function chk(name,ok,detail){checks.push({name:name,
@@ -10561,7 +10577,7 @@ function trustCross(st,mp,bl,li,tr){
  var unk=checks.filter(function(c){return c.status==="UNKNOWN";});
  var verdict=bad.length?"MISMATCH":unk.length?"PARTIAL":"CONSISTENT";
  var fo=window.__katGatewayFailover||null;
- window.__katGatewayTrust={mode:fo&&fo.crossChecked?"multi-gateway":"single-gateway",oracle:"trusted",
+ window.__katGatewayTrust={mode:fo?(fo.badge?String(fo.badge).toLowerCase():(fo.crossChecked?"cross-checked":"degraded")):"pending",badge:fo&&fo.badge?fo.badge:null,reason:fo&&fo.reason?fo.reason:null,partial:!!(fo&&fo.partial),p2pPeers:fo&&typeof fo.p2pPeers==="number"?fo.p2pPeers:null,oracle:"trusted",
   independentCrossCheck:!!(fo&&fo.crossChecked),internalConsistency:verdict,
   checks:checks,gateway:GW,checkedAt:Date.now()};
  set("gw-trust-status",(fo?fo.label:"CROSS-CHECK PENDING")+" · "+verdict);
@@ -10574,7 +10590,7 @@ function trustCross(st,mp,bl,li,tr){
  return verdict;}
 function trustOffline(){
  var fo=window.__katGatewayFailover||null;
- window.__katGatewayTrust={mode:fo&&fo.crossChecked?"multi-gateway":"single-gateway",oracle:"trusted",
+ window.__katGatewayTrust={mode:fo?(fo.badge?String(fo.badge).toLowerCase():(fo.crossChecked?"cross-checked":"degraded")):"pending",badge:fo&&fo.badge?fo.badge:null,reason:fo&&fo.reason?fo.reason:null,partial:!!(fo&&fo.partial),p2pPeers:fo&&typeof fo.p2pPeers==="number"?fo.p2pPeers:null,oracle:"trusted",
   independentCrossCheck:!!(fo&&fo.crossChecked),internalConsistency:"UNKNOWN",
   checks:[],gateway:GW,checkedAt:Date.now()};
  set("gw-trust-status",(fo?fo.label:"CROSS-CHECK PENDING")+" · UNKNOWN");

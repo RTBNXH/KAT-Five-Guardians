@@ -5,6 +5,7 @@
 import assert from 'node:assert';
 import { generateKeyPairSync, sign, createHash } from 'node:crypto';
 import { createRequire } from 'node:module';
+import { readFileSync } from 'node:fs';
 
 const require = createRequire(import.meta.url);
 const F = require('../website/gateway-failover.js');
@@ -50,8 +51,8 @@ await t('expired / wrong genesis / unpinned pubkey: INVALID', async () => {
 /* F11 contract: a probe only counts with valid status (genesis,
    64-hex hash, numeric height/lag) and, for secondaries, a VERIFIED
    unexpired witness whose tip exactly equals the status tip. */
-const probe = (id, primary, height, hash = HASH, lag = 0) => ({
-  id, primary, ok: true, chain: 'test', height, bestHash: hash, indexerLag: lag,
+const probe = (id, primary, height, hash = HASH, lag = 0, peers = primary ? 5 : 1) => ({
+  id, primary, ok: true, chain: 'test', height, bestHash: hash, indexerLag: lag, peers,
   genesisHash: F.GENESIS,
   ...(primary ? {} : {
     witness: { status: 'VERIFIED', reason: 'Ed25519 signature valid' },
@@ -60,11 +61,51 @@ const probe = (id, primary, height, hash = HASH, lag = 0) => ({
   }),
 });
 
-await t('agree + cross-check: buy/broadcast allowed', () => {
+await t('full agree: CROSS-CHECKED badge, peers separate, allowed', () => {
   const s = F.crossCheck([probe('gateway1', true, 4660), probe('gateway2', false, 4660),
     { ...probe('gateway3', false, 4659, 'cd'.repeat(32)), ancestryVerified: true }]);
   assert.equal(s.state, 'agree'); assert.equal(s.blockBuyBroadcast, false);
+  assert.equal(s.badge, 'CROSS-CHECKED'); assert.equal(s.partial, false);
+  assert.match(s.label, /^CROSS-CHECKED — gateway1\+gateway2\+gateway3 agree h4660/);
+  assert.equal(s.p2pPeers, 5);
+  assert.match(s.label, /P2P peers \(primary node, not gateways\): 5$/);
+  assert.deepEqual(s.gateways.map((g) => [g.id, g.peers]),
+    [['gateway1', 5], ['gateway2', 1], ['gateway3', 1]]);
   assert.equal(F.assertCanBuyBroadcast(s), true);
+});
+
+await t('KAT-2026-069 partial: gateway2 down, gateway3 verified, honest PARTIAL', () => {
+  const s = F.crossCheck([probe('gateway1', true, 4741),
+    { id: 'gateway2', primary: false, ok: false, error: 'http 502' },
+    probe('gateway3', false, 4741)]);
+  assert.equal(s.state, 'partial'); assert.equal(s.badge, 'PARTIAL');
+  assert.equal(s.partial, true); assert.equal(s.crossChecked, true);
+  assert.equal(s.blockBuyBroadcast, false);
+  assert.match(s.label, /^PARTIAL — gateway3 witness VERIFIED and agrees h4741; gateway2 down: http 502 \(1 of 2 secondaries verified/);
+  assert.match(s.label, /not full agreement\)/);
+  assert.equal(s.p2pPeers, 5); // primary node peers, not gateway count
+  assert.equal(F.assertCanBuyBroadcast(s), true);
+});
+
+await t('KAT-2026-069 partial via probeAll: gateway2 fetch 502, gateway3 witness verifies', async () => {
+  const gw3 = { id: 'gateway3', base: 'https://gateway3.8ie8ieengine.xyz',
+    primary: false, witnessPubkey: pubHex };
+  const fetchImpl = (url) => {
+    if (url.startsWith('https://gateway2.'))
+      return Promise.resolve({ ok: false, status: 502,
+        json: () => Promise.resolve({}) });
+    const body = url.endsWith('/witness') ? witness({ gateway: 'gateway3' })
+      : { ok: true, chain: 'test', genesisHash: F.GENESIS, height: 4660,
+          bestHash: HASH, peers: url.startsWith('https://gateway.') ? 5 : 1,
+          indexerHeight: 4660, indexerLag: 0, inscriptions: 440 };
+    return Promise.resolve({ ok: true, json: () => Promise.resolve(body) });
+  };
+  const s = await F.probeAll(fetchImpl,
+    { gateways: [F.GATEWAYS[0], gw2, gw3], nowSec: 1798565200 });
+  assert.equal(s.badge, 'PARTIAL', s.label);
+  assert.match(s.label, /gateway2 down: http 502/);
+  assert.match(s.label, /P2P peers \(primary node, not gateways\): 5$/);
+  assert.equal(s.blockBuyBroadcast, false);
 });
 
 await t('same height different hash: disagree, blocked', () => {
@@ -82,11 +123,59 @@ await t('primary indexer lag > 5: blocked', () => {
   assert.equal(s.blockBuyBroadcast, true); assert.match(s.blockReason, /lag/);
 });
 
-await t('single-source primary: labeled, blocked until cross-check', () => {
+await t('no qualifying secondary: DEGRADED exact reason, blocked', () => {
   const s = F.crossCheck([probe('gateway1', true, 4660),
-    { id: 'gateway2', primary: false, ok: false, error: 'offline' }]);
-  assert.equal(s.state, 'single-source'); assert.equal(s.blockBuyBroadcast, true);
-  assert.match(s.label, /NOT CROSS-CHECKED/);
+    { id: 'gateway2', primary: false, ok: false, error: 'offline' },
+    { id: 'gateway3', primary: false, ok: false,
+      error: 'witness INVALID: Ed25519 signature invalid' }]);
+  assert.equal(s.state, 'degraded'); assert.equal(s.badge, 'DEGRADED');
+  assert.equal(s.blockBuyBroadcast, true);
+  assert.match(s.label, /^DEGRADED — no VERIFIED secondary witness cross-check — gateway2: down: offline; gateway3: witness INVALID: Ed25519 signature invalid — buy\/broadcast blocked/);
+});
+
+await t('KAT-2026-069 tampered/expired witness: DEGRADED exact reason', () => {
+  const tampered = { ...probe('gateway2', false, 4660), ok: false,
+    witness: { status: 'INVALID', reason: 'Ed25519 signature invalid' },
+    error: 'witness INVALID: Ed25519 signature invalid' };
+  const s1 = F.crossCheck([probe('gateway1', true, 4660), tampered,
+    { id: 'gateway3', primary: false, ok: false, error: 'http 502' }]);
+  assert.equal(s1.badge, 'DEGRADED');
+  assert.match(s1.reason, /gateway2: witness INVALID: Ed25519 signature invalid/);
+  assert.equal(s1.blockBuyBroadcast, true);
+  const expired = { ...probe('gateway2', false, 4660),
+    witnessExpiresAt: 1000 };
+  const s2 = F.crossCheck([probe('gateway1', true, 4660), expired],
+    { nowSec: 2000 });
+  assert.equal(s2.badge, 'DEGRADED');
+  assert.match(s2.reason, /gateway2: witness expired at 1000 \(now 2000\)/);
+  assert.equal(s2.blockBuyBroadcast, true);
+});
+
+await t('KAT-2026-069 stale passing state: badge flips DEGRADED exact', () => {
+  const s = F.crossCheck([probe('gateway1', true, 4660),
+    probe('gateway2', false, 4660), probe('gateway3', false, 4660)]);
+  assert.match(F.badgeLabel(s), /^CROSS-CHECKED/);
+  const now = Math.floor(Date.now() / 1000);
+  assert.match(F.badgeLabel({ ...s, validUntilSec: now - 1 }, now),
+    /^DEGRADED — secondary witness expired at \d+ \(now \d+\)/);
+  assert.match(F.badgeLabel({ ...s, checkedAtSec: now - 10000 }, now),
+    /^DEGRADED — gateway cross-check stale \(checked 10000s ago, limit 180s\)/);
+  assert.match(F.badgeLabel(undefined, now), /^DEGRADED — .*not completed/);
+});
+
+await t('KAT-2026-069 CSP self + cache-bust + no stale strings (website+docs)', () => {
+  for (const rel of ['../website/index.html', '../docs/index.html']) {
+    const idx = readFileSync(new URL(rel, import.meta.url), 'utf8');
+    assert.ok(idx.includes("script-src 'self' 'unsafe-inline';"), rel);
+    assert.ok(!idx.includes("script-src 'unsafe-inline';"), rel);
+    assert.ok(idx.includes(
+      '<script src="gateway-failover.js?v=2026-12-29-069"></script>'), rel);
+    assert.ok(!/single[- ]gateway/i.test(idx), rel);
+    assert.ok(!idx.includes('single-source'), rel);
+  }
+  const js = readFileSync(new URL('../website/gateway-failover.js',
+    import.meta.url), 'utf8');
+  assert.ok(!js.includes('single-source') && !/single[- ]gateway/i.test(js));
 });
 
 await t('primary down: read failover source labeled DEGRADED PARITY', async () => {
