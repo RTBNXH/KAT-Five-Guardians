@@ -40,7 +40,7 @@
     { id: 'gateway3', base: 'https://gateway3.8ie8ieengine.xyz', primary: false,
       witnessPubkey: '2892389f35abb4155dd6484aef5769717d84e735661a14166df53c9520164992' }
   ];
-  var RULES = { timeoutMs: 3000, maxHeightGap: 5, maxIndexerLag: 5,
+  var RULES = { timeoutMs: 6000, maxHeightGap: 5, maxIndexerLag: 5,
     maxStateAgeSec: 180, witnessClockSkewSec: 300,
     broadcastReprobeAgeSec: 30 };
 
@@ -220,12 +220,16 @@
           return probe;
         }); })
         .catch(function (e) {
+          if (!retried) return probeGatewayOnce(gateway, fetchImpl, opts, timeoutMs, true);
           /* F11: witness fetch failure blocks, it does not unblock. */
           probe.witness = { status: 'UNVERIFIED', reason: 'witness fetch failed: ' + e.message };
           probe.ok = false; probe.error = 'witness fetch failed: ' + e.message;
           return probe;
         });
     }).catch(function (e) {
+      /* Tunnel cold-start (gateway2) can exceed one probe window:
+         retry the pair once before declaring the gateway down. */
+      if (!retried) return probeGatewayOnce(gateway, fetchImpl, opts, timeoutMs, true);
       return { id: gateway.id, base: gateway.base, primary: !!gateway.primary, ok: false, error: String(e && e.message || e) };
     });
   }
@@ -412,6 +416,16 @@
       label: 'DEGRADED — no gateway reachable' + peersSuffix };
     var finish = function () {
       state.label = state.badge + ' — ' + state.reason + peersSuffix;
+      /* One concise banner line; full reason lives in the modal. */
+      var h = primary && typeof primary.height === 'number' ? ' h' + primary.height : '';
+      var missing = secondaries.filter(function (p) {
+        return state.qualifying.indexOf(p.id) === -1;
+      }).map(function (p) { return p.id; });
+      state.shortLabel = state.badge + h +
+        (state.qualifying.length ? ' · ' + state.qualifying.join('+') + ' verified' : '') +
+        (missing.length && state.badge !== 'CROSS-CHECKED'
+          ? ' · ' + missing.join('+') + ' unavailable' : '') +
+        ' · peers ' + (p2pPeers === null ? 'UNKNOWN' : p2pPeers);
       return state;
     };
     /* Readable = valid status even if its witness did not verify:
@@ -642,17 +656,26 @@
 
   function renderBadge(state) {
     if (typeof document === 'undefined') return;
-    var el = document.getElementById('gw-failover-badge');
-    if (!el) {
-      el = document.createElement('div');
-      el.id = 'gw-failover-badge';
-      el.setAttribute('role', 'status');
-      var anchor = document.getElementById('gw-trust');
-      if (anchor && anchor.parentNode) anchor.parentNode.insertBefore(el, anchor.nextSibling);
-      else if (document.body) document.body.insertBefore(el, document.body.firstChild);
-    }
     var text = badgeLabel(state);
-    el.textContent = 'Gateways: ' + text + ' · Testnet only — mainnet not live';
+    var concise = state && state.shortLabel && text.indexOf(state.badge) === 0
+      ? state.shortLabel : text;
+    var status = document.getElementById('gw-trust-status');
+    var cross = document.getElementById('gw-trust-cross');
+    var dup = document.getElementById('gw-failover-badge');
+    if (dup && dup.parentNode) dup.parentNode.removeChild(dup);
+    if (status) {
+      /* Single banner line in the existing trust bar; the full
+         exact reason goes to the details modal only. */
+      status.textContent = concise;
+      if (cross) cross.textContent = 'Cross-check: ' + text +
+        '. Verify with your own node. Testnet only — mainnet not live.';
+      return;
+    }
+    var el = document.createElement('div');
+    el.id = 'gw-failover-badge';
+    el.setAttribute('role', 'status');
+    if (document.body) document.body.insertBefore(el, document.body.firstChild);
+    el.textContent = 'Gateways: ' + concise + ' · Testnet only — mainnet not live';
     el.style.cssText = 'padding:6px 10px;font:12px monospace;' +
       (text.indexOf('CROSS-CHECKED') === 0 ? 'background:#0d3a1a;color:#c8ffd7'
         : text.indexOf('PARTIAL') === 0 ? 'background:#4a380d;color:#ffe9b0'
