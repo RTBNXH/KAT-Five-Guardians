@@ -525,7 +525,7 @@ console.log('ok map legibility: styles per state incl patterns, frontier ring ma
   assert.ok(ui.includes('d.type === "export"'),
     'portal bridge listener handles studio export posts');
   assert.ok(ui.includes('var SVG_EXPORT_FEE_SAT = 800000000;'),
-    'SVG export fee locked at 8 KAT flat (800,000,000 sat)');
+    'SVG export fee locked at 8 KAT flat (800,000,000 Katoshi)');
   assert.ok(ui.includes('op: "svg-export"') || ui.includes('"svg-export"'),
     'svg-export receipt envelope exists');
   assert.ok(ui.includes('j.op === "svg-export"'),

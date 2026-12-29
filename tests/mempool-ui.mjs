@@ -226,7 +226,7 @@ vm.runInContext(src, sb);
 
 await atest('wiring: poll renders cubes, fees, difficulty, stats live', async () => {
   await sb.__katMempoolPoll();
-  assert.match(byId['mp-proj-cubes'].textContent, /~6 sat\/vB/);
+  assert.match(byId['mp-proj-cubes'].textContent, /~6 Katoshi\/vB/);
   assert.match(byId['mp-proj-cubes'].textContent, /In ~2\.5 min/);
   assert.match(byId['mp-conf-cubes'].textContent, /#2585/);
   assert.match(byId['mp-conf-cubes'].textContent, /Miner tkat1miner/);
@@ -250,7 +250,7 @@ await atest('wiring: replacements honest empty, recent table + Show More', async
 
 await atest('wiring: goggles chip filters + title updates', async () => {
   chips[1].listeners.click(); // low
-  assert.equal(byId['mp-goggles-title'].textContent, 'Mempool Goggles: Under 2 sat/vB');
+  assert.equal(byId['mp-goggles-title'].textContent, 'Mempool Goggles: Under 2 Katoshi/vB');
   assert.equal(chips[1].attrs['aria-pressed'], 'true');
   chips[0].listeners.click();
   assert.equal(byId['mp-goggles-title'].textContent, 'Mempool Goggles: All');

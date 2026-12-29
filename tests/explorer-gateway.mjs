@@ -205,7 +205,7 @@ const ADDR = 'tkat1qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq';
   forms['#panel-explorer form[data-lookup]'].submit(ADDR);
   await settle();
   assert.ok(calls.includes('https://gw.example.test/address/' + ADDR));
-  assert.match(outs['ex-search-out'].textContent, /Balance10\.00000000 KAT \(1000000000 sat\)/);
+  assert.match(outs['ex-search-out'].textContent, /Balance10\.00000000 KAT \(1000000000 Katoshi\)/);
   ok('tkat1 address -> /address/<addr>, balance rendered');
 
   const before = calls.length;
