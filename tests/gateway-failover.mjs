@@ -51,9 +51,12 @@ await t('expired / wrong genesis / unpinned pubkey: INVALID', async () => {
 /* F11 contract: a probe only counts with valid status (genesis,
    64-hex hash, numeric height/lag) and, for secondaries, a VERIFIED
    unexpired witness whose tip exactly equals the status tip. */
+const DIVERSITY_OK = { v: 1, total: 3, inbound: 1, outbound: 2,
+  distinctGroups: 3, largestGroup: 1, asnKnown: false, distinctAsns: null,
+  seedSources: 1, verdict: 'ok' };
 const probe = (id, primary, height, hash = HASH, lag = 0, peers = primary ? 5 : 1) => ({
   id, primary, ok: true, chain: 'test', height, bestHash: hash, indexerLag: lag, peers,
-  genesisHash: F.GENESIS,
+  genesisHash: F.GENESIS, peerDiversity: { ...DIVERSITY_OK },
   ...(primary ? {} : {
     witness: { status: 'VERIFIED', reason: 'Ed25519 signature valid' },
     witnessHeight: height, witnessHash: hash,
@@ -97,7 +100,8 @@ await t('KAT-2026-069 partial via probeAll: gateway2 fetch 502, gateway3 witness
     const body = url.endsWith('/witness') ? witness({ gateway: 'gateway3' })
       : { ok: true, chain: 'test', genesisHash: F.GENESIS, height: 4660,
           bestHash: HASH, peers: url.startsWith('https://gateway.') ? 5 : 1,
-          indexerHeight: 4660, indexerLag: 0, inscriptions: 440 };
+          indexerHeight: 4660, indexerLag: 0, inscriptions: 440,
+          peerDiversity: { ...DIVERSITY_OK } };
     return Promise.resolve({ ok: true, json: () => Promise.resolve(body) });
   };
   const s = await F.probeAll(fetchImpl,
@@ -169,7 +173,7 @@ await t('KAT-2026-069 CSP self + cache-bust + no stale strings (website+docs)', 
     assert.ok(idx.includes("script-src 'self' 'unsafe-inline';"), rel);
     assert.ok(!idx.includes("script-src 'unsafe-inline';"), rel);
     assert.ok(idx.includes(
-      '<script src="gateway-failover.js?v=2026-12-29-069"></script>'), rel);
+      '<script src="gateway-failover.js?v=2026-12-29-phase2-sybil"></script>'), rel);
     assert.ok(!/single[- ]gateway/i.test(idx), rel);
     assert.ok(!idx.includes('single-source'), rel);
   }
@@ -192,7 +196,8 @@ await t('probeAll with mock fetch: witness verified, agree', async () => {
   const fetchImpl = (url) => {
     const body = url.endsWith('/witness') ? w
       : { ok: true, chain: 'test', genesisHash: F.GENESIS, height: 4660, bestHash: HASH, peers: 3,
-          indexerHeight: 4660, indexerLag: 0, inscriptions: 440 };
+          indexerHeight: 4660, indexerLag: 0, inscriptions: 440,
+          peerDiversity: { ...DIVERSITY_OK } };
     return Promise.resolve({ ok: true, json: () => Promise.resolve(body) });
   };
   const s = await F.probeAll(fetchImpl, { gateways: [F.GATEWAYS[0], gw2], nowSec: 1798565200 });
@@ -235,7 +240,7 @@ await t('broadcast guard: blocks POST broadcast, passes GET/other POST', async (
    agreement unblocks; everything else blocks assert + guard. ---- */
 const NOW = 1798565200;
 const statusBody = (over = {}) => ({ ok: true, chain: 'test', genesisHash: F.GENESIS,
-  height: 4660, bestHash: HASH, peers: 3, indexerHeight: 4660, indexerLag: 0,
+  height: 4660, bestHash: HASH, peers: 3, indexerHeight: 4660, indexerLag: 0, peerDiversity: { ...DIVERSITY_OK },
   inscriptions: 440, ...over });
 function mockProbeAll({ primary = {}, secondary = {}, wit = witness(),
     witnessError = null, block = null } = {}) {
@@ -458,6 +463,48 @@ await t('F11 status/witness block race: one re-probe re-binds the tip', async ()
   assert.equal(gw2StatusCalls, 2);
   assert.equal(s.state, 'agree', s.label);
   assert.equal(s.blockBuyBroadcast, false);
+});
+
+
+/* Phase 2 Sybil/eclipse gate (fail-closed) */
+await t('eclipse: 8 peers one /16 on primary blocks despite agree+witness', () => {
+  const ecl = { ...DIVERSITY_OK, total: 8, inbound: 0, outbound: 8,
+    distinctGroups: 1, largestGroup: 8 };
+  const s = F.crossCheck([{ ...probe('gateway1', true, 4660), peerDiversity: ecl },
+    probe('gateway2', false, 4660), probe('gateway3', false, 4660)]);
+  assert.equal(s.blockBuyBroadcast, true);
+  assert.match(s.blockReason, /eclipse check failed.*ECLIPSE-RISK/);
+  assert.throws(() => F.assertCanBuyBroadcast(s), /blocked/);
+});
+await t('eclipse: /16-spread single ASN on all secondaries blocks', () => {
+  const asn = { ...DIVERSITY_OK, total: 4, inbound: 0, outbound: 4,
+    distinctGroups: 4, largestGroup: 1, asnKnown: true, distinctAsns: 1 };
+  const s = F.crossCheck([probe('gateway1', true, 4660),
+    { ...probe('gateway2', false, 4660), peerDiversity: asn },
+    { ...probe('gateway3', false, 4660), peerDiversity: asn }]);
+  assert.equal(s.blockBuyBroadcast, true);
+  assert.match(s.blockReason, /one ASN/);
+});
+await t('eclipse: missing diversity UNKNOWN blocks (pre-v2.2 gateway)', () => {
+  const p1 = probe('gateway1', true, 4660); delete p1.peerDiversity;
+  const s = F.crossCheck([p1, probe('gateway2', false, 4660),
+    probe('gateway3', false, 4660)]);
+  assert.equal(s.blockBuyBroadcast, true);
+  assert.match(s.blockReason, /UNKNOWN/);
+});
+await t('eclipse: forged ok verdict recomputed from numbers', () => {
+  const forged = { ...DIVERSITY_OK, total: 8, inbound: 8, outbound: 0,
+    distinctGroups: 1, largestGroup: 8, verdict: 'ok' };
+  assert.equal(F.evaluatePeerDiversity(forged).verdict, 'eclipse-risk');
+  assert.equal(F.evaluatePeerDiversity(DIVERSITY_OK).verdict, 'ok');
+  assert.equal(F.evaluatePeerDiversity(null).verdict, 'unknown');
+});
+await t('bootstrap config: gw2/3 HTTP not P2P, DNS stub not live', () => {
+  assert.equal(F.DNS_SEED_PLAN.live, false);
+  for (const e of F.BOOTSTRAP_SEEDS)
+    if (/gateway[23]\./.test(e.host)) assert.notEqual(e.kind, 'p2p');
+  assert.equal(F.BOOTSTRAP_SEEDS.filter((e) => e.kind === 'p2p' && e.public)
+    .length, 2); // name + IP of the SAME anchor
 });
 
 console.log(`gateway-failover: ${n} checks passed`);
