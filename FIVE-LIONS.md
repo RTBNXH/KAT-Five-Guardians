@@ -73,3 +73,17 @@ Average whitepapers promise a future and ask for belief. This one describes a bo
 Five lions. One body. No permission asked.
 
 **Build functional technology that lasts.**
+
+## Evidence table — what each artifact proves, and what it does not
+
+| Date | Artifact | Where | Proves | Does not prove |
+|---|---|---|---|---|
+| 2026-12-13 | Guardian responsibility matrix + Katordi fusion spec | Project spec files dated 2026-12-13 | Five named lions with body-part duties and fusion states existed in this project by this date | Legal/trademark priority; that no one else used similar words |
+| 2026-12-14 | FORGE in portal/armory modules; remediation verdict | Spec files dated 2026-12-14 | FORGE as etch/inscribe subsystem name in KAT architecture | Exclusive rights to the word "forge" |
+| 2026-12-17 | FORGE fee model, inscription indexer, signing specs | Spec files dated 2026-12-17 | FORGE terminology tied to inscription creation/fees/signing in KAT | Anything about other projects' naming |
+| 2026-12-21 | Five Guardians 3D build, Katordi animated fusion | Build delivery 2026-12-21 | Physical/visual forms of all five lions + combined form | Commercial release or mainnet readiness |
+| 2026-12-22 | forge.kat, sentinel.kat, pulse.kat, nexus.kat, sovereign.kat, katordi.kat inscribed; FORGE•KAT•NAME rune etched | KAT testnet h760–765 | On-chain timestamped name records on KAT testnet | Mainnet registration; external chain priority |
+| 2026-12-25 | Five lions combine film | Video delivered 2026-12-25 | Public-facing story/visual identity | — |
+| 2026-12-29 | FORGE ARMORER · RIGHT ARM wording; this whitepaper | Ivan statement + this PR | Current canonical naming/roles as stamped | Legal claim against any other project |
+
+This table is a recognition record, not a legal claim. KAT claims its structure and its timestamps, nothing more.
