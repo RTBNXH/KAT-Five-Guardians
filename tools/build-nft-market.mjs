@@ -8,6 +8,10 @@
  *                               exposing window.__katCharModel)
  *   src/nft-market-bridge.js    window.__katKatlas art bridge
  *   src/nft-market-glue.js      search / detail view / Rare Sats shelf
+ *   website/gateway-failover.js F11 buy/broadcast gate (VERIFIED
+ *                               secondary witness cross-check + fetch
+ *                               broadcast guard), inlined VERBATIM so
+ *                               this standalone page cannot bypass it
  *   src/markets-ui.js           the portal's shipped market module,
  *                               inlined VERBATIM (same list/buy/delist
  *                               builders, same gateway contract)
@@ -54,6 +58,7 @@ const swaps = [
   ['<!--INLINE:characters-->', () => scriptTag(charsWrapped, 'src/katlas-characters.js (exports stripped)')],
   ['<!--INLINE:bridge-->', () => scriptTag(read('src/nft-market-bridge.js'), 'src/nft-market-bridge.js')],
   ['<!--INLINE:glue-->', () => scriptTag(read('src/nft-market-glue.js'), 'src/nft-market-glue.js')],
+  ['<!--INLINE:gateway-failover-->', () => scriptTag(read('website/gateway-failover.js'), 'website/gateway-failover.js — verbatim')],
   ['<!--INLINE:markets-ui-->', () => scriptTag(read('src/markets-ui.js'), 'src/markets-ui.js — verbatim')],
 ];
 for (const [marker, make] of swaps) {

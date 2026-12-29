@@ -16,6 +16,7 @@ const here = dirname(fileURLToPath(import.meta.url));
 const root = join(here, '..');
 const page = readFileSync(join(here, 'nft-market.html'), 'utf8');
 const srcMarkets = readFileSync(join(root, 'src', 'markets-ui.js'), 'utf8');
+const srcFailover = readFileSync(join(here, 'gateway-failover.js'), 'utf8');
 const idx = readFileSync(join(here, 'index.html'), 'utf8');
 const docsPage = join(root, 'docs', 'nft-market.html');
 const docsIdx = readFileSync(join(root, 'docs', 'index.html'), 'utf8');
@@ -30,6 +31,8 @@ ok(page.includes('KAT_GATEWAY = "https://gateway.8ie8ieengine.xyz"'),
   'gateway base pinned to the live testnet gateway');
 ok(page.includes(srcMarkets),
   'src/markets-ui.js embedded verbatim (same builders/contract as the portal)');
+ok(page.includes(srcFailover) && page.includes('assertCanBuyBroadcast'),
+  'F11 gateway-failover gate embedded verbatim (buy/broadcast cross-check, no bypass)');
 ok(page.includes('window.__katPreview') && page.includes('window.__katKatlas')
   && page.includes('window.__katCharModel') && page.includes('window.__katMarketDetail'),
   'preview renderer + KATLAS art bridge + character model + detail hook present');
