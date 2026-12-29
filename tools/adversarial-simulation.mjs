@@ -438,7 +438,8 @@ function sovereignScenario() {
   timeline.push({ t: 2, phase: 'escalation',
     event: 'execution payload in bridge message -> pipeline ' +
       halt.state + ', alert latched; chain consensus/finality untouched' });
-  // Systemic threat -> Katordi fusion visual (DEFENSIVE), not override.
+  // Systemic threat -> Katordi fusion visual preview; UNKNOWN wins
+  // the headline over DEFENSIVE (Phase B), never an override.
   const fusion = new FusionEngine();
   fusion.setDefensive(true);
   const fusionSnap = fusion.evaluate([], null);
@@ -461,7 +462,7 @@ function sovereignScenario() {
       'on top of a fabrication streak',
     escalation: 'automated bridge-pipeline halt (latched, operator ' +
       'reset) + Katordi fusion DEFENSIVE visual — explicitly never ' +
-      'guardian-signature override of ledger state',
+      'guardian-signature override of ledger state; UNKNOWN headline, preview not earned',
     timeline,
     metrics: {
       proofsSubmitted: 1 + attacks.length + 1 + 1 + 1,

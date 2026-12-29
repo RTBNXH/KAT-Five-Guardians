@@ -7,6 +7,7 @@
  * Run: node tests/forge-fees.mjs */
 import assert from 'node:assert';
 import { readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import vm from 'node:vm';
 import {
   FORGE_FEE_TIERS, FORGE_POSTAGE_SAT, forgeCommitVsize,
@@ -119,6 +120,7 @@ const begin = idx.indexOf('BEGIN GENERATED FORGE SIGNING JS');
 const script = idx.slice(idx.indexOf('<script>', begin) + 8,
   idx.indexOf('</script>', begin));
 const GENESIS = '00000000099973128de7aa365e79c0ef1493fd8f1e7ece02b0d7e3ed18f4d878';
+const KatGatewayFailover = createRequire(import.meta.url)('../website/gateway-failover.js');
 const ACCT = 'tkat1pqqqsyqcyq5rqwzqfpg9scrgwpugpzysnzs23v9ccrydpk8qarc0sjr2nsq';
 function harness() {
   const calls = [];
@@ -162,6 +164,15 @@ function harness() {
     },
   };
   sandbox.window = sandbox;
+  sandbox.KatGatewayFailover = KatGatewayFailover;
+  const probe = (id, primary) => ({ id, primary, ok: true, chain: 'test',
+    height: 4660, bestHash: 'ab'.repeat(32), indexerLag: 0,
+    genesisHash: GENESIS,
+    ...(primary ? {} : { witness: { status: 'VERIFIED', reason: 'test witness' },
+      witnessHeight: 4660, witnessHash: 'ab'.repeat(32),
+      witnessExpiresAt: Math.floor(Date.now() / 1000) + 3600 }) });
+  sandbox.__katGatewayFailover = KatGatewayFailover.crossCheck(
+    [probe('gateway1', true), probe('gateway2', false)]);
   sandbox.__katWallet = { account: () => ACCT, mode: () => 'extension' };
   sandbox.cat = { isKatordinalsWallet: true,
     request: async (method, params) => { calls.push([method, params]);

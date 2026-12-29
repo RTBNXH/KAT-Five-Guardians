@@ -56,7 +56,7 @@ t('normalize down vs degraded',()=>{assert.equal(normalizeState(GUARDIANS[0],{ok
 t('no source never healthy',()=>assert.equal(normalizeState(GUARDIANS[0],{ok:true}).healthStatus,'UNKNOWN'));
 t('engine independence',()=>{const e=new GuardianStateEngine();e.update('pulse',healthyObs,1000);
   assert.equal(e.get('pulse').healthStatus,'HEALTHY');assert.equal(e.get('forge').healthStatus,'UNKNOWN');});
-const allHealthy=()=>{const e=new GuardianStateEngine();for(const g of GUARDIANS)e.update(g.id,healthyObs,1000);return e.all();};
+const allHealthy=()=>{const e=new GuardianStateEngine();for(const g of GUARDIANS)e.update(g.id,{...healthyObs,probeId:g.id+':probe',verificationStatus:'NETWORK_VERIFIED'},1000);return e.all();};
 const ownAll=Object.fromEntries(GUARDIANS.map(g=>[g.id,{status:'VERIFIED',owner:'kat1test'}]));
 t('fusion ready',()=>{const f=new FusionEngine(ownershipPolicies.representedByAnyone);
   assert.equal(f.evaluate(allHealthy(),ownAll).state,'READY');});
@@ -67,7 +67,10 @@ t('fusion locked unhealthy',()=>{const e=new GuardianStateEngine();const f=new F
 t('defensive never fakes healthy',()=>{const f=new FusionEngine(ownershipPolicies.representedByAnyone);f.setDefensive(true);
   const s=f.evaluate(allHealthy(),ownAll);assert.equal(s.state,'DEFENSIVE');assert.equal(s.healthy,true);
   const e=new GuardianStateEngine();assert.equal(f.evaluate(e.all(),ownAll).healthy,false);});
-t('fusion advance/interrupt/reverse',()=>{const f=new FusionEngine();f.advance(6);assert.equal(f.progress,.5);
+t('fusion advance gated on earned; preview separate',()=>{const f=new FusionEngine(ownershipPolicies.representedByAnyone);
+  assert.equal(f.advance(6).rejected,true);assert.equal(f.progress,0);
+  assert.equal(f.advancePreview(6).progress,.5);assert.equal(f.progress,0);
+  f.evaluate(allHealthy(),ownAll);f.advance(6);assert.equal(f.progress,.5);
   f.interrupt();f.advance(3,-1);assert.equal(f.progress,.25);f.advance(99);assert.equal(f.progress,1);});
 t('single wallet policy',()=>{assert.equal(ownershipPolicies.singleWallet.evaluate(ownAll).eligible,true);
   const split={...ownAll,forge:{status:'VERIFIED',owner:'other'}};
@@ -99,16 +102,13 @@ await ta('bridge adapter invalid response',async()=>{const a=new ExplorerBridgeA
 await ta('bridge adapter unreachable',async()=>{const a=new ExplorerBridgeAdapter({baseUrl:'http://x',retries:0,
   fetchImpl:async()=>{throw new Error('conn refused');}});
   const r=await a.getNodeStatus();assert.equal(r.ok,false);assert.equal(r.reachable,false);});
-await ta('refresh guardians mock-labeled',async()=>{const e=new GuardianStateEngine();
+await ta('refresh guardians mock never HEALTHY (Phase B 013)',async()=>{const e=new GuardianStateEngine();
   const mock={getNodeStatus:async()=>({ok:true,data:{height:42},source:'mock',observedAt:1,lastSuccessfulUpdate:Date.now(),networkId:'mock'}),
     getMempoolInfo:async()=>({ok:true,data:{size:3},source:'mock',observedAt:1,lastSuccessfulUpdate:Date.now(),networkId:'mock'}),
     getNetworkInfo:async()=>({ok:true,data:{chains:[]},source:'mock',observedAt:1,lastSuccessfulUpdate:Date.now(),networkId:'mock'})};
   await refreshGuardians(e,mock);
-  assert.equal(e.get('pulse').healthStatus,'HEALTHY');
-  assert.equal(e.get('forge').subsystemHealth,'HEALTHY'); // infra reachable...
-  assert.equal(e.get('forge').capabilityReadiness,'AVAILABLE'); // testnet signing authorized 2026-12-17
-  assert.equal(e.get('forge').authorization,'AUTHORIZED');
-  assert.equal(e.get('sentinel').healthStatus,'HEALTHY');});
+  for(const g of GUARDIANS)assert.equal(e.get(g.id).healthStatus,'UNKNOWN',g.id);
+  assert.equal(e.get('forge').capabilityReadiness,'UNAVAILABLE');});
 
 t('governance invariants hold',()=>{assert.equal(allInvariantsHold(),true);
   const i=governanceInvariants();assert.equal(i.princessReservedInactive,true);assert.equal(i.sovereignNotKing,true);
@@ -161,9 +161,10 @@ t('conflicting responses corroborate to CONFLICTING',()=>{
   assert.equal(corroborate(a,b).verificationStatus,'CONFLICTING');
   assert.equal(corroborate(a,{...a,data:{genesisHash:'h1',height:10}}).verificationStatus,'CORROBORATED');});
 await ta('critical SENTINEL anomaly stays CRITICAL in King view',async()=>{const e=new GuardianStateEngine();
-  const mock={getNodeStatus:async()=>({ok:true,data:{height:1},source:'mock',lastSuccessfulUpdate:Date.now()}),
-    getMempoolInfo:async()=>({ok:true,data:{size:99999},source:'mock',lastSuccessfulUpdate:Date.now()}),
-    getNetworkInfo:async()=>({ok:true,data:{chains:[]},source:'mock',lastSuccessfulUpdate:Date.now()})};
+  const now=Date.now();
+  const mock={getMempoolInfo:async()=>({ok:true,data:{total:99999,bytes:3000000,feeRateSatPerVb:60},
+    source:'https://gw.example',observedAt:now,lastSuccessfulUpdate:now,
+    verificationStatus:'NETWORK_VERIFIED',networkId:'test'})};
   await refreshGuardians(e,mock);
   assert.equal(e.get('sentinel').healthStatus,'HEALTHY'); // monitoring healthy...
   assert.equal(e.get('sentinel').severity,'CRITICAL');    // ...anomaly still critical
@@ -425,7 +426,7 @@ t('website lions native inline viewer (single-file mobile preview)',()=>{
   assert.ok(idx.includes('BEGIN GENERATED NATIVE LION VIEWER JS'),'viewer JS generated');
   assert.ok(idx.includes('BEGIN GENERATED INSCRIPTION NATIVE STATUS PANEL'),'inscription native panel generated');
   assert.ok(idx.includes("frame-src 'self' blob: https://gateway.8ie8ieengine.xyz;")&&!idx.includes('allow-same-origin'),'CSP frames only exact gateway, sandboxed HTML no same-origin');
-  assert.ok(Buffer.byteLength(idx)<1696000,'index under 1696 KB single-file target (cap history in tools/build-website.mjs; synced 2026-12-26 to builder cap: KATLAS made real 1232->1264 KB, validated evidence model 1264->1280 KB, sunset city viewer 1280->1312 KB, character generator 1312->1376 KB, mega-scope 1376->1440 KB, full-screen 3D build editor + Citizens claim-flow progress card 1440->1504 KB, Citizens claim-flow completion 1504->1568 KB, Guest Ghost 1568->1600 KB; build generator 1600->1632 KB, engine-studio fix wave + studio exports 1632->1664 KB; walk view (fullscreen ground-level visiting) 1664->1696 KB; wallet domain cards + domain site categories ride the same cap): '+Buffer.byteLength(idx));
+  assert.ok(Buffer.byteLength(idx)<1760000,'index under 1760 KB (raised 1696->1760 Phase B canonical guardian engine;  single-file target (cap history in tools/build-website.mjs; synced 2026-12-26 to builder cap: KATLAS made real 1232->1264 KB, validated evidence model 1264->1280 KB, sunset city viewer 1280->1312 KB, character generator 1312->1376 KB, mega-scope 1376->1440 KB, full-screen 3D build editor + Citizens claim-flow progress card 1440->1504 KB, Citizens claim-flow completion 1504->1568 KB, Guest Ghost 1568->1600 KB; build generator 1600->1632 KB, engine-studio fix wave + studio exports 1632->1664 KB; walk view (fullscreen ground-level visiting) 1664->1696 KB; wallet domain cards + domain site categories ride the same cap): '+Buffer.byteLength(idx));
   assert.ok(idx.includes('BEGIN GENERATED KAT EMBLEM BOOT'),'emblem boot generated');
   assert.ok(idx.includes('BEGIN GENERATED DOWNLOADS')&&idx.includes('id="downloads"')&&idx.includes('id="downloads-link"'),'downloads section + More link generated');
   assert.ok(idx.includes('https://github.com/RTBNXH/KATORDINALS-WALLET/releases/download/v0.4.3/katordinals-wallet-0.4.3-windows.zip')&&idx.includes('https://github.com/RTBNXH/KATORDINALS-WALLET/releases/download/v0.4.3/katordinals-wallet-extension-v0.4.2.zip')&&idx.includes('https://github.com/RTBNXH/KATORDINALS-WALLET/releases/download/v0.4.3/katordinals-wallet-0.4.0-debug.apk'),'downloads direct v0.4.3 release links');
@@ -441,7 +442,7 @@ t('website lions native inline viewer (single-file mobile preview)',()=>{
   assert.ok(build.includes('GENERATED')&&build.includes('data/guardians.json'),
     'native viewer generated from metadata by build script');
   /* GitHub Pages serves docs/ — it must never drift from website/. */
-  for(const f of['index.html','inscription.html','prototype-v2.1.html','kat-emblem.webp'])
+  for(const f of['index.html','inscription.html','prototype-v2.1.html','kat-emblem.webp','gateway-failover.js','check-site.mjs'])
     assert.ok(readFileSync(new URL('../docs/'+f,import.meta.url)).equals(
       readFileSync(new URL('../website/'+f,import.meta.url))),
       'docs/'+f+' byte-identical to website/'+f+' (Pages copy, generated)');
@@ -449,6 +450,7 @@ t('website lions native inline viewer (single-file mobile preview)',()=>{
     'build syncs docs/ and preserves the GitHub-written CNAME');});
 t('native lion viewer renders + controls (DOM stub)',()=>{
   const idx=readFileSync(new URL('../website/index.html',import.meta.url),'utf8');
+  const engineScript=idx.match(/BEGIN GENERATED GUARDIAN ENGINE JS[\s\S]*?<script>([\s\S]*?)<\/script>/)[1];
   const script=idx.match(/BEGIN GENERATED NATIVE LION VIEWER JS[\s\S]*?<script>([\s\S]*?)<\/script>/)[1];
   const texts=[];let raf=null;const selected=[];
   const ctx2=new Proxy({canvas:null,fillText:t=>texts.push(String(t)),
@@ -478,7 +480,9 @@ t('native lion viewer renders + controls (DOM stub)',()=>{
     requestAnimationFrame:f=>{raf=f;}};
   sandbox.window=sandbox;sandbox.globalThis=sandbox;
   sandbox.__selectLion=id=>selected.push(id);
-  vm.createContext(sandbox);vm.runInContext(script,sandbox);
+  vm.createContext(sandbox);vm.runInContext(engineScript,sandbox);
+  assert.ok(sandbox.__katGuardianEngine.GUARDIAN_ENGINE_VERSION,'canonical engine loaded in portal');
+  vm.runInContext(script,sandbox);
   const V=sandbox.__lionViewer;
   assert.equal(V.instances.length,2,'home + guardians instances');
   assert.equal(V.state.sel,'nexus','hash preselects lion');
@@ -487,8 +491,8 @@ t('native lion viewer renders + controls (DOM stub)',()=>{
     assert.ok(texts.includes(name),'drew '+name+' natively, no iframe');
   for(const part of['RIGHT ARM','LEFT ARM','TORSO','HIPS & LEGS','HEAD'])
     assert.ok(texts.includes(part),'drew part '+part);
-  assert.ok(guard.els['[data-lv="status"]'].textContent.includes('SEPARATE'),
-    'status separate: '+guard.els['[data-lv="status"]'].textContent);
+  assert.ok(guard.els['[data-lv="status"]'].textContent.includes('UNKNOWN'),
+    'UNKNOWN wins headline offline: '+guard.els['[data-lv="status"]'].textContent);
   // Detail-panel focus sync (no postMessage, no frame).
   sandbox.__lionViewerFocus('sovereign');
   assert.equal(V.state.sel,'sovereign','focus from detail panel');
@@ -500,12 +504,13 @@ t('native lion viewer renders + controls (DOM stub)',()=>{
   // Fuse animates; slider to 1 forms Katordi; Reverse separates.
   guard.els['[data-lv="fuse"]'].handlers.click();
   cb=raf;cb(1050);cb=raf;cb(1100);
-  assert.ok(/ASSEMBLING|p=0\.0[1-9]/.test(guard.els['[data-lv="status"]'].textContent),
-    'Fuse animates: '+guard.els['[data-lv="status"]'].textContent);
+  assert.ok(/UNKNOWN|p=0\.0[1-9]/.test(guard.els['[data-lv="status"]'].textContent),
+    'Fuse preview animates, UNKNOWN headline: '+guard.els['[data-lv="status"]'].textContent);
   guard.els['[data-lv="slider"]'].handlers.input({target:{value:'1000'}});
   cb=raf;cb(1150);
-  assert.ok(guard.els['[data-lv="status"]'].textContent.includes('KATORDI ACTIVE'),'fused state');
-  assert.ok(texts.includes('KATORDI'),'drew KATORDI label');
+  assert.ok(!guard.els['[data-lv="status"]'].textContent.includes('KATORDI ACTIVE'),
+    'slider never earns KATORDI ACTIVE: '+guard.els['[data-lv="status"]'].textContent);
+  assert.ok(texts.some(x=>x.includes('KATORDI PREVIEW — NOT EARNED')),'drew preview label');
   assert.equal(home.els['[data-lv="slider"]'].value,'1000','instances share fusion state');
   // Canvas tap selects nearest lion (pulse screen position).
   const pulse=V.instances[1].scr.filter(q=>q[3]==='pulse')[0];
@@ -516,7 +521,7 @@ t('native lion viewer renders + controls (DOM stub)',()=>{
   guard.els['[data-lv="reverse"]'].handlers.click();
   guard.els['[data-lv="slider"]'].handlers.input({target:{value:'0'}});
   cb=raf;cb(1200);
-  assert.ok(guard.els['[data-lv="status"]'].textContent.includes('SEPARATE'),'Reverse works');});
+  assert.ok(guard.els['[data-lv="status"]'].textContent.includes('p=0.00'),'Reverse works');});
 t('prototype v2.1 generated 2D fallback (blank-lion mobile fix)',()=>{
   const v21=readFileSync(new URL('../prototype-v2.1.html',import.meta.url),'utf8');
   const build=readFileSync(new URL('../tools/build-prototype.mjs',import.meta.url),'utf8');
@@ -574,10 +579,10 @@ t('2D fallback renders lions when WebGL unavailable/throws (DOM stub)',()=>{
     assert.ok(JSON.stringify(els.chips.children.map(c=>c.children.map(x=>x.textContent))).includes('FORGE'),mode+': UI chips rendered safe DOM');
     let cb=raf;cb(1000);
     els.fuse.onclick();cb=raf;cb(1050);cb=raf;cb(1100);
-    assert.ok(/ASSEMBLING|p=0\.0[1-9]/.test(els.st.textContent),
+    assert.ok(/ASSEMBLING PREVIEW — NOT EARNED|p=0\.0[1-9]/.test(els.st.textContent),
       mode+': Fuse animates in fallback: '+els.st.textContent);
     els.sl.oninput({target:{value:1000}});cb=raf;cb(1150);
-    assert.ok(els.st.textContent.includes('KATORDI ACTIVE'),mode+': fused state');
+    assert.ok(els.st.textContent.includes('KATORDI PREVIEW — NOT EARNED')&&!els.st.textContent.includes('KATORDI ACTIVE'),mode+': preview fused state, not earned');
     for(const name of['FORGE','SENTINEL','PULSE','NEXUS','SOVEREIGN','KATORDI'])
       assert.ok(texts.includes(name),mode+': drew '+name);
     for(const part of['RIGHT ARM','LEFT ARM','TORSO','HIPS AND LEGS','HEAD'])
@@ -1205,7 +1210,7 @@ t('adversarial sim: per-ministry containment metrics',()=>{
     .scenarios.map(s=>[s.id,s]));
   assert.equal(by['forge-throughput'].metrics.legitAdmissionPct,100);
   assert.ok(by['forge-throughput'].metrics.microDeferred>0);
-  assert.equal(by['forge-throughput'].metrics.peakFusionState,'DEFENSIVE');
+  assert.equal(by['forge-throughput'].metrics.peakFusionState,'UNKNOWN','UNKNOWN wins over defensive preview');
   assert.equal(by['sentinel-quarantine'].metrics.malformedRejected,13);
   assert.ok(by['sentinel-quarantine'].metrics.pipelineHaltedAt>2,
     'halt only on persistence, not first malformed header');
@@ -1224,7 +1229,7 @@ t('adversarial sim: per-ministry containment metrics',()=>{
     .fabricatedAcknowledged,0);
   assert.equal(by['sovereign-bridge-stress'].metrics.haltLatched,true);
   assert.equal(by['sovereign-bridge-stress'].metrics.fusionState,
-    'DEFENSIVE','fusion visual only, never FUSED/override');});
+    'UNKNOWN','UNKNOWN wins headline, fusion preview only, never FUSED/override');});
 t('adversarial sim: deterministic + honest report',()=>{
   assert.deepEqual(runAdversarialSimulation(),runAdversarialSimulation());
   const md=renderReport(runAdversarialSimulation());
@@ -2294,8 +2299,8 @@ await ta('relay ws hardening auth backoff resync no false alarm',async()=>{
   for(const k of['__katGatewayPoll','Gateway watch','armory-relay','Poll gateway now'])
     assert.ok(idx.includes(k),'portal gateway watch '+k);
   assert.ok(!idx.includes('relay.invalid'),'no relay simulation in portal');
-  assert.ok(/connect-src 'self'(?: https:\/\/[a-z0-9.-]+(?::\d+)?)?;/.test(idx)&&!idx.includes('connect-src \'self\' wss:')&&!/connect-src 'self' https:(?:\s|;)/.test(idx),
-    'CSP connect-src self + at most one exact gateway origin, fail closed');
+  assert.ok(/connect-src 'self' https:\/\/gateway\.8ie8ieengine\.xyz https:\/\/gateway2\.8ie8ieengine\.xyz https:\/\/gateway3\.8ie8ieengine\.xyz;/.test(idx)&&!idx.includes('connect-src \'self\' wss:')&&!/connect-src 'self' https:(?:\s|;)/.test(idx),
+    'CSP connect-src self + three exact gateway origins, fail closed');
   assert.ok(!/localStorage[^;]*token|sessionStorage[^;]*token/i.test(idx),
     'no token in page storage');
 });

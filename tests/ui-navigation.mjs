@@ -752,23 +752,41 @@ export async function runUiNavigationChecks(html) {
   ok(!$('armory-log').textContent.includes('SIMULATION'),'no simulation in armory log');
   ok($('armory-threat-banner') && $('armory-threat-banner').textContent.includes('UNKNOWN'),
     'threat banner present, honest UNKNOWN offline');
-  /* Live-telemetry path (synthetic gateway payloads fed to the same
-     ingest the poller uses): NOMINAL -> DEFENSIVE -> FUSED(reorg) -> clear. */
+  /* Live-telemetry path (complete gateway-shaped payloads fed to the
+     same ingest the poller uses): NOMINAL -> DEFENSIVE PREVIEW ->
+     CRITICAL(reorg) -> clear. Fusion stays NOT EARNED throughout. */
   const gp=sandbox.__katGatewayPoll;
-  let r=gp.ingest({height:900,headers:900,bestHash:'aa',peers:1,mempoolTx:0,indexerHeight:900,indexerState:'synced'},{total:0,bytes:0,mempoolMinFeeSatPerVb:1},false);
+  const GEN='00000000099973128de7aa365e79c0ef1493fd8f1e7ece02b0d7e3ed18f4d878';
+  const mkSt=(height,hash,mempoolTx)=>({height,headers:height,bestHash:hash.repeat(32),
+    genesisHash:GEN,chain:'test',peers:5,mempoolTx,indexerHeight:height,
+    indexerState:'synced',inscriptionCount:945,feeRateSatPerVb:5,
+    forgeFeeRecipient:'tkat1example',forgeFeeModel:'inscribe+etch',txBroadcast:true,
+    tipTime:Math.floor(Date.now()/1000)-60});
+  const mkExtra=(height,hash)=>({blocks:{blocks:[{height,hash:hash.repeat(32),
+     time:Math.floor(Date.now()/1000)-60}]},
+    runes:{runeCount:96},inscriptions:{inscriptionCount:945},
+    listings:{markets:{activeListings:43}},domains:{domainCount:53},
+    gw2:{height,bestHash:hash.repeat(32),genesisHash:GEN,inscriptions:945},
+    gw3:{height,bestHash:hash.repeat(32),genesisHash:GEN,inscriptions:945},
+    address:{spendableSat:1000000,protectedUtxoCount:3}});
+  let r=gp.ingest(mkSt(900,'aa',0),{total:0,bytes:0,totalVsize:0,mempoolMinFeeSatPerVb:1},false,mkExtra(900,'aa'));
   ok(r.threat==='NOMINAL' && $('armory-threat-banner').textContent.includes('NOMINAL'),
     'gateway nominal telemetry shows NOMINAL banner');
-  r=gp.ingest({height:901,headers:901,bestHash:'bb',peers:1,mempoolTx:25,indexerHeight:901,indexerState:'synced'},{total:25,bytes:9000,mempoolMinFeeSatPerVb:1},false);
-  ok(r.threat==='DEFENSIVE' && $('armory-threat-banner').textContent.includes('DEFENSIVE')
+  ok(r.guardians.every(g=>g.health==='HEALTHY'&&g.verified),
+    'independent guardian signals HEALTHY+verified: '+JSON.stringify(r.guardians));
+  ok(r.fusion.earned===false,'portal fusion not earned without verified ownership');
+  r=gp.ingest(mkSt(901,'bb',25),{total:25,bytes:9000,totalVsize:8000,mempoolMinFeeSatPerVb:1},false,mkExtra(901,'bb'));
+  ok(r.threat==='DEFENSIVE' && $('armory-threat-banner').textContent.includes('DEFENSIVE PREVIEW — NOT EARNED')
      && sandbox.__katWeapon.state().shieldMode==='active',
-    'mempool>=20 telemetry -> DEFENSIVE banner + shield active');
-  r=gp.ingest({height:901,headers:901,bestHash:'cc',peers:1,mempoolTx:3,indexerHeight:901,indexerState:'synced'},{total:3,bytes:900,mempoolMinFeeSatPerVb:1},true);
-  ok(r.threat==='FUSED' && r.reorg===true && $('armory-threat-banner').textContent.includes('FUSED')
-     && $('armory-threat-banner').textContent.includes('REORG'),
-    'reorg telemetry -> FUSED banner');
+    'mempool>=20 telemetry -> DEFENSIVE PREVIEW banner + shield active');
+  r=gp.ingest(mkSt(901,'cc',3),{total:3,bytes:900,totalVsize:800,mempoolMinFeeSatPerVb:1},true,mkExtra(901,'cc'));
+  ok(r.threat==='CRITICAL' && r.reorg===true && $('armory-threat-banner').textContent.includes('CRITICAL')
+     && $('armory-threat-banner').textContent.includes('REORG')
+     && !$('armory-threat-banner').textContent.includes('FUSED'),
+    'reorg telemetry -> CRITICAL preview banner, never FUSED');
   ok(gp.state().consensusTouched===false && gp.state().reorgs>=1,
     'threat watch telemetry-only (page never signs), reorg counted');
-  r=gp.ingest({height:902,headers:902,bestHash:'dd',peers:2,mempoolTx:0,indexerHeight:902,indexerState:'synced'},{total:0,bytes:0,mempoolMinFeeSatPerVb:1},false);
+  r=gp.ingest(mkSt(902,'dd',0),{total:0,bytes:0,totalVsize:0,mempoolMinFeeSatPerVb:1},false,mkExtra(902,'dd'));
   ok(r.threat==='NOMINAL' && $('armory-threat-banner').textContent.includes('threat cleared'),
     'telemetry clearing stands lions down with banner');
   const bad=sandbox.__katArmory.emit({type:'malicious-traffic',count:6,html:'<img src=x>'});
@@ -779,8 +797,8 @@ export async function runUiNavigationChecks(html) {
   let last=null;
   for(let i=0;i<40;i++)last=sandbox.__katArmory.emit({type:'malicious-traffic',count:1,source:'gateway'});
   ok(last.ok===false && last.code==='RATE_LIMITED','armory alert burst rate-limited');
-  ok(/connect-src 'self'(?: https:\/\/[a-z0-9.-]+(?::\d+)?)?;/.test(html) && !/connect-src 'self' https:(?:\s|;)/.test(html),
-    'CSP connect-src tight: self + at most one exact gateway origin');
+  ok(/connect-src 'self' https:\/\/gateway\.8ie8ieengine\.xyz https:\/\/gateway2\.8ie8ieengine\.xyz https:\/\/gateway3\.8ie8ieengine\.xyz;/.test(html) && !/connect-src 'self' https:(?:\s|;)/.test(html),
+    'CSP connect-src tight: self + three exact gateway origins');
 
   /* Layering contract (static): menu/faucet sheets above bottom nav,
      below detail/boot modals; hidden always wins. */

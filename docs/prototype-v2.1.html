@@ -470,7 +470,7 @@ function fallbackFrame(ts){
     $('sl').value=Math.round(p*1000);}
   if(x2){try{draw2d(t);}catch(e){}}
   var st=!elig()?(p>0?'DEGRADED':'LOCKED: all 5 guardians must be owned to form Katordi')
-    :p<=0?'SEPARATE':p>=1?'KATORDI ACTIVE':pT>p?'ASSEMBLING':'DISASSEMBLING';
+    :p<=0?'SEPARATE':p>=1?'KATORDI PREVIEW — NOT EARNED':pT>p?'ASSEMBLING PREVIEW — NOT EARNED':'DISASSEMBLING PREVIEW — NOT EARNED';
   $('st').textContent=STATUS+' | '+st+' | p='+p.toFixed(2);
 }
 })();

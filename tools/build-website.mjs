@@ -159,12 +159,19 @@ function alpha(hex,a){var n=parseInt(hex.slice(1),16);
   return "rgba("+((n>>16)&255)+","+((n>>8)&255)+","+(n&255)+","+a+")";}
 function statusText(){
   var th=(typeof poller!=="undefined"&&poller)?poller.threat:null;
-  var s=th==="FUSED"?"FUSED · KATORDI DEFENSIVE":th==="DEFENSIVE"?"DEFENSIVE · LIONS FUSING":
-    state.p<=0?"SEPARATE":state.p>=1?"KATORDI ACTIVE":
-    state.target>state.p?"ASSEMBLING":"DISASSEMBLING";
+  var earned=typeof fusionSnap!=="undefined"&&fusionSnap&&fusionSnap.earned===true;
+  var unknown=typeof guardianEngine!=="undefined"&&guardianEngine&&
+    guardianEngine.all().some(function(s){return s.healthStatus==="UNKNOWN";});
+  var s=unknown?"UNKNOWN":earned&&state.p>=1?"KATORDI ACTIVE (EARNED)":
+    th==="CRITICAL"?"CRITICAL · DEFENSIVE PREVIEW — NOT EARNED":
+    th==="DEFENSIVE"?"DEFENSIVE PREVIEW — NOT EARNED":
+    state.p<=0?"SEPARATE":state.p>=1?"KATORDI PREVIEW — NOT EARNED":
+    state.target>state.p?"ASSEMBLING PREVIEW — NOT EARNED":"DISASSEMBLING PREVIEW — NOT EARNED";
   var sel=LIONS.filter(function(l){return l.id===state.sel;})[0];
+  var lions=typeof guardianEngine!=="undefined"&&guardianEngine?
+    " · "+guardianEngine.all().map(function(g){return g.guardianName+" "+g.healthStatus;}).join(" · "):"";
   return "Native 2D viewer · "+s+" · p="+state.p.toFixed(2)+
-    " · "+(sel?sel.name:"")+" · Jaguar Blaze Blade right-hand · alerts "+
+    " · "+(sel?sel.name:"")+lions+" · Jaguar Blaze Blade right-hand · alerts "+
     state.weapon.alerts+" shattered "+state.weapon.shattered+
     " · shield "+state.weapon.shieldMode+" · visual only, not minted";
 }
@@ -300,7 +307,7 @@ function measuredAlert(input){
     w.sprites.push({x:wrnd(),y:wrnd()*.65,v:.25+wrnd()*.45,born:Date.now()/1000});spawned++;}
   w.phase="counter-sweep";
   var src="LIVE GATEWAY";
-  alertLog("ALERT "+w.alerts+" ["+src+"] DEFENSIVE beacon flare -> kinetic shield ACTIVE -> summon Jaguar Blaze Blade (right hand) -> counter-sweep "+spawned+" sprites (sensors/blasters/missiles visual)");
+  alertLog("ALERT "+w.alerts+" ["+src+"] DEFENSIVE PREVIEW — NOT EARNED beacon flare -> kinetic shield ACTIVE -> summon Jaguar Blaze Blade (right hand) -> counter-sweep "+spawned+" sprites (sensors/blasters/missiles visual)");
   sync();return{ok:true,alert:w.alerts,spawned:spawned,
     phases:["beacon-flare","shield-raise","summon","counter-sweep","shield-passive"],shield:w.shieldMode,shieldActivations:w.shieldActivations,modules:Object.keys(WEAPON_ASSET.modules),boundTo:"katordi.right_hand",
     readOnly:true,rpc:false,consensusTouched:false};
@@ -330,13 +337,36 @@ window.__katArmory={assetPreloaded:true,boundTo:"katordi.right_hand",modules:WEA
    finality is a LOCKED DESIGN, NOT YET ACTIVE (Armory card).
    Offline = UNKNOWN, no alert invented. No simulated alerts: gateway-measured only. */
 var GUARDIAN_STATE_KEYS=["guardian.forge","guardian.sentinel","guardian.pulse","guardian.nexus","guardian.sovereign"];
-var guardianState={};GUARDIAN_STATE_KEYS.forEach(function(k){guardianState[k]={key:k,status:"UNKNOWN",telemetryVisual:true,authority:"LOCKED_DESIGN_NOT_YET_ACTIVE",consensusTouched:false};});
-window.__katGuardianState={keys:GUARDIAN_STATE_KEYS.slice(),telemetryVisual:true,authority:"LOCKED_DESIGN_NOT_YET_ACTIVE",consensusTouched:false,state:function(){return JSON.parse(JSON.stringify(guardianState));}};
-function setGuardianState(status,metrics){GUARDIAN_STATE_KEYS.forEach(function(k){guardianState[k]={key:k,status:status,metrics:metrics||null,telemetryVisual:true,authority:"LOCKED_DESIGN_NOT_YET_ACTIVE",consensusTouched:false};});}
+/* Canonical engine: src/guardian-engine.js embedded verbatim by the
+   builder (GENERATED GUARDIAN ENGINE JS block, version+sha256 stamp).
+   No second guardian implementation lives in the portal. Ownership is
+   unconfigured here (no verified ownership source), so fusion can
+   never be earned in the portal yet; slider/Fuse are preview only. */
+var GE=window.__katGuardianEngine||null;
+var guardianEngine=GE?new GE.GuardianStateEngine():null;
+var fusionEngine=GE?new GE.FusionEngine():null;
+var fusionSnap=fusionEngine?fusionEngine.evaluate(guardianEngine.all(),null):null;
+function applyGuardianSignals(signals){
+ if(!GE)return null;
+ var states=GE.evaluateGuardianSignals(signals,Date.now());
+ states.forEach(function(s){guardianEngine.states.set(s.guardianId,s);});
+ fusionSnap=fusionEngine.evaluate(states,null);
+ return states;}
+function guardianUnknown(){return !guardianEngine||guardianEngine.all()
+ .some(function(s){return s.healthStatus==="UNKNOWN";});}
+window.__katGuardianState={keys:GUARDIAN_STATE_KEYS.slice(),telemetryVisual:true,authority:"LOCKED_DESIGN_NOT_YET_ACTIVE",consensusTouched:false,
+ engineVersion:GE?GE.GUARDIAN_ENGINE_VERSION:null,
+ state:function(){var o={};if(guardianEngine)guardianEngine.all().forEach(function(s){
+  o[s.stateKey]={key:s.stateKey,status:s.healthStatus,verified:s.verified,
+   simulated:s.simulated,missing:s.missing,observation:s.observation,probeId:s.probeId,
+   telemetryVisual:true,authority:"LOCKED_DESIGN_NOT_YET_ACTIVE",consensusTouched:false};});
+  return o;},
+ fusion:function(){return fusionSnap;}};
 var poller={status:"connecting",height:null,peers:null,mempoolTx:null,
  indexerHeight:null,lastPollAt:null,latencyMs:null,alertsFired:0,shield:"passive",
  threat:"UNKNOWN",reasons:[],bestHash:null,prevHeight:null,prevHash:null,
- prevMempool:null,reorgs:0,autoFused:false,mempoolBytes:null,minFee:null};
+ prevMempool:null,reorgs:0,autoFused:false,mempoolBytes:null,minFee:null,
+ extra:null,extraAt:0};
 function threatBanner(level,text){
  var el=document.getElementById?document.getElementById("armory-threat-banner"):null;
  if(!el)return;
@@ -363,10 +393,10 @@ function evaluateThreat(d,mp,reorg){
  var growth=poller.prevMempool===null?0:mem-poller.prevMempool;
  var reasons=[],level="NOMINAL";
  function raise(l,r){reasons.push(r);
-  var order={NOMINAL:0,WATCH:1,DEFENSIVE:2,FUSED:3};
+  var order={NOMINAL:0,WATCH:1,DEFENSIVE:2,CRITICAL:3};
   if(order[l]>order[level])level=l;}
- if(reorg)raise("FUSED","REORG detected at height "+d.height+" (tip/ancestry hash changed)");
- if(mem>=50)raise("FUSED","mempool congestion "+mem+" txs (>=50)");
+ if(reorg)raise("CRITICAL","REORG detected at height "+d.height+" (tip/ancestry hash changed)");
+ if(mem>=50)raise("CRITICAL","mempool congestion "+mem+" txs (>=50)");
  else if(mem>=20)raise("DEFENSIVE","mempool congestion "+mem+" txs (>=20)");
  else if(mem>=5)raise("WATCH","mempool "+mem+" txs (>=5)");
  if(growth>=15)raise("DEFENSIVE","mempool surge +"+growth+" txs since last poll");
@@ -383,47 +413,97 @@ function evaluateThreat(d,mp,reorg){
   minFee:minFee,lag:lag,growth:growth,reorg:!!reorg};}
 function applyThreat(ev,d){
  var prev=poller.threat;poller.threat=ev.level;poller.reasons=ev.reasons;
- var hot=ev.level==="DEFENSIVE"||ev.level==="FUSED";
- var wasHot=prev==="DEFENSIVE"||prev==="FUSED";
+ var hot=ev.level==="DEFENSIVE"||ev.level==="CRITICAL";
+ var wasHot=prev==="DEFENSIVE"||prev==="CRITICAL";
  if(hot){
   if(!wasHot&&state.target<1)poller.autoFused=true;
   state.target=1;state.weapon.shield=1;state.weapon.shieldMode="active";
   var res=measuredAlert({type:"malicious-traffic",
    count:Math.min(12,Math.max(3,ev.mempoolTx||6)),source:"gateway"});
   if(res&&res.ok)poller.alertsFired++;
-  threatBanner(ev.level,(ev.level==="FUSED"?"🔴 FUSED — KATORDI DEFENSIVE: ":"🟠 DEFENSIVE — lions fusing, shield ACTIVE: ")+
+  threatBanner(ev.level,(guardianUnknown()?"⚠ UNKNOWN — ":"")+
+   (ev.level==="CRITICAL"?"🔴 CRITICAL — DEFENSIVE PREVIEW — NOT EARNED: ":"🟠 DEFENSIVE PREVIEW — NOT EARNED, shield ACTIVE: ")+
    ev.reasons.join("; ")+" · live gateway height "+d.height+" · mempool "+ev.mempoolTx+
    " txs · peers "+d.peers+" · telemetry visual; finality not yet active.");
  }else if(wasHot){
   if(poller.autoFused){state.target=0;poller.autoFused=false;}
   state.weapon.shieldMode="passive";
   alertLog("THREAT CLEARED ["+"LIVE GATEWAY"+"] now "+ev.level+" — lions stand down, shield passive");
-  threatBanner(ev.level,"🟢 "+ev.level+" — threat cleared on live gateway (height "+d.height+
+  threatBanner(ev.level,(guardianUnknown()?"⚠ UNKNOWN — ":"")+"🟢 "+ev.level+" — threat cleared on live gateway (height "+d.height+
    ", mempool "+ev.mempoolTx+" txs, peers "+d.peers+"). Shield passive. Telemetry visual; Guardian finality locked design, not yet active.");
  }else{
-  threatBanner(ev.level,(ev.level==="WATCH"?"🟡 WATCH — ":"🟢 NOMINAL — ")+
+  threatBanner(ev.level,(guardianUnknown()?"⚠ UNKNOWN — ":"")+(ev.level==="WATCH"?"🟡 WATCH — ":"🟢 NOMINAL — ")+
    (ev.reasons.join("; ")||"live gateway healthy")+" · height "+d.height+" · mempool "+
    ev.mempoolTx+" txs · peers "+d.peers+" · indexer @ "+d.indexerHeight+
    " · polled "+new Date().toLocaleTimeString()+" · telemetry visual; finality not yet active.");
  }
  sync();return ev;}
-function ingestStatus(d,mp,reorg){
+var KAT_GENESIS="00000000099973128de7aa365e79c0ef1493fd8f1e7ece02b0d7e3ed18f4d878";
+function guardianSignals(d,mp,reorg,extra){
+ extra=extra||{};var now=Date.now();
+ var verified=d&&d.genesisHash===KAT_GENESIS&&d.chain==="test";
+ var base={source:"https://gateway.8ie8ieengine.xyz",observedAt:now,
+  lastSuccessfulUpdate:now,networkId:verified?"test":null,
+  verificationStatus:verified?"NETWORK_VERIFIED":"RESPONSE_VALIDATED"};
+ var blk=extra.blocks&&extra.blocks.blocks&&extra.blocks.blocks[0];
+ var tipTime=blk&&blk.hash===d.bestHash&&typeof blk.time==="number"?blk.time
+  :(typeof d.tipTime==="number"?d.tipTime:undefined);
+ var addr=extra.address||{};
+ var gw=function(x){return x?{height:x.height,bestHash:x.bestHash||x.bestblockhash,
+  genesisHash:x.genesisHash}:null;};
+ return{
+  pulse:Object.assign({},base,{height:d.height,headers:d.headers,bestHash:d.bestHash,
+   genesisHash:d.genesisHash,peers:d.peers,tipTime:tipTime,
+   initialBlockDownload:d.initialBlockDownload===true,reorgDetected:!!reorg}),
+  sentinel:Object.assign({},base,mp?{total:mp.total,bytes:mp.bytes,
+   totalVsize:mp.totalVsize,totalFeeSat:mp.totalFeeSat,
+   feeRateSatPerVb:typeof mp.feeRateSatPerVb==="number"?mp.feeRateSatPerVb
+    :typeof mp.mempoolMinFeeSatPerVb==="number"?mp.mempoolMinFeeSatPerVb:undefined}:{}),
+  forge:Object.assign({},base,{
+   creationReady:d.txBroadcast===true?true:d.txBroadcast===false?false:undefined,
+   runeCount:extra.runes&&typeof extra.runes.runeCount==="number"?extra.runes.runeCount:undefined,
+   inscriptionCount:extra.inscriptions&&typeof extra.inscriptions.inscriptionCount==="number"
+    ?extra.inscriptions.inscriptionCount:undefined,
+   activeListings:extra.listings&&extra.listings.markets
+    &&typeof extra.listings.markets.activeListings==="number"
+    ?extra.listings.markets.activeListings:undefined,
+   feeRateSatPerVb:typeof d.feeRateSatPerVb==="number"?d.feeRateSatPerVb:undefined,
+   feeRecipient:d.forgeFeeRecipient,feeModel:d.forgeFeeModel,
+   utxoSpendableSat:typeof addr.spendableSat==="number"?addr.spendableSat:undefined,
+   utxoProtectedCount:typeof addr.protectedUtxoCount==="number"?addr.protectedUtxoCount:undefined,
+   utxoClassified:typeof addr.spendableSat==="number"&&
+    typeof addr.protectedUtxoCount==="number"?true:undefined,
+   authorization:"AUTHORIZED"}),
+  nexus:Object.assign({},base,{height:d.height,indexerHeight:d.indexerHeight,
+   indexerState:d.indexerState,
+   inscriptionCount:typeof d.inscriptionCount==="number"?d.inscriptionCount:undefined,
+   runeCount:extra.runes&&typeof extra.runes.runeCount==="number"?extra.runes.runeCount:undefined,
+   domainCount:extra.domains&&typeof extra.domains.domainCount==="number"
+    ?extra.domains.domainCount:undefined,
+   secondaryInscriptionCount:extra.gw2&&typeof extra.gw2.inscriptions==="number"
+    ?extra.gw2.inscriptions:undefined,
+   gateways:[gw(d),gw(extra.gw2),gw(extra.gw3)].filter(Boolean)}),
+  sovereign:Object.assign({},base,{
+   routesOk:extra.runes&&extra.inscriptions&&extra.domains&&extra.listings?true:undefined})};}
+function ingestStatus(d,mp,reorg,extra){
  var ev=evaluateThreat(d,mp,reorg);
  poller.height=d.height;poller.peers=d.peers;poller.mempoolTx=ev.mempoolTx;
  poller.mempoolBytes=ev.mempoolBytes;poller.minFee=ev.minFee;
  poller.indexerHeight=d.indexerHeight;poller.bestHash=d.bestHash||null;
  poller.status="live";poller.lastPollAt=new Date().toISOString();
  if(reorg)poller.reorgs++;
+ applyGuardianSignals(guardianSignals(d,mp,reorg,extra||poller.extra));
  applyThreat(ev,d);
  poller.prevHeight=typeof d.height==="number"?d.height:poller.prevHeight;
  poller.prevHash=d.bestHash||poller.prevHash;
  poller.prevMempool=ev.mempoolTx;
- setGuardianState(ev.level,{height:d.height,peers:d.peers,mempoolTx:ev.mempoolTx,indexerHeight:d.indexerHeight});
- pollerStatus();
+ pollerStatus();sync();
  return{ok:true,status:"live",threat:ev.level,reasons:ev.reasons,reorg:ev.reorg,
   height:d.height,peers:d.peers,mempoolTx:ev.mempoolTx,
   indexerHeight:d.indexerHeight,lag:ev.lag,alertsFired:poller.alertsFired,
-  readOnly:true,rpc:false,consensusTouched:false};}
+  guardians:guardianEngine?guardianEngine.all().map(function(s){
+   return{id:s.guardianId,health:s.healthStatus,verified:s.verified,missing:s.missing};}):[],
+  fusion:fusionSnap,readOnly:true,rpc:false,consensusTouched:false};}
 function gwFetch(url){
  var opts={credentials:"omit",referrerPolicy:"no-referrer"};
  try{if(typeof AbortSignal!=="undefined"&&AbortSignal.timeout)opts.signal=AbortSignal.timeout(8000);
@@ -432,26 +512,48 @@ function gwFetch(url){
  return fetch(url,opts).then(function(r){if(!r.ok)throw new Error("http "+r.status);return r.json();});}
 function pollerPoll(){
  var gw=null;try{gw=(typeof KAT_GATEWAY!=="undefined"&&KAT_GATEWAY)||"https://gateway.8ie8ieengine.xyz";}catch(e){}
- if(!gw||typeof fetch==="undefined"){poller.status="unknown";poller.threat="UNKNOWN";poller.height=null;poller.peers=null;poller.mempoolTx=null;poller.indexerHeight=null;setGuardianState("UNKNOWN",null);pollerStatus();
+ if(!gw||typeof fetch==="undefined"){poller.status="unknown";poller.threat="UNKNOWN";poller.height=null;poller.peers=null;poller.mempoolTx=null;poller.indexerHeight=null;applyGuardianSignals({});pollerStatus();sync();
   return Promise.resolve({ok:false,code:"UNKNOWN_OFFLINE",threat:"UNKNOWN",readOnly:true,rpc:false});}
  var base=gw.charAt(gw.length-1)==="/"?gw.slice(0,-1):gw,t0=Date.now();
- return Promise.all([gwFetch(base+"/status"),
-   gwFetch(base+"/api/mempool").catch(function(){return null;})])
+ var soft=function(p){return p.catch(function(){return null;});};
+ /* Independent guardian probes: full set every 60s (forge etch/
+    inscribe/listing/UTXO, nexus registry+gw2/gw3 agreement, pulse
+    tip block), status+mempool every 15s. Each failure leaves only
+    its own guardian UNKNOWN/DEGRADED. */
+ var full=!poller.extra||Date.now()-poller.extraAt>60000;
+ var jobs=[gwFetch(base+"/status"),soft(gwFetch(base+"/api/mempool"))];
+ if(full)jobs=jobs.concat([
+  soft(gwFetch(base+"/blocks?limit=1")),soft(gwFetch(base+"/runes?limit=1")),
+  soft(gwFetch(base+"/inscriptions?limit=1")),
+  soft(gwFetch(base+"/markets/listings?status=active&limit=1")),
+  soft(gwFetch(base+"/domains?limit=1")),
+  soft(gwFetch("https://gateway2.8ie8ieengine.xyz/status")),
+  soft(gwFetch("https://gateway3.8ie8ieengine.xyz/status"))]);
+ return Promise.all(jobs)
  .then(function(rs){
   var d=rs[0],mp=rs[1];poller.latencyMs=Date.now()-t0;
-  var reorg=false;
-  if(poller.prevHeight!==null&&typeof d.height==="number"){
-   if(d.height<poller.prevHeight)reorg=true;
-   else if(d.height===poller.prevHeight&&poller.prevHash&&d.bestHash&&
-     String(d.bestHash)!==String(poller.prevHash))reorg=true;}
-  if(!reorg&&poller.prevHeight!==null&&poller.prevHash&&
-     typeof d.height==="number"&&d.height>poller.prevHeight){
-   return gwFetch(base+"/block/"+poller.prevHeight).then(function(b){
-    var h=b&&b.block?b.block.hash:(b?b.hash:null);
-    return ingestStatus(d,mp,!!(h&&String(h)!==String(poller.prevHash)));
-   }).catch(function(){return ingestStatus(d,mp,false);});}
-  return ingestStatus(d,mp,reorg);})
- .catch(function(){poller.status="unknown";poller.threat="UNKNOWN";poller.height=null;poller.peers=null;poller.mempoolTx=null;poller.indexerHeight=null;poller.reasons=[];setGuardianState("UNKNOWN",null);pollerStatus();sync();
+  var finish=function(extra){
+   if(extra){poller.extra=extra;poller.extraAt=Date.now();}
+   var reorg=false;
+   if(poller.prevHeight!==null&&typeof d.height==="number"){
+    if(d.height<poller.prevHeight)reorg=true;
+    else if(d.height===poller.prevHeight&&poller.prevHash&&d.bestHash&&
+      String(d.bestHash)!==String(poller.prevHash))reorg=true;}
+   if(!reorg&&poller.prevHeight!==null&&poller.prevHash&&
+      typeof d.height==="number"&&d.height>poller.prevHeight){
+    return gwFetch(base+"/block/"+poller.prevHeight).then(function(b){
+     var h=b&&b.block?b.block.hash:(b?b.hash:null);
+     return ingestStatus(d,mp,!!(h&&String(h)!==String(poller.prevHash)),poller.extra);
+    }).catch(function(){return ingestStatus(d,mp,false,poller.extra);});}
+   return ingestStatus(d,mp,reorg,poller.extra);};
+  if(!full)return finish(null);
+  var extra={blocks:rs[2],runes:rs[3],inscriptions:rs[4],listings:rs[5],
+   domains:rs[6],gw2:rs[7],gw3:rs[8],address:null};
+  if(d.forgeFeeRecipient)
+   return soft(gwFetch(base+"/address/"+encodeURIComponent(d.forgeFeeRecipient)))
+    .then(function(a){extra.address=a;return finish(extra);});
+  return finish(extra);})
+ .catch(function(){poller.status="unknown";poller.threat="UNKNOWN";poller.height=null;poller.peers=null;poller.mempoolTx=null;poller.indexerHeight=null;poller.reasons=[];applyGuardianSignals({});pollerStatus();sync();
   return{ok:false,code:"UNKNOWN_OFFLINE",threat:"UNKNOWN",readOnly:true,rpc:false};});}
 window.__katGatewayPoll={readOnly:true,rpc:false,secrets:false,visualizerOnly:true,
  consensusTouched:false,poll:pollerPoll,evaluate:evaluateThreat,ingest:ingestStatus,
@@ -481,7 +583,7 @@ function telemetryExport(){
    alerts:Math.max(0,w.alerts|0)},
   weapon:{id:"kat-jaguar-blaze-blade",boundTo:"katordi.right_hand",minted:false},
   guardians:["forge","sentinel","pulse","nexus","sovereign"].map(function(id){
-   return{id:id,status:"UNKNOWN",loadout:TELEMETRY_LOADOUT[id]};}),
+   var gs=guardianEngine?guardianEngine.get(id):null;return{id:id,status:gs?gs.healthStatus:"UNKNOWN",verified:gs?gs.verified:false,loadout:TELEMETRY_LOADOUT[id]};}),
   vectors:w.sprites.slice(0,12).map(function(){return{type:"malicious-traffic",count:1};})};}
 window.__katTelemetry={schema:"kat-telemetry/1",readOnly:true,rpc:false,signing:false,
  export:telemetryExport,
@@ -640,7 +742,7 @@ function draw(inst,t){
     x.font="800 "+Math.max(13,scale*.5)+"px system-ui,sans-serif";
     x.textAlign="center";x.fillStyle="#ffcc40";
     var sov=qs.filter(function(v){return v.l.id==="sovereign";})[0];
-    x.fillText("KATORDI",cx,Math.max(24,sov.sy-scale*2.1));
+    x.fillText(fusionSnap&&fusionSnap.earned?"KATORDI":"KATORDI PREVIEW — NOT EARNED",cx,Math.max(24,sov.sy-scale*2.1));
     x.restore();
   }
   qs.slice().sort(function(a,b){return a.z-b.z;}).forEach(function(q){
@@ -2066,12 +2168,12 @@ ${viewerHtml('armory', ' id="armory-viewer"', 'lv-home', 'Armory weapon and Five
 ${lions.map((l) => `<div class="armory-card"><h3 style="color:${l.glow}">${l.name}</h3><div class="role">${l.part.toUpperCase()} · ${ARMORY_MODULE_CARDS[l.id][0]}</div><p><b>${ARMORY_MODULE_CARDS[l.id][1]}</b> — ${ARMORY_MODULE_CARDS[l.id][2]}. Guardian state key: guardian.${l.id}; finality signer in locked design, NOT YET ACTIVE.</p></div>`).join('')}
 <div class="armory-card"><h3>Guardian consensus finality</h3><div class="role">LOCKED DESIGN · NOT YET ACTIVE · SINGLE-OPERATOR TESTNET</div><p>The Five Guardians are consensus finality signers in the locked design: <b>4-of-5 checkpoints every 50 blocks, 50-deep</b>. Guardians can <b>NEVER mint, seize, censor, or halt</b> the chain, and finality is <b>fail-open</b> — if Guardians are offline, blocks keep flowing. <b>Not yet active live:</b> activation is pending the key ceremony and DeWayn's go. Until then no checkpoint is signed and nothing on this page signs.</p></div>
 <div class="armory-card"><h3>Executive access</h3><div class="role">TELEMETRY VISUALIZE</div><p>Scopes: guardian-state:read, alert:visualize, counter-sweep:animate. Denied: treasury, signing, mainnet mint. Guardian finality: locked design, not yet active.</p></div>
-<div class="armory-card"><h3>Alert listener</h3><div class="role">READ-ONLY · LIVE GATEWAY</div><p>Polls the live testnet gateway (/status + /api/mempool) every 15s. WATCH at mempool ≥5 txs, DEFENSIVE (lions fuse, shield up, banner) at ≥20 txs / surge +15 / zero peers / indexer lag &gt;2, FUSED at ≥50 txs or a detected reorg (tip/ancestry hash change). Telemetry visual only on this page — it never signs checkpoints. Schema-validated, 512-byte cap, max 12 sprites, 6 alerts / 10s, text-only log. No RPC, no secrets.</p></div>
+<div class="armory-card"><h3>Alert listener</h3><div class="role">READ-ONLY · LIVE GATEWAY</div><p>Polls the live testnet gateway (/status + /api/mempool) every 15s. WATCH at mempool ≥5 txs, DEFENSIVE PREVIEW — NOT EARNED (shield up, banner) at ≥20 txs / surge +15 / zero peers / indexer lag &gt;2, CRITICAL at ≥50 txs or a detected reorg (tip/ancestry hash change). Each lion reads its own independent probe (FORGE creation/etch/inscribe/fee/listing/UTXO, SENTINEL mempool/fee, PULSE tip/peers/staleness, NEXUS indexer/gateway agreement/registry, SOVEREIGN presents the others); UNKNOWN never reads HEALTHY and mock/simulated data never earns health or fusion. Telemetry visual only on this page — it never signs checkpoints. Schema-validated, 512-byte cap, max 12 sprites, 6 alerts / 10s, text-only log. No RPC, no secrets.</p></div>
 <div class="armory-card"><h3>Telemetry exporter</h3><div class="role">READ-ONLY · ALLOWLIST JSON</div><p>Director state machine exports authorized public state only: guardian status, weapon loadout identifiers, sanitized traffic vectors. Zero secrets, device info, or memory data. No RPC, no signing keys — ever.</p></div>
 <div class="armory-card"><h3>Gateway watch</h3><div class="role">LIVE · READ-ONLY HTTPS</div><p>Exact gateway origin only (CSP connect-src). Height, peers, mempool and indexer state measured every poll; offline reads UNKNOWN and no alert is invented.</p></div>
 </div>
 <h2>Alert <span>Log</span></h2>
-<div class="mono" id="armory-log" aria-live="polite">Shield passive. No alerts yet. Live gateway DEFENSIVE/FUSED telemetry fires the beacon flare, shield raise, sword summon, and counter-sweep, and fuses the lions. No simulated alerts — real measured gateway data only; offline reads UNKNOWN.</div>
+<div class="mono" id="armory-log" aria-live="polite">Shield passive. No alerts yet. Live gateway DEFENSIVE/CRITICAL telemetry fires the beacon flare, shield raise, sword summon, and counter-sweep as a VISUAL PREVIEW — NOT EARNED fusion. No simulated alerts — real measured gateway data only; offline reads UNKNOWN.</div>
 </section>`;
 const armoryJs = `
 /* Armory controls: delegate to the shared read-only listener model
@@ -9058,6 +9160,44 @@ spliceGenerated('KAT EMBLEM BOOT', bootHtml, '<body>');
   }
 }
 
+/* Canonical Guardian engine (KAT-2026-024): src/guardian-engine.js is
+   the single implementation; the portal embeds it verbatim
+   (export-stripped, comment/indent-stripped like other generated JS)
+   with a version+sha256 stamp so "which engine is live" is answerable
+   and drift fails tests/guardians-phase-b.mjs + check-site. */
+{
+  const engineSrc = readFileSync(join(root, 'src', 'guardian-engine.js'), 'utf8');
+  const version = (engineSrc.match(/GUARDIAN_ENGINE_VERSION='([^']+)'/) || [])[1];
+  if (!version) throw new Error('guardian engine version stamp missing in src/guardian-engine.js');
+  const { createHash } = await import('node:crypto');
+  const hash = createHash('sha256').update(engineSrc).digest('hex');
+  const body = stripComments(engineSrc)
+    .replace(/^export\s+/gm, '')
+    .replace(/\n\s*/g, '');
+  const engineJs = `/* GUARDIAN ENGINE ${version} sha256:${hash} src/guardian-engine.js */` +
+    `window.__katGuardianEngine=(function(){${body}` +
+    `return{GUARDIAN_ENGINE_VERSION:GUARDIAN_ENGINE_VERSION,GUARDIANS:GUARDIANS,` +
+    `GuardianStateEngine:GuardianStateEngine,normalizeState:normalizeState,` +
+    `evaluateGuardianSignals:evaluateGuardianSignals,sentinelAnomaly:sentinelAnomaly,` +
+    `FusionEngine:FusionEngine,ownershipPolicies:ownershipPolicies,` +
+    `fusionBlockers:fusionBlockers,STALE_AFTER_MS:STALE_AFTER_MS};})();`;
+  const { Script } = await import('node:vm');
+  new Script(engineJs); // compile-check only: broken embed fails build
+  spliceGenerated('GUARDIAN ENGINE JS', `<script>${engineJs}</script>`, '</body>');
+  /* Engine must load before the lion viewer that consumes it. */
+  const eBegin = '<!-- BEGIN GENERATED GUARDIAN ENGINE JS';
+  const eEnd = '<!-- END GENERATED GUARDIAN ENGINE JS -->';
+  const eb = html.indexOf(eBegin), ee = html.indexOf(eEnd);
+  const vBegin = html.indexOf('<!-- BEGIN GENERATED NATIVE LION VIEWER JS');
+  if (eb < 0 || ee < 0 || (vBegin >= 0 && eb > vBegin)) {
+    const block = html.slice(eb, ee + eEnd.length);
+    html = html.slice(0, eb) + html.slice(ee + eEnd.length);
+    const vb = html.indexOf('<!-- BEGIN GENERATED NATIVE LION VIEWER JS');
+    if (vb < 0) throw new Error('guardian engine: viewer JS anchor missing');
+    html = html.slice(0, vb) + block + '\n' + html.slice(vb);
+  }
+}
+
 {
   const begin = '<!-- BEGIN GENERATED NATIVE LION VIEWER JS — via tools/build-website.mjs; do not hand-edit -->';
   const end = '<!-- END GENERATED NATIVE LION VIEWER JS -->';
@@ -9865,8 +10005,14 @@ html = html.split('{signal:AbortSignal.timeout(8000)}').join(
         gwOrigin = gu.origin;
     } catch { gwOrigin = null; }
   }
-  html = html.replace(/connect-src 'self'(?: https:\/\/[a-z0-9.-]+(?::\d+)?)?;/,
-    gwOrigin ? `connect-src 'self' ${gwOrigin};` : "connect-src 'self';");
+  /* Phase B (KAT-2026-012): NEXUS gateway agreement + Phase A witness
+     failover fetch gateway2/3 RAK witnesses; CSP must allowlist those
+     two exact origins or the browser blocks them and agreement can
+     never verify (new finding KAT-2026-046). Exact origins only. */
+  const witnessOrigins = gwOrigin === 'https://gateway.8ie8ieengine.xyz'
+    ? ' https://gateway2.8ie8ieengine.xyz https://gateway3.8ie8ieengine.xyz' : '';
+  html = html.replace(/connect-src 'self'(?: https:\/\/[a-z0-9.-]+(?::\d+)?)*;/,
+    gwOrigin ? `connect-src 'self' ${gwOrigin}${witnessOrigins};` : "connect-src 'self';");
   /* Inscription image tiles load from that same exact gateway
      origin only; null/invalid gateway restores 'self' data:. */
   html = html.replace(/img-src 'self' data:(?: blob:)?(?: https:\/\/[a-z0-9.-]+(?::\d+)?)?;/,
@@ -10787,7 +10933,7 @@ if (/<iframe[\s>]/.test(staticHtml) || staticHtml.includes('srcdoc=')) {
   throw new Error('static iframe/srcdoc still present after native viewer splice; refusing to write');
 }
 const bytes = Buffer.byteLength(html);
-if (bytes >= 1696000) {
+if (bytes >= 1760000) { /* raised 1696->1760 KB 2026-12-29 Phase B: canonical guardian engine embedded verbatim (src/guardian-engine.js) + independent guardian probes; portal was 1,688,143 B */
   throw new Error(`index.html ${bytes} B exceeds 1192 KB single-file target (wallet modal+connected pill/dropdown+faucet+nav+inventory+fierce lion icons ~45 KB base64+composite weapon scene+armory tab+armory modules/shield+relay client hardening+downloads section+embedded wallet drawer+desktop connect+explorer gateway wiring; raised 378->388 KB 2026-12-16 for explorer/mempool gateway lookup + live status, portal was at 377,992 B; raised 388->404 KB 2026-12-17 for six-chain RTBNXH Gallery (32 on-chain links) + home faucet/gallery strip, portal was at 387,503 B; raised 404->420 KB 2026-12-17 for FORGE testnet signing workflow (prepare/wallet approval/broadcast/confirmation polling), portal was at 402,909 B; raised 420->430 KB 2026-12-17 for FORGE fair size-based fee model (tier UI + vB breakdown, src/forge-fees.js embedded), portal was at 419,686 B; raised 430->435 KB 2026-12-17 for FORGE real commit/reveal portal flow (payload packet, commit poll, reveal sign/broadcast/poll, resume), portal was at 426,928 B before fee-model embed; raised 435->437 KB 2026-12-17 for locked FORGE service fee 0.05 KAT/KB + etch 25 flat, portal 435,743 B; raised 437->455 KB 2026-12-17 for FORGE rune etch/mint live (runestone encoder, etch/mint forms, coin selection, indexer lookup/read-back), portal 452,231 B; raised 455->480 KB 2026-12-17 for wallet portfolio profile + ephemeral web wallet + Send, src/web-wallet.js embedded; raised 480->482 KB 2026-12-18 for Home live gateway stats, portal 480,816 B; raised 482->489 KB 2026-12-18 for rich wallet portfolio drawer (etchedRunes + balances, assets counts, activity types, 15s auto-refresh, UNKNOWN offline), portal 485,107 B; raised 487->489 KB 2026-12-18 for live Runes/Inscriptions pages, portal 487,720 B; raised 489->493 KB 2026-12-18 for live Latest Inscriptions tiles from gateway /inscriptions + img-src gateway origin + faucet internal-retry wording, portal 491,797 B; raised 493->506 KB 2026-12-18 for KAT Markets UI (live /markets/listings, list/buy/cancel fail-closed wallet gap, src/markets-ui.js embedded), portal was 491,797 B; raised 506->516 KB 2026-12-18 for markets reconciliation (real signMarketPsbt list/buy/cancel construction: dummy+payment coin selection, runestone, broadcast, src/markets-ui.js), portal was 504,489 B; raised 516->524 KB 2026-12-18 for live inscription number/ID tiles + detail and latest-first Runes rows/tiles with etching txid/mints/supply, portal was 514,105 B; raised 524->560 KB 2026-12-18 for built-in web wallet create/import/unlock (BIP39 wordlist + encrypted vault + FORGE packet signing in src/web-wallet.js); raised 560->578 KB 2026-12-18 for Bitcoin-style explorer (search/detail/latest blocks+txs/mempool in explorer gateway JS), portal was 559,253 B; raised 592->604 KB 2026-12-22 for portal fixes: isometric black/cyan mempool cubes, inscription viewer by content type (/content /preview /r), rune etch With Logo text/file panels, reconnecting-on-429/502 + reduced polling; raised 604->614 KB 2026-12-22 for sandboxed HTML/media/text reveal previews + rune logo etch metadata in lists/detail/portfolio, portal was 599,240 B; raised 614->640 KB 2026-12-22 for FORGE With Logo inscription chain (tag-5/declaration, gateway read-back) + built-in web wallet rune send approve/sign, portal was 608,160 B; raised 640->648 KB 2026-12-22 for .kat domains portal UI (search/resolve/claim via FORGE/My Domains), portal was 631,413 B; raised 648->656 KB 2026-12-22 for Armory live threat watch (mempool/reorg telemetry -> DEFENSIVE/FUSED banner, portal was 643,268 B); raised 656->668 KB 2026-12-23 for wallet balance auto-refresh (15s connected poll + post-faucet/send watch) and rune token tiles with logo/coin art in portfolio; raised 668->680 KB 2026-12-23 for security lockdown (idle auto-lock web wallet + hide-balances eye + drawer lock controls); raised 680->692 KB 2026-12-23 for coin selection (src/coin-select.js embedded in drawer+FORGE: protected-UTXO exclusion, descendant-depth<=20, congestion-reacting send fees), portal was 669,977 B; raised 692->704 KB 2026-12-24 for marketplace asset-preview cards/filter chips/collection grouping + async rune logo declaration rendering, portal was 689,080 B; raised 704->720 KB 2026-12-24 Ivan fixes: live difficulty/hashrate/ETA cards + draggable mempool cubes/drill + inscriptions Show More; raised 720->732 KB 2026-12-24 Satflow-style Runes banner/stats/table/activity-feed (presentation only, indexer untouched); raised 732->734 KB 2026-12-24 KATORDINALS Indexer un-nest fix + indexer state/latest Preview-Content line (presentation only, indexer untouched), portal was 730,685 B; raised 734->752 KB 2026-12-24 .kat domain single-file websites (drop/paste/preview desktop-mobile/version/update/resolve sandboxed, domain site fee 8 KAT locked), portal 748,705 B; raised 752->758 KB 2026-12-25 paper wallet MORE + coin-type unification dual derivation/scan, portal 755,099 B; raised 758->782 KB 2026-12-25 .kat domain detail/share page (neat #domain/name.kat link, QR qrcode-generator core, copy/share, wallet Domains tab, site-parser preflight before 8 KAT charge), portal 757,064 B; raised 782->800 KB 2026-12-25 Data Trust info bubble + browser wallet HD/gold-card redesign (asset tabs/filter pills/protected-UTXO explain/action grid/bottom nav, handlers preserved), portal 781,016 B; raised 800->816 KB 2026-12-25 browser wallet interaction pass (Welcome/Get Started, 4-step HD onboarding password/recovery press-hold/verify tap-order/address type, network/account/address bottom sheets, modular Send stages/success, copy toast, reduced-motion), portal 792,513 B; raised 816->864 KB 2026-12-25 Send mechanics completion (recipient checksum/.kat resolve/Paste/Scan, available+MAX after fee, Slow/Avg/Fast/Custom tiles+sheet, review/sign/pending/uncertain states, Receive QR/share, History rows/detail), portal 813,593 B; raised 864->884 KB 2026-12-25 .kat Domains Indexer tab (Claim/My Domains/Indexer/All Claimed sub-tabs, search/filter/sort cards, sandboxed scaled previews, fullscreen viewer modal+Fullscreen API, local hide list), portal 853,441 B; raised 884->912 KB 2026-12-25 .kat publish wizard/detail tabs/exact-viewport srcdoc preview/QR open route/local draft (never-silent Publish), portal 870,362 B; raised 912->956 KB 2026-12-25 UniSat-style Forge order UI (protocol pills incl Names .kat, file two-column + Advanced/receiving/fee cards+slider, Inscribing Order modal Payment->Result->Start wired to existing Approve/Sign, Local Orders localStorage, bulk queue, honest NOT LIVE delegate/parent-child/reinscription), portal was 905,255 B; raised 956->972 KB 2026-12-25 domain publish clarity + funded-commit RETRY REVEAL recovery (guided Commit/Reveal prompts, timeline, local recovery record, funded-commit reconstruction scan, named broadcast errors), portal was 945,337 B; raised 972->1040 KB 2026-12-26 UniSat-style browser wallet rebuild (Home/Assets/Discover/Settings views, KATORDINALS grid + rune rows, in-wallet inscription/rune detail, UTXO manager, address book, structured send review/success) + real network selector (Bitcoin Testnet4 via mempool.space Esplora: tb1p derive/balance/UTXO/history/send, Fractal Testnet NOT CONFIGURED evidence, mainnets locked NOT LIVE), portal was 961,886 B; raised 1040->1088 KB 2026-12-26 for FORGE in-browser compression (src/forge-compress.js embedded: image/SVG/audio/video/3D/text compress-to-fit panel in the Forge order UI, oversized uploads compress instead of failing), portal was 1,028,814 B; raised 1088->1104 KB 2026-12-26 for the Mempool panel redesign (src/mempool-ui.js embedded: projected/confirmed cubes, 4-tier fee band, DigiShield difficulty card, vsize treemap Goggles, session incoming graph, replacements, recent-tx table), portal was 1,095,312 B; raised 1104->1168 KB 2026-12-26 for the Mempool expansion (seven sub-tabs: Dashboard/Fee Priority (RBF)/Mining/Network/Graphs/Blocks/About) + six-network switcher with mempool.space-style external API adapters in src/mempool-ui.js, portal was 1,141,941 B; raised 1168->1192 KB 2026-12-26 for KATLAS (src/katlas-ui.js embedded: world map + claim via FORGE + canvas voxel viewer + build editor + presence client, panel + CSS), portal was 1,177,274 B; raised 1192->1216 KB 2026-12-26 for P6 Explorer rebuild (BlockExplorer-style sub-views + production-cost evaluation, src/explorer-ui.js + src/kat-evaluation.js embedded), portal was 1,203,889 B; raised 1216->1232 KB 2026-12-26 for the UniSat-style Runes table (Name/Progress/6h Mints/Holders/Transactions/Action + search + All/Mintable/Finished + 1h/6h/24h filters + Show More) and the FORGE Mint rune picker (short logo+name+runeid dropdown, selected-rune progress note, Search-runes text wall removed), portal was 1,203,889 B; raised 1232->1264 KB 2026-12-26 for KATLAS made real (src/katlas-ui.js rewire: client-side claim/build indexer over /inscriptions + /content with localStorage parse cache, unlock math from block height, default map window X/Y 4930-5070, Bitmap-style browse cards + districts + activity), portal was 1,261,199 B; raised 1264->1280 KB 2026-12-26 for the KATLAS validated evidence model (portal local index + src/katlas.js mirror: confirmed-only claims, unlock-at-claim-height rejection, mempool PENDING state, coverage line, district unlocked counts), portal was 1,265,684 B; raised 1280->1312 KB 2026-12-26 for the KATLAS sunset city viewer (raw WebGL2 instanced voxel city in src/katlas-ui.js: chunk loading, WASD/twin-stick, tap raycast, adaptive pixel ratio, real FPS readout, WebGL fallback), portal was 1,290,108 B; raised 1312->1376 KB 2026-12-26 for the KATLAS voxel character generator (8 trait layers / 145,152,000 combinations, deterministic voxel model + WebGL2 preview + FORGE claim flow in src/katlas-ui.js, character registry in src/katlas.js, wallet Characters tab), portal was 1,304,424 B; raised 1376->1440 KB 2026-12-26 for the KATLAS mega-scope (beginner guided plot claim + character names + clothing expansion with headwear/footwear layers / 217,479,168,000 combinations incl. the REMIXED families + renderer v2 + Citizens sub-tab + map legibility patterns/legend/frontier, wallet character mirror extended), portal was 1,412,489 B; raised 1440->1504 KB 2026-12-26 for the KATLAS full-screen 3D build editor (instanced WYSIWYG renderer + procedural materials atlas + beginner tool bar/tree stamp/fill + local drafts + in-editor price card in src/katlas-ui.js, Water block in src/katlas.js) and the concurrent Citizens claim-flow progress card, portal was 1,433,184 B; raised 1504->1568 KB 2026-12-26 for the Citizens claim-flow completion (persistent FORGE progress card + claim recovery in src/katlas-ui.js) landing alongside the build editor, portal was 1,490,399 B; raised 1568->1600 KB 2026-12-26 for the KATLAS Guest Ghost (ghost join + guest kick + ghost model mirror + citizens/guests presence counts in src/katlas-ui.js) landing on the local build editor + trading + DeWayn-generators tree at 1,567,876 B; raised 1600->1632 KB 2026-12-26 for the KATLAS build generator (8 procedural style families x seeds/params in the build editor, src/katlas-generate.js mirrored into src/katlas-ui.js + generator panel); raised 1664->1696 KB 2026-12-26 for the KATLAS walk view (fullscreen ground-level visiting: third/first person, person-scale 2-block avatars, editor-renderer reuse, presence-driven walking in src/katlas-ui.js + walk panel/CSS in the builder); raised 1632->1664 KB 2026-12-26 for the engine-studio fix wave (bridge handshake state machine + verbose spec validator + game-wave removal from Citizens lists + card containment in src/katlas-ui.js) and the bridge-mediated studio exports (SVG export 8 KAT paid flow + paid-delivery recovery + svg-export receipt parsing in src/katlas-ui.js, export hooks in the three studio bridges), portal was at 1,595,698 B; refusing to write`);
 }
 writeFileSync(indexPath, html);
@@ -10803,11 +10949,21 @@ writeFileSync(litePath, html);
 const docsDir = join(root, 'docs');
 mkdirSync(docsDir, { recursive: true });
 writeFileSync(join(docsDir, 'index.html'), html);
-for (const sibling of ['inscription.html', 'prototype-v2.1.html', 'kat-emblem.webp', 'tv.html', 'paper-wallet.html', 'rare-sats.html', 'rare-sats-snapshot.json', 'rare-sats-history.json', 'nft-market.html', 'gateway-failover.js', 'p/index.html', 'd/index.html']) {
+for (const sibling of ['inscription.html', 'prototype-v2.1.html', 'kat-emblem.webp', 'tv.html', 'paper-wallet.html', 'rare-sats.html', 'rare-sats-snapshot.json', 'rare-sats-history.json', 'nft-market.html', 'gateway-failover.js', 'check-site.mjs', 'p/index.html', 'd/index.html']) {
   const from = join(root, 'website', sibling);
   if (existsSync(from)) {
     mkdirSync(dirname(join(docsDir, sibling)), { recursive: true });
     copyFileSync(from, join(docsDir, sibling));
   }
 }
+/* Drift guard (KAT-2026-024): generated duplicates must be
+   byte-identical or the build fails; guardian engine stamp required. */
+for (const sibling of ['index.html', 'gateway-failover.js', 'check-site.mjs']) {
+  const a = readFileSync(join(root, 'website', sibling));
+  const b = readFileSync(join(docsDir, sibling));
+  if (!a.equals(b)) throw new Error(`docs/${sibling} drifted from website/${sibling}`);
+}
+if (!html.includes('GUARDIAN ENGINE guardian-engine/') ||
+    (html.match(/BEGIN GENERATED GUARDIAN ENGINE JS/g) || []).length !== 1)
+  throw new Error('guardian engine stamp/block missing or duplicated in portal');
 console.log(`built ${indexPath}: ${bytes} B KAT emblem boot + red/black theme + native lion viewer x3 + inscription/rune detail pages, sandboxed-HTML preview iframe (allow-scripts only, exact-byte srcdoc + gateway origin); lite copy identical ${litePath}: ${bytes} B; docs/ (GitHub Pages) synced byte-identical, docs/CNAME untouched`);
