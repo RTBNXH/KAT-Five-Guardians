@@ -3,7 +3,7 @@
    the exact RAK witness format (canonical JSON, sorted keys, sig
    base64, pubkey hex) — no live gateway needed. */
 import assert from 'node:assert';
-import { generateKeyPairSync, sign } from 'node:crypto';
+import { generateKeyPairSync, sign, createHash } from 'node:crypto';
 import { createRequire } from 'node:module';
 
 const require = createRequire(import.meta.url);
@@ -278,6 +278,77 @@ await t('F11 broadcast guard: Request object cannot bypass', async () => {
   assert.equal(F.isBroadcastRequest(req), true);
   const r = await guarded(req);
   assert.equal(r.status, 403); assert.equal(sent, 0);
+  delete globalThis.__katGatewayFailover;
+});
+
+/* Phase A live finding: RAK /block/<h> is 404 on gateway2/3, so a
+   secondary exactly one block ahead proves ancestry from the
+   SIGNED witness headerHex instead (SHA256d(header) == bestHash,
+   header prev-hash == primary tip). Mismatch still blocks. */
+await t('F11/F22 signed-header ancestry: secondary primary+1, /block 404', async () => {
+  const header = Buffer.alloc(80);
+  Buffer.from(HASH, 'hex').reverse().copy(header, 4); // prev-hash, internal order
+  header.writeUInt32LE(1798565200, 68);
+  const secHash = createHash('sha256')
+    .update(createHash('sha256').update(header).digest()).digest().reverse().toString('hex');
+  const ahead = { secondary: { height: 4661, indexerHeight: 4661, bestHash: secHash },
+    wit: witness({ height: 4661, bestHash: secHash, headerHex: header.toString('hex') }) };
+  const s = await mockProbeAll(ahead); // block: null -> every /block lookup 404s
+  assert.equal(s.blockBuyBroadcast, false, s.label);
+  assert.equal(s.state, 'agree');
+  const badHeader = Buffer.from(header);
+  Buffer.from('cd'.repeat(32), 'hex').reverse().copy(badHeader, 4);
+  const badHash = createHash('sha256')
+    .update(createHash('sha256').update(badHeader).digest()).digest().reverse().toString('hex');
+  blocked(await mockProbeAll({ secondary: { height: 4661, indexerHeight: 4661, bestHash: badHash },
+    wit: witness({ height: 4661, bestHash: badHash, headerHex: badHeader.toString('hex') }) }),
+    /no VERIFIED/);
+  // Header whose SHA256d is not the signed bestHash proves nothing.
+  blocked(await mockProbeAll({ secondary: { height: 4661, indexerHeight: 4661, bestHash: secHash },
+    wit: witness({ height: 4661, bestHash: secHash, headerHex: '00'.repeat(80) }) }),
+    /no VERIFIED/);
+});
+
+await t('F22 broadcast guard re-probes a >30s-old agreement (poll race)', async () => {
+  const stale = F.crossCheck([probe('gateway1', true, 4660), probe('gateway2', false, 4660)]);
+  stale.checkedAtSec = Math.floor(Date.now() / 1000) - 60; // passes assert, too old to trust
+  assert.equal(F.assertCanBuyBroadcast(stale), true);
+  let broadcastSent = 0, probeCalls = 0;
+  const raw = (url) => {
+    if (String(url).includes('/api/tx/broadcast')) {
+      broadcastSent++; return Promise.resolve({ ok: true, status: 200 });
+    }
+    probeCalls++; // gateways now disagree/unreachable: witness 404s
+    return Promise.resolve({ ok: false, status: 404,
+      json: () => Promise.resolve({ ok: false }) });
+  };
+  const guarded = F.installBroadcastGuard(raw);
+  globalThis.__katGatewayFailover = stale;
+  const r = await guarded('https://gateway.8ie8ieengine.xyz/api/tx/broadcast', { method: 'POST' });
+  assert.equal(r.status, 403); assert.equal(broadcastSent, 0);
+  assert.ok(probeCalls > 0, 'guard must re-probe before broadcast');
+  delete globalThis.__katGatewayFailover;
+});
+
+await t('F22 XHR broadcast cannot bypass the gate', async () => {
+  let sent = 0;
+  class FakeXHR {
+    open(method, url) { this.method = method; this.url = url; }
+    send() { sent++; }
+  }
+  F.installXhrGuard(FakeXHR);
+  globalThis.__katGatewayFailover = undefined;
+  const x = new FakeXHR();
+  x.open('POST', 'https://gateway.8ie8ieengine.xyz/api/tx/broadcast');
+  assert.throws(() => x.send(), /blocked/); assert.equal(sent, 0);
+  const g = new FakeXHR();
+  g.open('GET', 'https://gateway.8ie8ieengine.xyz/status'); g.send();
+  assert.equal(sent, 1);
+  globalThis.__katGatewayFailover = F.crossCheck(
+    [probe('gateway1', true, 4660), probe('gateway2', false, 4660)]);
+  const okX = new FakeXHR();
+  okX.open('POST', 'https://gateway.8ie8ieengine.xyz/api/tx/broadcast'); okX.send();
+  assert.equal(sent, 2);
   delete globalThis.__katGatewayFailover;
 });
 

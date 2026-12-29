@@ -2360,7 +2360,10 @@ window.__katCharModel={buildCharacterModel:buildCharacterModel,characterTraitSum
    (numeric height, 64-hex hash, genesis correct, indexer lag known
    and <= 5, height gap vs the qualifying secondary <= 5), and the
    two tips agree: same height + same hash, or different heights
-   with ancestry proven by a /block/<height> hash lookup.
+   with ancestry proven by the signed witness header (secondary
+   exactly primary+1; RAK /block/<h> is 404 live) or a
+   /block/<height> hash lookup. A passing agreement older than
+   30s is re-probed immediately before broadcast (F22 race).
    UNVERIFIED / witness fetch failure / INVALID / expired / stale /
    malformed status or witness / unproven ancestry all block
    buy/broadcast (fail-closed). Testnet only — mainnet not live. */
@@ -2376,7 +2379,8 @@ window.__katCharModel={buildCharacterModel:buildCharacterModel,characterTraitSum
       witnessPubkey: '2892389f35abb4155dd6484aef5769717d84e735661a14166df53c9520164992' }
   ];
   var RULES = { timeoutMs: 3000, maxHeightGap: 5, maxIndexerLag: 5,
-    maxStateAgeSec: 180, witnessClockSkewSec: 300 };
+    maxStateAgeSec: 180, witnessClockSkewSec: 300,
+    broadcastReprobeAgeSec: 30 };
 
   function canonicalJson(value) {
     if (value === null || typeof value !== 'object') return JSON.stringify(value);
@@ -2527,6 +2531,7 @@ window.__katCharModel={buildCharacterModel:buildCharacterModel,characterTraitSum
             probe.witnessHeight = w.height;
             probe.witnessHash = (typeof w.bestHash === 'string' ? w.bestHash.toLowerCase() : w.bestHash);
             probe.witnessExpiresAt = w.expiresAt;
+            probe.witnessHeaderHex = (typeof w.headerHex === 'string' ? w.headerHex.toLowerCase() : null);
           }
           /* F11 core: the signed tip must be the status tip. A valid
              signature over some other height/hash proves nothing
@@ -2569,6 +2574,44 @@ window.__katCharModel={buildCharacterModel:buildCharacterModel,characterTraitSum
     }).catch(function () { return null; });
   }
 
+  /* Signed-header ancestry (Phase A live finding 2026-12-29): the
+     RAK lightweight gateways serve /status + /witness but /block/<h>
+     is 404 live on gateway2/3, so a secondary exactly one block
+     ahead could never prove ancestry by lookup and buy/broadcast
+     blocked until heights equalised. The witness headerHex is
+     inside the Ed25519-signed payload: when the secondary is
+     primary+1, ancestry is proven iff SHA256d(header) reversed ==
+     the signed bestHash AND the header prev-hash (bytes 4..36,
+     reversed for display) == the primary tip hash. Anything else
+     (bad shape, no WebCrypto digest, mismatch) proves nothing and
+     the /block lookups below still run. Secondary ahead by >1
+     still needs a lookup / equalisation — fail-closed. */
+  function bytesToHex(bytes) {
+    return Array.prototype.map.call(bytes, function (b) {
+      return ('0' + b.toString(16)).slice(-2);
+    }).join('');
+  }
+  function headerAncestry(primary, secondary) {
+    if (secondary.height !== primary.height + 1) return Promise.resolve(false);
+    var hex = secondary.witnessHeaderHex;
+    if (typeof hex !== 'string' || !/^[0-9a-f]{160}$/.test(hex))
+      return Promise.resolve(false);
+    var header = hexToBytes(hex);
+    var prev = bytesToHex(Array.prototype.slice.call(header, 4, 36).reverse());
+    if (prev !== String(primary.bestHash).toLowerCase())
+      return Promise.resolve(false);
+    var subtle = global.crypto && global.crypto.subtle;
+    if (!subtle || typeof subtle.digest !== 'function')
+      return Promise.resolve(false);
+    return subtle.digest('SHA-256', header)
+      .then(function (h1) { return subtle.digest('SHA-256', h1); })
+      .then(function (h2) {
+        var hash = bytesToHex(Array.prototype.slice.call(new Uint8Array(h2)).reverse());
+        return hash === String(secondary.bestHash).toLowerCase();
+      })
+      .catch(function () { return false; });
+  }
+
   function proveAncestry(primary, secondary, fetchImpl, timeoutMs) {
     if (primary.height === secondary.height) {
       secondary.ancestryVerified = primary.bestHash === secondary.bestHash;
@@ -2576,7 +2619,11 @@ window.__katCharModel={buildCharacterModel:buildCharacterModel,characterTraitSum
     }
     var lower = primary.height < secondary.height ? primary : secondary;
     var higher = lower === primary ? secondary : primary;
-    return blockHashAt(fetchImpl, higher.base, lower.height, timeoutMs).then(function (b) {
+    return headerAncestry(primary, secondary).then(function (byHeader) {
+      if (byHeader) { secondary.ancestryVerified = true; return secondary; }
+      return blockHashAt(fetchImpl, higher.base, lower.height, timeoutMs);
+    }).then(function (b) {
+      if (secondary.ancestryVerified === true) return secondary;
       if (b && b.height === lower.height && b.hash === lower.bestHash) {
         secondary.ancestryVerified = true; return secondary;
       }
@@ -2747,17 +2794,33 @@ window.__katCharModel={buildCharacterModel:buildCharacterModel,characterTraitSum
       href.indexOf('/api/tx/broadcast') !== -1;
   }
 
+  function broadcastRefusal(e) {
+    var body = JSON.stringify({ ok: false, error: e.message, reason: e.message });
+    if (typeof Response === 'function')
+      return Promise.resolve(new Response(body,
+        { status: 403, headers: { 'Content-Type': 'application/json' } }));
+    return Promise.reject(e);
+  }
+
   function installBroadcastGuard(fetchImpl) {
     if (!fetchImpl || fetchImpl.__katBroadcastGuard) return fetchImpl;
     var guarded = function (url, init) {
       if (isBroadcastRequest(url, init)) {
-        try { assertCanBuyBroadcast(global.__katGatewayFailover); }
-        catch (e) {
-          var body = JSON.stringify({ ok: false, error: e.message, reason: e.message });
-          if (typeof Response === 'function')
-            return Promise.resolve(new Response(body,
-              { status: 403, headers: { 'Content-Type': 'application/json' } }));
-          return Promise.reject(e);
+        var state = global.__katGatewayFailover;
+        try { assertCanBuyBroadcast(state); }
+        catch (e) { return broadcastRefusal(e); }
+        /* F22 race: a passing poll is not a blank cheque until the
+           witness expires. If the agreement is older than
+           broadcastReprobeAgeSec, re-probe every gateway NOW and
+           re-assert before anything is sent; a disagreement that
+           appeared since the poll blocks this broadcast. */
+        var ageSec = Math.floor(Date.now() / 1000) - state.checkedAtSec;
+        if (ageSec > RULES.broadcastReprobeAgeSec) {
+          return probeAll(fetchImpl).then(function (fresh) {
+            global.__katGatewayFailover = fresh;
+            assertCanBuyBroadcast(fresh);
+            return fetchImpl(url, init);
+          }).catch(function (e) { return broadcastRefusal(e); });
         }
       }
       return fetchImpl(url, init);
@@ -2765,6 +2828,28 @@ window.__katCharModel={buildCharacterModel:buildCharacterModel,characterTraitSum
     guarded.__katBroadcastGuard = true;
     guarded.__katOriginalFetch = fetchImpl;
     return guarded;
+  }
+
+  /* F22: no portal broadcast uses XHR today, but a future (or
+     injected) XHR POST to /api/tx/broadcast must not bypass the
+     gate. Synchronous transport, so it asserts on the cached
+     state (witness expiry / staleness still enforced) and throws
+     before send() puts anything on the wire. */
+  function installXhrGuard(XHR) {
+    if (!XHR || !XHR.prototype || XHR.prototype.__katBroadcastGuard) return XHR;
+    var origOpen = XHR.prototype.open;
+    var origSend = XHR.prototype.send;
+    XHR.prototype.open = function (method, url) {
+      this.__katMethod = method; this.__katUrl = url;
+      return origOpen.apply(this, arguments);
+    };
+    XHR.prototype.send = function () {
+      if (isBroadcastRequest(this.__katUrl, { method: this.__katMethod }))
+        assertCanBuyBroadcast(global.__katGatewayFailover);
+      return origSend.apply(this, arguments);
+    };
+    XHR.prototype.__katBroadcastGuard = true;
+    return XHR;
   }
 
   /* Read failover for idempotent GETs. Non-primary source is always
@@ -2827,6 +2912,8 @@ window.__katCharModel={buildCharacterModel:buildCharacterModel,characterTraitSum
     statusInvalidReason: statusInvalidReason, qualifyingSecondary: qualifyingSecondary,
     crossCheck: crossCheck, assertCanBuyBroadcast: assertCanBuyBroadcast,
     isBroadcastRequest: isBroadcastRequest, installBroadcastGuard: installBroadcastGuard,
+    installXhrGuard: installXhrGuard, proveAncestry: proveAncestry,
+    headerAncestry: headerAncestry,
     readWithFailover: readWithFailover, renderBadge: renderBadge, start: start };
 
   global.KatGatewayFailover = api;
@@ -2838,6 +2925,8 @@ window.__katCharModel={buildCharacterModel:buildCharacterModel,characterTraitSum
        __katGatewayFailover is unset until the first probe lands,
        so the guard blocks (fail-closed) in the meantime. */
     global.fetch = installBroadcastGuard(global.fetch);
+    if (typeof global.XMLHttpRequest === 'function')
+      installXhrGuard(global.XMLHttpRequest);
     if (document.readyState === 'loading')
       document.addEventListener('DOMContentLoaded', function () { start(); });
     else start();

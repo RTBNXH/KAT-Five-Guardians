@@ -38,9 +38,15 @@ still unblocked buy/broadcast. Now unblock requires ALL of:
   Malformed/null fields on ANY status invalidate that probe.
 - Height gap primary vs qualifying secondary <= 5 (stale primary
   blocks), same-height hash equal, and different-height tips only
-  with ancestry proven by a /block/<lowerHeight> hash lookup on
-  the higher gateway (fallback: primary /block/<witnessHash>).
-  Lookup failure/mismatch = blocked (fail-closed, documented).
+  with ancestry proven by the signed witness headerHex when the
+  secondary is exactly primary+1 (SHA256d(header) == signed
+  bestHash and header prev-hash == primary tip; RAK /block/<h>
+  verified 404 live on gateway2/3 2026-12-29, so the lookup path
+  alone blocked every secondary-ahead window), else by a
+  /block/<lowerHeight> hash lookup on the higher gateway
+  (fallback: primary /block/<witnessHash>). Lookup/header
+  failure or mismatch = blocked (fail-closed, documented).
+  Secondary ahead by >1 still needs lookup/equalisation.
 - UNVERIFIED, witness fetch failure, INVALID, expired, stale
   probe state (>180s or past witness expiry at assert time), and
   disagreement all block `assertCanBuyBroadcast` AND the fetch
@@ -49,6 +55,10 @@ still unblocked buy/broadcast. Now unblock requires ALL of:
   agreement, but a valid-status disagreement does.
 - Broadcast guard installs immediately at script load (not
   DOMContentLoaded) and recognises fetch(Request) objects.
+  F22: a passing agreement older than 30s is re-probed
+  immediately before broadcast (poll-race disagreement blocks),
+  and an XHR POST to /api/tx/broadcast asserts on the cached
+  state and throws before send (no XHR broadcast sites today).
 
 ## Broadcast-path audit (2026-12-29)
 Every POST /api/tx/broadcast site in portal sources, all via the
@@ -65,8 +75,8 @@ guarded global fetch:
 No other broadcast sites in src/, website/ (incl. tv/paper-wallet/
 prototype/engines/d/p), or portal/. tv.html POSTs are pair/presence
 only. Remaining bypass surface: code that captured the original
-fetch before gateway-failover.js loads, non-fetch transports
-(XHR/WebSocket — none used for broadcast today), and any future
+fetch before gateway-failover.js loads, WebSocket transport
+(none used for broadcast today; XHR is now gated), and any future
 page that posts broadcast without loading the gate.
 - `readWithFailover(path, fetch)` for idempotent GETs
   (status/inscriptions/domains/katlas/search where endpoints exist),
@@ -95,26 +105,30 @@ page that posts broadcast without loading the gate.
   suite before merge and confirm no drift.
 
 ## Tests
-`node tests/gateway-failover.mjs` — 26 offline checks: the original
+`node tests/gateway-failover.mjs` — 29 offline checks: the original
 14 plus F11 regressions (witness != status height/hash, witness
 fetch failure + guard 403, UNVERIFIED, expired/missing-expiry,
 tampered via probeAll, malformed/null height/hash/genesis/lag,
 stale primary, ancestry proven/mismatch/404, state expiry/staleness
-re-block, Request-object guard, agree pass).
+re-block, Request-object guard, agree pass) plus Phase A checks
+(signed-header ancestry with /block 404 + mismatch, >30s
+broadcast re-probe race, XHR guard).
 
 ## Limitations
 - Primary has no witness: cross-check is secondary-signed tip vs
   primary status (genesis-checked), not primary-signed.
-- Different-height agreement needs the /block ancestry lookup;
-  if the RAK lightweight gateway does not serve /block/<height>
-  and the secondary is ahead, buy/broadcast blocks until heights
-  equalise — fail-closed by design. Verify RAK /block live before
-  merge.
+- RAK /block/<height> verified 404 live on gateway2/3
+  (2026-12-29, h4711; gateway1 /block 200). Secondary-ahead-by-1
+  ancestry now proves from the signed witness header; ahead by
+  >1 (or primary-ahead with a failed gateway1 lookup) blocks
+  until heights equalise — fail-closed by design. Serving
+  /block on the RAK gateways remains a Phase C item.
 - Browsers without WebCrypto Ed25519 can no longer buy/broadcast
   (UNVERIFIED blocks). That is the F11 fix, not a bug; Ivan/AIM
   call before merge.
 - Secondary /status genesisHash is enforced when present; when
   absent, genesis is proven via the signed witness bound to the
   status tip. Primary /status genesisHash is always required.
-- Run `tests/run.mjs` / check-site / gateway-trust before merge
-  (they read the generated portal index).
+- Full suite / check-site / gateway-trust / check-nft-market
+  rerun sandboxed before merge (they read the generated portal
+  index); counts recorded in the merge commit / PR update.
