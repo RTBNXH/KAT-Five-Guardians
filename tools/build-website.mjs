@@ -820,8 +820,20 @@ requestAnimationFrame(frame);
  * the single source; it is embedded once as a data URI so the
  * single-file mobile preview needs no sibling image. */
 const emblemPath = join(root, 'website', 'kat-emblem.webp');
-const emblemData = 'data:image/webp;base64,' +
-  readFileSync(emblemPath).toString('base64');
+/* KAT-2026-047 clean-clone: kat-emblem.webp is a local binary asset
+ * not tracked in git, so a clean clone crashed here (ENOENT) before
+ * building anything. Asset-optional: when absent, embed a 1x1
+ * transparent placeholder and warn loudly; the portal still builds
+ * and boots (text/K fallback), and a build with the real asset is
+ * byte-identical to before. Never silently ship the placeholder as
+ * the emblem: the warning names the missing file. */
+const EMBLEM_PLACEHOLDER =
+  'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
+const emblemData = existsSync(emblemPath)
+  ? 'data:image/webp;base64,' + readFileSync(emblemPath).toString('base64')
+  : (console.warn('WARNING KAT-2026-047: website/kat-emblem.webp '
+      + 'missing (clean clone) — building with placeholder emblem; '
+      + 'restore the asset for a release build'), EMBLEM_PLACEHOLDER);
 const bootHtml = `<div id="kat-boot" role="dialog" aria-modal="true" aria-labelledby="kat-boot-title" aria-describedby="kat-boot-status">
 <div class="kat-boot-scan" aria-hidden="true"></div>
 <div class="kat-boot-core">
