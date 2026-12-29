@@ -9891,7 +9891,7 @@ if (!html.includes("script-src 'self' 'unsafe-inline';")) {
     '(KAT-2026-069: without self, gateway-failover.js is blocked)');
 }
 spliceGenerated('GATEWAY FAILOVER JS',
-  '<script src="gateway-failover.js?v=2026-12-29-069"></script>', '</body>');
+  '<script src="gateway-failover.js?v=2026-12-29-phase2-sybil"></script>', '</body>');
 /* Declutter tab registration (Ivan 2026-12-24): Command + Armory
    top tabs removed (sub-tabs inside Kingdom); Kingdom/Gallery/
    Domains ensured exactly once. Idempotent. */

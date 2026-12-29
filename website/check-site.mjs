@@ -75,7 +75,7 @@ const checks=[
  ['no stale REGTEST PROOF banner (dated proof records stay labelled)',!idx.includes('REGTEST PROOF')&&idx.includes('TESTNET · MAINNET NOT LIVE')],
  ['all inline scripts parse (no dead wallet script)',[...idx.matchAll(/<script>([\s\S]*?)<\/script>/g)].every(m=>{try{new vm.Script(m[1]);return true;}catch(e){return false;}})],
  ['CSP meta script-src self+unsafe-inline (KAT-2026-069: self required or gateway-failover.js blocked)',idx.includes("script-src 'self' 'unsafe-inline';")&&!idx.includes("script-src 'unsafe-inline';")],
- ['KAT-2026-069 failover cache-bust + no stale single-gateway strings/mode',idx.includes('<script src="gateway-failover.js?v=2026-12-29-069"></script>')&&!/single[- ]gateway/i.test(idx)&&!idx.includes('single-source')&&idx.includes('CROSS-CHECKED/PARTIAL/DEGRADED')],
+ ['KAT-2026-069 failover cache-bust + no stale single-gateway strings/mode',idx.includes('<script src="gateway-failover.js?v=2026-12-29-phase2-sybil"></script>')&&!/single[- ]gateway/i.test(idx)&&!idx.includes('single-source')&&idx.includes('CROSS-CHECKED/PARTIAL/DEGRADED')],
  ['gateway null default or exact https origin in CSP',gwConfigOk],
  ['princess reserved',idx.includes('RESERVED')],
  ['no mainnet claim',idx.includes('Mainnet not live')],

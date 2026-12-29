@@ -15,7 +15,11 @@ const F = require('../website/gateway-failover.js');
 let n = 0;
 const t = (name, fn) => { fn(); n++; console.log('ok', name); };
 const HASH = 'ab'.repeat(32);
+const DIVERSITY_OK = { v: 1, total: 3, inbound: 1, outbound: 2,
+  distinctGroups: 3, largestGroup: 1, asnKnown: false, distinctAsns: null,
+  seedSources: 1, verdict: 'ok' };
 const probe = (id, primary, height, hash = HASH, over = {}) => ({
+  peerDiversity: { ...DIVERSITY_OK },
   id, primary, ok: true, chain: 'test', height, bestHash: hash,
   indexerLag: 0, genesisHash: F.GENESIS,
   ...(primary ? {} : {

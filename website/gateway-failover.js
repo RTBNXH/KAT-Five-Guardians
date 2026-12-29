@@ -160,6 +160,76 @@
     });
   }
 
+  /* Phase 2 Sybil/eclipse (KAT-2026-002/028): peer COUNT alone passed
+     simulated eclipses. Gateways report peerDiversity from katd
+     getpeerinfo; the verdict is recomputed here from the numbers (a
+     supplied verdict string is never trusted). Missing/malformed =
+     UNKNOWN and blocks value actions exactly like eclipse-risk.
+     seedSources is honest: 1 public P2P seed today (AWS anchor;
+     gateway2/3 are HTTP witnesses, NOT P2P seeds). */
+  var BOOTSTRAP_SEEDS = [
+    { kind: 'p2p', host: 'testnet-seed.8ie8ieengine.xyz', port: 19333,
+      role: 'public seed (AWS anchor)', public: true },
+    { kind: 'p2p', host: '3.143.3.104', port: 19333,
+      role: 'same anchor, IP fallback — not a second seed', public: true },
+    { kind: 'http-witness', host: 'gateway.8ie8ieengine.xyz',
+      role: 'gateway1 HTTP primary (unsigned)', public: true },
+    { kind: 'http-witness', host: 'gateway2.8ie8ieengine.xyz',
+      role: 'gateway2 HTTP witness (RAK Node1) — NOT a P2P seed', public: true },
+    { kind: 'http-witness', host: 'gateway3.8ie8ieengine.xyz',
+      role: 'gateway3 HTTP witness (RAK Node2) — NOT a P2P seed', public: true },
+    { kind: 'p2p-lan', host: '192.168.1.160', port: 19333,
+      role: 'RAK Node1 P2P (LAN only)', public: false },
+    { kind: 'p2p-lan', host: '192.168.1.223', port: 19333,
+      role: 'RAK Node2 P2P (LAN only)', public: false }
+  ];
+  /* DNS seed stub — NOT live. seed.8ie8ieengine.xyz does not exist;
+     keep dnsseed=0 until Ivan creates it over >=2 public P2P seeds in
+     distinct failure domains with a fresh crawler. */
+  var DNS_SEED_PLAN = { host: 'seed.8ie8ieengine.xyz', live: false };
+
+  function evaluatePeerDiversity(d) {
+    var unknown = function (r) { return { verdict: 'unknown', reasons: [r] }; };
+    if (!isPlainObject(d))
+      return unknown('peer diversity missing (gateway pre-v2.2?)');
+    var fields = ['total', 'inbound', 'outbound', 'distinctGroups',
+      'largestGroup', 'seedSources'];
+    for (var i = 0; i < fields.length; i++) {
+      var v = d[fields[i]];
+      if (!Number.isSafeInteger(v) || v < 0)
+        return unknown('peer diversity field ' + fields[i] + ' missing/malformed');
+    }
+    if (d.inbound + d.outbound !== d.total || d.distinctGroups > d.total ||
+        d.largestGroup > d.total ||
+        (d.total > 0 && (d.distinctGroups === 0 || d.largestGroup === 0)))
+      return unknown('peer diversity fields inconsistent');
+    var asnKnown = d.asnKnown === true;
+    if (asnKnown && (!Number.isSafeInteger(d.distinctAsns) ||
+        d.distinctAsns < 0 || d.distinctAsns > d.total))
+      return unknown('peer diversity ASN fields inconsistent');
+    var reasons = [];
+    if (d.total < 2)
+      reasons.push('only ' + d.total + ' peer(s) — eclipse/partition risk');
+    if (d.distinctGroups < 2)
+      reasons.push('all peers in one netgroup (/16) — Sybil eclipse risk');
+    if (d.outbound < 1 && !(d.inbound >= 3 && d.distinctGroups >= 3))
+      reasons.push('no outbound peer and not a diverse seed (inbound ' +
+        d.inbound + ', netgroups ' + d.distinctGroups + ')');
+    if (d.total >= 4 && d.largestGroup * 4 > d.total * 3)
+      reasons.push('one netgroup holds ' + d.largestGroup + '/' + d.total +
+        ' peers (>75%)');
+    if (asnKnown && d.distinctAsns < 2)
+      reasons.push('all peers in one ASN — Sybil eclipse risk');
+    if (reasons.length) return { verdict: 'eclipse-risk', reasons: reasons };
+    var warnings = [];
+    if (!asnKnown)
+      warnings.push('ASN diversity unverified (no asmap) — netgroup check only');
+    if (d.seedSources < 2)
+      warnings.push('single public P2P seed source — bootstrap single ' +
+        'point of failure (KAT-2026-056)');
+    return { verdict: 'ok', reasons: warnings };
+  }
+
   function normalizeStatus(gateway, s) {
     if (!isPlainObject(s)) s = {};
     var height = (s.height != null ? s.height : s.blocks);
@@ -171,6 +241,7 @@
       bestHash: (typeof bestHash === 'string' ? bestHash.toLowerCase() : bestHash),
       genesisHash: (s.genesisHash != null ? s.genesisHash : null),
       peers: (s.peers != null ? s.peers : s.connectionCount),
+      peerDiversity: (isPlainObject(s.peerDiversity) ? s.peerDiversity : null),
       indexerHeight: indexerHeight,
       indexerLag: (s.indexerLag != null ? s.indexerLag
         : (indexerHeight != null && height != null ? height - indexerHeight : null)),
@@ -476,6 +547,32 @@
       return finish();
     }
 
+    /* Eclipse gate (fail-closed): primary node diversity must be ok
+       AND at least one qualifying secondary's node diversity ok.
+       UNKNOWN (pre-v2.2 gateway) blocks exactly like eclipse-risk. */
+    var primaryDiv = evaluatePeerDiversity(primary.peerDiversity);
+    var qualifyingDiv = qualifying.map(function (p) {
+      return { id: p.id, div: evaluatePeerDiversity(p.peerDiversity) };
+    });
+    state.peerDiversity = { primary: primaryDiv, secondaries: qualifyingDiv };
+    var divOk = qualifyingDiv.filter(function (q) {
+      return q.div.verdict === 'ok'; });
+    if (primaryDiv.verdict !== 'ok' || !divOk.length) {
+      state.state = 'degraded';
+      var divWhy = [];
+      if (primaryDiv.verdict !== 'ok')
+        divWhy.push(primary.id + ' peer diversity ' +
+          primaryDiv.verdict.toUpperCase() + ': ' +
+          primaryDiv.reasons.join('; '));
+      if (!divOk.length)
+        divWhy.push(qualifyingDiv.map(function (q) {
+          return q.id + ' peer diversity ' + q.div.verdict.toUpperCase() +
+            ': ' + q.div.reasons.join('; '); }).join('; '));
+      state.blockReason = 'eclipse check failed — ' + divWhy.join('; ');
+      state.reason = state.blockReason + ' — buy/broadcast blocked';
+      return finish();
+    }
+
     state.crossChecked = true;
     state.blockBuyBroadcast = false;
     state.blockReason = null;
@@ -683,6 +780,8 @@
     isBroadcastRequest: isBroadcastRequest, installBroadcastGuard: installBroadcastGuard,
     installXhrGuard: installXhrGuard, proveAncestry: proveAncestry,
     headerAncestry: headerAncestry,
+    BOOTSTRAP_SEEDS: BOOTSTRAP_SEEDS, DNS_SEED_PLAN: DNS_SEED_PLAN,
+    evaluatePeerDiversity: evaluatePeerDiversity,
     secondaryWhy: secondaryWhy, badgeLabel: badgeLabel,
     readWithFailover: readWithFailover, renderBadge: renderBadge, start: start };
 
