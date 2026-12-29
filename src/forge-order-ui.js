@@ -1477,8 +1477,9 @@ export var forgeOrderMath = {
     var katBox = el('div', 'fg-card');
     katBox.appendChild(el('h3', null, 'Names — claim a domain'));
     katBox.appendChild(el('p', 'fg-help',
-      'Real claims live in the Domains tab (first confirmed claim wins per namespace, inscription fee only for a name; domain site 8 KAT + inscription). Pick a namespace, check availability live here, then claim there.'));
-    var NS_LIST = [['kat', '.kat'], ['company', '.company'],
+      'Real claims live in the Domains tab (KAT testnet registry only — not ICANN, not DNS; first confirmed claim wins per namespace, inscription fee only for a name; domain site 8 KAT + inscription). Pick a namespace, check availability live here, then claim there.'));
+    var NS_LIST = [['kat', '.kat'], ['kom', '.kom'], ['rom', '.rom'],
+      ['8ie', '.8ie'], ['company', '.company'],
       ['nexthustle', '.NextHustle'], ['katordinals', '.katordinals'],
       ['enterprise', '.enterprise']];
     var fgxNs = 'kat';
@@ -1536,12 +1537,13 @@ export var forgeOrderMath = {
       }
       return v + '.' + fgxNs;
     }
-    var NAME_RE = /^[a-z0-9]([a-z0-9-]*[a-z0-9])?\.(kat|company|nexthustle|katordinals|enterprise)$/;
+    var NAME_RE = /^[a-z0-9]([a-z0-9-]*[a-z0-9])?\.(kat|kom|rom|8ie|company|nexthustle|katordinals|enterprise)$/;
     on(katCheck, 'click', function () {
       var name = katName();
       if (name.indexOf('BADNS:') === 0) {
         katNote.textContent = '"' + name.slice(6) + '" is not a KAT '
-          + 'namespace. Use .kat, .company, .NextHustle, '
+          + 'testnet-registry namespace (not ICANN/DNS). Use .kat, '
+          + '.kom, .rom, .8ie, .company, .NextHustle, '
           + '.katordinals or .enterprise.';
         return;
       }
@@ -1584,8 +1586,8 @@ export var forgeOrderMath = {
       var name = katName();
       if (name.indexOf('BADNS:') === 0 || !NAME_RE.test(name)) {
         katNote.textContent = 'Enter a valid name first (namespace '
-          + '.kat, .company, .NextHustle, .katordinals or '
-          + '.enterprise), then tap Claim in Domains.';
+          + '.kat, .kom, .rom, .8ie, .company, .NextHustle, '
+          + '.katordinals or .enterprise), then tap Claim in Domains.';
         return;
       }
       var tab = document.getElementById('tab-domains');

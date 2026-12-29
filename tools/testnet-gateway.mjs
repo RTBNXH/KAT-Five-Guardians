@@ -95,11 +95,15 @@
  *                     the configured KAT_FAUCET_ADDRESS; a bare
  *                     10 KAT receive is possibleFaucetClaim only)
  *  /address/<address>/inscriptions  owned inscriptions
- *  /domains?limit=N   canonical .kat domains, latest claim
+ *  /domains?limit=N   canonical KAT testnet-registry domains
+ *                     (.kat/.kom/.rom/.8ie + portal namespaces;
+ *                     NOT ICANN, NOT DNS), latest claim
  *                     first (cap 100) — inscription registry
  *                     (src/kat-domains.js): first valid claim
  *                     wins, duplicates non-canonical
- *  /domain/<name.kat> resolve {available, owner, inscriptionId,
+ *  /names             alias of /domains (KAT-2026-063)
+ *  /domain/<name>     resolve {available, owner, inscriptionId,
+ *  /resolve/<name>    alias of /domain/<name> (KAT-2026-063)
  *                     number, height, records, duplicates, ...};
  *                     reserved = available:false, invalid = 400;
  *                     burned/lost/unbound canonical = owner null,
@@ -3031,7 +3035,7 @@ export function createGateway(cfg, deps = {}) {
       }
       // Data endpoints refuse unless the indexer is synced: stale
       // or partial answers dressed as truth are worse than a 502.
-      const dataRoute = ['block', 'blocks', 'txs', 'search', 'address', 'inscription', 'inscriptions', 'runes', 'rune', 'content', 'preview', 'r', 'domains', 'domain', 's'].includes(parts[0]);
+      const dataRoute = ['block', 'blocks', 'txs', 'search', 'address', 'inscription', 'inscriptions', 'runes', 'rune', 'content', 'preview', 'r', 'domains', 'names', 'domain', 'resolve', 's'].includes(parts[0]);
       if (dataRoute && indexer.state !== 'synced') {
         return fail(req, res, 502, 'INDEXER_NOT_SYNCED');
       }
@@ -3389,7 +3393,8 @@ export function createGateway(cfg, deps = {}) {
                 inscriptionsTruncated: false }),
         });
       }
-      if (parts[0] === 'domains' && parts.length === 1) {
+      if ((parts[0] === 'domains' || parts[0] === 'names')
+          && parts.length === 1) {
         let cap = 100;
         let namespace;
         try {
@@ -3407,7 +3412,8 @@ export function createGateway(cfg, deps = {}) {
           ...indexer.listKatDomains(cap, namespace),
         });
       }
-      if (parts[0] === 'domain' && parts.length === 2) {
+      if ((parts[0] === 'domain' || parts[0] === 'resolve')
+          && parts.length === 2) {
         const domain = indexer.resolveKatDomain(parts[1]);
         if (!domain) {
           return send(req, res, 400, { ok: false,

@@ -27,7 +27,7 @@ a.btn{display:inline-block;margin-top:14px;min-height:48px;line-height:48px;padd
 <h1 id="d-name">KAT Domain</h1>
 <p id="d-status" aria-live="polite">Reading the domain name from this link…</p>
 <p><a class="btn" id="d-open" href="/">Open the 8IE8IE Engine portal</a></p>
-<p class="small">KAT testnet — testnet names and coins have no monetary value.</p>
+<p class="small">KAT testnet registry only — not ICANN, not DNS. Testnet names and coins have no monetary value.</p>
 </main>
 <script>
 (function () {
@@ -50,7 +50,7 @@ a.btn{display:inline-block;margin-top:14px;min-height:48px;line-height:48px;padd
   var name = "";
   try { name = decodeURIComponent(raw); } catch (e) { name = ""; }
   name = (name || "").trim().toLowerCase();
-  var ok = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.(kat|company|nexthustle|katordinals|enterprise)$/
+  var ok = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.(kat|kom|rom|8ie|company|nexthustle|katordinals|enterprise)$/
     .test(name) && name.indexOf("--") < 0;
   if (ok) {
     var url = VIA_SHARE_ENDPOINT

@@ -391,7 +391,7 @@
       if (!d || !d.ok) {
         body.appendChild(el('div', null,
           'No result — gateway said ' + (d && d.error ? d.error
-            : 'UNREACHABLE') + '. Search covers block height, block hash, txid, tkat1 address, inscription id and .kat names on the testnet gateway.'));
+            : 'UNREACHABLE') + '. Search covers block height, block hash, txid, tkat1 address, inscription id and KAT testnet-registry names (.kat/.kom/.rom/.8ie + portal namespaces; not ICANN/DNS) on the testnet gateway.'));
         return;
       }
       if (d.kind === 'block' && d.block) {
@@ -418,7 +418,7 @@
         detailLine(body, 'ID', d.inscription.id);
         detailLine(body, 'Owner', d.inscription.owner);
       } else if (d.kind === 'domain' && d.domain) {
-        detailLine(body, 'Kind', '.kat domain');
+        detailLine(body, 'Kind', 'KAT testnet-registry domain (not ICANN/DNS)');
         detailLine(body, 'Name', d.domain.name);
         detailLine(body, 'Owner', d.domain.owner);
         detailLine(body, 'Status', d.domain.status);
