@@ -32,10 +32,20 @@ assert.ok(!script.includes('REVEAL_NOT_IMPLEMENTED')
   && script.includes('payloadBase64') && !script.includes('signedTxs')
   && !script.includes('signedTxHex'), 'legacy reserve-only contract retired');
 assert.ok(!/seed|privateKey|mnemonic/i.test(script), 'no keys in portal');
-const csp = idx.match(/connect-src 'self' (https:\/\/[^;]+);/);
-assert.ok(csp, 'CSP connect-src exact gateway origin');
-assert.ok(idx.includes('var KAT_GATEWAY="' + csp[1] + '";'),
-  'CSP origin matches KAT_GATEWAY exactly');
+/* KAT-2026-054: CSP now lists gateway1/2/3 (multi-gateway
+ * failover); the old single-origin regex captured all three and
+ * compared against the primary KAT_GATEWAY. Assert the exact
+ * origin set and that KAT_GATEWAY is the primary (first) origin. */
+const csp = idx.match(/connect-src 'self' ([^;]+);/);
+assert.ok(csp, 'CSP connect-src present');
+assert.deepEqual(csp[1].trim().split(/\s+/), [
+  'https://gateway.8ie8ieengine.xyz',
+  'https://gateway2.8ie8ieengine.xyz',
+  'https://gateway3.8ie8ieengine.xyz',
+], 'CSP connect-src exact gateway origins');
+assert.ok(idx.includes(
+  'var KAT_GATEWAY="https://gateway.8ie8ieengine.xyz";'),
+  'KAT_GATEWAY is the primary gateway origin');
 
 const GENESIS = '00000000099973128de7aa365e79c0ef1493fd8f1e7ece02b0d7e3ed18f4d878';
 // Checksum-valid tkat1p (wallet test vector shape); real-signer test
@@ -61,8 +71,14 @@ function harness({ origin = 'https://8ie8ieengine.xyz', account = ACCT,
     location: { origin },
     KAT_GATEWAY: 'https://gateway.example.test',
     document: {
+      /* readyState 'loading' defers gateway-failover auto-start
+       * (no live probe in unit tests); the broadcast guard still
+       * installs immediately and asserts the seeded state. */
+      readyState: 'loading',
+      addEventListener() {},
       getElementById: (id) => (id === 'fg-out' ? out : null),
-      createElement: () => ({ addEventListener() {} }),
+      createElement: () => ({ addEventListener() {},
+        setAttribute() {}, style: {} }),
     },
     fetch: async (url, opts = {}) => {
       calls.push([opts.method || 'GET', url, opts.body || null]);
@@ -119,6 +135,30 @@ function harness({ origin = 'https://8ie8ieengine.xyz', account = ACCT,
         ? walletResult(method, params) : walletResult;
     } };
   vm.createContext(sandbox);
+  /* KAT-2026-054: forge broadcast now requires the gateway
+   * cross-check layer (F11 fail-closed). Load the REAL
+   * gateway-failover.js and seed an agreeing cross-check state
+   * (primary + VERIFIED-witness secondary at the same tip), so
+   * assertCanBuyBroadcast runs for real — not a stub. */
+  vm.runInContext(readFileSync(
+    new URL('../website/gateway-failover.js', import.meta.url),
+    'utf8'), sandbox);
+  const F = sandbox.KatGatewayFailover;
+  assert.ok(F, 'gateway cross-check layer loaded');
+  const tipHash = 'ab'.repeat(32);
+  sandbox.__katGatewayFailover = F.crossCheck([
+    { id: 'gateway1', primary: true, ok: true, chain: 'test',
+      height: 4660, bestHash: tipHash, indexerLag: 0,
+      genesisHash: GENESIS },
+    { id: 'gateway2', primary: false, ok: true, chain: 'test',
+      height: 4660, bestHash: tipHash, indexerLag: 0,
+      genesisHash: GENESIS,
+      witness: { status: 'VERIFIED' }, witnessHeight: 4660,
+      witnessHash: tipHash,
+      witnessExpiresAt: Math.floor(Date.now() / 1000) + 3600 },
+  ]);
+  assert.equal(sandbox.__katGatewayFailover.blockBuyBroadcast,
+    false, 'harness cross-check agrees');
   vm.runInContext(script, sandbox);
   return { forge: sandbox.__katForge, calls, out };
 }
