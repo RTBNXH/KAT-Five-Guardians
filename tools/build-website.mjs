@@ -10608,7 +10608,7 @@ function trustCross(st,mp,bl,li,tr){
  window.__katGatewayTrust={mode:fo?(fo.badge?String(fo.badge).toLowerCase():(fo.crossChecked?"cross-checked":"degraded")):"pending",badge:fo&&fo.badge?fo.badge:null,reason:fo&&fo.reason?fo.reason:null,partial:!!(fo&&fo.partial),p2pPeers:fo&&typeof fo.p2pPeers==="number"?fo.p2pPeers:null,oracle:"trusted",
   independentCrossCheck:!!(fo&&fo.crossChecked),internalConsistency:verdict,
   checks:checks,gateway:GW,checkedAt:Date.now()};
- set("gw-trust-status",(fo?fo.label:"CROSS-CHECK PENDING")+" · "+verdict);
+ set("gw-trust-status",fo?(fo.shortLabel||fo.badge||"CROSS-CHECK PENDING"):"CROSS-CHECK PENDING");
  set("gw-trust-cross","Cross-check: "+(fo?fo.label:"PENDING — probing gateway2/3")+
   ". Internal consistency (same "+
   "gateway agreeing with itself — not proof): "+verdict+" — "+
@@ -10621,7 +10621,7 @@ function trustOffline(){
  window.__katGatewayTrust={mode:fo?(fo.badge?String(fo.badge).toLowerCase():(fo.crossChecked?"cross-checked":"degraded")):"pending",badge:fo&&fo.badge?fo.badge:null,reason:fo&&fo.reason?fo.reason:null,partial:!!(fo&&fo.partial),p2pPeers:fo&&typeof fo.p2pPeers==="number"?fo.p2pPeers:null,oracle:"trusted",
   independentCrossCheck:!!(fo&&fo.crossChecked),internalConsistency:"UNKNOWN",
   checks:[],gateway:GW,checkedAt:Date.now()};
- set("gw-trust-status",(fo?fo.label:"CROSS-CHECK PENDING")+" · UNKNOWN");
+ set("gw-trust-status",fo?(fo.shortLabel||fo.badge||"CROSS-CHECK PENDING"):"CROSS-CHECK PENDING");
  set("gw-trust-cross","Cross-check: "+(fo?fo.label:"PENDING — probing gateway2/3")+
   ". Internal consistency: UNKNOWN "+
   "— gateway offline, live numbers UNKNOWN. Verify with your own "+
