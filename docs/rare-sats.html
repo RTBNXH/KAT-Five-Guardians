@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>KAT Rare Sats — every Katoshi, numbered · KAT Testnet</title>
+<title>KAT Rare KATs — every Katoshi, numbered · KAT Testnet</title>
 <style>
 :root{--bg:#07090d;--panel:#0e131c;--panel2:#121a28;--line:#22304a;--txt:#eef3fa;--mut:#93a5bd;--red:#ff3b30;--cyan:#2dd4ee;--gold:#f4c542;--violet:#a78bfa;--orange:#fb923c;--green:#34d399;--grey:#8b98a9}
 *{box-sizing:border-box}html{scroll-behavior:smooth}
@@ -86,7 +86,7 @@ details.plan summary{cursor:pointer;font-weight:700}
 <div class="wrap">
   <div class="hero">
     <h1>Every Katoshi has a number.<br><span class="g">Some have a story.</span></h1>
-    <p class="lede">This is KAT's own Rare Sats engine — not a copy of Bitcoin's. KAT's own
+    <p class="lede">This is KAT's own Rare KATs engine — not a copy of Bitcoin's. KAT's own
     satoshis are <b>Katoshis</b> (1 KAT = 100,000,000 Katoshis), and every one of them is
     numbered in the order it was issued, tracked Katoshi-by-Katoshi through every
     transaction by a deterministic FIFO indexer, and classified by rules derived from KAT's
@@ -184,7 +184,7 @@ details.plan summary{cursor:pointer;font-weight:700}
     of 1,750 KAT every 17,280 blocks). Anyone can rebuild the index and must land on the same
     state hash. Rarity is deterministic indexer-derived metadata — reproducible by any
     operator — not a consensus rule. Claim / isolate and inscribe-on-a-Katoshi actions are
-    prepared as exact plans by the Rare Sats API, unlock only for Katoshis in your own
+    prepared as exact plans by the Rare KATs API, unlock only for Katoshis in your own
     wallet's UTXOs, and are executed only through your wallet's authorization (wallet packet
     phase). Nothing on this page signs or broadcasts anything.</p>
     <p>KAT testnet — testnet coins have no value. KAT mainnet is not live.</p>
@@ -316,7 +316,7 @@ function detail(rec){
       card.appendChild(cb);
     }
   }else{
-    card.appendChild(el("p","sub","This Katoshi sits in your wallet ("+shortAddr(WALLET.address)+"). Claim / isolate: the Rare Sats API prepares the exact isolation split — prefix preserved, this Katoshi alone at offset 0 of a dedicated output, remainder preserved — for your wallet to authorize. Inscribe on this Katoshi: the API prepares the commit/reveal plan with this Katoshi's UTXO first in the reveal, pointer 0."));
+    card.appendChild(el("p","sub","This Katoshi sits in your wallet ("+shortAddr(WALLET.address)+"). Claim / isolate: the Rare KATs API prepares the exact isolation split — prefix preserved, this Katoshi alone at offset 0 of a dedicated output, remainder preserved — for your wallet to authorize. Inscribe on this Katoshi: the API prepares the commit/reveal plan with this Katoshi's UTXO first in the reveal, pointer 0."));
     var b1=el("button","btn gold","Claim / isolate this Katoshi");b1.type="button";
     var b2=el("button","btn","Inscribe on this Katoshi");b2.type="button";b2.style.marginLeft="8px";
     function plan(kind){
@@ -425,7 +425,7 @@ function doSearch(q){
         else{detail({ordinal:n,rarity:"COMMON",issuedHeight:lo,status:"origin computed locally",satpoint:null,address:null,exotics:exotics(n)})}
       }).catch(function(){detail({ordinal:n,rarity:"COMMON",issuedHeight:lo,status:"origin computed locally",satpoint:null,address:null,exotics:exotics(n)})});return}
       detail({ordinal:n,rarity:"COMMON",issuedHeight:lo,status:"origin computed locally",satpoint:null,address:null,exotics:exotics(n)});
-      var note=el("p","sub","This is a COMMON Katoshi: its origin block and attributes are exact. Its current UTXO location is served by the live Rare Sats API (the bundled snapshot tracks every classified Katoshi).");$("rs-detail").appendChild(note);return}
+      var note=el("p","sub","This is a COMMON Katoshi: its origin block and attributes are exact. Its current UTXO location is served by the live Rare KATs API (the bundled snapshot tracks every classified Katoshi).");$("rs-detail").appendChild(note);return}
     card("Not found").appendChild(el("p",null,"No Katoshi #"+fmt(n)+" exists yet — "+fmt(SNAP.overview.totalIssuedSat)+" Katoshis issued so far."));return;
   }
   if(/^[0-9a-f]{64}$/i.test(q)){
@@ -497,7 +497,7 @@ function liveSync(){
       BYORD=new Map();items.forEach(function(r){BYORD.set(r.ordinal,r)});
       LIVE=true;shown=PAGE;
       renderStats();renderTiers();renderChips();renderRows();
-      $("rs-status").textContent="Live index · height "+fmt(SNAP.height)+" · state hash "+String(SNAP.stateHash).slice(0,16)+"… · read live from the gateway Rare Sats API · "+fmt(total)+" classified Katoshis tracked. (Bundled snapshot height "+fmt(SNAP.snapshotHeight)+" is the offline fallback.)";
+      $("rs-status").textContent="Live index · height "+fmt(SNAP.height)+" · state hash "+String(SNAP.stateHash).slice(0,16)+"… · read live from the gateway Rare KATs API · "+fmt(total)+" classified Katoshis tracked. (Bundled snapshot height "+fmt(SNAP.snapshotHeight)+" is the offline fallback.)";
     });
   }).catch(function(){
     $("rs-status").textContent="Verified snapshot · index height "+fmt(SNAP.height)+" · state hash "+(SNAP.stateHash?SNAP.stateHash.slice(0,16)+"…":"—")+" · the live API did not answer just now, so this page is showing the bundled verified snapshot.";

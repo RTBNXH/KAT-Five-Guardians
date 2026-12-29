@@ -70,7 +70,7 @@
     if (!lid || !/^[0-9a-f]{64}i\d{1,6}$/.test(lid)) return null;
     var img = document.createElement("img");
     img.src = KAT_GATEWAY + "/preview/" + lid;
-    img.alt = (name || "Rune") + " logo";
+    img.alt = (name || "KatRune") + " logo";
     img.loading = "lazy";
     img.style.cssText = "width:96px;height:96px;object-fit:contain";
     return img;

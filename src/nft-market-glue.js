@@ -16,7 +16,7 @@
  *     sort, classified-sats rarity) composed over the
  *     module's own chips, plus card search,
  *   - the listing DETAIL view (window.__katMarketDetail),
- *   - the Rare Sats shelf fed by the KAT Rare Sats index API.
+ *   - the Rare KATs shelf fed by the KAT Rare KATs index API.
  * Prices are sellers' asking prices everywhere; no USD, no
  * valuation language, no invented numbers. */
 (function () {
@@ -91,7 +91,7 @@
     if (COLL_DEFS[key]) return COLL_DEFS[key].name;
     if (key.indexOf("rune:") === 0) {
       var id = key.slice(5);
-      return "Rune " + (runeNames[id] || id);
+      return "KatRune " + (runeNames[id] || id);
     }
     return key;
   }
@@ -286,7 +286,7 @@
         if (k.kind === "citizen") return (k.name || "KATLAS Citizen") + " (character)";
       }
     }
-    if (l.assetType === "rune") return "Rune " + l.assetId;
+    if (l.assetType === "rune") return "KatRune " + l.assetId;
     return "Inscription " + String(l.assetId).slice(0, 12) + "…";
   }
   function renderBanner(key) {
@@ -482,13 +482,13 @@
     document.querySelectorAll("#kmkt-list .kmkt-chips .btn").forEach(function (ch) {
       if (ch.getAttribute("aria-pressed") === "true") {
         var t = ch.textContent || "";
-        ["All", "Inscriptions", "Plots", "Citizens", "Runes"].forEach(function (w) {
+        ["All", "Inscriptions", "Plots", "Citizens", "KATRUNES"].forEach(function (w) {
           if (t.indexOf(w) === 0) pressed[w] = 1;
         });
       }
     });
     document.querySelectorAll("#rail-cats .rail-cat").forEach(function (b) {
-      var map = { all: "All", inscription: "Inscriptions", plot: "Plots", citizen: "Citizens", rune: "Runes" };
+      var map = { all: "All", inscription: "Inscriptions", plot: "Plots", citizen: "Citizens", rune: "KATRUNES" };
       b.setAttribute("aria-pressed", pressed[map[b.dataset.cat]] ? "true" : "false");
     });
   }
@@ -506,7 +506,7 @@
     var dt = el("detail-title");
     dt.textContent = (kind === "plot" ? "KATLAS Plot listing"
       : kind === "citizen" ? "KATLAS Citizen listing"
-      : kind === "rune" ? "Rune listing" : "Inscription listing");
+      : kind === "rune" ? "KatRune listing" : "Inscription listing");
     appendBadge(dt, collKey(l));
     var art = el("detail-art");
     art.textContent = "";
@@ -538,7 +538,7 @@
       if (n) art.appendChild(n);
       else art.textContent = "Preview not renderable for this content type — use Content / Raw for the exact bytes.";
     } else if (l.assetType === "rune") {
-      art.textContent = "Loading rune…";
+      art.textContent = "Loading KatRune…";
       getJson("/rune/" + encodeURIComponent(l.assetId)).then(function (d) {
         var r = (d && d.rune) || d || {};
         art.textContent = "";
@@ -554,7 +554,7 @@
           cap.className = "kmkt-meta";
           art.appendChild(cap);
         }
-      }).catch(function () { art.textContent = "Rune data UNKNOWN — gateway did not answer."; });
+      }).catch(function () { art.textContent = "KatRune data UNKNOWN — gateway did not answer."; });
     } else {
       art.textContent = "Preview UNKNOWN — asset not recognized.";
     }
@@ -659,7 +659,7 @@
   function closeDetail() { el("detail").classList.remove("open"); }
   window.__katMarketDetail = openDetail;
 
-  /* ---------- Rare Sats shelf ---------- */
+  /* ---------- Rare KATs shelf ---------- */
   var RS_BASE = (function () {
     try {
       var q = new URLSearchParams(location.search).get("api");
@@ -709,7 +709,7 @@
     var t = document.createElement("b");
     var kind = kindOf(l);
     t.textContent = (kind === "plot" ? "KATLAS Plot" : kind === "citizen" ? "KATLAS Citizen"
-      : kind === "rune" ? "Rune" : "Inscription") + " · " + String(l.assetId).slice(0, 16) + "…";
+      : kind === "rune" ? "KatRune" : "Inscription") + " · " + String(l.assetId).slice(0, 16) + "…";
     c.appendChild(t);
     var chips = document.createElement("div");
     var seen = {};
@@ -766,7 +766,7 @@
     rsGet("/sats/overview").then(function (ov) {
       var h = ov && (ov.indexHeight != null ? ov.indexHeight
         : ov.height != null ? ov.height : ov.indexerHeight);
-      st.textContent = "Rare Sats index live" +
+      st.textContent = "Rare KATs index live" +
         (h != null ? " at height " + h : "") +
         " — checking the board's UTXOs for classified sats…";
       var found = [];
@@ -775,9 +775,9 @@
         if (finished) return;
         finished = true;
         st.textContent = found.length
-          ? "Rare Sats index" + (h != null ? " at height " + h : "") + " — " +
+          ? "Rare KATs index" + (h != null ? " at height " + h : "") + " — " +
             found.length + " listing(s) on the board carry classified sats."
-          : "Rare Sats index" + (h != null ? " at height " + h : "") +
+          : "Rare KATs index" + (h != null ? " at height " + h : "") +
             " — no listing on the board currently carries a classified sat in its asset UTXO.";
         found.forEach(function (f) {
           shelfSet[f.listing.id] = f.sats;
@@ -785,7 +785,7 @@
         });
         var fr = el("f-rare"), fn = el("f-rare-note");
         if (fr) fr.disabled = false;
-        if (fn) fn.textContent = "Rare Sats index live — " + found.length +
+        if (fn) fn.textContent = "Rare KATs index live — " + found.length +
           " board listing(s) carry classified sats.";
       }
       function step() {
@@ -818,7 +818,7 @@
       step(); step(); step();
       if (!listings.length) finish();
     }).catch(function () {
-      st.textContent = "Rare Sats index syncing — the shelf lights up when the Rare Sats API answers at " +
+      st.textContent = "Rare KATs index syncing — the shelf lights up when the Rare KATs API answers at " +
         RS_BASE + ". No rare-sat listings are shown until the index classifies real sats; nothing is invented here.";
     });
   }
@@ -850,7 +850,7 @@
     document.querySelectorAll("#rail-cats .rail-cat").forEach(function (b) {
       b.addEventListener("click", function () {
         selectCollection(null, false);
-        var map = { all: "All", inscription: "Inscriptions", plot: "Plots", citizen: "Citizens", rune: "Runes" };
+        var map = { all: "All", inscription: "Inscriptions", plot: "Plots", citizen: "Citizens", rune: "KATRUNES" };
         chipClick(map[b.dataset.cat]);
         setTimeout(applyView, 120);
       });

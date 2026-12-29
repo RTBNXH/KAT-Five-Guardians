@@ -49,8 +49,16 @@
   function bandOf(r) { return r === null ? 'low'
     : r >= 5 ? 'high' : r >= 2 ? 'med' : 'low'; }
   var BAND_COLOR = { low: '#2fbf8f', med: '#f5a623', high: '#e8323a' };
-  var BAND_LABEL = { all: 'All', low: 'Under 2 sat/vB',
-    med: '2-5 sat/vB', high: '5+ sat/vB' };
+  var BAND_LABEL = { all: 'All', low: 'Under 2 Katoshi/vB',
+    med: '2-5 Katoshi/vB', high: '5+ Katoshi/vB' };
+  /* Display unit (Ivan 2026-12-29): 1 KAT = 100,000,000 Katoshi.
+   * KAT fee rates read Katoshi/vB; external BTC/FB views keep sat per vB.
+   * Internal field names (feeSat, satPerVb, ...) are unchanged. */
+  function feeUnit() {
+    return !state || state.netKey === 'kat-testnet' ? 'Katoshi' : 'sat'; }
+  function bandLabel(k) {
+    return k === 'all' ? 'All'
+      : BAND_LABEL[k].replace('Katoshi', feeUnit()); }
   var BLOCK_REWARD_KAT = 12.375, HALVING_HEIGHT = 840000;
   /* Testnet premine coinbase payout address (DeWayn, on file
    * 2026-12-16): blocks paying it are the anchor's blocks. */
@@ -497,7 +505,8 @@
     NETWORKS: NETWORKS, NET_KEY: NET_KEY,
     normalizeExternal: normalizeExternal, subsidyFor: subsidyFor,
     nextHalving: nextHalving, histBuckets: histBuckets,
-    TARGET_SEC: TARGET_SEC, PAGE: PAGE, BAND_LABEL: BAND_LABEL };
+    TARGET_SEC: TARGET_SEC, PAGE: PAGE, BAND_LABEL: BAND_LABEL,
+    feeUnit: feeUnit, bandLabel: bandLabel };
   if (typeof window !== 'undefined') window.__katMempoolUI = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 
@@ -603,9 +612,9 @@
         var d = el('button', 'cube proj');
         d.type = 'button';
         d.appendChild(el('div', 'fee', c.txCount
-          ? '~' + fmtRate(c.median) + ' sat/vB' : 'empty'));
+          ? '~' + fmtRate(c.median) + ' ' + feeUnit() + '/vB' : 'empty'));
         d.appendChild(el('div', 'range', c.txCount
-          ? fmtRate(c.lo) + ' – ' + fmtRate(c.hi) + ' sat/vB'
+          ? fmtRate(c.lo) + ' – ' + fmtRate(c.hi) + ' ' + feeUnit() + '/vB'
           : 'no txs projected'));
         d.appendChild(el('div', 'total', c.totalFeeKat + ' KAT'));
         d.appendChild(el('div', 'txs', c.txCount + ' transactions'));
@@ -644,7 +653,7 @@
     out.textContent = '';
     out.appendChild(el('b', null, ((stats && stats.label)
       || (i === 0 ? 'Next block' : 'Block +' + i))
-      + ' · median ' + fmtRate(stats && stats.medianFeeRate) + ' sat/vB · '
+      + ' · median ' + fmtRate(stats && stats.medianFeeRate) + ' ' + feeUnit() + '/vB · '
       + mine.length + ' tx · ' + kat(stats && stats.totalFeeSat)
       + ' KAT fees (testnet, no value) · members packed by ancestor'
       + ' feerate (CPFP-aware, gateway order)'));
@@ -654,7 +663,7 @@
       var r = el('button', 'mp-txrow');
       r.type = 'button';
       r.appendChild(el('span', null, truncTxid(t.txid)));
-      r.appendChild(el('span', null, fmtRate(rateOf(t)) + ' sat/vB'));
+      r.appendChild(el('span', null, fmtRate(rateOf(t)) + ' ' + feeUnit() + '/vB'));
       r.appendChild(el('span', null, (num(t.vsize) || 0) + ' vB'));
       var amt = el('span', null, 'amount …');
       r.appendChild(amt);
@@ -692,10 +701,10 @@
       var cell = el('div');
       var b = el('b', null, t.satPerVb === null ? 'UNKNOWN' : fmtRate(t.satPerVb));
       cell.appendChild(b);
-      cell.appendChild(el('small', null, ' sat/vB'));
+      cell.appendChild(el('small', null, ' ' + feeUnit() + '/vB'));
       cell.appendChild(el('span', 'u', t.label + ' · ' + t.sub
         + ' · from projected block cutoffs · mempool ' + txCount
-        + ' txs · same gateway estimates FORGE uses · sat/vB only'
+        + ' txs · same gateway estimates FORGE uses · ' + feeUnit() + '/vB only'
         + ' — testnet coins have no value' + staleTag()));
       box.appendChild(cell);
     });
@@ -731,7 +740,7 @@
     x.fillStyle = '#0b0e14'; x.fillRect(0, 0, W, H);
     var title = $('mp-goggles-title');
     if (title) title.textContent = 'Mempool Goggles: '
-      + BAND_LABEL[state.filter] + staleTag();
+      + bandLabel(state.filter) + staleTag();
     var note = $('mp-goggle-note');
     var txs = state.mp && Array.isArray(state.mp.txs) ? state.mp.txs : null;
     if (txs === null) { x.fillStyle = '#eef1f8'; x.font = '700 16px system-ui';
@@ -742,7 +751,7 @@
     if (!rects.length) { x.fillStyle = '#eef1f8'; x.font = '700 16px system-ui';
       x.textAlign = 'center';
       x.fillText(state.filter === 'all' ? 'Mempool empty — no transactions to show'
-        : 'No transactions in ' + BAND_LABEL[state.filter] + ' right now', W / 2, H / 2);
+        : 'No transactions in ' + bandLabel(state.filter) + ' right now', W / 2, H / 2);
       x.textAlign = 'left';
       if (note) note.textContent = 'Mempool Goggles: named empty state — '
         + 'no squares because there are no matching live transactions.';
@@ -751,8 +760,8 @@
       x.fillRect(r.x + 0.5, r.y + 0.5, Math.max(1, r.w - 1), Math.max(1, r.h - 1)); });
     if (note) note.textContent = rects.length
       + ' live transactions as squares sized by vsize, colored by fee band '
-      + '(green under 2, amber 2–5, red 5+ sat/vB). Filter: '
-      + BAND_LABEL[state.filter] + '.' + staleTag();
+      + '(green under 2, amber 2–5, red 5+ ' + feeUnit() + '/vB). Filter: '
+      + bandLabel(state.filter) + '.' + staleTag();
   }
   function drawIncoming() {
     var cv = $('mp-incoming'); if (!cv || !cv.getContext) return;
@@ -798,11 +807,11 @@
       fb.textContent = buckets.length ? buckets.map(function (b) {
         return fmtRate(b.minFeeRate) + '–'
           + (b.maxFeeRate === null || b.maxFeeRate === undefined
-            ? '+' : fmtRate(b.maxFeeRate)) + ' sat/vB: '
+            ? '+' : fmtRate(b.maxFeeRate)) + ' ' + feeUnit() + '/vB: '
           + (b.txCount !== null && b.txCount !== undefined
             ? b.txCount + ' txs' : (b.totalVsize || 0) + ' vB');
       }).join(' · ') : 'No fee bands — mempool empty. Relay floor '
-        + (v.minFee !== null ? fmtRate(v.minFee) + ' sat/vB' : 'UNKNOWN') + '.'; }
+        + (v.minFee !== null ? fmtRate(v.minFee) + ' ' + feeUnit() + '/vB' : 'UNKNOWN') + '.'; }
     var sent = $('mp-sentinel');
     if (sent && state.st) sent.textContent =
       (state.st.mempoolTx >= 50 ? 'CONGESTED' : state.st.mempoolTx > 0
@@ -820,7 +829,7 @@
       v.rows.slice(0, 10).forEach(function (r) {
         var row = el('div', 'mp-txrow');
         row.appendChild(el('span', null, truncTxid(r.txid)));
-        row.appendChild(el('span', null, fmtRate(r.feeRate) + ' sat/vB'));
+        row.appendChild(el('span', null, fmtRate(r.feeRate) + ' ' + feeUnit() + '/vB'));
         row.appendChild(el('span', null, 'RBF'));
         box.appendChild(row);
       });
@@ -873,7 +882,7 @@
     var head = el('div', 'mp-txhead');
     head.appendChild(el('span', null, 'TXID'));
     head.appendChild(el('span', null, 'AMOUNT ' + net().unit.toUpperCase()));
-    head.appendChild(el('span', null, 'FEE sat/vB'));
+    head.appendChild(el('span', null, 'FEE ' + feeUnit() + '/vB'));
     box.appendChild(head);
     v.rows.forEach(function (r) {
       var row = el('button', 'mp-txrow');
@@ -952,7 +961,7 @@
       var maxRate = Math.max.apply(null, state.series.map(function (p) { return p.maxRate || 0; }));
       box.textContent = 'Session window (' + state.series.length + ' polls, 15s apart): '
         + 'most RBF-signalled pending at once ' + (isKat() ? maxRbf : 'UNKNOWN — API does not flag RBF')
-        + ' · highest fee rate seen ' + fmtRate(maxRate) + ' sat/vB. '
+        + ' · highest fee rate seen ' + fmtRate(maxRate) + ' ' + feeUnit() + '/vB. '
         + '24h statistics: UNKNOWN — no 24h history is kept by the data source and none is invented. '
         + 'There are no bids or acceleration requests on KAT — this is fee data only.' + staleTag();
     }
@@ -961,17 +970,17 @@
       var txs = Array.isArray(state.mp.txs) ? state.mp.txs : [];
       var rects = gogglesModel(txs, 'rbfhi', c.W, c.H);
       if (!rects.length) { c.x.fillStyle = '#eef1f8'; c.x.font = '700 14px system-ui';
-        c.x.fillText(isKat() ? 'No RBF-signalled or 5+ sat/vB transactions right now'
-          : 'No 5+ sat/vB transactions in the provider\u2019s recent sample', 16, c.H / 2); }
+        c.x.fillText(isKat() ? 'No RBF-signalled or 5+ ' + feeUnit() + '/vB transactions right now'
+          : 'No 5+ ' + feeUnit() + '/vB transactions in the provider\u2019s recent sample', 16, c.H / 2); }
       rects.forEach(function (r) { c.x.fillStyle = r.color;
         c.x.fillRect(r.x + 0.5, r.y + 0.5, Math.max(1, r.w - 1), Math.max(1, r.h - 1)); });
       var note = $('mp-acc-gog-note');
       if (note) note.textContent = rects.length + ' transaction(s) shown, sized by vsize. '
-        + (isKat() ? 'RBF-signalled (bip125) or fee rate 5+ sat/vB, live from the gateway.'
-          : 'Fee rate 5+ sat/vB in the provider\u2019s recent-tx sample; RBF flags are not served by this API (UNKNOWN).');
+        + (isKat() ? 'RBF-signalled (bip125) or fee rate 5+ ' + feeUnit() + '/vB, live from the gateway.'
+          : 'Fee rate 5+ ' + feeUnit() + '/vB in the provider\u2019s recent-tx sample; RBF flags are not served by this API (UNKNOWN).');
     }
     drawLines('mp-acc-trend', [
-      { data: state.series.map(function (p) { return p.maxRate; }), color: '#e8323a', label: 'Highest fee rate sat/vB' },
+      { data: state.series.map(function (p) { return p.maxRate; }), color: '#e8323a', label: 'Highest fee rate ' + feeUnit() + '/vB' },
       { data: state.series.map(function (p) { return p.rbf; }), color: '#2fbf8f', label: 'RBF-signalled count' }],
       'Session window · ' + state.series.length + ' polls');
   }
@@ -1118,7 +1127,7 @@
           c.x.closePath(); c.x.fillStyle = BAND_COLOR[k]; c.x.globalAlpha = 0.75;
           c.x.fill(); c.x.globalAlpha = 1; });
         c.x.fillStyle = '#eef1f8'; c.x.font = '700 12px system-ui';
-        c.x.fillText('Mempool by vBytes — green under 2 · amber 2–5 · red 5+ sat/vB · session span '
+        c.x.fillText('Mempool by vBytes — green under 2 · amber 2–5 · red 5+ ' + feeUnit() + '/vB · session span '
           + Math.round((s[s.length - 1].t - s[0].t) / 1000) + 's of 2H (LIVE) window', 12, 16); } }
     var b = ctx2d('mp-graph-brush');
     if (b) { b.x.fillStyle = '#101623'; b.x.fillRect(0, 0, b.W, b.H);
@@ -1203,6 +1212,9 @@
     var btn = $('mp-net-name'); if (btn) btn.textContent = n.label;
     var ic = $('mp-net-ic'); if (ic) { ic.textContent = n.mark;
       ic.style.background = n.color; }
+    document.querySelectorAll('[data-mp-band]').forEach(function (b) {
+      var k = b.getAttribute('data-mp-band');
+      if (k && k !== 'all') b.textContent = bandLabel(k); });
     var lab = $('mp-net-label');
     if (lab) lab.textContent = n.label.toUpperCase() + ' · ' + n.status;
     var note = $('mp-net-note');

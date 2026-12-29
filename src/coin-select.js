@@ -73,8 +73,8 @@ out.feeSat=null;out.change=null;out.depth=null;
 out.detail=deepCould?"DESCENDANT_LIMIT — only UTXOs deep in an "+
 "unconfirmed chain (resulting depth over "+maxDepth+"/20) could fund "+
 "this; wait for a confirmation / confirm the split first, then retry. "+
-"Nothing signed.":"INSUFFICIENT — spendable "+spendableSat+" sat after "+
-"excluding "+exP.count+" protected UTXO(s) ("+exP.sat+" sat, never "+
+"Nothing signed.":"INSUFFICIENT — spendable "+spendableSat+" Katoshi after "+
+"excluding "+exP.count+" protected UTXO(s) ("+exP.sat+" Katoshi, never "+
 "spent) and "+exD.count+" too-deep UTXO(s). Nothing signed.";
 return out;}
 var maxIn=chosen.inputs.reduce(function(m,u){
@@ -86,7 +86,7 @@ out.maxInputDepth=chosen.inputs.length?maxIn:0;
 out.depth=chosen.inputs.length?maxIn+1:(initN?null:0);
 out.detail="selected "+chosen.inputs.length+" input(s), depth "+
 (out.depth===null?"from existing inputs":out.depth+"/20")+"; excluded "+
-exP.count+" protected UTXO(s) ("+exP.sat+" sat) and "+exD.count+
+exP.count+" protected UTXO(s) ("+exP.sat+" Katoshi) and "+exD.count+
 " too-deep UTXO(s)";return out;}
 export function katPlanFanout(countOrUtxos,batchMax){
 var cap=Math.max(1,Math.min(KAT_MAX_TX_DEPTH,Math.floor(batchMax)||KAT_MAX_TX_DEPTH)),
@@ -103,7 +103,7 @@ KAT_MAX_TX_DEPTH+"/20 (node limit 25)."};}
    feeEstimate:{basis:{txCount,totalVsize},tiers:[{id,satPerVb}]}}
    or plain {txCount,totalVsize,feeEstimate:{tiers}}. Result is
    max(user base, congestion floor), floor capped 1000, never
-   below base; quiet mempool floor is the 1 sat/vB relay min. */
+   below base; quiet mempool floor is the 1 Katoshi/vB relay min. */
 export function katCongestionRate(mempool,baseRate){
 var base=Number(baseRate);if(!isFinite(base)||base<=0)base=1;
 var m=mempool&&typeof mempool==="object"?mempool:{},
@@ -117,7 +117,7 @@ totalVsize=pick([m.totalVsize,basis.totalVsize]),tiers={};
 (Array.isArray(fe.tiers)?fe.tiers:[]).forEach(function(t){
 var r=Number(t&&t.satPerVb);
 if(t&&t.id&&isFinite(r)&&r>0)tiers[t.id]=Math.min(r,1000);});
-var floor=1,why="mempool quiet — relay minimum floor 1 sat/vB",
+var floor=1,why="mempool quiet — relay minimum floor 1 Katoshi/vB",
 blocks=totalVsize!==null?totalVsize/1000000:null;
 if(tiers.normal||tiers.fast||tiers.economy){
 var busy=blocks!==null&&blocks>1;
@@ -125,17 +125,17 @@ floor=busy&&tiers.fast?tiers.fast:(tiers.normal||tiers.fast||tiers.economy);
 why="live gateway mempool estimate ("+(txCount===null?"UNKNOWN":txCount)+
 " tx, "+(totalVsize===null?"UNKNOWN":totalVsize)+" vB"+
 (blocks!==null?", ~"+blocks.toFixed(1)+" block(s) queued":"")+"): "+
-(busy&&tiers.fast?"fast":"normal")+" tier floor "+floor+" sat/vB";}
+(busy&&tiers.fast?"fast":"normal")+" tier floor "+floor+" Katoshi/vB";}
 else if(blocks!==null&&blocks>1){
 floor=blocks<=2?2:blocks<=3?5:blocks<=5?10:blocks<=10?20:50;
 why="mempool holds ~"+blocks.toFixed(1)+" block(s) ("+totalVsize+
-" vB) with no live tier estimate; congestion floor "+floor+" sat/vB";}
+" vB) with no live tier estimate; congestion floor "+floor+" Katoshi/vB";}
 else if(txCount!==null&&txCount>500){
 floor=txCount<=2000?2:txCount<=10000?5:10;
 why="mempool holds "+txCount+" tx with no live tier estimate; "+
-"congestion floor "+floor+" sat/vB";}
+"congestion floor "+floor+" Katoshi/vB";}
 floor=Math.min(floor,1000);var rate=Math.max(base,floor);
 return{rate:rate,baseRate:base,floor:floor,raised:rate>base,
 txCount:txCount,totalVsize:totalVsize,reason:rate>base?
-"Network busy — fee raised "+base+"->"+rate+" sat/vB so it confirms ("+
-why+")":"Fee kept at your "+base+" sat/vB ("+why+")"};}
+"Network busy — fee raised "+base+"->"+rate+" Katoshi/vB so it confirms ("+
+why+")":"Fee kept at your "+base+" Katoshi/vB ("+why+")"};}

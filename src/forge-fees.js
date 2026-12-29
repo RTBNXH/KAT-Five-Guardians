@@ -4,9 +4,9 @@
    the portal FORGE signing JS, and tests import it directly.
 
    Locked 2026-12-17 by DeWayn: FORGE inscribe service fee 0.05 KAT
-   per KB (1 KB = 1,000 bytes, so 5,000 sat/byte) PLUS network
-   sat/vB. Etch service fee re-locked 2026-12-18 by DeWayn:
-   0.001 KAT flat (100,000 sat) plus network, superseding the
+   per KB (1 KB = 1,000 bytes, so 5,000 Katoshi/byte) PLUS network
+   Katoshi/vB. Etch service fee re-locked 2026-12-18 by DeWayn:
+   0.001 KAT flat (100,000 Katoshi) plus network, superseding the
    2026-12-17 25 KAT flat. No USD price
    (testnet KAT has no price). Bigger file pays more. Service fee
    is a separate forge-fee output to the gateway-configured
@@ -28,10 +28,10 @@
                     verified reveal vsize, so this stays an
                     estimate, never a quote.
      networkFee   = ceil(commitVsize*rate) + ceil(revealVsize*rate)
-     total        = networkFee + 330 sat postage (the inscription
-                    UTXO value; it stays yours, locked to the sat).
+     total        = networkFee + 330 Katoshi postage (the inscription
+                    UTXO value; it stays yours, locked to the Katoshi).
    The funding packet splits this exactly: feeSat = commit part,
-   destination reserve = 330 + reveal part. No 500 sat floor.
+   destination reserve = 330 + reveal part. No 500 Katoshi floor.
 
    Etch estimate (1-input estimate; the packet fee is exact
    vsize x rate for the real inputs/outputs): one tx, OP_RETURN
@@ -83,7 +83,7 @@ export function forgeTierRate(tierId, customSatPerVb) {
       var e = new Error('FEE_RATE_INVALID');
       e.code = 'FEE_RATE_INVALID';
       e.detail = 'custom rate must be ' + FORGE_CUSTOM_MIN + ' to ' +
-        FORGE_CUSTOM_MAX + ' sat/vB — nothing signed';
+        FORGE_CUSTOM_MAX + ' Katoshi/vB — nothing signed';
       throw e;
     }
     return r;
@@ -169,19 +169,19 @@ export function forgeEstimateEtch(name, satPerVb, inputCount) {
 }
 export function forgeFeeLines(est) {
   var head = 'FORGE fee (locked: inscribe 0.05 KAT/KB + network; etch 0.001 KAT flat + network): ' +
-    est.satPerVb + ' sat/vB';
+    est.satPerVb + ' Katoshi/vB';
   if (est.kind === 'etch') {
     return [head + ' · ESTIMATE (1 input) — exact fee recomputed in the signing packet',
-      'Rune name: ' + (est.name || '(none)') + ' (' + est.nameLength +
+      'KatRune name: ' + (est.name || '(none)') + ' (' + est.nameLength +
         ' chars) · runestone OP_RETURN script ~' +
         est.runestoneScriptBytes + ' B = ' + est.opReturnVsize + ' vB',
       'Etch tx ~' + est.txVsize + ' vB (1 input + OP_RETURN + postage ' +
         'output; single-tx etch, no name-commitment tx)',
       'Service fee 0.001 KAT flat (' + forgeFormatSat(est.serviceFeeSat) +
-        ' sat) + network fee ' + forgeFormatSat(est.networkFeeSat) +
-        ' sat + postage ' + est.postageSat + ' sat = ' +
+        ' Katoshi) + network fee ' + forgeFormatSat(est.networkFeeSat) +
+        ' Katoshi + postage ' + est.postageSat + ' Katoshi = ' +
         forgeFormatSat(est.totalSat) +
-        ' sat (' + est.totalKat + ' KAT testnet, no USD price)'];
+        ' Katoshi (' + est.totalKat + ' KAT testnet, no USD price)'];
   }
   return [head,
     'File size: ' + forgeFormatSat(est.payloadBytes) + ' bytes · commit ' +
@@ -189,10 +189,10 @@ export function forgeFeeLines(est) {
       ' vB (payload/4 witness discount + ' + FORGE_REVEAL_OVERHEAD_VB +
       ' vB overhead) = ' + forgeFormatSat(est.totalVsize) + ' vB',
     'FORGE service fee 0.05 KAT/KB: ' + forgeFormatSat(est.serviceFeeSat) +
-      ' sat (' + forgeFormatKat(est.serviceFeeSat) + ' KAT) + commit network fee ' +
-      forgeFormatSat(est.commitFeeSat) + ' sat + reveal network fee ' +
-      forgeFormatSat(est.revealFeeSat) + ' sat + postage ' + est.postageSat +
-      ' sat = ' + forgeFormatSat(est.totalSat) + ' sat (' + est.totalKat +
+      ' Katoshi (' + forgeFormatKat(est.serviceFeeSat) + ' KAT) + commit network fee ' +
+      forgeFormatSat(est.commitFeeSat) + ' Katoshi + reveal network fee ' +
+      forgeFormatSat(est.revealFeeSat) + ' Katoshi + postage ' + est.postageSat +
+      ' Katoshi = ' + forgeFormatSat(est.totalSat) + ' Katoshi (' + est.totalKat +
       ' KAT testnet, no USD price)'];
 }
 export function forgeTierLines(payloadBytes) {
@@ -204,9 +204,9 @@ export function forgeTierLines(payloadBytes) {
       continue;
     }
     var est = forgeEstimateInscribe(payloadBytes, t.satPerVb);
-    lines.push(t.label + ' ' + t.satPerVb + ' sat/vB (live, ~' +
+    lines.push(t.label + ' ' + t.satPerVb + ' Katoshi/vB (live, ~' +
       t.targetBlocks + ' block' + (t.targetBlocks > 1 ? 's' : '') + '): ' +
-      forgeFormatSat(est.totalSat) + ' sat (' + est.totalKat + ' KAT)');
+      forgeFormatSat(est.totalSat) + ' Katoshi (' + est.totalKat + ' KAT)');
   }
   return lines;
 }

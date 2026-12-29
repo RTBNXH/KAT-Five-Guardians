@@ -73,7 +73,7 @@ function isUtxo(u){return u&&/^[0-9a-f]{64}$/.test(u.txid||"")&&Number.isInteger
 &&Number.isSafeInteger(u.valueSat)&&u.valueSat>0;}
 /* Same protected predicate as src/coin-select.js
    katUtxoProtected (markets-ui is embedded standalone, so it
-   carries the identical check): inscription/rune/.kat-domain/
+   carries the identical check): inscription/KatRune/.kat-domain/
    locked/unclassified/spendable===false/immature coinbase
    never selected; resulting depth (input depth+1) <=20. */
 function nonEmpty(v){return Array.isArray(v)?v.length>0:
@@ -104,16 +104,16 @@ var insc=null;(view.inscriptions||[]).forEach(function(x){if(x.id===id)insc=x;})
 if(!insc||!insc.location)throw new Error("Inscription "+id+" is not in your connected wallet per the gateway indexer (owner/location UNKNOWN or not yours). Nothing signed.");
 var u=utxoAt(insc.location.txid,insc.location.vout);
 if(!u)throw new Error("Inscription UTXO "+insc.location.txid+":"+insc.location.vout+" not in the gateway UTXO list for your address (truncated or spent). Nothing signed.");
-if(u.valueSat<DUST)throw new Error("Inscription postage "+u.valueSat+" sat is below the 330 sat wallet minimum. Nothing signed.");
+if(u.valueSat<DUST)throw new Error("Inscription postage "+u.valueSat+" Katoshi is below the 330 Katoshi wallet minimum. Nothing signed.");
 return{kind:"inscription",id:id,txid:u.txid,vout:u.vout,amountSat:u.valueSat};}
 if(!/^\d{1,10}:\d{1,6}$/.test(id))throw new Error("Bad rune id — expected <block>:<tx>. Nothing signed.");
 var hits=[];
 (view.runeOutpoints||[]).forEach(function(o){var bals=o.balances||[];
 if(bals.length===1&&bals[0].id===id)hits.push({o:o,amount:String(bals[0].amount)});});
-if(hits.length!==1)throw new Error("Rune "+id+": gateway shows "+hits.length+" whole-outpoint balance(s) for your address; listing needs exactly one outpoint carrying only this rune. Nothing signed.");
+if(hits.length!==1)throw new Error("KatRune "+id+": gateway shows "+hits.length+" whole-outpoint balance(s) for your address; listing needs exactly one outpoint carrying only this rune. Nothing signed.");
 var ru=utxoAt(hits[0].o.txid,hits[0].o.vout);
-if(!ru)throw new Error("Rune UTXO "+hits[0].o.txid+":"+hits[0].o.vout+" not in the gateway UTXO list for your address. Nothing signed.");
-if(ru.valueSat<DUST)throw new Error("Rune postage "+ru.valueSat+" sat is below the 330 sat wallet minimum. Nothing signed.");
+if(!ru)throw new Error("KatRune UTXO "+hits[0].o.txid+":"+hits[0].o.vout+" not in the gateway UTXO list for your address. Nothing signed.");
+if(ru.valueSat<DUST)throw new Error("KatRune postage "+ru.valueSat+" Katoshi is below the 330 Katoshi wallet minimum. Nothing signed.");
 return{kind:"rune",id:id,runeId:id,runeAmount:hits[0].amount,txid:ru.txid,vout:ru.vout,amountSat:ru.valueSat};}
 function cleanInput(i){Object.keys(i).forEach(function(k){
 if(i[k]===undefined)delete i[k];});return i;}
@@ -441,8 +441,8 @@ outputs.forEach(function(o){var sl=o.role==="opreturn"?o.dataHex.length/2:34;
 nonWit+=8+vl(sl)+sl;});
 var wit=2;inputs.forEach(function(i){wit+=1+1+64+(i.sighashType?1:0);});
 return Math.ceil((nonWit*4+wit)/4);}
-/* Buyer coin selection: smallest spendable UTXO >=330 sat as
- * the dummy (its sats return inside the asset output), then
+/* Buyer coin selection: smallest spendable UTXO >=330 Katoshi as
+ * the dummy (its Katoshi return inside the asset output), then
  * payment inputs (confirmed/lowest-depth first, then largest)
  * until price+fee+network fee is covered with >=330 change,
  * or exactly covered with no change. Protected (inscription/
@@ -462,7 +462,7 @@ var pool=(utxos||[]).filter(spendable)
 .sort(function(a,b){return utxoDepth(a)-utxoDepth(b)||a.valueSat-b.valueSat;});
 var dummy=null,payPool=[];
 pool.forEach(function(u){if(!dummy&&u.valueSat>=DUST)dummy=u;else payPool.push(u);});
-if(!dummy)throw new Error("No spendable dummy UTXO >=330 sat in your wallet (protected/immature excluded). Nothing signed.");
+if(!dummy)throw new Error("No spendable dummy UTXO >=330 Katoshi in your wallet (protected/immature excluded). Nothing signed.");
 payPool.sort(function(a,b){return utxoDepth(a)-utxoDepth(b)||b.valueSat-a.valueSat;});
 var tail=asset.kind==="rune"
 ?[{role:"opreturn",amountSat:0,dataHex:runestoneHex(asset.runeId,asset.runeAmount)}]:[];
@@ -490,8 +490,8 @@ outputs:baseOutputs.concat([{role:"change",address:buyer,amountSat:change}])};
 else{var feeNc=Math.ceil(marketVsize(inputs,baseOutputs)*feeRate-1e-9);
 if(inSum-outSum-feeNc===0)chosen={inputs:inputs,feeSat:feeNc,outputs:baseOutputs};}}
 if(!chosen)throw new Error("Insufficient spendable testnet KAT: need price "+kat(l.priceSat)
-+" + 1.5% fee "+kat(f)+" + network fee at "+feeRate+" sat/vB (dummy "+dummy.valueSat
-+" sat returns in the asset output; protected UTXOs excluded). Nothing signed.");
++" + 1.5% fee "+kat(f)+" + network fee at "+feeRate+" Katoshi/vB (dummy "+dummy.valueSat
++" Katoshi returns in the asset output; protected UTXOs excluded). Nothing signed.");
 return{action:"buy",asset:asset,seller:l.sellerAddress,buyer:buyer,
 priceSat:l.priceSat,marketFeeSat:f,
 listingExpiresAt:l.expiresAt*1000,listingId:l.id,
@@ -709,7 +709,7 @@ function card(l){var g=gateway();
  c.appendChild(cout);
  var ex=document.createElement("p");ex.className="kmkt-explain";ex.textContent=EXPLAIN;c.appendChild(ex);
  fillArt(art,t,l,ksub);
- /* Rune logo Preview/Content buttons appear once logo known. */
+ /* KatRune logo Preview/Content buttons appear once logo known. */
  if(g&&l.assetType==="rune"&&/^\d{1,10}:\d{1,6}$/.test(l.assetId||"")){
   getJson("/rune/"+encodeURIComponent(l.assetId)).then(function(d){
    var r=(d&&d.rune)||d||{},lid=r.logoInscriptionId||(r.logo&&r.logo.inscriptionId);
@@ -728,7 +728,7 @@ function render(listings){var box=el("kmkt-list");if(!box)return;
  var counts=marketCounts(mkListings,mkKinds);
  var chips=document.createElement("div");chips.className="kmkt-chips";
  chips.setAttribute("role","tablist");chips.setAttribute("aria-label","Marketplace filters");
- [["all","All"],["inscription","Inscriptions"],["plot","Plots"],["citizen","Citizens"],["rune","Runes"]].forEach(function(pair){
+ [["all","All"],["inscription","Inscriptions"],["plot","Plots"],["citizen","Citizens"],["rune","KATRUNES"]].forEach(function(pair){
   var b=document.createElement("button");b.type="button";b.className="btn kmkt-tab";
   b.textContent=pair[1]+" ("+counts[pair[0]]+")";
   b.setAttribute("role","tab");
@@ -738,8 +738,8 @@ function render(listings){var box=el("kmkt-list");if(!box)return;
   chips.appendChild(b);});
  if(mkRuneId){
   var cb=document.createElement("button");cb.type="button";cb.className="btn kmkt-tab";
-  cb.textContent="Rune "+mkRuneId+" ✕ show all";
-  cb.setAttribute("aria-label","Clear the single-rune filter and show all listings");
+  cb.textContent="KatRune "+mkRuneId+" ✕ show all";
+  cb.setAttribute("aria-label","Clear the single-KatRune filter and show all listings");
   cb.addEventListener("click",function(){mkRuneId=null;mkShown=PAGE_SIZE;render(mkListings);});
   chips.appendChild(cb);}
  box.appendChild(chips);
@@ -788,12 +788,12 @@ function render(listings){var box=el("kmkt-list");if(!box)return;
   e2.textContent=factsLoading?
    "Loading plot build facts from the gateway — the built / bare split settles when the plot views answer. Nothing invented.":
    mkRuneId?
-   "No active listings for rune "+mkRuneId+" right now. Clear the rune filter above to see every listing — nothing invented.":
+   "No active listings for rune "+mkRuneId+" right now. Clear the KatRune filter above to see every listing — nothing invented.":
    "No active "+(FILTER_NOUN[mkFilter]||"inscription")+" listings right now. Switch filter or refresh — nothing invented.";
   box.appendChild(e2);return;}
  var shown=filtered.slice(0,mkShown);
  var count=document.createElement("p");count.className="kmkt-count";count.setAttribute("aria-live","polite");
- var FILTER_LABEL={inscription:"Inscriptions",plot:"Plots",citizen:"Citizens",rune:"Runes"};
+ var FILTER_LABEL={inscription:"Inscriptions",plot:"Plots",citizen:"Citizens",rune:"KATRUNES"};
  count.textContent="Showing "+shown.length+" of "+filtered.length+" listing(s)"
   +(mkRuneId?" for rune "+mkRuneId:mkFilter==="all"?"":" in "+(FILTER_LABEL[mkFilter]||"Inscriptions"))+" · page size "+PAGE_SIZE+".";
  box.appendChild(count);
@@ -811,7 +811,7 @@ function render(listings){var box=el("kmkt-list");if(!box)return;
   var h=document.createElement("h4");h.className="kmkt-group";
   var floor=Math.min.apply(null,gr.items.map(function(l){
    return Number.isSafeInteger(l.priceSat)?l.priceSat:Infinity;}));
-  h.textContent=(gr.kind==="rune"?"Rune collection · "+gr.id
+  h.textContent=(gr.kind==="rune"?"KatRune collection · "+gr.id
    :gr.kind==="plot"?"KATLAS Plots collection"
    :gr.kind==="citizen"?"KATLAS Citizens collection"
    :"Inscriptions collection")
@@ -821,7 +821,7 @@ function render(listings){var box=el("kmkt-list");if(!box)return;
   if(gr.type==="rune"&&gateway()){
    getJson("/rune/"+encodeURIComponent(gr.id)).then(function(d){
     var r=(d&&d.rune)||d||{};
-    if(r.spacedName||r.name)h.textContent="Rune collection · "+String(r.spacedName||r.name)
+    if(r.spacedName||r.name)h.textContent="KatRune collection · "+String(r.spacedName||r.name)
      +" ("+gr.id+") · "+gr.items.length+" listing(s)"
      +(isFinite(floor)?" · floor "+kat(floor):" · floor UNKNOWN")
      +((r.logoInscriptionId||(r.logo&&r.logo.inscriptionId))?" · logo etched":" · no logo etched");
@@ -873,7 +873,7 @@ var st=rs[1]||{};
 var rate=(typeof st.feeRateSatPerVb==="number"&&st.feeRateSatPerVb>0)?st.feeRateSatPerVb:1;
 var params=buildBuyParams(revealed,addr,rs[0].utxos,rate);
 say("Approve in your wallet: price "+kat(b.priceSat)+" + fee "+kat(b.feeSat)
-+" + network fee "+params.psbt.feeSat+" sat at "+rate+" sat/vB. Nothing broadcast until you approve.");
++" + network fee "+params.psbt.feeSat+" Katoshi at "+rate+" Katoshi/vB. Nothing broadcast until you approve.");
 return p.signMarketPsbt(params);});});})
 .then(function(signed){if(!signed||!signed.txHex)throw new Error("Wallet returned no signed txHex; nothing broadcast.");
 say("Wallet approved — broadcasting the sale on KAT testnet…");

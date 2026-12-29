@@ -463,12 +463,12 @@ export async function runUiNavigationChecks(html) {
       ['etching_txid', etchTxid]],
     fields: { id: '240:1', number: '0', etchingTxid: etchTxid,
       mints: '3', supply: '3', premine: '0', height: '240',
-      contentType: 'Rune etching record (live KAT testnet)' },
+      contentType: 'KatRune etching record (live KAT testnet)' },
     contentText: 'KILLAH•TOOLS•TEST #0\nrune_id: 240:1' });
   hashTo('#runes/detail/240:1');
   ok($('detail-overlay').hidden === false &&
      $('detail-root').textContent.includes('KILLAH•TOOLS•TEST #0') &&
-     $('detail-root').textContent.includes('Rune ID: 240:1') &&
+     $('detail-root').textContent.includes('KatRune ID: 240:1') &&
      $('detail-root').textContent.includes(
        'Etching txid: ' + etchTxid),
     'live rune detail shows name #number, rune ID, full etching txid');
@@ -839,7 +839,7 @@ export async function runUiNavigationChecks(html) {
   $('kw-drawer-close').click();
   ok(sandbox.__katDrawer.isOpen()===false,'drawer closes');
   ok(sandbox.__katDrawer.autoRefreshMs===15000 && html.includes('etchedRunes'),
-    'portfolio auto-refresh 15s + etchedRunes wired');
+    'portfolio auto-refresh 15s + etchedKATRUNES wired');
   /* Rich portfolio: etched premine-0 rune shows with 0 balance,
      assets counts, activity type label, absent-field tolerance,
      honest UNKNOWN offline. */
@@ -875,7 +875,7 @@ export async function runUiNavigationChecks(html) {
     for (let i = 0; i < 10; i++) { flushTimers(); await tick(); }
     sandbox.__katDrawer.open(); await tick();
     ok(sandbox.__katDrawer.state() === 'live', 'portfolio live from gateway: '+sandbox.__katDrawer.state()+' summary='+$('kw-drawer-summary').textContent);
-    ok($('kw-drawer-summary').textContent.includes('KAT 20.00000000') && $('kw-drawer-summary').textContent.includes('Inscriptions 1') && $('kw-drawer-summary').textContent.includes('Runes 1'), 'web wallet summary shows KAT/inscriptions/runes');
+    ok($('kw-drawer-summary').textContent.includes('KAT 20.00000000') && $('kw-drawer-summary').textContent.includes('Inscriptions 1') && $('kw-drawer-summary').textContent.includes('KATRUNES 1'), 'web wallet summary shows KAT/inscriptions/runes');
     ok($('kw-drawer-sub').textContent === 'Spendable 20.00000000 KAT',
       'balance card sub shows ONLY Spendable amount (verbose status line removed 2026-12-25)');
     drawerTab('runes');
@@ -885,9 +885,9 @@ export async function runUiNavigationChecks(html) {
       'etched premine-0 rune shows 0 balance mintable');
     drawerTab('assets');
     ok($('kw-drawer-body').textContent.includes('Inscriptions: 1') &&
-       $('kw-drawer-body').textContent.includes('Rune balances: 0') &&
+       $('kw-drawer-body').textContent.includes('KatRune balances: 0') &&
        $('kw-drawer-body').textContent
-         .includes('Runes etched by you: 1'),
+         .includes('KATRUNES etched by you: 1'),
       'assets summary counts inscriptions/runes/etched');
     drawerTab('activity');
     ok($('kw-drawer-body').textContent.includes('RUNE-ETCH'),
@@ -897,7 +897,7 @@ export async function runUiNavigationChecks(html) {
     drawerTab('runes');
     ok($('kw-drawer-body').textContent
         .includes('etched UNKNOWN'),
-      'absent etchedRunes tolerated as UNKNOWN');
+      'absent etchedKATRUNES tolerated as UNKNOWN');
     sandbox.fetch = () => Promise.reject(new Error('offline'));
     const offlineRefresh = sandbox.__katDrawer.refresh();
     for (let i = 0; i < 10; i++) { flushTimers(); await tick(); }
@@ -1000,7 +1000,7 @@ export async function runUiNavigationChecks(html) {
     $('kw-send-max').click(); await tick2();
     ok($('kw-send-amount').value === '1.49999663'
       && $('kw-send-amount-msg').textContent.includes('MAX')
-      && $('kw-send-amount-msg').textContent.includes('337 sat'),
+      && $('kw-send-amount-msg').textContent.includes('337 Katoshi'),
       'MAX = listed spendable minus Avg fee, no change: ' + $('kw-send-amount').value);
     documentStub.querySelector('[data-kw-fee="fast"]').click(); await tick2();
     ok($('kw-send-amount').value === '1.49999157'
@@ -1028,7 +1028,7 @@ export async function runUiNavigationChecks(html) {
     $('kw-send-prepare').click(); await tick2();
     ok($('kw-send-review-box').hidden === false
       && $('kw-send-review').textContent.includes('killah.kat → ' + dest)
-      && $('kw-send-review').textContent.includes('Service fee: 0 sat')
+      && $('kw-send-review').textContent.includes('Service fee: 0 Katoshi')
       && $('kw-send-review').textContent.includes('Total debit:')
       && $('kw-send-review').textContent.includes('Remaining available after send:')
       && $('kw-send-review').textContent.includes('protected excluded 1'),

@@ -37,7 +37,7 @@ export const KAT_EVAL_REFERENCE_RANGE =
  * trades (testnet coins have no value). When a real market exists,
  * change THIS constant and every surface follows. Portal display
  * surfaces only; the docs-side $0.05 floor above is separate and
- * unchanged. NEVER shown in Mempool (feerates are sat/vB only). */
+ * unchanged. NEVER shown in Mempool (feerates are Katoshi/vB only). */
 export const KAT_DISPLAY_REFERENCE_USD_PER_KAT = 0.01;
 export const KAT_DISPLAY_REFERENCE_LINE =
   'Display reference: $0.01 per KAT — reference evaluation, not a market price · KAT is NOT LISTED';

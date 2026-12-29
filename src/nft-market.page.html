@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>KAT NFT Market — KATORDINALS Storefront (KAT Testnet)</title>
-<meta name="description" content="The KATORDINALS storefront: live KAT testnet listings — inscriptions, KATLAS plots and citizens, runes and rare sats. Signed offers, on-chain settlement, 1.5% buyer-side marketplace fee. Testnet only — testnet coins have no value.">
+<meta name="description" content="The KATORDINALS storefront: live KAT testnet listings — inscriptions, KATLAS plots and citizens, KatRunes and Rare KATs. Signed offers, on-chain settlement, 1.5% buyer-side marketplace fee. Testnet only — testnet coins have no value.">
 <style>
 :root{--bg:#07090d;--panel:#0b0f16;--panel2:#101623;--line:#2b3347;--ink:#e8ecf4;--mut:#a3a3a3;--gold:#f4c542;--gold2:#ffb020;--red:#e10618;--green:#10b981}
 *{box-sizing:border-box}
@@ -89,7 +89,7 @@ section.blk{margin-top:26px}
 .pv img{max-width:100%;max-height:100%;object-fit:contain}
 .pv-text{margin:0;width:100%;height:100%;overflow:auto;text-align:left;font:11.5px/1.45 ui-monospace,Menlo,Consolas,monospace;color:#c9d2e0;padding:8px;white-space:pre-wrap;overflow-wrap:anywhere}
 .pv audio,.pv video{width:100%}
-/* ---- rare sats shelf ---- */
+/* ---- Rare KATs shelf ---- */
 .shelf{border:1px solid #4a3a10;border-radius:14px;padding:14px;background:linear-gradient(180deg,rgba(244,197,66,.06),rgba(244,197,66,.015));margin:14px 0}
 .rarity{display:inline-block;padding:2px 8px;border-radius:999px;font:800 10.5px system-ui,sans-serif;letter-spacing:.06em;margin:0 4px 4px 0;border:1px solid var(--line);color:var(--ink);background:#131a26}
 .rarity.MYTHIC{background:linear-gradient(180deg,#f4c542,#b97f10);color:#171106;border-color:#8a6a14}
@@ -184,15 +184,15 @@ footer b{color:var(--ink)}
  <nav class="doors">
   <a class="btn" href="https://8ie8ieengine.xyz/">← 8IE8IE Engine (main door)</a>
   <a class="btn" href="https://8ie8ieengine.xyz/#panel-marketplace">Portal Marketplace panel</a>
-  <a class="btn" href="rare-sats.html">Rare Sats explorer</a>
+  <a class="btn" href="rare-sats.html">Rare KATs explorer</a>
  </nav>
 </div></header>
 
 <section class="blk" aria-labelledby="shelf-h">
- <div class="blk-head"><h2 id="shelf-h">Rare Sats Shelf</h2><span class="tag">RARE SATS</span></div>
- <p class="sub">Listings whose asset UTXO carries sats the KAT Rare Sats index classifies as uncommon or better — rarity classes and mathematical exotics read from the index, never assigned by hand. A rarity label alone never protects a sat; protection is the wallet's protected-UTXO rule and the index's isolation plan.</p>
+ <div class="blk-head"><h2 id="shelf-h">Rare KATs Shelf</h2><span class="tag">RARE KATS</span></div>
+ <p class="sub">Listings whose asset UTXO carries Katoshis the KAT Rare KATs index classifies as uncommon or better — rarity classes and mathematical exotics read from the index, never assigned by hand. A rarity label alone never protects a sat; protection is the wallet's protected-UTXO rule and the index's isolation plan.</p>
  <div class="shelf">
-  <p id="shelf-status" aria-live="polite">Checking the Rare Sats index…</p>
+  <p id="shelf-status" aria-live="polite">Checking the Rare KATs index…</p>
   <div id="shelf-grid" class="kmkt-cards"></div>
  </div>
 </section>
@@ -221,7 +221,7 @@ footer b{color:var(--ink)}
     <button type="button" class="btn rail-cat" data-cat="inscription">Inscriptions</button>
     <button type="button" class="btn rail-cat" data-cat="plot">Plots</button>
     <button type="button" class="btn rail-cat" data-cat="citizen">Citizens</button>
-    <button type="button" class="btn rail-cat" data-cat="rune">Runes</button>
+    <button type="button" class="btn rail-cat" data-cat="rune">KATRUNES</button>
    </div>
   </div>
   <div class="rail-group"><span class="rail-label">Asking price (KAT)</span>
@@ -240,7 +240,7 @@ footer b{color:var(--ink)}
   </div>
   <div class="rail-group"><span class="rail-label">Rarity</span>
    <label class="rail-check"><input type="checkbox" id="f-rare" disabled> Carries classified sats only</label>
-   <span class="rail-note" id="f-rare-note">Rare Sats index not reachable yet — this filter lights up with the shelf.</span>
+   <span class="rail-note" id="f-rare-note">Rare KATs index not reachable yet — this filter lights up with the shelf.</span>
   </div>
   <button type="button" class="btn" id="f-clear">Clear view filters</button>
   <p class="rail-note" id="view-note" aria-live="polite"></p>
@@ -250,7 +250,7 @@ footer b{color:var(--ink)}
   <button type="button" class="btn" id="kmkt-refresh">Refresh listings</button>
   <div id="kmkt-list"></div>
   <h3 style="margin-top:18px">List my asset (testnet)</h3>
-  <div class="kmkt-grid"><div><label for="kmkt-type">Asset type</label><select id="kmkt-type"><option value="inscription">Inscription</option><option value="rune">Rune</option></select></div>
+  <div class="kmkt-grid"><div><label for="kmkt-type">Asset type</label><select id="kmkt-type"><option value="inscription">Inscription</option><option value="rune">KatRune</option></select></div>
   <div><label for="kmkt-days">Expires in (days, 1–30)</label><input id="kmkt-days" type="number" min="1" max="30" value="7" inputmode="numeric"></div></div>
   <label for="kmkt-asset">Inscription id / rune id (must be owned by your connected tkat1 wallet)</label>
   <input id="kmkt-asset" type="text" autocomplete="off" placeholder="txid i0 / rune id">
