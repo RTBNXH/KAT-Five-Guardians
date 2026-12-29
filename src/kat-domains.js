@@ -1,4 +1,10 @@
-/* .kat domains — inscription-based registry (gateway only).
+/* KAT domains — inscription-based TESTNET registry (gateway only).
+ *
+ * KAT-2026-063 (2026-12-29, Ivan): TLDs .kom, .rom and .8ie added
+ * alongside .kat. Testnet registry only — these suffixes are
+ * namespaces in this inscription registry, resolved by KAT
+ * gateways/portal. They are NOT ICANN TLDs, NOT DNS names, and
+ * confer no DNS/ICANN rights or resolution.
  *
  * Pure module: no chain, network, filesystem, or Buffer access.
  * The gateway indexer feeds it confirmed inscription records; it
@@ -14,13 +20,14 @@
  *   application/json {"p":"kat-domain","op":"claim",
  *                     "name":"name.kat",
  *                     "records":{...}}   (records optional)
- * Namespaces (2026-12-26, DeWayn): the registry is name +
- * namespace; first-claim-wins applies PER namespace, so
- * killah.kat and killah.company are different assets. Known
- * namespaces: kat, company, nexthustle (brand display
- * .NextHustle, stored/resolved lowercase), katordinals,
- * enterprise. Any other suffix (e.g. .rtbnxh, .xyz) is not a
- * claim. Content-type parameters (e.g. ;charset=utf-8) are
+ * Namespaces: the registry is name + namespace;
+ * first-claim-wins applies PER namespace, so killah.kat,
+ * killah.kom, killah.rom, killah.8ie and killah.company are
+ * different assets. Known namespaces: kat, kom, rom, 8ie
+ * (063), company, nexthustle (brand display .NextHustle,
+ * stored/resolved lowercase), katordinals, enterprise
+ * (2026-12-26). Any other suffix (e.g. .rtbnxh, .xyz, .com)
+ * is not a claim. Content-type parameters (e.g. ;charset=utf-8) are
  * allowed; the base type must be text/plain or application/json.
  * A bare name under application/json is not JSON and not a claim.
  * Unknown top-level JSON keys reject the claim (fail closed, no
@@ -66,8 +73,14 @@
 export const KAT_DOMAIN_SUFFIX = '.kat';
 /* Namespaces: id is the stored/resolved lowercase suffix;
  * display is the brand form shown in the portal. */
+export const KAT_DOMAIN_REGISTRY_LABEL =
+  'KAT testnet registry only - not ICANN, not DNS; '
+  + 'names resolve only via KAT gateways/portal';
 export const KAT_DOMAIN_NAMESPACES = [
   { id: 'kat', display: '.kat' },
+  { id: 'kom', display: '.kom' },
+  { id: 'rom', display: '.rom' },
+  { id: '8ie', display: '.8ie' },
   { id: 'company', display: '.company' },
   { id: 'nexthustle', display: '.NextHustle' },
   { id: 'katordinals', display: '.katordinals' },
@@ -499,6 +512,9 @@ export function katDomainEntryView(entry, opts = {}) {
   const view = {
     name: entry.name, label: entry.label,
     namespace: entry.namespace || katDomainNamespaceOf(entry.name),
+    tld: entry.namespace || katDomainNamespaceOf(entry.name),
+    registry: 'kat-testnet-registry', testnet: true,
+    dns: false, icann: false,
     valid: true, reserved: false, claimable: false,
     available: false, status,
     owner,
@@ -537,6 +553,8 @@ export function resolveKatDomain(registry, input, opts = {}) {
   if (v.reserved) {
     return {
       name: v.name, label: v.label, namespace: v.namespace,
+      tld: v.namespace, registry: 'kat-testnet-registry',
+      testnet: true, dns: false, icann: false,
       valid: true, reserved: true,
       claimable: false, available: false, status: 'reserved',
       owner: null, inscriptionId: null, number: null,
@@ -551,6 +569,8 @@ export function resolveKatDomain(registry, input, opts = {}) {
   if (entry) return katDomainEntryView(entry, opts);
   return {
     name: v.name, label: v.label, namespace: v.namespace,
+    tld: v.namespace, registry: 'kat-testnet-registry',
+    testnet: true, dns: false, icann: false,
     valid: true, reserved: false,
     claimable: true, available: true, status: 'available',
     owner: null, inscriptionId: null, number: null,

@@ -104,3 +104,18 @@ proof requirement: a claimed name must be ACTIVE and REACHABLE.
   8ie8ieengine.xyz until DeWayn approves a push. Gateway side
   is live, so the on-chain/registry half works today; the
   live portal still shows the .kat-only UI until then.
+
+## Update 2026-12-29 — KAT-2026-063: .kom / .rom / .8ie
+
+Ivan added TLDs .kom, .rom, .8ie alongside .kat. KAT **testnet
+registry only — not ICANN, not DNS**; names resolve only via KAT
+gateways/portal and confer no DNS/ICANN rights. Same model:
+first confirmed claim wins per full name (alice.kat ≠ alice.kom
+≠ alice.rom ≠ alice.8ie), exact lowercase ASCII claim names
+(uppercase/unicode-spoof/xn--/leading, trailing or consecutive
+hyphen invalid), every other suffix rejected. Implemented in
+src/kat-domains.js (canonical registry; gateway1 source
+tools/testnet-gateway.mjs gains /names + /resolve aliases),
+portal Domains/FORGE/explorer UI + share shim, and the RAK
+gateway package v2.1 (phase C). Live gateway/RAK deploy and
+hardware verification pending Ivan/AIM.

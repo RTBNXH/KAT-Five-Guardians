@@ -436,6 +436,7 @@ const checks=[
  ['domain short link d/ + Share panel QR carries it (2026-12-27)',idx.includes('function shortDomainUrl')&&idx.includes('/d/?')&&idx.includes('Copy short link')&&idx.includes('drawQr(qrBox,shortUrl)')],
  ['share shims p/ + d/ present in website + docs',existsSync(new URL('./p/index.html',import.meta.url))&&existsSync(new URL('./d/index.html',import.meta.url))&&existsSync(new URL('../docs/p/index.html',import.meta.url))&&existsSync(new URL('../docs/d/index.html',import.meta.url))],
  ['share shim p/ routes to the portal plot view',readFileSync(new URL('./p/index.html',import.meta.url),'utf8').includes('/#katlas/plot/')],
+ ['KAT-2026-063 .kom/.rom/.8ie testnet-registry TLDs not ICANN/DNS',idx.includes('data-kd-ns="kom"')&&idx.includes('data-kd-ns="rom"')&&idx.includes('data-kd-ns="8ie"')&&idx.includes('value="kom"')&&idx.includes('value="8ie"')&&idx.includes('data-fgx-ns')&&idx.includes('KAT testnet registry only — not ICANN, not DNS')&&idx.includes('not a KAT testnet-registry namespace')&&(()=>{const d=readFileSync(new URL('./d/index.html',import.meta.url),'utf8');return d.includes('kom|rom|8ie')&&d.includes('not ICANN, not DNS')})()],
  ['share shim d/ routes to the portal domain view + carries the gateway deploy switch',(()=>{const d=readFileSync(new URL('./d/index.html',import.meta.url),'utf8');return d.includes('/#domain/')&&d.includes('/open')&&d.includes('VIA_SHARE_ENDPOINT')&&d.includes('gateway.8ie8ieengine.xyz/s/')})()],
 ];
 let fail=0;for(const[n,ok]of checks){console.log((ok?'ok ':'FAIL ')+n);if(!ok)fail++}

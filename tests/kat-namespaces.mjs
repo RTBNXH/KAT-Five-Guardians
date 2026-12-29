@@ -1,7 +1,9 @@
-// KAT name namespaces (2026-12-26, DeWayn): registry is
-// name + namespace — kat, company, nexthustle (brand
-// .NextHustle), katordinals, enterprise. First-claim-wins PER
-// namespace; .kat backward compatibility is regression-locked.
+// KAT name namespaces: registry is name + namespace — kat,
+// kom, rom, 8ie (KAT-2026-063, 2026-12-29, Ivan; KAT testnet
+// registry only, NOT ICANN/DNS), company, nexthustle (brand
+// .NextHustle), katordinals, enterprise (2026-12-26).
+// First-claim-wins PER namespace; .kat backward compatibility
+// is regression-locked.
 // Run: node tests/kat-namespaces.mjs
 import assert from 'node:assert';
 import { readFileSync } from 'node:fs';
@@ -25,10 +27,16 @@ const mk = (name, owner, ct, content) => ({
 
 /* ---- namespace table + suffix parsing ---- */
 assert.deepEqual(KAT_DOMAIN_NAMESPACE_IDS,
-  ['kat', 'company', 'nexthustle', 'katordinals', 'enterprise']);
+  ['kat', 'kom', 'rom', '8ie', 'company', 'nexthustle',
+    'katordinals', 'enterprise']);
 assert.equal(KAT_DOMAIN_NAMESPACES.find((x) => x.id === 'nexthustle')
   .display, '.NextHustle');
 assert.equal(katDomainNamespaceOf('killah.kat'), 'kat');
+assert.equal(katDomainNamespaceOf('killah.kom'), 'kom');
+assert.equal(katDomainNamespaceOf('killah.rom'), 'rom');
+assert.equal(katDomainNamespaceOf('killah.8ie'), '8ie');
+assert.equal(katDomainNamespaceOf('killah.com'), null,
+  '.com is not a KAT namespace — no ICANN/DNS claim');
 assert.equal(katDomainNamespaceOf('killah.company'), 'company');
 assert.equal(katDomainNamespaceOf('killah.nexthustle'), 'nexthustle');
 assert.equal(katDomainNamespaceOf('killah.katordinals'), 'katordinals');
@@ -142,12 +150,53 @@ console.log('ok .kat backward compatibility (legacy claims + sites)');
 /* ---- portal UI carries namespaces ---- */
 const idx = readFileSync(new URL('../website/index.html',
   import.meta.url), 'utf8');
-for (const s of ['data-kd-ns="company"', 'data-kd-ns="nexthustle"',
-    'data-kd-ns="katordinals"', 'data-kd-ns="enterprise"',
+for (const s of ['data-kd-ns="kom"', 'data-kd-ns="rom"',
+    'data-kd-ns="8ie"', 'data-kd-ns="company"',
+    'data-kd-ns="nexthustle"', 'data-kd-ns="katordinals"',
+    'data-kd-ns="enterprise"', 'value="kom"', 'value="8ie"',
     'id="kd-idx-ns"', 'data-fgx-ns', 'setNamespace',
-    'is not a KAT namespace', 'All namespaces']) {
+    'not a KAT testnet-registry namespace',
+    'KAT testnet registry only — not ICANN, not DNS',
+    'All namespaces']) {
   assert.ok(idx.includes(s), 'built portal missing: ' + s);
 }
 console.log('ok portal namespace selector / filter / FORGE pills');
+
+/* ---- KAT-2026-063: claim each new TLD, overwrite, resolve ---- */
+const reg063 = buildKatDomainRegistry([
+  mk('alice.kat', OWNER, 'application/json', JSON.stringify({
+    p: 'kat-domain', op: 'claim', name: 'alice.kat', records: {} })),
+  mk('alice.kom', OWNER2, 'application/json', JSON.stringify({
+    p: 'kat-domain', op: 'claim', name: 'alice.kom', records: {} })),
+  mk('alice.rom', OWNER, 'application/json', JSON.stringify({
+    p: 'kat-domain', op: 'claim', name: 'alice.rom', records: {} })),
+  mk('alice.8ie', OWNER2, 'application/json', JSON.stringify({
+    p: 'kat-domain', op: 'claim', name: 'alice.8ie', records: {} })),
+  mk('alice.kom', OWNER), // non-owner duplicate: never takes over
+  mk('mallory.xyz', OWNER), // invalid TLD: not a claim
+  mk('Mallory.kom', OWNER), // uppercase claim: invalid, not normalized
+  mk('аlice.kat', OWNER), // Cyrillic-а homoglyph spoof: not a claim
+  mk('a--b.rom', OWNER), // consecutive hyphen: not a claim
+]);
+assert.equal(reg063.size, 4, 'only the four valid TLD claims register');
+assert.equal(resolveKatDomain(reg063, 'alice.kat').owner, OWNER);
+assert.equal(resolveKatDomain(reg063, 'alice.kom').owner, OWNER2,
+  'first .kom claim wins; overwrite duplicate rejected');
+assert.equal(resolveKatDomain(reg063, 'alice.kom').duplicateCount, 1);
+assert.equal(resolveKatDomain(reg063, 'ALICE.ROM').owner, OWNER,
+  'lookup folds case to the exact lowercase claim');
+assert.equal(resolveKatDomain(reg063, 'alice.8ie').tld, '8ie');
+assert.equal(resolveKatDomain(reg063, 'alice.8ie').dns, false);
+assert.equal(resolveKatDomain(reg063, 'alice.8ie').icann, false);
+assert.equal(resolveKatDomain(reg063, 'alice.8ie').registry,
+  'kat-testnet-registry');
+assert.equal(resolveKatDomain(reg063, 'nope.kom').available, true);
+assert.equal(resolveKatDomain(reg063, 'alice.xyz'), null,
+  'invalid TLD lookup refused');
+assert.equal(listKatDomains(reg063, 100, { namespace: 'kom' })
+  .domainCount, 1);
+assert.equal(listKatDomains(reg063, 100, { namespace: '8ie' })
+  .domains[0].name, 'alice.8ie');
+console.log('ok KAT-2026-063 .kom/.rom/.8ie claim/overwrite/resolve');
 
 console.log('PASS kat-namespaces');
