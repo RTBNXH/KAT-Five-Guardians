@@ -352,4 +352,23 @@ await t('F22 XHR broadcast cannot bypass the gate', async () => {
   delete globalThis.__katGatewayFailover;
 });
 
+await t('F11 status/witness block race: one re-probe re-binds the tip', async () => {
+  const secHash = 'cd'.repeat(32);
+  let gw2StatusCalls = 0;
+  const fetchImpl = (url) => {
+    let body;
+    if (url.endsWith('/witness')) body = witness({ height: 4661, bestHash: secHash });
+    else if (url.startsWith('https://gateway2.')) {
+      gw2StatusCalls++;
+      body = gw2StatusCalls === 1 ? statusBody()
+        : statusBody({ height: 4661, indexerHeight: 4661, bestHash: secHash });
+    } else body = statusBody({ height: 4661, indexerHeight: 4661, bestHash: secHash });
+    return Promise.resolve({ ok: true, json: () => Promise.resolve(body) });
+  };
+  const s = await F.probeAll(fetchImpl, { gateways: [F.GATEWAYS[0], gw2], nowSec: NOW });
+  assert.equal(gw2StatusCalls, 2);
+  assert.equal(s.state, 'agree', s.label);
+  assert.equal(s.blockBuyBroadcast, false);
+});
+
 console.log(`gateway-failover: ${n} checks passed`);

@@ -171,6 +171,10 @@
   function probeGateway(gateway, fetchImpl, opts) {
     opts = opts || {};
     var timeoutMs = opts.timeoutMs || RULES.timeoutMs;
+    return probeGatewayOnce(gateway, fetchImpl, opts, timeoutMs, false);
+  }
+
+  function probeGatewayOnce(gateway, fetchImpl, opts, timeoutMs, retried) {
     return fetchJson(fetchImpl, gateway.base + '/status', timeoutMs).then(function (s) {
       var probe = normalizeStatus(gateway, s);
       var bad = statusInvalidReason(probe);
@@ -190,6 +194,13 @@
              about the /status answers this gateway is serving. */
           if (v.status === 'VERIFIED' &&
               (probe.witnessHeight !== probe.height || probe.witnessHash !== probe.bestHash)) {
+            /* Live race (2026-12-29, h4713 status -> h4714 witness):
+               a block landing between the /status and /witness
+               fetches makes a VERIFIED witness disagree with the
+               just-fetched status. Re-probe the pair ONCE; only a
+               mismatch that survives the retry is INVALID. */
+            if (!retried)
+              return probeGatewayOnce(gateway, fetchImpl, opts, timeoutMs, true);
             probe.witness = { status: 'INVALID',
               reason: 'witness tip h' + probe.witnessHeight + '/' + probe.witnessHash +
                 ' != status tip h' + probe.height + '/' + probe.bestHash };
