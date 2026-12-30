@@ -78,7 +78,8 @@
       ? mp.projectedBlocks : [];
     return blocks.slice(0, 3).map(function (b, i) {
       var mins = (i + 1) * TARGET_SEC / 60;
-      return { label: b.label || (i === 0 ? 'Next block' : 'Block +' + i),
+      return { index: i,
+        label: b.label || (i === 0 ? 'Next block' : 'Block +' + i),
         median: num(b.medianFeeRate), lo: num(b.minFeeRate),
         hi: num(b.maxFeeRate), totalFeeKat: kat(b.totalFeeSat),
         txCount: num(b.txCount) || 0, vsize: num(b.totalVsize) || 0,
@@ -702,7 +703,14 @@
       if (state.stale) proj.appendChild(el('div', 'cube proj dim',
         'STALE — gateway flap, last known from '
         + new Date(state.at).toLocaleTimeString()));
-      cubes.forEach(function (c, i) {
+      /* Ivan 2026-12-30: projected cubes read farthest-first
+       * left to right (~7.5, ~5, ~2.5 min) so the NEXT block sits
+       * nearest the divider/confirmed cubes, like mempool.space.
+       * Packing is unchanged: ancestor-feerate order fills the
+       * next block with the highest-fee txs first; slower txs land
+       * in the later cubes only when earlier blocks fill. Drill
+       * uses c.index, the true projected-block index. */
+      cubes.slice().reverse().forEach(function (c) {
         var d = el('button', 'cube proj');
         d.type = 'button';
         d.appendChild(el('div', 'fee', c.txCount
@@ -722,7 +730,9 @@
           c.fillPct !== null ? c.fillPct
             : c.vsize / BLOCK_VSIZE_CAP * 100)) + '%';
         fill.appendChild(bar); d.appendChild(fill);
-        d.addEventListener('click', function () { drillProjected(i); });
+        d.setAttribute('aria-label', c.label + ' projected, ' + c.etaText);
+        d.addEventListener('click', function () {
+          drillProjected(c.index); });
         proj.appendChild(d);
       }); }
     if (conf) { conf.textContent = '';
