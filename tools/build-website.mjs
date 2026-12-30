@@ -10232,7 +10232,7 @@ html = html
   .replace('<div class="fee" id="mp-cube-fee">~1.3 sat/vB avg</div><div class="range">fee range UNKNOWN</div><div class="total">0.00130321 KAT</div><div class="txs">11 transactions</div>',
     '<div class="fee" id="mp-cube-fee">UNKNOWN Katoshi/vB</div><div class="range">fee range UNKNOWN</div><div class="total">— KAT</div><div class="txs">transactions UNKNOWN</div>')
   .replace('Cube 1 aggregates the full proof mempool (11 txs · 130,321 sats · 100,957 bytes, 2026-12-12). Per-block projection needs a live gateway.',
-    'Projected blocks fill from the live gateway mempool in ancestor-feerate order. UNKNOWN offline.')
+    'Each cube is one block at the consensus ceiling: 4,000,000 weight units (4 MWU) = 1,000,000 virtual bytes (1 vMB); raw size varies with the witness discount. Projected blocks fill from the live gateway mempool in ancestor-feerate order; confirmed cubes are the latest KAT testnet blocks. Tap a cube for its transactions / block detail. UNKNOWN offline.')
   .replace('Average derived from proof totals (130,321 sats / 100,957 bytes). Priority tiers need live fee estimation — not invented.',
     'Priority tiers are live projected-block cutoff estimates from the actual mempool — UNKNOWN offline, never invented.')
   .replace('Visualization of the 11 proof transactions as equal-area squares. Per-transaction size, fee, and category were not in the proof record — categories are unclassified, colors are illustrative only.',
