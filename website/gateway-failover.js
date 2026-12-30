@@ -541,6 +541,59 @@
     return state.label;
   }
 
+  /* Honest secondary diagnosis (2026-12-29 inscribe retry): a
+     browser "Failed to fetch" against gateway2/gateway3 cannot
+     distinguish CORS (no Access-Control-Allow-Origin for
+     https://8ie8ieengine.xyz) from the gateway being down or a
+     network drop — say exactly that, never guess one cause. */
+  function secondaryDiagnosis(state) {
+    var secs = state && Array.isArray(state.gateways)
+      ? state.gateways.filter(function (g) {
+          return g && g.id !== 'gateway1'; }) : [];
+    var parts = secs.map(function (g) {
+      return g.id + ': ' + (g.error || (g.witness
+        ? 'witness ' + g.witness : 'no verified witness'));
+    });
+    var fetchFail = secs.some(function (g) {
+      return /failed to fetch|load failed|network/i.test(g.error || '');
+    });
+    return (parts.length ? parts.join('; ') : 'no secondary probe result') +
+      (fetchFail
+        ? ' — browser "Failed to fetch" here means the secondary ' +
+          'gateways are unreachable from this page: either CORS ' +
+          '(gateway2/gateway3 not sending Access-Control-Allow-Origin ' +
+          'for the https://8ie8ieengine.xyz origin; the gateway v2.8 CORS fix ' +
+          'must be installed on the RAKs) or the gateways/network ' +
+          'are down — the browser cannot tell which'
+        : '');
+  }
+
+  /* Witness cross-check retry with backoff (2026-12-29): re-probe
+     until a VERIFIED secondary passes or attempts run out. Never
+     fail-open: the returned state still blocks unless
+     assertCanBuyBroadcast passes on it. Delays/sleep injectable
+     for tests; each probe keeps its per-gateway timeout. */
+  function refreshWithBackoff(fetchImpl, opts) {
+    opts = opts || {};
+    var attempts = opts.attempts || 3;
+    var delays = opts.delaysMs || [1500, 4000];
+    var sleep = opts.sleep || function (ms) {
+      return new Promise(function (r) { setTimeout(r, ms); });
+    };
+    var attempt = function (i) {
+      if (opts.onAttempt) opts.onAttempt(i + 1, attempts);
+      return probeAll(fetchImpl, opts.probeOpts).then(function (state) {
+        try { assertCanBuyBroadcast(state); return state; }
+        catch (e) {
+          if (i + 1 >= attempts) return state;
+          return sleep(delays[Math.min(i, delays.length - 1)])
+            .then(function () { return attempt(i + 1); });
+        }
+      });
+    };
+    return attempt(0);
+  }
+
   function assertCanBuyBroadcast(state) {
     if (!state)
       throw new Error('Buy/broadcast blocked: gateway cross-check has not completed yet. ' +
@@ -703,6 +756,8 @@
     verifyWitness: verifyWitness, probeGateway: probeGateway, probeAll: probeAll,
     statusInvalidReason: statusInvalidReason, qualifyingSecondary: qualifyingSecondary,
     crossCheck: crossCheck, assertCanBuyBroadcast: assertCanBuyBroadcast,
+    secondaryDiagnosis: secondaryDiagnosis,
+    refreshWithBackoff: refreshWithBackoff,
     isBroadcastRequest: isBroadcastRequest, installBroadcastGuard: installBroadcastGuard,
     installXhrGuard: installXhrGuard, proveAncestry: proveAncestry,
     headerAncestry: headerAncestry,

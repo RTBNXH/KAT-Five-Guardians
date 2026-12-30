@@ -5507,7 +5507,7 @@ steps:steps,active:active,doneUpto:doneUpto,detail:detail,err:err,
 txid:(pending&&pending.commit)?pending.commit.txid:null,
 inscription:(pending&&pending.reveal)?pending.reveal.inscriptionId:null,
 done:doneUpto===steps.length-1,
-needsTap:((st==="RECOVERY_COMMIT_FUNDED"||st==="COMMIT_UNCONFIRMED_REVEAL_PENDING")&&!(pending&&pending.signedReveal))};
+needsTap:(((st==="RECOVERY_COMMIT_FUNDED"||st==="COMMIT_UNCONFIRMED_REVEAL_PENDING")&&!(pending&&pending.signedReveal))||(/_BROADCAST_UNREACHABLE$|_GATEWAY_TIMEOUT$/.test(st||"")&&pending&&pending.commit&&!pending.resolved))};
 if(!err)lastCardSteps={steps:steps,active:active,doneUpto:doneUpto};
 else if(lastCardSteps){model.steps=lastCardSteps.steps;model.active=lastCardSteps.active;model.doneUpto=lastCardSteps.doneUpto;}
 return model;}
@@ -5578,7 +5578,8 @@ c.querySelector("#fgfc-meta").textContent=model.inscription
 ?("Inscription: "+model.inscription)
 :(model.txid?("First part: "+model.txid):"");
 var a=c.querySelector("#fgfc-action");
-if(model.err||model.done){a.hidden=false;a.textContent="Close";a.setAttribute("data-act","close");}
+if(model.needsTap&&pending&&pending.commit&&!pending.resolved){a.hidden=false;a.textContent="RETRY REVEAL ONLY — no new charge";a.setAttribute("data-act","resume");}
+else if(model.err||model.done){a.hidden=false;a.textContent="Close";a.setAttribute("data-act","close");}
 else if(model.needsTap){a.hidden=false;a.textContent="Finish the second part";a.setAttribute("data-act","resume");}
 else a.hidden=true;}
 function fail(code,detail){var e=new Error(code);e.code=code;e.detail=detail||"";return e;}
@@ -5600,7 +5601,7 @@ function getJson(url){return fetch(url,{signal:AbortSignal.timeout(10000),creden
    never pay the domain/size fee again. Cleared on reveal confirm
    or explicit abandon. */
 var RECOVERY_KEY="kat_forge_recovery_v1";
-function saveRecovery(){try{if(!pending||!pending.commit||!pending.payloadBytes)return;
+function saveRecovery(){try{if(!pending||!pending.commit||!pending.payloadBytes)return false;
 localStorage.setItem(RECOVERY_KEY,JSON.stringify({v:2,kind:pending.kind,
 contentType:pending.contentType,title:pending.title,
 payloadBase64:b64(pending.payloadBytes),payloadSha256:pending.payloadSha256,
@@ -5608,7 +5609,8 @@ extraServiceFeeSat:pending.extraServiceFeeSat||0,
 metadataBase64:pending.metadataBytes?b64(pending.metadataBytes):null,
 metadataSha256:pending.metadataSha256||null,
 signedReveal:pending.signedReveal||null,
-commit:pending.commit,ts:Date.now()}));}catch(e){}}
+commit:pending.commit,ts:Date.now()}));
+var saved=readRecovery();return !!(saved&&saved.commit&&saved.commit.txid===pending.commit.txid);}catch(e){return false;}}
 function clearRecovery(){stopBundledWatcher();try{localStorage.removeItem(RECOVERY_KEY);}catch(e){}}
 function readRecovery(){try{var r=JSON.parse(localStorage.getItem(RECOVERY_KEY)||"null");
 if(!r||(r.v!==1&&r.v!==2)||!r.commit||!/^[0-9a-f]{64}$/.test(r.commit.txid||"")
@@ -5756,7 +5758,7 @@ code=(phase?phase.toUpperCase()+"_":"")+"GATEWAY_TIMEOUT";
 else if(/failed to fetch|network|load failed|fetch/i.test(msg))
 code=(phase?phase.toUpperCase()+"_":"")+"BROADCAST_UNREACHABLE";
 else code=(phase?phase.toUpperCase()+"_":"")+"FORGE_ERROR";
-detail=msg+(phase==="reveal"?" — reveal broadcast may not have reached the gateway (large reveal txs need the gateway body limit above the tx size). Commit stays funded; RETRY REVEAL ONLY, no new domain/size charge.":"");}
+detail=msg+(phase==="reveal"?" — reveal broadcast did not reach a gateway from this page. A browser Failed to fetch cannot distinguish CORS (gateway2/gateway3 not sending Access-Control-Allow-Origin for the https://8ie8ieengine.xyz origin; gateway v2.8 CORS fix must be installed on the RAKs) from a gateway/network outage or an oversized-body refusal. Nothing was broadcast by this attempt; the funded commit is preserved in this browser — press RETRY REVEAL ONLY (reuses the funded commit, no new commit, no new domain/size charge) once a secondary witness verifies.":"");}
 return{code:code,detail:detail};}
 function cleanContentType(ct){var base=String(ct||"").split(";")[0].trim().toLowerCase();
 return /^[\\w.+-]+\\/[\\w.+-]+$/.test(base)&&base.length<=64?base:"application/octet-stream";}
@@ -6134,8 +6136,28 @@ if(phase==="reveal"&&r.inscriptionId!==r.txid+"i0")
 throw fail("WALLET_BAD_SIGNED_TX","wallet reveal inscription id does not bind its txid — nothing broadcast");
 return r;}
 function broadcast(gw,r,phase){
-try{if(!window.KatGatewayFailover)throw new Error("Buy/broadcast blocked: gateway cross-check layer not loaded.");KatGatewayFailover.assertCanBuyBroadcast(window.__katGatewayFailover);}catch(e){return Promise.reject(e);}
 flowPhase=phase==="commit"?"wait-commit":phase==="reveal"?"wait-reveal":"wait-single";
+/* Witness cross-check retry (2026-12-29): a stale/blocked
+   secondary check is re-probed with backoff BEFORE broadcast;
+   broadcast stays fail-closed — no verified secondary, no send.
+   A funded commit is never re-created or re-charged here. */
+function ensureCrossCheck(){
+if(!window.KatGatewayFailover||!KatGatewayFailover.assertCanBuyBroadcast)
+return Promise.reject(fail((phase||"forge").toUpperCase()+"_BROADCAST_UNREACHABLE","gateway cross-check layer not loaded — nothing broadcast; funded commit preserved, RETRY REVEAL ONLY"));
+try{KatGatewayFailover.assertCanBuyBroadcast(window.__katGatewayFailover);return Promise.resolve(true);}catch(e){}
+setStage("VERIFYING_GATEWAY",["Witness cross-check retry — re-checking gateway2/gateway3 before broadcast (backoff, nothing sent yet, funded commit preserved, no new charge)…"]);
+var refresh=KatGatewayFailover.refreshWithBackoff
+?KatGatewayFailover.refreshWithBackoff(window.__katGatewayFetch||fetch,{attempts:3,delaysMs:[1500,4000]})
+:KatGatewayFailover.probeAll(fetch);
+return refresh.then(function(fresh){
+window.__katGatewayFailover=fresh;
+try{if(KatGatewayFailover.renderBadge)KatGatewayFailover.renderBadge(fresh);}catch(e){}
+try{KatGatewayFailover.assertCanBuyBroadcast(fresh);return true;}
+catch(e){
+var diag=KatGatewayFailover.secondaryDiagnosis?KatGatewayFailover.secondaryDiagnosis(fresh):(fresh&&fresh.blockReason)||"no verified secondary";
+throw fail((phase||"forge").toUpperCase()+"_BROADCAST_UNREACHABLE",
+"broadcast blocked fail-closed — no VERIFIED secondary witness cross-check after retries. "+diag+". Nothing was broadcast; the funded commit is preserved in this browser — press RETRY REVEAL ONLY (reuses the funded commit, no new commit, no new charge) after the gateway v2.8 CORS fix is installed on the RAKs or a secondary comes back.");}});}
+return ensureCrossCheck().then(function(){
 setStage("BROADCAST_PENDING",["Wallet signed "+phase+" — broadcasting to KAT testnet via gateway…"]);
 return fetch(gw+"/api/tx/broadcast",{method:"POST",
 headers:{"Content-Type":"application/json"},credentials:"omit",referrerPolicy:"no-referrer",
@@ -6149,7 +6171,7 @@ throw fail("BROADCAST_REJECTED","gateway/node refused "+phase+": "
 +(d&&d.detail?" — "+d.detail:""));
 if(d.txid!==r.txid)throw fail("BROADCAST_TXID_MISMATCH",
 "gateway txid does not match wallet-signed "+phase+" txid");
-return d.txid;});});}
+return d.txid;});});});}
 function checkWalletRuneTx(r,phase,packet){
 if(r&&r.status==="PENDING_USER_CONFIRMATION")
 throw fail("SIGNING_PENDING_IN_WALLET",
@@ -6281,11 +6303,13 @@ function signAndBroadcast(opts){opts=opts||{};var broadcastTxid=null,forgePhase=
 if(opts.feeTier!==undefined||opts.customSatPerVb!==undefined)
 setFeeTier(opts.feeTier||feeSel.tier,opts.customSatPerVb);
 function stageErr(e){flowPhase="error";var cls=classifyForgeError(e,forgePhase),code=cls.code;
-if(pending&&pending.commit)saveRecovery();
+var recoverySaved=pending&&pending.commit?saveRecovery():true;
 setStage(code,[code+(cls.detail?" — "+cls.detail:""),
 broadcastTxid?"Txid: "+broadcastTxid:"Nothing was broadcast.",
 pending&&pending.commit&&code!=="INSCRIBED_CONFIRMED"
-?"Commit is funded ("+pending.commit.txid+":"+pending.commit.vout+"); reveal can be retried from this page — not inscribed yet.":"",
+?"Commit is funded ("+pending.commit.txid+":"+pending.commit.vout+"); press RETRY REVEAL ONLY — it reuses this funded commit, never a new commit or new charge. Order preserved in this browser across reload — not inscribed yet.":"",
+pending&&pending.commit&&!recoverySaved
+?"WARNING: order could NOT be saved to localStorage (storage full/blocked) — keep this page open and note commit txid "+pending.commit.txid+"; do NOT prepare/pay again.":"",
 pending&&pending.logoOf?"Logo for "+pending.logoOf.rune+" is NOT linked yet (etch txid "+(pending.logoOf.etchTxid||"UNKNOWN")+").":""].filter(Boolean));
 showSignButton();return state;}
 if(!pending)return Promise.resolve(stageErr(fail("NOT_PREPARED","prepare an inscription, etch or mint first")));
@@ -9941,7 +9965,7 @@ if (!html.includes("script-src 'self' 'unsafe-inline';")) {
     '(KAT-2026-069: without self, gateway-failover.js is blocked)');
 }
 spliceGenerated('GATEWAY FAILOVER JS',
-  '<script src="gateway-failover.js?v=2026-12-29-069"></script>', '</body>');
+  '<script src="gateway-failover.js?v=2026-12-29-retry1"></script>', '</body>');
 /* Declutter tab registration (Ivan 2026-12-24): Command + Armory
    top tabs removed (sub-tabs inside Kingdom); Kingdom/Gallery/
    Domains ensured exactly once. Idempotent. */

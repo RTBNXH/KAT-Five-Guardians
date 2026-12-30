@@ -36,6 +36,8 @@
 import assert from 'node:assert';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
+import { createRequire } from 'node:module';
+const KatGatewayFailover = createRequire(import.meta.url)('../website/gateway-failover.js');
 
 const idxPath = process.env.FORGE_INDEX
   || new URL('../website/index.html', import.meta.url).pathname;
@@ -176,6 +178,18 @@ function harness({ store, neverConfirm = false }) {
       return signedFor(params.packet);
     } };
   vm.createContext(sandbox);
+  /* Broadcast gate: load real gateway-failover + agreeing
+     VERIFIED-secondary state (fail-closed gate runs for real). */
+  sandbox.KatGatewayFailover = KatGatewayFailover;
+  sandbox.__katGatewayFailover = sandbox.KatGatewayFailover.crossCheck([
+    { id: 'gateway1', primary: true, ok: true, chain: 'test',
+      height: 4660, bestHash: 'ab'.repeat(32), indexerLag: 0,
+      genesisHash: GENESIS },
+    { id: 'gateway2', primary: false, ok: true, chain: 'test',
+      height: 4660, bestHash: 'ab'.repeat(32), indexerLag: 0,
+      genesisHash: GENESIS, witness: { status: 'VERIFIED' },
+      witnessHeight: 4660, witnessHash: 'ab'.repeat(32),
+      witnessExpiresAt: Math.floor(Date.now() / 1000) + 3600 }]);
   vm.runInContext(script, sandbox);
   return { forge: sandbox.__katForge, walletCalls, broadcasts,
     document: documentStub };

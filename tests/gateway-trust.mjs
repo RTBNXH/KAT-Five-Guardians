@@ -31,7 +31,7 @@ t('trust icon present once, details on click, honest wording', () => {
   for (const s of ['MULTI-GATEWAY CROSS-CHECK', 'PRIMARY + RAK WITNESS',
     'DEGRADED PARITY', 'gateway2/3',
     'Verify with your own node', 'Testnet only — mainnet not live',
-    'id="gw-trust-cross"', '<script src="gateway-failover.js?v=2026-12-29-069"></script>',
+    'id="gw-trust-cross"', '<script src="gateway-failover.js?v=2026-12-29-retry1"></script>',
     "script-src 'self' 'unsafe-inline';"])
     assert.ok(idx.includes(s), s);
   assert.ok(!/single[- ]gateway/i.test(idx));
@@ -44,7 +44,10 @@ t('source lines + buy/broadcast gates wired', () => {
   assert.ok(idx.includes('__katGatewayTrust'));
   assert.ok(idx.includes('independentCrossCheck:!!(fo&&fo.crossChecked)'));
   assert.ok(idx.includes('KatGatewayFailover.assertCanBuyBroadcast(window.__katGatewayFailover)'));
-  assert.equal((idx.match(/assertCanBuyBroadcast/g) || []).length, 2);
+  assert.equal((idx.match(/assertCanBuyBroadcast/g) || []).length, 4);
+  assert.ok(idx.includes('refreshWithBackoff'));
+  assert.ok(idx.includes('RETRY REVEAL ONLY'));
+  assert.ok(idx.includes('Pay from another KAT wallet'));
 });
 
 /* Run the generated live-sweep script in a stub DOM with canned
