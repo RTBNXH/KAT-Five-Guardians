@@ -13,7 +13,18 @@ const idx = readFileSync(new URL('../website/index.html', import.meta.url), 'utf
 let n = 0;
 const t = (name, fn) => { fn(); n++; console.log('ok', name); };
 
-t('trust strip present once, under header, honest wording', () => {
+t('trust icon present once, details on click, honest wording', () => {
+  /* Header declutter (Ivan 2026-12-29): icon+dot only in header,
+     no Data Trust/cross-check/height/peers/light text clutter;
+     full details live in the modal. */
+  assert.ok(idx.includes('<div class="hstat">TESTNET</div><span id="gw-trust-slot"></span>'));
+  assert.ok(idx.includes('id="gw-trust-dot"'));
+  assert.ok(idx.includes('aria-label="Data trust details"'));
+  assert.ok(!idx.includes('ⓘ Data Trust · Multi-Gateway Cross-Check</button>'));
+  assert.ok(!idx.includes('TESTNET · MAINNET NOT LIVE</div><div class="hm-netstat"'));
+  assert.equal((idx.match(/id="hm-netstat"/g) || []).length, 1);
+  assert.equal((idx.match(/id="hm-lightstat"/g) || []).length, 1);
+  assert.ok(idx.indexOf('id="gw-trust-modal"') < idx.indexOf('id="hm-netstat"'));
   assert.equal((idx.match(/id="gw-trust"/g) || []).length, 1);
   assert.ok(idx.indexOf('</header>') < idx.indexOf('id="gw-trust"'));
   assert.ok(idx.indexOf('id="gw-trust"') < idx.indexOf('<nav class="tabs"'));
