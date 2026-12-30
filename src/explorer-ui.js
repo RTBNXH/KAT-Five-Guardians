@@ -18,6 +18,30 @@
    * difficulty + networkHashrate + avgBlockSeconds live. The
    * evaluation reads those real fields (never invented). */
   var GW2 = 'https://gateway2.8ie8ieengine.xyz';
+  /* Block found/solved indication (Ivan 2026-12-30): baseline on
+   * first sighting, banner + newest-row flash on a real height
+   * rise, reorg warning on a fall. Never invented. */
+  var lastBxHeight = null, bxFlashHeight = null, bxFlashUntil = 0;
+  function noteBxHeight(h) {
+    if (typeof h !== 'number') return;
+    if (lastBxHeight === null) { lastBxHeight = h; return; }
+    if (h === lastBxHeight) return;
+    var prev = lastBxHeight; lastBxHeight = h;
+    var banner = document.getElementById('bx-block-found');
+    if (!banner) return;
+    if (h > prev) { bxFlashHeight = h; bxFlashUntil = Date.now() + 30000;
+      banner.textContent = '⛏ BLOCK FOUND / SOLVED — #' + h
+        + (h - prev > 1 ? ' (+' + (h - prev) + ' blocks)' : '')
+        + ' · chain height ' + h + ' · '
+        + new Date().toLocaleTimeString();
+      banner.className = 'bx-block-found show';
+    } else {
+      banner.textContent = '⚠ HEIGHT MOVED DOWN ' + prev + ' → ' + h
+        + ' — possible reorg, verify before trusting';
+      banner.className = 'bx-block-found show reorg';
+    }
+    banner.hidden = false;
+  }
   function $(id) { return document.getElementById(id); }
   function el(tag, cls, text) {
     var n = document.createElement(tag);
@@ -234,6 +258,8 @@
         finishHome(st, ev);
       });
     function finishHome(st, ev) {
+      noteBxHeight(st && typeof st.height === 'number' ? st.height
+        : (ev && typeof ev.height === 'number' ? ev.height : null));
       stat('bx-h', st ? fmtInt(st.height)
         : (ev ? fmtInt(ev.height) : 'UNKNOWN'));
       stat('bx-peers', st ? fmtInt(st.peers)
@@ -253,7 +279,11 @@
           'Latest blocks UNKNOWN — gateway unreachable.'));
         return;
       }
-      blocks.forEach(function (b) { box.appendChild(blockRowHome(b)); });
+      blocks.forEach(function (b, bi) {
+        var row = blockRowHome(b);
+        if (bi === 0 && b.height === bxFlashHeight
+            && Date.now() < bxFlashUntil) row.className += ' bx-flash';
+        box.appendChild(row); });
     });
     get('/txs?limit=10').then(function (r) {
       var box = $('bx-latest-txs');

@@ -571,4 +571,15 @@ test('unknowns audit: difficulty vs 10 ago, windowStats, seedView', () => {
   assert.match(M.seedView(null, null, null).text, /UNKNOWN \u2014 gateway offline/);
 });
 
+test('block found/solved: baseline, rise, multi, reorg, no-change', () => {
+  assert.equal(M.blockFoundEvent(null, 5000), null);
+  assert.equal(M.blockFoundEvent(5000, 5000), null);
+  assert.equal(M.blockFoundEvent(5000, null), null);
+  assert.deepEqual(M.blockFoundEvent(5000, 5001),
+    { kind: 'found', height: 5001, count: 1, prev: 5000 });
+  assert.equal(M.blockFoundEvent(5000, 5003).count, 3);
+  assert.deepEqual(M.blockFoundEvent(5001, 5000),
+    { kind: 'reorg', height: 5000, count: 1, prev: 5001 });
+});
+
 console.log(`mempool-ui: ${passed} tests passed`);

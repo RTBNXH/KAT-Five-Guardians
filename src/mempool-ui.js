@@ -557,6 +557,17 @@
     return { mp: mp, st: st, blocks: blocks };
   }
 
+  /* Block found/solved detection (Ivan 2026-12-30): pure height
+   * transition. First sighting is a baseline, never a find; a rise
+   * is found/solved; a fall is a reorg warning, never a find. */
+  function blockFoundEvent(prev, next) {
+    var p = num(prev), n = num(next);
+    if (p === null || n === null || n === p) return null;
+    if (n > p) return { kind: 'found', height: n, count: n - p,
+      prev: p };
+    return { kind: 'reorg', height: n, count: p - n, prev: p };
+  }
+
   var api = { num: num, fmtRate: fmtRate, kat: kat, ago: ago,
     truncTxid: truncTxid, rateOf: rateOf, bandOf: bandOf,
     projectedCubes: projectedCubes, packProjected: packProjected,
@@ -576,7 +587,8 @@
     normalizeExternal: normalizeExternal, subsidyFor: subsidyFor,
     nextHalving: nextHalving, histBuckets: histBuckets,
     TARGET_SEC: TARGET_SEC, PAGE: PAGE, BAND_LABEL: BAND_LABEL,
-    feeUnit: feeUnit, bandLabel: bandLabel };
+    feeUnit: feeUnit, bandLabel: bandLabel,
+    blockFoundEvent: blockFoundEvent };
   if (typeof window !== 'undefined') window.__katMempoolUI = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 
@@ -613,6 +625,13 @@
     + '.mp-fill{width:100%;height:5px;border-radius:3px;background:rgba(0,0,0,.45);overflow:hidden;margin-top:5px}'
     + '.mp-fill i{display:block;height:100%;background:#ffe27a;border-radius:3px}'
     + '.mp-capnote{font-size:12px;color:#9aa5bb;margin:2px 4px 0;line-height:1.5}'
+    + '.mp-block-found{display:none;margin:0 4px 10px;padding:12px 14px;border-radius:10px;font-weight:900;font-size:16px;text-align:center;color:#06281b;background:linear-gradient(90deg,#2fbf8f,#ffe27a,#2fbf8f);box-shadow:0 0 24px rgba(47,191,143,.65)}'
+    + '.mp-block-found.show{display:block;animation:mpbf 1s ease-in-out 6}'
+    + '.mp-block-found.reorg{background:linear-gradient(90deg,#f5a623,#e8323a);color:#fff}'
+    + '@keyframes mpbf{0%,100%{transform:scale(1)}50%{transform:scale(1.02)}}'
+    + '#kat-block-toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);z-index:9999;max-width:92vw;padding:12px 18px;border-radius:999px;font-weight:900;font-size:15px;text-align:center;color:#06281b;background:linear-gradient(90deg,#2fbf8f,#ffe27a);box-shadow:0 10px 34px rgba(0,0,0,.55);display:none}'
+    + '#kat-block-toast.show{display:block;animation:mpbf 1s ease-in-out 6}'
+    + '.cube.conf.flash{outline:3px solid #ffe27a;box-shadow:0 0 34px rgba(255,226,122,.95)}'
     + '.mp-prio4{grid-template-columns:repeat(4,1fr)}'
     + '.mp-prio4 div{padding:9px 4px;text-align:center}'
     + '.mp-fees{grid-template-columns:repeat(4,1fr);gap:10px}'
@@ -658,6 +677,8 @@
     seedNetwork: null, gw2: null, section: 'dashboard',
     netKey: 'kat-testnet',
     txTotals: {}, txPending: {}, genesisAt: 0, genesisHash: null,
+    lastHeight: null, lastHeightNet: null, blockFlashHeight: null,
+    blockFlashUntil: 0,
     identity: null };
   try { var savedNet = window.localStorage
       && window.localStorage.getItem(NET_KEY);
@@ -692,6 +713,45 @@
     ? ' · STALE — gateway flap, last known from '
       + new Date(state.at).toLocaleTimeString() : ''; }
 
+  /* Live block found/solved indication: banner above the cubes +
+   * a global toast (visible on any tab) + flash on the newest
+   * confirmed cube. Driven only by real polled height rises. */
+  function noteHeight(h) {
+    if (typeof h !== 'number') return;
+    if (state.lastHeightNet !== state.netKey) {
+      state.lastHeightNet = state.netKey; state.lastHeight = h; return; }
+    var ev = blockFoundEvent(state.lastHeight, h);
+    state.lastHeight = h;
+    if (!ev) return;
+    var label = ev.kind === 'found'
+      ? '⛏ BLOCK FOUND / SOLVED — #' + ev.height
+        + (ev.count > 1 ? ' (+' + ev.count + ' blocks)' : '')
+        + ' · chain height ' + ev.height + ' · '
+        + new Date().toLocaleTimeString()
+      : '⚠ HEIGHT MOVED DOWN ' + ev.prev + ' → ' + ev.height
+        + ' — possible reorg, verify before trusting';
+    if (ev.kind === 'found') {
+      state.blockFlashHeight = ev.height;
+      state.blockFlashUntil = Date.now() + 30000; }
+    var banner = $('mp-block-found');
+    if (!banner) { banner = el('div', 'mp-block-found');
+      banner.id = 'mp-block-found';
+      banner.setAttribute('role', 'status');
+      var row = panel.querySelector('.mp-cuberow');
+      if (row && row.parentNode) row.parentNode.insertBefore(banner, row);
+      else panel.insertBefore(banner, panel.firstChild); }
+    banner.textContent = label;
+    banner.className = 'mp-block-found show'
+      + (ev.kind === 'reorg' ? ' reorg' : '');
+    var toast = $('kat-block-toast');
+    if (!toast) { toast = el('div'); toast.id = 'kat-block-toast';
+      toast.setAttribute('role', 'status');
+      document.body.appendChild(toast); }
+    toast.textContent = label;
+    toast.className = 'show';
+    if (typeof setTimeout === 'function') setTimeout(function () {
+      toast.className = ''; }, 12000);
+  }
   function renderCubes() {
     var proj = $('mp-proj-cubes'), conf = $('mp-conf-cubes');
     if (proj) { proj.textContent = '';
@@ -741,8 +801,10 @@
         'Latest blocks UNKNOWN — gateway not reached yet'
         + ' (connecting or unreachable); no blocks are shown'
         + ' until live chain data arrives.'));
-      cc.forEach(function (b) {
-        var d = el('button', 'cube conf');
+      cc.forEach(function (b, bi) {
+        var d = el('button', 'cube conf' + (bi === 0
+          && b.height === state.blockFlashHeight
+          && Date.now() < state.blockFlashUntil ? ' flash' : ''));
         d.type = 'button';
         d.appendChild(el('div', 'fee', b.height !== null
           ? '#' + b.height : 'UNKNOWN'));
@@ -1514,6 +1576,7 @@
         state.gw2 = rs[4];
       if (rs[5] && typeof rs[5] === 'object') state.seedNetwork = rs[5];
       if (st && typeof st.height === 'number') state.st = st;
+      if (st && typeof st.height === 'number') noteHeight(st.height);
       if (bl && Array.isArray(bl.blocks)) state.blocks = bl.blocks;
       if (mp && typeof mp.total === 'number') {
         state.mp = mp; state.stale = false; state.at = Date.now();
@@ -1572,6 +1635,7 @@
       var v = normalizeExternal(net(), { mempool: rs[0], fees: rs[1] || {},
         projBlocks: rs[2], blocks: rs[3], recent: rs[4], diffAdj: rs[5] });
       state.mp = v.mp; state.st = v.st; state.blocks = v.blocks;
+      if (v.st && typeof v.st.height === 'number') noteHeight(v.st.height);
       state.diff = v.st.difficulty; state.presence = null;
       state.stale = false; state.at = Date.now();
       pushSeries(); renderAll();
