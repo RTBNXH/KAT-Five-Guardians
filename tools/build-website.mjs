@@ -9324,15 +9324,19 @@ spliceGenerated('KAT TESTNET BANNER', walletBannerHtml, '<div class="hm-hero">')
   html = html.replace(/<div class="hm-netstat" id="hm-netstat"[^>]*>[^<]*<\/div>/, '');
   html = html.replace(/<div class="hm-lightstat" id="hm-lightstat"[^>]*>[^<]*<\/div>/, '');
   const headerAnchor = ['<div class="hstat">REGTEST PROOF · MAINNET NOT LIVE</div></div></header>',
-    '<div class="hstat">TESTNET · MAINNET NOT LIVE</div></div></header>']
+    '<div class="hstat">TESTNET · MAINNET NOT LIVE</div></div></header>',
+    '<div class="hstat">TESTNET</div><span id="gw-trust-slot"></span></div></header>']
     .find((a) => html.includes(a));
   if (!headerAnchor) {
     throw new Error('header bar anchor not found for Connect pill');
   }
+  /* Header declutter (Ivan 2026-12-29): TESTNET + trust icon/dot
+     + Connect only. Height/peers/light-clients/cross-check text
+     lives in the trust details modal (click the icon), never as
+     duplicate header clutter. */
   html = html.replace(headerAnchor,
-    '<div class="hstat">TESTNET · MAINNET NOT LIVE</div>' +
-    '<div class="hm-netstat" id="hm-netstat" aria-live="polite" title="Live KAT testnet anchor status">● testnet …</div>' +
-    '<div class="hm-lightstat" id="hm-lightstat" aria-live="polite" title="Light clients online: gateway-visible screens (TV/phone wallet) seen in the last 90s. NOT P2P peers, do not relay blocks — separate from the node peer count.">Light clients online: UNKNOWN</div>' +
+    '<div class="hstat">TESTNET</div>' +
+    '<span id="gw-trust-slot"></span>' +
     '<button class="hm-connect" type="button" id="hm-connect" aria-label="Connect wallet">Connect</button>' +
     '</div></header>');
 }
@@ -9344,18 +9348,19 @@ spliceGenerated('KAT TESTNET BANNER', walletBannerHtml, '<div class="hm-hero">')
    genesis identity or same-gateway consistency read as
    independent verification. Testnet only. */
 moveGenerated('GATEWAY TRUST LABEL',
-  '<div id="gw-trust" role="note" aria-label="Gateway trust label" style="flex:0 0 auto;display:flex;align-items:center;gap:8px;background:#171106;border-bottom:1px solid #6b4e12;color:#f5d9a0;padding:4px 12px;font-size:11px">' +
-  '<button type="button" id="gw-trust-btn" aria-haspopup="dialog" style="border:1px solid #6b4e12;background:#241a05;color:#f5d9a0;border-radius:999px;padding:4px 10px;font:inherit;font-weight:800;cursor:pointer">ⓘ Data Trust · Multi-Gateway Cross-Check</button>' +
-  '<span aria-hidden="true" style="width:8px;height:8px;border-radius:50%;background:#f59e0b;display:inline-block"></span>' +
-  '<span id="gw-trust-status" aria-live="polite" style="font-weight:800">CROSS-CHECK PENDING</span>' +
+  '<div id="gw-trust" role="note" aria-label="Gateway trust label" style="display:contents">' +
+  '<button type="button" id="gw-trust-btn" aria-haspopup="dialog" aria-label="Data trust details" title="Data trust — click for cross-check details" style="border:1px solid #6b4e12;background:#241a05;color:#f5d9a0;border-radius:999px;padding:4px 9px;font:inherit;font-weight:800;cursor:pointer;display:inline-flex;align-items:center;gap:6px">ⓘ<span id="gw-trust-dot" aria-hidden="true" style="width:8px;height:8px;border-radius:50%;background:#f59e0b;display:inline-block"></span></button>' +
+  '<span id="gw-trust-status" aria-live="polite" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap">CROSS-CHECK PENDING</span>' +
   '<div id="gw-trust-modal" hidden role="dialog" aria-modal="true" aria-label="Data trust details" style="position:fixed;inset:0;z-index:9700;background:rgba(0,0,0,.72);align-items:center;justify-content:center;padding:14px">' +
   '<div style="width:min(520px,100%);max-height:86dvh;overflow-y:auto;background:#171106;border:1px solid #6b4e12;border-radius:16px;padding:18px;color:#f5d9a0;font-size:13px;line-height:1.6">' +
   '<div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><b>DATA TRUST: MULTI-GATEWAY CROSS-CHECK · PRIMARY + RAK WITNESS</b>' +
   '<button type="button" id="gw-trust-close" aria-label="Close data trust" style="border:1px solid #6b4e12;background:#241a05;color:#f5d9a0;border-radius:999px;min-width:40px;min-height:40px;cursor:pointer">✕</button></div>' +
   '<p>Live numbers come from the primary gateway, cross-checked against two independent RAK read-only gateways (gateway2/3) with signed witness tips. RAK indexer parity is incomplete, so non-primary reads are labeled DEGRADED PARITY, never complete. Buy/broadcast blocks on disagreement, lag, or no cross-check.</p>' +
   '<p id="gw-trust-cross" aria-live="polite">Cross-check: PENDING — probing primary + gateway2/3 witness. Internal consistency: UNKNOWN (connecting…). Verify with your own node. Testnet only — mainnet not live.</p>' +
+  '<p class="hm-netstat" id="hm-netstat" aria-live="polite">● testnet …</p>' +
+  '<p class="hm-lightstat" id="hm-lightstat" aria-live="polite">Light clients online: UNKNOWN</p>' +
   '<p>multi-gateway cross-checked data — degraded-parity reads are labeled; verify with your own node before trusting a balance.</p></div></div>' +
-  '<script>(function(){var m=document.getElementById("gw-trust-modal"),b=document.getElementById("gw-trust-btn"),c=document.getElementById("gw-trust-close");' +
+  '<script>(function(){var m=document.getElementById("gw-trust-modal"),b=document.getElementById("gw-trust-btn"),c=document.getElementById("gw-trust-close"),slot=document.getElementById("gw-trust-slot");if(slot&&b)slot.appendChild(b);' +
   'function open(){m.hidden=false;m.style.display="flex";if(c)c.focus();}function close(){m.hidden=true;m.style.display="none";if(b)b.focus();}' +
   'if(b)b.addEventListener("click",open);if(c)c.addEventListener("click",close);' +
   'if(m)m.addEventListener("click",function(e){if(e.target===m)close();});' +
@@ -10619,6 +10624,7 @@ function trustCross(st,mp,bl,li,tr){
   independentCrossCheck:!!(fo&&fo.crossChecked),internalConsistency:verdict,
   checks:checks,gateway:GW,checkedAt:Date.now()};
  set("gw-trust-status",fo?(fo.shortLabel||fo.badge||"CROSS-CHECK PENDING"):"CROSS-CHECK PENDING");
+ var dot=document.getElementById("gw-trust-dot");if(dot)dot.style.background=fo&&fo.badge==="CROSS-CHECKED"?"#22c55e":fo&&fo.badge==="PARTIAL"?"#f59e0b":fo?"#e8323a":"#f59e0b";
  set("gw-trust-cross","Cross-check: "+(fo?fo.label:"PENDING — probing gateway2/3")+
   ". Internal consistency (same "+
   "gateway agreeing with itself — not proof): "+verdict+" — "+
@@ -10632,6 +10638,7 @@ function trustOffline(){
   independentCrossCheck:!!(fo&&fo.crossChecked),internalConsistency:"UNKNOWN",
   checks:[],gateway:GW,checkedAt:Date.now()};
  set("gw-trust-status",fo?(fo.shortLabel||fo.badge||"CROSS-CHECK PENDING"):"CROSS-CHECK PENDING");
+ var dot=document.getElementById("gw-trust-dot");if(dot)dot.style.background=fo&&fo.badge==="CROSS-CHECKED"?"#22c55e":fo&&fo.badge==="PARTIAL"?"#f59e0b":fo?"#e8323a":"#f59e0b";
  set("gw-trust-cross","Cross-check: "+(fo?fo.label:"PENDING — probing gateway2/3")+
   ". Internal consistency: UNKNOWN "+
   "— gateway offline, live numbers UNKNOWN. Verify with your own "+
