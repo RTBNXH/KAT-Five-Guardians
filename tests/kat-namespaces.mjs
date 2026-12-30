@@ -11,6 +11,7 @@ import {
   KAT_DOMAIN_NAMESPACES, KAT_DOMAIN_NAMESPACE_IDS,
   katDomainNamespaceOf, validateKatDomainName,
   normalizeKatDomainLookup, parseKatDomainClaim,
+  parseKatBrowserAddress, KAT_TRADITIONAL_ALLOWED_HOST,
   buildKatDomainRegistry, resolveKatDomain, listKatDomains,
 } from '../src/kat-domains.js';
 
@@ -154,6 +155,32 @@ assert.equal(resolveKatDomain(legacy, '1.kat').owner, OWNER2,
 assert.equal(listKatDomains(legacy, 100).domainCount, 3);
 console.log('ok .kat backward compatibility (legacy claims + sites)');
 
+/* ---- KATINET address-bar alignment (Ivan 2026-12-29) ---- */
+assert.equal(KAT_TRADITIONAL_ALLOWED_HOST, '8ie8ieengine.xyz');
+for (const ns of KAT_DOMAIN_NAMESPACE_IDS) {
+  const a = parseKatBrowserAddress('alice.' + ns);
+  assert.equal(a.kind, 'name', ns);
+  assert.equal(a.namespace, ns, ns);
+}
+assert.equal(parseKatBrowserAddress('www.killah.kat').name, 'killah.kat');
+assert.equal(parseKatBrowserAddress('kati://killah.hiphop').kind, 'name');
+assert.equal(parseKatBrowserAddress('8ie8ieengine.xyz').kind,
+  'traditional');
+assert.equal(parseKatBrowserAddress('https://www.8ie8ieengine.xyz/x?y=1')
+  .url, 'https://8ie8ieengine.xyz/x?y=1');
+for (const bad of ['google.com', 'https://example.com/', 'katinet.xyz',
+  'rtbnxh.github.io', 'gateway.8ie8ieengine.xyz',
+  'evil8ie8ieengine.xyz', '8ie8ieengine.xyz.evil.com', 'localhost',
+  '127.0.0.1', 'user@8ie8ieengine.xyz', '8ie8ieengine.xyz:8443',
+  'javascript://alert(1)', 'data:text/html,hi', 'alice.r&b',
+  '-bad.kat', 'a--b.kat', 'a.b.kat']) {
+  assert.equal(parseKatBrowserAddress(bad).kind, 'blocked', bad);
+}
+assert.equal(parseKatBrowserAddress('hello world').kind, 'search');
+assert.equal(parseKatBrowserAddress('killah').kind, 'search');
+assert.equal(parseKatBrowserAddress('').kind, 'home');
+console.log('ok KATINET address-bar alignment (only 8ie8ieengine.xyz)');
+
 /* ---- portal UI carries namespaces ---- */
 const idx = readFileSync(new URL('../website/index.html',
   import.meta.url), 'utf8');
@@ -210,3 +237,4 @@ assert.equal(listKatDomains(reg063, 100, { namespace: '8ie' })
 console.log('ok KAT-2026-063 .kom/.rom/.8ie claim/overwrite/resolve');
 
 console.log('PASS kat-namespaces');
+

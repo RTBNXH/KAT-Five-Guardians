@@ -206,6 +206,72 @@ export function normalizeKatDomainLookup(input) {
   return validateKatDomainName(input.trim().toLowerCase());
 }
 
+/* KATINET / portal address-bar alignment (Ivan, 2026-12-29):
+ * typing any claimable namespace name opens it full-screen like
+ * a browser. The ONLY traditional domain allowed is Ivan's
+ * 8ie8ieengine.xyz (www. normalizes to the apex; subdomains are
+ * internal services and never open from an address bar). Every
+ * other traditional domain, IP, localhost, credential/port
+ * form, and non-web scheme is blocked honestly — nothing
+ * opens, no DNS fallback — and the only search fallback is
+ * internal KAT-name search (searchQuery below). Pure function:
+ * callers render/search, this only classifies. */
+export const KAT_TRADITIONAL_ALLOWED_HOST = '8ie8ieengine.xyz';
+export function parseKatBrowserAddress(raw) {
+  if (typeof raw !== 'string') return { kind: 'search', q: '' };
+  const input = raw.trim();
+  if (!input) return { kind: 'home' };
+  if (/\s/.test(input)) return { kind: 'search', q: input };
+  let rest = input.toLowerCase();
+  const scheme = rest.match(/^([a-z][a-z0-9+.-]*):\/\//);
+  if (scheme) {
+    if (!['kati', 'kat', 'http', 'https'].includes(scheme[1])) {
+      return { kind: 'blocked', reason: 'scheme', host: '',
+        searchQuery: '' };
+    }
+    rest = rest.slice(scheme[0].length);
+  } else if (/^[a-z][a-z0-9+.-]*:/.test(rest)) {
+    return { kind: 'blocked', reason: 'scheme', host: '',
+      searchQuery: '' };
+  }
+  const cut = rest.search(/[\/?#]/);
+  let host = (cut < 0 ? rest : rest.slice(0, cut)).replace(/\.$/, '');
+  const path = cut < 0 ? '' : rest.slice(cut);
+  if (!host || /[@:%_\[\]]/.test(host)) {
+    return { kind: 'blocked', reason: 'host', host,
+      searchQuery: host.split('.')[0].replace(/[^a-z0-9-]/g, '') };
+  }
+  if (host === 'www.' + KAT_TRADITIONAL_ALLOWED_HOST) {
+    host = KAT_TRADITIONAL_ALLOWED_HOST;
+  }
+  if (host === KAT_TRADITIONAL_ALLOWED_HOST) {
+    return { kind: 'traditional', host, path,
+      url: 'https://' + KAT_TRADITIONAL_ALLOWED_HOST + (path || '/') };
+  }
+  if (host.endsWith('.' + KAT_TRADITIONAL_ALLOWED_HOST)) {
+    return { kind: 'blocked', reason: 'traditional-subdomain',
+      host, searchQuery: '8ie8ieengine' };
+  }
+  if (host.endsWith('.r&b')) {
+    return { kind: 'blocked', reason: 'r-and-b', host, tld: 'r&b',
+      searchQuery: host.slice(0, -4) };
+  }
+  if (host.startsWith('www.')) host = host.slice(4);
+  const v = validateKatDomainName(host);
+  if (v.valid) {
+    return { kind: 'name', name: host, label: v.label,
+      namespace: v.namespace, reserved: v.reserved, path };
+  }
+  if (host === 'localhost' || path || host.includes('.')) {
+    const tld = host.split('.').pop();
+    return { kind: 'blocked',
+      reason: KAT_DOMAIN_NAMESPACE_IDS.includes(tld)
+        ? 'invalid-name' : 'traditional',
+      host, tld, searchQuery: host.split('.')[0] };
+  }
+  return { kind: 'search', q: input };
+}
+
 /* ---- tkat1p (bech32m taproot) checksum validation ---- */
 const BECH32_CHARS = 'qpzry9x8gf2tvdw0s3jn54khce6mua7l';
 function bech32Polymod(values) {

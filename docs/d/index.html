@@ -52,7 +52,16 @@ a.btn{display:inline-block;margin-top:14px;min-height:48px;line-height:48px;padd
   name = (name || "").trim().toLowerCase();
   var ok = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.(kat|kom|rom|8ie|company|nexthustle|katordinals|enterprise|hiphop|rap|rnb|music|video|movie|sexy|kati|katinet|katinternet|audio|cooperation|katordi|k|r)$/
     .test(name) && name.indexOf("--") < 0;
-  if (ok) {
+  /* Ivan 2026-12-29: the only traditional domain that opens is
+   * 8ie8ieengine.xyz itself (www. normalizes to the apex).
+   * Every other traditional domain is blocked — nothing opens. */
+  if (name === "8ie8ieengine.xyz" || name === "www.8ie8ieengine.xyz") {
+    heading.textContent = "8ie8ieengine.xyz";
+    status.textContent = "Opening 8ie8ieengine.xyz…";
+    link.href = "https://8ie8ieengine.xyz/";
+    link.textContent = "Open 8ie8ieengine.xyz now";
+    location.replace("https://8ie8ieengine.xyz/");
+  } else if (ok) {
     var url = VIA_SHARE_ENDPOINT
       ? "https://gateway.8ie8ieengine.xyz/s/" + name
       : "/#domain/" + name + "/open";
@@ -62,9 +71,10 @@ a.btn{display:inline-block;margin-top:14px;min-height:48px;line-height:48px;padd
     link.textContent = "Open " + name + " now";
     location.replace(url);
   } else {
-    status.textContent = "This link does not carry a valid KAT domain"
-      + " name, so nothing was opened. Use the button below to enter"
-      + " the portal and look the name up there.";
+    status.textContent = "Blocked: this link does not carry a valid KAT"
+      + " name, and the only traditional domain that opens here is"
+      + " 8ie8ieengine.xyz — so nothing was opened. Use the button"
+      + " below to enter the portal and search KAT names there.";
     link.href = "/";
     link.textContent = "Open the 8IE8IE Engine portal";
   }
