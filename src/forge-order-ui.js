@@ -147,6 +147,9 @@ export var forgeOrderMath = {
     '.fgx-meta{background:#10131a;border:1px solid #2c3342;border-radius:12px;padding:12px;margin-bottom:12px;overflow-wrap:anywhere}',
     '.fgx-payopt{display:flex;gap:10px;align-items:center;padding:14px;border:1px solid #2c3342;border-radius:12px;margin-top:10px;cursor:pointer}',
     '.fgx-payopt input{width:22px;height:22px;accent-color:#f5a623}',
+    '.fgx-otherpay{border:1px solid #b97d10;background:#171106;border-radius:12px;padding:12px;margin-top:10px;overflow-wrap:anywhere}',
+    '.fgx-otherpay canvas{max-width:220px;width:100%;height:auto;background:#fff;border-radius:8px}',
+    '.fgx-otherpay .fgx-addr{font-family:monospace;font-size:13px;margin:8px 0}',
     '.fgx-pay{display:block;width:100%;border:0;border-radius:12px;background:linear-gradient(90deg,#f5c04a,#e07b24);color:#1a1200;font:inherit;font-size:19px;font-weight:900;padding:16px;margin-top:16px;cursor:pointer;min-height:56px}',
     '.fgx-pay[disabled]{opacity:.45;cursor:not-allowed}',
     '.fgx-status{white-space:pre-wrap;overflow-wrap:anywhere;color:#c9cfdd;margin-top:12px;font-size:14px;line-height:1.5}',
@@ -218,6 +221,17 @@ export var forgeOrderMath = {
   });
   var metaEl = el('div', 'fgx-meta');
   var rowsEl = el('div', 'fgx-rows');
+  var payOtherLabel = el('label', 'fgx-payopt');
+  payOtherLabel.id = 'fgx-pay-other-label';
+  var payOther = el('input'); payOther.type = 'radio';
+  payOther.name = 'fgx-pay'; payOther.value = 'other';
+  payOther.id = 'fgx-pay-other';
+  payOtherLabel.appendChild(payOther);
+  payOtherLabel.appendChild(el('span', null,
+    'Pay from another KAT wallet — address + QR, exact amount'));
+  var otherPanel = el('div', 'fgx-otherpay');
+  otherPanel.id = 'fgx-other-pay';
+  otherPanel.hidden = true;
   var payKatLabel = el('label', 'fgx-payopt');
   var payKat = el('input'); payKat.type = 'radio';
   payKat.name = 'fgx-pay'; payKat.value = 'kat';
@@ -251,6 +265,8 @@ export var forgeOrderMath = {
   box.appendChild(stepsEl);
   box.appendChild(metaEl);
   box.appendChild(rowsEl);
+  box.appendChild(payOtherLabel);
+  box.appendChild(otherPanel);
   box.appendChild(payKatLabel);
   box.appendChild(payWalletLabel);
   box.appendChild(payBtn);
@@ -259,7 +275,14 @@ export var forgeOrderMath = {
   box.appendChild(nextBulkBtn);
   modal.appendChild(box);
   panel.appendChild(modal);
-  on(closeBtn, 'click', function () { modal.hidden = true; });
+  on(closeBtn, 'click', function () { modal.hidden = true; stopOtherWatch(); });
+  [payOther, payKat, payWallet].forEach(function (r) {
+    on(r, 'change', function () {
+      stopOtherWatch();
+      if (payOther.checked) renderOtherPay(pendingNow());
+      else { otherPanel.hidden = true; payBtn.textContent = 'Pay with Wallet'; }
+    });
+  });
   on(modal, 'click', function (e) {
     if (e.target === modal) modal.hidden = true;
   });
@@ -340,6 +363,200 @@ export var forgeOrderMath = {
     saveOrders(orders);
     renderOrders();
   }
+
+  /* Pay from another KAT wallet (top option, 2026-12-29):
+     funded commit -> show commit address/QR + exact funded
+     amount, amount due 0, DO NOT PAY AGAIN; watch the commit
+     confirm, then RETRY REVEAL ONLY reuses it (no new commit,
+     no double charge). No commit yet -> show the connected
+     receiving wallet address/QR + exact order total; watch for
+     a NEW confirmed incoming payment of at least that amount,
+     then the normal wallet commit/reveal approvals run. No
+     custodial address is invented. */
+  var otherWatch = { timer: null, baseline: null, busy: false,
+    confirmed: false, key: '' };
+  function recoveryNow() {
+    var f = forge();
+    try { return f && f.recovery ? f.recovery() : null; }
+    catch (e) { return null; }
+  }
+  function drawQrInto(box, text) {
+    box.textContent = '';
+    try {
+      if (!window.__katQr) throw new Error('qr unavailable');
+      var qr = window.__katQr(0, 'M');
+      qr.addData(text); qr.make();
+      var n = qr.getModuleCount();
+      var cv = document.createElement('canvas');
+      cv.width = cv.height = (n + 8) * 6;
+      cv.setAttribute('role', 'img');
+      cv.setAttribute('aria-label', 'QR code for KAT testnet address ' + text);
+      var ctx = cv.getContext && cv.getContext('2d');
+      if (!ctx) throw new Error('canvas unavailable');
+      ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, cv.width, cv.height);
+      ctx.fillStyle = '#000';
+      for (var r = 0; r < n; r++) for (var c = 0; c < n; c++)
+        if (qr.isDark(r, c)) ctx.fillRect((c + 4) * 6, (r + 4) * 6, 6, 6);
+      box.appendChild(cv);
+    } catch (e) {
+      box.appendChild(el('div', 'fgx-note',
+        'QR unavailable in this browser — copy the address below exactly.'));
+    }
+  }
+  function otherPayModel(p) {
+    var rec = recoveryNow();
+    var pend = p || pendingNow();
+    if (rec && rec.commit) return { funded: true,
+      address: rec.commit.address, amountSat: rec.commit.amountSat,
+      dueSat: 0, commit: rec.commit, title: rec.title };
+    if (pend && pend.commit) return { funded: true,
+      address: pend.commit.address, amountSat: pend.commit.amountSat,
+      dueSat: 0, commit: pend.commit, title: pend.title };
+    var bd = pend ? breakdownFor(pend) : null;
+    return { funded: false, address: accountNow() || '',
+      amountSat: bd ? bd.totalSat : null,
+      dueSat: bd ? bd.totalSat : null, commit: null,
+      title: pend ? pend.title : '' };
+  }
+  function renderOtherPay(p) {
+    var m = otherPayModel(p);
+    otherPanel.textContent = '';
+    otherPanel.hidden = !payOther.checked;
+    if (!payOther.checked) return m;
+    if (m.funded) {
+      otherPanel.appendChild(el('b', null,
+        'ALREADY FUNDED — DO NOT PAY AGAIN'));
+      otherPanel.appendChild(el('div', 'fgx-note',
+        'Exact funded amount: ' + fmt(m.amountSat) + ' Katoshi (' +
+        kat(m.amountSat) + ') · amount due now: 0 Katoshi. ' +
+        'Commit ' + m.commit.txid + ':' + m.commit.vout +
+        ' is preserved in this browser across reload. ' +
+        'Paying this address again would be a double charge.'));
+    } else if (!m.address) {
+      otherPanel.appendChild(el('div', 'fgx-note',
+        'Connect the receiving tkat1p wallet first — its address ' +
+        'is the payment address (no custodial address is invented).'));
+      return m;
+    } else {
+      otherPanel.appendChild(el('b', null,
+        'Send exact amount from another KAT wallet'));
+      otherPanel.appendChild(el('div', 'fgx-note',
+        'Exact amount: ' + (m.amountSat === null
+          ? 'UNKNOWN — live fee rate not loaded, do not pay yet'
+          : fmt(m.amountSat) + ' Katoshi (' + kat(m.amountSat) + ')') +
+        ' to your connected receiving wallet below. Scan the QR ' +
+        '(address only), then enter the exact amount in the other ' +
+        'wallet. This page watches for the payment to confirm, ' +
+        'then starts the normal commit/reveal approvals.'));
+    }
+    var qrBox = el('div'); qrBox.id = 'fgx-other-qr';
+    otherPanel.appendChild(qrBox);
+    drawQrInto(qrBox, m.address);
+    var addrEl = el('div', 'fgx-addr', m.address);
+    addrEl.id = 'fgx-other-address';
+    otherPanel.appendChild(addrEl);
+    var amtEl = el('div', 'fgx-note',
+      m.funded ? 'Amount due: 0 Katoshi — RETRY REVEAL ONLY'
+        : 'Exact amount: ' + fmt(m.amountSat) + ' Katoshi');
+    amtEl.id = 'fgx-other-amount';
+    otherPanel.appendChild(amtEl);
+    payBtn.textContent = m.funded
+      ? 'RETRY REVEAL ONLY — no new charge'
+      : 'Watch payment, then inscribe';
+    return m;
+  }
+  function stopOtherWatch() {
+    if (otherWatch.timer) { clearInterval(otherWatch.timer); otherWatch.timer = null; }
+    otherWatch.busy = false;
+  }
+  function fetchJson(url) {
+    var opts = { cache: 'no-store', credentials: 'omit',
+      referrerPolicy: 'no-referrer' };
+    try { opts.signal = AbortSignal.timeout(10000); } catch (e) {}
+    return fetch(url, opts).then(function (r) {
+      return r.json().catch(function () { return null; })
+        .then(function (d) { return { status: r.status, data: d }; });
+    });
+  }
+  function watchOtherPay(p, onConfirmed) {
+    var m = renderOtherPay(p);
+    if (!m.funded && (!m.address || m.amountSat === null)) {
+      mStatus.textContent = !m.address
+        ? 'Connect the receiving tkat1p wallet first — nothing watched, nothing charged.'
+        : 'Exact amount UNKNOWN (live fee rate not loaded) — do not pay yet.';
+      return;
+    }
+    stopOtherWatch();
+    otherWatch.confirmed = false;
+    otherWatch.baseline = null;
+    otherWatch.key = m.funded ? m.commit.txid : m.address + ':' + m.amountSat;
+    setSteps(1);
+    mStatus.textContent = m.funded
+      ? 'Watching funded commit ' + m.commit.txid + ' confirm — amount due 0, do NOT pay again…'
+      : 'Watching ' + m.address + ' for a confirmed payment of ' +
+        fmt(m.amountSat) + ' Katoshi…';
+    var tries = 0;
+    var tickWatch = function () {
+      if (otherWatch.busy || otherWatch.confirmed) return;
+      otherWatch.busy = true; tries++;
+      var url = m.funded
+        ? gateway() + '/tx/' + m.commit.txid
+        : gateway() + '/address/' + encodeURIComponent(m.address);
+      fetchJson(url).then(function (res) {
+        otherWatch.busy = false;
+        var done = false, note = '';
+        if (m.funded) {
+          var tx = res.data && res.data.tx;
+          if (res.status === 200 && tx && tx.confirmations >= 1) {
+            done = true;
+            note = 'Commit confirmed (' + tx.confirmations +
+              ' conf) — finishing reveal only, no new charge.';
+          } else note = 'Commit not confirmed yet (check ' + tries +
+            ') — amount due 0, do NOT pay again. Order preserved.';
+        } else {
+          var utxos = res.data && Array.isArray(res.data.utxos)
+            ? res.data.utxos : [];
+          var seen = {};
+          utxos.forEach(function (u) {
+            if (u && u.txid) seen[u.txid + ':' + u.vout] = u;
+          });
+          if (otherWatch.baseline === null) {
+            otherWatch.baseline = seen;
+            note = 'Baseline recorded — send the exact amount from ' +
+              'the other wallet now; watching for confirmation…';
+          } else {
+            var fresh = 0;
+            Object.keys(seen).forEach(function (k) {
+              var u = seen[k];
+              if (!otherWatch.baseline[k] &&
+                  (u.confirmations || 0) >= 1)
+                fresh += Number(u.valueSat) || 0;
+            });
+            if (fresh >= m.amountSat) {
+              done = true;
+              note = 'Payment confirmed: ' + fmt(fresh) +
+                ' Katoshi received — starting commit/reveal approvals.';
+            } else note = 'Waiting for confirmed payment of ' +
+              fmt(m.amountSat) + ' Katoshi (check ' + tries +
+              '; seen confirmed new: ' + fmt(fresh) + ')…';
+          }
+        }
+        mStatus.textContent = note;
+        if (done) {
+          otherWatch.confirmed = true;
+          stopOtherWatch();
+          onConfirmed();
+        }
+      }).catch(function () {
+        otherWatch.busy = false;
+        mStatus.textContent = 'Payment watch: gateway unreachable ' +
+          '(check ' + tries + ') — order preserved, nothing ' +
+          'charged by watching. Retrying…';
+      });
+    };
+    tickWatch();
+    otherWatch.timer = setInterval(tickWatch, 15000);
+  }
   function openOrder(p) {
     var bd = breakdownFor(p);
     current = {
@@ -378,6 +595,7 @@ export var forgeOrderMath = {
     nextBulkBtn.hidden = true;
     payBtn.disabled = false;
     payBtn.textContent = 'Pay with Wallet';
+    renderOtherPay(p);
     setSteps(0);
     modal.hidden = false;
     try { closeBtn.focus({ preventScroll: true }); } catch (e) {}
@@ -498,6 +716,30 @@ export var forgeOrderMath = {
         'signing wallet (' + acct.slice(0, 12) + '…), not ' +
         recv.slice(0, 12) + '…. Connect that wallet or clear the ' +
         'receiving field. Nothing signed.';
+      return;
+    }
+    if (payOther.checked) {
+      var om = otherPayModel(p);
+      if (!om.funded && recv && acct && recv !== acct) return;
+      payBtn.disabled = true;
+      watchOtherPay(p, function () {
+        payBtn.disabled = false;
+        upsertOrder({ status: 'Pending' });
+        var r2;
+        try { r2 = f.signAndBroadcast(); }
+        catch (e) { r2 = Promise.reject(e); }
+        Promise.resolve(r2).then(function () { syncStage(true); })
+          .catch(function (e) {
+            payBtn.disabled = false; setSteps(0);
+            mStatus.textContent = 'Reveal/inscribe did not complete: ' +
+              (e && e.code ? e.code : 'SIGN_FAILED') +
+              (e && e.detail ? ' — ' + e.detail : '') +
+              '. Funded commit preserved — RETRY REVEAL ONLY, no new charge.';
+            renderOtherPay(pendingNow());
+          });
+      });
+      /* Re-enable if watch cannot start (no address/amount). */
+      if (!otherWatch.timer && !otherWatch.confirmed) payBtn.disabled = false;
       return;
     }
     if (payKat.checked) {
@@ -652,6 +894,10 @@ export var forgeOrderMath = {
       return !!p;
     },
     breakdown: breakdownFor,
+    otherPayModel: otherPayModel,
+    renderOtherPay: renderOtherPay,
+    watchOtherPay: watchOtherPay,
+    stopOtherWatch: stopOtherWatch,
     bulkQueue: function () { return bulkQueue.slice(); }
   };
   var subtabs = q('.fg-subtabs');

@@ -78,6 +78,7 @@ const intervals = [];
 let stage = { stage: 'IDLE', lines: [] };
 let pending = null;
 let signCalls = 0;
+let recovery = null;
 let preparedSpecs = [];
 const store = new Map();
 const sandbox = {
@@ -117,6 +118,7 @@ sandbox.__katForge = {
     stage = { stage: 'PREPARED', lines: ['PREPARED'] };
     return Promise.resolve(pending);
   },
+  recovery: () => recovery,
   signAndBroadcast: () => { signCalls++; return Promise.resolve({}); }
 };
 const src = readFileSync(new URL('../src/forge-order-ui.js',
@@ -144,6 +146,27 @@ let orders = sandbox.__katForgeOrder.orders();
 assert.equal(orders.length, 1);
 assert.equal(orders[0].status, 'Pending');
 assert.equal(orders[0].totalSat, 5001724);
+
+
+/* Pay from another KAT wallet is the TOP payment option. */
+const payLabels = modal.find(e => e.className === 'fgx-payopt')
+  .map(e => e.textContent);
+assert.match(payLabels[0], /Pay from another KAT wallet/);
+assert.ok(modal.textContent.includes('fgx-other-pay') === false);
+const otherModel = sandbox.__katForgeOrder.otherPayModel(pending);
+assert.equal(otherModel.funded, false);
+assert.equal(otherModel.address, 'tkat1p' + 'q'.repeat(58));
+assert.equal(otherModel.amountSat, 5001724, 'exact amount shown');
+/* Funded commit: amount due 0, do not pay again, reveal only. */
+recovery = { title: 'Ordinal text inscription', commit: {
+  txid: 'd'.repeat(64), vout: 0, amountSat: 283450,
+  address: 'tkat1p' + 'z'.repeat(58) } };
+const fundedModel = sandbox.__katForgeOrder.otherPayModel(pending);
+assert.equal(fundedModel.funded, true);
+assert.equal(fundedModel.dueSat, 0);
+assert.equal(fundedModel.amountSat, 283450);
+assert.equal(fundedModel.address, 'tkat1p' + 'z'.repeat(58));
+recovery = null;
 
 /* Pay wires to existing signAndBroadcast exactly once. */
 const payBtn = panel.find(e => e.id === 'fgx-pay-btn')[0];
@@ -188,6 +211,8 @@ assert.deepEqual(sandbox.__katForgeOrder.bulkQueue(),
 const idx = readFileSync(new URL('../website/index.html',
   import.meta.url), 'utf8');
 for (const s of ['FORGE ORDER UI JS', 'fgx-order-modal',
+  'Pay from another KAT wallet', 'fgx-other-pay',
+  'ALREADY FUNDED', 'DO NOT PAY AGAIN', 'RETRY REVEAL ONLY',
   'fgx-local-orders', 'data-fgx-ns', 'Delegate — NOT LIVE',
   'Submit &amp; Pay invoice'.replace('&amp;', '&'),
   'To Multiple Addresses', 'Advanced — Parent/Child'])

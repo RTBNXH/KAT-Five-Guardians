@@ -169,7 +169,7 @@ await t('KAT-2026-069 CSP self + cache-bust + no stale strings (website+docs)', 
     assert.ok(idx.includes("script-src 'self' 'unsafe-inline';"), rel);
     assert.ok(!idx.includes("script-src 'unsafe-inline';"), rel);
     assert.ok(idx.includes(
-      '<script src="gateway-failover.js?v=2026-12-29-069"></script>'), rel);
+      '<script src="gateway-failover.js?v=2026-12-29-retry1"></script>'), rel);
     assert.ok(!/single[- ]gateway/i.test(idx), rel);
     assert.ok(!idx.includes('single-source'), rel);
   }
@@ -458,6 +458,54 @@ await t('F11 status/witness block race: one re-probe re-binds the tip', async ()
   assert.equal(gw2StatusCalls, 2);
   assert.equal(s.state, 'agree', s.label);
   assert.equal(s.blockBuyBroadcast, false);
+});
+
+
+await t('inscribe retry: secondaryDiagnosis honest CORS-or-down', () => {
+  const d = F.secondaryDiagnosis({ gateways: [
+    { id: 'gateway1', error: null },
+    { id: 'gateway2', error: 'Failed to fetch' },
+    { id: 'gateway3', error: 'Failed to fetch' }] });
+  assert.match(d, /gateway2: Failed to fetch; gateway3: Failed to fetch/);
+  assert.match(d, /CORS/);
+  assert.match(d, /Access-Control-Allow-Origin/);
+  assert.match(d, /gateway v2\.8 CORS fix/);
+  assert.match(d, /cannot tell which/);
+});
+
+await t('inscribe retry: refreshWithBackoff retries, never fail-open', async () => {
+  let calls = 0; const sleeps = [];
+  const down = (url) => { calls++;
+    if (url.startsWith('https://gateway2.') || url.startsWith('https://gateway3.'))
+      return Promise.reject(new Error('Failed to fetch'));
+    return Promise.resolve({ ok: true, json: () => Promise.resolve(statusBody()) });
+  };
+  const s = await F.refreshWithBackoff(down, { attempts: 3,
+    delaysMs: [1500, 4000], sleep: (ms) => { sleeps.push(ms); return Promise.resolve(); },
+    probeOpts: { nowSec: NOW } });
+  assert.equal(s.blockBuyBroadcast, true, 'still blocked, no fail-open');
+  assert.deepEqual(sleeps, [1500, 4000]);
+  assert.ok(calls >= 9, 'probed all gateways each attempt: ' + calls);
+  assert.throws(() => F.assertCanBuyBroadcast(s), /blocked/);
+});
+
+await t('inscribe retry: refreshWithBackoff passes once secondary verifies', async () => {
+  let gw2Calls = 0;
+  const flaky = (url) => {
+    if (url.startsWith('https://gateway2.')) {
+      gw2Calls++;
+      if (gw2Calls <= 2) return Promise.reject(new Error('Failed to fetch'));
+      const body = url.endsWith('/witness') ? witness() : statusBody({ peers: 1 });
+      return Promise.resolve({ ok: true, json: () => Promise.resolve(body) });
+    }
+    if (url.startsWith('https://gateway3.'))
+      return Promise.reject(new Error('Failed to fetch'));
+    return Promise.resolve({ ok: true, json: () => Promise.resolve(statusBody()) });
+  };
+  const s = await F.refreshWithBackoff(flaky, { attempts: 3,
+    sleep: () => Promise.resolve(),
+    probeOpts: { nowSec: NOW, gateways: [F.GATEWAYS[0], gw2] } });
+  assert.equal(s.blockBuyBroadcast, false, s.label);
 });
 
 console.log(`gateway-failover: ${n} checks passed`);
