@@ -56,6 +56,7 @@ test('projected cubes: median/range/fees/count/ETA from gateway projection', () 
   assert.equal(c[0].txCount, 2);
   assert.equal(c[0].etaText, 'In ~2.5 min');
   assert.equal(c[1].etaText, 'In ~5 min');
+  assert.deepEqual(c.map((x) => x.index), [0, 1, 2]);
   assert.equal(c[2].txCount, 0);
   assert.deepEqual({ ...M.projectedCubes(null)[0] || {} }, {});
   assert.equal(M.projectedCubes({}).length, 0);
@@ -426,6 +427,15 @@ test('packing skips an oversize tx instead of cutting the block', () => {
   assert.deepEqual(packed[0].members.map((t) => t.txid[0]), ['a', 'd']);
   assert.deepEqual(packed[1].members.map((t) => t.txid[0]), ['b']);
 });
+test('ancestor-feerate fill: high fee next block, slow txs later cubes', () => {
+  const txs = [50, 40, 30, 20, 10, 5, 2, 1].map((rate, i) => ({
+    txid: String(i).repeat(64), vsize: 400000,
+    ancestorFeeRate: rate, feeRate: rate }));
+  const packed = M.packProjected(txs);
+  assert.deepEqual(packed.map((b) => b.members.map((t) => t.ancestorFeeRate)),
+    [[50, 40], [30, 20], [10, 5]]);
+  /* remaining slow txs (2, 1) wait beyond the 3 projected cubes */
+});
 test('tier derivation equals projected-block packing cutoffs', () => {
   const raw = {};
   [['a', 30], ['b', 20], ['d', 10]].forEach(([ch, rate]) => {
@@ -442,8 +452,21 @@ test('tier derivation equals projected-block packing cutoffs', () => {
   assert.equal(byId.economy, 1);
   assert.equal(view.feeEstimate.method, 'projected-block-cutoff');
 });
+await atest('wiring: projected cubes display 7.5/5/2.5 left-to-right, next nearest divider', async () => {
+  const cubes = byId['mp-proj-cubes'].children.filter((c) => c.listeners.click);
+  assert.equal(cubes.length, 3);
+  assert.match(cubes[0].textContent, /In ~7\.5 min/);
+  assert.match(cubes[1].textContent, /In ~5 min/);
+  assert.match(cubes[2].textContent, /In ~2\.5 min/);
+  /* farthest cube drills Block +2 (empty), not the next block */
+  cubes[0].listeners.click();
+  assert.match(byId['mp-drill'].textContent, /Block \+2/);
+  assert.match(byId['mp-drill'].textContent,
+    /No transactions are projected into this block/);
+});
 await atest('wiring: projected cube tap drills member txs with vsize + amount', async () => {
-  const cube = byId['mp-proj-cubes'].children.find((c) => c.listeners.click);
+  const cube = byId['mp-proj-cubes'].children
+    .filter((c) => c.listeners.click).pop(); // rightmost = next block
   assert.ok(cube, 'projected cube is tappable');
   cube.listeners.click();
   const drill = byId['mp-drill'].textContent;
