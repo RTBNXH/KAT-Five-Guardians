@@ -306,6 +306,8 @@ await atest('expansion wiring: KAT poll fills mining + network tabs', async () =
   assert.equal(byId['mp-mine-halving'].textContent, 'Block 840000');
   assert.equal(byId['mp-net-peers'].textContent, '3');
   assert.equal(byId['mp-net-light'].textContent, '2'); // separate from peers
+  assert.match(byId['mp-net-seeds'].textContent, /3 peers/); // peer total, in/out UNKNOWN split
+  assert.match(byId['mp-mine-note'].textContent, /\$0\.01 per KAT \(a penny\)/);
   assert.equal(byId['mp-net-lag'].textContent, '0');
   assert.match(byId['mp-blocks-list'].textContent, /#2585/);
   assert.match(byId['mp-acc-maxfee'].textContent, /10/);
@@ -520,9 +522,30 @@ await atest('empty mempool: honest wording, distinct from offline', async () => 
     /Mempool empty — the next block takes any feerate/);
   assert.doesNotMatch(byId3['mp-proj-cubes'].textContent, /UNKNOWN/);
 });
-test('no USD anywhere in the mempool UI source', () => {
+test('penny reference only: $0.01/KAT target, no other dollar amount', () => {
   assert.ok(!src.includes('USD'), 'mempool-ui.js contains no USD token');
-  assert.ok(!/\$\s?\d/.test(src), 'mempool-ui.js contains no dollar amount');
+  const dollars = src.match(/\$\s?\d+(?:\.\d+)?/g) || [];
+  assert.ok(dollars.length > 0 && dollars.every((d) => d === '$0.01'),
+    'only Ivan testnet penny target $0.01 appears: ' + dollars.join(','));
+  assert.match(src, /target\/reference only, not a market price and no guarantee/);
+});
+test('unknowns audit: difficulty vs 10 ago, windowStats, seedView', () => {
+  const dv = M.difficultyView({ difficulty: 0.3, difficultyPrev10: 0.25 }, BLOCKS, 0);
+  assert.equal(dv.changePct, 20);
+  assert.equal(M.difficultyView({ difficulty: 0.3 }, BLOCKS, 0).changePct, null);
+  const now = 1798600000 * 1000;
+  const rows = Array.from({ length: 200 }, (_, i) => ({
+    height: 5000 - i, nTx: 2, totalFeesSat: 100000, time: 1798600000 - i * 150 }));
+  const ws = M.windowStats(rows.concat(rows.slice(0, 10)), now);
+  assert.equal(ws.last144.blocks, 144);
+  assert.equal(ws.last144.txs, 288);
+  assert.equal(ws.last24h.blocks, 200); // 200*150s < 24h
+  assert.equal(ws.total, 200); // deduped
+  assert.match(M.seedView({ peers: 5 }, { error: 'not found' }, { peers: 2 }).text,
+    /5 peers \u00b7 gateway2 2 peers \u00b7 seed in\/out UNKNOWN/);
+  assert.match(M.seedView({ peers: 5 }, { seedConnections: 3 }, null).text,
+    /3 seed connection/);
+  assert.match(M.seedView(null, null, null).text, /UNKNOWN \u2014 gateway offline/);
 });
 
 console.log(`mempool-ui: ${passed} tests passed`);

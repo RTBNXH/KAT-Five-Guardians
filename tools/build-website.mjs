@@ -377,7 +377,8 @@ function pollerStatus(){
  if(el)el.textContent=poller.status==="live"
   ?"Gateway watch: LIVE · threat "+poller.threat+" · height "+poller.height+" · peers "+poller.peers+
    " · mempool "+poller.mempoolTx+" txs · indexer @ "+poller.indexerHeight+
-   " · poll "+poller.latencyMs+"ms · "+(poller.reasons.join("; ")||"nominal")+
+   " · poll "+poller.latencyMs+"ms · guardians "+(guardianEngine?guardianEngine.all().map(function(g){return g.guardianName+" "+g.healthStatus;}).join(" · "):"UNKNOWN")+
+   " · "+(poller.reasons.join("; ")||"nominal")+
    " · telemetry visual · finality locked design, not yet active · read-only, no RPC, no secrets"
   :"Gateway watch: UNKNOWN — gateway unreachable, no alert invented · read-only, no RPC, no secrets";
  if(poller.status!=="live")threatBanner("UNKNOWN",
@@ -10795,6 +10796,30 @@ html = html.replace('</body>', '<!-- BEGIN GENERATED LIVE SWEEP JS — via tools
 const mempoolUiJs = readFileSync(join(root, 'src', 'mempool-ui.js'), 'utf8');
 html = html.replace(/<!-- BEGIN GENERATED MEMPOOL UI JS[\s\S]*?<!-- END GENERATED MEMPOOL UI JS -->/, '');
 html = html.replace('</body>', '<!-- BEGIN GENERATED MEMPOOL UI JS — via tools/build-website.mjs; do not hand-edit --><script>' + mempoolUiJs + '</script><!-- END GENERATED MEMPOOL UI JS --></body>');
+/* Portal unknowns audit 2026-12-29: live-filled labels. Static
+   UNKNOWN/offline wording only where truly offline; difficulty
+   change vs 10 blocks ago, light clients (/api/presence), seed
+   connections (gateway2 /network else peer total, in/out split
+   UNKNOWN), 144-block + 24h windows (bounded /blocks pagination)
+   are computed in src/mempool-ui.js. Fee penny reference is
+   Ivan's testnet target $0.01/KAT: target only, not a market
+   price, no guarantee. Idempotent split/joins. */
+html = html
+  .split('No dollar values: testnet KAT has no value.')
+  .join("Fee reference: Ivan's testnet target $0.01 per KAT (a penny) — target/reference only, not a market price and no guarantee; testnet KAT itself has no market value.")
+  .split('<div class="prev">Change vs previous period — gateway does not expose it</div>')
+  .join('<div class="prev" id="mp-diff-change-sub">DigiShield change vs 10 blocks ago · computed from live /block difficulty</div>')
+  .split('<b id="mp-net-light">UNKNOWN</b> <small>separate — not peers</small>')
+  .join('<b id="mp-net-light">UNKNOWN</b> <small id="mp-net-light-sub">live · gateway /api/presence · separate — not peers</small>')
+  .split('<p class="mp-note">Seed connections: UNKNOWN — the gateway does not expose a seed-connection count. Light clients are gateway-visible screens (heartbeats); they do not relay blocks and are never counted as peers.</p>')
+  .join('<p class="mp-note" id="mp-net-seed-note">Seed connections: live peer total from gateway status (gateway2 /network seed count when served; in/out split UNKNOWN until a gateway exposes it). Light clients are gateway-visible screens (heartbeats, /api/presence); they do not relay blocks and are never counted as peers.</p>')
+  .split('The gateway serves at most 50 blocks per request, so the window is the last 50 blocks — a 144-block window is UNKNOWN from this gateway.')
+  .join('144-block + 24h windows are computed client-side from bounded /blocks pagination (50/page via ?before=).')
+  .split('<button type="button" disabled title="Gateway keeps no 24h history">24H — no gateway history</button>')
+  .join('<button type="button" disabled title="24h chain stats are computed from bounded live /blocks pagination in the note below; no 24h mempool series is served">24H chain stats below</button>')
+  .split('24H / 1W stay greyed — the gateway exposes no history endpoints and none is fabricated.')
+  .join('24h chain stats are computed from bounded live /blocks pagination; 1W mempool history is not served and none is fabricated.');
+
 /* Ivan/DeWayn website fixes 2026-12-24: live cards bound to gateway
    fields with honest derivation fallback, draggable mempool cubes
    with click drill, inscriptions Show More pagination. */
@@ -10810,10 +10835,14 @@ document.head.appendChild(style);
 document.querySelectorAll("button,a").forEach(function(b){if(/test[- ]run/i.test(b.textContent||""))b.remove();});
 var cards=[];
 function cardStrip(host){if(!host||host.querySelector(".iv-cards"))return;
+ var isExplorer=host.id==="panel-explorer";
  var s=el("div","iv-cards");s.setAttribute("aria-live","polite");
  [["mempool","MEMPOOL"],["difficulty","DIFFICULTY"],["hashrate","HASHRATE"],["eta","NEXT BLOCK ETA"]].forEach(function(k){
   var c=el("div","iv-card");c.appendChild(el("small",null,k[1]));
-  var b=el("b",null,"connecting\\u2026");b.dataset.k=k[0];c.appendChild(b);
+  var b=el("b",null,"connecting\\u2026");b.dataset.k=k[0];
+  if(isExplorer&&k[0]==="difficulty")b.id="explorer-difficulty";
+  if(isExplorer&&k[0]==="difficulty")c.id="explorer-difficulty-card";
+  c.appendChild(b);
   var sub=el("span",null,"");sub.dataset.s=k[0];c.appendChild(sub);s.appendChild(c);});
  host.insertBefore(s,host.firstChild);cards.push(s);}
 cardStrip(document.getElementById("panel-mempool"));
@@ -10850,8 +10879,9 @@ function wireDiffPanel(d,eta,target){
   Math.round((target-eta)/target*100)))+"%";
  if(d!=null)prevDiff=d;}
 function pollCards(){
- Promise.all([get("/status"),get("/blocks?limit=20"),get("/api/mempool").catch(function(){return null;})])
- .then(function(r){var st=r[0],bl=(r[1]&&r[1].blocks)||[],mp=r[2];
+ Promise.all([get("/status"),get("/blocks?limit=20"),get("/api/mempool").catch(function(){return null;}),
+  fetch("https://gateway2.8ie8ieengine.xyz/status",{cache:"no-store",credentials:"omit",headers:{accept:"application/json"}}).then(function(x){return x.json();}).catch(function(){return null;})])
+ .then(function(r){var st=r[0],bl=(r[1]&&r[1].blocks)||[],mp=r[2],gw2=r[3];
   if(!st||st.ok===false||typeof st.height!=="number")throw new Error("down");
   var target=num(st.targetSeconds)||num(st.blockTargetSeconds)||150;
   var diff=num(st.difficulty);
@@ -10879,6 +10909,8 @@ function pollCards(){
     (hrSrc.indexOf("ESTIMATE")===0?" est.":"");
    if(etaTimer)clearInterval(etaTimer);etaTimer=setInterval(renderEta,1000);}
   if(diff!=null)finish(diff,"gateway field");
+  else if(gw2&&num(gw2.difficulty)!=null&&num(gw2.height)!=null)
+   finish(gw2.difficulty,"gateway2 status \\u00b7 height "+gw2.height+" \\u00b7 live");
   else get("/block/"+st.height).then(function(bd){var b=(bd&&bd.block)||bd||{};
     finish(num(b.difficulty)!=null?num(b.difficulty):bitsDiff(b.bits),
      "latest block "+st.height+" bits "+(b.bits||""));})
