@@ -88,5 +88,18 @@ export function katEvalScenarios(avgBlockSeconds) {
 
 export function formatKatEvalUsd(v) {
   if (v === null || v === undefined || !Number.isFinite(v)) return null;
+  /* Tiny testnet floors must not round to a fake-looking $0.0000:
+   * show enough decimals that the computed value is visible. */
+  if (v > 0 && v < 0.0001) return '$' + v.toFixed(8);
   return '$' + v.toFixed(4);
+}
+
+export const KAT_EVAL_MAX_SUPPLY_KAT = 20999987.541;
+/* Mined-supply estimate from live height: height x block reward.
+ * Estimate only (genesis/fees/burns/lost coins not audited here);
+ * null when height is not a usable live number. */
+export function katMinedSupplyKat(height) {
+  if (typeof height !== 'number' || !Number.isFinite(height)
+      || height < 0) return null;
+  return Math.floor(height) * KAT_EVAL_BLOCK_REWARD_KAT;
 }

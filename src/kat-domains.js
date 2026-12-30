@@ -26,7 +26,10 @@
  * different assets. Known namespaces: kat, kom, rom, 8ie
  * (063), company, nexthustle (brand display .NextHustle,
  * stored/resolved lowercase), katordinals, enterprise
- * (2026-12-26). Any other suffix (e.g. .rtbnxh, .xyz, .com)
+ * (2026-12-26), plus hiphop, rap, rnb, music, video, movie,
+ * sexy, kati, katinet, katinternet, audio, cooperation,
+ * katordi, k, r and exchange (24 total, 2026-12-29). Any
+ * other suffix (e.g. .rtbnxh, .xyz, .com)
  * is not a claim. Content-type parameters (e.g. ;charset=utf-8) are
  * allowed; the base type must be text/plain or application/json.
  * A bare name under application/json is not JSON and not a claim.
@@ -76,6 +79,11 @@ export const KAT_DOMAIN_SUFFIX = '.kat';
 export const KAT_DOMAIN_REGISTRY_LABEL =
   'KAT testnet registry only - not ICANN, not DNS; '
   + 'names resolve only via KAT gateways/portal';
+/* 24 namespaces (Ivan 2026-12-29: .exchange added as the 24th).
+ * KAT testnet registry only — NOT ICANN, NOT DNS; .exchange here
+ * confers no ICANN/DNS rights and resolves only via KAT
+ * gateways/portal. Claimable like every namespace below:
+ * first confirmed claim wins per namespace. */
 export const KAT_DOMAIN_NAMESPACES = [
   { id: 'kat', display: '.kat' },
   { id: 'kom', display: '.kom' },
@@ -85,6 +93,22 @@ export const KAT_DOMAIN_NAMESPACES = [
   { id: 'nexthustle', display: '.NextHustle' },
   { id: 'katordinals', display: '.katordinals' },
   { id: 'enterprise', display: '.enterprise' },
+  { id: 'hiphop', display: '.hiphop' },
+  { id: 'rap', display: '.rap' },
+  { id: 'rnb', display: '.rnb' },
+  { id: 'music', display: '.music' },
+  { id: 'video', display: '.video' },
+  { id: 'movie', display: '.movie' },
+  { id: 'sexy', display: '.sexy' },
+  { id: 'kati', display: '.kati' },
+  { id: 'katinet', display: '.katinet' },
+  { id: 'katinternet', display: '.katinternet' },
+  { id: 'audio', display: '.audio' },
+  { id: 'cooperation', display: '.cooperation' },
+  { id: 'katordi', display: '.katordi' },
+  { id: 'k', display: '.k' },
+  { id: 'r', display: '.r' },
+  { id: 'exchange', display: '.exchange' },
 ];
 export const KAT_DOMAIN_NAMESPACE_IDS =
   KAT_DOMAIN_NAMESPACES.map((n) => n.id);

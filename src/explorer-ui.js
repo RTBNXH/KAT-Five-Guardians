@@ -13,6 +13,11 @@
   if (!app) return;
   var GW = (typeof window !== 'undefined' && window.KAT_GATEWAY)
     || 'https://gateway.8ie8ieengine.xyz';
+  /* gateway1 /status carries height/peers/markets but NOT
+   * difficulty/hashrate/avgBlockSeconds; gateway2 /status serves
+   * difficulty + networkHashrate + avgBlockSeconds live. The
+   * evaluation reads those real fields (never invented). */
+  var GW2 = 'https://gateway2.8ie8ieengine.xyz';
   function $(id) { return document.getElementById(id); }
   function el(tag, cls, text) {
     var n = document.createElement(tag);
@@ -20,8 +25,9 @@
     if (text !== undefined && text !== null) n.textContent = String(text);
     return n;
   }
-  function get(path) {
-    return fetch(GW + path, { headers: { Accept: 'application/json' } })
+  function get(path, base) {
+    return fetch((base || GW) + path,
+      { headers: { Accept: 'application/json' } })
       .then(function (r) { return r.json().then(function (j) {
         return { status: r.status, data: j }; }); })
       .catch(function () { return { status: 0, data: null }; });
@@ -96,19 +102,26 @@
 
   function stat(id, v) { var n = $(id); if (n) n.textContent = v; }
 
-  function renderEval(st) {
+  function renderEval(st, ev) {
     var refEl = $('bx-eval-ref');
-    if (refEl) refEl.textContent = KAT_DISPLAY_REFERENCE_LINE;
+    if (refEl) refEl.textContent = KAT_DISPLAY_REFERENCE_LINE
+      + ' · penny reference only — not a market price, KAT is not'
+      + ' listed, testnet coins have no value';
     var valueEl = $('bx-eval-value');
+    var src = ev || st;
     var hashrate = null;
-    if (st && typeof st.hashrate === 'number' && st.hashrate > 0) {
-      hashrate = st.hashrate;
-    } else if (st) {
-      hashrate = katHashrateFromDifficulty(st.difficulty,
-        st.avgBlockSeconds);
+    if (src && typeof src.hashrate === 'number' && src.hashrate > 0) {
+      hashrate = src.hashrate;
+    } else if (src && typeof src.networkHashrate === 'number'
+        && src.networkHashrate > 0) {
+      hashrate = src.networkHashrate;
+    } else if (src) {
+      hashrate = katHashrateFromDifficulty(src.difficulty,
+        src.avgBlockSeconds);
     }
-    var usd = (st && hashrate !== null)
-      ? katProductionCostUsdPerKat(hashrate, st.avgBlockSeconds) : null;
+    var usd = (src && hashrate !== null)
+      ? katProductionCostUsdPerKat(hashrate, src.avgBlockSeconds)
+      : null;
     var fmt = usd !== null ? formatKatEvalUsd(usd) : null;
     if (valueEl) {
       valueEl.textContent = fmt !== null ? fmt + ' per KAT'
@@ -116,14 +129,14 @@
     }
     stat('bx-ev-hashrate', hashrate !== null
       ? fmtInt(Math.round(hashrate)) + ' H/s' : 'UNKNOWN');
-    stat('bx-ev-difficulty', st && typeof st.difficulty === 'number'
-      ? String(st.difficulty) : 'UNKNOWN');
-    stat('bx-ev-blocktime', st && typeof st.avgBlockSeconds === 'number'
-      ? st.avgBlockSeconds.toFixed(1) + ' s' : 'UNKNOWN');
+    stat('bx-ev-difficulty', src && typeof src.difficulty === 'number'
+      ? String(src.difficulty) : 'UNKNOWN');
+    stat('bx-ev-blocktime', src && typeof src.avgBlockSeconds === 'number'
+      ? src.avgBlockSeconds.toFixed(1) + ' s' : 'UNKNOWN');
     var sc = $('bx-ev-scenarios');
-    if (sc && st && typeof st.avgBlockSeconds === 'number') {
+    if (sc && src && typeof src.avgBlockSeconds === 'number') {
       sc.textContent = '';
-      katEvalScenarios(st.avgBlockSeconds).forEach(function (row) {
+      katEvalScenarios(src.avgBlockSeconds).forEach(function (row) {
         var label = row.hashrate >= 1e9 ? (row.hashrate / 1e9) + ' GH/s'
           : row.hashrate >= 1e6 ? (row.hashrate / 1e6) + ' MH/s'
           : row.hashrate + ' H/s';
@@ -143,6 +156,19 @@
     stat('bx-ev-listings', st && st.markets
       && typeof st.markets.activeListings === 'number'
       ? fmtInt(st.markets.activeListings) : 'UNKNOWN');
+    var height = st && typeof st.height === 'number' ? st.height
+      : (src && typeof src.height === 'number' ? src.height : null);
+    var supply = katMinedSupplyKat(height);
+    stat('bx-ev-supply', supply !== null
+      ? fmtInt(Math.round(supply)) + ' KAT mined (est. height x 12.375)'
+        + ' of 20,999,987.541 max'
+      : 'UNKNOWN');
+    stat('bx-ev-height', height !== null ? fmtInt(height) : 'UNKNOWN');
+    var peers = st && typeof st.peers === 'number' ? st.peers
+      : (src && typeof src.peers === 'number' ? src.peers : null);
+    stat('bx-ev-peers', peers !== null ? fmtInt(peers) : 'UNKNOWN');
+    stat('bx-ev-source', src && src.__evalSource ? src.__evalSource
+      : 'UNKNOWN — no live gateway data');
   }
 
   function blockRowHome(b) {
@@ -171,14 +197,51 @@
   }
 
   function loadHome() {
-    get('/status').then(function (r) {
-      var st = r.data && r.data.ok ? r.data : null;
-      stat('bx-h', st ? fmtInt(st.height) : 'UNKNOWN');
-      stat('bx-peers', st ? fmtInt(st.peers) : 'UNKNOWN');
+    Promise.all([get('/status'), get('/status', GW2)])
+      .then(function (rs) {
+        var st = rs[0].data && rs[0].data.ok ? rs[0].data : null;
+        var ev = rs[1].data && rs[1].data.ok ? rs[1].data : null;
+        if (ev && (typeof ev.difficulty === 'number'
+            || typeof ev.networkHashrate === 'number')) {
+          ev.__evalSource = 'gateway2 /status (live difficulty/'
+            + 'networkHashrate/avgBlockSeconds)';
+        } else if (st && typeof st.height === 'number') {
+          /* Fallback: difficulty from the tip block + avg interval
+           * from the latest blocks, both live gateway1 reads. */
+          return Promise.all([get('/block/' + st.height),
+            get('/blocks?limit=10')]).then(function (bs) {
+            var blk = bs[0].data && bs[0].data.block;
+            var blocks = bs[1].data && bs[1].data.blocks;
+            var avg = null;
+            if (Array.isArray(blocks) && blocks.length > 1
+                && typeof blocks[0].time === 'number'
+                && typeof blocks[blocks.length - 1].time === 'number') {
+              avg = (blocks[0].time
+                - blocks[blocks.length - 1].time)
+                / (blocks.length - 1);
+            }
+            ev = blk && typeof blk.difficulty === 'number' && avg > 0
+              ? { difficulty: blk.difficulty, avgBlockSeconds: avg,
+                  height: st.height, peers: st.peers,
+                  __evalSource: 'gateway /block tip difficulty +'
+                    + ' latest-blocks avg interval (live)' }
+              : null;
+            finishHome(st, ev);
+          });
+        } else {
+          ev = null;
+        }
+        finishHome(st, ev);
+      });
+    function finishHome(st, ev) {
+      stat('bx-h', st ? fmtInt(st.height)
+        : (ev ? fmtInt(ev.height) : 'UNKNOWN'));
+      stat('bx-peers', st ? fmtInt(st.peers)
+        : (ev ? fmtInt(ev.peers) : 'UNKNOWN'));
       stat('bx-mempool', st ? fmtInt(st.mempoolTx) : 'UNKNOWN');
       stat('bx-insc', st ? fmtInt(st.inscriptionCount) : 'UNKNOWN');
-      renderEval(st);
-    });
+      renderEval(st, ev);
+    }
     get('/blocks?limit=10').then(function (r) {
       var box = $('bx-latest-blocks');
       if (!box) return;
