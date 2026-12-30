@@ -1,6 +1,7 @@
 /* KAT Mempool panel redesign (2026-12-26): mempool.space-style
- * layout language, KAT testnet data only. No dollar values anywhere (testnet
- * KAT has no value), no mempool.space branding. Every value is
+ * layout language, KAT testnet data only. Fee reference is Ivan's
+ * testnet target $0.01/KAT (a penny) \u2014 target only, not a market
+ * price, no guarantee; testnet KAT has no market value. No mempool.space branding. Every value is
  * LIVE from the gateway, last-known + STALE, or UNKNOWN — nothing
  * is invented. Source of truth for the portal's Mempool panel;
  * tools/build-website.mjs embeds this file verbatim.
@@ -22,10 +23,15 @@
  *  /block/0 -> block.hash (genesis identity check, throttled 5 min:
  *    VERIFIED only when hash == the locked KAT genesis constant
  *    AND chain == 'test' AND bestHash/height are consistent)
- *  /blocks?limit=10 -> blocks[]{height,nTx,time,miner}
- * NOT exposed by the gateway today: difficulty % change per
- * period, RBF replacement events. Those render UNKNOWN / honest
- * empty states below, never fabrications.
+ *  /blocks?limit=50 (+ ?before=<height> pagination, bounded
+ *    12 pages / 5 min) -> 144-block + 24h window stats computed
+ *    client-side from live blocks; /block/<h> + /block/<h-10>
+ *    difficulty -> DigiShield change vs 10 blocks ago.
+ *  /api/presence -> light_clients_online (mp-net-light).
+ *  gateway2 /network (seed connections if served) else peer
+ *    total with in/out split honestly UNKNOWN.
+ * NOT exposed: RBF replacement events. UNKNOWN only when the
+ * gateway is truly unreachable / a field is truly absent.
  */
 (function () {
   'use strict';
@@ -137,6 +143,15 @@
     var cur = num(st && st.difficulty);
     var change = num(st && st.difficultyChangePct);
     if (change === null) change = num(st && st.difficultyChange);
+    /* DigiShield change vs 10 blocks ago, computed from live
+     * /block difficulty (st.difficultyPrev10, fetched in pollKat)
+     * or a difficulty-carrying block list. Never invented. */
+    var prev10 = num(st && st.difficultyPrev10);
+    var list0 = Array.isArray(blocks) ? blocks : [];
+    if (prev10 === null && list0.length > 10)
+      prev10 = num(list0[10] && list0[10].difficulty);
+    if (change === null && cur !== null && prev10 !== null && prev10 > 0)
+      change = Math.round((cur / prev10 - 1) * 10000) / 100;
     var list = Array.isArray(blocks) ? blocks : [];
     var avg = null;
     if (list.length > 1) {
@@ -361,6 +376,57 @@
       indexerLag: num(st && st.height) !== null && num(st && st.indexerHeight) !== null
         ? st.height - st.indexerHeight : null };
   }
+  /* 144-block + 24h stats from live /blocks pages (bounded
+   * pagination in pollKat). Pure: dedupe by height, newest first. */
+  function windowStats(blocks, nowMs) {
+    var seen = {}, list = [];
+    (Array.isArray(blocks) ? blocks : []).forEach(function (b) {
+      var h = num(b && b.height);
+      if (h === null || seen[h]) return; seen[h] = 1; list.push(b); });
+    list.sort(function (a, b) { return b.height - a.height; });
+    function agg(rows) {
+      var txs = 0, fees = 0, feesKnown = 0;
+      rows.forEach(function (b) { txs += num(b.nTx) || num(b.txcount) || 0;
+        var f = num(b.totalFeesSat);
+        if (f !== null) { fees += f; feesKnown++; } });
+      var span = rows.length > 1 && num(rows[0].time) !== null
+        && num(rows[rows.length - 1].time) !== null
+        ? rows[0].time - rows[rows.length - 1].time : null;
+      return { blocks: rows.length, txs: txs,
+        feesKat: feesKnown ? kat(fees) : null, feesKnown: feesKnown,
+        avgSec: span !== null && span > 0
+          ? Math.round(span / (rows.length - 1)) : null,
+        fromHeight: rows.length ? rows[rows.length - 1].height : null,
+        toHeight: rows.length ? rows[0].height : null }; }
+    var cutoff = (num(nowMs) || Date.now()) / 1000 - 86400;
+    return { last144: agg(list.slice(0, 144)),
+      last24h: agg(list.filter(function (b) {
+        return num(b.time) !== null && b.time >= cutoff; })),
+      total: list.length }; }
+  /* Seed connections: gateway2 /network when it serves a count,
+   * else the live peer total with the in/out split UNKNOWN
+   * (no gateway exposes it today) \u2014 never a bare UNKNOWN
+   * while peers are live, never an invented split. */
+  function seedView(st, network, gw2) {
+    var n = network && typeof network === 'object' ? network : {};
+    var seeds = num(n.seedConnections);
+    if (seeds === null) seeds = num(n.seeds);
+    if (seeds === null) seeds = num(n.seed_connections);
+    var peersIn = num(n.peersIn); if (peersIn === null) peersIn = num(st && st.peersIn);
+    var peersOut = num(n.peersOut); if (peersOut === null) peersOut = num(st && st.peersOut);
+    var peers = num(st && st.peers);
+    var gw2Peers = num(gw2 && gw2.peers);
+    if (seeds !== null) return { text: String(seeds)
+      + ' seed connection(s) \u00b7 gateway2 /network', known: true };
+    if (peersIn !== null || peersOut !== null) return { text:
+      (peers !== null ? peers + ' peers' : 'peers UNKNOWN')
+      + ' \u00b7 in ' + (peersIn !== null ? peersIn : 'UNKNOWN')
+      + ' / out ' + (peersOut !== null ? peersOut : 'UNKNOWN'), known: true };
+    if (peers !== null) return { text: peers + ' peers'
+      + (gw2Peers !== null ? ' \u00b7 gateway2 ' + gw2Peers + ' peers' : '')
+      + ' \u00b7 seed in/out UNKNOWN (no /network seed count served)',
+      known: false };
+    return { text: 'UNKNOWN \u2014 gateway offline', known: false }; }
   function vbsSeries(series) {
     var out = [];
     for (var i = 1; i < (series || []).length; i++) {
@@ -503,6 +569,7 @@
     bandVsize: bandVsize, miningView: miningView,
     halvingView: halvingView, trendPct: trendPct,
     minerGroups: minerGroups, networkView: networkView,
+    windowStats: windowStats, seedView: seedView,
     vbsSeries: vbsSeries, PREMINE_TKAT: PREMINE_TKAT,
     NETWORKS: NETWORKS, NET_KEY: NET_KEY,
     normalizeExternal: normalizeExternal, subsidyFor: subsidyFor,
@@ -585,7 +652,9 @@
 
   var state = { mp: null, st: null, blocks: null, at: 0,
     filter: 'all', shown: PAGE, history: [], series: [],
-    presence: null, diff: null, section: 'dashboard',
+    presence: null, diff: null, diffPrev10: null, diffHeight: null,
+    windowBlocks: null, windowAt: 0, windowBusy: false,
+    seedNetwork: null, gw2: null, section: 'dashboard',
     netKey: 'kat-testnet',
     txTotals: {}, txPending: {}, genesisAt: 0, genesisHash: null,
     identity: null };
@@ -743,13 +812,20 @@
       cell.appendChild(el('span', 'u', t.label + ' · ' + t.sub));
       box.appendChild(cell);
     });
+    box.appendChild(el('div', 'dim', isKat()
+      ? 'Priority tiers from projected block cutoffs \u00b7 mempool ' + txCount
+        + ' txs \u00b7 same gateway estimates FORGE uses. Fee reference: Ivan\'s '
+        + 'testnet target $0.01 per KAT (a penny) \u2014 target/reference only, '
+        + 'not a market price and no guarantee; testnet KAT itself has no market value.'
+      : 'Priority tiers from projected block cutoffs \u00b7 mempool ' + txCount + ' txs.'));
     if (txCount === 0 && !state.stale) box.appendChild(el('div', 'dim',
       'Mempool empty — the next block takes any feerate at or above'
       + ' the relay floor shown in No Priority.'));
   }
   function renderDifficulty() {
     var stx = state.st ? Object.assign({}, state.st,
-      { difficulty: state.diff !== null ? state.diff : state.st.difficulty }) : state.st;
+      { difficulty: state.diff !== null ? state.diff : state.st.difficulty,
+        difficultyPrev10: state.diffPrev10 }) : state.st;
     var v = difficultyView(stx, state.blocks ? state.blocks.slice(0, 20) : state.blocks, Date.now());
     var avg = $('mp-diff-avg'), cur = $('mp-diff-cur'),
       chg = $('mp-diff-change'), bar = $('mp-diff-bar');
@@ -765,6 +841,12 @@
     if (chg) chg.textContent = v.changePct !== null
       ? (v.changePct > 0 ? '+' : '') + v.changePct + ' %'
       : 'UNKNOWN';
+    var chgSub = $('mp-diff-change-sub');
+    if (chgSub) chgSub.textContent = isKat()
+      ? (v.changePct !== null
+        ? 'DigiShield change vs 10 blocks ago \u00b7 computed from live /block difficulty'
+        : 'DigiShield change vs 10 blocks ago \u00b7 UNKNOWN \u2014 gateway offline')
+      : 'Change vs previous period \u00b7 provider difficulty-adjustment estimate';
     if (bar && v.progressPct !== null) bar.style.width = v.progressPct + '%';
   }
   function drawGoggles() {
@@ -997,7 +1079,13 @@
       box.textContent = 'Session window (' + state.series.length + ' polls, 15s apart): '
         + 'most RBF-signalled pending at once ' + (isKat() ? maxRbf : 'UNKNOWN — API does not flag RBF')
         + ' · highest fee rate seen ' + fmtRate(maxRate) + ' ' + feeUnit() + '/vB. '
-        + '24h statistics: UNKNOWN — no 24h history is kept by the data source and none is invented. '
+        + (isKat() && state.windowBlocks
+          ? (function () { var w = windowStats(state.windowBlocks, Date.now()).last24h;
+              return '24h (computed from live /blocks pagination, bounded): '
+                + w.blocks + ' blocks \u00b7 ' + w.txs + ' txs \u00b7 fees '
+                + (w.feesKat !== null ? w.feesKat + ' KAT' : 'UNKNOWN')
+                + (w.avgSec !== null ? ' \u00b7 avg ' + w.avgSec + 's/block' : '') + '. '; })()
+          : '24h statistics: UNKNOWN — window not loaded yet (gateway offline or first poll). ')
         + 'There are no bids or acceleration requests on KAT — this is fee data only.' + staleTag();
     }
     var c = ctx2d('mp-acc-goggles');
@@ -1020,7 +1108,8 @@
       'Session window · ' + state.series.length + ' polls');
   }
   function renderMining() {
-    var blocks = state.blocks || [];
+    var blocks = (isKat() && state.windowBlocks && state.windowBlocks.length > (state.blocks || []).length)
+      ? state.windowBlocks.slice(0, 144) : (state.blocks || []);
     var v = miningView(blocks, subsidyFor(state.netKey,
       state.st && state.st.height));
     var set = function (id, val) { var e = $(id); if (e) e.textContent = val; };
@@ -1032,12 +1121,21 @@
     var au = $('mp-mine-avgfees-unit'); if (au) au.textContent = net().coin + '/block';
     var note = $('mp-mine-note');
     if (note) note.textContent = isKat()
-      ? 'Block reward 12.375 KAT + fees, from live gateway block data. The gateway serves at most 50 blocks per request, so the window is the last 50 blocks — a 144-block window is UNKNOWN from this gateway. No dollar values: testnet KAT has no value.'
+      ? 'Block reward 12.375 KAT + fees, from live gateway block data. Window: last '
+        + v.n + ' blocks (144-block + 24h stats computed client-side from bounded /blocks pagination, 50/page via ?before=). '
+        + (state.windowBlocks ? (function () { var ws = windowStats(state.windowBlocks, Date.now());
+            return 'Last 144: ' + ws.last144.blocks + ' blocks \u00b7 ' + ws.last144.txs + ' txs \u00b7 fees '
+              + (ws.last144.feesKat !== null ? ws.last144.feesKat + ' KAT' : 'UNKNOWN') + '. '
+              + '24h: ' + ws.last24h.blocks + ' blocks \u00b7 ' + ws.last24h.txs + ' txs \u00b7 fees '
+              + (ws.last24h.feesKat !== null ? ws.last24h.feesKat + ' KAT' : 'UNKNOWN') + '. '; })()
+          : '144/24h window loading from gateway\u2026 ')
+        + 'Fee reference: Ivan\'s testnet target $0.01 per KAT (a penny) \u2014 target/reference only, not a market price and no guarantee; testnet KAT itself has no market value.'
       : 'Subsidy ' + (v.subsidyKnown ? 'per the ' + net().label + ' halving schedule' : 'UNKNOWN in this view — reward shown is fees only')
         + ' + fees from ' + net().provider + '. Fees are UNKNOWN where the API does not serve per-block fee totals ('
         + v.feesKnown + ' of ' + v.n + ' blocks served them). Amounts in ' + net().coin + '.';
     var dv = difficultyView(state.st ? Object.assign({}, state.st,
-      { difficulty: state.diff !== null ? state.diff : state.st.difficulty }) : state.st,
+      { difficulty: state.diff !== null ? state.diff : state.st.difficulty,
+        difficultyPrev10: state.diffPrev10 }) : state.st,
       blocks.slice(0, 20), Date.now());
     set('mp-mine-diff', dv.current !== null ? String(dv.current) : 'UNKNOWN');
     var tp = trendPct(dv.avgSec);
@@ -1097,7 +1195,20 @@
     set('mp-net-height', v.height !== null ? String(v.height) : 'UNKNOWN');
     set('mp-net-mempool', v.mempoolTx !== null ? String(v.mempoolTx) : 'UNKNOWN');
     set('mp-net-lag', v.indexerLag !== null ? String(v.indexerLag) : 'UNKNOWN');
-    set('mp-net-seeds', 'UNKNOWN');
+    set('mp-net-seeds', isKat()
+      ? seedView(state.st, state.seedNetwork, state.gw2).text
+      : 'UNKNOWN \u2014 KAT-only metric');
+    var lightSub = $('mp-net-light-sub');
+    if (lightSub) lightSub.textContent = isKat()
+      ? (v.light !== null
+        ? 'live \u00b7 gateway /api/presence \u00b7 separate \u2014 not peers'
+        : 'UNKNOWN \u2014 gateway offline \u00b7 separate \u2014 not peers')
+      : 'separate \u2014 not peers';
+    var seedNote = $('mp-net-seed-note');
+    if (seedNote && isKat()) seedNote.textContent =
+      'Seed connections: ' + seedView(state.st, state.seedNetwork, state.gw2).text
+      + '. Light clients are gateway-visible screens (heartbeats, /api/presence); '
+      + 'they do not relay blocks and are never counted as peers.';
     set('mp-net-gw', state.mp ? (state.stale ? 'STALE — last known' : 'LIVE') : 'UNKNOWN');
     var c = ctx2d('mp-net-graph');
     if (c) { c.x.fillStyle = '#050914'; c.x.fillRect(0, 0, c.W, c.H);
@@ -1181,7 +1292,13 @@
     if (note && state.series.length) note.textContent = 'Session window: '
       + state.series.length + ' polls × 15s = '
       + Math.round(state.series.length * 15) + 's collected of the 2H (LIVE) range. '
-      + '24H / 1W stay greyed — the gateway exposes no history endpoints and none is fabricated.';
+      + (state.windowBlocks
+        ? (function () { var w = windowStats(state.windowBlocks, Date.now()).last24h;
+            return '24h chain stats (computed from bounded live /blocks pagination): '
+              + w.blocks + ' blocks \u00b7 ' + w.txs + ' txs \u00b7 fees '
+              + (w.feesKat !== null ? w.feesKat + ' KAT' : 'UNKNOWN')
+              + '. 1W mempool history stays greyed \u2014 no such history is served or fabricated.'; })()
+        : '24h chain stats load from bounded /blocks pagination; 1W mempool history is not served and none is fabricated.');
   }
   function renderBlocksTab() {
     var box = $('mp-blocks-list'); if (!box) return;
@@ -1337,15 +1454,55 @@
   function getJ(base, p) { return fetch(base + p, { cache: 'no-store',
     credentials: 'omit', headers: { accept: 'application/json' } })
     .then(function (r) { return r.json(); }); }
+  var GW2 = 'https://gateway2.8ie8ieengine.xyz';
+  /* Bounded /blocks pagination for the 144-block + 24h windows:
+   * 50/page via ?before=<height>, at most 12 pages, refreshed at
+   * most every 5 min. Stops at 24h of chain time or when a page
+   * adds no new heights. Failures keep the last window. */
+  function refreshWindow() {
+    if (state.windowBusy || Date.now() - state.windowAt < 300000)
+      return Promise.resolve();
+    state.windowBusy = true;
+    var acc = [], seen = {}, pages = 0;
+    var cutoff = Date.now() / 1000 - 86400;
+    function page(before) {
+      if (pages >= 12) return Promise.resolve();
+      pages++;
+      return get('/blocks?limit=50' + (before !== null ? '&before=' + before : ''))
+        .then(function (d) {
+          var rows = d && Array.isArray(d.blocks) ? d.blocks : [];
+          var added = 0, minH = null, minT = null;
+          rows.forEach(function (b) {
+            if (num(b.height) === null || seen[b.height]) return;
+            seen[b.height] = 1; acc.push(b); added++;
+            if (minH === null || b.height < minH) minH = b.height;
+            if (num(b.time) !== null && (minT === null || b.time < minT)) minT = b.time; });
+          if (!added || minH === null || minH <= 0
+              || (acc.length >= 144 && minT !== null && minT < cutoff))
+            return null;
+          return page(minH - 1);
+        }).catch(function () { return null; });
+    }
+    return page(null).then(function () {
+      state.windowBusy = false;
+      if (acc.length) { state.windowBlocks = acc; state.windowAt = Date.now(); }
+    });
+  }
   function pollKat() {
     return Promise.all([
       get('/api/mempool').catch(function () { return null; }),
       get('/status').catch(function () { return null; }),
       get('/blocks?limit=50').catch(function () { return null; }),
-      get('/api/presence').catch(function () { return null; })
+      get('/api/presence').catch(function () { return null; }),
+      getJ(GW2, '/status').catch(function () { return null; }),
+      getJ(GW2, '/network').catch(function () { return null; })
     ]).then(function (rs) {
       var mp = rs[0], st = rs[1], bl = rs[2];
-      if (rs[3] && typeof rs[3] === 'object') state.presence = rs[3];
+      if (rs[3] && typeof rs[3] === 'object'
+          && num(rs[3].light_clients_online) !== null) state.presence = rs[3];
+      if (rs[4] && typeof rs[4] === 'object' && num(rs[4].height) !== null)
+        state.gw2 = rs[4];
+      if (rs[5] && typeof rs[5] === 'object') state.seedNetwork = rs[5];
       if (st && typeof st.height === 'number') state.st = st;
       if (bl && Array.isArray(bl.blocks)) state.blocks = bl.blocks;
       if (mp && typeof mp.total === 'number') {
@@ -1363,17 +1520,34 @@
         }).catch(function () {});
       }
       refreshIdentity();
-      var needDiff = state.st && num(state.st.difficulty) === null
-        && typeof state.st.height === 'number';
       var done = function () { pushSeries(); renderAll(); };
-      if (needDiff) {
-        return get('/block/' + state.st.height).then(function (bd) {
-          var b = (bd && bd.block) || bd || {};
-          state.diff = num(b.difficulty) !== null ? num(b.difficulty)
-            : bitsDiff(b.bits);
-        }).catch(function () {}).then(done);
+      /* Difficulty + DigiShield change vs 10 blocks ago from live
+       * /block difficulty (primary /status carries no difficulty;
+       * gateway2 /status does and is the fallback). Cached per
+       * height so this is 2 bounded reads per new block. */
+      var hgt = state.st && typeof state.st.height === 'number'
+        ? state.st.height : null;
+      var jobs = [refreshWindow()];
+      if (hgt !== null && state.diffHeight !== hgt) {
+        var grabDiff = function (h) {
+          return get('/block/' + h).then(function (bd) {
+            var b = (bd && bd.block) || bd || {};
+            return num(b.difficulty) !== null ? num(b.difficulty)
+              : bitsDiff(b.bits);
+          }).catch(function () { return null; }); };
+        jobs.push(Promise.all([grabDiff(hgt),
+          hgt >= 10 ? grabDiff(hgt - 10) : Promise.resolve(null)])
+          .then(function (ds) {
+            if (ds[0] !== null) { state.diff = ds[0]; state.diffHeight = hgt; }
+            else if (state.gw2 && num(state.gw2.difficulty) !== null) {
+              state.diff = state.gw2.difficulty; state.diffHeight = hgt; }
+            if (ds[1] !== null) state.diffPrev10 = ds[1];
+          }));
+      } else if (hgt !== null && state.diff === null
+          && state.gw2 && num(state.gw2.difficulty) !== null) {
+        state.diff = state.gw2.difficulty; state.diffHeight = hgt;
       }
-      done();
+      return Promise.all(jobs).then(done);
     }).catch(function () { if (state.mp) state.stale = true; renderAll(); });
   }
   function pollExternal() {
