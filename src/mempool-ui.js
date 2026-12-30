@@ -42,6 +42,8 @@
     if (s < 60) return s + 's ago';
     if (s < 3600) return Math.round(s / 60) + ' min ago';
     return Math.round(s / 3600) + ' h ago'; }
+  function fmtInt(n) { n = num(n); return n === null ? 'UNKNOWN'
+    : String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ','); }
   function truncTxid(id) { id = String(id || '');
     return id.length > 20 ? id.slice(0, 10) + '…' + id.slice(-6) : id; }
   function rateOf(t) { return num(t.ancestorFeeRate) !== null
@@ -525,9 +527,30 @@
     .then(function (r) { return r.json(); }); }
 
   var style = el('style');
-  style.textContent = '.mp-cuberow{display:flex;gap:10px;overflow-x:auto;padding:16px 4px 6px;align-items:stretch}'
-    + '.mp-cubes{display:flex;gap:12px;flex:0 0 auto}'
-    + '.mp-divider{border-left:2px dashed #3d4a68;flex:0 0 auto;margin:4px 2px}'
+  /* Uniform cubes (Ivan 2026-12-29): every projected/confirmed cube is
+   * the SAME fixed size — content never stretches a cube. Capacity is
+   * the consensus ceiling: 4,000,000 weight units = 1,000,000 vB. */
+  style.textContent = '.mp-cuberow{display:flex;gap:14px;overflow-x:auto;padding:20px 6px 10px;align-items:stretch;scrollbar-width:thin}'
+    + '.mp-cubes{display:flex;gap:20px;flex:0 0 auto;align-items:stretch}'
+    + '.mp-divider{border-left:2px dashed #3d4a68;flex:0 0 auto;margin:2px 4px}'
+    + '.mp-cuberow .cube{flex:0 0 172px;width:172px;height:204px;min-height:204px;box-sizing:border-box;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:14px 10px;text-align:center;font:inherit}'
+    + '.mp-cuberow .cube .fee{font-size:15px;font-weight:800;line-height:1.25}'
+    + '.mp-cuberow .cube .range{font-size:12px;line-height:1.3}'
+    + '.mp-cuberow .cube .total{font-size:20px;font-weight:900;line-height:1.2;margin:4px 0 0;overflow-wrap:anywhere}'
+    + '.mp-cuberow .cube .txs{font-size:12.5px;line-height:1.3}'
+    + '.mp-cuberow .cube .eta{font-size:12px;opacity:.85}'
+    + '.mp-cuberow .cube .cap{font-size:10.5px;line-height:1.35;opacity:.85;font-variant-numeric:tabular-nums}'
+    + '.mp-fill{width:100%;height:5px;border-radius:3px;background:rgba(0,0,0,.45);overflow:hidden;margin-top:5px}'
+    + '.mp-fill i{display:block;height:100%;background:#ffe27a;border-radius:3px}'
+    + '.mp-capnote{font-size:12px;color:#9aa5bb;margin:2px 4px 0;line-height:1.5}'
+    + '.mp-prio4{grid-template-columns:repeat(4,1fr)}'
+    + '.mp-prio4 div{padding:9px 4px;text-align:center}'
+    + '.mp-fees{grid-template-columns:repeat(4,1fr);gap:10px}'
+    + '.mp-fees>div{display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 4px}'
+    + '.mp-fees b{font-size:24px;line-height:1.1}'
+    + '.mp-fees .u{font-size:11.5px;color:#9aa5bb;line-height:1.45}'
+    + '#mp-treemap{width:100%;height:auto;aspect-ratio:640/420;display:block;border-radius:8px}'
+    + '@media(max-width:640px){.mp-cuberow .cube{flex-basis:140px;width:140px;height:184px;min-height:184px}.mp-cubes{gap:16px}.mp-fees{grid-template-columns:repeat(2,1fr)}.mp-prio4{grid-template-columns:repeat(2,1fr)}}'
     + '.cube.proj{background:linear-gradient(160deg,#0d3b2e,#0a7a4f 55%,#0c5c3e);border-color:#2fbf8f;color:#eafff5;box-shadow:14px -14px 0 -2px #07382a;cursor:pointer}'
     + '.cube.proj::before{background:#2fbf8f}.cube.proj::after{background:#07382a}'
     + '.cube.proj .range{color:#ffe27a}'
@@ -619,6 +642,15 @@
         d.appendChild(el('div', 'total', c.totalFeeKat + ' KAT'));
         d.appendChild(el('div', 'txs', c.txCount + ' transactions'));
         d.appendChild(el('div', 'eta', c.etaText));
+        d.appendChild(el('div', 'cap', fmtInt(c.vsize)
+          + ' / 1,000,000 vB'));
+        d.appendChild(el('div', 'cap', 'cap 4,000,000 WU'));
+        var fill = el('div', 'mp-fill');
+        var bar = el('i');
+        bar.style.width = Math.max(0, Math.min(100,
+          c.fillPct !== null ? c.fillPct
+            : c.vsize / BLOCK_VSIZE_CAP * 100)) + '%';
+        fill.appendChild(bar); d.appendChild(fill);
         d.addEventListener('click', function () { drillProjected(i); });
         proj.appendChild(d);
       }); }
@@ -638,6 +670,8 @@
         d.appendChild(el('div', 'total', b.timeAgo));
         d.appendChild(el('div', 'txs', b.miner
           ? 'Miner ' + b.miner.slice(0, 18) + '…' : ''));
+        d.appendChild(el('div', 'cap', 'cap 1,000,000 vB'));
+        d.appendChild(el('div', 'cap', '4,000,000 WU'));
         d.addEventListener('click', function () {
           if (b.height !== null) lookup(String(b.height), 'Block');
         });
@@ -655,8 +689,10 @@
       || (i === 0 ? 'Next block' : 'Block +' + i))
       + ' · median ' + fmtRate(stats && stats.medianFeeRate) + ' ' + feeUnit() + '/vB · '
       + mine.length + ' tx · ' + kat(stats && stats.totalFeeSat)
-      + ' KAT fees (testnet, no value) · members packed by ancestor'
-      + ' feerate (CPFP-aware, gateway order)'));
+      + ' KAT fees (testnet, no value) · '
+      + fmtInt(stats && stats.totalVsize)
+      + ' / 1,000,000 vB (cap 4,000,000 WU) · members packed by'
+      + ' ancestor feerate (CPFP-aware, gateway order)'));
     if (!mine.length) out.appendChild(el('div', null,
       'No transactions are projected into this block right now.'));
     mine.slice(0, 20).forEach(function (t) {
@@ -702,10 +738,7 @@
       var b = el('b', null, t.satPerVb === null ? 'UNKNOWN' : fmtRate(t.satPerVb));
       cell.appendChild(b);
       cell.appendChild(el('small', null, ' ' + feeUnit() + '/vB'));
-      cell.appendChild(el('span', 'u', t.label + ' · ' + t.sub
-        + ' · from projected block cutoffs · mempool ' + txCount
-        + ' txs · same gateway estimates FORGE uses · ' + feeUnit() + '/vB only'
-        + ' — testnet coins have no value' + staleTag()));
+      cell.appendChild(el('span', 'u', t.label + ' · ' + t.sub));
       box.appendChild(cell);
     });
     if (txCount === 0 && !state.stale) box.appendChild(el('div', 'dim',
