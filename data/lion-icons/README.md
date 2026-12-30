@@ -1,5 +1,9 @@
 # Five Lions icons
 
+> **Note — 2026-12-30:** lion icons unchanged. Ivan's transparent KAT
+> emblem (separate asset) is now the portal boot/header/favicon and
+> main-token icon; it does not replace the Five Lions guardian icons.
+
 Generated fierce mechanical lion icons (2026-12-14, DeWayn-approved direction),
 one per Guardian in metadata colors: FORGE orange, SENTINEL cyan, PULSE
 magenta, NEXUS green, SOVEREIGN gold.

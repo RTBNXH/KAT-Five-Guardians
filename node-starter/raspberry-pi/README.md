@@ -3,6 +3,12 @@
 **REGTEST ONLY — no value. Mainnet NO-GO. No `katd` binary included.**
 This is the node starter, separate from the wallet extension.
 The Pi is its own track because the hardware mistakes are different:
+
+> **Recent work note — 2026-12-30:** Ivan's two RAK7248 WisGate Pi 4 home
+> nodes run katd + witness gateways (gateway2/gateway3) on KAT **testnet**,
+> gateway v2.8 installed 2026-12-29 with witness keys preserved and
+> indexer lag 0. That is separate from this **regtest-only** starter;
+> testnet coins have no value and mainnet remains NO-GO.
 wrong OS bitness, chain data on the microSD card, and weak power
 supplies are what kill Pi nodes — not the software.
 

@@ -1,5 +1,13 @@
 # KAT Node Starter — Linux
 
+
+> **Recent work note — 2026-12-30:** this starter is unchanged and stays
+> **regtest-only**. Separately, KAT **testnet** joiners opened 2026-12-29
+> (portal More → JOIN NETWORK; light / full-node / witness-gateway tiers,
+> safe `chain=test` config, 3-gateway witness verifier) and both home RAK
+> witness gateways run gateway v2.8. Testnet coins have no value; mainnet
+> remains NO-GO. Do not point this regtest starter at testnet/mainnet.
+
 **REGTEST ONLY — no value. Mainnet NO-GO. No `katd` binary included.**
 This is the node starter, separate from the wallet extension.
 
