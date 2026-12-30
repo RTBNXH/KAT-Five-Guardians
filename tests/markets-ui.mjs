@@ -173,6 +173,9 @@ test('bearer warning is honest about delist vs revoke', () => {
   assert.match(src, /Delist offer/);
   assert.match(src, /Listing = signed offer in orderbook \(off-chain\)\. Sale settles on-chain in one tx\. Delist removes offer; to fully revoke signed offer move the UTXO\./);
   assert.match(src, /kmkt-art/);
+  assert.match(src, /kmkt-price-big/);
+  assert.ok(!src.includes('ex.className="kmkt-explain"'),
+    'per-card explain repeat removed (doomscroll)');
   assert.match(src, /Content \/ Raw/);
   assert.match(src, /sellerSigPresent/);
   assert.ok(!src.includes('l.sellerSigHex?'),
