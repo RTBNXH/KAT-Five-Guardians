@@ -1,5 +1,7 @@
 # KAT Five Guardians
 
+- **2026-12-29 — claimable TLD batch (testnet registry, not ICANN/DNS):** .hiphop .rap .rnb (R&B; .r&b invalid — & is not a label character, rejected with a hint, never silently mapped) .music .video .movie .sexy .kati .katinet .katinternet .audio .cooperation .katordi .k .r added alongside .kat .kom .rom .8ie .company .NextHustle .katordinals .enterprise (23 namespaces, first confirmed claim wins per full name). Some suffixes also exist as ICANN gTLDs in DNS; here they are KAT testnet-registry namespaces only, conferring no DNS/ICANN rights. Gateway v2.4 + KATINET updated to match. Mainnet NO-GO.
+
 > **Status — 2026-12-29:** KAT testnet is live; check current height/peers at https://gateway.8ie8ieengine.xyz/api/status and explore at https://8ie8ieengine.xyz. Testnet KAT has no value. KAT mainnet is NOT live and remains NO-GO until independent review. CPU-only RandomX; AuxPoW inert; 12.375 KAT/block; 150-second target. Build functional technology that lasts.
 
 

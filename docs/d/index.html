@@ -50,7 +50,7 @@ a.btn{display:inline-block;margin-top:14px;min-height:48px;line-height:48px;padd
   var name = "";
   try { name = decodeURIComponent(raw); } catch (e) { name = ""; }
   name = (name || "").trim().toLowerCase();
-  var ok = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.(kat|kom|rom|8ie|company|nexthustle|katordinals|enterprise)$/
+  var ok = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.(kat|kom|rom|8ie|company|nexthustle|katordinals|enterprise|hiphop|rap|rnb|music|video|movie|sexy|kati|katinet|katinternet|audio|cooperation|katordi|k|r)$/
     .test(name) && name.indexOf("--") < 0;
   if (ok) {
     var url = VIA_SHARE_ENDPOINT
