@@ -1481,7 +1481,8 @@ export var forgeOrderMath = {
     var NS_LIST = [['kat', '.kat'], ['kom', '.kom'], ['rom', '.rom'],
       ['8ie', '.8ie'], ['company', '.company'],
       ['nexthustle', '.NextHustle'], ['katordinals', '.katordinals'],
-      ['enterprise', '.enterprise']];
+      ['enterprise', '.enterprise'],
+      ['hiphop', '.hiphop'], ['rap', '.rap'], ['rnb', '.rnb (R&B)'], ['music', '.music'], ['video', '.video'], ['movie', '.movie'], ['sexy', '.sexy'], ['kati', '.kati'], ['katinet', '.katinet'], ['katinternet', '.katinternet'], ['audio', '.audio'], ['cooperation', '.cooperation'], ['katordi', '.katordi'], ['k', '.k'], ['r', '.r']];
     var fgxNs = 'kat';
     var nsRow = el('div', 'fgx-addr');
     nsRow.setAttribute('role', 'group');
@@ -1537,14 +1538,16 @@ export var forgeOrderMath = {
       }
       return v + '.' + fgxNs;
     }
-    var NAME_RE = /^[a-z0-9]([a-z0-9-]*[a-z0-9])?\.(kat|kom|rom|8ie|company|nexthustle|katordinals|enterprise)$/;
+    var NAME_RE = /^[a-z0-9]([a-z0-9-]*[a-z0-9])?\.(kat|kom|rom|8ie|company|nexthustle|katordinals|enterprise|hiphop|rap|rnb|music|video|movie|sexy|kati|katinet|katinternet|audio|cooperation|katordi|k|r)$/;
     on(katCheck, 'click', function () {
       var name = katName();
       if (name.indexOf('BADNS:') === 0) {
-        katNote.textContent = '"' + name.slice(6) + '" is not a KAT '
-          + 'testnet-registry namespace (not ICANN/DNS). Use .kat, '
-          + '.kom, .rom, .8ie, .company, .NextHustle, '
-          + '.katordinals or .enterprise.';
+        katNote.textContent = name.slice(6) === 'r&b'
+          ? '".r&b" is not a valid name suffix: & is not allowed in '
+            + 'a label. R&B names use .rnb (displayed .rnb (R&B)).'
+          : '"' + name.slice(6) + '" is not a KAT '
+            + 'testnet-registry namespace (not ICANN/DNS). Use '
+            + 'one of the namespace pills above.';
         return;
       }
       if (!NAME_RE.test(name) || name.indexOf('--') >= 0
@@ -1585,9 +1588,9 @@ export var forgeOrderMath = {
     on(katClaim, 'click', function () {
       var name = katName();
       if (name.indexOf('BADNS:') === 0 || !NAME_RE.test(name)) {
-        katNote.textContent = 'Enter a valid name first (namespace '
-          + '.kat, .kom, .rom, .8ie, .company, .NextHustle, '
-          + '.katordinals or .enterprise), then tap Claim in Domains.';
+        katNote.textContent = 'Enter a valid name first (pick a '
+          + 'namespace pill above; R&B is .rnb, .r&b is invalid), '
+          + 'then tap Claim in Domains.';
         return;
       }
       var tab = document.getElementById('tab-domains');

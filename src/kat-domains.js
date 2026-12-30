@@ -26,7 +26,11 @@
  * different assets. Known namespaces: kat, kom, rom, 8ie
  * (063), company, nexthustle (brand display .NextHustle,
  * stored/resolved lowercase), katordinals, enterprise
- * (2026-12-26). Any other suffix (e.g. .rtbnxh, .xyz, .com)
+ * (2026-12-26), plus Ivan's 2026-12-29 claimable batch: hiphop,
+ * rap, rnb (R&B — .r&b is invalid, & is not a label character;
+ * rejected, never silently mapped), music, video, movie, sexy,
+ * kati, katinet, katinternet, audio, cooperation, katordi, k, r
+ * (23 namespaces). Any other suffix (e.g. .rtbnxh, .xyz, .com)
  * is not a claim. Content-type parameters (e.g. ;charset=utf-8) are
  * allowed; the base type must be text/plain or application/json.
  * A bare name under application/json is not JSON and not a claim.
@@ -85,6 +89,21 @@ export const KAT_DOMAIN_NAMESPACES = [
   { id: 'nexthustle', display: '.NextHustle' },
   { id: 'katordinals', display: '.katordinals' },
   { id: 'enterprise', display: '.enterprise' },
+  { id: 'hiphop', display: '.hiphop' },
+  { id: 'rap', display: '.rap' },
+  { id: 'rnb', display: '.rnb (R&B)' },
+  { id: 'music', display: '.music' },
+  { id: 'video', display: '.video' },
+  { id: 'movie', display: '.movie' },
+  { id: 'sexy', display: '.sexy' },
+  { id: 'kati', display: '.kati' },
+  { id: 'katinet', display: '.katinet' },
+  { id: 'katinternet', display: '.katinternet' },
+  { id: 'audio', display: '.audio' },
+  { id: 'cooperation', display: '.cooperation' },
+  { id: 'katordi', display: '.katordi' },
+  { id: 'k', display: '.k' },
+  { id: 'r', display: '.r' },
 ];
 export const KAT_DOMAIN_NAMESPACE_IDS =
   KAT_DOMAIN_NAMESPACES.map((n) => n.id);

@@ -28,7 +28,14 @@ const mk = (name, owner, ct, content) => ({
 /* ---- namespace table + suffix parsing ---- */
 assert.deepEqual(KAT_DOMAIN_NAMESPACE_IDS,
   ['kat', 'kom', 'rom', '8ie', 'company', 'nexthustle',
-    'katordinals', 'enterprise']);
+    'katordinals', 'enterprise', 'hiphop', 'rap', 'rnb', 'music',
+    'video', 'movie', 'sexy', 'kati', 'katinet', 'katinternet',
+    'audio', 'cooperation', 'katordi', 'k', 'r']);
+assert.equal(KAT_DOMAIN_NAMESPACES.find((x) => x.id === 'rnb')
+  .display, '.rnb (R&B)');
+assert.equal(katDomainNamespaceOf('alice.r&b'), null,
+  '.r&b invalid: & is not a label character, never mapped to .rnb');
+assert.equal(validateKatDomainName('alice.r&b').valid, false);
 assert.equal(KAT_DOMAIN_NAMESPACES.find((x) => x.id === 'nexthustle')
   .display, '.NextHustle');
 assert.equal(katDomainNamespaceOf('killah.kat'), 'kat');
@@ -153,7 +160,10 @@ const idx = readFileSync(new URL('../website/index.html',
 for (const s of ['data-kd-ns="kom"', 'data-kd-ns="rom"',
     'data-kd-ns="8ie"', 'data-kd-ns="company"',
     'data-kd-ns="nexthustle"', 'data-kd-ns="katordinals"',
-    'data-kd-ns="enterprise"', 'value="kom"', 'value="8ie"',
+    'data-kd-ns="enterprise"', 'data-kd-ns="hiphop"',
+    'data-kd-ns="rnb"', 'data-kd-ns="katinet"', 'data-kd-ns="k"',
+    'data-kd-ns="r"', 'value="kom"', 'value="8ie"',
+    'value="hiphop"', 'value="rnb"', 'value="katinternet"',
     'id="kd-idx-ns"', 'data-fgx-ns', 'setNamespace',
     'not a KAT testnet-registry namespace',
     'KAT testnet registry only — not ICANN, not DNS',
