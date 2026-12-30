@@ -15,6 +15,7 @@ import {
   katEvalScenarios, formatKatEvalUsd, KAT_EVAL_LABEL,
   KAT_EVAL_SUBLABEL, KAT_EVAL_UNAVAILABLE, KAT_EVAL_REFERENCE_RANGE,
   KAT_DISPLAY_REFERENCE_USD_PER_KAT, KAT_DISPLAY_REFERENCE_LINE,
+  katMinedSupplyKat, KAT_EVAL_MAX_SUPPLY_KAT,
 } from '../src/kat-evaluation.js';
 import * as gw from '../tools/testnet-gateway.mjs';
 
@@ -27,9 +28,10 @@ import * as gw from '../tools/testnet-gateway.mjs';
   assert.equal(formatKatEvalUsd(sc[1].usdPerKat), '$0.0550');
   assert.equal(formatKatEvalUsd(sc[2].usdPerKat), '$0.5499');
   assert.equal(formatKatEvalUsd(sc[3].usdPerKat), '$5.4994');
-  /* live testnet scale: ~3 H/s honestly reads $0.0000 */
+  /* live testnet scale: ~3 H/s honestly reads near-zero, shown
+   * with enough decimals not to fake a $0.0000 */
   assert.equal(formatKatEvalUsd(katProductionCostUsdPerKat(3.04, 147)),
-    '$0.0000');
+    '$0.00000002');
   /* unavailable inputs -> null, never a number */
   assert.equal(katProductionCostUsdPerKat(null, 147), null);
   assert.equal(katProductionCostUsdPerKat(0, 147), null);
@@ -49,6 +51,14 @@ import * as gw from '../tools/testnet-gateway.mjs';
   assert.equal(KAT_DISPLAY_REFERENCE_USD_PER_KAT, 0.01);
   assert.equal(KAT_DISPLAY_REFERENCE_LINE,
     'Display reference: $0.01 per KAT — reference evaluation, not a market price · KAT is NOT LISTED');
+  /* Live gateway2-scale inputs compute (not UNAVAILABLE, not a
+   * rounded-to-zero fake): 3.57 H/s, 150.8 s avg block. */
+  assert.equal(formatKatEvalUsd(
+    katProductionCostUsdPerKat(3.57376778943898, 150.8)),
+    '$0.00000002');
+  assert.equal(katMinedSupplyKat(4873), 4873 * 12.375);
+  assert.equal(katMinedSupplyKat(null), null);
+  assert.equal(KAT_EVAL_MAX_SUPPLY_KAT, 20999987.541);
 }
 console.log('ok evaluation (scenarios, unavailability, exact labels)');
 

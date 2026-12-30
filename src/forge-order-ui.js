@@ -1478,10 +1478,7 @@ export var forgeOrderMath = {
     katBox.appendChild(el('h3', null, 'Names — claim a domain'));
     katBox.appendChild(el('p', 'fg-help',
       'Real claims live in the Domains tab (KAT testnet registry only — not ICANN, not DNS; first confirmed claim wins per namespace, inscription fee only for a name; domain site 8 KAT + inscription). Pick a namespace, check availability live here, then claim there.'));
-    var NS_LIST = [['kat', '.kat'], ['kom', '.kom'], ['rom', '.rom'],
-      ['8ie', '.8ie'], ['company', '.company'],
-      ['nexthustle', '.NextHustle'], ['katordinals', '.katordinals'],
-      ['enterprise', '.enterprise']];
+    var NS_LIST = [['kat', '.kat'], ['kom', '.kom'], ['rom', '.rom'], ['8ie', '.8ie'], ['company', '.company'], ['nexthustle', '.NextHustle'], ['katordinals', '.katordinals'], ['enterprise', '.enterprise'], ['hiphop', '.hiphop'], ['rap', '.rap'], ['rnb', '.rnb'], ['music', '.music'], ['video', '.video'], ['movie', '.movie'], ['sexy', '.sexy'], ['kati', '.kati'], ['katinet', '.katinet'], ['katinternet', '.katinternet'], ['audio', '.audio'], ['cooperation', '.cooperation'], ['katordi', '.katordi'], ['k', '.k'], ['r', '.r'], ['exchange', '.exchange']];
     var fgxNs = 'kat';
     var nsRow = el('div', 'fgx-addr');
     nsRow.setAttribute('role', 'group');

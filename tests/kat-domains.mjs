@@ -11,6 +11,7 @@ import {
   KAT_DOMAIN_SITE_CATEGORIES, KAT_DOMAIN_SITE_CATEGORY_IDS,
   KAT_DOMAIN_SITE_CATEGORY_LABELS,
   katDomainSiteCategoryId, katDomainSiteCategoryLabel,
+  KAT_DOMAIN_NAMESPACES, KAT_DOMAIN_NAMESPACE_IDS,
 } from '../src/kat-domains.js';
 import * as gw from '../tools/testnet-gateway.mjs';
 
@@ -92,6 +93,13 @@ assert.deepEqual(validateKatDomainRecords(['kat']), {});
 console.log('ok records validation (tkat1p checksum, https only)');
 
 /* ---- claim parsing ---- */
+/* 24 namespaces incl. .exchange (Ivan 2026-12-29): claimable in
+ * the KAT testnet registry only — not ICANN, not DNS. */
+assert.equal(KAT_DOMAIN_NAMESPACES.length, 24);
+assert.ok(KAT_DOMAIN_NAMESPACE_IDS.includes('exchange'));
+assert.deepEqual(parseKatDomainClaim('text/plain', 'alice.exchange'),
+  { name: 'alice.exchange', label: 'alice', namespace: 'exchange',
+    records: {}, format: 'text' });
 assert.deepEqual(parseKatDomainClaim('text/plain', 'alice.kat'),
   { name: 'alice.kat', label: 'alice', namespace: 'kat',
     records: {}, format: 'text' });
