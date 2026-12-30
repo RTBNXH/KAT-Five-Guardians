@@ -1089,8 +1089,9 @@ const detailCss = `
 .detail-title{font-size:clamp(30px,8vw,52px);line-height:1.05;font-weight:900;color:#98a2ad;letter-spacing:-1.2px;margin:24px 0 16px;overflow-wrap:anywhere}
 .detail-status{display:inline-block;border:1px solid rgba(255,89,100,.65);color:#ff8b93;border-radius:6px;padding:4px 9px;font-size:11px;font-weight:900;letter-spacing:.08em}
 .detail-live-id{white-space:pre-wrap;margin:14px 0 0;font:700 15px/1.55 ui-monospace,Menlo,Consolas,monospace;color:#f5b83d;overflow-wrap:anywhere;word-break:break-all}
-.detail-preview{display:grid;place-items:center;margin:18px auto;width:min(100%,560px);aspect-ratio:1;background:#000;border:1px solid #2b2b2b;overflow:hidden;position:relative}
-.detail-art{position:absolute;inset:0}
+.detail-preview{display:grid;place-items:center;margin:18px auto;width:min(100%,640px);aspect-ratio:1;background:#000;border:1px solid #2b2b2b;overflow:hidden;position:relative}
+.detail-art{position:absolute;inset:0;display:grid;place-items:center}
+.detail-art>*{width:100%;height:100%;max-width:100%;max-height:100%;margin:auto;object-fit:contain;object-position:center}
 .detail-art .ix-glyph{font-size:clamp(64px,18vw,150px)}
 .detail-art .ix-bar{position:absolute;left:29%;top:11%;width:42%;height:78%}
 .detail-art.emblem-art{background:var(--kat-emblem) center/cover no-repeat #000}
@@ -1111,7 +1112,8 @@ const detailCss = `
 .detail-full-bar{flex:0 0 auto;display:flex;align-items:center;gap:12px;padding:calc(10px + env(safe-area-inset-top)) 14px 10px;background:rgba(0,0,0,.92);border-bottom:1px solid #351016}
 .detail-full-title{font-weight:900;letter-spacing:.06em;overflow-wrap:anywhere}
 .detail-full-body{flex:1 1 auto;display:grid;place-items:center;min-height:0;padding:0;background:#000}
-.detail-full-art{position:relative;width:min(100vw,calc(100vh - 150px));height:min(100vw,calc(100vh - 150px));max-width:900px;max-height:900px;background:#000;overflow:hidden}
+.detail-full-art{position:relative;width:min(100vw,calc(100dvh - 150px));height:min(100vw,calc(100dvh - 150px));max-width:900px;max-height:900px;background:#000;overflow:hidden;display:grid;place-items:center;margin:auto}
+.detail-full-art>*{width:100%;height:100%;max-width:100%;max-height:100%;margin:auto;object-fit:contain;object-position:center}
 .detail-full-note{flex:0 0 auto;padding:12px 16px calc(14px + env(safe-area-inset-bottom));color:#ffb3b8;font-size:13px;font-weight:700;text-align:center;background:#000}
 .detail-content{width:100%;height:100%;overflow:auto;margin:0;padding:18px;background:#050505;color:#e8ecf3;font:14px/1.65 ui-monospace,monospace;white-space:pre-wrap;overflow-wrap:anywhere;text-align:left}
 .cube{background:#000;border:1px solid #00e5ff;color:#cffafe;box-shadow:14px -14px 0 -2px #06333d}.cube::before{background:#00e5ff}.cube::after{background:#06333d}.cube .range{color:#67e8f9}.cube.hot{border-color:#ff3b47;color:#ffe4e6;box-shadow:14px -14px 0 -2px #5c060e}.cube.hot::before{background:#e10618}.cube.hot::after{background:#5c060e}.cube.hot .range{color:#ff8b93}.cube.dim{background:#111;border-color:#444;color:#999;box-shadow:14px -14px 0 -2px #222}.cube.dim::before{background:#333}.cube.dim::after{background:#1c1c1c}.cube.dim .range{color:#888}
@@ -9647,7 +9649,7 @@ if (!html.includes('id="ko-subtabs"')) {
     '#ko-banner{display:flex;gap:10px;overflow-x:auto;padding:8px 2px 12px;scrollbar-width:thin}' +
     '.ko-tile{flex:0 0 150px;text-align:left;background:#101010;border:1px solid #262626;border-radius:12px;padding:8px;color:#eef1f8;cursor:pointer;font:inherit}' +
     '.ko-art{display:grid;place-items:center;height:110px;background:radial-gradient(circle at 50% 35%,#2a1a05,#000);border-radius:9px;overflow:hidden;position:relative}' +
-    '.ko-art img,.ko-art iframe,.ko-art video{width:100%;height:100%;object-fit:cover;border:0;pointer-events:none}' +
+    '.ko-art img,.ko-art iframe,.ko-art video{width:100%;height:100%;object-fit:contain;object-position:center;margin:auto;border:0;pointer-events:none}' +
     '.ko-tname{display:block;margin-top:6px;font-weight:800;font-size:13px;overflow-wrap:anywhere}' +
     '.ko-tsub{color:#9aa5bb;font-size:11px;display:block}' +
     '.ko-stats{display:flex;gap:10px;flex-wrap:wrap;margin:2px 0 12px}' +
@@ -10220,7 +10222,7 @@ html = html.replace(/<!-- BEGIN GENERATED KAT MARKETS JS[\s\S]*?<!-- END GENERAT
 if (!html.includes('id="kmkt"')) {
   const marketsUiJs = readFileSync(join(root, 'src', 'markets-ui.js'), 'utf8');
   const marketsSection = '<!-- BEGIN GENERATED KAT MARKETS — via tools/build-website.mjs; do not hand-edit -->' +
-  '<style>.kmkt{border:1px solid #2b3347;border-radius:14px;padding:14px;margin:14px 0}.kmkt h3{margin:0 0 6px}.kmkt-card{border:1px solid #262626;border-radius:12px;padding:12px;margin:10px 0;overflow-wrap:anywhere}.kmkt-lines{margin:6px 0;line-height:1.5}.kmkt-row{display:flex;gap:8px;flex-wrap:wrap}.kmkt-row .btn,.kmkt .btn{min-height:44px}.kmkt label{display:block;margin:10px 0 4px}.kmkt input,.kmkt select{width:100%;box-sizing:border-box;min-height:44px;font-size:16px;padding:8px;border-radius:8px}.kmkt-art{position:relative;aspect-ratio:1;max-height:340px;background:#000;border-radius:10px;overflow:hidden;display:grid;place-items:center;color:#a3a3a3;margin-bottom:10px}.kmkt-art>*{width:100%;height:100%}.kmkt-chips{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0;position:sticky;top:0;z-index:6;background:#0b0f16;padding:8px 0}.kmkt-chips .btn[aria-pressed="true"]{outline:2px solid #10b981}.kmkt-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px;margin:8px 0}.kmkt-cards .kmkt-card{margin:0;display:flex;flex-direction:column}.kmkt-cards .kmkt-row{margin-top:auto}.kmkt-meta{color:#a3a3a3;font-size:12px}.kmkt-badge{position:absolute;top:8px;left:8px;width:auto!important;height:auto!important;background:#f4c542;color:#141005;font:800 11px system-ui;padding:3px 8px;border-radius:999px;z-index:2}.kmkt-count{color:#a3a3a3;font-size:13px;margin:6px 0}.kmkt-more{width:100%;margin:10px 0}.kmkt-group{margin:16px 0 4px;font-size:15px}.kmkt-explain{font-size:12px;color:#a3a3a3;line-height:1.5}.kmkt-card-out{margin:8px 0 0;font-size:13px;line-height:1.5;color:#e8ecf4;border-left:3px solid #f4c542;padding:2px 0 2px 8px;overflow-wrap:anywhere}.kmkt-card-out:empty{display:none}.kmkt-grid{display:grid;grid-template-columns:1fr;gap:4px}@media(min-width:640px){.kmkt-grid{grid-template-columns:1fr 1fr}}.kmkt-num{font-size:21px;line-height:1.25}.kmkt-plotbar{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;margin:2px 0 10px}.kmkt-pchips{display:flex;gap:8px;flex-wrap:wrap}.kmkt-pchips .btn[aria-pressed="true"]{outline:2px solid #f4c542}.kmkt-sortwrap{display:flex;gap:6px;align-items:center;color:#a3a3a3;font-size:13px;margin:0}.kmkt-sort{min-height:44px;font-size:16px;padding:8px;border-radius:8px}</style>' +
+  '<style>.kmkt{border:1px solid #2b3347;border-radius:14px;padding:14px;margin:14px 0}.kmkt h3{margin:0 0 6px}.kmkt-card{border:1px solid #262626;border-radius:12px;padding:12px;margin:10px 0;overflow-wrap:anywhere}.kmkt-lines{margin:6px 0;line-height:1.5}.kmkt-row{display:flex;gap:8px;flex-wrap:wrap}.kmkt-row .btn,.kmkt .btn{min-height:44px}.kmkt label{display:block;margin:10px 0 4px}.kmkt input,.kmkt select{width:100%;box-sizing:border-box;min-height:44px;font-size:16px;padding:8px;border-radius:8px}.kmkt-art{position:relative;aspect-ratio:1;max-height:340px;background:#000;border-radius:10px;overflow:hidden;display:grid;place-items:center;color:#a3a3a3;margin-bottom:10px}.kmkt-art>*{width:100%;height:100%;max-width:100%;max-height:100%;margin:auto;object-fit:contain;object-position:center}.mk-rank-row{grid-template-columns:44px 1fr auto;gap:12px}.mk-rank-icon{width:44px;height:44px;border-radius:10px;overflow:hidden;background:#000;display:grid;place-items:center;position:relative;color:#f4c542;font-weight:900}.mk-rank-icon img,.mk-rank-icon iframe,.mk-rank-icon video{width:100%!important;height:100%!important;min-height:0!important;object-fit:contain;object-position:center;transform:none!important;pointer-events:none;border:0;display:block;margin:auto}.mk-rank-icon pre{width:100%!important;height:100%!important;min-height:0!important;font-size:6px;line-height:1.3;padding:4px;overflow:hidden;pointer-events:none;margin:0}.mk-rank-num{position:absolute;top:2px;left:2px;background:#e10618;color:#fff;font:800 10px system-ui;padding:1px 5px;border-radius:999px;z-index:2}.mk-rank-main{min-width:0}.mk-rank-main b{display:block;font-size:15px;overflow-wrap:anywhere}.mk-rank-main small,.mk-rank-price small{display:block;color:#9aa5bb;font-size:12px;margin-top:2px}.mk-rank-price{text-align:right;white-space:nowrap}.mk-rank-price b{font-size:16px;color:#ffe27a}.mk-rank-more{padding:10px 14px;color:#9aa5bb;font-size:13px;text-align:center}.kmkt-price-big{font-size:22px;font-weight:900;color:#ffe27a;line-height:1.2}.kmkt-card>b{font-size:16px;line-height:1.35;overflow-wrap:anywhere}.kmkt-chips{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0;position:sticky;top:0;z-index:6;background:#0b0f16;padding:8px 0}.kmkt-chips .btn[aria-pressed="true"]{outline:2px solid #10b981}.kmkt-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px;margin:8px 0}.kmkt-cards .kmkt-card{margin:0;display:flex;flex-direction:column}.kmkt-cards .kmkt-row{margin-top:auto}.kmkt-meta{color:#a3a3a3;font-size:12px}.kmkt-badge{position:absolute;top:8px;left:8px;width:auto!important;height:auto!important;background:#f4c542;color:#141005;font:800 11px system-ui;padding:3px 8px;border-radius:999px;z-index:2}.kmkt-count{color:#a3a3a3;font-size:13px;margin:6px 0}.kmkt-more{width:100%;margin:10px 0}.kmkt-group{margin:16px 0 4px;font-size:15px}.kmkt-explain{font-size:12px;color:#a3a3a3;line-height:1.5}.kmkt-card-out{margin:8px 0 0;font-size:13px;line-height:1.5;color:#e8ecf4;border-left:3px solid #f4c542;padding:2px 0 2px 8px;overflow-wrap:anywhere}.kmkt-card-out:empty{display:none}.kmkt-grid{display:grid;grid-template-columns:1fr;gap:4px}@media(min-width:640px){.kmkt-grid{grid-template-columns:1fr 1fr}}.kmkt-num{font-size:21px;line-height:1.25}.kmkt-plotbar{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;margin:2px 0 10px}.kmkt-pchips{display:flex;gap:8px;flex-wrap:wrap}.kmkt-pchips .btn[aria-pressed="true"]{outline:2px solid #f4c542}.kmkt-sortwrap{display:flex;gap:6px;align-items:center;color:#a3a3a3;font-size:13px;margin:0}.kmkt-sort{min-height:44px;font-size:16px;padding:8px;border-radius:8px}</style>' +
   '<div class="kmkt" id="kmkt"><h3>Markets — live listings (KAT testnet)</h3><p class="sub"><b>Marketplace — not a full DEX:</b> signed listings/offers settle on-chain in one tx; no AMM pool or order-book DEX trading, and KAT is not listed on any exchange.</p>' +
   '<p class="sub">Real listings from the testnet gateway <b>/markets/listings</b>. KAT testnet only — testnet coins have no value, mainnet not live. Marketplace fee 1.5% buyer side; listing/delisting free.</p>' +
   '<p class="sub">Listing = signed offer in orderbook (off-chain). Sale settles on-chain in one tx. Delist removes offer; to fully revoke signed offer move the UTXO.</p>' +
@@ -10592,16 +10594,47 @@ function drawTreemap(txs,band,meta){
   x.fillRect((i%cols)*cw+2,36+Math.floor(i/cols)*ch+2,cw-4,ch-4);});}
 
 /* ---- marketplace live rows ---- */
+function shortAssetId(id){id=String(id||"UNKNOWN");return id.length>18?id.slice(0,10)+"…"+id.slice(-4):id;}
 function listingLine(l){
- return (l.assetType==="rune"?"KatRune ":"Inscription ")+l.assetId+
-  " · "+kat(l.priceSat)+" + 1.5% fee · seller "+String(l.sellerAddress||"UNKNOWN").slice(0,18)+"…";}
+ return (l.assetType==="rune"?"KatRune ":"Inscription ")+shortAssetId(l.assetId)+
+  " · "+kat(l.priceSat)+" + 1.5% fee · seller "+String(l.sellerAddress||"UNKNOWN").slice(0,12)+"…";}
 function renderMarket(listings,trades){
  var rank=$("mk-live-rankings"),nw=$("mk-live-new");
  if(rank){rank.textContent="";
   if(!listings.length)rank.textContent="No active listings on KAT testnet right now — honest empty. List yours above with wallet approval.";
+  /* Neat UniSat-style ranking rows (Ivan 2026-12-30): icon +
+   * short name + price, top 10 only — no doomscroll. Icon is the
+   * real inscription thumb when served, else an honest emblem. */
   listings.slice(0,10).forEach(function(l,i){
-   var d=document.createElement("div");d.className="mk-row";
-   d.textContent=(i+1)+". "+listingLine(l);rank.appendChild(d);});}
+   var d=document.createElement("div");d.className="mk-row mk-rank-row";
+   var ic=document.createElement("div");ic.className="mk-rank-icon";
+   var thumb=null;
+   if(window.__katPreview&&l.assetType==="inscription"&&l.contentType)
+    thumb=window.__katPreview.node({ct:l.contentType,
+     url:GW+"/content/"+l.assetId,preview:GW+"/preview/"+l.assetId,
+     thumb:true,name:"Inscription "+shortAssetId(l.assetId)});
+   if(thumb)ic.appendChild(thumb);
+   else ic.textContent=l.assetType==="rune"?"K":"◆";
+   var num=document.createElement("span");num.className="mk-rank-num";
+   num.textContent=String(i+1);ic.appendChild(num);d.appendChild(ic);
+   var mid=document.createElement("div");mid.className="mk-rank-main";
+   var nm=document.createElement("b");
+   nm.textContent=(l.assetType==="rune"?"KatRune ":"Inscription ")+shortAssetId(l.assetId);
+   nm.title=String(l.assetId||"");mid.appendChild(nm);
+   var sub2=document.createElement("small");
+   sub2.textContent=(l.contentType?String(l.contentType).split(";")[0]+" · ":"")
+    +"seller "+String(l.sellerAddress||"UNKNOWN").slice(0,12)+"…";
+   mid.appendChild(sub2);d.appendChild(mid);
+   var pr=document.createElement("div");pr.className="mk-rank-price";
+   var pb=document.createElement("b");pb.textContent=kat(l.priceSat);
+   pr.appendChild(pb);
+   var ps=document.createElement("small");ps.textContent="+ 1.5% fee";
+   pr.appendChild(ps);d.appendChild(pr);
+   rank.appendChild(d);});
+  if(listings.length>10){var more=document.createElement("div");
+   more.className="mk-rank-more";
+   more.textContent="Top 10 of "+listings.length+" active listings — full market below, paged. No doomscroll.";
+   rank.appendChild(more);}}
  if(nw){nw.textContent=listings.length
   ?"Latest live listing: "+listingLine(listings[0])+" · "+listings.length+" active · "+trades+" trades total on testnet."
   :"Nothing newly listed — "+trades+" trades total on KAT testnet. New listings appear here live.";}

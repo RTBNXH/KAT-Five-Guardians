@@ -658,16 +658,20 @@ function card(l){var g=gateway();
  var art=document.createElement("div");art.className="kmkt-art";
  art.textContent="Loading asset preview…";c.appendChild(art);
  var t=document.createElement("b");
- t.textContent=String(l.assetType||"asset")+" · "+String(l.assetId||"UNKNOWN asset")
+ var shortId=String(l.assetId||"UNKNOWN asset");
+ t.textContent=(l.assetType==="rune"?"KatRune ":"Inscription ")
+  +(shortId.length>18?shortId.slice(0,10)+"…"+shortId.slice(-4):shortId)
   +(l.assetType==="rune"&&l.runeAmount?" · amount "+l.runeAmount+" (raw units)":"");
+ t.title=shortId;
  c.appendChild(t);
  var ksub=document.createElement("div");ksub.className="kmkt-meta";
  c.appendChild(ksub);
  var lines=document.createElement("div");lines.className="kmkt-lines";
  if(!Number.isSafeInteger(l.priceSat)){lines.textContent="Price: UNKNOWN — gateway listing carried no priceSat.";}
  else{var b=breakdown(l.priceSat);
-  [["Price: ",kat(b.priceSat)],
-   ["Marketplace fee (1.5% buyer side): ",kat(Number.isSafeInteger(l.feeSat)?l.feeSat:b.feeSat)],
+  var big=document.createElement("div");big.className="kmkt-price-big";
+  big.textContent=kat(b.priceSat);lines.appendChild(big);
+  [["Marketplace fee (1.5% buyer side): ",kat(Number.isSafeInteger(l.feeSat)?l.feeSat:b.feeSat)],
    ["Total before network fee: ",kat(b.totalSat)]].forEach(function(pair){
    var d=document.createElement("div");var s=document.createElement("span");
    s.textContent=pair[0];d.appendChild(s);d.appendChild(document.createTextNode(pair[1]));
@@ -707,7 +711,8 @@ function card(l){var g=gateway();
   row.appendChild(det);}
  c.appendChild(row);
  c.appendChild(cout);
- var ex=document.createElement("p");ex.className="kmkt-explain";ex.textContent=EXPLAIN;c.appendChild(ex);
+ /* EXPLAIN lives on the Delist button title — repeating it on
+  * every card was doomscroll clutter (Ivan 2026-12-30). */
  fillArt(art,t,l,ksub);
  /* KatRune logo Preview/Content buttons appear once logo known. */
  if(g&&l.assetType==="rune"&&/^\d{1,10}:\d{1,6}$/.test(l.assetId||"")){
