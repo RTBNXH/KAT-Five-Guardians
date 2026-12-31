@@ -217,7 +217,8 @@ for (const s of ['FORGE ORDER UI JS', 'fgx-order-modal',
   'Submit &amp; Pay invoice'.replace('&amp;', '&'),
   'To Multiple Addresses', 'Advanced — Parent/Child',
   'Auto-correcting image size', 'Keep original instead',
-  'Auto-corrected image size'])
+  'Auto-corrected image size',
+  'Auto-correcting logo size', 'Keep original logo'])
   assert.ok(idx.includes(s), 'index missing ' + s);
 assert.ok(!idx.includes('UniSat'), 'no copied brand');
 console.log('forge-order-ui: fee math + modal flow + bulk + ' +
