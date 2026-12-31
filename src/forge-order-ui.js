@@ -1785,106 +1785,275 @@ export var forgeOrderMath = {
       } catch (e) { payBtn.disabled = false; }
     }, 400);
   }
-  var logoFileInput = document.getElementById('fg-logo-file');
-  if (logoFileInput && !document.getElementById('fg-logo-auto')) {
-    var logoNote = el('div', 'fgx-note');
-    logoNote.id = 'fg-logo-auto';
-    var logoUndo = el('button', 'fgx-cbtn', 'Keep original logo');
-    logoUndo.type = 'button'; logoUndo.hidden = true;
-    var logoOrig = null, logoAutoKey = '', logoBusy = false;
+  var logoBox = el('div', 'fgx-warnbox');
+  logoBox.id = 'fg-logo-auto';
+  logoBox.hidden = true;
+  var logoNote = el('div', null, '');
+  logoNote.id = 'fg-logo-auto-note';
+  var logoBtns = el('div', 'fgx-cbtns');
+  var logoGo = el('button', 'fgx-cbtn hot',
+    'Auto compress logo to fit');
+  logoGo.type = 'button'; logoGo.id = 'fg-logo-compress';
+  var logoUndo = el('button', 'fgx-cbtn', 'Keep original logo');
+  logoUndo.type = 'button'; logoUndo.hidden = true;
+  logoBtns.appendChild(logoGo);
+  logoBtns.appendChild(logoUndo);
+  logoBox.appendChild(logoNote);
+  logoBox.appendChild(logoBtns);
+  var logoOrig = null, logoOrigText = null, logoAutoKey = '',
+    logoBusy = false, logoDoneKey = '';
+  function logoMode() {
+    var r = document.querySelector(
+      'input[name="logo"]:checked');
+    return r ? r.value : 'none';
+  }
+  function logoComp() {
+    return (typeof window !== 'undefined' &&
+      window.__katForgeCompress) || null;
+  }
+  function logoPlace() {
+    var fi = document.getElementById('fg-logo-file');
+    var ti = document.getElementById('fg-logo-text');
+    var anchor = (logoMode() === 'text' ? ti : fi) || fi || ti;
+    if (!anchor) return;
+    var lab = anchor.closest ? anchor.closest('label') : null;
+    var host = lab && lab.parentNode ? lab.parentNode
+      : anchor.parentNode;
+    if (!host) return;
+    var after = lab || anchor;
+    if (logoBox.parentNode !== host ||
+        logoBox.previousSibling !== after) {
+      host.insertBefore(logoBox, after.nextSibling);
+    }
+  }
+  function logoShow(msg, canGo) {
+    logoPlace();
+    logoBox.hidden = false;
+    logoNote.textContent = msg;
+    logoGo.hidden = !canGo;
+    logoGo.disabled = !!logoBusy;
+  }
+  function logoSwapFile(input, file) {
+    var dt = new DataTransfer();
+    dt.items.add(file);
+    input.files = dt.files;
     try {
-      logoFileInput.parentNode.appendChild(logoNote);
-      logoFileInput.parentNode.appendChild(logoUndo);
+      input.dispatchEvent(
+        new Event('change', { bubbles: true }));
     } catch (e) {}
-    on(logoUndo, 'click', function () {
-      if (!logoOrig) return;
-      try {
-        var dt = new DataTransfer();
-        dt.items.add(logoOrig);
-        logoFileInput.files = dt.files;
-      } catch (e) {
-        logoNote.textContent = 'Could not restore the original ' +
-          'logo on this browser — auto-corrected logo stays.';
-        return;
+  }
+  function logoApplyResult(input, orig, r) {
+    var blob = r && (r.blob || (r.bytes
+      ? new Blob([r.bytes], { type: r.type || '' }) : null));
+    if (!r || !r.ok || !blob) return false;
+    var nf = new File([blob], r.name || orig.name,
+      { type: r.type || blob.type || '' });
+    logoSwapFile(input, nf);
+    logoOrig = orig;
+    logoUndo.hidden = false;
+    logoDoneKey = nf.name + '|' + nf.size;
+    logoShow('✓ Auto-corrected logo size ' + fmt(orig.size) +
+      ' → ' + fmt(nf.size) + ' bytes · ' +
+      (r.label || r.type || '') +
+      (r.note ? ' · ' + r.note : '') +
+      ' — this logo etches with the KatRune.', false);
+    return true;
+  }
+  function logoRunFile(input, f, manual) {
+    var C = logoComp();
+    if (!C || logoBusy) return;
+    logoBusy = true;
+    logoShow('Auto-correcting logo size — ' + f.name + ' is ' +
+      fmt(f.size) + ' bytes, over the 60,000-byte target ' +
+      '(65,536 cap). Shrinking it to fit in your browser; ' +
+      'nothing uploads…', true);
+    var kind = C.classify(f.name, f.type || '');
+    var p = C.compressFile(f, {});
+    if (kind === 'svg') {
+      p = p.then(function (r) {
+        if (r && r.ok) return r;
+        if (C.svgRasterize) return C.svgRasterize(f);
+        return r;
+      });
+    }
+    p.then(function (r) {
+      logoBusy = false;
+      if (!logoApplyResult(input, f, r)) {
+        logoShow('Logo could not auto-fit — smallest result ' +
+          fmt((r && r.size) || 0) + ' bytes, still over ' +
+          'target. Original kept; pick a smaller logo.' +
+          (r && r.note ? ' ' + r.note : ''), true);
       }
-      logoAutoKey = logoOrig.name + '|' + logoOrig.size + '|' +
-        (logoOrig.lastModified || 0);
-      logoNote.textContent = 'Original logo kept — ' +
-        fmt(logoOrig.size) + ' bytes. Over 65,536 it cannot ' +
-        'etch; pick a smaller logo or re-pick to auto-correct.';
-      logoOrig = null;
-      logoUndo.hidden = true;
-      try {
-        logoFileInput.dispatchEvent(
-          new Event('change', { bubbles: true }));
-      } catch (e) {}
+    }).catch(function (e) {
+      logoBusy = false;
+      logoShow('Logo auto-correct failed: ' +
+        (e && e.message ? e.message : 'unknown error') +
+        ' — original kept. Tap Auto compress to retry.', true);
     });
-    on(logoFileInput, 'change', function () {
-      var f = logoFileInput.files && logoFileInput.files[0];
-      var C = (typeof window !== 'undefined' &&
-        window.__katForgeCompress) || null;
-      if (!f || logoBusy || !C || f.size <= 60000) return;
-      if (C.classify(f.name, f.type || '') !== 'image' ||
-          /gif/i.test(f.type || '') ||
-          /\.gif$/i.test(f.name || '')) {
-        logoNote.textContent = 'Logo is ' + fmt(f.size) +
-          ' bytes — over the 65,536-byte cap. GIF/SVG logos ' +
-          'are not auto-corrected (animation/type honesty); ' +
-          'shrink it or pick a still image.';
+  }
+  function logoRunText(input, text) {
+    var C = logoComp();
+    if (!C || logoBusy) return;
+    var out = null, label = '';
+    if (/^\s*<(svg|!doctype|html)/i.test(text) &&
+        C.minifySvg && /<svg/i.test(text)) {
+      out = C.minifySvg(text).text;
+      label = 'SVG minified';
+    } else if (/^\s*<(html|!doctype)/i.test(text) &&
+        C.minifyHtml) {
+      out = C.minifyHtml(text).text;
+      label = 'HTML minified (scripts untouched)';
+    }
+    if (!out) {
+      logoShow('Logo text is ' +
+        fmt(new TextEncoder().encode(text).length) +
+        ' bytes — plain text cannot be compressed in-browser. ' +
+        'Shorten it, or use With Logo = File with an image ' +
+        'so it can auto-compress.', false);
+      return;
+    }
+    var before = new TextEncoder().encode(text).length;
+    var after = new TextEncoder().encode(out).length;
+    logoOrigText = text;
+    input.value = out;
+    logoUndo.hidden = false;
+    try {
+      input.dispatchEvent(
+        new Event('input', { bubbles: true }));
+    } catch (e) {}
+    logoShow('✓ Auto-corrected logo text ' + fmt(before) +
+      ' → ' + fmt(after) + ' bytes · ' + label +
+      (after > 60000
+        ? ' — still over the 60,000-byte target; shorten ' +
+          'it more or use a logo image file.'
+        : ' — this logo etches with the KatRune.'),
+      after > 60000);
+  }
+  function logoCheck() {
+    if (logoBusy) return;
+    var mode = logoMode();
+    var C = logoComp();
+    if (mode === 'file') {
+      var input = document.getElementById('fg-logo-file');
+      var f = input && input.files && input.files[0];
+      if (!f || f.size <= 60000) {
+        if (!logoOrig) logoBox.hidden = true;
         return;
       }
       var key = f.name + '|' + f.size + '|' +
         (f.lastModified || 0);
       if (key === logoAutoKey) return;
-      logoAutoKey = key;
-      logoBusy = true;
-      logoNote.textContent = 'Auto-correcting logo size — ' +
-        f.name + ' is ' + fmt(f.size) + ' bytes, over the ' +
-        '65,536-byte logo cap. Shrinking it to fit in your ' +
-        'browser; nothing uploads…';
-      C.compressFile(f, {}).then(function (r) {
-        logoBusy = false;
-        var blob = r && (r.blob || (r.bytes
-          ? new Blob([r.bytes], { type: r.type || '' }) : null));
-        if (!r || !r.ok || !blob) {
-          logoNote.textContent = 'Logo could not auto-fit — ' +
-            'smallest result ' + fmt((r && r.size) || 0) +
-            ' bytes, still over target. Original kept; pick a ' +
-            'smaller logo.';
-          return;
-        }
-        var nf = null;
-        try {
-          nf = new File([blob], r.name,
-            { type: r.type || blob.type || '' });
-          var dt = new DataTransfer();
-          dt.items.add(nf);
-          logoFileInput.files = dt.files;
-        } catch (e) {
-          logoNote.textContent = 'Could not swap the ' +
-            'auto-corrected logo in on this browser — ' +
-            'original kept.';
-          return;
-        }
-        logoOrig = f;
-        logoUndo.hidden = false;
-        logoNote.textContent = '✓ Auto-corrected logo size ' +
-          fmt(f.size) + ' → ' + fmt(nf.size) + ' bytes · ' +
-          (r.label || r.type || '') + ' · lossy' +
-          (r.note ? ' · ' + r.note : '') +
-          ' — this logo etches with the KatRune.';
-        try {
-          logoFileInput.dispatchEvent(
-            new Event('change', { bubbles: true }));
-        } catch (e) {}
-      }).catch(function (e) {
-        logoBusy = false;
-        logoNote.textContent = 'Logo auto-correct failed: ' +
-          (e && e.message ? e.message : 'unknown error') +
-          ' — original kept.';
-      });
-    });
+      var kind = C ? C.classify(f.name, f.type || '')
+        : 'other';
+      var isGif = /gif/i.test(f.type || '') ||
+        /\.gif$/i.test(f.name || '');
+      if (!C) {
+        logoShow('Logo is ' + fmt(f.size) + ' bytes — over ' +
+          'the 60,000-byte target. Compressor still loading; ' +
+          'wait a second or hard-refresh.', false);
+        return;
+      }
+      if (kind !== 'image' && kind !== 'svg') {
+        logoShow('Logo is ' + fmt(f.size) + ' bytes — over ' +
+          'the 65,536-byte cap and not an image/SVG, so it ' +
+          'cannot auto-compress. Pick an image logo.', false);
+        return;
+      }
+      logoShow('Logo is ' + fmt(f.size) + ' bytes — over ' +
+        'the 60,000-byte target (65,536 cap).' +
+        (isGif
+          ? ' GIF: auto compress keeps a still frame ' +
+            '(animation lost, labelled) — tap to apply.'
+          : ' Auto compress is ready.'), true);
+      if (!isGif) {
+        logoAutoKey = key;
+        logoRunFile(input, f, false);
+      }
+    } else if (mode === 'text') {
+      var ti = document.getElementById('fg-logo-text');
+      var text = ti ? ti.value : '';
+      var bytes = text
+        ? new TextEncoder().encode(text).length : 0;
+      if (bytes <= 60000) {
+        if (!logoOrigText) logoBox.hidden = true;
+        return;
+      }
+      var tkey = 'text|' + bytes + '|' +
+        text.slice(0, 64);
+      if (tkey === logoAutoKey) return;
+      logoShow('Logo text is ' + fmt(bytes) + ' bytes — ' +
+        'over the 60,000-byte target (65,536 cap). ' +
+        'Auto compress is ready.', true);
+      logoAutoKey = tkey;
+      logoRunText(ti, text);
+    } else if (!logoOrig && !logoOrigText) {
+      logoBox.hidden = true;
+    }
   }
+  on(logoGo, 'click', function () {
+    logoAutoKey = '';
+    var mode = logoMode();
+    if (mode === 'text') {
+      var ti = document.getElementById('fg-logo-text');
+      if (ti) logoRunText(ti, ti.value);
+    } else {
+      var input = document.getElementById('fg-logo-file');
+      var f = input && input.files && input.files[0];
+      if (input && f) logoRunFile(input, f, true);
+    }
+  });
+  on(logoUndo, 'click', function () {
+    if (logoOrigText !== null) {
+      var ti = document.getElementById('fg-logo-text');
+      if (ti) {
+        ti.value = logoOrigText;
+        try {
+          ti.dispatchEvent(
+            new Event('input', { bubbles: true }));
+        } catch (e) {}
+      }
+      logoAutoKey = 'text|' +
+        new TextEncoder().encode(logoOrigText).length +
+        '|' + logoOrigText.slice(0, 64);
+      logoOrigText = null;
+      logoUndo.hidden = true;
+      logoShow('Original logo text kept. Over 65,536 bytes ' +
+        'it cannot etch; shorten it or tap Auto compress.',
+        true);
+      return;
+    }
+    if (!logoOrig) return;
+    var input = document.getElementById('fg-logo-file');
+    if (!input) return;
+    try {
+      logoSwapFile(input, logoOrig);
+    } catch (e) {
+      logoShow('Could not restore the original logo on ' +
+        'this browser — auto-corrected logo stays.', false);
+      return;
+    }
+    logoAutoKey = logoOrig.name + '|' + logoOrig.size +
+      '|' + (logoOrig.lastModified || 0);
+    logoShow('Original logo kept — ' + fmt(logoOrig.size) +
+      ' bytes. Over 65,536 it cannot etch; tap Auto ' +
+      'compress or pick a smaller logo.', true);
+    logoOrig = null;
+    logoUndo.hidden = true;
+  });
+  document.addEventListener('change', function (e) {
+    if (e.target && (e.target.id === 'fg-logo-file' ||
+        e.target.name === 'logo')) {
+      logoAutoKey = logoOrig ? logoAutoKey : '';
+      setTimeout(logoCheck, 0);
+    }
+  }, true);
+  document.addEventListener('input', function (e) {
+    if (e.target && e.target.id === 'fg-logo-text')
+      setTimeout(logoCheck, 0);
+  }, true);
+  logoCheck();
+  if (typeof setInterval === 'function')
+    setInterval(logoCheck, 400);
   var namesPanel = q('[data-ordpanel="names"]');
   if (namesPanel && !document.getElementById('fgx-kat-name')) {
     var katBox = el('div', 'fg-card');
