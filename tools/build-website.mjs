@@ -10168,13 +10168,13 @@ html = html
     '<input type="text" inputmode="numeric" name="cap" value="" placeholder="max mints (decimal)" data-supply>');
 html = html.split('<span>Logo Text panel</span>').join('<span>Logo text / SVG markup</span>')
   .split('<span>Logo File panel (image, max 65,536 bytes)</span>')
-  .join('<span>Logo file (image/SVG, max 65,536 bytes)</span>');
+  .join('<span>Logo file (image/SVG, max 65,536 bytes — oversize images auto-correct to fit)</span>');
 if (!html.includes('id="fg-logo-text"')) {
   const logoRow = '<div class="fg-row"><span>With Logo</span>';
   if (!html.includes(logoRow)) throw new Error('etch With Logo row anchor missing');
   const logoPanels =
     '<label class="fg-field"><span>Logo text / SVG markup</span><textarea id="fg-logo-text" name="logoText" maxlength="60000" placeholder="logo text / SVG markup (used when With Logo = Text)" aria-label="KatRune logo text"></textarea></label>' +
-    '<label class="fg-field"><span>Logo file (image/SVG, max 65,536 bytes)</span><input id="fg-logo-file" type="file" name="logoFile" accept="image/*,.svg"></label>' +
+    '<label class="fg-field"><span>Logo file (image/SVG, max 65,536 bytes — oversize images auto-correct to fit)</span><input id="fg-logo-file" type="file" name="logoFile" accept="image/*,.svg"></label>' +
      '<p class="fg-help">Logo payload cap 65,536 bytes (KAT 65 KB moat). After the etch confirms, FORGE inscribes your logo declaration in the same flow (text: JSON inscription; file: tag-5 metadata inscription with the built-in web wallet, or file + JSON declaration with the extension), each step approved by you and paying the normal inscribe fee 0.05 KAT/KB + network. The gateway then links the logo to the rune in lists, detail, portfolio and balances. Nothing extra is signed silently.</p>';
   const rowEnd = html.indexOf('</div>', html.indexOf(logoRow));
   html = html.slice(0, rowEnd + 6) + logoPanels + html.slice(rowEnd + 6);

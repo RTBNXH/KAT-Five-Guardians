@@ -1179,8 +1179,12 @@ export var forgeOrderMath = {
       itemBox.textContent = '1 · ' + file.name + ' · ' +
         fmt(file.size) + ' bytes' +
         (file.size > 60000
-          ? ' — OVER the 60,000-byte FORGE target: compress ' +
-            'below (panel under the preview) or pick another file'
+          ? (/^image\//.test(file.type || '') &&
+             !/gif/i.test(file.type || '')
+             ? ' — OVER the 60,000-byte FORGE target: ' +
+               'auto-correcting image size to fit…'
+             : ' — OVER the 60,000-byte FORGE target: compress ' +
+               'below (panel under the preview) or pick another file')
           : ' · within the 60,000-byte FORGE target') +
         ' · ' + (file.type || 'unknown type');
       prevBox.textContent = '';
@@ -1223,7 +1227,8 @@ export var forgeOrderMath = {
     var comp = { key: '', orig: null, result: null, busy: false,
       open: false, nextStep: 0, audioStep: -1, videoStep: -1,
       videoCtl: null, appliedKey: '', appliedSummary: '',
-      summaryOrderId: '' };
+      summaryOrderId: '', autoKey: '', autoApply: false,
+      origFile: null };
     compResetHook = function () {
       if (comp.videoCtl && comp.videoCtl.cancel) {
         try { comp.videoCtl.cancel(); } catch (e) {}
@@ -1238,6 +1243,9 @@ export var forgeOrderMath = {
       comp.videoStep = -1;
       comp.appliedKey = '';
       comp.appliedSummary = '';
+      comp.autoKey = '';
+      comp.autoApply = false;
+      comp.origFile = null;
       comp.key = '';
       comp.orig = null;
       try { titleToggle.checked = false; } catch (e) {}
@@ -1319,6 +1327,9 @@ export var forgeOrderMath = {
     var compCancelBtn = el('button', 'fgx-cbtn',
       'Cancel — keep original');
     compCancelBtn.type = 'button';
+    var compUndoBtn = el('button', 'fgx-cbtn',
+      'Keep original instead');
+    compUndoBtn.type = 'button'; compUndoBtn.hidden = true;
     var compVidCancelBtn = el('button', 'fgx-cbtn', 'Cancel transcode');
     compVidCancelBtn.type = 'button'; compVidCancelBtn.hidden = true;
     compBtns.appendChild(compUseBtn);
@@ -1326,6 +1337,7 @@ export var forgeOrderMath = {
     compBtns.appendChild(compRasterBtn);
     compBtns.appendChild(compVidCancelBtn);
     compBtns.appendChild(compCancelBtn);
+    compBtns.appendChild(compUndoBtn);
     compPanel.appendChild(compBtns);
     left.insertBefore(overBanner, feeHist);
     left.insertBefore(compPanel, feeHist);
@@ -1385,10 +1397,12 @@ export var forgeOrderMath = {
         compUseBtn.disabled = true;
         compHardBtn.hidden = true;
         compRasterBtn.hidden = true;
+        compUndoBtn.hidden = !comp.origFile;
         return;
       }
       if (f.size <= 60000) {
         overBanner.hidden = true;
+        compUndoBtn.hidden = true;
         if (!comp.result) compPanel.hidden = true;
         return;
       }
@@ -1398,8 +1412,8 @@ export var forgeOrderMath = {
       overText.appendChild(el('span', null,
         f.name + ' is ' + fmt(f.size) + ' bytes — over the ' +
         '60,000-byte FORGE target (65,000-byte hard cap including ' +
-        'envelope). It cannot proceed until it is compressed or ' +
-        'replaced. Nothing is charged for trying.'));
+        'envelope). Images auto-correct to fit on pick; other ' +
+        'files compress below. Nothing is charged for trying.'));
       compPanel.hidden = !comp.open;
     }
     function showCompResult(r) {
@@ -1459,6 +1473,9 @@ export var forgeOrderMath = {
         compStatus.textContent = '✓ Compressed to ' + fmt(r.size) +
           ' bytes — within the 60,000-byte target. Preview it, ' +
           'then Use compressed to put THESE bytes in the order.';
+        if (comp.autoApply && r.ok && resultBlob) {
+          applyCompressed();
+        }
       }
     }
     function startVideo() {
@@ -1606,7 +1623,7 @@ export var forgeOrderMath = {
           '60,000-byte target. Submit stays blocked until it is ' +
           'compressed or replaced.';
     });
-    on(compUseBtn, 'click', function () {
+    function applyCompressed() {
       var r = comp.result, f = comp.orig;
       if (!r || !r.ok || !comp.resultBlob || !f) return;
       var nf = null;
@@ -1624,8 +1641,12 @@ export var forgeOrderMath = {
         return;
       }
       comp.appliedKey = fileKey(nf);
-      comp.appliedSummary = 'Compressed ' + fmt(f.size) + ' → ' +
-        fmt(nf.size) + ' bytes · ' + (r.label || r.type || '');
+      comp.appliedSummary = (comp.autoApply
+        ? 'Auto-corrected image size ' : 'Compressed ') +
+        fmt(f.size) + ' → ' + fmt(nf.size) + ' bytes · ' +
+        (r.label || r.type || '') +
+        (r.note ? ' · ' + r.note : '');
+      comp.autoApply = false;
       comp.orig = nf;
       comp.key = fileKey(nf);
       comp.result = null;
@@ -1634,6 +1655,37 @@ export var forgeOrderMath = {
           new Event('change', { bubbles: true }));
       } catch (e) {}
       renderComp();
+    }
+    on(compUseBtn, 'click', applyCompressed);
+    on(compUndoBtn, 'click', function () {
+      var f = comp.origFile;
+      if (!f) return;
+      try {
+        var dt = new DataTransfer();
+        dt.items.add(f);
+        fileInput.files = dt.files;
+      } catch (e) {
+        compStatus.textContent = 'Could not restore the original ' +
+          'file on this browser — the auto-corrected image stays ' +
+          'in the order.';
+        return;
+      }
+      comp.autoKey = fileKey(f);
+      comp.appliedKey = '';
+      comp.appliedSummary = '';
+      comp.origFile = null;
+      comp.orig = f;
+      comp.key = fileKey(f);
+      comp.result = null;
+      comp.open = false;
+      try {
+        fileInput.dispatchEvent(
+          new Event('change', { bubbles: true }));
+      } catch (e) {}
+      renderComp();
+      itemBox.textContent = 'Original kept — ' + f.name + ' is ' +
+        fmt(f.size) + ' bytes, over the 60,000-byte target. ' +
+        'Compress it below or choose a different file.';
     });
     if (nextBtn) {
       on(nextBtn, 'click', function (e) {
@@ -1668,6 +1720,21 @@ export var forgeOrderMath = {
       comp.videoStep = -1;
       comp.open = false;
       renderComp();
+      var C = compModule();
+      if (f && f.size > 60000 && C && !comp.busy &&
+          comp.autoKey !== k &&
+          C.classify(f.name, f.type || '') === 'image' &&
+          !/gif/i.test(f.type || '') &&
+          !/\.gif$/i.test(f.name || '')) {
+        comp.autoKey = k;
+        comp.origFile = f;
+        comp.autoApply = true;
+        itemBox.textContent = 'Auto-correcting image size — ' +
+          f.name + ' is ' + fmt(f.size) + ' bytes, over the ' +
+          '60,000-byte FORGE target. Shrinking it to fit in ' +
+          'your browser; nothing uploads…';
+        runCompress(false);
+      }
     }
     checkCompFile();
     if (typeof setInterval === 'function') {
@@ -1717,6 +1784,106 @@ export var forgeOrderMath = {
         }).catch(function () { payBtn.disabled = false; });
       } catch (e) { payBtn.disabled = false; }
     }, 400);
+  }
+  var logoFileInput = document.getElementById('fg-logo-file');
+  if (logoFileInput && !document.getElementById('fg-logo-auto')) {
+    var logoNote = el('div', 'fgx-note');
+    logoNote.id = 'fg-logo-auto';
+    var logoUndo = el('button', 'fgx-cbtn', 'Keep original logo');
+    logoUndo.type = 'button'; logoUndo.hidden = true;
+    var logoOrig = null, logoAutoKey = '', logoBusy = false;
+    try {
+      logoFileInput.parentNode.appendChild(logoNote);
+      logoFileInput.parentNode.appendChild(logoUndo);
+    } catch (e) {}
+    on(logoUndo, 'click', function () {
+      if (!logoOrig) return;
+      try {
+        var dt = new DataTransfer();
+        dt.items.add(logoOrig);
+        logoFileInput.files = dt.files;
+      } catch (e) {
+        logoNote.textContent = 'Could not restore the original ' +
+          'logo on this browser — auto-corrected logo stays.';
+        return;
+      }
+      logoAutoKey = logoOrig.name + '|' + logoOrig.size + '|' +
+        (logoOrig.lastModified || 0);
+      logoNote.textContent = 'Original logo kept — ' +
+        fmt(logoOrig.size) + ' bytes. Over 65,536 it cannot ' +
+        'etch; pick a smaller logo or re-pick to auto-correct.';
+      logoOrig = null;
+      logoUndo.hidden = true;
+      try {
+        logoFileInput.dispatchEvent(
+          new Event('change', { bubbles: true }));
+      } catch (e) {}
+    });
+    on(logoFileInput, 'change', function () {
+      var f = logoFileInput.files && logoFileInput.files[0];
+      var C = (typeof window !== 'undefined' &&
+        window.__katForgeCompress) || null;
+      if (!f || logoBusy || !C || f.size <= 60000) return;
+      if (C.classify(f.name, f.type || '') !== 'image' ||
+          /gif/i.test(f.type || '') ||
+          /\.gif$/i.test(f.name || '')) {
+        logoNote.textContent = 'Logo is ' + fmt(f.size) +
+          ' bytes — over the 65,536-byte cap. GIF/SVG logos ' +
+          'are not auto-corrected (animation/type honesty); ' +
+          'shrink it or pick a still image.';
+        return;
+      }
+      var key = f.name + '|' + f.size + '|' +
+        (f.lastModified || 0);
+      if (key === logoAutoKey) return;
+      logoAutoKey = key;
+      logoBusy = true;
+      logoNote.textContent = 'Auto-correcting logo size — ' +
+        f.name + ' is ' + fmt(f.size) + ' bytes, over the ' +
+        '65,536-byte logo cap. Shrinking it to fit in your ' +
+        'browser; nothing uploads…';
+      C.compressFile(f, {}).then(function (r) {
+        logoBusy = false;
+        var blob = r && (r.blob || (r.bytes
+          ? new Blob([r.bytes], { type: r.type || '' }) : null));
+        if (!r || !r.ok || !blob) {
+          logoNote.textContent = 'Logo could not auto-fit — ' +
+            'smallest result ' + fmt((r && r.size) || 0) +
+            ' bytes, still over target. Original kept; pick a ' +
+            'smaller logo.';
+          return;
+        }
+        var nf = null;
+        try {
+          nf = new File([blob], r.name,
+            { type: r.type || blob.type || '' });
+          var dt = new DataTransfer();
+          dt.items.add(nf);
+          logoFileInput.files = dt.files;
+        } catch (e) {
+          logoNote.textContent = 'Could not swap the ' +
+            'auto-corrected logo in on this browser — ' +
+            'original kept.';
+          return;
+        }
+        logoOrig = f;
+        logoUndo.hidden = false;
+        logoNote.textContent = '✓ Auto-corrected logo size ' +
+          fmt(f.size) + ' → ' + fmt(nf.size) + ' bytes · ' +
+          (r.label || r.type || '') + ' · lossy' +
+          (r.note ? ' · ' + r.note : '') +
+          ' — this logo etches with the KatRune.';
+        try {
+          logoFileInput.dispatchEvent(
+            new Event('change', { bubbles: true }));
+        } catch (e) {}
+      }).catch(function (e) {
+        logoBusy = false;
+        logoNote.textContent = 'Logo auto-correct failed: ' +
+          (e && e.message ? e.message : 'unknown error') +
+          ' — original kept.';
+      });
+    });
   }
   var namesPanel = q('[data-ordpanel="names"]');
   if (namesPanel && !document.getElementById('fgx-kat-name')) {
