@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>KAT Scan - Emblem Recognition Proof</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; background: #0b0b10; color: #f2f3f7;
+    font-family: -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+  #wrap { display: flex; flex-direction: column; height: 100%; }
+  header { padding: 12px 16px 8px; text-align: center; }
+  header h1 { font-size: 20px; letter-spacing: 2px; }
+  header h1 .kat { color: #ff2a2a; }
+  header p { font-size: 12.5px; color: #9aa0ae; margin-top: 3px; }
+  #stage { position: relative; flex: 1; min-height: 0; background: #000; overflow: hidden; }
+  #cam { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: none; }
+  #overlay { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+  #hint { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+    width: min(62vw, 300px); opacity: 0.30; pointer-events: none; display: none; }
+  footer { padding: 12px 16px 16px; text-align: center; }
+  #status { font-size: 15.5px; min-height: 22px; line-height: 1.35; }
+  #status.found { color: #37e0c8; font-weight: 600; }
+  #sub { font-size: 12.5px; color: #9aa0ae; margin-top: 4px; min-height: 16px; }
+  #startBtn, #openBtn { margin-top: 12px; border: 0; border-radius: 10px; cursor: pointer;
+    font-size: 16.5px; font-weight: 700; letter-spacing: 0.4px; padding: 13px 26px; }
+  #startBtn { background: #d21f26; color: #fff; }
+  #openBtn { background: #37e0c8; color: #06231e; display: none; }
+  #fallback { margin-top: 10px; font-size: 13px; display: none; }
+  #fallback a { color: #37e0c8; }
+</style>
+</head>
+<body>
+<div id="wrap">
+  <header>
+    <h1><span class="kat">KAT</span> SCAN</h1>
+    <p>Emblem recognition proof - the picture itself is the trigger. No QR pattern needed.</p>
+  </header>
+
+  <div id="stage">
+    <video id="cam" playsinline muted autoplay></video>
+    <canvas id="overlay"></canvas>
+    <img id="hint" alt="">
+  </div>
+
+  <footer>
+    <div id="status">Loading the recognizer...</div>
+    <div id="sub"></div>
+    <button id="startBtn" style="display:none">Start scanning</button>
+    <button id="openBtn">Open 8IE8IE Engine</button>
+    <div id="fallback">No camera? Go straight there: <a href="https://8ie8ieengine.xyz">8ie8ieengine.xyz</a></div>
+  </footer>
+</div>
+
+<img id="refImg" alt="" style="display:none">
+<canvas id="work" style="display:none"></canvas>
+
+<script>
+// Hosted build: OpenCV.js ships as text parts (the GitHub push flow
+// takes text files only). Fetch, join, run - the same verified file.
+window.__katCvLoad = (async function () {
+  try {
+    var parts = ['opencv.part1.txt', 'opencv.part2.txt', 'opencv.part3.txt', 'opencv.part4.txt'];
+    var chunks = [];
+    for (var i = 0; i < parts.length; i++) {
+      var r = await fetch(parts[i]);
+      if (!r.ok) throw new Error('part ' + (i + 1) + ' HTTP ' + r.status);
+      chunks.push(await r.text());
+    }
+    var blob = new Blob([chunks.join('')], { type: 'text/javascript' });
+    var s = document.createElement('script');
+    s.src = URL.createObjectURL(blob);
+    document.head.appendChild(s);
+  } catch (e) {
+    var st = document.getElementById('status');
+    if (st) st.textContent = 'The recognizer could not load (' + e.message + '). Check the connection and reload.';
+  }
+})();
+</script>
+<script src="reference-b64.js"></script>
+<script src="matcher.js"></script>
+<script>
+(function () {
+  'use strict';
+  // Change this one line to retarget the emblem to any page.
+  var DESTINATION = 'https://8ie8ieengine.xyz';
+  var FRAME_W = 480;          // camera frames are matched at this width
+  var NEED_STREAK = 3;        // consecutive hits before it counts as found
+
+  var statusEl = document.getElementById('status');
+  var subEl = document.getElementById('sub');
+  var startBtn = document.getElementById('startBtn');
+  var openBtn = document.getElementById('openBtn');
+  var fallbackEl = document.getElementById('fallback');
+  var video = document.getElementById('cam');
+  var overlay = document.getElementById('overlay');
+  var hint = document.getElementById('hint');
+  var work = document.getElementById('work');
+
+  var model = null, stream = null, running = false, streak = 0, locked = false;
+
+  function say(msg, sub) {
+    statusEl.textContent = msg;
+    statusEl.className = '';
+    subEl.textContent = sub || '';
+  }
+
+  function whenCvReady(cb) {
+    var tries = 0;
+    (function poll() {
+      if (window.cv && cv.Mat) return cb();
+      if (window.cv && typeof cv.then === 'function') {
+        cv.then(function (realCv) { window.cv = realCv; cb(); });
+        return;
+      }
+      if (++tries > 1200) { say('The recognizer could not load on this device.', 'Check the connection and reload.'); return; }
+      setTimeout(poll, 100);
+    })();
+  }
+
+  function buildModel() {
+    var img = document.getElementById('refImg');
+    var c = document.createElement('canvas');
+    c.width = img.naturalWidth; c.height = img.naturalHeight;
+    c.getContext('2d').drawImage(img, 0, 0);
+    var rgba = cv.imread(c);
+    var gray = new cv.Mat();
+    cv.cvtColor(rgba, gray, cv.COLOR_RGBA2GRAY);
+    model = KatScan.buildReference(gray);
+    rgba.delete(); gray.delete();
+    say('Ready. Tap Start scanning, then point at the KAT emblem.',
+        'Works on the sticker, the poster, a printout, or the art on another screen.');
+    startBtn.style.display = 'inline-block';
+    fallbackEl.style.display = 'block';
+  }
+
+  function startCamera() {
+    startBtn.style.display = 'none';
+    say('Opening the camera...');
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      say('This browser cannot open a camera here.', 'The page needs HTTPS and a camera-capable browser.');
+      return;
+    }
+    navigator.mediaDevices.getUserMedia({
+      video: { facingMode: 'environment' }, audio: false
+    }).then(function (s) {
+      stream = s;
+      video.srcObject = s;
+      video.style.display = 'block';
+      hint.style.display = 'block';
+      video.play().then(function () {
+        running = true;
+        say('Point at the KAT emblem.', 'Hold steady - it locks on by itself.');
+        requestAnimationFrame(tick);
+      });
+    }).catch(function (err) {
+      say('Camera is off or blocked.', 'Allow camera access for this page, then tap Start scanning.');
+      startBtn.style.display = 'inline-block';
+    });
+  }
+
+  function frameToGray() {
+    var vw = video.videoWidth, vh = video.videoHeight;
+    if (!vw) return null;
+    var scale = FRAME_W / vw;
+    work.width = FRAME_W;
+    work.height = Math.round(vh * scale);
+    work.getContext('2d').drawImage(video, 0, 0, work.width, work.height);
+    var rgba = cv.imread(work);
+    var gray = new cv.Mat();
+    cv.cvtColor(rgba, gray, cv.COLOR_RGBA2GRAY);
+    rgba.delete();
+    return gray;
+  }
+
+  function drawQuad(corners) {
+    var ctx = overlay.getContext('2d');
+    var W = overlay.width = overlay.clientWidth;
+    var H = overlay.height = overlay.clientHeight;
+    ctx.clearRect(0, 0, W, H);
+    if (!corners) return;
+    // Map processing-frame coords -> displayed video coords (object-fit: cover).
+    var vw = video.videoWidth, vh = video.videoHeight;
+    var s = Math.max(W / vw, H / vh);
+    var ox = (W - vw * s) / 2, oy = (H - vh * s) / 2;
+    var fx = vw / FRAME_W, fy = vh / (video.videoHeight * (FRAME_W / video.videoWidth));
+    ctx.beginPath();
+    for (var i = 0; i < 4; i++) {
+      var x = corners[i].x * fx * s + ox;
+      var y = corners[i].y * fy * s + oy;
+      if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+    }
+    ctx.closePath();
+    ctx.lineWidth = 4;
+    ctx.strokeStyle = '#37e0c8';
+    ctx.shadowColor = '#37e0c8';
+    ctx.shadowBlur = 14;
+    ctx.stroke();
+  }
+
+  function onFound() {
+    locked = true;
+    statusEl.textContent = "That's the KAT emblem.";
+    statusEl.className = 'found';
+    subEl.textContent = 'Opening 8ie8ieengine.xyz...';
+    openBtn.style.display = 'inline-block';
+    hint.style.display = 'none';
+    setTimeout(function () { window.location.href = DESTINATION; }, 1100);
+  }
+
+  function tick() {
+    if (!running) return;
+    if (!locked) {
+      var gray = null;
+      try {
+        gray = frameToGray();
+        if (gray) {
+          var r = KatScan.matchFrame(model, gray);
+          if (r.found) {
+            streak++;
+            drawQuad(r.corners);
+            if (streak >= NEED_STREAK) onFound();
+          } else {
+            streak = 0;
+            drawQuad(null);
+          }
+        }
+      } catch (e) { /* one bad frame never stops the scan */ }
+      if (gray) gray.delete();
+    }
+    setTimeout(function () { requestAnimationFrame(tick); }, 130);
+  }
+
+  startBtn.addEventListener('click', startCamera);
+  openBtn.addEventListener('click', function () { window.location.href = DESTINATION; });
+
+  if (window.KAT_REF_DATA) {
+    document.getElementById('refImg').src = window.KAT_REF_DATA;
+    document.getElementById('hint').src = window.KAT_REF_DATA;
+  }
+  var refImg = document.getElementById('refImg');
+  function kick() { whenCvReady(buildModel); }
+  if (refImg.complete && refImg.naturalWidth) kick();
+  else refImg.addEventListener('load', kick);
+})();
+</script>
+</body>
+</html>
