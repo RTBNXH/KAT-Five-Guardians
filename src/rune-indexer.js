@@ -19,13 +19,25 @@
  *    that lands. Reserved names (>= A*27) still cannot be etched
  *    explicitly; omitting the rune allocates a reserved name.
  *
- * Persistence is injected by the gateway (JSONL journal of
- * per-height snapshots): { load(), append(entry), truncate(h) }.
- * Restart rescan skips heights whose hash matches the journal;
- * a hash mismatch rolls back to height-1 (journal truncated)
- * and re-applies. A legacy journal (snapshots written before
+ * Persistence is injected by the gateway: { load(), append(entry),
+ * truncate(h), reset() }. The journal keeps block HASHES for every
+ * height (cheap) but full state snapshots only for a bounded
+ * reorg window (RUNE_REORG_WINDOW heights, >= the 50-block
+ * checkpoint depth); every mutation rewrites the one journal
+ * file atomically. Restart rescan skips heights whose hash
+ * matches the journal; a hash mismatch rolls back to height-1
+ * and re-applies. A rollback deeper than the retained window
+ * cannot restore a state, so the indexer resets to genesis and
+ * flags needsRescan (clean rescan, never a partial truncate).
+ * A corrupt/unreadable journal is LOUD: load failure resets the
+ * journal and rescans from genesis — never a silent continue,
+ * never appends stacked on top of a journal that could not be
+ * read (the pre-2027 format appended a full state snapshot per
+ * block and silently dropped unparseable lines; on the anchor
+ * that grew a 22GB journal of stacked histories and filled the
+ * disk). A legacy journal (snapshots written before
  * etcher/event tracking: no state.events, or a rune entry with
- * no etcher key) is discarded and truncated so the rescan
+ * no etcher key) is discarded and reset so the rescan
  * re-derives etcher/events from genesis instead of serving
  * etchedRunes permanently empty for pre-upgrade etchings.
  * Canonical copy: kat-five-guardians/src/; desktop gateway
@@ -60,6 +72,12 @@ import {
   reservedRuneValue, runeValueToName, spacedRuneName, formatRuneId,
 } from './runestone.js';
 
+/* Full state snapshots are retained (memory + journal) for this
+ * many tip heights. Must stay >= the 50-block checkpoint depth;
+ * 128 gives 2.5x margin while keeping memory and journal size
+ * bounded. Hashes are kept for ALL heights regardless. */
+export const RUNE_REORG_WINDOW = 128;
+
 const S = (v) => (v === null || v === undefined ? null : v.toString());
 const B = (v) => (v === null || v === undefined ? null : BigInt(v));
 
@@ -79,42 +97,105 @@ export class RuneIndexer {
   constructor({ persist = null } = {}) {
     this.persist = persist;
     this.persistenceError = null;
-    this.snapshots = []; // height -> {height, hash, state}
+    // True after a persistence write failure: the on-disk journal
+    // is no longer trusted, no further writes are attempted, and
+    // the failure stays visible via persistenceError (surfaced
+    // by the gateway in /status) instead of silently stacking
+    // appends onto a file that may not have taken the last one.
+    this.persistenceBroken = false;
+    // True after a rollback deeper than the retained window
+    // forced a reset to genesis: the caller must rescan from
+    // block 0 (clean rescan path, never a partial truncate).
+    this.needsRescan = false;
+    this.hashes = [];           // height -> block hash, ALL heights
+    this.snapshots = new Map(); // height -> {height, hash, state},
+                                // retained window heights only
     this.height = -1;
     this.hash = null;
     this.state = emptyState();
     if (persist) this._loadJournal();
   }
   _loadJournal() {
+    this.hashes = [];
+    this.snapshots = new Map();
+    this.height = -1;
+    this.hash = null;
+    this.state = emptyState();
+    this.needsRescan = false;
+    let data = null;
     try {
-      const entries = this.persist.load() || [];
-      this.snapshots = [];
-      for (const e of entries) {
-        if (!e || e.height !== this.snapshots.length || !e.state) break;
-        this.snapshots.push(e);
+      data = this.persist.load();
+    } catch (e) {
+      // Corrupt or unreadable journal: LOUD clean rescan. The bad
+      // file is reset, never appended to — appending a fresh
+      // history on top of an unreadable journal is what filled
+      // the anchor disk on 2026-12-31.
+      console.error('[rune-indexer] journal load failed ('
+        + (e && e.message) + '); resetting journal, clean rescan '
+        + 'from genesis');
+      this.persistenceError = 'JOURNAL_CORRUPT_RESCAN';
+      try { this.persist.reset(); }
+      catch {
+        this.persistenceError = 'JOURNAL_RESET_FAILED';
+        this.persistenceBroken = true;
       }
-      // Legacy journal (pre-etcher/events): discard + truncate so
-      // the gateway rescan re-applies from genesis and re-derives
-      // etcher/events. Without this, journal-skipped heights would
-      // keep etcher missing forever for pre-upgrade etchings.
-      const legacy = this.snapshots.some((e) =>
-        !Array.isArray(e.state.events)
-        || Object.values(e.state.runes || {}).some(
-          (r) => !Object.hasOwn(r, 'etcher')));
-      if (legacy) {
-        this.snapshots = [];
-        this.journalResetLegacy = true;
-        try { this.persist.truncate(-1); }
-        catch { this.persistenceError = 'JOURNAL_TRUNCATE_FAILED'; }
+      return;
+    }
+    if (!data || !Array.isArray(data.hashes)
+        || data.hashes.length === 0) return; // fresh journal
+    // Legacy journal (pre-etcher/events): discard + reset so the
+    // gateway rescan re-applies from genesis and re-derives
+    // etcher/events. Without this, journal-skipped heights would
+    // keep etcher missing forever for pre-upgrade etchings.
+    if (data.legacy) {
+      this.journalResetLegacy = true;
+      try { this.persist.reset(); }
+      catch {
+        this.persistenceError = 'JOURNAL_TRUNCATE_FAILED';
+        this.persistenceBroken = true;
       }
-      const tip = this.snapshots[this.snapshots.length - 1];
-      this.height = tip ? tip.height : -1;
-      this.hash = tip ? tip.hash : null;
-      this.state = tip ? structuredClone(tip.state) : emptyState();
-    } catch {
-      this.persistenceError = 'JOURNAL_LOAD_FAILED';
-      this.snapshots = []; this.height = -1; this.hash = null;
-      this.state = emptyState();
+      return;
+    }
+    const snaps = Array.isArray(data.snapshots) ? data.snapshots : [];
+    const tip = snaps[snaps.length - 1];
+    if (!tip || tip.height !== data.hashes.length - 1) {
+      // Hashes without a tip state cannot resume: treat like a
+      // corrupt journal (loud clean rescan), never guess.
+      console.error('[rune-indexer] journal has hashes but no tip '
+        + 'state; resetting journal, clean rescan from genesis');
+      this.persistenceError = 'JOURNAL_CORRUPT_RESCAN';
+      try { this.persist.reset(); }
+      catch {
+        this.persistenceError = 'JOURNAL_RESET_FAILED';
+        this.persistenceBroken = true;
+      }
+      return;
+    }
+    this.hashes = data.hashes.slice();
+    for (const e of snaps) this.snapshots.set(e.height, e);
+    this.height = tip.height;
+    this.hash = tip.hash;
+    this.state = structuredClone(tip.state);
+  }
+  /* Rollback target below the retained window: there is no state
+   * to restore, so reset to genesis and flag that a clean rescan
+   * is required. The journal is reset, never partially truncated
+   * against a state we do not hold. */
+  _deepReset(reason) {
+    console.error('[rune-indexer] ' + reason
+      + ': resetting to genesis, clean rescan required');
+    this.hashes = [];
+    this.snapshots = new Map();
+    this.height = -1;
+    this.hash = null;
+    this.state = emptyState();
+    this.needsRescan = true;
+    if (this.persist && !this.persistenceBroken) {
+      try { this.persist.reset(); }
+      catch {
+        this.persistenceError = 'JOURNAL_RESET_FAILED';
+        this.persistenceBroken = true;
+      }
     }
   }
   /* Gateway full-rebuild reset: reload journal (rescan verifies
@@ -122,21 +203,45 @@ export class RuneIndexer {
   reset() {
     if (this.persist) this._loadJournal();
     else {
-      this.snapshots = []; this.height = -1; this.hash = null;
+      this.hashes = []; this.snapshots = new Map();
+      this.height = -1; this.hash = null;
       this.state = emptyState();
+      this.needsRescan = false;
     }
   }
+  /* Returns true when the rollback landed on a retained state
+   * (or was a no-op). Returns false when the target is deeper
+   * than the retained window: the indexer has reset to genesis
+   * (needsRescan set) and the caller must rescan from block 0. */
   rollbackTo(height) {
-    if (height >= this.height) return;
-    this.snapshots.length = Math.max(0, height + 1);
-    const tip = this.snapshots[this.snapshots.length - 1];
-    this.height = tip ? tip.height : -1;
-    this.hash = tip ? tip.hash : null;
-    this.state = tip ? structuredClone(tip.state) : emptyState();
-    if (this.persist) {
-      try { this.persist.truncate(height); }
-      catch { this.persistenceError = 'JOURNAL_TRUNCATE_FAILED'; }
+    if (height >= this.height) return true;
+    if (height >= 0) {
+      const snap = this.snapshots.get(height);
+      if (!snap) { this._deepReset('REORG_BEYOND_WINDOW'); return false; }
+      this.hashes.length = height + 1;
+      for (const h of [...this.snapshots.keys()]) {
+        if (h > height) this.snapshots.delete(h);
+      }
+      this.height = snap.height;
+      this.hash = snap.hash;
+      this.state = structuredClone(snap.state);
+    } else {
+      this.hashes = [];
+      this.snapshots = new Map();
+      this.height = -1;
+      this.hash = null;
+      this.state = emptyState();
     }
+    if (this.persist && !this.persistenceBroken) {
+      try { this.persist.truncate(height); }
+      catch {
+        this.persistenceError = 'JOURNAL_TRUNCATE_FAILED';
+        this.persistenceBroken = true;
+        console.error('[rune-indexer] journal truncate failed; '
+          + 'persistence disabled, in-memory state authoritative');
+      }
+    }
+    return true;
   }
   get runeCount() { return Object.keys(this.state.runes).length; }
 
@@ -147,8 +252,12 @@ export class RuneIndexer {
   applyBlock(block, opts = {}) {
     const h = block.height;
     if (h <= this.height) {
-      const snap = this.snapshots[h];
-      if (snap && snap.hash === block.hash) return 'skipped-journal';
+      if (this.hashes[h] === block.hash) return 'skipped-journal';
+      // Hash mismatch: roll back to h-1. If h-1 is deeper than
+      // the retained window this resets to genesis (needsRescan),
+      // and the height check below then throws
+      // RUNE_HEIGHT_MISMATCH (loud) — the gateway treats that as
+      // a full-rescan signal, never a silent partial state.
       this.rollbackTo(h - 1);
     }
     if (h !== this.height + 1) throw new Error('RUNE_HEIGHT_MISMATCH');
@@ -157,12 +266,24 @@ export class RuneIndexer {
       this._applyTx(tx, txIndex, block, inputAddresses[tx.txid]));
     this.height = h;
     this.hash = block.hash;
+    this.hashes[h] = block.hash;
     const entry = { height: h, hash: block.hash,
       state: structuredClone(this.state) };
-    this.snapshots[h] = entry;
-    if (this.persist) {
+    this.snapshots.set(h, entry);
+    // Bound memory: full states only inside the reorg window;
+    // hashes stay for every height.
+    for (const k of [...this.snapshots.keys()]) {
+      if (k <= h - RUNE_REORG_WINDOW) this.snapshots.delete(k);
+    }
+    if (h === 0) this.needsRescan = false;
+    if (this.persist && !this.persistenceBroken) {
       try { this.persist.append(entry); }
-      catch { this.persistenceError = 'JOURNAL_APPEND_FAILED'; }
+      catch {
+        this.persistenceError = 'JOURNAL_APPEND_FAILED';
+        this.persistenceBroken = true;
+        console.error('[rune-indexer] journal append failed; '
+          + 'persistence disabled, in-memory state authoritative');
+      }
     }
     return 'applied';
   }

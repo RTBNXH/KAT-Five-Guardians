@@ -177,11 +177,12 @@
  *                     sale detection via indexer (src/markets.js)
  */
 import { createServer } from 'node:http';
-import { readFileSync, appendFileSync, writeFileSync, existsSync } from 'node:fs';
+import { readFileSync, appendFileSync, writeFileSync, existsSync,
+  openSync, writeSync, fsyncSync, closeSync, renameSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
-import { RuneIndexer } from '../src/rune-indexer.js';
+import { RuneIndexer, RUNE_REORG_WINDOW } from '../src/rune-indexer.js';
 import { createMarkets, MARKETS_FEE_RECIPIENT_DEFAULT }
   from '../src/markets.js';
 import { buildKatDomainRegistry, listKatDomains as listKatDomainViews,
@@ -1123,26 +1124,138 @@ export function parseInscriptionEnvelopes(scriptHex) {
 }
 
 /* ---------------- in-memory block-scan indexer ---------------- */
-/* Rune index persistence: JSONL journal of per-height snapshots
- * (KAT_RUNE_INDEX_PATH; 'off' disables). Restart rescan skips
- * journal heights with matching hash; mismatch truncates the
- * journal to height-1 (reorg rollback) and re-applies. Write
- * failures fail soft: in-memory state stays authoritative and
- * runeIndexer.persistenceError reports the journal problem. */
+/* Rune index persistence (KAT_RUNE_INDEX_PATH; 'off' disables):
+ * ONE journal file, rewritten atomically (temp file in the same
+ * directory + fsync + rename) on every mutation — never appended
+ * to blindly. Format: JSONL, one line per height: {height, hash}
+ * for every height (cheap), plus the full state on lines inside
+ * the retained reorg window (RUNE_REORG_WINDOW tip heights)
+ * only. The pre-2027 format appended a full state snapshot per
+ * block and load() silently dropped unparseable lines; on the
+ * anchor that grew a 22GB journal of stacked full histories and
+ * filled the root disk. load() is now strict: any unparseable
+ * line, height gap, malformed state, or missing tip state throws
+ * RUNE_JOURNAL_CORRUPT, and the indexer answers with a loud clean
+ * rescan from genesis (journal reset, never stacked appends).
+ * Write failures throw here; the indexer records them in
+ * runeIndexer.persistenceError (surfaced in /status) and stops
+ * writing rather than corrupting silently. The in-memory model
+ * is authoritative after the first load, so append/truncate
+ * never re-read the file. */
 export function runeJournalPersist(path) {
   if (!path || path === 'off') return null;
+  let model = null; // { hashes: [], states: Map<height, state> }
+  const emptyModel = () => ({ hashes: [], states: new Map() });
+  const corrupt = (detail) =>
+    new Error('RUNE_JOURNAL_CORRUPT: ' + detail);
+  function serialize() {
+    const lines = [];
+    for (let h = 0; h < model.hashes.length; h++) {
+      const st = model.states.get(h);
+      lines.push(st
+        ? JSON.stringify({ height: h, hash: model.hashes[h], state: st })
+        : JSON.stringify({ height: h, hash: model.hashes[h] }));
+    }
+    return lines.length ? lines.join('\n') + '\n' : '';
+  }
+  function writeAtomic() {
+    const tmp = path + '.tmp';
+    const fd = openSync(tmp, 'w');
+    try { writeSync(fd, serialize()); fsyncSync(fd); }
+    finally { closeSync(fd); }
+    renameSync(tmp, path);
+  }
+  function view(legacy) {
+    return {
+      hashes: model.hashes.slice(),
+      snapshots: [...model.states.entries()]
+        .sort((a, b) => a[0] - b[0])
+        .map(([height, state]) =>
+          ({ height, hash: model.hashes[height], state })),
+      legacy: !!legacy,
+    };
+  }
   return {
+    /* -> { hashes, snapshots: [{height, hash, state}], legacy }.
+     * Throws RUNE_JOURNAL_CORRUPT on any structural problem;
+     * a missing or empty file is a fresh journal, not corruption. */
     load() {
-      if (!existsSync(path)) return [];
-      return readFileSync(path, 'utf8').split('\n').filter(Boolean)
-        .map((line) => { try { return JSON.parse(line); } catch { return null; } })
-        .filter(Boolean);
+      if (model) return view(false);
+      const m = emptyModel();
+      if (!existsSync(path)) { model = m; return view(false); }
+      const lines = readFileSync(path, 'utf8')
+        .split('\n').filter((l) => l.trim() !== '');
+      let legacy = false;
+      for (let i = 0; i < lines.length; i++) {
+        let e;
+        try { e = JSON.parse(lines[i]); }
+        catch { throw corrupt('line ' + i + ' is not valid JSON'); }
+        if (!e || e.height !== i || typeof e.hash !== 'string'
+            || !e.hash) {
+          throw corrupt('line ' + i + ' height/hash mismatch');
+        }
+        m.hashes.push(e.hash);
+        if (e.state !== undefined) {
+          const st = e.state;
+          if (!st || typeof st !== 'object' || !st.runes
+              || !st.nameToId || !st.outpoints) {
+            throw corrupt('line ' + i + ' state malformed');
+          }
+          // Legacy detection (pre-etcher/events), same predicate
+          // the indexer always used, over every state on disk.
+          if (!Array.isArray(st.events)
+              || Object.values(st.runes).some(
+                (r) => !Object.hasOwn(r, 'etcher'))) {
+            legacy = true;
+          }
+          m.states.set(i, st);
+        }
+      }
+      const tip = m.hashes.length - 1;
+      if (tip >= 0 && !m.states.has(tip)) {
+        throw corrupt('tip state missing at height ' + tip);
+      }
+      // Retain only the window (older states can exist in files
+      // written by the pre-window format; the next rewrite drops
+      // them). The model is committed only on a clean parse, so
+      // a corrupt file never leaves a half-loaded model behind.
+      for (const h of [...m.states.keys()]) {
+        if (h <= tip - RUNE_REORG_WINDOW) m.states.delete(h);
+      }
+      model = m;
+      return view(legacy);
     },
-    append(entry) { appendFileSync(path, JSON.stringify(entry) + '\n'); },
+    append(entry) {
+      if (!model) this.load();
+      const h = entry.height;
+      if (h > model.hashes.length) {
+        throw new Error('RUNE_JOURNAL_APPEND_GAP: height ' + h
+          + ' after tip ' + (model.hashes.length - 1));
+      }
+      // Defensive: an append at or below the tip replaces the
+      // fork tail (the indexer truncates first; this keeps the
+      // file consistent even if a caller does not).
+      model.hashes.length = h;
+      model.hashes.push(entry.hash);
+      for (const k of [...model.states.keys()]) {
+        if (k >= h || k <= h - RUNE_REORG_WINDOW) {
+          model.states.delete(k);
+        }
+      }
+      model.states.set(h, entry.state);
+      writeAtomic();
+    },
     truncate(height) {
-      const keep = this.load().filter((e) => e.height <= height);
-      writeFileSync(path, keep.map((e) => JSON.stringify(e)).join('\n')
-        + (keep.length ? '\n' : ''));
+      if (!model) this.load();
+      model.hashes.length = Math.max(0, height + 1);
+      for (const k of [...model.states.keys()]) {
+        if (k > height) model.states.delete(k);
+      }
+      writeAtomic();
+    },
+    reset() {
+      model = emptyModel();
+      writeAtomic();
     },
   };
 }
@@ -1232,7 +1345,13 @@ export class BlockIndexer {
     this.bestHash = target >= 0
       ? (this.hashByHeight.get(target) || null) : null;
     if (this.runeIndexer && this.runeIndexer.height > target) {
-      this.runeIndexer.rollbackTo(target);
+      if (this.runeIndexer.rollbackTo(target) === false) {
+        // Rune rollback target is deeper than the retained
+        // window: the rune indexer reset to genesis, so fail
+        // closed to a full rescan (same as missing undo above).
+        this.reset();
+        return false;
+      }
     }
     this._rebuildLocationMaps();
     return true;
@@ -1338,6 +1457,14 @@ export class BlockIndexer {
         this.runeIndexer.state = runeStateBefore;
       }
       this._rebuildLocationMaps();
+      if (e && e.message === 'RUNE_HEIGHT_MISMATCH'
+          && this.runeIndexer && this.runeIndexer.needsRescan) {
+        // The rune indexer hit a fork deeper than its retained
+        // window and reset to genesis: fail closed to a full
+        // rescan instead of wedging on sequential applies.
+        this.reset();
+        throw new Error('REORG_DURING_SCAN');
+      }
       throw e;
     }
     this.undoByHeight.set(h, undo);
@@ -1687,7 +1814,11 @@ export class BlockIndexer {
           this.applyBlock(block);
         }
         if (this.runeIndexer.height > this.height) {
-          this.runeIndexer.rollbackTo(this.height);
+          if (this.runeIndexer.rollbackTo(this.height) === false) {
+            // Deep rune reset: rescan from genesis next attempt.
+            this.reset();
+            throw new Error('REORG_DURING_SCAN');
+          }
         }
         // Re-probe before declaring synced: a reorg between the
         // first getblockchaininfo and scan end must not leave an
@@ -3024,6 +3155,12 @@ export function createGateway(cfg, deps = {}) {
             ? indexer.inscriptions.size : 0,
           indexerState: indexer.state, indexerHeight: indexer.height,
           indexerUpdatedAt: indexer.updatedAt,
+          // Rune journal health, loud in /status (never silent):
+          // null when healthy, else JOURNAL_CORRUPT_RESCAN /
+          // JOURNAL_APPEND_FAILED / JOURNAL_TRUNCATE_FAILED /
+          // JOURNAL_RESET_FAILED from the rune indexer.
+          runePersistenceError: indexer.runeIndexer
+            ? indexer.runeIndexer.persistenceError : null,
           feeRateSatPerVb,
           forgeFeeRecipient: cfg.forgeFeeRecipient || null,
           forgeFeeModel: 'inscribe 0.05 KAT/KB + network sat/vB; etch 0.001 KAT flat + network',
