@@ -93,7 +93,7 @@ export var forgeOrderMath = {
     '@media(max-width:760px){.fgx-left{grid-row:auto}}',
     '.fgx-item{display:flex;gap:10px;align-items:center;background:#101010;border:1px solid #2c2c2c;border-radius:12px;padding:12px;margin:0 0 10px;overflow-wrap:anywhere}',
     '.fgx-prev{height:180px;background:#000;border:1px solid #2c2c2c;border-radius:12px;display:grid;place-items:center;overflow:hidden;margin:0 0 10px;color:#9aa5bb;text-align:center;padding:10px}',
-    '.fgx-prev img{width:100%;height:100%;object-fit:contain}',
+    '.fgx-prev img{width:100%;height:100%;object-fit:cover}',
     '.fgx-prev pre{white-space:pre-wrap;overflow:auto;max-height:160px;text-align:left;font-size:13px}',
     '.fgx-adv{border:1px solid #2c2c2c;border-radius:12px;padding:10px 12px;margin-top:14px;background:#101010}',
     '.fgx-adv summary{cursor:pointer;font-weight:800;min-height:44px;display:flex;align-items:center}',
@@ -129,7 +129,7 @@ export var forgeOrderMath = {
     '.fgx-cbtn[disabled]{opacity:.45;cursor:not-allowed}',
     '.fgx-compgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}',
     '.fgx-compprev{background:#000;border:1px solid #2c2c2c;border-radius:10px;min-height:110px;display:grid;place-items:center;overflow:hidden;padding:6px;text-align:center;color:#9aa5bb;font-size:13px}',
-    '.fgx-compprev img,.fgx-compprev video{max-width:100%;max-height:150px;object-fit:contain}',
+    '.fgx-compprev img,.fgx-compprev video{max-width:100%;max-height:150px;object-fit:cover}',
     '.fgx-compprev audio{width:100%}',
     '.fgx-compbar{height:10px;background:#2c2c2c;border-radius:6px;overflow:hidden;margin-top:8px}',
     '.fgx-compbar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#f5c04a,#e07b24)}',
@@ -153,6 +153,7 @@ export var forgeOrderMath = {
     '.fgx-pay{display:block;width:100%;border:0;border-radius:12px;background:linear-gradient(90deg,#f5c04a,#e07b24);color:#1a1200;font:inherit;font-size:19px;font-weight:900;padding:16px;margin-top:16px;cursor:pointer;min-height:56px}',
     '.fgx-pay[disabled]{opacity:.45;cursor:not-allowed}',
     '.fgx-status{white-space:pre-wrap;overflow-wrap:anywhere;color:#c9cfdd;margin-top:12px;font-size:14px;line-height:1.5}',
+    '.fgx-summary{font-weight:800;color:#e8ecf5;font-size:15px;margin:0 0 10px;overflow-wrap:anywhere}',
     '.fgx-orders{margin-top:18px}',
     '.fgx-orders h3{margin:0 0 4px}',
     '.fgx-ordtools{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}',
@@ -221,6 +222,20 @@ export var forgeOrderMath = {
   });
   var metaEl = el('div', 'fgx-meta');
   var rowsEl = el('div', 'fgx-rows');
+  /* Collapsible order details (DeWayn, 2027-01-01): the summary line
+     stays visible with the live status + confirmation state; the full
+     meta + fee rows fold behind the Order details toggle. */
+  var sumEl = el('div', 'fgx-summary');
+  sumEl.setAttribute('aria-live', 'polite');
+  var detailsEl = document.createElement('details');
+  detailsEl.className = 'fgx-adv';
+  var detailsSummary = el('summary', null, 'Order details');
+  var detailsBody = el('div', null);
+  detailsBody.appendChild(metaEl);
+  detailsBody.appendChild(rowsEl);
+  detailsEl.appendChild(detailsSummary);
+  detailsEl.appendChild(detailsBody);
+  function setSummary(txt) { sumEl.textContent = txt; }
   var payOtherLabel = el('label', 'fgx-payopt');
   payOtherLabel.id = 'fgx-pay-other-label';
   var payOther = el('input'); payOther.type = 'radio';
@@ -232,12 +247,6 @@ export var forgeOrderMath = {
   var otherPanel = el('div', 'fgx-otherpay');
   otherPanel.id = 'fgx-other-pay';
   otherPanel.hidden = true;
-  var payKatLabel = el('label', 'fgx-payopt');
-  var payKat = el('input'); payKat.type = 'radio';
-  payKat.name = 'fgx-pay'; payKat.value = 'kat';
-  payKatLabel.appendChild(payKat);
-  payKatLabel.appendChild(el('span', null,
-    'Pay with KAT (testnet — coins have no value)'));
   var payWalletLabel = el('label', 'fgx-payopt');
   var payWallet = el('input'); payWallet.type = 'radio';
   payWallet.name = 'fgx-pay'; payWallet.value = 'wallet';
@@ -263,11 +272,10 @@ export var forgeOrderMath = {
   box.appendChild(closeBtn);
   box.appendChild(mTitle);
   box.appendChild(stepsEl);
-  box.appendChild(metaEl);
-  box.appendChild(rowsEl);
+  box.appendChild(sumEl);
+  box.appendChild(detailsEl);
   box.appendChild(payOtherLabel);
   box.appendChild(otherPanel);
-  box.appendChild(payKatLabel);
   box.appendChild(payWalletLabel);
   box.appendChild(payBtn);
   box.appendChild(mStatus);
@@ -276,7 +284,7 @@ export var forgeOrderMath = {
   modal.appendChild(box);
   panel.appendChild(modal);
   on(closeBtn, 'click', function () { modal.hidden = true; stopOtherWatch(); });
-  [payOther, payKat, payWallet].forEach(function (r) {
+  [payOther, payWallet].forEach(function (r) {
     on(r, 'change', function () {
       stopOtherWatch();
       if (payOther.checked) renderOtherPay(pendingNow());
@@ -583,6 +591,8 @@ export var forgeOrderMath = {
       'Kind: ' + current.kind + ' · ' + current.title +
       (current.bytes ? ' · ' + fmt(current.bytes) + ' bytes' : '')));
     renderRows(p);
+    setSummary('Status: Pending · ' + current.kind +
+      (current.title ? ' · ' + current.title : ''));
     filesSummary.textContent = 'Files (1)';
     filesBody.textContent = (current.title || current.kind) +
       (current.bytes ? ' · ' + fmt(current.bytes) + ' bytes' : '') +
@@ -742,12 +752,6 @@ export var forgeOrderMath = {
       if (!otherWatch.timer && !otherWatch.confirmed) payBtn.disabled = false;
       return;
     }
-    if (payKat.checked) {
-      mStatus.textContent =
-        'Pay with KAT still signs in your wallet — there is no ' +
-        'custodial payment address on KAT testnet. Opening wallet ' +
-        'approval (Step 1 Approve → Step 2 Sign)…';
-    }
     payBtn.disabled = true;
     setSteps(1);
     upsertOrder({ status: 'Pending' });
@@ -817,6 +821,29 @@ export var forgeOrderMath = {
     lastFreshKey = fk;
     resetForgeForms(tag);
   }
+  /* Confirmation chime (DeWayn, 2027-01-01): a small two-note
+     WebAudio indication when an order confirms. Synthesized, no
+     assets; any audio failure is swallowed — it can never break
+     the order flow. Fires once per order + stage. */
+  var chimedFor = '';
+  function chime() {
+    try {
+      var AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      var ctx = chime.ctx || (chime.ctx = new AC());
+      if (ctx.state === 'suspended') ctx.resume();
+      var t = ctx.currentTime;
+      [[660, 0], [880, 0.12]].forEach(function (nf) {
+        var o = ctx.createOscillator(), g = ctx.createGain();
+        o.type = 'sine'; o.frequency.value = nf[0];
+        g.gain.setValueAtTime(0.0001, t + nf[1]);
+        g.gain.exponentialRampToValueAtTime(0.15, t + nf[1] + 0.02);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + nf[1] + 0.35);
+        o.connect(g); g.connect(ctx.destination);
+        o.start(t + nf[1]); o.stop(t + nf[1] + 0.4);
+      });
+    } catch (e) {}
+  }
   var CONFIRMED = ['INSCRIBED_CONFIRMED', 'ETCH_CONFIRMED',
     'MINT_CONFIRMED', 'LOGO_LINKED_CONFIRMED'];
   function syncStage(force) {
@@ -842,6 +869,8 @@ export var forgeOrderMath = {
         txid: txMatch ? txMatch[0] : current.txid });
       mStatus.textContent = lines ||
         'Broadcast — waiting for confirmation. Honest pending until the chain confirms.';
+      setSummary('Status: Broadcast — waiting for confirmation' +
+        (current.txid ? ' · tx ' + current.txid.slice(0, 12) + '…' : ''));
       if (['BROADCAST_PENDING', 'CONFIRMATION_PENDING',
           'REVEAL_BROADCAST_UNCONFIRMED'].indexOf(st.stage) >= 0)
         freshOnce('broadcast', st.stage);
@@ -854,6 +883,12 @@ export var forgeOrderMath = {
       mStatus.textContent = lines;
       payBtn.disabled = true;
       payBtn.textContent = 'Confirmed on KAT testnet';
+      setSummary('Status: Confirmed on KAT testnet' +
+        (current.inscriptionId
+          ? ' · Inscription ' + current.inscriptionId.slice(0, 20) + '…'
+          : ''));
+      var ck = (current ? current.id : '') + '|' + st.stage;
+      if (chimedFor !== ck) { chimedFor = ck; chime(); }
       nextBulkBtn.hidden = !bulkQueue.length;
       if (bulkQueue.length)
         nextBulkBtn.textContent = 'Prepare next bulk item (' +
@@ -865,6 +900,7 @@ export var forgeOrderMath = {
       mStatus.textContent = lines ||
         (st.stage + ' — nothing was broadcast by this order layer.');
       upsertOrder({ status: 'Failed' });
+      setSummary('Status: Failed');
     } else if (st.stage !== 'IDLE' && lines) {
       mStatus.textContent = lines;
     }
