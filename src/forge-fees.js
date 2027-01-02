@@ -5,7 +5,9 @@
 
    Locked 2026-12-17 by DeWayn: FORGE inscribe service fee 0.05 KAT
    per KB (1 KB = 1,000 bytes, so 5,000 Katoshi/byte) PLUS network
-   Katoshi/vB. Etch service fee re-locked 2026-12-18 by DeWayn:
+   Katoshi/vB. Domain NAME CLAIMS supersede the size fee with the
+   length-tier schedule locked 2027-01-01 (see
+   FORGE_DOMAIN_CLAIM_TIERS_SAT below). Etch service fee re-locked 2026-12-18 by DeWayn:
    0.001 KAT flat (100,000 Katoshi) plus network, superseding the
    2026-12-17 25 KAT flat. No USD price
    (testnet KAT has no price). Bigger file pays more. Service fee
@@ -52,6 +54,99 @@ export var FORGE_ETCH_SERVICE_SAT = 100000; /* 0.001 KAT flat, locked 2026-12-18
 export function forgeServiceFeeSat(payloadBytes) {
   return Math.max(0, Math.floor(payloadBytes) || 0) *
     FORGE_SERVICE_SAT_PER_BYTE;
+}
+/* Domain NAME CLAIM price schedule (LOCKED 2027-01-01 by
+   DeWayn): one-time claim service fee by label length (name
+   without namespace suffix), no renewal. The tier REPLACES the
+   per-byte inscribe size fee above as the service-fee component
+   of a kat-domain claim inscription; network fee + postage are
+   unchanged, and a website riding in the claim still adds the
+   flat 8 KAT domain site fee. Canonical table:
+   KAT_DOMAIN_CLAIM_FEE_TIERS_SAT in src/kat-domains.js — the
+   values below mirror it exactly and must never drift. */
+export var FORGE_DOMAIN_CLAIM_TIERS_SAT = [
+  { maxLabelLength: 2, feeSat: 1000000000000 }, /* 1–2 chars: 10,000 KAT */
+  { maxLabelLength: 3, feeSat: 500000000000 },  /* 3 chars: 5,000 KAT */
+  { maxLabelLength: 4, feeSat: 100000000000 },  /* 4 chars: 1,000 KAT */
+  { maxLabelLength: Infinity, feeSat: 25000000000 }]; /* 5+: 250 KAT */
+export var FORGE_DOMAIN_SITE_FEE_SAT = 800000000; /* 8 KAT flat */
+export var FORGE_DOMAIN_CLAIM_TIER_VALUES_SAT =
+  FORGE_DOMAIN_CLAIM_TIERS_SAT.map(function (t) { return t.feeSat; });
+/* Reserved labels (mirror of KAT_DOMAIN_RESERVED in
+   src/kat-domains.js): unclaimable at any price, so no tier. */
+export var FORGE_DOMAIN_RESERVED_LABELS = [
+  'admin', 'kat', 'rtbnxh', 'forge', 'sentinel', 'pulse',
+  'nexus', 'sovereign', 'king', 'princess', 'katordi', 'wallet',
+  'faucet', 'gateway', 'explorer', 'marketplace', 'root', 'system'];
+/* Namespace suffixes (mirror of KAT_DOMAIN_NAMESPACES ids in
+   src/kat-domains.js — all of them, so a claim in any live
+   namespace is tier-priced, never size-priced). */
+export var FORGE_DOMAIN_NAMESPACE_SUFFIXES = [
+  'kat', 'kom', 'rom', '8ie', 'company', 'nexthustle',
+  'katordinals', 'enterprise', 'hiphop', 'rap', 'rnb', 'music',
+  'video', 'movie', 'sexy', 'kati', 'katinet', 'katinternet',
+  'audio', 'cooperation', 'katordi', 'k', 'r', 'exchange'];
+export function forgeDomainClaimFeeSat(labelLength) {
+  var n = Number(labelLength);
+  if (!isFinite(n) || Math.floor(n) !== n || n < 1 || n > 63) return null;
+  for (var i = 0; i < FORGE_DOMAIN_CLAIM_TIERS_SAT.length; i++) {
+    if (n <= FORGE_DOMAIN_CLAIM_TIERS_SAT[i].maxLabelLength) {
+      return FORGE_DOMAIN_CLAIM_TIERS_SAT[i].feeSat;
+    }
+  }
+  return null;
+}
+/* Parse an inscribe payload as a kat-domain NAME CLAIM.
+   Returns {name, label, labelLength, withSite, tierSat} or null
+   when the payload is not a claim (site updates, KATLAS, plain
+   inscribes) — and null when the claim's name is invalid or
+   reserved (tierSat null marks "claim-shaped but unpriceable":
+   callers must fail closed, never fall back to the size fee). */
+export function forgeParseDomainClaim(payloadBytes) {
+  try {
+    var text = typeof payloadBytes === 'string' ? payloadBytes
+      : new TextDecoder().decode(payloadBytes);
+    var j = JSON.parse(text);
+    if (!j || j.p !== 'kat-domain' || j.op !== 'claim'
+        || typeof j.name !== 'string') return null;
+    var name = j.name;
+    var dot = name.lastIndexOf('.');
+    if (dot < 1) return { name: name, label: null, labelLength: 0,
+      withSite: false, tierSat: null };
+    var ns = name.slice(dot + 1), label = name.slice(0, dot);
+    var withSite = !!(j.records && j.records.site);
+    if (FORGE_DOMAIN_NAMESPACE_SUFFIXES.indexOf(ns) < 0
+        || !/^[a-z0-9-]+$/.test(label)
+        || label.charAt(0) === '-' || label.slice(-1) === '-'
+        || label.indexOf('--') >= 0
+        || FORGE_DOMAIN_RESERVED_LABELS.indexOf(label) >= 0) {
+      return { name: name, label: label, labelLength: label.length,
+        withSite: withSite, tierSat: null };
+    }
+    return { name: name, label: label, labelLength: label.length,
+      withSite: withSite,
+      tierSat: forgeDomainClaimFeeSat(label.length) };
+  } catch (e) { return null; }
+}
+/* The exact FORGE service fee (sat) for an inscribe packet, or
+   -1 when the (payload, extra) pair is not a lawful fee — every
+   caller fails closed on -1. Domain claims: extraServiceFeeSat
+   must be exactly the label-length tier and the total is the
+   tier (+ 8 KAT flat when a website rides in the claim); the
+   per-byte size fee is NOT added (the tier replaced it). Every
+   other inscribe keeps the locked model: size fee + a protocol
+   extra of exactly 0, 100,000,000 (1 KAT KATLAS plot claim) or
+   800,000,000 (8 KAT domain site / studio export). */
+export function forgeInscribeServiceFeeSat(payloadBytes, extraServiceFeeSat) {
+  var extra = extraServiceFeeSat || 0;
+  var claim = forgeParseDomainClaim(payloadBytes);
+  if (claim) {
+    if (claim.tierSat === null || extra !== claim.tierSat) return -1;
+    return claim.tierSat +
+      (claim.withSite ? FORGE_DOMAIN_SITE_FEE_SAT : 0);
+  }
+  if ([0, 100000000, 800000000].indexOf(extra) < 0) return -1;
+  return forgeServiceFeeSat(payloadBytes ? payloadBytes.length : 0) + extra;
 }
 export var FORGE_REVEAL_OVERHEAD_VB = 250;
 export var FORGE_FEE_TIERS = [

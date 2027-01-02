@@ -187,7 +187,7 @@ import { createMarkets, MARKETS_FEE_RECIPIENT_DEFAULT }
 import { buildKatDomainRegistry, listKatDomains as listKatDomainViews,
   resolveKatDomain as resolveKatDomainView,
   addressKatDomains as addressKatDomainViews,
-  katDomainNamespaceOf,
+  katDomainNamespaceOf, KAT_DOMAIN_CLAIM_FEE_TIERS_SAT,
   normalizeKatDomainLookup } from '../src/kat-domains.js';
 import { buildKatlasRegistry, katlasPlotView, katlasBuildData,
   katlasStatusView, katlasMapView, katlasOwnerPlots, katlasDistrictView,
@@ -3026,7 +3026,16 @@ export function createGateway(cfg, deps = {}) {
           indexerUpdatedAt: indexer.updatedAt,
           feeRateSatPerVb,
           forgeFeeRecipient: cfg.forgeFeeRecipient || null,
-          forgeFeeModel: 'inscribe 0.05 KAT/KB + network sat/vB; etch 0.001 KAT flat + network',
+          forgeFeeModel: 'inscribe 0.05 KAT/KB + network sat/vB; etch 0.001 KAT flat + network; domain name claim: one-time tier by label length (5+ chars 250 KAT, 4 chars 1,000 KAT, 3 chars 5,000 KAT, 1-2 chars 10,000 KAT), no renewal, replaces the inscribe size fee; domain website publish 8 KAT + 0.05 KAT/KB + network',
+          // Locked 2027-01-01 name-claim schedule (canonical table:
+          // KAT_DOMAIN_CLAIM_FEE_TIERS_SAT in src/kat-domains.js).
+          forgeDomainClaimFees: KAT_DOMAIN_CLAIM_FEE_TIERS_SAT.map((t) => ({
+            labelLength: t.maxLabelLength === Infinity ? '5+'
+              : t.maxLabelLength === 2 ? '1-2'
+              : String(t.maxLabelLength),
+            feeSat: t.feeSat,
+            feeKat: t.feeSat / 100000000,
+          })),
           readOnly: cfg.broadcastEnabled === false,
           txBroadcast: cfg.broadcastEnabled !== false,
           faucetClaim: cfg.faucetEnabled !== false,

@@ -491,6 +491,63 @@ export async function signBtcTestnetTransfer(packet, signer) {
    in the portal UI (confirm dialog) before this is called. */
 export const FORGE_FEE_RECIPIENT =
   'tkat1p7tcc4f0hgaxnta4c2lhmp44azwjerzcu9cnmzyxu0cmedwgcv7qqsmnajj';
+/* Domain NAME CLAIM price schedule (LOCKED 2027-01-01 by DeWayn):
+   one-time claim service fee by label length, no renewal; the tier
+   REPLACES the per-byte inscribe size fee on kat-domain claims.
+   Canonical table: KAT_DOMAIN_CLAIM_FEE_TIERS_SAT in
+   src/kat-domains.js — this mirror must never drift from it. */
+export const DOMAIN_CLAIM_TIERS_SAT = [
+  { maxLabelLength: 2, feeSat: 1000000000000 },
+  { maxLabelLength: 3, feeSat: 500000000000 },
+  { maxLabelLength: 4, feeSat: 100000000000 },
+  { maxLabelLength: Infinity, feeSat: 25000000000 }];
+export const DOMAIN_SITE_FEE_SAT = 800000000;
+const DOMAIN_RESERVED_LABELS = [
+  'admin', 'kat', 'rtbnxh', 'forge', 'sentinel', 'pulse',
+  'nexus', 'sovereign', 'king', 'princess', 'katordi', 'wallet',
+  'faucet', 'gateway', 'explorer', 'marketplace', 'root', 'system'];
+const DOMAIN_NAMESPACE_SUFFIXES = [
+  'kat', 'kom', 'rom', '8ie', 'company', 'nexthustle',
+  'katordinals', 'enterprise', 'hiphop', 'rap', 'rnb', 'music',
+  'video', 'movie', 'sexy', 'kati', 'katinet', 'katinternet',
+  'audio', 'cooperation', 'katordi', 'k', 'r', 'exchange'];
+export function domainClaimFeeSatForLength(labelLength) {
+  const n = Number(labelLength);
+  if (!Number.isInteger(n) || n < 1 || n > 63) return null;
+  for (const t of DOMAIN_CLAIM_TIERS_SAT) {
+    if (n <= t.maxLabelLength) return t.feeSat;
+  }
+  return null;
+}
+/* Parse payload bytes as a kat-domain NAME CLAIM. Returns null
+   when the payload is not a claim; a claim object with
+   tierSat === null when the name is invalid or reserved (callers
+   fail closed — a claim never falls back to the size fee). */
+export function parseDomainClaim(payload) {
+  try {
+    const j = JSON.parse(new TextDecoder().decode(payload));
+    if (!j || j.p !== 'kat-domain' || j.op !== 'claim'
+        || typeof j.name !== 'string') return null;
+    const dot = j.name.lastIndexOf('.');
+    if (dot < 1) {
+      return { name: j.name, label: null, labelLength: 0,
+        withSite: false, tierSat: null };
+    }
+    const ns = j.name.slice(dot + 1);
+    const label = j.name.slice(0, dot);
+    const withSite = !!(j.records && j.records.site);
+    if (!DOMAIN_NAMESPACE_SUFFIXES.includes(ns)
+        || !/^[a-z0-9-]+$/.test(label)
+        || label.startsWith('-') || label.endsWith('-')
+        || label.includes('--')
+        || DOMAIN_RESERVED_LABELS.includes(label)) {
+      return { name: j.name, label, labelLength: label.length,
+        withSite, tierSat: null };
+    }
+    return { name: j.name, label, labelLength: label.length,
+      withSite, tierSat: domainClaimFeeSatForLength(label.length) };
+  } catch { return null; }
+}
 const pushData = (b) => b.length < 76
   ? concat(new Uint8Array([b.length]), b)
   : b.length <= 255 ? concat(new Uint8Array([76, b.length]), b)
@@ -621,7 +678,20 @@ export async function signWebForge(packet, signer) {
     const c = packet.outputs.filter((o) => o.role === 'commit');
     const feeOut = packet.outputs.filter((o) => o.role === 'forge-fee');
     const extra = f.extraServiceFeeSat ?? 0;
-    if (![0, 800000000, 100000000].includes(extra)
+    const claim = parseDomainClaim(commit.payload);
+    if (claim) {
+      /* Domain name claim: the extra must be exactly the locked
+         label-length tier and the fee output is the tier (+ the
+         flat 8 KAT site fee when a website rides in the claim).
+         The per-byte size fee does NOT apply to claims. */
+      const want = claim.tierSat === null ? -1
+        : claim.tierSat + (claim.withSite ? DOMAIN_SITE_FEE_SAT : 0);
+      if (claim.tierSat === null || extra !== claim.tierSat
+          || c.length !== 1 || feeOut.length !== 1
+          || feeOut[0].amountSat !== want) {
+        throw new Error('FORGE_COMMIT_OUTPUTS_MISMATCH');
+      }
+    } else if (![0, 800000000, 100000000].includes(extra)
         || c.length !== 1 || feeOut.length !== 1
         || feeOut[0].amountSat !== 5000 * f.payloadBytes + extra) {
       throw new Error('FORGE_COMMIT_OUTPUTS_MISMATCH');

@@ -203,6 +203,55 @@ export function validateKatDomainName(name) {
   };
 }
 
+/* ---- Name-claim price schedule (LOCKED 2027-01-01, DeWayn) ----
+ * One-time claim service fee by LABEL length (the name without
+ * its namespace suffix), no renewal:
+ *   5+ characters:      250 KAT  =    25,000,000,000 sat
+ *   4 characters:     1,000 KAT  =   100,000,000,000 sat
+ *   3 characters:     5,000 KAT  =   500,000,000,000 sat
+ *   1–2 characters:  10,000 KAT  = 1,000,000,000,000 sat
+ * The tier REPLACES the per-byte inscribe service fee as the
+ * service-fee component of a claim inscription (network fee +
+ * postage are computed exactly as before; a website riding in
+ * the claim still adds the flat 8 KAT domain site fee; website
+ * publishing on an already-owned name is unchanged). Reserved
+ * names stay unclaimable at any price; already-claimed names
+ * are untouched. Applies to every namespace in
+ * KAT_DOMAIN_NAMESPACES — the length is the label length only.
+ * THIS TABLE IS THE CANONICAL COPY. Mirrors live in
+ * src/forge-fees.js (FORGE_DOMAIN_CLAIM_TIERS_SAT),
+ * src/web-wallet.js (DOMAIN_CLAIM_TIERS_SAT), the kd UI inside
+ * tools/build-website.mjs (DOMAIN_CLAIM_TIERS_SAT) and the
+ * extension wallet (FORGE_DOMAIN_CLAIM_TIERS_SAT in
+ * extension/src/psbt-packet.js). Change the numbers here and in
+ * every mirror, or nowhere. */
+export const KAT_DOMAIN_CLAIM_FEE_TIERS_SAT = [
+  { maxLabelLength: 2, feeSat: 1000000000000 }, /* 1–2 chars: 10,000 KAT */
+  { maxLabelLength: 3, feeSat: 500000000000 },  /* 3 chars: 5,000 KAT */
+  { maxLabelLength: 4, feeSat: 100000000000 },  /* 4 chars: 1,000 KAT */
+  { maxLabelLength: Infinity, feeSat: 25000000000 }, /* 5+ chars: 250 KAT */
+];
+/* The claim fee for a bare label length, or null when the length
+ * is not a valid label length (not an integer in 1..63). */
+export function katDomainClaimFeeSatForLength(labelLength) {
+  if (!Number.isInteger(labelLength)
+      || labelLength < KAT_DOMAIN_MIN_LABEL
+      || labelLength > KAT_DOMAIN_MAX_LABEL) return null;
+  for (const tier of KAT_DOMAIN_CLAIM_FEE_TIERS_SAT) {
+    if (labelLength <= tier.maxLabelLength) return tier.feeSat;
+  }
+  return null;
+}
+/* The claim fee for a full name (e.g. "katpool.kat"), or null
+ * when the name is not claimable at all — syntactically invalid
+ * or reserved. Reserved names have no price: they cannot be
+ * claimed at any price. */
+export function katDomainClaimFeeSat(name) {
+  const v = validateKatDomainName(name);
+  if (!v.claimable) return null;
+  return katDomainClaimFeeSatForLength(v.label.length);
+}
+
 /* Lookup normalization for resolution/search input: surrounding
  * whitespace is trimmed and case folded, then the same rules
  * apply. Claim content is never normalized this way. */
